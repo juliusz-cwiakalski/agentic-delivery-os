@@ -138,6 +138,18 @@ const roleFlag = (flags: Readonly<Record<string, string | true>>): ChangeWriterR
     : undefined;
 };
 
+/**
+ * The provenance a verb stores (F-28): `contract <verb>@<version>`, derived from
+ * the verb that ran rather than a constant naming `set` for every write.
+ */
+const generatedByFor = (
+  runtime: ContractCommandRuntime,
+  verb: "set" | "add" | "revise" | "classify",
+): string => {
+  const at = runtime.generatedBy.lastIndexOf("@");
+  return at === -1 ? `contract ${verb}` : `contract ${verb}${runtime.generatedBy.slice(at)}`;
+};
+
 /** The declared refusals the handler answers before it reaches the write path. */
 const parseFormDocument = (
   runtime: ContractCommandRuntime,
@@ -272,7 +284,7 @@ const setHandler = async (
     role,
     verb: "set",
     idempotencyKey: deriveChangeIdempotencyKey(["contract", "set", ref, form.text]),
-    generatedBy: runtime.generatedBy,
+    generatedBy: generatedByFor(runtime, "set"),
     ...expectationFlags(flags),
     form: { document: form.value },
   });
@@ -319,7 +331,7 @@ const addHandler = async (
       id,
       parsedForm.text,
     ]),
-    generatedBy: runtime.generatedBy,
+    generatedBy: generatedByFor(runtime, "add"),
     section,
     ...(id === undefined ? {} : { itemId: id }),
     ...expectationFlags(flags),
@@ -375,7 +387,7 @@ const reviseHandler = async (
       reason,
       parsedForm.text,
     ]),
-    generatedBy: runtime.generatedBy,
+    generatedBy: generatedByFor(runtime, "revise"),
     section,
     reason,
     ...(id === undefined ? {} : { itemId: id }),
@@ -416,7 +428,7 @@ const classifyHandler = async (
       (confirm ?? []).join(","),
       (remove ?? []).join(","),
     ]),
-    generatedBy: runtime.generatedBy,
+    generatedBy: generatedByFor(runtime, "classify"),
     ...(confirm === undefined ? {} : { confirm }),
     ...(remove === undefined ? {} : { remove }),
     ...reasonFlag(flags),

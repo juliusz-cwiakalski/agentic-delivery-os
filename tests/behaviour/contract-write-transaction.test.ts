@@ -82,6 +82,41 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     const document = storedContract(target);
     expect(document.criteria.map((criterion) => criterion.id)).toEqual(["AC-01", "AC-02", "AC-03"]);
     expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
+    // F-28: the provenance names the verb that wrote the file, not `set` always.
+    expect(document.generatedBy).toBe("contract add@0.1.0");
+  });
+
+  test("a creation carries no identifier and its step is allocated PH-<nn>-S<nn> (F-8, F-15)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const itemPath = join(target.root, "phase.yaml");
+    writeFileSync(
+      itemPath,
+      [
+        '{section: "work", item: {title: "deliver the second probe", goal: "the second probe lands",',
+        '  criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [],',
+        '  verify: [], steps: [{action: "write the second probe", verify: []}],',
+        "  handover: {required: false, nextInputs: []}}}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const outcome = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "work", "--from-file", itemPath],
+      { "--section": "work", "--from-file": itemPath, "--role": "contract-author" },
+    );
+    expect(outcome.arm).toBe("contract");
+    expect(outcome.allocations).toEqual([
+      { prefix: "PH", id: "PH-02" },
+      { prefix: "PH", id: "PH-02-S01" },
+    ]);
+    const document = storedContract(target);
+    expect(document.work.phases.map((phase) => phase.id)).toEqual(["PH-01", "PH-02"]);
+    expect(document.work.phases[1]?.steps[0]?.id).toBe("PH-02-S01");
+    const bytes = target.readContractFile() ?? "";
+    expect(bytes).not.toContain("alias");
   });
 
   test("the change modules import the delivered transaction and expose no second write function", () => {

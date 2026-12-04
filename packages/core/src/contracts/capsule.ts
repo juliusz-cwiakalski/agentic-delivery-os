@@ -117,7 +117,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "change.classified": {
     required: ["flag", "reason"],
-    optional: ["reference", "changeRef"],
+    optional: ["reference", "changeRef", "flags"],
   },
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],

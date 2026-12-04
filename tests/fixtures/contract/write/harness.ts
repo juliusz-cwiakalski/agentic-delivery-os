@@ -55,7 +55,7 @@ export const GRAMMAR: ChangeRegisterGrammar = {
   prefixPattern: "^[A-Z][A-Z0-9]*$",
   segmentPattern: "^[a-z0-9][a-z0-9-]*$",
   numericPattern: "^[0-9]{2,}$",
-  casePolicy: "upper",
+  casePolicy: "uppercase",
   rows: [
     { prefix: "AC", bodyStyle: "numeric", widths: [2], scoped: false },
     { prefix: "PROOF", bodyStyle: "numeric", widths: [2], scoped: false },
@@ -142,7 +142,12 @@ export const CONTRACT_V1 = [
 ].join("\n");
 
 /** Build one harness over a fresh temporary repository. */
-export const createHarness = (options: { readonly contract?: string } = {}): Harness => {
+export const createHarness = (
+  options: {
+    readonly contract?: string;
+    readonly hasOwnerAnswer?: (ref: string, flag: string) => boolean;
+  } = {},
+): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
   const folder = join(root, FOLDER);
   mkdirSync(folder, { recursive: true });
@@ -253,7 +258,7 @@ export const createHarness = (options: { readonly contract?: string } = {}): Har
     },
     evidence: {
       hasVfact: () => true,
-      hasOwnerAnswer: () => false,
+      hasOwnerAnswer: options.hasOwnerAnswer ?? (() => false),
     },
     secretScan: (value) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/u.test(value),
   };

@@ -67,6 +67,7 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
     expect(Object.keys(classified[0]?.payload ?? {}).sort()).toEqual([
       "changeRef",
       "flag",
+      "flags",
       "reason",
     ]);
     expect(storedContract(target).flags.active).toEqual(["contract", "thin-coverage"]);
@@ -114,5 +115,27 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
     );
     expect((stale.error as { code?: string } | undefined)?.code).toBe("change.generation.stale");
     expect(String((stale.error as { summary?: string } | undefined)?.summary)).toContain("gen-");
+  });
+
+  test("an owner-signed flag is removable (F-27)", async () => {
+    const target = createHarness({
+      contract: CONTRACT_AT_FOUR,
+      hasOwnerAnswer: (_ref, flag) => flag === "security",
+    });
+    harness = target;
+    const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", "security"], {
+      "--confirm": "security",
+      "--role": "owner",
+    });
+    expect(confirmed.arm).toBe("contract");
+    const removed = await invoke(target, ["classify", CHANGE_REF, "--remove", "security"], {
+      "--remove": "security",
+      "--role": "owner",
+    });
+    expect(removed.arm).toBe("contract");
+    expect(storedContract(target).flags.active).not.toContain("security");
+    // The classification carries every applied flag (F-31), not only the first.
+    const event = target.events().filter((entry) => entry.kind === "change.classified").at(-1);
+    expect(event?.payload.flags).toEqual(["security"]);
   });
 });

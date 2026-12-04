@@ -148,6 +148,10 @@ describe("TC-EVT-002 change.classified has one kind, one writer and two producer
     expect(classified).toHaveLength(1);
     expect(classified[0]?.writer).toBe("contract");
     expect(payloadFieldViolations("change.classified", classified[0]?.payload ?? {})).toEqual([]);
+    // F-31: every applied flag rides in its own member, not only the first, and
+    // the reason states no tripwire claim this path never computed.
+    expect(classified[0]?.payload.flags).toEqual(["contract"]);
+    expect(String(classified[0]?.payload.reason)).not.toContain("tripwire");
     // No content revision; the generation moved.
     expect(result.report.revisionAfter).toBe(result.report.revisionBefore);
     expect(result.report.generationAfter).not.toBe(result.report.generationBefore);

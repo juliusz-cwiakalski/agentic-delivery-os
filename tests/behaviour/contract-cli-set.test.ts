@@ -11,6 +11,7 @@ import {
   createHarness,
   type Harness,
   invoke,
+  storedContract,
   writeForm,
 } from "../fixtures/contract/write/harness";
 
@@ -45,7 +46,8 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     });
     expect(written.arm).toBe("contract");
     expect(written.revision).toBe(1);
-    // The form carries the seven sections; the write names the ones it replaced.
+    // The form carries the author's six sections; `flags` is never written by
+    // `set` and changes only through `contract classify` (F-7).
     expect(written.sections).toEqual([
       "goal",
       "criteria",
@@ -53,7 +55,6 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       "decisions",
       "proofs",
       "work",
-      "flags",
     ]);
     expect(String(written.nextCommand)).toContain("contract");
     expect(target.readContractFile()).toContain('title: "the probe change"');
@@ -61,8 +62,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(target.commits).toHaveLength(1);
   });
 
-  test("the printed form carries the base revision and the tool's docs proposals", async () => {
-    // The stored contract declares one current-truth document, so the preflight
+  test("the printed form carries the base revision and the tool's docs proposals", async () => {    // The stored contract declares one current-truth document, so the preflight
     // proposes it as a `docs:` candidate (DEC-14) and the form carries it.
     const stored = CONTRACT_V1.replace(
       'paths: ["packages/core/src/index.ts"]',
@@ -86,6 +86,90 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(String(form.path)).not.toContain(target.folder);
     expect(existsSync(join(target.root, target.folder, "chg-GH-901-contract.yaml"))).toBe(true);
     expect(target.readContractFile()).toBe(stored);
+    expect(target.commits).toHaveLength(0);
+  });
+
+  test("set allocates id-less items, substitutes the alias, mints the step and never writes flags (F-7, F-8, F-15)", async () => {
+    const target = createHarness();
+    harness = target;
+    const form = writeForm(
+      target,
+      "allocated-set.yaml",
+      [
+        'title: "the allocated set"',
+        'kind: "feature"',
+        "goal: {statement: \"the allocated set\", docs: none, scope: {in: [\"the probe\"]}, nonGoals: []}",
+        "criteria:",
+        '  - {alias: "c1", type: "example", statement: "the criterion the phase cites"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        "  phases:",
+        '    - {title: "deliver the probe", goal: "the probe lands",',
+        '       criteria: ["c1"], paths: ["packages/core/src/index.ts"], dependsOn: [],',
+        '       verify: [], steps: [{action: "write the probe", verify: []}],',
+        "       handover: {required: false, nextInputs: []}}",
+        'flags: {active: ["security"], removed: [], risks: []}',
+        "",
+      ].join("\n"),
+    );
+
+    const written = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect(written.arm).toBe("contract");
+    // F-8: the tool minted both identifiers; F-15: the alias and the step.
+    const ids = (written.allocations as readonly { readonly id: string }[]).map(
+      (allocation) => allocation.id,
+    );
+    expect(ids).toEqual(["AC-01", "PH-01", "PH-01-S01"]);
+    expect(written.aliases).toEqual({ c1: "AC-01" });
+    // F-7: `set` never writes the flags section.
+    expect(written.sections).not.toContain("flags");
+
+    const document = storedContract(target);
+    expect(document.criteria[0]?.id).toBe("AC-01");
+    expect(document.work.phases[0]?.id).toBe("PH-01");
+    expect(document.work.phases[0]?.criteria).toEqual(["AC-01"]);
+    expect(document.work.phases[0]?.steps[0]?.id).toBe("PH-01-S01");
+    expect(document.flags.active).toEqual([]);
+    const bytes = target.readContractFile() ?? "";
+    expect(bytes).not.toContain("alias");
+    expect(bytes).not.toContain("c1");
+    expect(bytes).toContain('active: []');
+  });
+
+  test("set refuses a duplicate explicit identifier (F-8)", async () => {
+    const target = createHarness();
+    harness = target;
+    const form = writeForm(
+      target,
+      "duplicate-set.yaml",
+      [
+        'title: "the duplicate set"',
+        'kind: "feature"',
+        "goal: {statement: \"the duplicate set\", docs: none, scope: {in: [\"the probe\"]}, nonGoals: []}",
+        "criteria:",
+        '  - {id: "AC-01", type: "example", statement: "one"}',
+        '  - {id: "AC-01", type: "example", statement: "the duplicate"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        '  phases: [{id: "PH-01", title: "deliver the probe", goal: "g", criteria: ["AC-01"],',
+        '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+        "    handover: {required: false, nextInputs: []}}]",
+        "",
+      ].join("\n"),
+    );
+    const refused = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect((refused.error as { code?: string } | undefined)?.code).toBe("change.id.duplicate");
+    expect(target.readContractFile()).toBeUndefined();
     expect(target.commits).toHaveLength(0);
   });
 });

@@ -36,7 +36,7 @@ import {
   type ContractSection,
 } from "#contracts";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
-import type { ChangeScannedString } from "./change-open-items.js";
+import { type ChangeScannedString, identifierViolations } from "./change-open-items.js";
 import {
   type ChangeCapsulePort,
   type ChangeGenerationFacts,
@@ -56,7 +56,11 @@ import {
   emitContractDocument,
   parseContractValue,
 } from "./contract-document.js";
-import { allocateIdentifiers, type ContractIdentifierMapping } from "./contract-identifiers.js";
+import {
+  allocateIdentifiers,
+  type ContractIdentifierMapping,
+  parseStepIdentifier,
+} from "./contract-identifiers.js";
 
 /** The four writing verbs (F-2). */
 export const CONTRACT_WRITE_VERBS = ["set", "add", "revise", "classify"] as const;
@@ -93,6 +97,232 @@ export const CONTRACT_AUTHOR_SECTIONS: readonly ContractSection[] = [
   "proofs",
   "work",
 ];
+
+/** One allocatable list a `set` form can carry, with its prefix (F-8). */
+type SetListSpec = {
+  readonly section: ContractSection;
+  readonly path: readonly string[];
+  readonly prefix: string;
+};
+
+/**
+ * The lists `set` allocates: every change-local list the author owns. `flags`
+ * is absent on purpose — the section changes only through `contract classify`
+ * (F-7).
+ */
+const SET_LIST_SPECS: readonly SetListSpec[] = [
+  { section: "criteria", path: ["criteria"], prefix: "AC" },
+  { section: "facts", path: ["facts"], prefix: "VFACT" },
+  { section: "decisions", path: ["decisions", "taken"], prefix: "DEC" },
+  { section: "decisions", path: ["decisions", "openQuestions"], prefix: "OQ" },
+  { section: "proofs", path: ["proofs", "obligations"], prefix: "PROOF" },
+  { section: "proofs", path: ["proofs", "tests"], prefix: "TC" },
+  { section: "work", path: ["work", "phases"], prefix: "PH" },
+  { section: "goal", path: ["goal", "nonGoals"], prefix: "NG" },
+  { section: "goal", path: ["goal", "scope", "interfaces"], prefix: "API" },
+];
+
+/** The step identifier parts, read as fields (the allocator owns the grammar). */
+const parseStepIdentifierValue = parseStepIdentifier;
+
+/** The step groups one stored list of phases already carries, by phase id. */
+const storedStepGroups = (phases: unknown): Map<string, number[]> => {
+  const groups = new Map<string, number[]>();
+  if (!Array.isArray(phases)) return groups;
+  for (const phase of phases) {
+    if (!isRecord(phase)) continue;
+    const parent = line(phase.id);
+    if (parent === undefined || !Array.isArray(phase.steps)) continue;
+    const used = groups.get(parent) ?? [];
+    for (const step of phase.steps) {
+      if (!isRecord(step)) continue;
+      const parsed = typeof step.id === "string" ? parseStepIdentifierValue(step.id) : undefined;
+      if (parsed !== undefined) used.push(parsed.group);
+    }
+    groups.set(parent, used);
+  }
+  return groups;
+};
+
+/** One step awaiting an allocated identifier, with the object it belongs to. */
+type PendingStep = {
+  readonly parent: string;
+  readonly group: number;
+  readonly step: Record<string, unknown>;
+};
+
+/** Give one phase's id-less steps their `PH-<nn>-S<nn>` requests (F-15). */
+const collectStepRequests = (
+  phase: Record<string, unknown>,
+  parent: string,
+  groups: Map<string, number[]>,
+  field: string,
+  failures: ContractFailure[],
+  pending: PendingStep[],
+): void => {
+  if (!Array.isArray(phase.steps)) return;
+  const used = [...(groups.get(parent) ?? [])];
+  for (const [index, step] of (phase.steps as unknown[]).entries()) {
+    if (!isRecord(step)) continue;
+    const id = line(step.id);
+    if (id !== undefined) {
+      const parsed = parseStepIdentifierValue(id);
+      if (parsed === undefined || parsed.parent !== parent) {
+        failures.push(
+          failure(
+            "change.schema.invalid",
+            `${field}.steps[${String(index)}].id`,
+            "a step identifier is PH-<nn>-S<nn> of its phase",
+          ),
+        );
+      }
+      continue;
+    }
+    const group = nextStepGroup(parent, used);
+    used.push(group);
+    pending.push({ parent, group, step });
+  }
+  groups.set(parent, used);
+};
+
+/**
+ * Allocate every identifier a `set` form's items need (F-8, F-15): an id-less
+ * creation is minted by the tool, an id-carrying item is validated against the
+ * register grammar and the duplicate rule, a step is allocated `PH-<nn>-S<nn>`,
+ * and a temporary alias is substituted and never stored.
+ *
+ * `value` already carries the form's sections; this helper rewrites the lists in
+ * place and returns the value plus the one atomic mapping. A failure returns no
+ * mapping, so the caller writes nothing.
+ */
+const prepareSetSections = (input: {
+  readonly value: Record<string, unknown>;
+  readonly stored: Record<string, unknown> | undefined;
+  readonly current: ContractDocument | undefined;
+  readonly grammar: ChangeRegisterGrammar;
+  readonly idempotencyKey: string;
+  readonly sections: readonly ContractSection[];
+}):
+  | { readonly value: Record<string, unknown>; readonly mapping: ContractIdentifierMapping }
+  | { readonly failures: readonly ContractFailure[] } => {
+  const failures: ContractFailure[] = [];
+  const included = new Set<string>(input.sections);
+  const baseIds = input.current === undefined ? [] : collectContractIdentifiers(input.current);
+  const replacedBaseIds = new Set<string>();
+  if (input.stored !== undefined) {
+    for (const spec of SET_LIST_SPECS) {
+      if (!included.has(spec.section)) continue;
+      const list = readPath(input.stored, spec.path);
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        const id = knownId(item);
+        if (id !== undefined) replacedBaseIds.add(id);
+      }
+    }
+  }
+  const existing = baseIds.filter((id) => !replacedBaseIds.has(id));
+  const seen = new Set<string>(existing);
+  const creations: {
+    readonly prefix: string;
+    readonly alias?: string;
+    readonly scope?: string;
+  }[] = [];
+  const value: Record<string, unknown> = { ...input.value };
+
+  for (const spec of SET_LIST_SPECS) {
+    if (!included.has(spec.section)) continue;
+    const raw = readPath(value, spec.path);
+    if (!Array.isArray(raw)) continue;
+    for (const [index, item] of raw.entries()) {
+      const field = `${spec.path.join(".")}[${String(index)}]`;
+      const id = knownId(item);
+      if (id !== undefined) {
+        for (const issue of identifierViolations(id, input.grammar, `${field}.id`)) {
+          failures.push(failure(issue.code, issue.field, issue.detail));
+        }
+        if (seen.has(id)) {
+          failures.push(
+            failure("change.id.duplicate", `${field}.id`, `${id} is stored more than once`),
+          );
+        }
+        seen.add(id);
+        if (!existing.includes(id)) existing.push(id);
+        continue;
+      }
+      const alias = aliasOf(item);
+      if (alias !== undefined && !ALIAS_TOKEN.test(alias)) {
+        failures.push(failure("change.schema.invalid", `${field}.alias`, "the alias is a token"));
+      }
+      const scope = scopeOf(item);
+      creations.push({
+        prefix: spec.prefix,
+        ...(alias === undefined ? {} : { alias }),
+        ...(scope === undefined ? {} : { scope }),
+      });
+    }
+  }
+
+  if (failures.length > 0) return { failures };
+  const allocated = allocateIdentifiers({
+    grammar: input.grammar,
+    existing,
+    creations,
+    idempotencyKey: input.idempotencyKey,
+  });
+  if (!allocated.ok) return { failures: allocated.failures };
+  const allocations = [...allocated.mapping.allocations];
+  const aliases = { ...allocated.mapping.aliases };
+  const pendingSteps: PendingStep[] = [];
+  const groups = storedStepGroups(readPath(input.stored ?? {}, ["work", "phases"]));
+  let creationIndex = 0;
+
+  for (const spec of SET_LIST_SPECS) {
+    if (!included.has(spec.section)) continue;
+    const list = readPath(value, spec.path);
+    if (!Array.isArray(list)) continue;
+    for (const [index, item] of list.entries()) {
+      const field = `${spec.path.join(".")}[${String(index)}]`;
+      let phase = item;
+      if (knownId(item) === undefined) {
+        const allocation = allocations[creationIndex];
+        creationIndex += 1;
+        if (allocation === undefined) {
+          failures.push(failure("change.schema.invalid", field, "an item was not allocated"));
+          continue;
+        }
+        phase = withId(stripAllocationFields(item), allocation.id);
+        list[index] = phase;
+      }
+      if (spec.section !== "work" || !isRecord(phase)) continue;
+      const parent = knownId(phase);
+      if (parent === undefined) continue;
+      collectStepRequests(phase, parent, groups, field, failures, pendingSteps);
+    }
+    writePath(value, spec.path, list);
+  }
+  if (failures.length > 0) return { failures };
+
+  if (pendingSteps.length > 0) {
+    const steps = allocateIdentifiers({
+      grammar: input.grammar,
+      existing: [...existing, ...allocations.map((allocation) => allocation.id)],
+      creations: [],
+      steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
+      idempotencyKey: input.idempotencyKey,
+    });
+    if (!steps.ok) return { failures: steps.failures };
+    allocations.push(...steps.mapping.allocations);
+    pendingSteps.forEach((pending, index) => {
+      const step = steps.mapping.allocations[index];
+      if (step !== undefined) pending.step.id = step.id;
+    });
+  }
+
+  return {
+    value: substituteAliases(value, aliases) as Record<string, unknown>,
+    mapping: { idempotencyKey: input.idempotencyKey, allocations, aliases },
+  };
+};
 
 /** The section a verb writes when the invocation names none. */
 export const contractSectionsOf = (request: ContractWriteRequest): readonly ContractSection[] => {
@@ -518,6 +748,49 @@ const withId = (item: unknown, id: string): Record<string, unknown> =>
 
 const knownId = (item: unknown): string | undefined => (isRecord(item) ? line(item.id) : undefined);
 
+/** The temporary alias a creation declares in its form (AC-F3-2, F-15). */
+const aliasOf = (item: unknown): string | undefined => (isRecord(item) ? line(item.alias) : undefined);
+
+/** The declared scope a scoped creation names (F-15). */
+const scopeOf = (item: unknown): string | undefined =>
+  isRecord(item) ? line(item.scope) : undefined;
+
+/** Strip the form-only allocation fields; a stored item never carries them. */
+const stripAllocationFields = (item: unknown): unknown => {
+  if (!isRecord(item)) return item;
+  const { alias: _alias, scope: _scope, ...rest } = item;
+  return rest;
+};
+
+/** The alias syntax one write accepts: a token of two or more characters. */
+const ALIAS_TOKEN = /^[A-Za-z][A-Za-z0-9-]{1,}$/u;
+
+/** Resolve every temporary alias to its allocated identifier, in every string. */
+const substituteAliases = (
+  value: unknown,
+  aliases: Readonly<Record<string, string>>,
+): unknown => {
+  const entries = Object.entries(aliases);
+  if (entries.length === 0) return value;
+  const walk = (node: unknown): unknown => {
+    if (typeof node === "string") {
+      return entries.reduce((text, [alias, id]) => text.split(alias).join(id), node);
+    }
+    if (Array.isArray(node)) return node.map(walk);
+    if (isRecord(node)) {
+      const next: Record<string, unknown> = {};
+      for (const key of Object.keys(node)) next[key] = walk(node[key]);
+      return next;
+    }
+    return node;
+  };
+  return walk(value);
+};
+
+/** The next free step group for a parent over the stored and batch steps. */
+const nextStepGroup = (_parent: string, used: readonly number[]): number =>
+  used.length === 0 ? 1 : Math.max(...used) + 1;
+
 /** The next allowed command a write or a refusal prints (AC-F2-7). */
 export const contractNextCommand = (input: {
   readonly verb: ContractWriteVerb;
@@ -616,22 +889,37 @@ const mergeContractValue = (
       ...(line(source.kind) === undefined ? {} : { kind: source.kind }),
       ...(source.milestone === undefined ? {} : { milestone: source.milestone }),
     };
-    for (const section of CONTRACT_SECTIONS) {
-      if (source[section] !== undefined) value[section] = source[section];
+    const writtenSections = CONTRACT_AUTHOR_SECTIONS.filter(
+      (section) => source[section] !== undefined,
+    );
+    for (const section of writtenSections) {
+      value[section] = JSON.parse(JSON.stringify(source[section]));
     }
     if (source.notes !== undefined) value.notes = source.notes;
+    // F-8, F-15: `set` allocates exactly as `add` does, and F-7: `flags` is
+    // never written here — the section changes only through `contract classify`.
+    const prepared = prepareSetSections({
+      value,
+      stored,
+      current,
+      grammar,
+      idempotencyKey: request.idempotencyKey,
+      sections: writtenSections,
+    });
+    if ("failures" in prepared) return { ok: false, failures: prepared.failures };
+    value = prepared.value;
     const parsed = parseContractValue(value, { milestone });
     if (!parsed.ok) return { ok: false, failures: parsed.failures };
     return {
       ok: true,
       document: parsed.document,
-      mapping: { idempotencyKey: request.idempotencyKey, allocations: [], aliases: {} },
-      sections: CONTRACT_SECTIONS.filter((section) => source[section] !== undefined),
+      mapping: prepared.mapping,
+      sections: writtenSections,
       event: {
         kind: "contract.written",
         payload: {
           revision: parsed.document.revision,
-          sections: CONTRACT_SECTIONS.filter((section) => source[section] !== undefined),
+          sections: writtenSections,
           reason,
           throughCommand: "set",
         },
@@ -653,6 +941,8 @@ const mergeContractValue = (
   }
 
   value = JSON.parse(JSON.stringify(stored)) as Record<string, unknown>;
+  // F-28: the stored provenance names the verb that wrote this revision.
+  value.generatedBy = request.generatedBy;
 
   if (request.verb === "classify") {
     const flags = readPath(value, ["flags"]);
@@ -741,7 +1031,8 @@ const mergeContractValue = (
         kind: "change.classified",
         payload: {
           flag: applied[0] ?? "",
-          reason: `confirmed ${(request.confirm ?? []).join(",") || "none"}; removed ${(request.remove ?? []).join(",") || "none"}; kind ${parsed.document.kind}; shape ${parsed.document.work.phases.length} phases; tripwire none`,
+          flags: applied,
+          reason: `confirmed ${(request.confirm ?? []).join(",") || "none"}; removed ${(request.remove ?? []).join(",") || "none"}; kind ${parsed.document.kind}; shape ${parsed.document.work.phases.length} phases`,
           ...(request.reason === undefined ? {} : { reference: request.reason }),
           changeRef: request.changeRef,
         },
@@ -776,19 +1067,43 @@ const mergeContractValue = (
 
   const updateId = request.itemId ?? form.supersedes;
   const incoming = itemsOf(request.form ?? {});
+  const creationRequestOf = (
+    item: unknown,
+  ): { readonly prefix: string; readonly alias?: string; readonly scope?: string } => {
+    const alias = aliasOf(item);
+    const scope = scopeOf(item);
+    return {
+      prefix,
+      ...(alias === undefined ? {} : { alias }),
+      ...(scope === undefined ? {} : { scope }),
+    };
+  };
+  for (const item of incoming) {
+    const alias = aliasOf(item);
+    if (alias !== undefined && !ALIAS_TOKEN.test(alias)) {
+      return {
+        ok: false,
+        failures: [failure("change.schema.invalid", "form.alias", "the alias is a token")],
+      };
+    }
+  }
+  const replacements = itemsOf(form);
   const mapping = allocateIdentifiers({
     grammar,
     existing: existingIds,
     creations:
       updateId === undefined
-        ? incoming.filter((item) => knownId(item) === undefined).map(() => ({ prefix }))
+        ? incoming.filter((item) => knownId(item) === undefined).map(creationRequestOf)
         : section === "decisions" && form.supersedes !== undefined
-          ? [{ prefix }]
+          ? replacements.slice(0, 1).map(creationRequestOf)
           : [],
     updates: [],
     idempotencyKey: request.idempotencyKey,
   });
   if (!mapping.ok) return { ok: false, failures: mapping.failures };
+  const allocations = [...mapping.mapping.allocations];
+  const aliases = { ...mapping.mapping.aliases };
+  const touched = new Set<string>();
 
   if (updateId !== undefined) {
     if (!existingIds.includes(updateId)) {
@@ -813,13 +1128,21 @@ const mergeContractValue = (
         ],
       };
     }
+    touched.add(targetId);
     if (form.supersedes !== undefined && section === "decisions") {
       list[index] = { ...(list[index] as Record<string, unknown>), status: "superseded" };
       const successor = itemsOf(form);
       const allocation = mapping.mapping.allocations[0];
       const nextItems = successor.map((item) =>
-        withId(item, allocation?.id ?? request.itemId ?? targetId),
+        withId(
+          stripAllocationFields(item),
+          allocation?.id ?? request.itemId ?? targetId,
+        ),
       );
+      for (const next of nextItems) {
+        const nextId = knownId(next);
+        if (nextId !== undefined) touched.add(nextId);
+      }
       list.push(...nextItems);
     } else {
       const patch = itemsOf(form)[0];
@@ -829,7 +1152,9 @@ const mergeContractValue = (
           failures: [failure("change.schema.invalid", "form", "the revise form carries no item")],
         };
       }
-      const kept = isRecord(patch) ? { ...patch, id: targetId } : patch;
+      const kept = isRecord(patch)
+        ? { ...(stripAllocationFields(patch) as Record<string, unknown>), id: targetId }
+        : patch;
       list[index] = kept;
     }
   } else {
@@ -858,10 +1183,11 @@ const mergeContractValue = (
             failures: [failure("change.ref.unresolved", "id", `${id} is not stored in ${section}`)],
           };
         }
-        list[target] = item;
+        list[target] = stripAllocationFields(item);
+        touched.add(id);
         continue;
       }
-      const allocation = mapping.mapping.allocations[creationIndex];
+      const allocation = allocations[creationIndex];
       creationIndex += 1;
       if (allocation === undefined) {
         return {
@@ -869,18 +1195,57 @@ const mergeContractValue = (
           failures: [failure("change.schema.invalid", "form", "an item was not allocated")],
         };
       }
-      list.push(withId(item, allocation.id));
+      const created = withId(stripAllocationFields(item), allocation.id);
+      list.push(created);
+      touched.add(allocation.id);
+    }
+  }
+
+  // F-15: a step is allocated `PH-<nn>-S<nn>` by the tool, never by hand.
+  if (section === "work") {
+    const pendingSteps: PendingStep[] = [];
+    const stepFailures: ContractFailure[] = [];
+    const groups = storedStepGroups(list);
+    for (const [index, phase] of list.entries()) {
+      if (!isRecord(phase)) continue;
+      const parent = knownId(phase);
+      if (parent === undefined || !touched.has(parent)) continue;
+      collectStepRequests(
+        phase,
+        parent,
+        groups,
+        `work.phases[${String(index)}]`,
+        stepFailures,
+        pendingSteps,
+      );
+    }
+    if (stepFailures.length > 0) return { ok: false, failures: stepFailures };
+    if (pendingSteps.length > 0) {
+      const steps = allocateIdentifiers({
+        grammar,
+        existing: [...existingIds, ...allocations.map((allocation) => allocation.id)],
+        creations: [],
+        steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
+        idempotencyKey: request.idempotencyKey,
+      });
+      if (!steps.ok) return { ok: false, failures: steps.failures };
+      allocations.push(...steps.mapping.allocations);
+      pendingSteps.forEach((pending, index) => {
+        const step = steps.mapping.allocations[index];
+        if (step !== undefined) pending.step.id = step.id;
+      });
     }
   }
 
   writePath(value, path, list);
-  value.revision = section === "flags" ? current.revision : current.revision + 1;
-  const parsed = parseContractValue(value, { milestone });
+  value.revision = current.revision + 1;
+  const substituted = substituteAliases(value, aliases) as Record<string, unknown>;
+  const parsed = parseContractValue(substituted, { milestone });
   if (!parsed.ok) return { ok: false, failures: parsed.failures };
   return {
     ok: true,
     document: parsed.document,
-    mapping: mapping.mapping,
+    mapping: { idempotencyKey: request.idempotencyKey, allocations, aliases },
     sections: [section],
     event: {
       kind: "contract.written",

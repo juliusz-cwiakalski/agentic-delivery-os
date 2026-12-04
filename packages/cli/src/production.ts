@@ -8267,7 +8267,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 const read = contractRead(ref);
                 return read.ok && read.document.facts.some((fact) => fact.id === id);
               },
-              hasOwnerAnswer: (): boolean => false,
+              // F-27: the owner's signature is the T1 `change.classified` event
+              // `blockers answer --flag <flag>` appends, whose event key is the
+              // delivered `change.classified:<ref>:<flag>` identity. A contract
+              // classification derives a different key, so it is never mistaken
+              // for the owner's answer.
+              hasOwnerAnswer: (ref, flag): boolean => {
+                const located = contractStore.resolve(ref);
+                if (!located.ok) return false;
+                return readContractEvents(located.folder).some(
+                  (event) =>
+                    event.kind === "change.classified" &&
+                    event.eventKey === `change.classified:${ref}:${flag}`,
+                );
+              },
             },
             secretScan: (value) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
           },
