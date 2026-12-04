@@ -2,6 +2,211 @@
 # GH-337: M3-S3: GitLab code-host adapter, CLI-first (M3)
 # Milestone "M3: Harness and tracker integrations".
 #
+# Plan revision v1.4 (2026-12-04). Code-review iteration 2 (FAIL) remediation.
+# Appends phase 9, "Code review remediation (iteration 2)", and changes
+# nothing else in phases 1 to 8: their ids, order, kinds, scope and ownership
+# are byte-unchanged, phase 8's comment included, and no phase is reopened.
+# The authority for every item of the phase is
+# code-review/review-iter-2.yaml (status FAIL at 7174b2631: 0 critical,
+# 1 high, 2 medium, 6 low, 5 info; spec_compliance FAIL and plan_compliance
+# FAIL; 35 of 37 ACs met, AC-F4-1 and AC-F6-2 partial, 0 not met), read with
+# the PM's remediation brief of 2026-12-04, which decided each direction the
+# phase takes and made this the last remediation round before review
+# iteration 3. The spec is v1.2 and is NOT EDITED: with the vendor's
+# usage-event hook disabled, its section 8.4.2, section 10, section 20 and
+# NFR-7 statements become true as they stand. The test plan is v1.4 as read
+# in the working tree (73 cases). Every finding, file and line the review
+# names was re-read in the delivered tree at the review head before this
+# revision relied on it, and five of its claims were reproduced: F-3, F-4
+# and F-5 with injected runners only (no process, no network) — a
+# JSON-object, a number and an envelope-shaped trace answer "GitLab job
+# trace has no text" or the parsed value at HTTP 200 on both production
+# transports; a block cut off inside its headers, a status line alone and
+# the binary's no-header-lines shape all read as a bare status with the
+# body dropped; `draft:`, `DRAFT:`, `[draft]` and `(DRAFT)` keep their
+# marker; F-9 by `TMPDIR=$PWD/tmp/tmpdir pnpm format:check` (exit 1 on
+# gitlab-read-parity.test.ts:264-266); and the proposed terminator set of
+# F-4, which parses every real `-i` shape the review captured and refuses
+# the two truncated ones. F-1's mechanism is read from the source
+# (`environmentFor` forwards no switch) and from the review's own request
+# log; the binary was NOT run for this revision, which is why the phase
+# makes the reference-host capture its first act rather than its last.
+# What this revision does, and why:
+#   - v1.3's statements below that describe v1.3's own shape are read WITH
+#     this revision and are not rewritten: "The plan now carries EIGHT
+#     phases" and phase 8's reader census describe the plan as v1.3
+#     authored it. The plan now carries NINE phases; phase 9's own comment
+#     carries its reader census.
+#   - WHY A SECOND DELIVERY PHASE FOLLOWS THE FIRST. For the reason v1.3
+#     appended phase 8 (J-14): the lifecycle's review stage runs after the
+#     finalize declaration, so a review's remediation is appended after the
+#     last phase. Phase 7's release obligations are consumed after phase 9
+#     is complete; its pull-request body is read with BOTH remediation
+#     phases' owed-work proposals.
+#   - THE ROOT CAUSE, STATED ONCE. Iteration 2 found the change asserting
+#     properties of an environment it had never observed. A request count
+#     was asserted at the adapter's own seam while the real binary doubled
+#     it on the wire; normalized values were asserted only as parity
+#     between two paths that share ONE normalizer, so a normalizer wrong
+#     identically on both passed; "the documented shape" named fields no
+#     document has and "what the binary prints" named bytes the binary
+#     never printed; and a gate was recorded green from a run that does
+#     not hold at the committed tree. THE RULE PHASE 9 ADDS: a claim about
+#     what a third-party binary sends or prints is OBSERVED through the
+#     production transport in a committed capture, never read from source
+#     alone; a guard asserts the VALUE (parity included); a provenance
+#     names what its fixture contains and nothing more; and a green gate is
+#     recorded only from a whole-tree run AFTER the last edit of a phase.
+#   - RE-OWNERSHIP, DECLARED. Phase 9 RE-OWNS the two ACs the review
+#     grades partial (AC-F6-2, newly partial; AC-F4-1, the residual of
+#     iteration 1) and RE-PROVES arms of twelve more whose primary ownership
+#     stays where it is. No case id is allocated and no primary owner
+#     moves.
+#   - THE SCOPE RULE, APPLIED AGAIN. Phase 9's scope was derived from its
+#     verify line exactly as phases 1 to 8 were (THE SCOPE RULE below), and
+#     its reader census is in its comment. Two kinds of declared path are
+#     new to a remediation phase of this plan: the pm-notes ledger, which
+#     this phase CORRECTS by an appended entry and which every phase's
+#     evidence commit has carried as disclosed drift until now, and the
+#     committed reference-host capture the telemetry finding makes
+#     necessary.
+#   - THE DECLARED TRANSIENTS STAY EXACTLY TWO, and phase 9 opens none;
+#     both windows ended at the lifecycle's documentation phase.
+#   - FOUR ESCALATION TRIGGERS ARE ADDED at the end of the stop-and-report
+#     list, for the four classes this review found that no earlier trigger
+#     named: a second request on the preferred transport (F-1); a guard
+#     that asserts parity without a value (the half of F-2 no trigger
+#     covered); a provenance naming a source that does not contain it (the
+#     half of F-7 about labels and comments); and a malformation read as an
+#     observed fact (F-4). FIVE findings were instances of classes the
+#     triggers of v1.2 and v1.3 ALREADY carried — F-2 (a test passing only
+#     against what the change itself authored), F-3 (a successful text body
+#     re-classified as a payload failure), F-7 (a fixture asserting a shape
+#     no provider documents, and a parser matching a hand-written string),
+#     F-9 (a gate reported green while the check did not hold) — so a
+#     trigger alone did not prevent them; phase 9 therefore pairs each
+#     trigger with an observation, and its comment says which finding is
+#     which.
+#   - NO ITEM IN PHASE 9 WAITS ON A PM DECISION. The PM's brief decided
+#     every direction. What the remediation contradicts are statements of
+#     TEST PLAN v1.4 and six sentences of `doc/spec/**`; both are FLAGGED
+#     in the phase comment and in the plan-writer's report, never fixed
+#     here: the test plan is its owner's to reopen, and a `doc/spec/**`
+#     page moves only through the PM's documentation route.
+#   - OWED WORK OUTSIDE THIS LANE, NOT SCOPED. The closeout read-gated
+#     divergence (iteration-1 F-16) and the `approvals` promotion note
+#     (iteration-2 F-13) stay what the PM recorded: proposals in the pull
+#     request, because the lane creates no tracker ticket. Neither is a
+#     phase-9 edit and `packages/core/**` is untouched.
+#   No guardrail, non-extension or gate was widened, no gate command lost
+#   its `TMPDIR=$PWD/tmp/tmpdir` prefix, and the closed operation set
+#   stays at ten.
+#
+# PLAN-AUTHOR JUDGEMENT CALLS OF v1.4 (recorded so the reviewer can
+# challenge them rather than discover them; J-1 to J-24 are unchanged):
+#   - J-25 (the appended phase): id 9, `kind: delivery`, after phase 8, for
+#     J-14's lifecycle reason; it depends on the six delivery phases and on
+#     phase 8, whose work it remediates and completes.
+#   - J-26 (F-1, how "observed" is proven without a spawn): two halves, as
+#     the PM named them. The switch lands in `environmentFor`; the
+#     observation is a committed reference-host loopback capture taken
+#     through the production transport with its default `execFile` runner,
+#     and the suite is a CAPTURE-DRIVEN assertion over it. No case spawns
+#     and none reaches a provider (test plan section 1.2, OFFLINE-TP), so
+#     the capture is the only place the wire can be observed. The control
+#     arm is taken BEFORE the first edit: the delivered transport at the
+#     review head is the only production code that builds the switch-less
+#     environment, and a control produced later by deleting the key by hand
+#     would be the hand-edited capture the trigger forbids.
+#   - J-27 (F-1 and F-7(1), one capture): ONE reference-host session yields
+#     both the request log and the real `-i` bytes, committed as ONE file,
+#     `glab-loopback-capture.json`. It records header NAMES and a
+#     credential-present boolean — never a header value, never the host's
+#     `PATH`, never a loopback address, never the event's platform
+#     properties — and it maps the example identity `gitlab.example.com`
+#     onto the loopback socket through the isolated configuration the
+#     procedure writes, so the committed bytes pass the sanitization scan
+#     UNEDITED.
+#   - J-28 (F-1, the window): "exactly the shaped requests" is EXERCISED at
+#     one version (1.135.0). For the rest of the window the delivery READS
+#     five tagged sources (v1.30.0, v1.60.0, v1.63.0, v1.72.0 and v1.135.0)
+#     for every outbound call site an `api` run reaches and disables each
+#     by its documented environment switch. The start-up update check that
+#     the review's own source read shows at v1.72.0 is the second such
+#     site; it is CONDITIONAL, because whether an `api` run reaches it at
+#     an in-window release is a fact the read establishes, not one this
+#     plan composes. A site no switch disables is a stop. This is the one
+#     item the brief did not name: the PM may strike it, and striking it
+#     leaves the claim true at the exercised version only.
+#   - J-29 (F-3, which rule): the reviewer's. Both transports decide the
+#     body's form from the REQUEST's declared `Accept`: exactly
+#     `text/plain` means the raw text string, never parsed. The response
+#     content type is not read, because the seam carries none (E-30) and a
+#     rule that needed it would be a contract change (Appendix B). The
+#     closed `{ text }` envelope arm STAYS in the reader for an injected
+#     seam; after this phase no production transport can deliver it, and
+#     the code says so instead of implying a production path.
+#   - J-30 (F-3, "genuinely not text"): the reader's other-shape arm is
+#     re-pointed to an INJECTED 2xx body that is neither a string, nor the
+#     envelope, nor absent. Through both production transports the same
+#     wire bytes are a SUCCESS with exact bytes: the delivered arm at
+#     gitlab-log-excerpt.test.ts:190 pins the violation and FLIPS. An arm
+#     is injected only where no production transport can reach it, and the
+#     suite says so at the arm.
+#   - J-31 (F-4, the terminator set): CRLFCRLF, LFLF and LFCRLF, earliest
+#     match; a status line with no terminator is unparsable. LFLF stays
+#     because the delivered suites' synthetic blocks use it and it is not
+#     the binary's shape (they are relabelled, not trusted). This revision
+#     prototyped the set over the real shapes the review captured: every
+#     one parses or refuses as the phase requires.
+#   - J-32 (F-6, a pre-release build's refusal code):
+#     `provider.cli.version-unsupported`. The probe READ the version and it
+#     is not a release inside the declared window, which is the vocabulary's
+#     "outside the window" arm (TC-GLB-TRAN-003 step 2);
+#     `provider.cli.capability-unsupported` stays for output the parser
+#     cannot read. The other code was defensible; this one tells an
+#     operator the true reason.
+#   - J-33 (F-6, the floor's provenance): VERIFIED BY THE DELIVERY against
+#     the vendor's tagged source, never copied from the review's scratch
+#     copies (which are never staged). A bound whose provenance the
+#     delivery cannot establish is a stop, as v1.3's item (13) already
+#     required.
+#   - J-34 (F-7(3), remove or label): LABEL. Removing `approvals` from the
+#     fixtures would move the `approved` projection the conformance tenants
+#     pin — the parity re-adjudication v1.3's P-7 reserved for the PM — in
+#     the last round before a stalemate. The label makes the claim true now
+#     and names the removal as owed work.
+#   - J-35 (F-7(1), where the real bytes live): in the capture file only.
+#     They are never hand-copied into `glab-status-blocks.json`; that
+#     fixture keeps its synthetic arms under an honest label and cites the
+#     capture, so one fact has one copy.
+#   - J-36 (F-5, the constant): `GITLAB_DRAFT_MARKERS` keeps the three
+#     documented spellings as data and is MATCHED case-insensitively, the
+#     provider's own rule. `GITLAB_DRAFT_TITLE_PREFIX` stays `Draft: `. No
+#     spelling is invented and `wip` stays outside.
+#   - J-37 (F-9, the ledger): pm-notes is APPEND-ONLY for this phase: a
+#     correction entry supersedes the two false lines, which are not
+#     rewritten. The ledger is declared in a phase's scope for the first
+#     time because the PM's brief requires the correction and because the
+#     PM's own uncommitted entries (iteration-2 F-14) ride in the same
+#     commit.
+#   - J-38 (the info findings): iteration-2 F-12's status-reconstruction
+#     residual is recorded in TDR-0085 (a file already in scope; one
+#     sentence). F-10 and the doc rows F-1 needs are `doc/spec/**` and are
+#     the PM's documentation route; F-11 is the reviewer's stated choice to
+#     revisit and is not scoped; F-13 rides with F-16 as owed work.
+#   - J-39 (how the mutation controls are run): over a SCRATCH COPY under
+#     `tmp/tmpdir/`, once, with each failing output recorded in one
+#     pm-notes note. No tracked file is mutated and no suite mutates
+#     production code at run time: the house rule is injected fakes over
+#     `mock.module`, and a suite that edits the adapter to test itself is
+#     the fixture proving itself.
+#   - J-40 (TDR-0085 item 4): the text-declared rule and the refusal of an
+#     unterminated block are recorded as FACTS of the delivered transport
+#     under J-19's fences. If the PM or `@decision-advisor` judges either a
+#     change of WHAT is decided rather than of what is stated, it is routed
+#     as a decision: decision needed, consult `@decision-advisor`.
+#
 # Plan revision v1.3 (2026-12-04). Code-review iteration 1 (FAIL) remediation.
 # Appends phase 8, "Code review remediation (iteration 1)", and changes
 # nothing else in phases 1 to 7: their ids, order, kinds, scope and ownership
@@ -993,6 +1198,10 @@ tier:
     - "A FIXTURE ASSERTS A PAYLOAD SHAPE NO PROVIDER DOCUMENTS (THE ROOT CAUSE OF REVIEW ITERATION 1): a tenant, fixture or inline test body whose field names, nesting, envelope or cardinality a GitLab response does not document — a wrapper object around a listing the provider returns as a bare array, a per-job trace object, a field only the delivered fixtures carry — reaches a suite without a documented-schema or captured provenance; a provider-documented shape is kept out because dropping an invented one would turn a pinned projection red; or an invented wrapper stays an accepted shape beside the documented one (F-2, F-3, F-9; AC-F5-1, AC-F5-3, AC-F5-4): stop and report. The documented shape wins and the pin is re-pointed through the PM, never the shape."
     - "A PROBE OR PARSER MATCHES A HAND-WRITTEN STRING INSTEAD OF A CAPTURED ONE: a version pattern, a status-block fixture, a merge-refusal body, a draft marker or a version-window bound composed from expectation rather than taken from the real binary's captured output or the provider's documented schema, with the provenance recorded beside it; a capture edited by hand after it was taken; a bound that has no verifiable provenance and is left in place or moved silently; or a case in CI invoking a real `glab` or a real provider to obtain one (F-1, F-6, F-7, F-11, F-14; TDR-0085 C-1 and C-6; AC-F2-2, AC-F7-3): stop and report."
     - "A TEST PASSES ONLY AGAINST A TENANT THE CHANGE ITSELF AUTHORED: a suite proves a projection solely through a hand-built `ProviderResponse` or a body this change wrote, with no arm that drives the production client through both production transports over a provider-documented shape; a shape or capture fixture carries no provenance; or a suite is red at a phase's own commit while a subset run is reported as the whole (F-4, F-5, F-12, F-18; AC-F2-4, AC-F6-3, NFR-4): stop and report."
+    - "A SECOND REQUEST RIDES THE PREFERRED TRANSPORT (THE CLASS OF REVIEW ITERATION 2 F-1): telemetry, a usage or analytics event, an update or version check, a retry, a pagination or discovery request, or any request the adapter did not shape is observed on the wire for a CLI-transport invocation — in the reference-host loopback capture, in a vendor source read, or in any run; a switch the pinned window documents is left out because a source read alone called it unnecessary; an operator's stored configuration can re-enable one because the isolated configuration directory or the switch is missing from any invocation, the probe's included; a capture's control arm shows no event and the capture is still offered as proof; or a claim about what the binary sends rests on source alone with no committed observation (spec section 8.4.2, section 10, section 20, NFR-5, NFR-7; TC-GLB-TRAN-006, TC-GLB-TRAN-010, TC-GLB-EXCERPT-006): stop and report. A configuration key is never the remedy."
+    - "A GUARD ASSERTS PARITY WITHOUT A VALUE (THE CLASS OF REVIEW ITERATION 2 F-2): a SHAPE GUARD — a suite whose declared purpose is to prove the adapter right against a provider-documented shape or a committed capture — whose only assertion is that two paths agree, with no pinned normalized value, identity, status or collection on either side, so a normalizer that is wrong identically on both paths passes; a documented-shape payload the production code rejects on both transports while the suite passes; a pin produced by pasting a run's output instead of being written from the documented shape under the declared rules; or a mutation named as a control that is neither run nor recorded (AC-F2-4, NFR-4; TC-GLB-TRAN-008; the shape-guard suite): stop and report. A transport-parity REPLAY whose purpose is cross-transport identity (TC-GLB-TRAN-008, mirroring the delivered reference suite) is not this class while every operation and classification arm it replays is also pinned by a shape guard."
+    - "A FIXTURE'S PROVENANCE NAMES A SOURCE THAT DOES NOT CONTAIN IT (THE CLASS OF REVIEW ITERATION 2 F-7): a provenance string or a suite comment calls a fixture the GitLab REST reference's documented shape, what the pinned binary prints, or captured, while a field, a byte layout or a line in it appears in no such document or capture; a field the provider does not document is presented as documented instead of labelled; a hand-built `-i` block is called the binary's output; a capture is hand-copied into a second fixture or edited after it was taken; or a refusal arm's hand-written text is not labelled as such (spec Appendix D, test plan GAP-T5 and FIXTURE-TP; AC-F2-4, AC-F4-3): stop and report. Label or remove; never present."
+    - "A MALFORMATION IS READ AS AN OBSERVED FACT (THE CLASS OF REVIEW ITERATION 2 F-4): a status block with no header terminator, an output cut off inside its headers, or any answer whose status block does not parse is answered as a successful empty or partial result — an empty excerpt, an absent body, a status without its body — instead of the status-less refusal; or an absent body is produced from anything but a zero-length, terminated response (spec RSK-2, section 21; AC-F6-3; TDR-0085 C-4 and C-6; TC-GLB-TRAN-007, TC-GLB-TRAN-012, TC-GLB-EXCERPT-004): stop and report."
 defaultLeases:
   - "repo:main-tools"
 defaultWeightClass: standard
@@ -3816,3 +4025,962 @@ phases:
         target: doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md
         role: producer
     dependsOn: [1, 2, 3, 4, 5, 6]
+  - id: 9
+    title: "Code review remediation (iteration 2): the wire is observed against the real binary, the guards assert values, and every claim names what contains it"
+    kind: delivery
+    summary: "remediates code-review iteration 2 against the real binary and the provider: the child environment disables the vendor's usage-event hook and a committed reference-host loopback capture observes exactly the shaped requests through the production transport, the shape guards pin normalized values instead of parity alone, a trace whose bytes parse as JSON is raw text on both transports, an unterminated status block is refused and the binary's real -i shape is committed, the draft markers match case-insensitively, the probe refuses pre-release builds and the window's floor carries its verified provenance, every fixture provenance names what it contains, TDR-0085 cites one build and states the delivered transport, and the formatter divergence is fixed with the phase-8 ledger claim corrected by an appended entry"
+    # Scope: code-review/review-iter-2.yaml (FAIL at 7174b2631; the
+    # authority for every item below: F-1 high, F-2 and F-3 medium, F-4 to
+    # F-9 low, F-10 to F-14 info); the PM's remediation brief of 2026-12-04
+    # (the direction of each item); spec v1.2 (F-2, F-3, F-4, F-6; API-6;
+    # DM-3, DM-5, DM-8; DEC-4, DEC-7; NFR-3, NFR-4, NFR-5, NFR-7; section
+    # 8.4.2; section 10; section 20; section 21; RSK-1, RSK-2, RSK-5,
+    # RSK-9; Appendix B items 1 to 6; Appendix D; OQ-2); test plan v1.4
+    # (the cases named under RE-OWNED and RE-PROVED).
+    #
+    # THE ORDER OF THE PHASE IS PART OF THE FIX. The capture's CONTROL arm
+    # (item 1) is taken BEFORE the first edit to any file in this phase's
+    # scope: the delivered transport at the review head 7174b2631 is the
+    # only production code that builds the switch-less child environment,
+    # and a control produced afterwards by deleting the key by hand would be
+    # the hand-edited capture the trigger forbids. The REMEDIATED arm is
+    # taken after the last source edit. Everything else follows in the
+    # order of the items.
+    #
+    # RE-OWNED ACCEPTANCE CRITERIA — the two the review grades partial,
+    # each re-stated with the case that proves it in THIS phase. Their
+    # primary owners (phase 4 for AC-F6-2, phase 3 for AC-F4-1) keep their
+    # ledger entries and are not reopened. "Both transports" always means
+    # the production client, or the bounded excerpt reader for the trace,
+    # over the production native-`fetch` transport AND over the production
+    # CLI parser.
+    #   AC-F6-2 (partial, newly graded by iteration 2; TC-GLB-EXCERPT-003,
+    #     TC-GLB-EXCERPT-006). A provider that serves the trace as text and
+    #     one that serves it through the closed JSON envelope both produce
+    #     the same closed shape, one request is issued, and a successful
+    #     text response is never reported as a payload failure — now
+    #     including a trace whose whole text parses as one JSON value and
+    #     one whose bytes are an envelope's bytes: both transports hand the
+    #     reader the raw text, the reader answers the exact bytes, and the
+    #     envelope arm remains for an injected seam.
+    #   AC-F4-1 (partial, iteration 1's residual; TC-GLB-READ-001,
+    #     TC-GLB-WRITE-003). The view carries the provider-qualified
+    #     identity, both refs, the table-resolved review state, the merged
+    #     head and the threads, and its provider-asserted title carries no
+    #     draft marker in ANY capitalisation the provider's own rule
+    #     accepts, for a draft created inside or outside the adapter.
+    #
+    # RE-PROVED (primary ownership unchanged; arms are added or re-pointed
+    # inside their existing suites): AC-F2-2 (TC-GLB-TRAN-002,
+    # TC-GLB-TRAN-003: the committed capture still selects `glab`; a
+    # pre-release build yields exactly one closed code, one selection value
+    # and one line); AC-F2-3 (TC-GLB-TRAN-005, 006, 010, 012: the argv is
+    # unchanged; the exact child environment gains one switch in every
+    # invocation, the probe's included); AC-F2-4 (TC-GLB-TRAN-007, 008: an
+    # unterminated block is refused; the text routes, the JSON-parsable one
+    # included, are identical in bytes, flag and length); AC-F3-2
+    # (TC-GLB-WRITE-003); AC-F4-2 (TC-GLB-READ-003's four arms, pinned
+    # through both production transports); AC-F4-3 (TC-GLB-READ-004:
+    # thread ids pinned);
+    # AC-F5-1 and AC-F5-3 (TC-GLB-PIPE-001, 002, 004: job states and trace
+    # addresses pinned); AC-F6-1 (TC-GLB-EXCERPT-001, 002: the byte prefix
+    # holds for a text that parses as JSON); AC-F6-3 (TC-GLB-EXCERPT-004:
+    # an unterminated block is a status-less failure, never an empty
+    # success); AC-F7-3 (TC-GLB-LAND-004: the landing identity pinned, both
+    # arms); AC-F8-1 (TC-GLB-THREAD-001: the resolved thread pinned); and
+    # NFR-3, NFR-5, NFR-7 (the last ON THE WIRE, through the capture).
+    # No case id is allocated and no primary owner moves.
+    #
+    # NO ITEM WAITS ON A PM DECISION: the PM's remediation brief of
+    # 2026-12-04 decided each direction this phase takes. What the phase
+    # CONTRADICTS is flagged, not fixed — the test-plan statements under
+    # TEST-PLAN STATEMENTS FLAGGED FOR THE PM, and six `doc/spec/**`
+    # sentences under OWED DOCUMENTATION; neither is this phase's to edit.
+    # The stop conditions are the triggers: a remediated arm that still
+    # shows a second request, a captured `-i` shape the parser cannot read,
+    # a second-request site no switch disables, a floor provenance the
+    # delivery cannot establish, or a TDR-0085 correction that would change
+    # what is decided.
+    #
+    # (1) F-1 — THE CLI PATH ISSUES EXACTLY THE SHAPED REQUESTS (AC-F2-3;
+    # NFR-3, NFR-5, NFR-7; spec section 8.4.2 "strictly an authenticated
+    # API caller", sections 10 and 20, section 21, RSK-9; TC-GLB-TRAN-006,
+    # 010, 012). Both halves the PM named are REQUIRED; either alone leaves
+    # the finding open (J-26).
+    #   - THE SWITCH. `environmentFor` (cli-transport.ts:327-344; the
+    #     returned object :333-343) gains `GLAB_SEND_TELEMETRY: "false"`:
+    #     ONE literal of child-environment construction data beside
+    #     `GLAB_NO_PROMPT: "1"` and `NO_COLOR: "1"`. It is not a
+    #     configuration key, not an option and not read from anywhere
+    #     (Appendix B 6, NG-8); the probe shares the function (:502), so it
+    #     reaches every invocation. Its comment states the fact and cites
+    #     the committed capture: the pinned binary enables a usage-event
+    #     hook by default on every `api` run — the switch is
+    #     `GLAB_SEND_TELEMETRY`, else configuration `telemetry:`, else on,
+    #     and `api` is not in its skip list — so one adapter request on the
+    #     wire was the shaped call plus a credentialed
+    #     `POST /api/v4/usage_data/track_event`.
+    #   - THE GOLDEN ENVIRONMENT. glab-environment.json `expected`
+    #     (:10-20) gains `"GLAB_SEND_TELEMETRY": "false"`.
+    #     gitlab-cli-transport.test.ts:171-180 asserts the exact set as
+    #     before, and ONE new arm asserts the PROBE's recorded environment
+    #     carries the switch too (TC-GLB-TRAN-006 step 3: every invocation,
+    #     the probe's included).
+    #   - THE CAPTURE (J-27; a recorded manual step on the reference host,
+    #     exactly as phase 8's version capture was; no case runs `glab`,
+    #     none reaches a provider, and nothing under `tmp/**` is staged). A
+    #     loopback socket on the reference host answers every request with
+    #     a known body and records, per request, the method, the path, the
+    #     sorted header NAMES and whether a credential is present (a
+    #     boolean); for a `usage_data/track_event` request it also records
+    #     the body's `event` and `send_to_snowplow` members and nothing
+    #     else of that payload. The PRODUCTION transport
+    #     `createGitlabCliTransport` is constructed with its DEFAULT
+    #     `execFile` runner, its closed child environment and the example
+    #     identity `gitlab.example.com`; the procedure maps that identity
+    #     onto the socket by writing glab's own host configuration
+    #     (`api_protocol`, `api_host`) into the isolated `GLAB_CONFIG_DIR`
+    #     under the capture's scratch base — the documented path for a
+    #     port-bearing instance (the limitation stated at
+    #     cli-transport.ts:132-137). The credential is the declared canary
+    #     `canary-gitlab-token`.
+    #       CONTROL arm, taken BEFORE the first edit: N adapter requests
+    #         produce 2N socket requests, N of them
+    #         `POST /api/v4/usage_data/track_event` carrying the
+    #         credential; one probe invocation adds none. N is the
+    #         capture's own count, at least six: a GET read, a PUT write
+    #         with a body through `--input -`, a text-declared excerpt
+    #         read, an empty trace, a 404 and a no-header-lines answer —
+    #         five of them the `-i` arms of item (4), the sixth proving a
+    #         write-shaped invocation on the wire.
+    #       REMEDIATED arm, taken after the last source edit: the same N
+    #         adapter requests produce exactly N socket requests, every
+    #         one the shaped call, in order, and none a usage event; the
+    #         probe adds none.
+    #       THE SAME SESSION records, per remediated-arm adapter request
+    #         and per answer the socket served, the child's exact exit
+    #         code and stdout — the real `-i` bytes — which item (4)
+    #         consumes. The no-header-lines answer is served by a listener
+    #         that writes a status line, a bare CRLF and the body and
+    #         closes, because an HTTP server library always adds header
+    #         lines.
+    #     THE CAPTURE NEVER RECORDS a header value, the host's `PATH`, a
+    #     loopback address, an isolated path or the event's platform
+    #     properties, so its bytes pass
+    #     tests/checks/fixture-sanitization.test.ts UNEDITED; its
+    #     provenance names the vendor source by repository path and tag,
+    #     never by a `gitlab.com/<segment>/` URL.
+    #   - THE FILE (NEW): tests/fixtures/providers/gitlab/
+    #     glab-loopback-capture.json, its members fixed here (TQ-1):
+    #     `provenance` (the reference host, the package identity
+    #     `/snap/bin/glab`, `glab 1.135.0 (7806b38)`, the capture date and
+    #     the vendor source read for the hook, `cmd/glab/telemetry.go` at
+    #     the pinned release); `procedure` (enough to recapture it);
+    #     `adapterRequests` (the ordered shaped requests and N); a request
+    #     log per arm, as an ordered list of
+    #     `{ method, path, headerNames, credentialPresent, event? }`;
+    #     `environmentKeys` (the sorted key NAMES the remediated arm handed
+    #     the child, for a request and for the probe); the switch's value;
+    #     and `included` (item 4).
+    #   - THE CAPTURE-DRIVEN ASSERTIONS, in gitlab-cli-transport.test.ts.
+    #     (i) The production transport over the recording runner hands a
+    #       request, and hands the probe, the capture's key set, and
+    #       `GLAB_SEND_TELEMETRY` is `"false"` in both.
+    #     (ii) The remediated log has exactly `adapterRequests` entries;
+    #       every entry's method and path equal the shaped request's, in
+    #       order; no entry carries `usage_data`.
+    #     (iii) The control log has twice as many entries, half of them
+    #       usage POSTs with the credential present. This is the NEGATIVE
+    #       CONTROL that makes (ii) an observation rather than an absent
+    #       field: a capture whose control arm shows no event is refused by
+    #       the test as non-proving.
+    #     (iv) Every `included` arm's stdout and exit code, replayed
+    #       through the production CLI transport with the arm's declared
+    #       `Accept`, answer exactly the `{ status, body }` the socket
+    #       served.
+    #     The observation is the capture's, taken through the production
+    #     transport and its default runner; the suite is the capture-driven
+    #     assertion over it, and no case spawns (test plan section 1.2,
+    #     OFFLINE-TP). No earlier trigger named this class; the first
+    #     trigger of v1.4 does. The composition probe (`glab --version`)
+    #     proves nothing about the wire, which is why the claim was never
+    #     observed until the review ran the binary.
+    #   - THE WINDOW (J-28). ONE version is exercised end to end (1.135.0,
+    #     the committed captures). For the rest of the window the delivery
+    #     READS the vendor's tagged source at five tags — the floor
+    #     v1.30.0, v1.60.0, v1.63.0, v1.72.0 and v1.135.0 — a documentation
+    #     read that no case and no gate performs, recorded with its tag and
+    #     file. It looks for every outbound call site an `api` run reaches
+    #     and records at each tag what it carries and in which file: the
+    #     usage-event hook, with the FIRST tag at which the switch is read
+    #     named as a tag and never as "about"; and the start-up update check
+    #     (`GLAB_CHECK_UPDATE`; the review's own source read shows it at
+    #     v1.72.0 in `cmd/glab/main.go`, run after the command unless
+    #     `update.ShouldSkipUpdate` names it, while the pinned release
+    #     carries the update check only as the separate `glab check update`
+    #     command). CONDITIONAL: if any of the five tags performs an update
+    #     check on an `api` run, the child environment disables it the same
+    #     way (`GLAB_CHECK_UPDATE: "false"`), the golden environment
+    #     carries it and the record states it. A second-request site that
+    #     no environment switch disables is a STOP: narrowing the window or
+    #     declining the preferred transport is a decision the PM routes
+    #     (decision needed, consult `@decision-advisor`), never a phase-9
+    #     choice.
+    #
+    # (2) F-2 — THE SHAPE GUARDS ASSERT VALUES (AC-F2-4, AC-F5-1, AC-F5-3,
+    # AC-F6-2; NFR-4; the trigger "a test passes only against a tenant the
+    # change itself authored", which v1.3 wrote and this finding realizes).
+    #   - provider-documented-shapes.json: every case gains `expected`, the
+    #     exact result the production surface must answer (`{ ok: true,
+    #     value }` for a success case), WRITTEN from the documented shape
+    #     under the declared adapter rules and never pasted from a run.
+    #     The pins: the identity, both refs, `reviewState`, `title`,
+    #     `headSha` and the thread ids for the read; the run identity,
+    #     `pipelineName`, both jobs (`build` is `succeeded`, `unit` is
+    #     `failed`, timestamps verbatim) and both trace addresses for the
+    #     pipeline read; the excerpt, `byteLength` and `truncated` for the
+    #     trace; identity, title and `reviewState` for the create and the
+    #     update; `threadId`, `resolved` and `commentCount` for the
+    #     resolution; and `{ merged: true, mergeCommitSha }` for the
+    #     landing.
+    #   - REFUSAL CASES ARE ADDED, so a documented shape's expected outcome
+    #     is pinned on the refusal side too, and every operation and
+    #     classification arm the parity table replays has a value-pinned
+    #     twin here: `readDeliveryRequestNotFound` (the documented 404
+    #     body: `provider.not-found` with `httpStatus` 404),
+    #     `readDeliveryRequestOtherNon2xx` (500: `provider.payload.invalid`
+    #     with `httpStatus` 500), `readDeliveryRequestMalformed` (a 200
+    #     whose body is not the documented object:
+    #     `provider.payload.invalid` with `httpStatus` 200),
+    #     `readDeliveryRequestTransportFailure` (the scripted `fetch`
+    #     rejects and the runner rejects: one attempt on each path,
+    #     `provider.payload.invalid` WITHOUT `httpStatus`),
+    #     `mergeDeliveryRequestRefusedUnmerged` (the documented
+    #     `405 {"message":"405 Method Not Allowed"}`, then a read-back that
+    #     does not observe merged truth: `provider.payload.invalid` with
+    #     `httpStatus` 405), and `readLogExcerptOverCap` (a text longer
+    #     than the cap: `truncated: true`, `byteLength` 8192).
+    #   - gitlab-provider-shapes.test.ts:235-250 asserts, on every case,
+    #     `expect(viaNative).toEqual(shape.expected)` AND
+    #     `expect(viaCli).toEqual(shape.expected)`; the parity comparison
+    #     and the request counts stay. The suite's own-shape test
+    #     (:224-233) is EXTENDED to pin the case list and to fail a case
+    #     that carries no `expected`.
+    #   - THE REVIEWER'S TWO MUTATIONS ARE THE CONTROLS and must fail by
+    #     name (J-39): a normalizer that drops every discussion without
+    #     `notes_count` fails the read cases naming the expected thread id
+    #     against the empty set; a job-state table that maps `success` to
+    #     `failed` fails the pipeline cases naming the job and the state.
+    #   - The suite's CLI arm renders the REAL `-i` layout (item 4): status
+    #     line and LF, header lines and CRLF, the bare CRLF. Every
+    #     documented shape is thereby replayed through the parser over the
+    #     layout the binary prints, and the suite's header (:11-17) and its
+    #     `statusBlockFor` comment (:145) no longer call a hand-built block
+    #     the binary's.
+    #   - The transport-parity replay (gitlab-transport-parity.test.ts)
+    #     stays parity-only BY DESIGN: it mirrors the delivered reference
+    #     suite (tests/conformance/github-transport-parity.test.ts:195) and
+    #     proves cross-transport identity (AC-F2-4); with this item, every
+    #     operation and classification arm it replays is also pinned here
+    #     through both production transports. The trigger is written to
+    #     that distinction.
+    #
+    # (3) F-3 — RAW TEXT SURVIVES BOTH TRANSPORTS FOR THE EXCERPT READ
+    # (AC-F6-2, AC-F6-1; NFR-7; spec F-6, API-6, DM-8, DEC-7, RSK-5). This
+    # is the finding that is an instance of a trigger v1.2 already carried:
+    # "a successful text body is re-classified as a payload failure".
+    #   - THE RULE (J-29), identical in both transports: when a request's
+    #     `Accept` header names exactly `text/plain` (header name and value
+    #     case-insensitive, the value trimmed; no parameter form and no
+    #     list form is composed — only the excerpt reader sends it,
+    #     log-excerpt.ts:102 and :108), the response body is returned as
+    #     the RAW TEXT STRING and is never JSON-parsed. Every other request
+    #     keeps the delivered rule: a zero-length body is `undefined`, a
+    #     body that parses as JSON is the parsed value, anything else is
+    #     the exact text.
+    #   - WHERE. client.ts `createGitLabNativeTransport` (:119-139;
+    #     :131-137) and cli-transport.ts `send` and `parseIncludedResponse`
+    #     (:439-444, :455-486) each apply it. The `Accept` header is
+    #     already forwarded to glab as `--header "Accept: text/plain"`;
+    #     the argv is unchanged (TC-GLB-TRAN-005 stays green unedited).
+    #   - THE READER. log-excerpt.ts: a string body is the trace's bytes
+    #     (:64) and an absent body is the observed empty excerpt (:63), both
+    #     unchanged; the `{ text }` envelope arm is KEPT (:65) and its
+    #     comment states that it is reachable only through an injected
+    #     transport after this phase; any other body is the payload failure
+    #     with its status (:131-133), unchanged.
+    #   - ARMS, through BOTH production transports (TC-GLB-EXCERPT-003
+    #     steps 3 and 8; new files under
+    #     tests/fixtures/providers/gitlab/log-traces/): a trace whose whole
+    #     text is one JSON value — `json-object.txt`
+    #     (`{"level":"info","msg":"build ok"}` and a newline),
+    #     `json-number.txt` (`42`), `json-boolean.txt` (`true`),
+    #     `json-array.txt` (`[1,2,3]`), `json-string.txt` (`"quoted"`) —
+    #     and one whose bytes are an envelope's bytes,
+    #     `json-envelope-bytes.txt` (a pretty-printed
+    #     `{"text": "inner value"}`), each ending in one newline. Each
+    #     answers `{ ok: true }` with `excerpt` equal
+    #     to the exact wire text, `byteLength` equal to its UTF-8 byte
+    #     length and `truncated: false`, identically on both paths, with
+    #     one request (TC-GLB-EXCERPT-006).
+    #   - gitlab-log-excerpt.test.ts:190-209 PINS THE VIOLATION and FLIPS
+    #     (J-30): the same wire text through both production transports is
+    #     a SUCCESS whose excerpt is those exact bytes. The reader's
+    #     other-shape arm is RE-POINTED to what the seam can still deliver:
+    #     an INJECTED transport answering a 2xx body that is neither a
+    #     string, nor the envelope, nor absent is the payload failure with
+    #     its status. An arm is injected only where no production transport
+    #     can reach it, and the suite says so at the arm; the envelope arm
+    #     (:139-150) already drives an injected transport and stays.
+    #   - The parity table gains ONE text route whose body parses as JSON
+    #     (`read-log-excerpt-json-parsable-text`, over `json-object.txt`),
+    #     so TC-GLB-TRAN-008 step 5's byte-for-byte rule covers it;
+    #     gitlab-transport-parity.test.ts re-points its route-name pin
+    #     (:243-257) and its reader-routes pin (:260).
+    #   - The shape guards carry the six texts as `reader` cases beside
+    #     `short.txt`, each with its pinned `expected`, so the acceptance
+    #     probe covers them through both production transports; the
+    #     suite's reader-case pin (:230-232) moves with them.
+    #   - Nothing else changes class: a JSON-declared request whose body
+    #     is text is still "not an object" with its status
+    #     (gitlab-read-parity.test.ts:261-274 stays green unedited), and
+    #     packages/adapters/src/github/log-excerpt.ts is untouched.
+    #
+    # (4) F-4 AND F-7(1) — AN UNTERMINATED STATUS BLOCK IS REFUSED, AND THE
+    # REAL `-i` SHAPE IS COMMITTED (AC-F2-4, AC-F6-3; RSK-2; TDR-0085 C-4
+    # and C-6; TC-GLB-TRAN-007, TC-GLB-TRAN-012, TC-GLB-EXCERPT-004).
+    #   - THE TERMINATORS (J-31). `headerTerminatorEnd` (cli-transport.ts
+    #     :381-396) recognises three, earliest match winning: CRLFCRLF (4
+    #     bytes), LFLF (2) and LFCRLF (3). The last is what the pinned
+    #     binary prints when a response carries no header lines — a status
+    #     line and its LF, then the bare CRLF of an empty header block.
+    #   - THE REFUSAL. `parseIncludedResponse` (:414-447): a status line
+    #     with NO terminator through the end of the output is UNPARSABLE and
+    #     throws the delivered "no parsable status block" refusal; the
+    #     `{ status, body: undefined }` return for it (:426-430) is removed.
+    #     A TERMINATED block with a zero-length body stays
+    #     `{ status, body: undefined }`, so an empty success is still the
+    #     observed empty excerpt.
+    #   - VERIFIED BY THIS REVISION over the shapes the review captured
+    #     (J-31): JSON-with-headers parses; no-header-lines yields its
+    #     body; an empty 200 stays absent; cut-off-inside-the-headers and a
+    #     status-line-alone refuse; the LF-only synthetic blocks, a proxy
+    #     preamble and a CRLF status line still parse, so no existing arm
+    #     moves.
+    #   - SYNTHETIC REFUSAL ARMS. glab-status-blocks.json gains
+    #     `unterminated-in-headers` and `unterminated-status-line-only`
+    #     (`expected: null`, the refusal, like `unparsable`);
+    #     gitlab-cli-transport.test.ts re-points its case-key pin
+    #     (:455-465) and drives both through the transport (it rejects) AND
+    #     through the excerpt reader: a payload failure WITHOUT
+    #     `httpStatus`, never a successful empty excerpt.
+    #     gitlab-log-excerpt.test.ts gains the same two reader arms for
+    #     TC-GLB-EXCERPT-004.
+    #   - THE REAL `-i` ARMS (J-35), the capture's `included` list, each
+    #     `{ accept, exitCode, stdout, expected }` with `expected` being
+    #     what the socket served: `json-200-with-headers`, `text-200` (the
+    #     26-byte reference body, leading CRLF, indentation, trailing CRLF),
+    #     `empty-200`, `404-json-non-zero-exit` (a non-zero exit with a
+    #     parsable block) and `no-header-lines`. They are replayed through
+    #     the production CLI transport in gitlab-cli-transport.test.ts
+    #     (item 1, assertion iv) and must answer exactly `expected`, the
+    #     text-declared rule of item (3) applied where the arm says
+    #     `text/plain`. An arm the binary prints in a shape the parser
+    #     cannot read is a STOP, never a hand-fixed arm.
+    #   - THE HONEST LABEL. glab-status-blocks.json's provenance is
+    #     corrected to what it contains: hand-authored SYNTHETIC parser
+    #     inputs (LF status lines and lower-case header lines, a layout the
+    #     pinned binary does not print), kept for the tolerance arms they
+    #     are; the binary's bytes are the capture's and are cited by path.
+    #     They are never hand-copied into this fixture (J-35).
+    #   - EVERY OTHER suite comment that calls a hand-built `-i` block the
+    #     pinned binary's output is corrected the same way:
+    #     gitlab-log-excerpt.test.ts:84 and
+    #     gitlab-transport-parity.test.ts:132-136. Those renderers may stay
+    #     synthetic — they are parser inputs, not claims — and SAY so.
+    #
+    # (5) F-5 — THE DRAFT MARKERS MATCH AS THE PROVIDER DOES (AC-F4-1,
+    # AC-F3-2; DEC-4; TC-GLB-READ-001, TC-GLB-WRITE-003).
+    #   - normalize.ts:51-75 (J-36): `GITLAB_DRAFT_MARKERS` keeps its
+    #     value — the three documented spellings `Draft:`, `(Draft)` and
+    #     `[Draft]` — and `stripDraftMarker` matches a title's beginning
+    #     against each IGNORING CASE (the provider's own rule:
+    #     `MergeRequest::DRAFT_REGEX` carries the `/i` flag over `[draft]`,
+    #     `(draft)` and `draft:`, read by the review in the vendor source),
+    #     slicing the marker's length and at most one separator space
+    #     exactly as today. The marker is still stripped ONLY when the
+    #     provider asserts `draft` (:296-301). `GITLAB_DRAFT_TITLE_PREFIX`
+    #     stays `Draft: ` — the adapter's own create convention, one
+    #     spelling, unchanged. The comment at :51-57 is corrected: other
+    #     capitalisations ARE provider markers; `wip` is not.
+    #   - merge-requests.json: arms are APPENDED after index 8 (the
+    #     delivered entries keep their fields and positions; the trap suite
+    #     reads indices 0 and 1 and the credentials suite index 0, and both
+    #     stay green unedited):
+    #     `[draft] lower-case bracketed seed`, `DRAFT: upper-case colon
+    #     seed`, `(DRAFT) upper-case parenthesised seed` and `draft:
+    #     lower-case colon seed`, each with `draft: true` and
+    #     `detailed_merge_status: draft_status` so the marker is stripped;
+    #     and `DRAFT: verbatim seed` with
+    #     `draft: false`, copied verbatim. gitlab-read-parity.test.ts
+    #     (:133-164) gains one arm per appended entry.
+    #   - gitlab-content-write.test.ts:241-269 (F-7(4), the fourth
+    #     over-claim): the create arm's ANSWERS carry the title the adapter
+    #     transmits (`Draft: <crafted>`) for every iteration of its loop;
+    #     the `[Draft]` and `(Draft)` spellings move to READ arms — a draft
+    #     created outside the adapter, which is DEC-4's reason for
+    #     stripping at all — each asserted once with `draft: true`
+    #     (stripped) and once with `draft: false` (verbatim).
+    #
+    # (6) F-6 — THE WINDOW SAYS WHAT WAS VERIFIED, AND A PRE-RELEASE BUILD IS
+    # NOT A RELEASE (AC-F2-2; OQ-2; RSK-1; TC-GLB-TRAN-002, TC-GLB-TRAN-003).
+    #   - THE FLOOR'S PROVENANCE (J-33). The delivery verifies, ITSELF
+    #     against the vendor's tagged source and never by copying the
+    #     review, that every flag the argv emits exists at the floor:
+    #     `--hostname`, `--method`, `-H/--header`, `-i/--include` and
+    #     `--input` at `v1.30.0` (`commands/api/api.go`). It records beside
+    #     `GITLAB_CLI_VERSION_WINDOW` (cli-transport.ts:144-160) and in
+    #     TDR-0085 item 5: the floor's provenance (the tag and the file
+    #     read, with the date), the ceiling's meaning (a coarse major guard,
+    #     unchanged), and that ONE version was exercised end to end
+    #     (1.135.0, the committed captures) while the rest of the window is
+    #     source-read only. A bound whose provenance cannot be established
+    #     is neither left unexplained nor moved silently: stop and report,
+    #     exactly as v1.3's item (13) required.
+    #   - PRE-RELEASE BUILDS (J-32). `VERSION_PATTERN` (:238) accepts a
+    #     version only when the triple ends the version token — it is not
+    #     followed by a hyphen-suffixed pre-release label — so
+    #     `glab 1.136.0-rc.1 (build)` and `glab 1.136.0-dev (build)` are no
+    #     longer read as `1.136.0`. The probe answers
+    #     `provider.cli.version-unsupported` for them, and keeps
+    #     `provider.cli.capability-unsupported` for output it cannot read
+    #     at all. The captured line `glab 1.135.0 (7806b38)` and the
+    #     `glab version X.Y.Z` form parse as before, so the committed
+    #     capture still selects `glab`.
+    #   - ARMS in gitlab-transport-selection.test.ts (TC-GLB-TRAN-003 step
+    #     2): the two pre-release lines are refusal arms naming
+    #     `provider.cli.version-unsupported`, each yielding one code, one
+    #     selection value and one line. They are hand-written by nature and
+    #     the suite labels them so, with their provenance (the vendor's
+    #     release-tag naming); the committed capture remains the only
+    #     ACCEPTED version text.
+    #   - Item (1)'s five-tag read is recorded beside these facts.
+    #
+    # (7) F-7 — EVERY PROVENANCE NAMES WHAT ITS FIXTURE CONTAINS (AC-F2-4,
+    # AC-F4-3; spec Appendix D; test plan GAP-T5 and FIXTURE-TP). Two
+    # triggers of v1.3 already named this class — "a fixture asserts a
+    # payload shape no provider documents" (the second and third
+    # over-claims) and "a probe or parser matches a hand-written string
+    # instead of a captured one" (the first) — and the fixture proved
+    # itself anyway. The first over-claim is item (4); the fourth is item
+    # (5).
+    #   - THE SECOND. provider-documented-shapes.json:55 and :230, and
+    #     transport-parity-routes.json:211: `author.bot` is REMOVED from
+    #     note authors. The Notes API's author object documents `id`,
+    #     `username`, `name` and `state` and no `bot` (read by the review
+    #     in the provider's document), so a fixture calling itself the
+    #     documented shape may not carry it. The shape guards' `expected`
+    #     threads carry `authorLogin` (`reviewer-placeholder`) and NO
+    #     `authorKind`, because the provider asserts none. The normalizer
+    #     is unchanged: kind is populated when asserted (AC-F4-3).
+    #     discussions.json keeps its `bot` arms under its honest
+    #     "hand-authored-synthetic" label — they prove the when-asserted
+    #     arm and claim no document.
+    #   - THE THIRD (J-34, the LABEL arm). The provenance strings of
+    #     transport-parity-routes.json (:2) and merge-requests.json (:2)
+    #     name `approvals` and `review_threads` as fields the merge-request
+    #     entity does not document: `approvals` is the input of the
+    #     declared merge-status table's promotion to `approved` (declared
+    #     adapter data, AC-F4-1) and `review_threads` a position the client
+    #     no longer reads. They stay because the `approved` projection is
+    #     load-bearing for the conformance tenants (the ledger's P-7 and
+    #     iteration-2 F-13); their removal is owed work named in the pull
+    #     request, not a phase-9 edit. The field is never again presented
+    #     as documented.
+    #   - The text route's provenance (transport-parity-routes.json:299)
+    #     cites the committed capture's `text-200` arm as the 26-byte
+    #     body's source instead of the review's measurement.
+    #
+    # (8) F-8, F-1 AND F-12 — TDR-0085 STATES THE DELIVERED TRANSPORT (J-19's
+    # fences stand; J-40).
+    #   - F-8: :95 and :419 cite the committed capture's build, `glab
+    #     1.135.0 (7806b38)`, as :313 and glab-version-capture.json already
+    #     do; `0a12cea` appears nowhere in the record.
+    #   - F-1: a FACT row in the evidence table (:194-219) — the pinned
+    #     binary enables a usage-event hook by default on every `api` run
+    #     (`GLAB_SEND_TELEMETRY`, else configuration `telemetry:`, else on;
+    #     `api` is not in its skip list): one additional credentialed
+    #     `POST usage_data/track_event` per invocation, OBSERVED on the
+    #     reference host through the production transport and its default
+    #     runner (the committed loopback capture: N adapter requests, 2N
+    #     socket requests in the control arm, N in the remediated arm).
+    #     Decision item 3 (:311) gains the switch as delivered fact beside
+    #     prompt suppression; item 4 (:310) gains the text-declared rule and
+    #     the refusal of an unterminated block; item 5 (:313) gains the
+    #     floor's provenance, the pre-release refusal and "one version
+    #     exercised end to end".
+    #   - Iteration-2 F-12 (info; J-38): Negative Outcomes (:359-369) gains
+    #     the KNOWN RESIDUAL of status reconstruction, recorded and not
+    #     fixed — a text body whose first line is itself an HTTP status
+    #     line is taken as a further hop, because this heuristic cannot
+    #     tell a proxy preamble from such a body.
+    #   - FENCES. The record stays `Proposed`, `decision_date: null`, and is
+    #     never marked accepted; only facts move. A correction that would
+    #     change WHAT is decided rather than what is stated is a stop for
+    #     the PM and `@decision-advisor`: decision needed, consult
+    #     `@decision-advisor`. Item 4's refinement is named to the PM as a
+    #     candidate for exactly that judgement (J-40).
+    #
+    # (9) F-9 — THE FORMATTER GATE IS GREEN AND THE LEDGER SAYS WHAT
+    # HAPPENED (plan compliance; the trigger of v1.2 that forbids a gate
+    # reported green while the check did not hold — its second occurrence
+    # in this change).
+    #   - tests/behaviour/providers/gitlab-read-parity.test.ts:264-266: the
+    #     three-line `clientWith([...])` literal is put in the formatter's
+    #     form with
+    #     `TMPDIR=$PWD/tmp/tmpdir pnpm exec biome format --write
+    #     tests/behaviour/providers/gitlab-read-parity.test.ts`. No
+    #     assertion moves: the arm still proves a whitespace-only body is a
+    #     payload failure with its status on a JSON-declared read.
+    #   - THE RULE THE PM'S RETRO LESSON NAMES: the whole-tree formatter
+    #     runs AFTER the last edit of the phase, never once mid-phase, and
+    #     the `pnpm format:check` evidence is taken from that run.
+    #   - THE LEDGER (J-37). A pm-notes `notes:` entry is APPENDED that
+    #     corrects the record: the two phase-8 evidence entries (:1209,
+    #     :1232) report `pnpm format:check` 0 at `f2fcc9b1a` where the gate
+    #     exits 1 on this file, so phase 8's exit criterion "every verify
+    #     line exits 0" did not hold for that line; reproduced by review
+    #     iteration 2, by the phase-9 gate attempt and by this plan
+    #     revision. The entry supersedes the two claims; the two lines are
+    #     NOT rewritten (the ledger is append-only). The PM's uncommitted
+    #     ledger entries (iteration-2 F-14) ride in the same commit, since
+    #     the ledger is declared here.
+    #
+    # F-10 TO F-14 (info). F-12 is taken (item 8) and F-14 is item (9).
+    # F-11 (the job page size of 20 against the provider's maximum of 100)
+    # is the reviewer's stated choice to revisit, not a defect: it is named
+    # for the PM and not scoped, because moving it would move every
+    # job-route URL and the job-page-fullness arms in the last round. F-10
+    # and the doc rows F-1 needs are `doc/spec/**`: see OWED DOCUMENTATION.
+    # F-13: see NOT IN THIS PHASE.
+    #
+    # NOT IN THIS PHASE (fences, not omissions): packages/core/**
+    # (packages/core/src/domain/closeout.ts included — iteration-1 F-16's
+    # read-gated divergence stays owed work outside this lane: the PM
+    # cannot create tracker tickets without owner approval, so it stays a
+    # PROPOSAL in the pull request and the lane creates no ticket);
+    # packages/adapters/src/github/** (the reference excerpt reader and
+    # transport included); packages/cli/src/production.ts and every lane-A5
+    # surface; the spec (chg-GH-337-spec.md is not edited: with the hook
+    # disabled its statements are true); the test plan; every `doc/spec/**`
+    # and `doc/overview/**` page; .dependency-cruiser.cjs;
+    # scripts/checks/secret-read-boundary.ts; the changeset and every
+    # package.json version. Iteration-2 F-13 (the merge-request entity
+    # documents no `approvals` field, so the table's promotion cannot fire
+    # against the provider and an approved request reads `open`) is
+    # registered by the PM with that owed item and said in the pull request
+    # body — the same route as F-16.
+    #
+    # TEST-PLAN STATEMENTS FLAGGED FOR THE PM (v1.4; the remediation
+    # contradicts or extends them; the PM decides a test-plan reopen, and
+    # this phase edits none of them):
+    #   TP-1. TC-GLB-WRITE-003's precondition "no other spelling is a
+    #     marker" is contradicted by item (5): the three markers are
+    #     matched case-insensitively, as the provider's rule is.
+    #   TP-2. TC-GLB-TRAN-008's "the two text routes" (precondition, step
+    #     5, expected outcome) and the section 6.3 row for
+    #     transport-parity-routes.json: item (3) adds a text route whose
+    #     body parses as JSON.
+    #   TP-3. Section 6.3's glab-status-blocks.json row, section 7.2's
+    #     "anchored the same way in glab-status-blocks.json", section 8.1's
+    #     status-block risk row and TQ-3 all call that fixture "the `-i`
+    #     shapes the pinned binary prints": iteration-2 F-7 established it
+    #     does not, and after item (4) the binary's bytes are the loopback
+    #     capture's while that fixture holds labelled synthetic inputs. The
+    #     section 6.1 reference-host row, section 6.3's fixture table and
+    #     section 3.6's FIXTURE-TP name two committed artifacts; phase 9
+    #     adds a third, the loopback capture.
+    #   TP-4. TC-GLB-TRAN-006 (step 1 "exactly the declared set", step 3)
+    #     and the section 6.3 glab-environment.json row do not name the
+    #     usage-event switch the declared set now carries.
+    #   TP-5. TC-GLB-TRAN-002's precondition "the only version text this
+    #     case feeds the production probe" was already contradicted by its
+    #     own hand-written window arms; item (6) adds two more. It should
+    #     read "the only ACCEPTED version text".
+    #   TP-6. TC-GLB-TRAN-003 step 2 and the section 4.3 register carry no
+    #     pre-release arm, no shape-guard value control (the two mutations
+    #     of F-2), no unterminated-block control and no dropped-switch
+    #     control.
+    #   TP-7. Section 10's TC-GLB-EXCERPT-001..006 row reads Pass while
+    #     iteration 2 grades AC-F6-2 partial, and its TC-GLB-TRAN row still
+    #     describes iteration 1's red suite; both predate phase 8 and item
+    #     (3).
+    # Consistent as written, and now true rather than merely asserted:
+    # TC-GLB-EXCERPT-003 steps 2, 3 and 6 (the delivered arm at
+    # gitlab-log-excerpt.test.ts:190 was what contradicted step 6) and
+    # TC-GLB-TRAN-007 step 4 (a non-JSON body under a 2xx status is a
+    # payload failure with its status on a JSON-DECLARED read).
+    #
+    # OWED DOCUMENTATION (the PM's route; no delivery phase edits a
+    # `doc/spec/**` page): feature-provider-client-seeds.md:235 and
+    # feature-adapter-reference-behavior.md:158 state the GitLab child
+    # environment without the usage-event switch (nor prompt suppression),
+    # so after item (1) they are incomplete; seeds.md:115 names the three
+    # draft markers without saying they are matched case-insensitively;
+    # seeds.md:234 states the probe without the pre-release refusal; and
+    # the two "reproduces" sentences of iteration-2 F-10
+    # (feature-adapter-conformance.md:108 and seeds.md:137) still disagree
+    # with the register's label-only annotation. The PM either reopens the
+    # documentation phase for one targeted pass before iteration 3 or names
+    # these as owed in the pull-request body.
+    #
+    # THE CAPTURE RULE (phase 8's rule, extended to the wire). A claim about
+    # what the vendor binary SENDS or PRINTS is decided from a committed
+    # capture taken through the production transport on the reference host,
+    # never from source alone and never from a string this change wrote; the
+    # capture is committed bytes with its provenance and is never edited
+    # after it is taken; a suite asserts the production parser and the
+    # production environment against it, so a hand edit of either side
+    # fails the other; and recapture is a documented manual step, never a
+    # CI step. A refusal arm is hand-written by nature and says so. If the
+    # capture's remediated arm shows any request the adapter did not shape,
+    # the phase STOPS: the alternatives (the binary's own configuration key
+    # written into the isolated directory, or declining the preferred
+    # transport until a release honours the switch) are decisions, and the
+    # plan decides none of them.
+    #
+    # THE PHASE-9 READER CENSUS (THE SCOPE RULE applied to the review head
+    # 7174b2631; every line number was read there on 2026-12-04). For each
+    # value the phase flips: where it lives, and every suite or data file
+    # that reads it. Whatever a flip invalidates is declared below.
+    #
+    # VALUE 9-1 — the child environment (one key added). Lives in
+    # cli-transport.ts `environmentFor` (:327-344). Readers: the golden
+    # `expected` of glab-environment.json (:10-20), read by
+    # gitlab-cli-transport.test.ts (:35, :171-180) — INVALIDATED, declared.
+    # The probe shares the function (:502); gitlab-provider-shapes.test.ts
+    # (:271-276) and gitlab-transport-selection.test.ts (:141-143) record
+    # the probe's spawn, not its environment — not invalidated, edited for
+    # their own items and run. No other suite reads the key set (the
+    # variable names occur in that one fixture and the source). TDR-0085
+    # item 3 and its prompt-suppression rows (:210, :311, :366) state the
+    # environment — declared (item 8).
+    #
+    # VALUE 9-2 — the `-i` parse (the terminator set, the refusal, the
+    # raw-text rule). Lives in cli-transport.ts `headerTerminatorEnd`
+    # (:381-396) and `parseIncludedResponse` (:414-447; the unterminated
+    # return :426-430; the JSON attempt :439-444). Readers:
+    # glab-status-blocks.json through gitlab-cli-transport.test.ts (:207-291;
+    # the case-key pin :452-479) — declared; gitlab-log-excerpt.test.ts
+    # (`cliReader` :85-95; the arms :152-228, of which :190-209 pins the
+    # violation) — INVALIDATED, declared; gitlab-provider-shapes.test.ts
+    # `statusBlockFor` (:145-152) — edited for item (2);
+    # gitlab-transport-selection.test.ts (:154-165) and
+    # gitlab-transport-parity.test.ts `statusBlockFor` (:132-147) feed
+    # terminated LF-only blocks, which keep parsing — the first is declared
+    # for item (6) and run, the second for items (3) and (7).
+    #
+    # VALUE 9-3 — the native transport's body rule. Lives in client.ts
+    # `createGitLabNativeTransport` (:119-139; :131-137). Readers: the
+    # production native transport is driven by exactly two suites,
+    # gitlab-log-excerpt.test.ts (`nativeReader` :76-82) and
+    # gitlab-provider-shapes.test.ts (`scriptedFetchFor` :115-143) — both
+    # declared. Every other suite reaches the client through an injected
+    # fixture transport, which the rule cannot reach: run as controls.
+    #
+    # VALUE 9-4 — the draft markers. Lives in normalize.ts (:51-75; applied
+    # :296-301). Readers: merge-requests.json — gitlab-read-parity.test.ts
+    # (:133-164) reads indices 6 to 8 and gains the arms (declared);
+    # gitlab-trap.test.ts reads indices 0 and 1 and
+    # provider-credentials.test.ts index 0, which the APPEND leaves in
+    # place (not invalidated, run); gitlab-content-write.test.ts
+    # (:241-269) is declared. The export names are pinned by
+    # tests/structure/content-inventory.test.ts and are unchanged.
+    #
+    # VALUE 9-5 — the probe's version grammar. Lives in cli-transport.ts
+    # `VERSION_PATTERN` (:238) and `probeGitlabCli` (:489-524). Readers:
+    # gitlab-transport-selection.test.ts (the window arms :195-235) and
+    # gitlab-provider-shapes.test.ts (the capture arms :253-294) — both
+    # declared; the committed capture still parses, so nothing turns red.
+    #
+    # VALUE 9-6 — the shape guards' pins. Lives in
+    # provider-documented-shapes.json and gitlab-provider-shapes.test.ts
+    # (:224-250). No other suite reads the fixture.
+    #
+    # VALUE 9-7 — the provenance strings and the new capture. One delivered
+    # suite reads every `.json` under tests/fixtures/providers:
+    # tests/checks/fixture-sanitization.test.ts (VALUE 6 of the header) —
+    # no flip reaches its rules and the capture is built to pass them
+    # unedited, so it is a read-only control that is RUN. The excerpt
+    # reader's other drivers — gitlab-pipelines.test.ts and
+    # gitlab-trap.test.ts — reach it through hand-built transports: not
+    # invalidated, run.
+    #
+    # VALUE 9-8 — TDR-0085's facts. Readers: tests/checks/
+    # decision-record.test.ts (the record beside its index row) — a
+    # read-only control, run; doc/decisions/00-index.md — conditional.
+    #
+    # VALUE 9-9 — the ledger and the formatter. The ledger is read by
+    # `jaiship lint GH-337`; the formatter reads the whole tree, which is
+    # why the run that counts is the one after the last edit.
+    #
+    # CONDITIONAL scope entries (an untouched conditional file is an
+    # `undeclared-missing` observation in `plan diff`, never a failure):
+    #   - packages/adapters/src/gitlab/index.ts,
+    #     tests/structure/content-inventory.test.ts,
+    #     tests/structure/provider-surface.test.ts and
+    #     tests/structure/inventory.json — only if the Coder EXPORTS a
+    #     constant or a helper (the switch literal, the text-declared
+    #     predicate); the export pins move in the same commit (J-6). The
+    #     phase needs no new export: the switch is one literal, pinned by
+    #     the golden environment.
+    #   - packages/adapters/src/gitlab/log-excerpt.ts — comments only
+    #     (J-29, J-30); its three arms do not move.
+    #   - tests/behaviour/providers/support.ts — only to add, beside the
+    #     scripted-`fetch` helper, a shared renderer for the real `-i`
+    #     layout; every existing export keeps its name and its behaviour.
+    #   - tests/fixtures/providers/sanitization/placeholders.json — only
+    #     if the capture or a new trace text needs a new declared
+    #     `*-placeholder` token (`project-placeholder`,
+    #     `discussion-placeholder` and `reviewer-placeholder` are declared).
+    #   - doc/decisions/00-index.md — only if the record's paragraph needs
+    #     the corrected facts; its status never moves here.
+    #
+    # Read-only controls in this phase (never edited; each is RUN below):
+    # tests/behaviour/providers/gitlab-capabilities.test.ts,
+    # tests/behaviour/providers/gitlab-pipelines.test.ts,
+    # tests/behaviour/providers/gitlab-trap.test.ts,
+    # tests/behaviour/providers/gitlab-landing.test.ts,
+    # tests/behaviour/providers/gitlab-thread-resolution.test.ts,
+    # tests/behaviour/providers/provider-credentials.test.ts,
+    # tests/behaviour/closeout-request.test.ts,
+    # tests/behaviour/closeout-bounds.test.ts,
+    # tests/behaviour/closeout-integration.test.ts,
+    # tests/conformance/github-transport-parity.test.ts,
+    # tests/conformance/mock-conformance.test.ts,
+    # tests/conformance/stateful-double.test.ts,
+    # tests/conformance/artifact.test.ts,
+    # tests/conformance/live/live-entrypoint.test.ts,
+    # tests/conformance/gitlab-lifecycle-parity.test.ts,
+    # tests/conformance/gitlab-offline-containment.test.ts,
+    # tests/conformance/family-classification.test.ts,
+    # tests/conformance/tracker-taxonomy.test.ts,
+    # tests/conformance/broken-adapter-control.test.ts,
+    # tests/conformance/parity-gate.test.ts,
+    # tests/structure/conformance-family-accounting.test.ts,
+    # tests/structure/conformance-coverage.test.ts,
+    # tests/structure/trap-catalog.test.ts, tests/structure/subpaths.test.ts,
+    # tests/structure/port-contract-inventory.test.ts,
+    # tests/structure/port-carrier-types.test.ts,
+    # tests/structure/adapter-operation-consumers.test.ts,
+    # tests/structure/registration-participation.test.ts,
+    # tests/structure/changeset-additivity.test.ts,
+    # tests/structure/harness-imports.test.ts,
+    # tests/structure/branding-seam.test.ts,
+    # tests/structure/reference-behavior.test.ts,
+    # tests/checks/doc-conformance.test.ts,
+    # tests/checks/parity-gate-wiring.test.ts,
+    # tests/checks/tracker-literal-scan.test.ts,
+    # tests/checks/secret-read-boundary.test.ts,
+    # tests/checks/allowlist-tripwire.test.ts,
+    # tests/checks/error-table-sync.test.ts,
+    # tests/checks/decision-record.test.ts,
+    # tests/checks/fixture-sanitization.test.ts,
+    # tests/checks/changeset-precheck.test.ts,
+    # tests/boundaries/boundaries.test.ts and
+    # tests/boundaries/fixture-coverage.test.ts (through `bun test
+    # tests/boundaries`), tests/types/provider-views.type-test.ts (through
+    # `pnpm typecheck`), scripts/checks/secret-read-boundary.ts,
+    # .dependency-cruiser.cjs, every packages/core/src/contracts/** file and
+    # every packages/adapters/src/github/** file (unchanged by
+    # construction).
+    #
+    # FENCES IN FORCE (not one of them widened): no closed operation,
+    # schema version, carrier kind or core contract field is added, removed
+    # or retyped — the closed operation set stays at ten, `PipelineJob`
+    # gains nothing, `DeliveryRequest` and `DeliveryThread` keep their
+    # field sets, and packages/core/** is not edited; no configuration key,
+    # settings type, catalog branch or file format (NG-8) — the telemetry
+    # switch and, if item (1) finds it needed, the update-check switch are
+    # child-environment construction data and never configuration; the
+    # excerpt cap stays one fixed constant with no override (NG-5); no
+    # per-request failover and no second write on a second transport
+    # (NFR-11); the secret-read allowlist gains no entry and stays at five
+    # with exactly one `credential-material` entry; the confinement entry
+    # `^packages/adapters/src/gitlab/` gains no path; the probe's refusal
+    # vocabulary stays the delivered three; no pin is weakened to pass — a
+    # pin that moves is re-pointed to a truer value and says why; no case
+    # spawns a process, reaches a provider or runs `glab`; no license
+    # header; nothing under `tmp/**` is staged; and no new `.ts` file
+    # carries an identifier with a `project` segment or a bare `projectKey`,
+    # `repoKey` or `groupKey` token (scripts/checks/new-code-naming.ts).
+    #
+    # THE EXPLICIT TIME BUDGET. `tests/checks/changeset-precheck.test.ts`
+    # needs `--timeout 30000` on this host: its fixture commits are signed
+    # by a global `commit.gpgsign=true`, which can push a test past Bun's
+    # 5 s default — the phase-8 gate attempt and the review head both
+    # recorded it. The budget is carried on the targeted line AND on the
+    # `tests/checks` sweep. It is a time allowance for the SAME assertions,
+    # never a loosened one and never a skipped test. For the record, this
+    # revision ran the suite at both budgets on an idle host — 13/13 in
+    # 14.3 s with the explicit budget, 13/13 in 15.7 s at the default — so
+    # the need is load-dependent, which is why the budget is written rather
+    # than assumed.
+    #
+    # ENTRY RECORD (not a verify line; taken ONCE before any edit and
+    # recorded with its exit status — it is RED at the review head 7174b2631
+    # and this revision reproduced the exit 1):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    # Verify (THE ACCEPTANCE PROBE, alone: every documented shape must
+    # answer its pinned value through both production transports, and the
+    # dropped-thread and mis-mapped-state mutations must fail it by name):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-provider-shapes.test.ts
+    # Verify (THE WIRE AND THE PARSER, alone: the golden environment, the
+    # capture-driven assertions, the real `-i` arms and the refusal arms):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-cli-transport.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-log-excerpt.test.ts tests/behaviour/providers/gitlab-read-parity.test.ts tests/behaviour/providers/gitlab-content-write.test.ts tests/behaviour/providers/gitlab-transport-selection.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-pipelines.test.ts tests/behaviour/providers/gitlab-trap.test.ts tests/behaviour/providers/gitlab-landing.test.ts tests/behaviour/providers/gitlab-thread-resolution.test.ts tests/behaviour/providers/gitlab-capabilities.test.ts tests/behaviour/providers/provider-credentials.test.ts tests/behaviour/closeout-request.test.ts tests/behaviour/closeout-bounds.test.ts tests/behaviour/closeout-integration.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/gitlab-transport-parity.test.ts tests/conformance/github-transport-parity.test.ts tests/conformance/parity-gate.test.ts tests/checks/parity-gate-wiring.test.ts tests/structure/registration-participation.test.ts tests/checks/tracker-literal-scan.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-surface.test.ts tests/structure/content-inventory.test.ts tests/structure/subpaths.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/port-carrier-types.test.ts tests/structure/adapter-operation-consumers.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts tests/checks/fixture-sanitization.test.ts tests/checks/secret-read-boundary.test.ts tests/checks/allowlist-tripwire.test.ts tests/checks/error-table-sync.test.ts tests/structure/trap-catalog.test.ts tests/structure/reference-behavior.test.ts tests/checks/doc-conformance.test.ts tests/structure/harness-imports.test.ts tests/structure/branding-seam.test.ts
+    # Verify (the explicit time budget, THE EXPLICIT TIME BUDGET above):
+    # TMPDIR=$PWD/tmp/tmpdir bun test --timeout 30000 tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts
+    # Verify (THE FULL SWEEP — the test plan's G5, G6 and G7: the four test
+    # roots in full, so a reader the census missed cannot stay red; the
+    # aggregate `pnpm check` still runs once, at lifecycle phase 9):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure tests/behaviour
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance
+    # TMPDIR=$PWD/tmp/tmpdir bun test --timeout 30000 tests/checks
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    # Verify (AFTER the last edit of the phase, over the whole tree):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    # TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-337
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship lint plan GH-337
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship lint GH-337
+    # Exit criteria:
+    #   - every verify line exits 0 at the phase's boundary commit, and the
+    #     `pnpm format:check` evidence comes from a whole-tree run taken
+    #     after the last edit of the phase;
+    #   - F-1: the golden environment and the probe's environment carry
+    #     `GLAB_SEND_TELEMETRY: "false"`; the committed capture's
+    #     remediated arm shows exactly N socket requests for N adapter
+    #     requests and no usage event, and its control arm 2N with N usage
+    #     POSTs carrying the credential; the four capture-driven assertions
+    #     pass; the code comment cites the capture and TDR-0085 carries the
+    #     fact; every second-request site the five-tag read finds is
+    #     disabled by its documented environment switch or reported;
+    #   - F-2: every shape-guard case asserts its `expected` on both
+    #     production transports; the dropped-thread and the mis-mapped-state
+    #     mutations each fail naming the field; the five refusal cases and
+    #     the over-cap case pin their outcomes;
+    #   - F-3: the six JSON-parsable and envelope-shaped texts answer their
+    #     exact bytes on both transports with one request each; the former
+    #     "other shape" arm of gitlab-log-excerpt.test.ts is a success; the
+    #     envelope and other-shape arms are injected and labelled; a
+    #     JSON-declared request over a text body keeps its classification;
+    #   - F-4: an unterminated block is refused on both reads — a status-less
+    #     failure, never an empty excerpt; the real no-header-lines shape
+    #     yields its body; all five committed `-i` arms answer exactly what
+    #     the socket served; no `{ status, body: undefined }` return for an
+    #     unterminated block remains;
+    #   - F-5: the four case-variant draft titles are stripped only when
+    #     `draft` is asserted, the verbatim arm is copied as it was, the
+    #     create answers carry the transmitted title and the comment is
+    #     corrected;
+    #   - F-6: the window comment and TDR-0085 item 5 carry the floor's
+    #     verified provenance (tag, file, date), "one version exercised end
+    #     to end" and the pre-release refusal; the two pre-release lines are
+    #     refused with `provider.cli.version-unsupported`; the committed
+    #     capture still selects `glab`;
+    #   - F-7: every provenance string and suite comment named in items (4),
+    #     (5) and (7) names what its fixture contains; `author.bot` is gone
+    #     from the fixtures that call themselves documented; the two
+    #     undocumented fields are labelled, not presented;
+    #   - F-8: TDR-0085 cites ONE build, `(7806b38)`, the committed
+    #     capture's;
+    #   - F-9: `pnpm format:check` exits 0; the ledger carries the appended
+    #     correction, the two superseded lines are otherwise unchanged, and
+    #     the PM's uncommitted ledger entries are committed;
+    #   - THE MUTATION RUN: the six mutations — the dropped thread, the
+    #     mis-mapped `success`, JSON-decoding restored on a text-declared
+    #     body, the unterminated-block return restored, case-sensitive
+    #     markers restored, the switch deleted — each fail by name over the
+    #     scratch copy, and the six outputs are recorded in one pm-notes
+    #     note; no tracked file is mutated;
+    #   - the two RE-OWNED ACs are each proven by the cases named beside
+    #     them, and no AC or case changed its primary owner;
+    #   - every new or amended fixture carries a provenance that is true of
+    #     its content; the committed capture passes
+    #     `tests/checks/fixture-sanitization.test.ts` unedited; no case ran
+    #     `glab` or reached a provider;
+    #   - TDR-0085 states the delivered transport and stays `Proposed` with
+    #     `decision_date: null`;
+    #   - `packages/core/**` and `packages/adapters/src/github/**` are
+    #     byte-unchanged, and the closed operation set is ten;
+    #   - the four test roots are green in full, and any narrower run in the
+    #     phase's evidence is labelled a subset;
+    #   - `jaiship plan validate GH-337` returns `valid`, and `jaiship lint
+    #     plan GH-337` and `jaiship lint GH-337` conform;
+    #   - only the declared paths changed (the mechanical fallback when
+    #     `jaiship plan diff` cannot read the diff in this worktree lane:
+    #     `TMPDIR=$PWD/tmp/tmpdir git diff --name-only 7174b2631` plus the
+    #     untracked list, compared against the declared scope and recorded
+    #     as a pm-notes note).
+    scope:
+      files:
+        - doc/decisions/00-index.md
+        - doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md
+        - doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml
+        - packages/adapters/src/gitlab/cli-transport.ts
+        - packages/adapters/src/gitlab/client.ts
+        - packages/adapters/src/gitlab/index.ts
+        - packages/adapters/src/gitlab/log-excerpt.ts
+        - packages/adapters/src/gitlab/normalize.ts
+        - tests/behaviour/providers/gitlab-cli-transport.test.ts
+        - tests/behaviour/providers/gitlab-content-write.test.ts
+        - tests/behaviour/providers/gitlab-log-excerpt.test.ts
+        - tests/behaviour/providers/gitlab-provider-shapes.test.ts
+        - tests/behaviour/providers/gitlab-read-parity.test.ts
+        - tests/behaviour/providers/gitlab-transport-selection.test.ts
+        - tests/behaviour/providers/support.ts
+        - tests/conformance/gitlab-transport-parity.test.ts
+        - tests/fixtures/providers/gitlab/glab-environment.json
+        - tests/fixtures/providers/gitlab/glab-loopback-capture.json
+        - tests/fixtures/providers/gitlab/glab-status-blocks.json
+        - tests/fixtures/providers/gitlab/merge-requests.json
+        - tests/fixtures/providers/gitlab/provider-documented-shapes.json
+        - tests/fixtures/providers/gitlab/transport-parity-routes.json
+        - tests/fixtures/providers/sanitization/placeholders.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/provider-surface.test.ts
+      folders:
+        - doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/code-review
+        - tests/fixtures/providers/gitlab
+    interactions:
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/cli-transport.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/client.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/normalize.ts
+        role: producer
+      - kind: contract-file
+        target: tests/behaviour/providers/gitlab-provider-shapes.test.ts
+        role: producer
+      - kind: contract-file
+        target: tests/fixtures/providers/gitlab/glab-loopback-capture.json
+        role: producer
+      - kind: contract-file
+        target: doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md
+        role: producer
+    dependsOn: [1, 2, 3, 4, 5, 6, 8]

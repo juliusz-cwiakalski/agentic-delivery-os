@@ -1,0 +1,192 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-337
+branch: feat/GH-337/gitlab-code-host-adapter
+status: FAIL
+summary: >-
+  All eighteen actionable iteration-1 items are verified fixed against source, the real binary and the provider's own documentation: the production probe answers 1.135.0 through its default runner and prefer-cli selects glab; the documented bare-array pipeline listing, one trace address per job derived from the job id, the thirteen documented job states, the empty and the 26-byte excerpt, the structured 405 read-back and the real-child max-buffer refusal all reproduce end to end with glab 1.135.0 through both production transports. Every gate is green at the review head 7174b2631 except pnpm format:check (exit 1 on gitlab-read-parity.test.ts:264-266, disclosed in the ledger): typecheck 0, lint 0, structure and behaviour 11372 pass / 4 skip / 0 fail over 1368 files, conformance 554/554 over 48 files, boundaries 157/157, check:boundaries clean (566 modules, 1862 dependencies, five allowlisted secret-read entries), new-code-naming 0, changeset precheck satisfied, doc distribution no drift over 96 docs, commit-range PASS over 27 commits, and the plan's named probes green (transport-selection 16/16, provider-shapes 13/13, harness-imports 6/6, branding-seam 6/6). Spec compliance is 35 of 37 criteria met, 2 partial (AC-F4-1, AC-F6-2), 0 not met. The verdict is FAIL on one high and two medium findings, none of them a regression of the remediation and two of them not raised in iteration 1, so they correct that review: with the pinned binary every CLI-transport request also posts a credentialed usage event that the transport neither shapes nor lets an operator suppress, which contradicts spec 8.4.2, sections 10 and 20 and NFR-7; the new shape-guard suite asserts parity only and passes under two surviving mutations; and a successful trace whose text parses as JSON is reported as a payload failure on both transports. Plan compliance fails on one inaccurate evidence line (pnpm format:check reported 0 at a commit where it exits 1, so phase 8's "every verify line exits 0" did not hold) and on item 13's unrecorded lower-bound provenance; no plan phase is open, no path on the branch is undeclared, and packages/core is untouched. Reviewer probes that produced this evidence are untracked under tmp/tmpdir/review-probe/iter2/.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 6
+  info: 5
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/cli-transport.ts:340
+    message: >-
+      With the real glab 1.135.0 on this host, every request through the CLI transport costs two provider requests: the shaped call and a `POST /api/v4/usage_data/track_event` carrying the declared credential and `{"event":"gitlab_cli_command_used","send_to_snowplow":true,...}` (6 adapter requests produced 12 server requests, 6 of them usage POSTs). Reproduced through the production transport, its default execFile runner and its closed child environment. The pinned source (cmd/glab/telemetry.go at v1.135.0) enables the hook by default: the switch is the `GLAB_SEND_TELEMETRY` environment variable, else config `telemetry:`, else true, and `api` is not in its skip list. `environmentFor` (lines 333-343) forwards neither switch and the isolated configuration directory carries no entry, so the delivered transport forces the event on and an operator's own `GLAB_SEND_TELEMETRY=false` or `telemetry: false` is dropped by construction. This contradicts spec 8.4.2 ("used strictly as an authenticated API caller over one fixed argv"), section 10 ("No new telemetry row, metric, event ... is introduced"), section 20 ("No telemetry is added, so no new personal-data flow exists") and NFR-7 (one request per excerpt read and per thread-resolution write): a read on the default `prefer-cli` path is a credentialed provider-side write the adapter neither shapes nor declares. TDR-0085's fact table and the child-environment rows of the spec and the seeds page do not mention it. The composition probe (`glab --version`) reports nothing. Not raised in iteration 1.
+    suggestion: >-
+      Set `GLAB_SEND_TELEMETRY: "false"` in `environmentFor` (honoured from about v1.63.0 and ignored harmlessly by older in-window versions), add it to the expected environment in glab-environment.json, record the fact in TDR-0085 and in the spec's child-environment row, and state at the record that the CLI path issues exactly the shaped requests; a reference-host loopback capture of the request log is the provenance.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/providers/gitlab-provider-shapes.test.ts:242
+    message: >-
+      The shape-guard suite asserts only `expect(viaCli).toEqual(viaNative)` plus request counts; it pins no normalized value, so by itself it does not prevent the iteration-1 failure class. Mutation evidence from a scratch copy of the suite over a scratch copy of the adapter (no tracked file touched): a normalizer that drops every discussion without `notes_count` (the documented shape has none) returns `threads: []` and the suite still passes 13/13, and a table that mis-maps the documented `success` state to `failed` also passes 13/13; a documented-shape payload that the production code rejects on both transports passes as well. The suite catches a defect only when it changes the request count (the listing wrapper, the missing 405 read-back). Plan phase 8 and the suite header both state that it "asserts the normalized result"; value pinning currently lives only in the suites that drive a hand-built `{ status, body }` transport, where a drift in the production transports' body handling is invisible.
+    suggestion: >-
+      For each case assert `ok: true` and the expected view or identity through both production transports (review state, thread ids, job states, trace addresses, landing identity), and register the two mutations above as failing controls in the test plan's mutation register.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/adapters/src/gitlab/log-excerpt.ts:62
+    message: >-
+      A successful text/plain trace whose whole text parses as one JSON value is misreported through both production transports, including the real binary: `{"level":"info","msg":"build ok"}`, `42`, `true` and `[1,2,3]` answer `provider.payload.invalid` "GitLab job trace has no text" with httpStatus 200, and `"quoted"` or `{"text":"inner value"}` yield the parsed value instead of the trace's bytes (6 of 9 bytes; 11 of 30). Both transports JSON-parse every body (client.ts:131-137, cli-transport.ts:439-444) and the seam carries no content type, so the reader cannot tell trace text from the closed envelope. This violates F-6 and AC-F6-2 ("a successful text response is never reported as a payload failure"), the byte-faithful prefix of AC-F6-1 for those inputs, and is the residual RSK-5 names ("a JSON-decoding transport turns a successful read into a payload failure"); gitlab-log-excerpt.test.ts:190 pins the violation by asserting that a JSON-object trace text is a payload failure. Present since phase 4 and not raised in iteration 1, so this corrects that review rather than the remediation.
+    suggestion: >-
+      Have both GitLab transports return the raw text as a string when the request's `Accept` is `text/plain` (only the excerpt reader sends it; no contract change), keep the envelope arm, and re-point the "other shape" arm to a 2xx body that is genuinely not text.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/cli-transport.ts:427
+    message: >-
+      A status block whose header region never terminates is returned as `{ status, body: undefined }`: `-i` output cut off inside the headers, and the real shape of a response with no header lines at all (`HTTP/1.1 200 OK\n\r\nbody`, the binary's Fprintln plus its bare CRLF), are read as a successful excerpt `""` with `truncated: false`, so the body is dropped rather than refused. For JSON endpoints the same input surfaces as "not an object"; for the trace, "an absent body is the empty excerpt" swallows the malformation. RSK-2 and TDR-0085 C-4 require an unparsable status block to be refused rather than assumed.
+    suggestion: >-
+      Treat a missing terminator as unparsable (the status-less refusal), and accept the `\n\r\n` terminator the binary prints when a response carries no headers.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/normalize.ts:58
+    message: >-
+      `GITLAB_DRAFT_MARKERS` is matched case-sensitively, but the provider's rule is case-insensitive (`MergeRequest::DRAFT_REGEX` carries the `/i` flag over `[draft]`, `(draft)` and `draft:`). With `draft: true`, `draft: feat: x`, `DRAFT: ...`, `[draft] ...` and `(DRAFT) ...` keep their marker in the normalized title, and the comment's statement that other capitalisations "are not provider markers" is incorrect. Iteration-1 F-11's two named sub-issues are fixed; this is the residual, and it reopens DEC-4's rationale for drafts created outside the adapter, so AC-F4-1 stays partial.
+    suggestion: >-
+      Match the three markers case-insensitively, still only when the provider asserts `draft`, correct the comment, and add one arm per spelling.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: packages/adapters/src/gitlab/cli-transport.ts:147
+    message: >-
+      Iteration-1 F-14 is recorded as addressed, but the lower bound still has no provenance: the comment and TDR-0085 decision item 5 attribute "both bounds" to the capture of `1.135.0`, an interior point that says nothing about why the floor is `1.30.0`, and plan phase 8 item (13) required the capture or documentation actually verified for both bounds, with a stop and report when one cannot be established. Reviewer check against the vendor source at tagged releases v1.26.0 to v1.40.0 (commands/api/api.go): `--hostname`, `--method`, `--header`, `--include` and `--input` all exist, so the floor is not wrong; the fact is simply unrecorded. The ceiling `1.999.99` is a sound coarse major guard (1.30.0 and 1.999.99 accepted; 1.29.99, 2.0.0 and 1.2000.0 refused), but the window was verified at one point while the vendor changed behaviour inside it: `cmd/glab/telemetry.go` is absent through v1.60.0 and present from about v1.63.0, and pre-release builds are accepted as their base version (`glab 1.136.0-rc.1` and `-dev` answer `1.136.0`).
+    suggestion: >-
+      Record the verified lower-bound provenance beside the window and in TDR-0085, state that one version was exercised end to end, and decide whether `-rc` and `-dev` builds are refused.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/fixtures/providers/gitlab/glab-status-blocks.json:2
+    message: >-
+      Four provenance strings added or re-authored in this phase over-claim, which is the defect class the phase exists to remove. (1) glab-status-blocks.json cites "the pinned binary's -i output shape ... capture in glab-version-capture.json", but that capture holds only `--version` bytes and no committed case carries the binary's real `-i` shape (LF status line, CRLF header lines, a bare CRLF; captured here against the real binary, parser verified). (2) provider-documented-shapes.json:55 and :230 carry `author.bot` in note authors, a field the discussions API's author object does not have. (3) transport-parity-routes.json:28, :30, :149 and :180 and merge-requests.json carry `approvals` and `review_threads`, which the merge-request entity does not document, under "every read and write body is the GitLab REST reference's documented shape"; the parity route's `approvals: 1` is the only way its read reaches `approved`. (4) gitlab-content-write.test.ts:247 models `[Draft]` and `(Draft)` create answers although the request transmits `Draft: `.
+    suggestion: >-
+      Commit a real `-i` capture as the status-block fixture's reference arm, correct the provenance strings, and remove or label the undocumented fields in the fixtures that call themselves documented.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: high
+    category: documentation
+    location: doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md:95
+    message: >-
+      The record the owner is asked to accept names two different builds for one binary: line 95 and line 419 state `glab 1.135.0 (0a12cea)`, while decision item 5 (line 313) and the committed capture state `(7806b38)`, which is what the reference host's binary prints. The three facts iteration-1 F-15 named are corrected; this one contradicts the record's own capture.
+    suggestion: >-
+      Make both lines cite the committed capture, and add the usage-event fact (F-1) once its posture is decided.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml:1232
+    message: >-
+      Phase 8's completion evidence reports `pnpm format:check` 0 at its boundary commit (lines 1209 and 1232), but the gate exits 1 on tests/behaviour/providers/gitlab-read-parity.test.ts:264-266, a file unchanged since f2fcc9b1a, so the phase's exit criterion "every verify line exits 0" did not hold and the claim does not reproduce (AGENTS.md section 11: a check that did not run is not reported as passing). It is the second occurrence of this class in the change (phase 6's "38/38", iteration-1 F-18). The ledger's three uncommitted working-tree entries disclose the red gate and defer the one-line fix.
+    suggestion: >-
+      Apply the formatter to the file, correct the ledger line, and run the whole-tree formatter after the last edit of a phase.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-provider-client-seeds.md:137
+    message: >-
+      Docs verified. The GitLab statements in the four pages corrected at 7174b2631 hold against the source and the provider: the three draft markers (case-sensitivity aside, F-5), the thirteen job states (GitLab's "Job status values" and `Ci::HasStatus::AVAILABLE_STATUSES` list exactly the thirteen mapped values and no `queued`), one trace address per job from the job id, the job listing's `per_page` and page-fullness rule, the closeout codebase row and its cited suites, the glossary's transport-selection and confinement rows, and the 112-fixture count (`tests/fixtures/providers/**/*.json` counts 112). Two residuals: feature-adapter-conformance.md:108 and feature-provider-client-seeds.md:137 still say the `failure-classification` evidence "reproduces" the residual arm while the register's own F-17 annotation calls it label-only with no replay corroboration; and the four pages are phase-7 scope files edited after `system_spec_update` completed (16:47Z), outside plan phase 8's declared paths, as the ledger's "targeted pass" records.
+    suggestion: >-
+      Align the two "reproduces" sentences with the register's annotation; no other doc change is needed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/client.ts:166
+    message: >-
+      `GITLAB_JOB_PAGE_SIZE` is 20, the provider's default, so with the fullness rule every pipeline holding twenty or more jobs fails `read-pipeline-run`; the provider's documented maximum page is 100, which the discussion read already uses. Fail-safe and inside Appendix D (the value is adapter data), so this is a choice to revisit rather than a defect.
+    suggestion: >-
+      Consider 100 for the job listing before a GitLab-backed command composes.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/cli-transport.ts:432
+    message: >-
+      Pre-existing and unchanged by the remediation: a text body whose first line is itself an HTTP status line is taken as a further hop by the `-i` parser (a 200 text/plain body beginning `HTTP/1.1 500 Oops` is reported as status 500 with the text after the next terminator), where the native transport returns 200 with the text. The heuristic cannot tell a proxy preamble from such a body, so it is a residual of status reconstruction rather than a regression; AC-F2-4 is scoped to the replayed route table and holds there.
+    suggestion: >-
+      Record it as a known residual in TDR-0085 beside the other status-reconstruction limits.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml:1137
+    message: >-
+      The ledger records that the merge-request entity documents no `approvals` field, so the table's promotion to `approved` cannot fire against the provider and an approved request reads `open` (fail-safe). It is recorded only as a pm-notes risk; no owed work item is named, unlike iteration-1 F-16's closeout gap reason. Spec E-7 states the rule without naming its input.
+    suggestion: >-
+      Register it with the F-16 owed work item before the pull request, and say so in the pull request body.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml:1268
+    message: >-
+      Review-time state, recorded so nothing is attributed to the wrong hand. The working tree was not clean during this review: pm-notes carries 35 uncommitted lines, three ledger entries written at 17:49:39 local by the PM after dispatching it; the reviewer authored none of them and wrote only this record. `jaiship plan validate GH-337` returns valid; `jaiship plan diff GH-337 --against main-tools` cannot read the diff in this worktree lane (exit 1), so the scope check was scripted: all 99 changed paths on the branch lie inside a declared phase scope, the change folder's own artifacts aside. packages/core is untouched.
+    suggestion: >-
+      Commit the ledger entries with the next remediation commit.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: '2026-12-04T17:16:24Z'
+next_step: >-
+  EXECUTE_REMEDIATION_PHASE (coder), then re-review as iteration 3, the last before a stalemate goes
+  to the human. One round covers F-1 (GLAB_SEND_TELEMETRY plus its fixture and record facts), F-2
+  (pin normalized values in the shape guards), F-3 (text bodies through the GitLab transports) and
+  the formatter fix of F-9, with F-4 to F-8 in the same pass. No remediation phase was appended
+  because the caller asked for a read-only review of artifacts.

@@ -11,10 +11,10 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
   specification: { started: null, completed: 2026-12-04T10:54:03.127Z }
-  test_planning: { started: null, completed: 2026-12-04T15:11:13.438Z }
+  test_planning: { started: null, completed: 2026-12-04T17:48:40.889Z }
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
-  delivery: { started: null, completed: 2026-12-04T16:36:17.796Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: 2026-12-04T16:47:41.880Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -1263,5 +1263,115 @@ notes:
       trap-catalog, family-accounting and parity-gate corroboration 79/79; the
       changeset precheck 13/13 at the explicit budget. Residual documentation
       gaps: none.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Quality gates attempt 2 (lifecycle phase 9, aggregate): FAIL, exit 1 after
+      2.8 s. The chain aborted at stage 2, `pnpm format:check`, on a
+      deterministic formatter divergence in
+      tests/behaviour/providers/gitlab-read-parity.test.ts (a file this branch
+      adds, +513 lines): the formatter would collapse a three-line
+      clientWith([...]) literal onto one line. Lint itself passes (177 warnings,
+      81 infos, 238 diagnostics suppressed by the reporter's cap, none fatal).
+      Because the chain is `&&`-joined, sixteen of the eighteen stages -
+      including typecheck, changeset-precheck, the whole test battery,
+      boundaries, the secret-read boundary and every other invariant - produced
+      no evidence in this run, so the phase-9 picture past formatting is unknown
+      rather than green. The commit-range gate independently reads VERDICT PASS:
+      27 commits in range, 0 offending, 0 rules hit, commitlint from the
+      repository-local node_modules/.bin/commitlint, exit 0. Working tree clean
+      before and after, so the failure reproduces from a pristine checkout of
+      7174b2631.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Decision on sequencing: the formatting defect is trivial and independent,
+      but review iteration 2 is reading HEAD right now, so the tree is left
+      untouched until it returns. One remediation round will then cover the
+      formatter fix and any iteration-2 findings together, rather than reopening
+      delivery twice. Recorded because a reader of the ledger should see why a
+      known-red gate was deliberately left red for a period.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: the phase-8 coder reported `pnpm format:check` green, and the
+      aggregate gate found a formatter divergence in a file that same phase
+      wrote. The likely cause is that the file was edited after the format check
+      ran, or that the check was run over a narrower scope than the whole tree.
+      Lesson: a phase that authors files must run the formatter over the whole
+      tree at the end of the phase, after the last edit, not once mid-phase.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 2: FAIL (code-review/review-iter-2.yaml; 0 critical, 1
+      high, 2 medium, 6 low, 5 info; spec_compliance FAIL, plan_compliance
+      FAIL). AC compliance recomputed to 35 of 37 met with 2 partial - the six
+      criteria unmet at iteration 1 are now met, and the reviewer corrected its
+      own iteration-1 grading of AC-F6-2. All four iteration-1 high findings
+      reproduce as fixed against the real binary. The blocking finding is new
+      and was missed at iteration 1: on the preferred CLI transport the real
+      `glab` issues a SECOND credentialed request per call, `POST
+      /api/v4/usage_data/track_event`, so six provider calls become twelve; glab
+      enables it by default and the closed child environment forwards neither
+      GLAB_SEND_TELEMETRY nor a config path, so an operator cannot opt out. That
+      contradicts spec 8.4.2's "strictly an authenticated API caller", the
+      no-telemetry statements in sections 10 and 20, and NFR-7. Two medium
+      findings: the shape guards are parity-only (dropping a review thread or
+      mis-mapping a job state still passes 13/13, proven by mutation), and a
+      text/plain trace that happens to parse as JSON is classified "has no text"
+      (AC-F6-2), present since phase 4. The six lows include the unterminated
+      status block reading as a successful empty excerpt, case-sensitive draft
+      markers against GitLab's case-insensitive rule, an unrecorded floor
+      provenance, four over-claiming fixture provenance strings with no
+      committed real `-i` capture, and a TDR build-id mismatch. It also confirms
+      independently that `pnpm format:check` is red at HEAD, contradicting phase
+      8's claim.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: twice now a review has found a defect class the delivery believed
+      it had closed - first invented payload shapes, now a vendor binary's
+      default behaviour. Both share one shape: the artifact asserted a property
+      of the environment (a response shape, a request count) without ever
+      observing it. The remediation for the telemetry finding must therefore set
+      the variable AND pin the observed request count through the production
+      transport, because the second without the first is what failed. Lesson:
+      for a third-party binary, any claim about what it sends belongs in a
+      capture-driven assertion, and privacy-relevant defaults must be disabled
+      explicitly rather than inherited.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Iteration-2 remediation scope, one round, all findings: disable the
+      telemetry in the child environment (GLAB_SEND_TELEMETRY=false) with a
+      fixture and the TDR/spec fact stated; make the shape guards pin normalized
+      values rather than parity alone, proven by the reviewer's two mutations;
+      carry raw text through both transports for the excerpt read so a
+      JSON-parsable trace is text; fix the formatter and correct the phase-8
+      ledger line that claimed format green; and take the six lows (unterminated
+      status block, case-insensitive draft markers, floor provenance, fixture
+      provenance honesty including a real `-i` capture, and the TDR build id).
+      Issues this is review iteration 2 of 3: iteration 3 must pass or the
+      stalemate goes to the human.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Telemetry switches verified from the binary itself before the coder relies
+      on them, because the fix must not rest on a guessed variable name: `glab
+      config --help` maps the `telemetry` key to `GLAB_SEND_TELEMETRY` ("set to
+      false (0) to disable sending usage data") and the `check_update` key to
+      `GLAB_CHECK_UPDATE` (twin `CHECK_UPDATE`, first one set wins). The binary
+      carries `main.isTelemetryEnabled`, `sendTelemetryData`,
+      `buildTelemetryEvent` and `setupTelemetryHook`, the source path
+      `gitlab.com/gitlab-org/cli/cmd/glab/telemetry.go`, and the
+      `usage_data/track_event` endpoint. One nuance recorded so the finding is
+      described accurately rather than alarmingly: the telemetry posts to the
+      OPERATOR'S OWN GitLab instance usage-statistics API, not to a third-party
+      vendor - it is still an undisclosed extra credential-bearing request per
+      call and therefore still contradicts the spec's "strictly an authenticated
+      API caller", but it is not data leaving to a vendor. A probe note worth
+      keeping: `command -v glab` resolves to the snap launcher, so a `strings`
+      scan of that path returns a false negative; the real binary is
+      /snap/glab/current/glab.
     type: info
     date: "2026-12-04"
