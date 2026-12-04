@@ -6,12 +6,14 @@
  * before detailed) and must fail naming the trap entry.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { TRACKER_ERROR_CLASS_IDS, TRACKER_FAMILY_OUTCOMES } from "@delivery-os/testkit";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import {
   createGitLabClient,
   type GitLabClient,
 } from "../../../packages/adapters/src/gitlab/client";
+import { createGitLabLogExcerptReader } from "../../../packages/adapters/src/gitlab/log-excerpt";
 import {
   createGitLabReviewStateResolver,
   GITLAB_MERGE_STATUS_RULES,
@@ -362,7 +364,182 @@ const familyFixture = (family: string): void => {
     throw new Error(`${family}: classification ${String(classification)} is not declared`);
 };
 
+const discussionPage = arrayField(readJson(DISCUSSIONS), "read");
+
+const writeClient = (routes: readonly FixtureRoute[]): GitLabClient =>
+  createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport: createFixtureTransport(routes),
+  });
+
+const draftCheck = async (): Promise<void> => {
+  const client = writeClient([
+    {
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests`,
+      method: "POST",
+      status: 201,
+      body: {
+        iid: 43,
+        id: 4300,
+        title: "Draft: Crafted follow-up",
+        state: "opened",
+        draft: true,
+        source_branch: "feat/x",
+        target_branch: "main-tools",
+        detailed_merge_status: "draft_status",
+      },
+    },
+  ]);
+  const created = requireValue(
+    await client.writeDeliveryRequest({
+      kind: "create",
+      sourceRef: "feat/x",
+      targetRef: "main-tools",
+      title: "Crafted follow-up",
+      body: "Body",
+      draft: true,
+    }),
+    "draft create",
+  );
+  expect(created.reviewState).toBe("draft");
+  expect(created.title).toBe("Crafted follow-up");
+};
+
+const landingCheck = async (): Promise<void> => {
+  const transport = createFixtureTransport([
+    {
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/42/merge`,
+      method: "PUT",
+      body: { iid: 42, state: "merged", squash_commit_sha: "c".repeat(40) },
+    },
+  ]);
+  const client = createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport,
+  });
+  requireValue(
+    await client.mergeDeliveryRequest({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      strategy: "squash",
+      commitTitle: "Subject",
+      commitMessage: "Body",
+    }),
+    "landing",
+  );
+  const body = JSON.parse(String(transport.requests[0]?.body)) as Record<string, unknown>;
+  expect(body.squash_commit_message).toBe("Subject\n\nBody");
+  expect(body.squash).toBe(true);
+};
+
+const resolutionCheck = async (): Promise<void> => {
+  const url = `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/42/discussions/thread-1?resolved=true`;
+  const client = writeClient([
+    {
+      url,
+      method: "PUT",
+      body: {
+        id: "thread-1",
+        notes: [{ id: 1, resolvable: true, resolved: true }],
+      },
+    },
+  ]);
+  const thread = requireValue(
+    await client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      threadId: "thread-1",
+    }),
+    "resolution",
+  );
+  expect(thread.resolved).toBe(true);
+  const notFound = await writeClient([
+    { url, method: "PUT", status: 404, body: { message: "gone" } },
+  ]).resolveDeliveryThread({
+    deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+    threadId: "thread-1",
+  });
+  expect(notFound.ok).toBe(false);
+  if (!notFound.ok) expect(notFound.httpStatus).toBe(404);
+};
+
+const jobsCompositionCheck = async (): Promise<void> => {
+  const depth = requireRecord(
+    readJson("tests/fixtures/providers/gitlab/pipelines-jobs.json"),
+    "depth",
+  );
+  const sha = String(depth.sha);
+  const listing = requireRecord(depth.listing, "listing");
+  const jobPages = requireRecord(depth.jobs, "jobs");
+  const transport = createFixtureTransport([
+    {
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`,
+      body: listing,
+    },
+    ...Object.entries(jobPages).map(([id, body]) => ({
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines/${id}/jobs`,
+      body,
+    })),
+  ]);
+  const client = createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport,
+  });
+  const runs = requireValue(await client.readPipelineRun(sha), "pipelines");
+  expect(transport.requests).toHaveLength(3);
+  expect(runs.flatMap((run) => run.jobs).some((job) => job.jobState === "failed")).toBe(true);
+};
+
+const excerptBoundCheck = async (): Promise<void> => {
+  const trace = readFileSync("tests/fixtures/providers/gitlab/log-traces/over-cap.txt", "utf8");
+  const reader = createGitLabLogExcerptReader({
+    instance,
+    credentials,
+    repositoryPath: PROJECT_PATH,
+    transport: createFixtureTransport([
+      {
+        url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/jobs/9102/trace`,
+        body: trace,
+      },
+    ]),
+  });
+  const excerpt = requireValue(await reader.readLogExcerpt("9102"), "excerpt");
+  expect(excerpt.truncated).toBe(true);
+  expect(excerpt.byteLength).toBe(8192);
+};
+
 const defaultAssertions: TrapAssertions = {
+  "GITLAB-DISCUSSION-THREADS": async () => {
+    const client = clientFor([
+      { url: mergeRequestUrl(42), body: itemAt(mergeRequests, 0) },
+      { url: discussionsUrl(42), body: discussionPage },
+    ]);
+    const view = requireValue(await client.readDeliveryRequest(42), "threads");
+    expect(view.threads.map((thread) => thread.threadId)).toEqual([
+      "thread-1",
+      "thread-2",
+      "thread-4",
+    ]);
+    const full = clientFor([
+      { url: mergeRequestUrl(42), body: itemAt(mergeRequests, 0) },
+      {
+        url: discussionsUrl(42),
+        body: arrayField(readJson(DISCUSSIONS), "atBound"),
+      },
+    ]);
+    const failed = await full.readDeliveryRequest(42);
+    expect(failed.ok).toBe(false);
+  },
+  "GITLAB-CONTENT-WRITE-DRAFT": draftCheck,
+  "GITLAB-SQUASH-LANDING": landingCheck,
+  "GITLAB-DISCUSSION-RESOLUTION": resolutionCheck,
+  "GITLAB-PIPELINE-JOBS-1N": jobsCompositionCheck,
+  "GITLAB-LOG-EXCERPT-BOUND": excerptBoundCheck,
+
   "GL-PIPELINE-MULTIPLICITY": () => pipelineCheck(defaultPipelineReader),
   "GL-MERGE-STATUS-ASYNC": () => {
     mergeAsyncCheck(resolveGitLabReviewState);
@@ -401,6 +578,12 @@ describe("TC-TRAP-002 GitLab trap catalog replays offline", () => {
       "GL339-RATE-LIMIT",
       "GL339-PAYLOAD-SHAPE",
       "GL339-PAGINATION-TRUNCATION",
+      "GITLAB-DISCUSSION-THREADS",
+      "GITLAB-CONTENT-WRITE-DRAFT",
+      "GITLAB-SQUASH-LANDING",
+      "GITLAB-DISCUSSION-RESOLUTION",
+      "GITLAB-PIPELINE-JOBS-1N",
+      "GITLAB-LOG-EXCERPT-BOUND",
     ]);
   });
 

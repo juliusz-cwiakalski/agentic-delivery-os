@@ -789,3 +789,34 @@ notes:
       four backoff retries resolved it with no change to the staging set.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 4 complete at commit 8e4393069cdcb592360acd8488134708711a31bb
+      (pipelines-as-checks and the one bounded excerpt: one listing with the
+      declared `per_page=20` bound whose returned length reaching the size fails
+      the read as possibly truncated, at most one job-listing request per
+      pipeline with no per-job request, no follow-up page and no retry, closed
+      job states with an unknown native state failing by name, verbatim
+      `started_at`/`finished_at` with no derived duration and no `PipelineJob`
+      field, trace addresses taken from the job pages, and the new
+      `log-excerpt.ts` reader with the reference's fixed 8192-byte cap, one
+      request, a text body accepted directly, and no rendering, logging,
+      persistence or artifact capture). The conformance projection moved in the
+      same commit: observation, adjudication and register evidence now read
+      `bound=declared;count=absent` (the count stays absent, which keeps the
+      family recorded), the pagination stimulus carries its job page and
+      `bound` becomes `declared`, both replay suites answer `/jobs` from the
+      stimulus and expect two requests, the `GL339-PAGINATION-TRUNCATION` prose
+      is re-worded without changing its name, order or reference, and the
+      trace-removal harness (W8, conditional) now strips traces from the job
+      pages. Verify with the mandated `TMPDIR=$PWD/tmp/tmpdir` prefix:
+      typecheck 0; pipelines + excerpt + trap suites 26/26; taxonomy +
+      family + parity + wiring + participation + literal scan 123/123; the
+      conformance control group (artifact, mock, stateful, live, coverage,
+      trap-catalog, bounds, broken-adapter, fixture-sanitization) 192/192;
+      GitLab/GitHub transport parity 28/28; provider-surface +
+      content-inventory + port-contract-inventory 34/34; new-code-naming 0;
+      `pnpm lint` 0 errors; `pnpm format:check` 0; `git diff --check` clean.
+      The same parallel-lane state lock caused three aborted attempts before a
+      backoff retry landed the commit with an unchanged staging set.
+    type: info
+    date: "2026-12-04"

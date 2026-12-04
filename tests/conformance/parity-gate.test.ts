@@ -25,6 +25,7 @@ import {
   type ParityMatrix,
   type ParityObservationRecord,
   type ParityViolation,
+  buildParityMatrix,
   parityViolations,
   renderParityViolation,
   runConformance,
@@ -1751,5 +1752,97 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
         dimension: "carrier-absent",
       },
     );
+  });
+});
+
+describe("TC-GLB-CONF-003/004/012 the GitLab register is re-adjudicated with both mutation arms", () => {
+  const gitlabEntry = (operation: string) =>
+    PARITY_MATRIX.register.find(
+      (entry) => entry.adapter === "gitlab" && entry.operation === operation,
+    );
+
+  test("every retained class carries regenerated reproducing evidence", () => {
+    const requestRead = gitlabEntry("read-delivery-request");
+    const pipelineRead = gitlabEntry("read-pipeline-run");
+    expect(requestRead?.differenceClasses).toEqual([
+      "identity-scheme",
+      "state-vocabulary",
+      "failure-classification",
+    ]);
+    expect(pipelineRead?.differenceClasses).toEqual([
+      "identity-scheme",
+      "pipeline-model",
+      "pagination-model",
+    ]);
+    for (const entry of [requestRead, pipelineRead]) {
+      if (entry === undefined) throw new Error("GitLab register entry is missing");
+      for (const differenceClass of entry.differenceClasses) {
+        const evidence = entry.evidence[differenceClass];
+        expect(evidence?.dimension).toBe(differenceClass);
+        expect(existsSync(join(ROOT, evidence?.path ?? ""))).toBe(true);
+        const observed = OBSERVATION[entry.adapter]?.[entry.operation]?.[differenceClass];
+        if (observed?.state === "observed") expect(evidence?.adapterValue).toBe(observed.value);
+      }
+    }
+    clean(gate());
+  });
+
+  test("the keep arm is clean; the drop arm is clean only when class and observation move together", () => {
+    const observation = OBSERVATION.gitlab?.["read-delivery-request"]?.["failure-classification"];
+    expect(observation).toEqual({
+      state: "observed",
+      value: "payload-failure-with-status+page-fullness",
+    });
+    clean(gate());
+
+    // KEEP is the shipped arm: the class is retained and its evidence
+    // reproduces the residual page-fullness value.
+    const keep = gitlabEntry("read-delivery-request");
+    expect(keep?.evidence["failure-classification"]?.adapterValue).toBe(
+      "payload-failure-with-status+page-fullness",
+    );
+
+    // DROP arm: remove the class AND close the observation together.
+    const dropped = setClasses(PARITY_MATRIX, "gitlab-read-delivery-request", [
+      "identity-scheme",
+      "state-vocabulary",
+    ]);
+    const closed = setObservation(
+      JSON.parse(JSON.stringify(OBSERVATION)) as ParityObservationRecord,
+      "gitlab",
+      "read-delivery-request",
+      "failure-classification",
+      { state: "not-observable", why: "the regenerated evidence shows the dimension agrees" },
+    );
+    clean(gate(dropped, closed));
+
+    // Each single move alone is a gate violation: a dropped class while the
+    // observation still differs, and a kept class whose observation agrees.
+    named(gate(dropped), {
+      provider: "gitlab",
+      operation: "read-delivery-request",
+      clause: "observed-contradiction",
+      dimension: "failure-classification",
+    });
+    const agreeing = setObservation(
+      JSON.parse(JSON.stringify(OBSERVATION)) as ParityObservationRecord,
+      "gitlab",
+      "read-delivery-request",
+      "failure-classification",
+      { state: "not-observable", why: "agreed" },
+    );
+    named(gate(PARITY_MATRIX, agreeing), {
+      provider: "gitlab",
+      operation: "read-delivery-request",
+      clause: "evidence-reproduction",
+      dimension: "failure-classification",
+    });
+  });
+
+  test("the column is authored from the registration list, not from list position", () => {
+    const reversed = buildParityMatrix([...CONFORMANCE_ADAPTERS].reverse());
+    const gitlabColumn = reversed.columns.find((column) => column.provider === "gitlab");
+    expect(gitlabColumn?.cells.filter((cell) => cell.cell.kind === "gap")).toHaveLength(5);
+    expect(reversed.register.map((entry) => entry.adapter)).toContain("gitlab");
   });
 });
