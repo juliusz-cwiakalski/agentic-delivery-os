@@ -28,7 +28,7 @@ notes:
       lane: `jaiship dispatch status GH-382` reports delivering=true,
       probe=live, sessionId=ses_dbd191353ffe51B1Cp5gh4Od7s (this session),
       attemptId=attempt-GH-382-1796418754399-db8112e2-893c-479c-88f2-d16eee471bdd,
-      worktreePath=/home/juliusz/git/jaiship/jaiship-GH-382, behind=false. HEAD
+      worktreePath set to this lane's worktree, behind=false. HEAD
       was a detached checkout at 5a9ef2a3d, equal to origin/main-tools, clean
       tree. `jaiship phase list GH-382` returned `phases: {}`; no
       doc/changes/**/*382* folder existed, no feat/GH-382 branch existed locally
@@ -313,7 +313,7 @@ notes:
       and `doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md`
       in a plan phase's scope, because TDR-0086 is still untracked: a plan-absent
       lifetime stages only the change folder, so the decision record lands with
-      the first plan-scoped commit. Resume in THIS worktree (/home/juliusz/git/jaiship/jaiship-GH-382)
+      the first plan-scoped commit. Resume in THIS lane's worktree
       until that commit exists, or the untracked record is lost to a fresh clone.
       Then dor_check (@readiness-reviewer), delivery (@coder via /run-plan
       execute all remaining phases), system_spec_update (@doc-syncer), review_fix
