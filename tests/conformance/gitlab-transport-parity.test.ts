@@ -130,9 +130,13 @@ const apiTransportFor = (
 };
 
 /**
- * The `-i` block for one wire answer. A string body is a text surface (the job
- * trace), so it is spliced in BYTE-FOR-BYTE: no JSON encoding, no closing
- * newline is added, and an absent body renders no body region at all.
+ * The `-i` block for one wire answer, rendered in a SYNTHETIC layout (LF status
+ * line, LF header lines, LFLF terminator) — a parser input, not a claim about
+ * the vendor binary. The binary's real layout and bytes are the committed
+ * loopback capture, replayed in gitlab-cli-transport.test.ts. A string body is a
+ * text surface (the job trace), so it is spliced in BYTE-FOR-BYTE: no JSON
+ * encoding, no closing newline is added, and an absent body renders no body
+ * region at all.
  */
 const statusBlockFor = (endpoint: string, method: string, route: Route): string => {
   const match = route.requests.find(
@@ -253,11 +257,16 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       "read-delivery-request-malformed",
       "read-delivery-request-transport-failure",
       "read-log-excerpt-text",
+      "read-log-excerpt-json-parsable-text",
       "read-log-excerpt-cap-boundary",
     ]);
-    // The two text routes replay the bounded excerpt reader, never a client member.
+    // The three text routes replay the bounded excerpt reader, never a client member.
     const readerRoutes = doc().routes.filter((route) => route.reader.length > 0);
-    expect(readerRoutes.map((route) => route.reader)).toEqual(["readLogExcerpt", "readLogExcerpt"]);
+    expect(readerRoutes.map((route) => route.reader)).toEqual([
+      "readLogExcerpt",
+      "readLogExcerpt",
+      "readLogExcerpt",
+    ]);
     expect(
       Object.keys(clientOver({ send: async () => ({ status: 200, body: {} }) })),
     ).not.toContain("readLogExcerpt");

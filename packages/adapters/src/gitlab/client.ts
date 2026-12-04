@@ -109,12 +109,30 @@ export type GitLabClient = {
   ) => Promise<ProviderWriteResult<DeliveryThread>>;
 };
 
+/** The one request header value that means "this read's body is trace text". */
+const TEXT_PLAIN_ACCEPT = "text/plain";
+
+/**
+ * True when a request declares exactly `text/plain` as its `Accept`. Header name
+ * and value are compared case-insensitively and the value is trimmed; only the
+ * bounded excerpt reader sends this value.
+ */
+const declaresTextPlain = (headers: Readonly<Record<string, string>>): boolean => {
+  for (const [name, value] of Object.entries(headers)) {
+    if (name.toLowerCase() !== "accept") continue;
+    if (value.trim().toLowerCase() === TEXT_PLAIN_ACCEPT) return true;
+  }
+  return false;
+};
+
 /**
  * The delivered native-`fetch` transport, exported additively (TDR-0085) so
  * composition can choose it explicitly when the CLI transport is not selected,
- * and so an embedder can construct it without ambient state. A body is JSON
- * when it parses and otherwise the exact text it was, because the job-trace
- * surface yields text.
+ * and so an embedder can construct it without ambient state. A request that
+ * declares `text/plain` gets the body as the RAW TEXT STRING and it is never
+ * JSON-parsed: a trace whose whole text parses as one JSON value is still that
+ * text. Every other request is JSON when it parses and otherwise the exact text
+ * it was.
  */
 export const createGitLabNativeTransport = (): ProviderTransport => ({
   send: async (request) => {
@@ -129,6 +147,7 @@ export const createGitLabNativeTransport = (): ProviderTransport => ({
     // its exact bytes, so the native path and the CLI path agree on what an
     // empty response means and on what a text body is.
     if (text.length === 0) return { status: response.status, body: undefined };
+    if (declaresTextPlain(request.headers)) return { status: response.status, body: text };
     try {
       const body: unknown = JSON.parse(text);
       return { status: response.status, body };

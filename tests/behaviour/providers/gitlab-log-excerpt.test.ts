@@ -81,7 +81,14 @@ const nativeReader = (): GitLabLogExcerptReader =>
     transport: createGitLabNativeTransport(),
   });
 
-/** The production CLI parser over an `-i` block the pinned binary would print. */
+/**
+ * The production CLI parser over a SYNTHETIC `-i` parser input.
+ *
+ * These blocks are hand-authored parser inputs, not the pinned binary's bytes:
+ * the binary's real layout is committed in
+ * `glab-loopback-capture.json` and driven in gitlab-cli-transport.test.ts. The
+ * renderer here stays synthetic and says so.
+ */
 const cliReader = (stdout: string): GitLabLogExcerptReader =>
   createGitLabLogExcerptReader({
     instance,
@@ -187,24 +194,71 @@ describe("TC-GLB-EXCERPT-003 a text body, an absent body and the JSON envelope",
     }
   });
 
-  test("a body of another shape is a payload failure with its status on both transports", async () => {
-    const malformed = JSON.stringify({ unexpected: "shape" });
-    const network = installScriptedFetch(() => ({ status: 200, body: malformed }));
-    try {
-      const viaNative = await nativeReader().readLogExcerpt("9102");
-      expect(viaNative.ok).toBe(false);
-      if (!viaNative.ok) {
-        expect(viaNative.code).toBe("provider.payload.invalid");
-        expect(viaNative.httpStatus).toBe(200);
+  test("a text body that parses as JSON is the trace's exact bytes on both transports", async () => {
+    // Iteration-2 F-3: JSON parsability is not a discriminator. The former
+    // "other shape" wire text is a SUCCESS whose excerpt is those exact bytes.
+    for (const file of [
+      "json-object.txt",
+      "json-number.txt",
+      "json-boolean.txt",
+      "json-array.txt",
+      "json-string.txt",
+      "json-envelope-bytes.txt",
+    ]) {
+      const body = text(file);
+      const network = installScriptedFetch(() => ({ status: 200, body }));
+      let viaNative: Awaited<ReturnType<GitLabLogExcerptReader["readLogExcerpt"]>>;
+      try {
+        viaNative = await nativeReader().readLogExcerpt("9102");
+        expect(network.calls, file).toHaveLength(1);
+      } finally {
+        network.restore();
       }
-    } finally {
-      network.restore();
+      const viaCli = await cliReader(statusBlock(body)).readLogExcerpt("9102");
+      const expected = {
+        ok: true,
+        value: {
+          jobId: "9102",
+          excerpt: body,
+          truncated: false,
+          byteLength: Buffer.byteLength(body, "utf8"),
+        },
+      };
+      expect(viaNative, file).toEqual(expected);
+      expect(viaCli, file).toEqual(expected);
     }
-    const viaCli = await cliReader(statusBlock(malformed)).readLogExcerpt("9102");
-    expect(viaCli.ok).toBe(false);
-    if (!viaCli.ok) {
-      expect(viaCli.code).toBe("provider.payload.invalid");
-      expect(viaCli.httpStatus).toBe(200);
+  });
+
+  test("a body of another shape is a payload failure with its status only through an injected seam", async () => {
+    // No production transport can deliver this body for a text-declared read:
+    // both return the raw text. The arm is injected and labelled, and it proves
+    // the reader still refuses a body that is neither text, nor the envelope,
+    // nor absent.
+    const reader = createGitLabLogExcerptReader({
+      instance,
+      credentials,
+      ...({ ["repositoryPath"]: REPO_SLUG } as Record<"repositoryPath", string>),
+      transport: { send: async () => ({ status: 200, body: { unexpected: "shape" } }) },
+    });
+    const malformed = await reader.readLogExcerpt("9102");
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) {
+      expect(malformed.code).toBe("provider.payload.invalid");
+      expect(malformed.httpStatus).toBe(200);
+    }
+  });
+
+  test("an unterminated status block is a status-less failure, never an empty excerpt", async () => {
+    for (const [name, stdout] of [
+      ["unterminated-in-headers", "HTTP/2.0 200 OK\ncontent-type: text/plain\n"],
+      ["unterminated-status-line-only", "HTTP/2.0 200 OK"],
+    ] as const) {
+      const result = await cliReader(stdout).readLogExcerpt("9102");
+      expect(result.ok, name).toBe(false);
+      if (!result.ok) {
+        expect(result.code, name).toBe("provider.payload.invalid");
+        expect(Object.hasOwn(result, "httpStatus"), name).toBe(false);
+      }
     }
   });
 

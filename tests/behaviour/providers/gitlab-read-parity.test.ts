@@ -161,6 +161,35 @@ describe("TC-GLB-READ-001 the read carries identity, refs, state, title, head an
     );
     expect(verbatim.reviewState).not.toBe("draft");
     expect(verbatim.title).toBe("Draft: verbatim seed");
+
+    // Arms appended by iteration-2 F-5 (indices 9 to 13): the provider's own
+    // rule is case-insensitive, so every capitalisation it accepts is stripped
+    // when `draft` is asserted and copied verbatim when it is not.
+    for (const [index, iid, expectedTitle] of [
+      [9, 51, "lower-case bracketed seed"],
+      [10, 52, "upper-case colon seed"],
+      [11, 53, "upper-case parenthesised seed"],
+      [12, 54, "lower-case colon seed"],
+    ] as const) {
+      const view = requireValue(
+        await readWith({
+          iid,
+          mergeRequest: itemAt(mergeRequests, index),
+        }).client.readDeliveryRequest(iid),
+        `draft arm ${iid}`,
+      );
+      expect(view.reviewState, `arm ${iid}`).toBe("draft");
+      expect(view.title, `arm ${iid}`).toBe(expectedTitle);
+    }
+    const upperVerbatim = requireValue(
+      await readWith({
+        iid: 55,
+        mergeRequest: itemAt(mergeRequests, 13),
+      }).client.readDeliveryRequest(55),
+      "upper-case verbatim",
+    );
+    expect(upperVerbatim.reviewState).not.toBe("draft");
+    expect(upperVerbatim.title).toBe("DRAFT: verbatim seed");
   });
 
   test("the state is resolved by the declared table, never by prose", async () => {
@@ -261,9 +290,7 @@ describe("TC-GLB-READ-003 the read classification matrix", () => {
   test("a whitespace-only body is still not an object: the JSON read keeps its classification", async () => {
     // Only a ZERO-LENGTH body is "absent" for the transports; a whitespace-only
     // body reaches the normalizer as its exact bytes and is a payload failure.
-    const { client } = clientWith([
-      { url: mergeRequestUrl(42), method: "GET", body: " \n" },
-    ]);
+    const { client } = clientWith([{ url: mergeRequestUrl(42), method: "GET", body: " \n" }]);
     const result = await client.readDeliveryRequest(42);
     expect(result.ok).toBe(false);
     if (!result.ok) {

@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04",
+  "provenance": "hand-authored-synthetic 2026-12-04; the declared set the transport constructs from injected data, verified by the golden assertion in gitlab-cli-transport.test.ts. GLAB_SEND_TELEMETRY and GLAB_CHECK_UPDATE are the pinned binary's own switches (glab config --help, 1.135.0: 'telemetry' -> GLAB_SEND_TELEMETRY, 'check_update' -> GLAB_CHECK_UPDATE), recorded on the wire in glab-loopback-capture.json and read back from the five tagged releases",
   "baseUrl": "https://gitlab.example.com",
   "hostname": "gitlab.example.com",
   "token": "canary-gitlab-token",
@@ -15,6 +15,8 @@
     "XDG_STATE_HOME": "/opt/example-tmp/jaiship-glab-state",
     "XDG_CACHE_HOME": "/opt/example-tmp/jaiship-glab-cache",
     "GLAB_NO_PROMPT": "1",
+    "GLAB_SEND_TELEMETRY": "false",
+    "GLAB_CHECK_UPDATE": "false",
     "NO_COLOR": "1",
     "GITLAB_TOKEN": "canary-gitlab-token"
   }

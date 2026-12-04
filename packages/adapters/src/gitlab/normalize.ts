@@ -51,9 +51,11 @@ export const GITLAB_DRAFT_TITLE_PREFIX = "Draft: " as const;
 /**
  * The provider's documented draft markers, exactly three ("Draft merge
  * requests"): a title is a draft marker only when it BEGINS with one of these
- * spellings, and the marker is only stripped when the provider asserts `draft`.
- * The `wip` spelling, the `draft-`/`wip-` separator form, and any other
- * capitalisation are not provider markers and are copied verbatim.
+ * spellings, compared IGNORING CASE, because the provider's own rule is
+ * case-insensitive (`MergeRequest::DRAFT_REGEX` carries the `/i` flag over
+ * `[draft]`, `(draft)` and `draft:`). The marker is only stripped when the
+ * provider asserts `draft`. The `wip` spelling and the `draft-`/`wip-` separator
+ * form are not provider markers and are copied verbatim.
  */
 export const GITLAB_DRAFT_MARKERS = ["Draft:", "(Draft)", "[Draft]"] as const;
 
@@ -62,12 +64,15 @@ export const GITLAB_DRAFT_MARKERS = ["Draft:", "(Draft)", "[Draft]"] as const;
  *
  * Only the marker and at most the one separator space belong to it: the
  * caller's crafted title is preserved exactly, including its own leading and
- * trailing whitespace.
+ * trailing whitespace. Every capitalisation the provider accepts is matched and
+ * sliced by the declared marker's length.
  */
 export const stripDraftMarker = (title: string): string => {
   let current = title;
   for (;;) {
-    const marker = GITLAB_DRAFT_MARKERS.find((candidate) => current.startsWith(candidate));
+    const marker = GITLAB_DRAFT_MARKERS.find((candidate) =>
+      current.toLowerCase().startsWith(candidate.toLowerCase()),
+    );
     if (marker === undefined) return current;
     const rest = current.slice(marker.length);
     current = rest.startsWith(" ") ? rest.slice(1) : rest;

@@ -55,8 +55,9 @@ const recordingRunner = (
 
 /**
  * The committed capture of the real binary's `glab --version` output is the ONLY
- * version text this suite feeds the production probe: no hand-written
- * `glab version X.Y.Z` string stands in for it.
+ * ACCEPTED version text this suite feeds the production probe: the hand-written
+ * window and pre-release arms below are refusal texts, and no hand-written
+ * `glab version X.Y.Z` string stands in for the accepted capture.
  */
 const CAPTURE = requireRecord(
   readJson("tests/fixtures/providers/gitlab/glab-version-capture.json"),
@@ -225,6 +226,29 @@ describe("TC-GLB-TRAN-003 each refusal yields one code, one value, one line", ()
       code: "provider.cli.capability-unsupported",
       answer: () => ({
         stdout: "glab: unknown command\n",
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    },
+    // Pre-release builds are not releases. These two lines are hand-written by
+    // nature — the vendor's release-tag naming, `1.136.0-rc.1` and `1.136.0-dev`
+    // — and the committed capture remains the only ACCEPTED version text.
+    {
+      name: "pre-release-candidate",
+      code: "provider.cli.version-unsupported",
+      answer: () => ({
+        stdout: "glab 1.136.0-rc.1 (deadbee)\n",
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    },
+    {
+      name: "pre-release-dev",
+      code: "provider.cli.version-unsupported",
+      answer: () => ({
+        stdout: "glab 1.136.0-dev (deadbee)\n",
         stderr: "",
         status: 0,
         timedOut: false,

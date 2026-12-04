@@ -12,8 +12,12 @@
  * excerpt reader for the trace, which is not a client member — through the
  * production native transport (a scripted `fetch`) AND through the production
  * CLI parser (an injected runner answering an `-i` block built from the SAME
- * wire bytes), then asserts the result is identical on both paths. No
- * hand-built `ProviderResponse` enters this suite.
+ * wire bytes), asserts the result is identical on both paths AND asserts the
+ * NORMALIZED VALUE the case pins (`expected`, written from the documented shape
+ * under the declared adapter rules). Parity alone is not a shape guard: a
+ * normalizer that drops a documented thread or mis-maps a documented job state
+ * passes parity and fails its `expected`. No hand-built `ProviderResponse`
+ * enters this suite.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -55,8 +59,10 @@ type ShapeCase = {
   readonly name: string;
   readonly provenance: string;
   readonly reader: boolean;
+  readonly rejects: boolean;
   readonly argument: unknown;
   readonly requests: readonly ShapeRequest[];
+  readonly expected: unknown;
 };
 
 const doc = requireRecord(readJson(SHAPES_FIXTURE), "provider-documented-shapes");
@@ -96,8 +102,10 @@ const caseOf = (value: unknown, section: string): ShapeCase => {
     name: String(record.case),
     provenance: String(record.provenance),
     reader: record.reader === true,
+    rejects: record.transport === "rejects",
     argument: record.argument,
     requests: requests.map(requestOf),
+    expected: record.expected,
   };
 };
 
@@ -108,9 +116,10 @@ const CASES: readonly ShapeCase[] = [...sectionOf("reads"), ...sectionOf("writes
 
 /**
  * A scripted global `fetch` answering the case's wire bytes. The native arm uses
- * the PRODUCTION native transport over it, so the body decision (JSON when it
- * parses, otherwise the exact text, and an empty response as an absent body) is
- * the delivered one rather than this suite's.
+ * the PRODUCTION native transport over it, so the body decision (the raw text
+ * under a `text/plain` request, JSON when it parses otherwise, and an empty
+ * response as an absent body) is the delivered one rather than this suite's. A
+ * `transport: "rejects"` case rejects after recording one attempt.
  */
 const scriptedFetchFor = (
   shape: ShapeCase,
@@ -122,6 +131,7 @@ const scriptedFetchFor = (
       typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const method = init?.method ?? "GET";
     calls.push(`${method} ${url}`);
+    if (shape.rejects) throw new Error("scripted transport failure");
     const match = shape.requests.find(
       (candidate) => candidate.method === method && url === `${API_ROOT}${candidate.path}`,
     );
@@ -142,11 +152,18 @@ const scriptedFetchFor = (
   };
 };
 
-/** The `-i` block the pinned binary prints for one wire answer, byte-for-byte. */
+/**
+ * The `-i` block for one wire answer, rendered in the layout the pinned binary
+ * prints: a status line and its LF, header lines each ending in CRLF, then the
+ * bare CRLF of the empty header terminator. The block is SYNTHETIC (its status
+ * reason and header set are this suite's), but the layout is the binary's; the
+ * binary's own bytes are the committed loopback capture, replayed in
+ * gitlab-cli-transport.test.ts.
+ */
 const statusBlockFor = (match: ShapeRequest): string => {
-  const headers = `HTTP/2.0 ${match.status} OK\ncontent-type: ${
+  const headers = `HTTP/2.0 ${match.status} X\ncontent-type: ${
     match.text ? "text/plain" : "application/json"
-  }\n\n`;
+  }\r\n\r\n`;
   if (match.noBody) return headers;
   return `${headers}${match.text ? String(match.body) : JSON.stringify(match.body)}`;
 };
@@ -160,6 +177,7 @@ const cliTransportFor = (
     const endpoint = String(args[1]);
     const method = String(args[3]);
     calls.push(`${method} ${endpoint}`);
+    if (shape.rejects) throw new Error("scripted spawn failure");
     const match = shape.requests.find(
       (candidate) => candidate.method === method && candidate.path.replace(/^\//u, "") === endpoint,
     );
@@ -198,6 +216,10 @@ const invoke = async (shape: ShapeCase, transport: ProviderTransport): Promise<u
   const client = clientOver(transport);
   switch (shape.name) {
     case "readDeliveryRequest":
+    case "readDeliveryRequestNotFound":
+    case "readDeliveryRequestOtherNon2xx":
+    case "readDeliveryRequestMalformed":
+    case "readDeliveryRequestTransportFailure":
       return await client.readDeliveryRequest(Number(shape.argument));
     case "readPipelineRun":
       return await client.readPipelineRun(String(shape.argument));
@@ -212,6 +234,7 @@ const invoke = async (shape: ShapeCase, transport: ProviderTransport): Promise<u
       );
     case "mergeDeliveryRequestMerged":
     case "mergeDeliveryRequestAlreadyMergedRefusal":
+    case "mergeDeliveryRequestRefusedUnmerged":
       return await client.mergeDeliveryRequest(
         shape.argument as Parameters<GitLabClient["mergeDeliveryRequest"]>[0],
       );
@@ -220,29 +243,110 @@ const invoke = async (shape: ShapeCase, transport: ProviderTransport): Promise<u
   }
 };
 
+/** The thread ids a read result carries, for the value control that names them. */
+const threadIdsOf = (result: unknown): readonly string[] => {
+  const value = requireRecord(requireRecord(result, "read result").value, "read value");
+  const threads = Array.isArray(value.threads) ? value.threads : [];
+  return threads.map((thread) => String(requireRecord(thread, "thread").threadId));
+};
+
+/** `<jobName>:<jobState>` per job of a pipeline read, for the control that names them. */
+const jobStatesOf = (result: unknown): readonly string[] => {
+  const runs = Array.isArray(requireRecord(result, "run result").value)
+    ? (requireRecord(result, "run result").value as unknown[])
+    : [];
+  return runs.flatMap((run) => {
+    const jobs = Array.isArray(requireRecord(run, "run").jobs)
+      ? (requireRecord(run, "run").jobs as unknown[])
+      : [];
+    return jobs.map((job) => {
+      const entry = requireRecord(job, "job");
+      return `${String(entry.jobName)}:${String(entry.jobState)}`;
+    });
+  });
+};
+
 describe("the shape guards: documented reads and writes through both production transports", () => {
-  test("every case carries a documented provenance, and no case body was written by this suite", () => {
+  test("every case carries a documented provenance and a pinned expected value", () => {
     expect(CASES.length).toBeGreaterThan(0);
     for (const shape of CASES) {
       expect(shape.provenance.length, shape.name).toBeGreaterThan(20);
-      expect(shape.requests.length, shape.name).toBeGreaterThan(0);
+      // A case without `expected` fails here rather than passing on parity.
+      expect(shape.expected, shape.name).toBeDefined();
     }
+    expect(CASES.map((shape) => shape.name)).toEqual([
+      "readDeliveryRequest",
+      "readPipelineRun",
+      "readLogExcerpt",
+      "readLogExcerptJsonObject",
+      "readLogExcerptJsonNumber",
+      "readLogExcerptJsonBoolean",
+      "readLogExcerptJsonArray",
+      "readLogExcerptJsonString",
+      "readLogExcerptEnvelopeBytes",
+      "readLogExcerptOverCap",
+      "readDeliveryRequestNotFound",
+      "readDeliveryRequestOtherNon2xx",
+      "readDeliveryRequestMalformed",
+      "readDeliveryRequestTransportFailure",
+      "writeDeliveryRequestCreate",
+      "writeDeliveryRequestUpdate",
+      "resolveDeliveryThread",
+      "mergeDeliveryRequestMerged",
+      "mergeDeliveryRequestAlreadyMergedRefusal",
+      "mergeDeliveryRequestRefusedUnmerged",
+    ]);
     expect(CASES.filter((shape) => shape.reader).map((shape) => shape.name)).toEqual([
       "readLogExcerpt",
+      "readLogExcerptJsonObject",
+      "readLogExcerptJsonNumber",
+      "readLogExcerptJsonBoolean",
+      "readLogExcerptJsonArray",
+      "readLogExcerptJsonString",
+      "readLogExcerptEnvelopeBytes",
+      "readLogExcerptOverCap",
     ]);
   });
 
   for (const shape of CASES) {
-    test(`${shape.name} is identical across the native and CLI transports`, async () => {
+    test(`${shape.name} answers its pinned value identically across the native and CLI transports`, async () => {
       const network = scriptedFetchFor(shape);
       try {
         const cli = cliTransportFor(shape);
         const viaNative = await invoke(shape, createGitLabNativeTransport());
         const viaCli = await invoke(shape, cli.transport);
-        expect(viaCli).toEqual(viaNative);
-        // Both paths issue the case's own requests — no pagination difference.
-        expect(network.calls).toHaveLength(shape.requests.length);
-        expect(cli.calls).toHaveLength(shape.requests.length);
+        // The parity arm still proves cross-transport identity ...
+        expect(viaCli, `${shape.name} parity`).toEqual(viaNative);
+        // Two named value controls make the reviewer's mutations fail by name:
+        // a dropped discussion is an empty thread set, and a mis-mapped job
+        // state names the job and the state it should have.
+        if (shape.name === "readDeliveryRequest") {
+          expect(threadIdsOf(viaNative), "readDeliveryRequest thread ids").toEqual([
+            "discussion-placeholder",
+          ]);
+          expect(threadIdsOf(viaCli), "readDeliveryRequest thread ids (cli)").toEqual([
+            "discussion-placeholder",
+          ]);
+        }
+        if (shape.name === "readPipelineRun") {
+          expect(jobStatesOf(viaNative), "readPipelineRun job states").toEqual([
+            "build:succeeded",
+            "unit:failed",
+          ]);
+          expect(jobStatesOf(viaCli), "readPipelineRun job states (cli)").toEqual([
+            "build:succeeded",
+            "unit:failed",
+          ]);
+        }
+        // ... and the value pins are what make the guard a shape guard.
+        expect(viaNative, `${shape.name} native`).toEqual(shape.expected);
+        expect(viaCli, `${shape.name} cli`).toEqual(shape.expected);
+        // One attempt per declared request on each path, whatever the case: no
+        // retry, no pagination difference, and a refusing transport is not
+        // retried on the other one.
+        const attempts = shape.rejects ? 1 : shape.requests.length;
+        expect(network.calls, `${shape.name} native attempts`).toHaveLength(attempts);
+        expect(cli.calls, `${shape.name} cli attempts`).toHaveLength(attempts);
       } finally {
         network.restore();
       }

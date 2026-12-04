@@ -1375,3 +1375,181 @@ notes:
       /snap/glab/current/glab.
     type: info
     date: "2026-12-04"
+  - text: >-
+      F-9 CORRECTION, appended rather than rewritten (the ledger is append-only). The
+      phase-8 completion evidence at this file's lines 1209 and 1232 reports `pnpm
+      format:check` 0 at the boundary commit f2fcc9b1a. That line did not hold: at that
+      commit the gate exits 1 on tests/behaviour/providers/gitlab-read-parity.test.ts
+      (the three-line `clientWith([...])` literal), a file unchanged since f2fcc9b1a,
+      so phase 8's exit criterion "every verify line exits 0" was not met for that
+      line. Reproduced by review iteration 2, by the phase-9 entry record and by this
+      phase's entry record (exit 1, the same file, exit code 1 before any phase-9
+      edit). This entry SUPERSEDES those two claims; the two lines are not edited. The
+      rule the retro lesson names is now followed: the whole-tree formatter runs after
+      the last edit of the phase, and the `pnpm format:check` evidence comes from that
+      run. The reviewer's F-14 note that the ledger carried uncommitted entries is
+      resolved: those entries were committed at dcf3b3eca before this phase started.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      F-1 evidence — the wire, observed before and after the fix. The control arm was
+      taken BEFORE the first phase-9 edit, at the review head, through the production
+      `createGitlabCliTransport`, its default runner and its closed child environment,
+      against a reference-host loopback socket (gitlab.example.com mapped by glab's own
+      `api_host`/`api_protocol` configuration). Six adapter requests (a GET read, a PUT
+      write with a body through `--input -`, a text-declared trace read, an empty
+      trace, a 404 and a no-header-lines answer) produced TWELVE socket requests, six
+      of them `POST /api/v4/usage_data/track_event` carrying the credential with
+      `{"event":"gitlab_cli_command_used","send_to_snowplow":true}`; one probe
+      invocation added none. The remediated arm, taken after the last source edit,
+      produced exactly SIX socket requests, none a usage event, and the probe still
+      added none. The capture is committed as
+      tests/fixtures/providers/gitlab/glab-loopback-capture.json (provenance: reference
+      host, `/snap/bin/glab`, `glab 1.135.0 (7806b38)`, capture date, the vendor source
+      read; procedure; per-arm request log of method/path/header NAMES/credential
+      boolean; the environment key NAMES for a request and for the probe; both
+      switches; and the five `-i` arms with exit code, exact stdout and what the socket
+      served). It records no header value, no PATH, no address, no isolated path and no
+      event payload beyond `event` and `send_to_snowplow`, and it passes
+      tests/checks/fixture-sanitization.test.ts unedited; the only registry change is
+      one declared token, `2Fproject-placeholder`, for the encoded separator inside the
+      captured request paths. The suite's four capture-driven assertions (key sets and
+      switch values for request and probe; the remediated log equal to the shaped
+      requests in order with no usage event; the control log at 2N with N credentialed
+      usage POSTs as the negative control that refuses a non-proving capture; and every
+      `included` arm answering exactly what the socket served) are in
+      gitlab-cli-transport.test.ts.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      F-1/J-28 five-tag window read (a documentation read no case performs; recorded
+      with tag and file, read 2026-12-04 from the vendor's tagged source). v1.30.0:
+      `cmd/glab/telemetry.go` absent and no telemetry hook in `cmd/glab/main.go`; the
+      post-command update check is gated only on the configuration key `check_update`,
+      which an isolated configuration does not carry. v1.60.0: the telemetry hook
+      exists (in `commands/hooks`) and reads its switch through the config key whose
+      environment twin is `GLAB_SEND_TELEMETRY`; the update check is still key-gated.
+      v1.63.0: `cmd/glab/telemetry.go` present; `checkForUpdate` reads
+      `GLAB_CHECK_UPDATE` first and performs no check when it is absent and the key is
+      missing. v1.72.0 and v1.135.0: `cmd/glab/main.go` runs the check after any
+      command `update.ShouldSkipUpdate` does not name — `api` is not named — and
+      `isUpdateCheckEnabled` defaults to TRUE when neither switch is set, so an `api`
+      run performs an unauthenticated release read (first run per isolated config).
+      The conditional therefore fires: the child environment sets
+      `GLAB_CHECK_UPDATE=false` beside `GLAB_SEND_TELEMETRY=false`, the golden
+      environment carries both, and TDR-0085 states both. No second-request site
+      without a documented switch was found, so no STOP condition fired.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 mutation run (J-39; six mutations over a scratch copy of the tree under
+      tmp/tmpdir/mutation, no tracked file mutated, each restored from a pristine copy
+      before the next). M1 a normalizer that drops every discussion without
+      `notes_count`: 2 fail — readDeliveryRequest and resolveDeliveryThread, the first
+      failing the named control "readDeliveryRequest thread ids" with the expected
+      `discussion-placeholder` against `[]`. M2 `success` mapped to `failed` in the
+      job-state table: 1 fail — readPipelineRun, naming "readPipelineRun job states"
+      with `build:failed` where `build:succeeded` is pinned. M3 JSON-decoding restored
+      on a text-declared body: 6 fail — all six JSON-parsable/envelope text cases.
+      M4 the unterminated-block `{ status, body: undefined }` return restored: 1 fail
+      — the unterminated status-block arm. M5 case-sensitive draft markers restored: 1
+      fail — the draft-marker read arm. M6 the usage-event switch deleted: 2 fail —
+      the golden environment and the captured-key-set assertion. Every mutation fails
+      by name; none passes.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 changes, per finding. F-2: every case in
+      provider-documented-shapes.json carries `expected` (written from the documented
+      shape under the declared adapter rules), six refusal/over-cap cases are added,
+      every case asserts its value on BOTH production transports, and two named
+      controls pin the thread ids and the job states; the suite pins its case list and
+      fails a case without `expected`. F-3: both GitLab transports return the raw text
+      string for a request whose `Accept` is exactly `text/plain` and never JSON-parse
+      it; six trace fixtures (json-object/number/boolean/array/string and
+      envelope-bytes) are added and replayed through both transports; the old
+      "other shape" arm is now a success, and an INJECTED-seam arm still proves the
+      reader refuses a body that is neither text, envelope nor absent; one parity route
+      whose body parses as JSON is added. F-4: `headerTerminatorEnd` recognises LFCRLF
+      (the binary's no-header-lines terminator), an unterminated block throws the
+      delivered "no parsable status block" refusal instead of returning an
+      `undefined` body, two synthetic refusal arms are added to
+      glab-status-blocks.json whose provenance now says it holds hand-authored
+      synthetic parser inputs, and the five real `-i` arms come from the capture.
+      F-5: `stripDraftMarker` matches the provider's three markers ignoring case,
+      five arms are appended to merge-requests.json (four stripped spellings and one
+      verbatim with `draft: false`), and gitlab-content-write's create answers carry
+      the transmitted `Draft: <crafted>` title while `[Draft]`/`(Draft)` move to read
+      arms. F-6: the window comment and TDR-0085 item 5 record the floor's verified
+      provenance (`commands/api/api.go` at v1.30.0), the ceiling's meaning and "one
+      version exercised end to end"; `VERSION_PATTERN` no longer accepts a
+      hyphen-suffixed pre-release label, and the probe answers
+      provider.cli.version-unsupported for those two arms. F-7: `author.bot` is gone
+      from the fixtures that call themselves documented, transport-parity-routes and
+      merge-requests label `approvals`/`review_threads` as undocumented adapter data,
+      and the text route cites the capture. F-8: TDR-0085 cites one build,
+      `(7806b38)`; the record stays Proposed with decision_date null. F-9: the file is
+      formatted and the appended correction above supersedes phase 8's claim.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 scope and read-only controls. Every changed path is inside the phase's
+      declared 26 files or its two folders (the capture and the six trace fixtures are
+      new files under tests/fixtures/providers/gitlab, the one declared folder); no
+      undeclared path changed; packages/core/** and packages/adapters/src/github/**
+      are byte-unchanged and the closed operation set stays ten; no configuration key,
+      option or schema was added (both switches are child-environment literals); no
+      export was added, so no inventory pin moved; the secret-read allowlist is
+      unchanged at five entries. The conditional `doc/decisions/00-index.md` entry was
+      taken (its paragraph named the child environment, which now carries the
+      switch). The read-only control suites named by the phase were run and are green.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 verify evidence, taken at the phase's tree (the boundary tree, which
+      this note precedes by nothing but its own bytes). ENTRY RECORD, taken once
+      before any phase-9 edit: `pnpm format:check` exit 1 on
+      tests/behaviour/providers/gitlab-read-parity.test.ts (the F-9 defect, reproduced
+      as the plan's ENTRY RECORD requires). TARGETED LINES, all exit 0:
+      `bun test gitlab-provider-shapes.test.ts` 25/25 (the acceptance probe);
+      `gitlab-cli-transport.test.ts` 27/27 (the wire and the parser); `gitlab-log-excerpt
+      read-parity content-write transport-selection` 65/65; `gitlab-pipelines trap
+      landing thread-resolution capabilities provider-credentials closeout-request
+      closeout-bounds closeout-integration` 95/95; `gitlab-transport-parity
+      github-transport-parity parity-gate parity-gate-wiring registration-participation
+      tracker-literal-scan` 113/113; `pnpm typecheck` 0 (packages and
+      tests/types); `provider-surface content-inventory subpaths
+      port-contract-inventory port-carrier-types adapter-operation-consumers` 69/69;
+      `decision-record fixture-sanitization secret-read-boundary allowlist-tripwire
+      error-table-sync trap-catalog reference-behavior doc-conformance harness-imports
+      branding-seam` 279/279; `bun test tests/behaviour/providers` 462/462 across 29
+      files. FULL SWEEP, the four test roots in full on the final tree:
+      `bun test tests/structure tests/behaviour` 11394 pass / 4 skip / 0 fail over
+      11398 tests in 1368 files; `bun test tests/conformance` 555/555 over 48 files;
+      `bun test --timeout 30000 tests/checks` 1982/1982 over 213 files (the explicit
+      time budget the phase declares for tests/checks/changeset-precheck.test.ts);
+      `bun test tests/boundaries` 157/157 over 2 files. One test file
+      (gitlab-content-write.test.ts) gained two read arms while that sweep was running,
+      so its two suites were re-run on the final bytes afterwards
+      (`tests/behaviour/providers` 462/462, the file itself 14/14); every other test
+      file is byte-identical to the one the sweep read. SCRIPTS AND STRUCTURE:
+      `pnpm check:boundaries` clean (566 modules, 1862 dependencies, five allowlisted
+      secret-read entries); `bun run scripts/checks/secret-read-boundary.ts` clean (531
+      files, 5 entries); `bun run scripts/checks/new-code-naming.ts` 0 violations over
+      2768 governed files (59 baseline entries); `bun run
+      scripts/checks/changeset-precheck.ts` satisfied (1 changeset, 107 changed paths).
+      FORMAT AND HYGIENE, the whole-tree formatter run taken AFTER the last edit of the
+      phase: `pnpm exec biome format --write .` fixed only the three files the phase
+      itself had left unformatted, and the `pnpm format:check` taken from that state
+      exits 0 over 3540 files; `pnpm lint` exits 0 (warnings only, none new in a
+      phase-9 file); `git diff --check` clean. PLAN AND LEDGER: `jaiship plan validate
+      GH-337` valid with readyForDevelopment=true; `jaiship lint plan GH-337` conforms;
+      `jaiship lint GH-337` conforms. SCOPE: 27 changed paths (20 modified, 7 new), all
+      inside the phase's 26 declared files or its two declared folders; the five
+      untouched declared files are the phase's conditional entries, which `plan diff`
+      reports as `undeclared-missing` observations and never as failures; `jaiship plan
+      diff GH-337 --against main-tools` still cannot read this lane's diff (exit 1), so
+      the mechanical fallback the plan names was used and its result is the count above.
+      Nothing was pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"

@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04; every read and write body is the GitLab REST reference's documented shape (Merge requests, Pipelines, Jobs APIs) with example hosts and declared placeholders. The pipeline listing is the provider's bare array, each job page carries the provider's own `id` and no `trace`, and the two text routes replay the bounded excerpt reader (not a client member) over the same bytes on both transports.",
+  "provenance": "hand-authored-synthetic 2026-12-04; every read and write body is the GitLab REST reference's documented shape (Merge requests, Pipelines, Jobs APIs) with example hosts and declared placeholders. The pipeline listing is the provider's bare array, each job page carries the provider's own `id` and no `trace`, and the text routes replay the bounded excerpt reader (not a client member) over the same bytes on both transports. Two fields in the read-delivery-request body are NOT documented by the merge-request entity and are carried as declared adapter input: `approvals` (the input of the merge-status table's promotion to `approved`) and `review_threads` (a position this client no longer reads). Their removal is owed work, not a claim that they are documented.",
   "baseUrl": "https://gitlab.example.com",
   "apiRoot": "https://gitlab.example.com/api/v4",
   "addressing": {
@@ -207,8 +207,7 @@
                 "resolvable": true,
                 "resolved": true,
                 "author": {
-                  "username": "reviewer-placeholder",
-                  "bot": false
+                  "username": "reviewer-placeholder"
                 }
               }
             ]
@@ -296,13 +295,27 @@
       "name": "read-log-excerpt-text",
       "reader": "readLogExcerpt",
       "argument": "9002",
-      "provenance": "Jobs API 'Get a job trace': a successful trace is text/plain; this body is the reviewer's 26-byte end-to-end reference (leading CRLF, indentation, two CRLF line endings and a trailing CRLF).",
+      "provenance": "Jobs API 'Get a job trace' with a text/plain body: the 26-byte reference body is the committed loopback capture's `text-200` arm (tests/fixtures/providers/gitlab/glab-loopback-capture.json, served bytes: leading CRLF, indentation, two CRLF line endings and a trailing CRLF).",
       "requests": [
         {
           "method": "GET",
           "path": "/projects/project-placeholder/jobs/9002/trace",
           "status": 200,
           "bodyFile": "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt"
+        }
+      ]
+    },
+    {
+      "name": "read-log-excerpt-json-parsable-text",
+      "reader": "readLogExcerpt",
+      "argument": "9002",
+      "provenance": "Jobs API 'Get a job trace' with a text/plain body whose whole text parses as one JSON object: a trace is raw text under a text-declared request and is never JSON-parsed, so the bytes are the excerpt. The body is tests/fixtures/providers/gitlab/log-traces/json-object.txt.",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-object.txt"
         }
       ]
     },

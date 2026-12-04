@@ -14,8 +14,10 @@ import {
   type GitlabChildRunner,
   type GitlabChildRunnerResult,
   isGitlabOutputBoundExceeded,
+  probeGitlabCli,
 } from "../../../packages/adapters/src/gitlab/cli-transport";
 import { createGitLabClient } from "../../../packages/adapters/src/gitlab/client";
+import { createGitLabLogExcerptReader } from "../../../packages/adapters/src/gitlab/log-excerpt";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import type { ExternalSystemInstance } from "../../../packages/core/src/contracts/index";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
@@ -24,10 +26,12 @@ import { installThrowingFetchGuard, isRecord, readJson, requireRecord } from "./
 const ARGV_FIXTURE = "tests/fixtures/providers/gitlab/glab-argv.json";
 const ENV_FIXTURE = "tests/fixtures/providers/gitlab/glab-environment.json";
 const STATUS_FIXTURE = "tests/fixtures/providers/gitlab/glab-status-blocks.json";
+const CAPTURE_FIXTURE = "tests/fixtures/providers/gitlab/glab-loopback-capture.json";
 
 const argvDoc = requireRecord(readJson(ARGV_FIXTURE), "glab-argv");
 const envDoc = requireRecord(readJson(ENV_FIXTURE), "glab-environment");
 const statusDoc = requireRecord(readJson(STATUS_FIXTURE), "glab-status-blocks");
+const captureDoc = requireRecord(readJson(CAPTURE_FIXTURE), "glab-loopback-capture");
 
 const BASE_URL = String(argvDoc.baseUrl);
 const HOSTNAME = String(argvDoc.hostname);
@@ -462,11 +466,13 @@ describe("TC-GLB-TRAN-010 the fixture documents its own shape", () => {
       "text-success",
       "trailing-newline",
       "unparsable",
+      "unterminated-in-headers",
+      "unterminated-status-line-only",
     ]);
     for (const name of Object.keys(cases)) {
       const fixture = requireRecord(cases[name], name);
       expect(typeof fixture.stdout).toBe("string");
-      if (name !== "unparsable") {
+      if (name !== "unparsable" && !name.startsWith("unterminated-")) {
         const expected = requireRecord(fixture.expected, `${name} expected`);
         expect(typeof expected.status).toBe("number");
         if (expected.noBody === true) {
@@ -474,7 +480,207 @@ describe("TC-GLB-TRAN-010 the fixture documents its own shape", () => {
         } else {
           expect(isRecord(expected.body) || typeof expected.body === "string").toBe(true);
         }
+      } else {
+        expect(fixture.expected).toBeNull();
       }
+    }
+  });
+
+  test("an unterminated status block is refused by the transport and never an empty excerpt", async () => {
+    const cases = requireRecord(statusDoc.cases, "cases");
+    const readerInstance: ExternalSystemInstance = {
+      instanceName: "gitlab",
+      systemKind: "vcs",
+      baseUrl: String(argvDoc.baseUrl),
+      authMethod: { mechanism: "anonymous" },
+    };
+    for (const name of ["unterminated-in-headers", "unterminated-status-line-only"]) {
+      const fixture = requireRecord(cases[name], name);
+      const calls = recordingRunner(() => ({
+        stdout: String(fixture.stdout),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }));
+      await expect(
+        transportWith(calls).send(requestOf("read-delivery-request")),
+        name,
+      ).rejects.toThrow(/no parsable status block/u);
+      // The same bytes through the bounded excerpt reader: a payload failure
+      // with no status, never a successful empty excerpt.
+      const reader = createGitLabLogExcerptReader({
+        instance: readerInstance,
+        credentials: createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand }),
+        ...({ ["repositoryPath"]: "project-placeholder" } as Record<"repositoryPath", string>),
+        transport: transportWith(calls),
+      });
+      const excerpt = await reader.readLogExcerpt("9002");
+      expect(excerpt.ok, name).toBe(false);
+      if (!excerpt.ok) {
+        expect(excerpt.code, name).toBe("provider.payload.invalid");
+        expect(Object.hasOwn(excerpt, "httpStatus"), name).toBe(false);
+      }
+    }
+  });
+});
+
+/**
+ * TC-GLB-TRAN-006/012 — the wire, observed against the committed reference-host
+ * capture (iteration-2 F-1). The observation is the capture's, taken through the
+ * production transport and its runner on the reference host; this suite asserts
+ * the production transport and the production environment against it.
+ *
+ * A capture whose CONTROL arm showed no usage event would be refused here as
+ * non-proving, because the remediated arm's silence is only an observation when
+ * the control arm shows the event the switch removes.
+ */
+describe("TC-GLB-TRAN-006 the CLI path issues exactly the shaped requests", () => {
+  const switches = Array.isArray(captureDoc.switches)
+    ? captureDoc.switches.map((value, index) => requireRecord(value, `switch ${index}`))
+    : [];
+  const switchValues = Object.fromEntries(
+    switches.map((entry) => [String(entry.name), String(entry.value)]),
+  );
+  const environmentKeys = requireRecord(captureDoc.environmentKeys, "capture environmentKeys");
+  const controlArm = requireRecord(captureDoc.controlArm, "control arm");
+  const remediatedArm = requireRecord(captureDoc.remediatedArm, "remediated arm");
+  const adapterRequests = Array.isArray(captureDoc.adapterRequests)
+    ? captureDoc.adapterRequests.map((value, index) =>
+        requireRecord(value, `adapter request ${index}`),
+      )
+    : [];
+  const controlLog = Array.isArray(controlArm.requestLog)
+    ? controlArm.requestLog.map((value, index) => requireRecord(value, `control entry ${index}`))
+    : [];
+  const remediatedLog = Array.isArray(remediatedArm.requestLog)
+    ? remediatedArm.requestLog.map((value, index) =>
+        requireRecord(value, `remediated entry ${index}`),
+      )
+    : [];
+
+  test("the capture records both arms, its switches and its key sets", () => {
+    expect(String(captureDoc.provenance).length).toBeGreaterThan(40);
+    expect(String(captureDoc.procedure).length).toBeGreaterThan(40);
+    expect(switchValues).toEqual({
+      GLAB_SEND_TELEMETRY: "false",
+      GLAB_CHECK_UPDATE: "false",
+    });
+    expect(adapterRequests.length).toBeGreaterThanOrEqual(6);
+    expect(controlLog.length).toBe(adapterRequests.length * 2);
+    expect(remediatedLog.length).toBe(adapterRequests.length);
+    expect(Array.isArray(environmentKeys.request)).toBe(true);
+    expect(Array.isArray(environmentKeys.probe)).toBe(true);
+  });
+
+  test("a request and the probe are handed the captured key set with both switches off", async () => {
+    const calls = recordingRunner();
+    await transportWith(calls).send(authorizedRequestOf("read-delivery-request"));
+    const env = calls.calls[0]?.options.env ?? {};
+    expect(Object.keys(env).sort()).toEqual(
+      (environmentKeys.request as unknown[]).map(String).sort(),
+    );
+    for (const [name, value] of Object.entries(switchValues)) {
+      expect(env[name], name).toBe(value);
+    }
+
+    // The probe shares the construction path, so it carries the switches too.
+    const probeCalls = recordingRunner(() => ({
+      stdout: String(
+        requireRecord(
+          readJson("tests/fixtures/providers/gitlab/glab-version-capture.json"),
+          "capture",
+        ).stdout,
+      ),
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    }));
+    const probe = await probeGitlabCli({
+      runner: probeCalls.runner,
+      environment: injectedEnvironment,
+      hostname: HOSTNAME,
+    });
+    expect(probe.ok).toBe(true);
+    const probeCall = probeCalls.calls[0];
+    expect(Object.keys(probeCall?.options.env ?? {}).sort()).toEqual(
+      (environmentKeys.probe as unknown[]).map(String).sort(),
+    );
+    for (const [name, value] of Object.entries(switchValues)) {
+      expect(probeCall?.options.env[name], name).toBe(value);
+    }
+    expect(probeCall?.args).toEqual(["--version"]);
+  });
+
+  test("the remediated arm issues exactly the shaped requests, in order, and no usage event", () => {
+    expect(remediatedLog.map((entry) => `${String(entry.method)} ${String(entry.path)}`)).toEqual(
+      adapterRequests.map((entry) => `${String(entry.method)} ${String(entry.path)}`),
+    );
+    for (const entry of remediatedLog) {
+      expect(String(entry.path)).not.toContain("usage_data");
+      expect(entry.credentialPresent).toBe(true);
+    }
+    expect(Number(remediatedArm.usagePosts ?? 0)).toBe(0);
+  });
+
+  test("the control arm doubles the requests, half of them credentialed usage POSTs", () => {
+    expect(controlLog).toHaveLength(adapterRequests.length * 2);
+    const usage = controlLog.filter((entry) =>
+      String(entry.path).includes("usage_data/track_event"),
+    );
+    expect(usage).toHaveLength(adapterRequests.length);
+    expect(Number(controlArm.usagePosts)).toBe(adapterRequests.length);
+    for (const entry of usage) {
+      expect(entry.credentialPresent).toBe(true);
+      expect(String(entry.event)).toBe("gitlab_cli_command_used");
+    }
+    // The shaped calls are still there, in the same order, interleaved.
+    expect(
+      controlLog
+        .filter((entry) => !String(entry.path).includes("usage_data/track_event"))
+        .map((entry) => `${String(entry.method)} ${String(entry.path)}`),
+    ).toEqual(adapterRequests.map((entry) => `${String(entry.method)} ${String(entry.path)}`));
+  });
+
+  test("every captured -i arm answers exactly what the socket served", async () => {
+    const included = Array.isArray(captureDoc.included)
+      ? captureDoc.included.map((value, index) => requireRecord(value, `included arm ${index}`))
+      : [];
+    expect(included.map((arm) => String(arm.arm))).toEqual([
+      "json-200-with-headers",
+      "text-200",
+      "empty-200",
+      "404-json-non-zero-exit",
+      "no-header-lines",
+    ]);
+    const paths: Record<string, string> = {
+      "json-200-with-headers":
+        "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+      "text-200": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/7/trace",
+      "empty-200": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/8/trace",
+      "404-json-non-zero-exit":
+        "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/404",
+      "no-header-lines": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/9/trace",
+    };
+    for (const arm of included) {
+      const name = String(arm.arm);
+      const calls = recordingRunner(() => ({
+        stdout: String(arm.stdout),
+        stderr: "",
+        status: Number(arm.exitCode),
+        timedOut: false,
+      }));
+      const response = await transportWith(calls).send({
+        url: `${BASE_URL}${paths[name] ?? ""}`,
+        method: "GET",
+        headers: { Accept: String(arm.accept) },
+      });
+      expect(
+        {
+          status: response.status,
+          ...(response.body === undefined ? {} : { body: response.body }),
+        },
+        name,
+      ).toEqual(arm.expected as never);
     }
   });
 });

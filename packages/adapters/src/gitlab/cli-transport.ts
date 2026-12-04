@@ -6,7 +6,9 @@
  * already-shaped `ProviderRequest` is mapped onto one fixed argv array, the
  * child environment is constructed entirely from injected data, and the FIRST
  * `-i` status block is authoritative. There is no shell, no pagination, no
- * output transform, no retry, and no per-request failover.
+ * output transform, no retry, and no per-request failover. The child
+ * environment disables the binary's usage-event hook, so one adapter request is
+ * exactly one provider request (see `environmentFor`).
  *
  * The CLI host is a declared identity, never a request-URL derivation: `glab
  * api --hostname` takes the host identity, so the mapped value is REQUIRED
@@ -144,18 +146,20 @@ export type GitlabCliTransportOptions = {
 /**
  * The declared CLI version window; a version outside it is refused at the probe.
  *
- * Both bounds are declared adapter data. Their PROVENANCE is the committed
- * capture of the reference host's binary
- * (`tests/fixtures/providers/gitlab/glab-version-capture.json`: `glab 1.135.0
- * (7806b38)`, captured 2026-12-04), which verifies the emitted argv on that
- * host and sits inside the window. The window is never decided by a fixture:
- * the capture is bytes the real binary printed, and a parser that cannot read
- * them fails the shape-guard suite rather than falling back to a default.
+ * Both bounds are declared adapter data. The FLOOR's provenance is the vendor's
+ * tagged source at `v1.30.0` (`commands/api/api.go`, read 2026-12-04): every flag
+ * this transport emits — `--hostname`, `--method`, `-H/--header`, `-i/--include`
+ * and `--input` — exists at that tag. The CEILING is a coarse sanity bound that
+ * refuses a future major release, not a tracker of the vendor's minor cadence: a
+ * three-digit minor (`1.135.0`) is inside it, and any bound that excluded the
+ * reference host could only ever degrade every request to the declared `api`
+ * fallback.
  *
- * The ceiling is a coarse sanity bound that refuses a future major release, not
- * a tracker of the vendor's minor cadence: a three-digit minor (`1.135.0`) is
- * inside it, and any bound that excluded the reference host could only ever
- * degrade every request to the declared `api` fallback.
+ * ONE version was exercised end to end: `glab 1.135.0 (7806b38)`, the committed
+ * captures of the reference host (`glab-version-capture.json`,
+ * `glab-loopback-capture.json`). The rest of the window is source-read only
+ * across v1.30.0, v1.60.0, v1.63.0, v1.72.0 and v1.135.0; a bound whose
+ * provenance could not be established is not left unexplained here.
  */
 export const GITLAB_CLI_VERSION_WINDOW = { minimum: "1.30.0", maximum: "1.999.99" } as const;
 
@@ -234,8 +238,22 @@ const VERSION_TRIPLE = String.raw`(\d+)\.(\d+)\.(\d+)`;
 /**
  * The version line the pinned binary prints, `glab X.Y.Z (build)`, and the
  * `glab version X.Y.Z` form the binary also tolerates.
+ *
+ * The triple must END the version token: a hyphen-suffixed pre-release label
+ * (`1.136.0-rc.1`, `1.136.0-dev`) is not a release and is never read as its base
+ * triple. The probe refuses such a build with the version refusal, not with the
+ * capability refusal.
  */
-const VERSION_PATTERN = new RegExp(String.raw`\bglab(?:\s+version)?\s+${VERSION_TRIPLE}`, "u");
+const VERSION_PATTERN = new RegExp(
+  String.raw`\bglab(?:\s+version)?\s+${VERSION_TRIPLE}(?![-\w.])`,
+  "u",
+);
+
+/** The pre-release label a build may carry after its triple; hand-written by nature. */
+const PRE_RELEASE_PATTERN = new RegExp(
+  String.raw`\bglab(?:\s+version)?\s+${VERSION_TRIPLE}-[0-9A-Za-z]`,
+  "u",
+);
 
 /** The declared window literal, parsed by the same grammar. */
 const WINDOW_PATTERN = new RegExp(`^${VERSION_TRIPLE}$`, "u");
@@ -323,6 +341,24 @@ const credentialOf = (headers: Readonly<Record<string, string>>): string | undef
  * back to an operator's stored login. `HOME` is not forwarded. `GITLAB_HOST`
  * carries the declared host identity so `GITLAB_TOKEN` is sent to it rather than
  * to the binary's default host.
+ *
+ * `GLAB_SEND_TELEMETRY` and `GLAB_CHECK_UPDATE` are disabled as child-environment
+ * construction data. The pinned binary enables a usage-event hook by default on
+ * every `api` run — the switch is `GLAB_SEND_TELEMETRY`, else the configuration
+ * key `telemetry:`, else on, and `api` is not in its skip list — so an unpinned
+ * child sent one credential-bearing `POST /api/v4/usage_data/track_event` beside
+ * every shaped call. It also runs a post-command update check for every command
+ * that `update.ShouldSkipUpdate` does not name, `api` included, and the check
+ * waits on an unauthenticated release request; `GLAB_CHECK_UPDATE=false`
+ * disables it wherever the in-window releases read that variable, and older ones
+ * ignore it harmlessly. The committed reference-host capture
+ * (`tests/fixtures/providers/gitlab/glab-loopback-capture.json`) records the
+ * usage event on the wire: six adapter requests produced twelve socket requests
+ * in the control arm and exactly six in the remediated arm; its provenance names
+ * the vendor source read for both (`cmd/glab/telemetry.go` and
+ * `cmd/glab/main.go` at v1.135.0, and the five tagged releases read for the
+ * window). The values are fixed literals, never read from the ambient
+ * environment or from configuration (Appendix B 6, NG-8).
  */
 const environmentFor = (input: {
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -338,6 +374,8 @@ const environmentFor = (input: {
     XDG_STATE_HOME: `${base}/${ISOLATED_STATE_NAME}`,
     XDG_CACHE_HOME: `${base}/${ISOLATED_CACHE_NAME}`,
     GLAB_NO_PROMPT: "1",
+    GLAB_SEND_TELEMETRY: "false",
+    GLAB_CHECK_UPDATE: "false",
     NO_COLOR: "1",
     ...(input.token === undefined ? {} : { GITLAB_TOKEN: input.token }),
   };
@@ -370,6 +408,25 @@ const argvFor = (request: ProviderRequest, hostname: string): readonly string[] 
 
 const STATUS_LINE = /^HTTP\/[\d.]+\s+(\d{3})(?:\s|$)/u;
 
+/** The one request header value that means "this read's body is trace text". */
+const TEXT_PLAIN_ACCEPT = "text/plain";
+
+/**
+ * True when a request declares exactly `text/plain` as its `Accept`.
+ *
+ * Header name and value are matched case-insensitively and the value is
+ * trimmed; no parameter form and no list form is composed, because only the
+ * bounded excerpt reader sends this value (`log-excerpt.ts`). A body under such
+ * a request is the trace's raw text and is never JSON-parsed.
+ */
+const declaresTextPlain = (headers: Readonly<Record<string, string>>): boolean => {
+  for (const [name, value] of Object.entries(headers)) {
+    if (name.toLowerCase() !== "accept") continue;
+    if (value.trim().toLowerCase() === TEXT_PLAIN_ACCEPT) return true;
+  }
+  return false;
+};
+
 /** One line at a byte offset: its content (CR stripped) and where the next line starts. */
 const lineAt = (text: string, offset: number): { readonly text: string; readonly next: number } => {
   const newline = text.indexOf("\n", offset);
@@ -378,13 +435,23 @@ const lineAt = (text: string, offset: number): { readonly text: string; readonly
   return { text: text.slice(offset, newline).replace(/\r$/u, ""), next: newline + 1 };
 };
 
-/** The header terminator's end offset, so the body starts at the byte after it. */
+/**
+ * The header terminator's end offset, so the body starts at the byte after it.
+ *
+ * Three terminators are recognised and the EARLIEST match wins: CRLFCRLF (4
+ * bytes), LFLF (2), and LFCRLF (3). The last is what the pinned binary prints
+ * when a response carries no header lines at all — a status line and its LF, then
+ * the bare CRLF of an empty header block (`cmd/glab`'s print of a bare
+ * `response.Status`). The committed loopback capture's `no-header-lines` arm is
+ * that shape, byte for byte.
+ */
 const headerTerminatorEnd = (text: string, from: number): number | undefined => {
   let found = -1;
   let width = 0;
   for (const [delimiter, length] of [
     ["\r\n\r\n", 4],
     ["\n\n", 2],
+    ["\n\r\n", 3],
   ] as const) {
     const at = text.indexOf(delimiter, from);
     if (at !== -1 && (found === -1 || at < found)) {
@@ -405,13 +472,22 @@ const headerTerminatorEnd = (text: string, from: number): number | undefined => 
  * proxy preamble or a redirect hop with no body) and the scan continues.
  *
  * The header terminator is located by byte offset and everything after it is
- * returned UNTOUCHED: no line split, no re-join, no trim, no CRLF rewrite. The
- * body is JSON when the exact bytes parse as JSON and otherwise the exact text
- * it was, because the job-trace surface yields text and a byte prefix is the
- * excerpt's whole authority. An absent or unparsable status block is refused
- * rather than assumed to be 200 (RSK-2, C-6).
+ * returned UNTOUCHED: no line split, no re-join, no trim, no CRLF rewrite. A
+ * request that declares `text/plain` gets the body as the RAW TEXT STRING and it
+ * is never JSON-parsed: a trace whose whole text parses as one JSON value is
+ * still that text. Every other request is JSON when the exact bytes parse as
+ * JSON and otherwise the exact text it was.
+ *
+ * An absent or unparsable status block — including a status line with no
+ * terminator through the end of the output — is refused rather than assumed to
+ * be 200 or to carry an empty body (RSK-2, C-4, C-6). A TERMINATED block with a
+ * zero-length body stays `{ status, body: undefined }`.
  */
-const parseIncludedResponse = (stdout: string, boundBytes: number): ProviderResponse => {
+const parseIncludedResponse = (
+  stdout: string,
+  boundBytes: number,
+  textDeclared: boolean,
+): ProviderResponse => {
   if (Buffer.byteLength(stdout, "utf8") > boundBytes) {
     throw new Error("GitLab CLI response exceeded the declared output bound");
   }
@@ -425,8 +501,7 @@ const parseIncludedResponse = (stdout: string, boundBytes: number): ProviderResp
     }
     const afterHeaders = headerTerminatorEnd(stdout, offset + statusLine.text.length);
     if (afterHeaders === undefined) {
-      // A block with no terminator carries no body region at all.
-      return { status: Number(match[1]), body: undefined };
+      throw new Error("GitLab CLI output has no parsable status block");
     }
     // A body region that begins with another status line is another hop.
     if (STATUS_LINE.test(lineAt(stdout, afterHeaders).text)) {
@@ -436,6 +511,7 @@ const parseIncludedResponse = (stdout: string, boundBytes: number): ProviderResp
     const status = Number(match[1]);
     const bodyText = stdout.slice(afterHeaders);
     if (bodyText.length === 0) return { status, body: undefined };
+    if (textDeclared) return { status, body: bodyText };
     try {
       const body: unknown = JSON.parse(bodyText);
       return { status, body };
@@ -481,7 +557,11 @@ export const createGitlabCliTransport = (options: GitlabCliTransportOptions): Pr
       // The status block is authoritative whenever it parses, regardless of the
       // child's exit code; only a non-zero exit with no parsable block is a
       // status-less transport failure.
-      return parseIncludedResponse(result.stdout, maxResponseBytes);
+      return parseIncludedResponse(
+        result.stdout,
+        maxResponseBytes,
+        declaresTextPlain(request.headers),
+      );
     },
   };
 };
@@ -510,6 +590,11 @@ export const probeGitlabCli = async (input: {
   }
   const version = parseVersion(result.stdout);
   if (version === undefined) {
+    // A pre-release build is a version this transport does not accept, not a
+    // capability it cannot establish.
+    if (PRE_RELEASE_PATTERN.test(result.stdout)) {
+      return { ok: false, code: "provider.cli.version-unsupported" };
+    }
     // The binary answered, but not with a version this transport can use: the
     // required capability cannot be established.
     return { ok: false, code: "provider.cli.capability-unsupported" };

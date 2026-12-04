@@ -88,6 +88,13 @@ const bodyOf = (value: unknown): Record<string, unknown> => {
   return parsed as Record<string, unknown>;
 };
 
+/** The delivery-request read over one answer, for the draft READ arms. */
+const readWith = (input: { readonly mergeRequest: unknown }) =>
+  clientWith([
+    { url: READ_URL, method: "GET", body: input.mergeRequest },
+    { url: DISCUSSIONS_URL, method: "GET", body: [] },
+  ]);
+
 const CRAFTED_TITLE = "  Crafted — tïtle with trailing space ";
 const CRAFTED_BODY = "Line one\nLine two — ünïcode \nLine three ";
 
@@ -243,14 +250,24 @@ describe("TC-GLB-WRITE-003 a draft reads back from the review state, never from 
     // A `wip` spelling or a separator form is not a provider marker.
     expect(stripDraftMarker("wip-notes: feat: x")).toBe("wip-notes: feat: x");
     expect(stripDraftMarker("draft-notes: feat: x")).toBe("draft-notes: feat: x");
+    // The provider's own rule is case-insensitive: every capitalisation it
+    // accepts is stripped, and the sliced title keeps its exact remainder.
+    expect(stripDraftMarker("[draft] lower-case bracketed seed")).toBe("lower-case bracketed seed");
+    expect(stripDraftMarker("DRAFT: upper-case colon seed")).toBe("upper-case colon seed");
+    expect(stripDraftMarker("(DRAFT) upper-case parenthesised seed")).toBe(
+      "upper-case parenthesised seed",
+    );
+    expect(stripDraftMarker("draft: lower-case colon seed")).toBe("lower-case colon seed");
 
-    for (const marker of ["[Draft]", "(Draft)"]) {
+    // The adapter's create convention is ONE spelling: every create transmits
+    // `Draft: <crafted>`, so every answer carries exactly that title.
+    for (const crafted of ["Bracketed craft", "Parenthesised craft"]) {
       const transport = clientWith([
         {
           url: CREATE_URL,
           method: "POST",
           status: 201,
-          body: mergeRequestBody({ title: `${marker} Bracketed craft`, draft: true }),
+          body: mergeRequestBody({ title: `Draft: ${crafted}`, draft: true }),
         },
       ]);
       const created = requireValue(
@@ -258,36 +275,60 @@ describe("TC-GLB-WRITE-003 a draft reads back from the review state, never from 
           kind: "create",
           sourceRef: "feat/GH-337/crafted",
           targetRef: "main-tools",
-          title: "Bracketed craft",
+          title: crafted,
           body: CRAFTED_BODY,
           draft: true,
         }),
-        `${marker} create`,
+        `${crafted} create`,
       );
+      const sent = bodyOf(transport.requests[0]?.body);
+      expect(sent.title).toBe(`Draft: ${crafted}`);
       expect(created.reviewState).toBe("draft");
-      expect(created.title).toBe("Bracketed craft");
+      expect(created.title).toBe(crafted);
     }
 
-    // The state decides: a non-draft title that begins with a marker is copied
-    // verbatim, never stripped.
-    const verbatim = clientWith([
-      {
-        url: CREATE_URL,
-        method: "POST",
-        status: 201,
-        body: mergeRequestBody({ title: "Draft: verbatim craft", draft: false }),
-      },
-    ]);
-    const created = requireValue(
-      await verbatim.client.writeDeliveryRequest({
-        kind: "create",
-        sourceRef: "feat/GH-337/crafted",
-        targetRef: "main-tools",
+    // A draft created OUTSIDE the adapter may carry any spelling the provider
+    // accepts (DEC-4's reason for stripping at all): the read strips it when
+    // `draft` is asserted and copies it verbatim when it is not.
+    for (const marker of ["[Draft]", "(Draft)", "[draft]", "DRAFT:"]) {
+      const stripped = readWith({
+        mergeRequest: mergeRequestBody({
+          iid: 42,
+          id: 4200,
+          title: `${marker} Outside craft`,
+          draft: true,
+        }),
+      });
+      const draftView = requireValue(
+        await stripped.client.readDeliveryRequest(42),
+        `${marker} draft read`,
+      );
+      expect(draftView.reviewState, marker).toBe("draft");
+      expect(draftView.title, marker).toBe("Outside craft");
+
+      const verbatimView = requireValue(
+        await readWith({
+          mergeRequest: mergeRequestBody({
+            iid: 42,
+            id: 4200,
+            title: `${marker} Outside craft`,
+            draft: false,
+          }),
+        }).client.readDeliveryRequest(42),
+        `${marker} verbatim read`,
+      );
+      expect(verbatimView.reviewState, marker).not.toBe("draft");
+      expect(verbatimView.title, marker).toBe(`${marker} Outside craft`);
+    }
+    const verbatim = readWith({
+      mergeRequest: mergeRequestBody({
+        iid: 42,
+        id: 4200,
         title: "Draft: verbatim craft",
-        body: CRAFTED_BODY,
+        draft: false,
       }),
-      "verbatim create",
-    );
+    });
+    const created = requireValue(await verbatim.client.readDeliveryRequest(42), "verbatim read");
     expect(created.reviewState).not.toBe("draft");
     expect(created.title).toBe("Draft: verbatim craft");
   });

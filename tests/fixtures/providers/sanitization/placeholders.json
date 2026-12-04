@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-10-31",
+  "provenance": "hand-authored-synthetic 2026-10-31; `2Fproject-placeholder` is the encoded separator plus the project placeholder exactly as it appears inside a captured GitLab API request path (group-placeholder%2Fproject-placeholder) in glab-loopback-capture.json",
   "placeholders": [
     "owner-placeholder",
     "reviewer-placeholder",
@@ -9,6 +9,7 @@
     "acct-0003",
     "group-placeholder",
     "project-placeholder",
-    "discussion-placeholder"
+    "discussion-placeholder",
+    "2Fproject-placeholder"
   ]
 }

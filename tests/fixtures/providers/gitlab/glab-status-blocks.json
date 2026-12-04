@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04 from the pinned binary's -i output shape (glab 1.135.0, capture in glab-version-capture.json); the text arms are the exact bytes after the header terminator, with no trim and no CRLF rewrite",
+  "provenance": "hand-authored-synthetic 2026-12-04: SYNTHETIC parser inputs (LF status lines, lower-case header lines, a layout the pinned binary does not print), kept for the tolerance arms they are. They are NOT the binary's output. The pinned binary's real -i layout and bytes are the committed reference-host capture tests/fixtures/providers/gitlab/glab-loopback-capture.json, driven by gitlab-cli-transport.test.ts; nothing from that capture is copied into this file. The text arms are the exact bytes after the header terminator, with no trim and no CRLF rewrite.",
   "cases": {
     "proxy-preamble": {
       "stdout": "HTTP/1.1 200 Connection established\n\nHTTP/2.0 201 Created\ncontent-type: application/json\n\n{\"id\":42}\n",
@@ -64,6 +64,14 @@
         "status": 204,
         "noBody": true
       }
+    },
+    "unterminated-in-headers": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n",
+      "expected": null
+    },
+    "unterminated-status-line-only": {
+      "stdout": "HTTP/2.0 200 OK",
+      "expected": null
     }
   }
 }

@@ -53,11 +53,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * The 2xx body as log text. The provider's trace surface yields text; a JSON
- * envelope (`{ "text": string }`) is accepted too, so a text body costs no
- * second transport shape and a successful text response is never a payload
- * failure. An ABSENT body — the value both production transports produce for an
- * empty response — is the observed empty trace, never a malformation.
+ * The 2xx body as log text. Both production transports hand a `text/plain`
+ * request its body as the RAW TEXT STRING — never JSON-parsed — so a trace whose
+ * whole text is one JSON value is still the trace's exact bytes and a successful
+ * text response is never a payload failure. The JSON envelope (`{ "text":
+ * string }`) is still accepted, but only an INJECTED transport can deliver it
+ * now: no production GitLab transport parses a text-declared body. An ABSENT
+ * body — the value both production transports produce for an empty response — is
+ * the observed empty trace, never a malformation.
  */
 const logTextOf = (body: unknown): string | undefined => {
   if (body === undefined) return "";
