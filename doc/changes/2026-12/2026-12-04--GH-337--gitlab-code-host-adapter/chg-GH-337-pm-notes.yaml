@@ -727,3 +727,26 @@ notes:
       undeclared path changed.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 2 complete at commit 99f409b0abe1d95b0facfd2b23733b2848669792
+      (one second ProviderTransport over `glab api`, the bounded probe with its
+      three closed refusal codes, the closed policy and one composition-scoped
+      selection value, exactly one rendered diagnostic line at the composition
+      edge, the ten-operation transport matrix, the committed argv /
+      environment / status-block / route-table fixtures, the additive
+      `createGitLabNativeTransport` export, the confinement comment with the
+      corrected GitHub citation, and the additive `node:child_process` boundary
+      fixture under the exact `gitlab` path). Verify, every line with the
+      mandated `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck 0; the two new
+      behaviour suites 36/36; the GitLab and GitHub transport-parity suites
+      24/24; provider-surface + content-inventory + subpaths 22/22; the four
+      guards (secret-read-boundary + tracker-literal-scan + closeout-bounds +
+      fixture-sanitization) 48/48; `pnpm check:boundaries` 0 (565 modules, 5
+      secret-read entries); `bun test tests/boundaries` 157/157;
+      new-code-naming 0; `pnpm lint` 0 errors; `pnpm format:check` 0;
+      `git diff --check` clean. The entry set of the runtime-API confinement
+      rule and the secret-read allowlist is byte-unchanged; only the `gitlab`
+      comment gained meaning. `tests/structure/reference-behavior.test.ts`
+      stayed inside its declared T1 window (not run).
+    type: info
+    date: "2026-12-04"

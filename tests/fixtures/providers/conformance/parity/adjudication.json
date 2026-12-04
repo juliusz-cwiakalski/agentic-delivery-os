@@ -28,7 +28,7 @@
         },
         "failure-classification": {
           "state": "observed",
-          "value": "tracker.transport.failed"
+          "value": "payload-failure-with-status+page-fullness"
         }
       },
       "classes": [
@@ -46,7 +46,7 @@
         }
       ],
       "adjudicatedBy": "TDR-0036",
-      "rationale": "GitLab differs in identity scheme, review-state mechanism, and failure classification; the failure-classification difference is unobservable on the reference on this operation because no reference family fixture exercises read-delivery-request, so it records the adapter's structural status absence and claims no provider divergence."
+      "rationale": "GitLab differs in identity scheme, review-state mechanism, and failure classification: the failure class is retained on the residual page-fullness arm (a bounded discussion page at the declared size fails the read where the reference presents a possibly partial page as complete), while the status-bearing arms match the reference table."
     },
     {
       "provider": "gitlab",

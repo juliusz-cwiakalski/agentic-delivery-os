@@ -44,6 +44,7 @@ const API_ROOT = `/api/v4/projects/${encodeURIComponent(REPO_SLUG)}`;
 const BASE = "https://gitlab.example.com";
 const MERGE_URL = `${BASE}${API_ROOT}/merge_requests/42/merge`;
 const READ_URL = `${BASE}${API_ROOT}/merge_requests/42`;
+const DISCUSSIONS_URL = `${READ_URL}/discussions?per_page=100`;
 const LANDING = { systemName: "gitlab", entityId: "42" } as const;
 const HEAD = "a".repeat(40);
 const MERGE_HEAD = "b".repeat(40);
@@ -295,6 +296,7 @@ describe("TC-GLB-LAND-006 after a landing the read observes merged truth", () =>
   test("the post-landing read carries merged state and the merged head; the pre-landing read does not", async () => {
     const pre = clientWith([
       { url: READ_URL, method: "GET", body: mergedBody({ state: "opened" }) },
+      { url: DISCUSSIONS_URL, method: "GET", body: [] },
     ]);
     const before = requireValue(await pre.client.readDeliveryRequest(42), "pre read");
     expect(before.reviewState).not.toBe("merged");
@@ -302,6 +304,7 @@ describe("TC-GLB-LAND-006 after a landing the read observes merged truth", () =>
     const post = clientWith([
       { url: MERGE_URL, method: "PUT", body: mergedBody() },
       { url: READ_URL, method: "GET", body: mergedBody({ sha: MERGE_HEAD }) },
+      { url: DISCUSSIONS_URL, method: "GET", body: [] },
     ]);
     requireValue(
       await post.client.mergeDeliveryRequest({ deliveryRequest: LANDING, strategy: "squash" }),

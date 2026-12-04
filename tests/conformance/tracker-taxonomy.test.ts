@@ -534,16 +534,19 @@ describe("TC-TAX-003 the auth-shape posture", () => {
     ).toBe("outside-taxonomy");
   });
 
-  test("the recorded-difference arm on GitLab and Jira matches the recorded class and cannot produce auth.rejected", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const cell = accounting.providers[provider]?.["auth-shape"];
-      expect(cell?.posture).toBe("recorded-difference");
-      const replay = await replayFamily(provider, "auth-shape");
-      expect(classOf(replay, "read")).toBe(cell?.recordedClass);
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      if (replay.kind !== "failure") throw new Error("expected failure");
-      expect(replay.ownsStatus).toBe(false);
-    }
+  test("GitLab is covered on the reference class; Jira keeps its recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "auth-shape");
+    expect(classOf(gitlab, "read")).toBe("tracker.auth.rejected");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(401);
+    expect(gitlab.ownsStatus).toBe(true);
+    const jira = accounting.providers.jira?.["auth-shape"];
+    expect(jira?.posture).toBe("recorded-difference");
+    const replay = await replayFamily("jira", "auth-shape");
+    expect(classOf(replay, "read")).toBe(jira?.recordedClass);
+    expect(classOf(replay, "read")).toBe("tracker.transport.failed");
+    if (replay.kind !== "failure") throw new Error("expected failure");
+    expect(replay.ownsStatus).toBe(false);
   });
 });
 
@@ -582,14 +585,14 @@ describe("TC-TAX-005 the rate-limit posture", () => {
     expect(classOf(replay, "read")).not.toBe("tracker.payload.invalid");
   });
 
-  test("the status-less arms match their recorded class", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const replay = await replayFamily(provider, "rate-limit", { status: 429 });
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      expect(classOf(replay, "read")).toBe(
-        accounting.providers[provider]?.["rate-limit"]?.recordedClass,
-      );
-    }
+  test("GitLab carries the 429 status on the payload class; Jira keeps its recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "rate-limit", { status: 429 });
+    expect(classOf(gitlab, "read")).toBe("tracker.payload.invalid");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(429);
+    const jira = await replayFamily("jira", "rate-limit", { status: 429 });
+    expect(classOf(jira, "read")).toBe("tracker.transport.failed");
+    expect(classOf(jira, "read")).toBe(accounting.providers.jira?.["rate-limit"]?.recordedClass);
   });
 });
 
@@ -612,16 +615,21 @@ describe("TC-TAX-006 the payload-shape posture", () => {
     expect(contradicted.result.httpStatus).toBe(500);
   });
 
-  test("GiLab and Jira produce status-less failures that match their recorded class", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const replay = await replayFamily(provider, "payload-shape", {
-        status: 200,
-        body: { unexpected: "shape" },
-      });
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      if (replay.kind !== "failure") throw new Error("expected failure");
-      expect(replay.ownsStatus).toBe(false);
-    }
+  test("GitLab stamps the 200 on the payload class; Jira keeps its status-less recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "payload-shape", {
+      status: 200,
+      body: { unexpected: "shape" },
+    });
+    expect(classOf(gitlab, "read")).toBe("tracker.payload.invalid");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(200);
+    const jira = await replayFamily("jira", "payload-shape", {
+      status: 200,
+      body: { unexpected: "shape" },
+    });
+    expect(classOf(jira, "read")).toBe("tracker.transport.failed");
+    if (jira.kind !== "failure") throw new Error("expected failure");
+    expect(jira.ownsStatus).toBe(false);
   });
 });
 

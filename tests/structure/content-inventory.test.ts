@@ -3736,6 +3736,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/gitlab/normalize.ts": [
     "GITLAB_DRAFT_TITLE_PREFIX",
     "normalizeDiscussionThread",
+    "normalizeDiscussions",
     "normalizeMergeRequest",
     "normalizePipelines",
     "stripDraftMarker",

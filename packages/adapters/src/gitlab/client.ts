@@ -29,11 +29,12 @@ import type {
   ProviderTransport,
   ProviderWriteResult,
 } from "../io/provider-transport.js";
-import { providerPayloadFailure } from "../io/provider-transport.js";
+import { providerNotFoundFailure, providerPayloadFailure } from "../io/provider-transport.js";
 import {
   GITLAB_DRAFT_TITLE_PREFIX,
   type GitLabNormalizationOptions,
   normalizeDiscussionThread,
+  normalizeDiscussions,
   normalizeMergeRequest,
   normalizePipelines,
 } from "./normalize.js";
@@ -136,6 +137,15 @@ export const createGitLabNativeTransport = (): ProviderTransport => ({
 
 const trimBaseUrl = (baseUrl: string): string => baseUrl.replace(/\/+$/, "");
 
+/**
+ * The ONE declared discussion page bound (DM-6). It is adapter data, never a
+ * provider fact, and it is not exported: the request on the wire is the pin.
+ * A bounded page whose returned length reaches this size is treated as possibly
+ * truncated and fails the read, because no provider-asserted total can reach
+ * this adapter (the seam is exactly `{ status, body }`).
+ */
+const DISCUSSION_PAGE_SIZE = 100;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -172,6 +182,15 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
   const transport = options.transport ?? createGitLabNativeTransport();
   const timeoutMs = options.timeoutMs ?? CLOSEOUT_OPERATION_TIMEOUT_MS;
   const context = { systemName: options.instance.instanceName };
+  /**
+   * The per-client, per-instance discussion index built by the delivery-request
+   * read: it lets a resolution request refuse a discussion the provider marked
+   * non-resolvable WITHOUT a provider request. It is bounded by the reads this
+   * client performed, never persisted, and never shared between instances.
+   */
+  const discussionResolvability = new Map<string, boolean>();
+  const discussionKey = (mergeRequestIid: number, threadId: string): string =>
+    `${mergeRequestIid}:${threadId}`;
 
   const authorizedHeaders = (): ProviderReadResult<Readonly<Record<string, string>>> => {
     const auth = options.instance.authMethod;
@@ -186,7 +205,14 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
     };
   };
 
-  const get = async (path: string): Promise<ProviderReadResult<unknown>> => {
+  /**
+   * One classified read. An explicit 404 is the definitive not-found result;
+   * any other non-2xx is a payload failure carrying the structured status; a
+   * transport failure is a payload failure without a status.
+   */
+  const get = async (
+    path: string,
+  ): Promise<ProviderReadResult<{ readonly status: number; readonly body: unknown }>> => {
     const headers = authorizedHeaders();
     if (!headers.ok) return headers;
     const request: ProviderRequest = {
@@ -197,14 +223,28 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
     };
     try {
       const response = await transport.send(request);
-      if (response.status < 200 || response.status >= 300) {
-        return providerPayloadFailure(`GitLab returned HTTP ${response.status}`);
+      if (response.status === 404) {
+        return providerNotFoundFailure("GitLab returned HTTP 404", response.status);
       }
-      return { ok: true, value: response.body };
+      if (response.status < 200 || response.status >= 300) {
+        return providerPayloadFailure(`GitLab returned HTTP ${response.status}`, response.status);
+      }
+      return { ok: true, value: { status: response.status, body: response.body } };
     } catch (error: unknown) {
       const name = error instanceof Error ? error.name : "unknown error";
       return providerPayloadFailure(`GitLab request failed (${name})`);
     }
+  };
+
+  /** Re-attach the response status to a normalization failure. */
+  const withStatus = <T>(result: ProviderReadResult<T>, status: number): ProviderReadResult<T> => {
+    if (result.ok) return result;
+    if (result.code === "provider.payload.invalid") {
+      return result.httpStatus === undefined
+        ? providerPayloadFailure(result.detail, status)
+        : result;
+    }
+    return result;
   };
 
   /**
@@ -251,18 +291,59 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
 
   return {
     readDeliveryRequest: async (mergeRequestIid) => {
-      const response = await get(
-        `/api/v4/projects/${project}/merge_requests/${encodeURIComponent(String(mergeRequestIid))}`,
-      );
+      const requestPath = `/api/v4/projects/${project}/merge_requests/${encodeURIComponent(String(mergeRequestIid))}`;
+      const response = await get(requestPath);
       if (!response.ok) return response;
-      return normalizeMergeRequest(response.value, context);
+      // The merge request itself is validated before the second request: a
+      // malformed success is a payload failure carrying its status, and it
+      // costs no discussion request.
+      const header = normalizeMergeRequest(response.value.body, context, { includeTitle: true });
+      if (!header.ok) return withStatus(header, response.value.status);
+      // One bounded discussion page: the review threads' only source.
+      const discussions = await get(
+        `${requestPath}/discussions?per_page=${encodeURIComponent(String(DISCUSSION_PAGE_SIZE))}`,
+      );
+      if (!discussions.ok) return discussions;
+      const page = discussions.value.body;
+      if (!Array.isArray(page)) {
+        return providerPayloadFailure(
+          "GitLab discussions payload is not an array",
+          discussions.value.status,
+        );
+      }
+      if (page.length >= DISCUSSION_PAGE_SIZE) {
+        return providerPayloadFailure(
+          `GitLab discussion page fullness reached the declared page size ${DISCUSSION_PAGE_SIZE} (returned ${page.length}); the thread set may be truncated`,
+          discussions.value.status,
+        );
+      }
+      for (const entry of page) {
+        if (!isRecord(entry) || typeof entry.id !== "string") continue;
+        const notes = Array.isArray(entry.notes) ? entry.notes : [];
+        discussionResolvability.set(
+          discussionKey(mergeRequestIid, entry.id),
+          notes.some((note) => isRecord(note) && note.resolvable === true),
+        );
+      }
+      const threads = normalizeDiscussions(page);
+      if (!threads.ok) return withStatus(threads, discussions.value.status);
+      return withStatus(
+        normalizeMergeRequest(response.value.body, context, {
+          includeTitle: true,
+          threads: threads.value,
+        }),
+        response.value.status,
+      );
     },
     readPipelineRun: async (commitSha) => {
       const response = await get(
         `/api/v4/projects/${project}/pipelines?sha=${encodeURIComponent(commitSha)}`,
       );
       if (!response.ok) return response;
-      return normalizePipelines(response.value, context, commitSha);
+      return withStatus(
+        normalizePipelines(response.value.body, context, commitSha),
+        response.value.status,
+      );
     },
     writeDeliveryRequest: async (input) => {
       const kind: string = input.kind;
@@ -379,10 +460,14 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
         const readBack = await get(
           `/api/v4/projects/${project}/merge_requests/${encodeURIComponent(String(iid))}`,
         );
-        if (!readBack.ok || !isRecord(readBack.value) || readBack.value.state !== "merged") {
+        if (
+          !readBack.ok ||
+          !isRecord(readBack.value.body) ||
+          readBack.value.body.state !== "merged"
+        ) {
           return providerPayloadFailure("GitLab landing read-back did not observe merged truth");
         }
-        const sha = commitIdentityOf(readBack.value);
+        const sha = commitIdentityOf(readBack.value.body);
         return {
           ok: true,
           value: sha === undefined ? { merged: true } : { merged: true, mergeCommitSha: sha },
@@ -430,6 +515,14 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
       }
       if (input.threadId.length === 0) {
         return providerPayloadFailure("GitLab discussion identity is empty");
+      }
+      if (discussionResolvability.get(discussionKey(iid, input.threadId)) === false) {
+        // A discussion the provider marks non-resolvable is not a review thread
+        // and cannot be resolved through this operation: refused by name with
+        // ZERO provider requests, distinct from an unknown identity.
+        return providerPayloadFailure(
+          `GitLab discussion ${input.threadId} is not a resolvable review thread`,
+        );
       }
       const resolved = await send(
         "PUT",

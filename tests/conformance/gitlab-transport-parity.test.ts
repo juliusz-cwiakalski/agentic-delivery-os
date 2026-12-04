@@ -192,8 +192,15 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       const viaApi = await invoke(apiClient, route.member, route.argument);
       const viaCli = await invoke(cliClient, route.member, route.argument);
       expect(viaCli).toEqual(viaApi);
-      expect(apiTransport.requests).toHaveLength(route.requests.length);
-      expect(cli.calls).toHaveLength(route.requests.length);
+      if (route.requests.length === 0) {
+        // The transport-failure arm: both transports record the single attempt
+        // that classifies as a status-less failure.
+        expect(apiTransport.requests).toHaveLength(1);
+        expect(cli.calls).toHaveLength(1);
+      } else {
+        expect(apiTransport.requests).toHaveLength(route.requests.length);
+        expect(cli.calls).toHaveLength(route.requests.length);
+      }
       // The collection shape reports no page count on either path.
       if (Array.isArray(viaApi)) {
         expect(Object.keys(viaApi as unknown as Record<string, unknown>)).toEqual([]);
@@ -209,6 +216,10 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       "write-delivery-request-update",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "read-delivery-request-not-found",
+      "read-delivery-request-other-non-2xx",
+      "read-delivery-request-malformed",
+      "read-delivery-request-transport-failure",
     ]);
   });
 });
@@ -254,6 +265,7 @@ describe("TC-GLB-TRAN-009 a mid-run CLI failure is status-less and never fails o
   test("a failing second request is a status-less payload failure with no API request", async () => {
     const responses = [
       `HTTP/2.0 200 OK\n\n${JSON.stringify({ iid: 42, id: 4200, title: "t", state: "opened", draft: false, source_branch: "a", target_branch: "b", approvals: 0, detailed_merge_status: "mergeable" })}\n`,
+      "HTTP/2.0 200 OK\n\n[]\n",
     ];
     let attempt = 0;
     const runner: GitlabChildRunner = async () => {

@@ -27,11 +27,17 @@ export type GitLabNormalizationContext = {
 /** Per-call normalization switches; the shape of the view never changes. */
 export type GitLabNormalizationOptions = {
   /**
-   * Include the optional provider-asserted title. The delivery-request read
-   * gains it in phase 3 of GH-337; the content write's returned view carries it
-   * from the write that produced it.
+   * Include the optional provider-asserted title. The content write's returned
+   * view carries it from the write that produced it; the delivery-request read
+   * carries it with its discussion threads.
    */
   readonly includeTitle?: boolean;
+  /**
+   * The already-normalized review threads. Absent means this view carries no
+   * discussion read: a write answer asserts no thread set, and the read passes
+   * the one bounded discussion page it fetched.
+   */
+  readonly threads?: readonly DeliveryThread[];
 };
 
 /**
@@ -98,16 +104,46 @@ export const normalizeDiscussionThread = (value: unknown): DeliveryThread | unde
     typeof value.resolved === "boolean"
       ? value.resolved
       : resolvable.every((note) => isRecord(note) && note.resolved === true);
+  const providerCount = numberField(value, "notes_count");
   const root = notes[0];
   const authorLogin = authorLoginOf(isRecord(root) ? root.author : undefined);
   const authorKind = authorKindOf(isRecord(root) ? root.author : undefined);
   return {
     threadId,
     resolved,
-    commentCount: notes.length,
+    commentCount: providerCount ?? notes.length,
     ...(authorLogin === undefined ? {} : { authorLogin }),
     ...(authorKind === undefined ? {} : { authorKind }),
   };
+};
+
+/**
+ * Normalize one provider discussion page into review threads.
+ *
+ * Only discussions the provider marks resolvable become threads; the order is
+ * the provider's; a malformed entry fails visibly rather than disappearing.
+ */
+export const normalizeDiscussions = (
+  payload: unknown,
+): ProviderReadResult<readonly DeliveryThread[]> => {
+  if (!Array.isArray(payload)) {
+    return providerPayloadFailure("GitLab discussions payload is not an array");
+  }
+  const threads: DeliveryThread[] = [];
+  for (const entry of payload) {
+    if (!isRecord(entry) || identityField(entry, "id") === undefined) {
+      return providerPayloadFailure("GitLab discussion entry has no identity");
+    }
+    if (!Array.isArray(entry.notes)) {
+      return providerPayloadFailure(
+        `GitLab discussion ${String(identityField(entry, "id"))} has no notes list`,
+      );
+    }
+    const thread = normalizeDiscussionThread(entry);
+    if (thread === undefined) continue;
+    threads.push(thread);
+  }
+  return { ok: true, value: threads };
 };
 
 const JOB_STATES: Readonly<Record<string, PipelineJobState>> = {
@@ -149,16 +185,6 @@ const identityField = (
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return undefined;
-};
-
-const threadFrom = (value: unknown): DeliveryThread | undefined => {
-  if (!isRecord(value)) return undefined;
-  const threadId = identityField(value, "id");
-  if (threadId === undefined) return undefined;
-  const notes = value.notes;
-  const commentCount = Array.isArray(notes) ? notes.length : numberField(value, "comment_count");
-  if (commentCount === undefined) return undefined;
-  return { threadId, resolved: value.resolved === true, commentCount };
 };
 
 const jobFrom = (value: unknown): PipelineJob | undefined => {
@@ -213,13 +239,7 @@ export const normalizeMergeRequest = (
   }
 
   const headSha = stringField(payload, "sha");
-  const rawThreads = payload.review_threads;
-  const threads = Array.isArray(rawThreads)
-    ? rawThreads.flatMap((value) => {
-        const thread = threadFrom(value);
-        return thread === undefined ? [] : [thread];
-      })
-    : [];
+  const threads = options.threads ?? [];
   const rawTitle = stringField(payload, "title");
   const title =
     options.includeTitle === true && rawTitle !== undefined

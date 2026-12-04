@@ -3,7 +3,7 @@
   "baseUrl": "https://gitlab.example.com",
   "apiRoot": "https://gitlab.example.com/api/v4",
   "addressing": {
-    "projectPath": "group-placeholder/project-placeholder",
+    "projectPath": "project-placeholder",
     "mrIid": 42,
     "commitSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
   },
@@ -43,6 +43,38 @@
             ],
             "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
           }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions?per_page=100",
+          "status": 200,
+          "body": [
+            {
+              "id": "thread-1",
+              "notes": [
+                {
+                  "id": 1,
+                  "resolvable": true,
+                  "resolved": true
+                },
+                {
+                  "id": 2,
+                  "resolvable": true,
+                  "resolved": true
+                }
+              ]
+            },
+            {
+              "id": "thread-2",
+              "notes": [
+                {
+                  "id": 3,
+                  "resolvable": true,
+                  "resolved": false
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -194,6 +226,57 @@
           }
         }
       ]
+    },
+    {
+      "name": "read-delivery-request-not-found",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 404,
+          "body": {
+            "message": "not found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-other-non-2xx",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 500,
+          "body": {
+            "message": "server"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-malformed",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "unexpected": "shape"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-transport-failure",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": []
     }
   ]
 }

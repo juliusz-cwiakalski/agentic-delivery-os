@@ -49,6 +49,7 @@ import {
 const FIXTURES = "tests/fixtures/providers/gitlab";
 const TRAPS = "tests/fixtures/providers/traps";
 const MERGE_REQUESTS = `${FIXTURES}/merge-requests.json`;
+const DISCUSSIONS = `${FIXTURES}/discussions.json`;
 const PIPELINES = `${FIXTURES}/pipelines-per-commit.json`;
 const MERGE_ASYNC = `${FIXTURES}/merge-status-async.json`;
 const MERGE_MULTIVALUED = `${FIXTURES}/merge-status-multivalued.json`;
@@ -81,6 +82,9 @@ const mergeRequestUrl = (iid: number): string =>
 const pipelinesUrl = (sha: string): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}`;
 
+const discussionsUrl = (iid: number): string =>
+  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}/discussions?per_page=100`;
+
 const clientFor = (routes: readonly FixtureRoute[]): GitLabClient =>
   createGitLabClient({
     instance,
@@ -90,6 +94,7 @@ const clientFor = (routes: readonly FixtureRoute[]): GitLabClient =>
   });
 
 const mergeRequests = arrayField(readJson(MERGE_REQUESTS), "merge_requests");
+const discussions = arrayField(readJson(DISCUSSIONS), "read");
 const pipelineFixture = readJson(PIPELINES);
 const pipelines = arrayField(pipelineFixture, "pipelines");
 const pipelineSha = stringField(pipelineFixture, "sha");
@@ -118,7 +123,10 @@ const mergeInput = (value: unknown): GitLabMergeStatusInput => {
 // --- TC-GITLAB-001: MR reads ------------------------------------------------
 
 const mergedRequestView = async (iid: number, body: unknown): Promise<DeliveryRequest> => {
-  const client = clientFor([{ url: mergeRequestUrl(iid), body }]);
+  const client = clientFor([
+    { url: mergeRequestUrl(iid), body },
+    { url: discussionsUrl(iid), body: discussions },
+  ]);
   return requireValue(await client.readDeliveryRequest(iid), `MR !${iid}`);
 };
 
@@ -129,18 +137,36 @@ describe("TC-GITLAB-001 MR reads normalize to DeliveryRequest", () => {
     expect(view.sourceRef).toBe("feat/GH-188/client-seeds-trap-catalogs");
     expect(view.targetRef).toBe("main-tools");
     expect(view.reviewState).toBe("approved");
+    // Threads come from the discussion surface; only resolvable discussions
+    // become threads, the count is the provider's, and the author facts are
+    // asserted where the provider asserts them.
     expect(view.threads).toEqual([
-      { threadId: "thread-1", resolved: true, commentCount: 2 },
-      { threadId: "thread-2", resolved: false, commentCount: 1 },
+      {
+        threadId: "thread-1",
+        resolved: true,
+        commentCount: 3,
+        authorLogin: "owner-placeholder",
+        authorKind: "human",
+      },
+      {
+        threadId: "thread-2",
+        resolved: false,
+        commentCount: 1,
+        authorLogin: "reviewer-placeholder",
+        authorKind: "human",
+      },
+      { threadId: "thread-4", resolved: true, commentCount: 1 },
     ]);
+    expect(view.title).toBe("Client seeds with trap catalogs");
   });
 
   test("a draft MR stays draft and no provider-native field leaks", async () => {
     const view = await mergedRequestView(43, itemAt(mergeRequests, 1));
     expect(view.reviewState).toBe("draft");
     expect(Object.keys(view).sort()).toEqual(
-      ["identity", "reviewState", "sourceRef", "targetRef", "threads"].sort(),
+      ["identity", "reviewState", "sourceRef", "targetRef", "threads", "title"].sort(),
     );
+    expect(view.title).toBe("follow-up seed");
     const serialized = JSON.stringify(view);
     for (const native of ["detailed_merge_status", "source_branch", "web_url", "iid"]) {
       expect(serialized).not.toContain(native);

@@ -1210,16 +1210,20 @@ describe("TC-CONF-008 GitLab operation matrix", () => {
 
   test("an unknown merge status fails the read by name", async () => {
     const tenant = loadMockTenant("gitlab");
-    const mutated = withRouteBody(tenant, (url) => url.includes("merge_requests"), {
-      iid: 42,
-      state: "opened",
-      draft: false,
-      approvals: 0,
-      source_branch: "feat/GH-189/control",
-      target_branch: "main-tools",
-      detailed_merge_status: "unknown_state",
-      merge_status: "unknown_state",
-    });
+    const mutated = withRouteBody(
+      tenant,
+      (url) => url.includes("merge_requests") && !url.includes("/discussions"),
+      {
+        iid: 42,
+        state: "opened",
+        draft: false,
+        approvals: 0,
+        source_branch: "feat/GH-189/control",
+        target_branch: "main-tools",
+        detailed_merge_status: "unknown_state",
+        merge_status: "unknown_state",
+      },
+    );
     const report = await runSingle("gitlab", mutated, "gitlab-bad-state");
     const failed = report.steps.find(
       (step) => step.stepId === "change-lifecycle.read-delivery-request",

@@ -190,9 +190,9 @@ const gapBacked = Object.entries(accounting.providers).flatMap(([provider, cells
 );
 
 describe("TC-TAX-013 family replay classification", () => {
-  test("the accounting arms are 9 covered / 7 recorded / 2 gap-backed", () => {
-    expect(covered).toHaveLength(9);
-    expect(recorded).toHaveLength(7);
+  test("the accounting arms are 12 covered / 4 recorded / 2 gap-backed", () => {
+    expect(covered).toHaveLength(12);
+    expect(recorded).toHaveLength(4);
     expect(gapBacked).toHaveLength(2);
     expect(covered.length + recorded.length).toBe(16);
   });
@@ -264,10 +264,12 @@ describe("TC-TAX-013 family replay classification", () => {
   });
 
   test("both posture arms are non-deletable through independent mutations", async () => {
+    // Re-pointed to a cell that is still a recorded difference: the GitLab
+    // auth-shape cell is covered now, so the unreachable-class arm replays Jira.
     const unreachable = await replay(
-      "gitlab",
+      "jira",
       "auth-shape",
-      accounting.providers.gitlab?.["auth-shape"] as Cell,
+      accounting.providers.jira?.["auth-shape"] as Cell,
     );
     expect(unreachable.kind).toBe("failure");
     if (unreachable.kind !== "failure") throw new Error("expected failure");

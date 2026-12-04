@@ -287,7 +287,7 @@
         },
         "failure-classification": {
           "state": "observed",
-          "value": "tracker.transport.failed"
+          "value": "payload-failure-with-status+page-fullness"
         }
       },
       "read-pipeline-run": {

@@ -50,6 +50,7 @@ const BASE = "https://gitlab.example.com";
 const CREATE_URL = `${BASE}${API_ROOT}/merge_requests`;
 const UPDATE_URL = `${BASE}${API_ROOT}/merge_requests/42`;
 const READ_URL = `${BASE}${API_ROOT}/merge_requests/42`;
+const DISCUSSIONS_URL = `${READ_URL}/discussions?per_page=100`;
 
 const clientWith = (
   routes: readonly FixtureRoute[],
@@ -210,6 +211,7 @@ describe("TC-GLB-WRITE-003 a draft reads back from the review state, never from 
           method: "GET",
           body: mergeRequestBody({ title: `Draft: ${CRAFTED_TITLE}`, draft: true }),
         },
+        { url: DISCUSSIONS_URL, method: "GET", body: [] },
       ]);
       const created = requireValue(
         await transport.client.writeDeliveryRequest({

@@ -3,6 +3,6 @@
   "differenceId": "gitlab-read-delivery-request",
   "class": "failure-classification",
   "referenceValue": "not-observable:no-family-on-reference",
-  "adapterValue": "tracker.transport.failed",
+  "adapterValue": "payload-failure-with-status+page-fullness",
   "reproduces": true
 }

@@ -14,8 +14,27 @@
       "detailed_merge_status": "mergeable",
       "merge_status": "can_be_merged",
       "review_threads": [
-        { "id": "thread-1", "resolved": true, "notes": [{ "id": 1 }, { "id": 2 }] },
-        { "id": "thread-2", "resolved": false, "notes": [{ "id": 3 }] }
+        {
+          "id": "thread-1",
+          "resolved": true,
+          "notes": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            }
+          ]
+        },
+        {
+          "id": "thread-2",
+          "resolved": false,
+          "notes": [
+            {
+              "id": 3
+            }
+          ]
+        }
       ]
     },
     {
@@ -30,6 +49,56 @@
       "detailed_merge_status": "draft_status",
       "merge_status": "cannot_be_merged",
       "review_threads": []
+    },
+    {
+      "iid": 44,
+      "id": 4400,
+      "title": "Merged request",
+      "state": "merged",
+      "draft": false,
+      "source_branch": "feat/GH-337/merged",
+      "target_branch": "main-tools",
+      "approvals": 1,
+      "detailed_merge_status": "mergeable",
+      "merge_status": "can_be_merged",
+      "sha": "d1d2d3d4d5d60718293a4b5c6d7e8f9012345678"
+    },
+    {
+      "iid": 45,
+      "id": 4500,
+      "title": "Merged without head",
+      "state": "merged",
+      "draft": false,
+      "source_branch": "feat/GH-337/merged",
+      "target_branch": "main-tools",
+      "approvals": 1,
+      "detailed_merge_status": "mergeable",
+      "merge_status": "can_be_merged"
+    },
+    {
+      "iid": 46,
+      "id": 4600,
+      "title": "Unknown native status",
+      "state": "opened",
+      "draft": false,
+      "source_branch": "feat/GH-337/unknown",
+      "target_branch": "main-tools",
+      "approvals": 0,
+      "detailed_merge_status": "some_future_value",
+      "merge_status": "some_future_value",
+      "sha": "e1e2e3e4e5e60718293a4b5c6d7e8f9012345678"
+    },
+    {
+      "iid": 47,
+      "id": 4700,
+      "state": "opened",
+      "draft": false,
+      "source_branch": "feat/GH-337/untitled",
+      "target_branch": "main-tools",
+      "approvals": 0,
+      "detailed_merge_status": "mergeable",
+      "merge_status": "can_be_merged",
+      "sha": "f1f2f3f4f5f60718293a4b5c6d7e8f9012345678"
     }
   ]
 }
