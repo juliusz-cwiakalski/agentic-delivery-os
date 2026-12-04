@@ -1553,3 +1553,19 @@ notes:
       Nothing was pushed and no pull request was created.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase-9 boundary commit (review-iteration-2 remediation):
+      863ed36dba081889abda998920eed6ca6257fb1e, created through the `commit` primitive
+      as ONE increment over 27 staged paths - the phase's five source files, six
+      behaviour suites, one conformance suite, four amended fixtures, the new loopback
+      capture and six new trace fixtures, the placeholder registry, TDR-0085, the
+      decision index and this ledger. The primitive's staging report: no forbidden
+      path, no oversized binary, no unstaged untracked file, no stripped noise and NO
+      scope-drift entry (messageSource "template", transport "none", safety findings
+      empty). The verify lines were taken at the tree this commit carries, before it
+      was made: `pnpm format:check` 0 from the whole-tree formatter run taken after the
+      phase's last edit; `pnpm lint` 0; `git diff --check` clean; `jaiship plan
+      validate GH-337` valid; `jaiship lint plan GH-337` conforms; `jaiship lint
+      GH-337` conforms. Nothing was pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"
