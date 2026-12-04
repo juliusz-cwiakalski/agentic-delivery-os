@@ -1,0 +1,4 @@
+# Byte-exact trace fixtures: tests assert these bodies' exact bytes (including a
+# CRLF reference that must survive checkout untouched), so no EOL conversion is
+# permitted on commit or checkout.
+tests/fixtures/providers/gitlab/log-traces/*.txt -text
