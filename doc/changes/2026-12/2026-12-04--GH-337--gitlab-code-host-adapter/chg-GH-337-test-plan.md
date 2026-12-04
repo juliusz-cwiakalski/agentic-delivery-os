@@ -1,9 +1,9 @@
 ---
 id: chg-GH-337-test-plan
-version: "1.2"
+version: "1.3"
 status: Updated
 created: "2026-12-04T05:55:00Z"
-last_updated: "2026-12-04T10:49:00Z"
+last_updated: "2026-12-04T11:44:00Z"
 owners: ["engineering"]
 service: "delivery-os provider adapters (GitLab code-host adapter)"
 labels: [adapters, gitlab, code-host, tracker-integration, m3-s3, test-plan]
@@ -22,7 +22,8 @@ summary: >-
   returned length reaches the declared page size, so a partial set is never
   presented as the request's threads; pipelines-as-checks with preserved
   multiplicity, closed job states, verbatim provider timings, a bounded 1+N
-  request composition and a failed job's trace address; one bounded 8192-byte log
+  request composition whose listing fails the read when its length reaches the
+  declared page size, and a failed job's trace address; one bounded 8192-byte log
   excerpt that accepts a
   text body, flags truncation as the sole authority and never crosses the boundary;
   the squash landing with the crafted subject-then-body rule, the expected-head
@@ -60,7 +61,7 @@ Every case below is a comparison a suite runs against the real committed documen
 
 **Classification is a contract with four arms per direction.** On a read: an explicit 404 is the definitive not-found result, any other non-2xx is a payload failure carrying the structured status, a malformed successful payload is a payload failure carrying its status, and a transport failure is a payload failure without status (`TC-GLB-READ-003`). On a write: **every** non-2xx including 404 is a payload failure with the structured status, and a transport failure has none (`TC-GLB-WRITE-005`, `TC-GLB-THREAD-003`, `TC-GLB-LAND-007`) — so a deleted discussion is never mistaken for definitive absence, and a rejected credential is never read as a provider payload fault (`TC-GLB-TRAN-012`). The four arms are replayed through both transports and must agree (`TC-GLB-TRAN-008`).
 
-**Bounded reads stay bounded, and a bound never hides a fact.** The delivery-request read's threads come from the provider's discussion surface as one bounded page: only resolvable discussions become threads, resolution is copied verbatim, the count is the provider's, root-author facts are populated when asserted and association stays absent because the provider asserts none (`TC-GLB-READ-004`, `TC-GLB-THREAD-005`). Truncation is decided by **page fullness**, because no provider-asserted total can reach this adapter: `ProviderResponse` is exactly `{ status, body }` with no response headers, GitLab reports discussion paging in headers rather than a body field, and this client's recorded posture is `count=absent` (DM-6, spec §8.4.1, §8.4.3, E-30). A bounded page whose returned length **equals or exceeds** the declared page size is therefore a classified read failure rather than a short thread set; a page **shorter** than the declared size is complete and succeeds (`TC-GLB-READ-005`, RSK-6, DEC-5). Because `DeliveryRequest` carries no truncation marker, a partial set is never presented as the request's threads, and the failure is a read/payload-class failure, so a closeout review gate cannot treat the request as review-complete. The pipeline read preserves multiplicity, normalizes into the closed state set and fails visibly on an unknown native state (`TC-GLB-PIPE-001`, `TC-GLB-PIPE-002`), copies the two provider timestamps verbatim and derives no duration (`TC-GLB-PIPE-003`), and composes as at most one listing plus at most one job listing per pipeline returned (`TC-GLB-PIPE-004`, RSK-4). The excerpt read reuses the reference shape and the single fixed 8192-byte cap, accepts a text body directly so a text-yielding provider is never a false payload failure (`TC-GLB-EXCERPT-003`, RSK-5), and is asserted at the cap, one byte over, and on a multi-byte character boundary (`TC-GLB-EXCERPT-002`).
+**Bounded reads stay bounded, and a bound never hides a fact.** The delivery-request read's threads come from the provider's discussion surface as one bounded page: only resolvable discussions become threads, resolution is copied verbatim, the count is the provider's, root-author facts are populated when asserted and association stays absent because the provider asserts none (`TC-GLB-READ-004`, `TC-GLB-THREAD-005`). Truncation is decided by **page fullness**, because no provider-asserted total can reach this adapter: `ProviderResponse` is exactly `{ status, body }` with no response headers, GitLab reports discussion paging in headers rather than a body field, and this client's recorded posture is `count=absent` (DM-6, spec §8.4.1, §8.4.3, E-30). A bounded page whose returned length **equals or exceeds** the declared page size is therefore a classified read failure rather than a short thread set; a page **shorter** than the declared size is complete and succeeds (`TC-GLB-READ-005`, RSK-6, DEC-5). Because `DeliveryRequest` carries no truncation marker, a partial set is never presented as the request's threads, and the failure is a read/payload-class failure, so a closeout review gate cannot treat the request as review-complete. The pipeline read preserves multiplicity, normalizes into the closed state set and fails visibly on an unknown native state (`TC-GLB-PIPE-001`, `TC-GLB-PIPE-002`), copies the two provider timestamps verbatim and derives no duration (`TC-GLB-PIPE-003`), and composes as at most one listing plus at most one job listing per pipeline returned (`TC-GLB-PIPE-004`, RSK-4). The listing itself carries the same page-fullness rule as the discussion read (spec v1.2, F-5, API-4, DEC-6, §8.4.3): because `PipelineRun` carries no truncation marker and a silently short set would present a hidden failed pipeline as a green check, a listing page whose returned length equals or exceeds the declared page size is a **classified read failure**, while a page one shorter succeeds and returns every pipeline (`TC-GLB-PIPE-001`, AC-F5-1). The excerpt read reuses the reference shape and the single fixed 8192-byte cap, accepts a text body directly so a text-yielding provider is never a false payload failure (`TC-GLB-EXCERPT-003`, RSK-5), and is asserted at the cap, one byte over, and on a multi-byte character boundary (`TC-GLB-EXCERPT-002`).
 
 **A flipped declaration is only coherent when its one delivered consumer moves with it.** Closeout decides a step's support from `capabilities.supportedOperations` and then calls the supplied provider runtime's `resolveDeliveryThread`, a required member (`packages/core/src/domain/closeout.ts:448-458,1975-1979`; `packages/core/src/contracts/closeout.ts:810-813`). Once the declaration supports the operation, the thread step is composed instead of skipped, so the production GitLab-supplied runtime must delegate to the adapter's member rather than keep its stale hard-coded refusal (`packages/cli/src/edge.ts:2140-2144`, E-28, E-29). The case proves the composed step resolves through the adapter when the provider observes the thread resolved; that a successful resolution leaves the still-declared gaps as `skipped-gap`, so the transaction keeps its documented gap summary and exit 0; and that a provider refusal is a **failed step** returning `closeout.write.failed` at a non-zero exit — the class a refused GitHub thread write already has — with the provider's own code on the ledger record and never a refusal the composition invented (`TC-GLB-THREAD-006`; AC-F7-5; DEC-9; RSK-13).
 
@@ -87,7 +88,7 @@ This document is a verification map, not an execution claim: **no test was execu
 - Credential exclusivity and status fidelity as one security case (`TC-GLB-TRAN-012`; AC-F2-3; NFR-3).
 - Merge-request create and update through the existing `write-delivery-request` operation, including the two-variant closed input, the draft convention, the failure matrix and the no-contract-growth proof (`TC-GLB-WRITE-001`..`006`; AC-F3-1, AC-F3-2, AC-F3-3; DM-4, DM-5).
 - Delivery-request read parity: the full view, the unknown-native-status refusal, the four classification arms, discussion-derived threads, the page-fullness failure and its shorter-page success arm, the absent merged head, and the no-body boundary (`TC-GLB-READ-001`..`007`; AC-F4-1..AC-F4-4; DM-5, DM-6).
-- Pipelines-as-checks: multiplicity, the closed job-state table, verbatim timings, the 1+N request composition, the classification matrix including an observed empty set, and the reference result-class shape (`TC-GLB-PIPE-001`..`006`; AC-F5-1..AC-F5-4; DM-7; NFR-4, NFR-7).
+- Pipelines-as-checks: multiplicity, the listing page-fullness failure with its one-shorter success arm, the closed job-state table, verbatim timings, the 1+N request composition, the classification matrix including an observed empty set, and the reference result-class shape (`TC-GLB-PIPE-001`..`006`; AC-F5-1..AC-F5-4; DM-7; NFR-4, NFR-7).
 - The bounded failure-log excerpt: shape and cap, the exactly-at / one-over / multi-byte boundaries, the text and JSON arms, the classification matrix, non-persistence, and one request per read (`TC-GLB-EXCERPT-001`..`006`; AC-F6-1..AC-F6-4; DM-8; NFR-6, NFR-7).
 - The squash landing: the subject-then-body composition rule, the expected-head guard, the non-representable strategies, read-back-verified already-merged truth, at-most-once issuance, the post-landing read, and the write-side 404 (`TC-GLB-LAND-001`..`007`; AC-F7-1..AC-F7-4; API-9; NFR-11).
 - Threaded-discussion resolution: success observed, the unresolved mutation, the write classification matrix, the carrier-free declaration, and the non-resolvable discussion (`TC-GLB-THREAD-001`..`005`; AC-F8-1..AC-F8-3; API-8; DM-5, DM-6).
@@ -165,7 +166,7 @@ All **37** acceptance criteria map to at least one named case, and no case is an
 | AC-F4-2 | An explicit 404, another non-2xx, a malformed successful payload and a transport failure on a read respectively produce the not-found result, a payload failure with status, a payload failure with its status and a payload failure without status — the reference's classes | TC-GLB-READ-003, TC-GLB-CONF-009 | Covered |
 | AC-F4-3 | Only resolvable discussions become threads; resolution and comment count are the provider's; root author login and kind are populated when asserted; association stays absent; the discussion page is bounded to one declared page size that is adapter data, so a returned page shorter than that size is complete | TC-GLB-READ-004, TC-GLB-READ-005, TC-GLB-READ-007 | Covered |
 | AC-F4-4 | A bounded discussion page whose returned length equals or exceeds the declared page size is a classified read failure naming the page-fullness signal rather than a short thread set, a page shorter than the declared size succeeds, and an absent merged head stays absent with no derived value | TC-GLB-READ-005, TC-GLB-READ-006 | Covered |
-| AC-F5-1 | Every pipeline the provider reports for a commit is returned with its own identity and job set, nothing collapses to one entry, and a native job state outside the closed table fails visibly | TC-GLB-PIPE-001, TC-GLB-PIPE-002, TC-GLB-PIPE-006 | Covered |
+| AC-F5-1 | Every pipeline the provider reports within the declared listing page is returned with its own identity and job set, nothing collapses to one entry, a native job state outside the closed table fails visibly, and a listing page whose returned length equals or exceeds the declared page size is a classified read failure rather than a possibly partial pipeline set | TC-GLB-PIPE-001, TC-GLB-PIPE-002, TC-GLB-PIPE-006 | Covered |
 | AC-F5-2 | Provider-asserted start and completion timestamps are copied verbatim where asserted and stay absent where not, with no duration derived, added or back-filled | TC-GLB-PIPE-003 | Covered |
 | AC-F5-3 | At most one listing plus at most one job listing per pipeline returned, no per-job request, no follow-up page, no retry, and a failed job is identifiable with the run's trace address present | TC-GLB-PIPE-004 | Covered |
 | AC-F5-4 | An explicit 404, another non-2xx, a transport failure and a provider-asserted empty pipeline set respectively produce not-found, a payload failure with status, a payload failure without status, and an observed empty set — never an empty success for a failure | TC-GLB-PIPE-005, TC-GLB-PIPE-006 | Covered |
@@ -213,7 +214,7 @@ Functional-capability roll-up:
 | API-1 Merge-request read | Identity, refs, state and merge-status inputs, optional title, optional merged head, merge-status inputs for one request | TC-GLB-READ-001, TC-GLB-READ-002, TC-GLB-READ-006, TC-GLB-TRAN-008 |
 | API-2 Merge-request create | Creates from source/target ref, title, description, optional draft; never lands, never sets merge state | TC-GLB-WRITE-001, TC-GLB-WRITE-002, TC-GLB-WRITE-003, TC-GLB-CONF-002 |
 | API-3 Merge-request update | Updates title and/or description of one existing request; never creates | TC-GLB-WRITE-004, TC-GLB-WRITE-001, TC-GLB-CONF-002 |
-| API-4 Pipeline listing for a commit | The commit's pipelines as one bounded page | TC-GLB-PIPE-001, TC-GLB-PIPE-004, TC-GLB-PIPE-005 |
+| API-4 Pipeline listing for a commit | The commit's pipelines as one bounded page; a page whose returned length equals or exceeds the declared page size is a classified read failure rather than a possibly partial set | TC-GLB-PIPE-001, TC-GLB-PIPE-004, TC-GLB-PIPE-005 |
 | API-5 Pipeline job listing | One pipeline's job set as one bounded page, with native state and asserted timestamps | TC-GLB-PIPE-002, TC-GLB-PIPE-003, TC-GLB-PIPE-004 |
 | API-6 Job trace text | One job's trace text for a bounded excerpt; a text body accepted directly | TC-GLB-EXCERPT-001..006 |
 | API-7 Discussion listing for a request | Discussions as one bounded page with resolution state, resolvability, notes and author facts | TC-GLB-READ-004, TC-GLB-READ-005, TC-GLB-READ-007 |
@@ -358,6 +359,7 @@ Every new guard has a control that fails **by name**, not by count.
 | Write classification | `TC-GLB-WRITE-005`, `TC-GLB-THREAD-003`, `TC-GLB-LAND-007` (a 404 read as not-found on a write) | the class and the status |
 | Thread normalization | `TC-GLB-READ-004` (a non-resolvable discussion presented as a thread, an invented association) | the thread id and the field |
 | Discussion-page fullness | `TC-GLB-READ-005` (a full page accepted as a complete thread set, a short page failed) | the returned page length and the declared page size |
+| Pipeline-listing fullness | `TC-GLB-PIPE-001` (a full listing page accepted as a complete pipeline set) | the returned page length and the declared page size |
 | Pipeline state table | `TC-GLB-PIPE-002` (an unknown native state flattened) | the native state |
 | Request composition | `TC-GLB-PIPE-004` (a per-job request, a follow-up page, a retry) | the request count and the URL |
 | Excerpt bound | `TC-GLB-EXCERPT-002` (a cap override, a split multi-byte character, a wrong `byteLength`) | the byte offset and the flag |
@@ -378,7 +380,7 @@ Every new guard has a control that fails **by name**, not by count.
 | Live-tier posture | `TC-GLB-CONF-007` (a non-read recorded live request, a mutating step) | the request and the step |
 | Subpath surface | `TC-GLB-GATE-001` (a provider-native type or an unlisted export) | the symbol |
 | Confinement | `TC-GLB-GATE-002` (a child_process import from a non-admitted path, a widened entry) | the path and the rule |
-| Secret-read boundary | `TC-GLB-GATE-003` (a sixth entry, a second `credential-material` entry) | the entry |
+| Secret-read boundary | `TC-GLB-GATE-003` (a sixth entry, a second `credential-material` entry, credential material inlined as a literal, an ambient `process.env` read) | the entry, the literal's location, or the ambient read |
 | Identifier register | `TC-GLB-GATE-004` (a two-digit or malformed `TC-GLB` id) | the identifier and the rule |
 | Phrase table | `TC-GLB-DOC-001` (a surviving stale GitLab posture sentence) | the page and the phrase |
 | Help coverage | `TC-GLB-DOC-002` (a help cell moved without its page) | the command and the page |
@@ -419,7 +421,7 @@ Every new guard has a control that fails **by name**, not by count.
 | TC-GLB-READ-005 | One bounded discussion page: a page full to its declared size fails the read, a shorter page succeeds, and no provider total exists | Edge Case | behaviour | Critical | AC-F4-3, AC-F4-4 |
 | TC-GLB-READ-006 | An absent merged head and an absent title stay absent, with nothing derived | Corner Case | behaviour | High | AC-F4-4 |
 | TC-GLB-READ-007 | No discussion body crosses the boundary and the adapter renders nothing | Regression | behaviour | Critical | AC-F4-3 |
-| TC-GLB-PIPE-001 | Every pipeline the provider reports is returned with its own identity and job set | Happy Path | behaviour | Critical | AC-F5-1 |
+| TC-GLB-PIPE-001 | Every pipeline the provider reports within a non-full listing page is returned with its own identity and job set, and a page full to the declared size fails the read | Happy Path | behaviour | Critical | AC-F5-1 |
 | TC-GLB-PIPE-002 | A native job state outside the closed table fails visibly | Negative | behaviour | Critical | AC-F5-1 |
 | TC-GLB-PIPE-003 | Provider timestamps are copied verbatim, absent stays absent, and no duration is derived or added | Happy Path | behaviour | Critical | AC-F5-2 |
 | TC-GLB-PIPE-004 | The read composes as at most one listing plus one job listing per pipeline, with a failed job and its trace address present | Regression | behaviour | Critical | AC-F5-3 |
@@ -1302,19 +1304,22 @@ Every new guard has a control that fails **by name**, not by count.
 **Oracle**: The exact expected key set of `DeliveryRequest`; the canary search.
 **Evidence**: `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-read-parity.test.ts`; the key-set assertion and the canary search results.
 
-#### TC-GLB-PIPE-001 - Every pipeline the provider reports is returned with its own identity and job set
+#### TC-GLB-PIPE-001 - Every pipeline the provider reports within a non-full listing page is returned with its own identity and job set, and a page full to the declared size fails the read
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
 **Priority**: Critical
-**Related IDs**: AC-F5-1, F-5, DM-7
+**Related IDs**: AC-F5-1, API-4, F-5, DM-7, RSK-4, DEC-6
 **Test Type(s)**: Integration
 **Automation Level**: Automated
 **Target Layer / Location**: `tests/behaviour/providers/gitlab-pipelines.test.ts` (new)
-**Tags**: @backend, @gitlab, @pipelines, @multiplicity
+**Tags**: @backend, @gitlab, @pipelines, @multiplicity, @bounds
 
 **Preconditions**:
 - A commit fixture with three pipelines, each with its own id and its own job set (delivered as separate listing surfaces).
+- A boundary fixture pair: one listing page populated to **exactly one fewer** than the declared page size, and one populated to **exactly the declared page size**, each PipelineRun carrying its own job set.
+- The listing is one bounded page at the declared page size, which is adapter data (`SPECNUM-TP`, Appendix D); there is no follow-up page and no provider count.
+- `PipelineRun` carries no truncation marker, so a possibly partial set cannot be expressed, and the seam is exactly `{ status, body }` (`packages/adapters/src/io/provider-transport.ts`): no response headers and no page count reach this adapter (E-30).
 
 **Steps**:
 1. Read the commit's pipelines and assert all three are returned.
@@ -1322,12 +1327,18 @@ Every new guard has a control that fails **by name**, not by count.
 3. Assert each run carries its own job set, and that no job set is shared or merged across pipelines.
 4. Assert the order follows the provider's listing order and that nothing collapses to a newest-wins singleton.
 5. Assert exactly one listing request plus at most one job-listing request per pipeline returned (`TC-GLB-PIPE-004` owns the exact counts).
+6. Serve the success arm at the page boundary: a listing page populated to **exactly one fewer** than the declared page size. Assert the read **succeeds** and returns every pipeline on that page, each with its own identity and job set.
+7. Serve the failure arm at the boundary: a listing page populated to **exactly** the declared page size. Assert the read **fails** as a classified read failure naming the page-fullness signal, with the returned length against the declared page size — never a short or partial pipeline set, and never a green check for a commit whose failed pipeline sits off the page (spec v1.2 F-5, API-4, DEC-6, §8.4.3).
+8. Assert the failure is the **read/payload class** — not the not-found result and not the observed empty set — so the four classification outcomes `TC-GLB-PIPE-005` holds stay distinguishable from the full-page failure.
+9. Assert neither arm requests a follow-up page and neither reads a count: the recorded request log carries exactly one listing request (no next page, no retry), and the fixture supplies no provider total, no `X-Total` and no `Link` header for the adapter to read.
+10. Mutate by accepting the full page as a complete pipeline set; assert the case fails naming the returned page length and the declared page size.
 
 **Expected Outcome**:
-- Three runs, three identities, three job sets; multiplicity preserved.
+- Three runs, three identities, three job sets; multiplicity preserved on a page one shorter than the declared size.
+- A listing page whose returned length equals the declared page size — the reachable boundary of the declared rule — is a classified read/payload failure naming the page-fullness signal, so a possibly partial pipeline set is never presented as the commit's pipelines; no follow-up page is requested and no count is read on either arm.
 
-**Oracle**: The fixture's expected projection and the delivered `GL-PIPELINE-MULTIPLICITY` trap (`TC-GLB-READ-002` keeps its pin).
-**Evidence**: `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-pipelines.test.ts`; the normalized run set.
+**Oracle**: The fixture's expected projection; spec F-5, API-4, DM-7, DEC-6 and §8.4.3's pipeline row; the declared listing page size as adapter data (`SPECNUM-TP`); and the delivered `GL-PIPELINE-MULTIPLICITY` trap (`TC-GLB-READ-002` keeps its pin).
+**Evidence**: `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-pipelines.test.ts`; the normalized run set, the two boundary arms' verdicts (one shorter, exactly full), the failure-class record and the recorded request log showing no follow-up page and no count read.
 
 #### TC-GLB-PIPE-002 - A native job state outside the closed table fails visibly
 
@@ -2349,7 +2360,7 @@ Every new guard has a control that fails **by name**, not by count.
 **Related IDs**: AC-F2-3, F-2, NFR-12, TDR-0085 C-5/C-8
 **Test Type(s)**: Contract
 **Automation Level**: Automated
-**Target Layer / Location**: `.dependency-cruiser.cjs` (unchanged entry, recorded meaning); `tests/boundaries/boundaries.test.ts` and `tests/boundaries/fixtures/**` (extended); `tests/boundaries/fixture-coverage.test.ts`
+**Target Layer / Location**: `.dependency-cruiser.cjs` (unchanged entry, recorded meaning); `tests/boundaries/fixtures/**` (extended); `tests/boundaries/boundaries.test.ts` and `tests/boundaries/fixture-coverage.test.ts` (unedited controls)
 **Tags**: @backend, @gitlab, @boundaries, @confinement
 
 **Preconditions**:
@@ -2377,22 +2388,23 @@ Every new guard has a control that fails **by name**, not by count.
 **Related IDs**: AC-F2-3, F-2, NFR-3, TDR-0085 C-3
 **Test Type(s)**: Contract
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/checks/secret-read-boundary.test.ts` (extended); `scripts/checks/secret-read-boundary.ts` (unchanged)
+**Target Layer / Location**: `tests/checks/secret-read-boundary.test.ts` (unedited control); `scripts/checks/secret-read-boundary.ts` (unchanged)
 **Tags**: @backend, @gitlab, @checks, @secret
 
 **Steps**:
 1. Assert `SECRET_READ_ALLOWLIST` has exactly five entries.
 2. Assert exactly one entry is a `credential-material` **directory**, and that it is the delivered credential-port implementation.
 3. Assert no provider client subpath (gitlab, github, jira) contributes an entry.
-4. Assert the GitLab client keeps resolving material only through the injected credential port: no ambient environment read, no direct token read, no `GITLAB_TOKEN` literal in the subpath.
+4. Assert the GitLab client keeps resolving material only through the injected credential port: **no credential material is a string literal** anywhere in the subpath, and **no material is read from the ambient environment** (no `process.env`, no ambient-globals read). The variable **name** `GITLAB_TOKEN` may appear, but only as declared child-environment construction data beside `GITLAB_HOST` — the material is carried with its `Bearer` scheme stripped (spec §8.4.2's child-environment and credential rows; TDR-0085 decision item 3) — and never as a value. Mutate the fixture by inlining material as a literal and, separately, by reading `process.env`; assert each fails naming the file and the literal's location or the ambient read.
 5. Assert the check exits zero on the tree and non-zero on a mutated copy with a sixth entry (the mutation control).
 6. Assert the tripwire check (`allowlist-tripwire.ts`) stays green with the boundary unchanged.
 
 **Expected Outcome**:
 - Five entries, one credential-material directory, zero provider contributions, the mutation control firing.
+- In the client subpath: no credential material as a literal and no material read from the ambient environment, so the only source is the injected credential port; the variable name appears solely as declared child-environment construction data (spec §8.4.2, TDR-0085 item 3).
 
-**Oracle**: The delivered allowlist length and class distribution (`SPECNUM-TP`: five and one).
-**Evidence**: `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/secret-read-boundary.test.ts`; the entry list and the mutation verdict.
+**Oracle**: The delivered allowlist length and class distribution (`SPECNUM-TP`: five and one); the injected credential port and the declared child-environment construction (spec §8.4.2; TDR-0085 decision item 3).
+**Evidence**: `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/secret-read-boundary.test.ts`; the entry list, the mutation verdict, and the literal/ambient-read search results over `packages/adapters/src/gitlab/`.
 
 #### TC-GLB-GATE-004 - The identifier register, the changeset precheck and the aggregate battery stay green
 
@@ -2402,7 +2414,7 @@ Every new guard has a control that fails **by name**, not by count.
 **Related IDs**: AC-F1-3, NFR-9, F-1
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/checks/id-prefix-register.test.ts` (extended); `tests/checks/changeset-precheck.test.ts` and `tests/structure/changeset-additivity.test.ts` (extended); `tests/checks/help-guide-coverage.test.ts`; the aggregate battery
+**Target Layer / Location**: `tests/checks/id-prefix-register.test.ts`, `tests/checks/changeset-precheck.test.ts` and `tests/structure/changeset-additivity.test.ts` (unedited controls); `tests/checks/help-guide-coverage.test.ts`; the aggregate battery
 **Tags**: @backend, @gitlab, @checks, @gate, @release
 
 **Preconditions**:
@@ -2559,7 +2571,7 @@ Every gate command recorded in this plan is written with `TMPDIR=$PWD/tmp/tmpdir
 | TC-GLB-WRITE-006 | `tests/structure/provider-surface.test.ts` (extended); `tests/fixtures/ports/v1-contract-inventory.json` (unedited control) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-surface.test.ts` | Existing – Update |
 | TC-GLB-READ-001, TC-GLB-READ-002, TC-GLB-READ-003, TC-GLB-READ-004, TC-GLB-READ-005, TC-GLB-READ-006, TC-GLB-READ-007 | `tests/behaviour/providers/gitlab-read-parity.test.ts` (new); fixtures `.../discussions.json`, `.../merge-requests.json` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-read-parity.test.ts` | To Implement |
 | TC-GLB-PIPE-001, TC-GLB-PIPE-002, TC-GLB-PIPE-003, TC-GLB-PIPE-004, TC-GLB-PIPE-005, TC-GLB-PIPE-006 | `tests/behaviour/providers/gitlab-pipelines.test.ts` (new); fixture `.../pipelines-jobs.json` (new); `tests/behaviour/providers/gitlab-trap.test.ts` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-pipelines.test.ts tests/behaviour/providers/gitlab-trap.test.ts` | To Implement |
-| TC-GLB-EXCERPT-001, TC-GLB-EXCERPT-002, TC-GLB-EXCERPT-003, TC-GLB-EXCERPT-004, TC-GLB-EXCERPT-005, TC-GLB-EXCERPT-006 | `tests/behaviour/providers/gitlab-log-excerpt.test.ts` (new); `tests/fixtures/providers/gitlab/log-traces/*.txt` (new); `tests/conformance/artifact.test.ts` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-log-excerpt.test.ts tests/conformance/artifact.test.ts` | To Implement |
+| TC-GLB-EXCERPT-001, TC-GLB-EXCERPT-002, TC-GLB-EXCERPT-003, TC-GLB-EXCERPT-004, TC-GLB-EXCERPT-005, TC-GLB-EXCERPT-006 | `tests/behaviour/providers/gitlab-log-excerpt.test.ts` (new); `tests/fixtures/providers/gitlab/log-traces/*.txt` (new); `tests/conformance/artifact.test.ts` (extended with the excerpt non-persistence assertion; its field set and bounds pins are unchanged) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-log-excerpt.test.ts tests/conformance/artifact.test.ts` | To Implement |
 | TC-GLB-LAND-001, TC-GLB-LAND-002, TC-GLB-LAND-003, TC-GLB-LAND-004, TC-GLB-LAND-005, TC-GLB-LAND-006, TC-GLB-LAND-007 | `tests/behaviour/providers/gitlab-landing.test.ts` (new); fixture `.../landing.json` (new) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-landing.test.ts` | To Implement |
 | TC-GLB-THREAD-001, TC-GLB-THREAD-002, TC-GLB-THREAD-003, TC-GLB-THREAD-004 | `tests/behaviour/providers/gitlab-thread-resolution.test.ts` (new) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-thread-resolution.test.ts` | To Implement |
 | TC-GLB-THREAD-005 | `tests/behaviour/providers/gitlab-read-parity.test.ts` (new; owns the case, because its normalization half completes with the read parity the plan places in phase 3 — J-2); `tests/behaviour/providers/gitlab-thread-resolution.test.ts` (new; the resolution-write arm) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-read-parity.test.ts tests/behaviour/providers/gitlab-thread-resolution.test.ts` | To Implement |
@@ -2573,9 +2585,9 @@ Every gate command recorded in this plan is written with `TMPDIR=$PWD/tmp/tmpdir
 | TC-GLB-CONF-008, TC-GLB-CONF-009 | `tests/conformance/gitlab-lifecycle-parity.test.ts` (new); the stateful GitLab tenant (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/gitlab-lifecycle-parity.test.ts` | To Implement |
 | TC-GLB-CONF-011 | `tests/structure/trap-catalog.test.ts` (extended); `tests/fixtures/providers/traps/gitlab.traps.json` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/trap-catalog.test.ts` | Existing – Update |
 | TC-GLB-GATE-001 | `tests/structure/inventory.json` (updated); `tests/structure/content-inventory.test.ts`, `tests/structure/provider-surface.test.ts`, `tests/structure/subpaths.test.ts` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/content-inventory.test.ts tests/structure/provider-surface.test.ts tests/structure/subpaths.test.ts` | Existing – Update |
-| TC-GLB-GATE-002 | `.dependency-cruiser.cjs` (unchanged entry, recorded meaning); `tests/boundaries/**` (extended) | `TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/boundaries` | Existing – Update |
-| TC-GLB-GATE-003 | `tests/checks/secret-read-boundary.test.ts` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/secret-read-boundary.test.ts` | Existing – Update |
-| TC-GLB-GATE-004 | one new `.changeset/*.md`; `tests/checks/id-prefix-register.test.ts`, `tests/checks/changeset-precheck.test.ts`, `tests/structure/changeset-additivity.test.ts` (extended) | `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/id-prefix-register.ts` + `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts` + the three suites | Existing – Update |
+| TC-GLB-GATE-002 | `.dependency-cruiser.cjs` (unchanged entry, recorded meaning); `tests/boundaries/fixtures/**` (extended); `tests/boundaries/boundaries.test.ts` and `tests/boundaries/fixture-coverage.test.ts` (unedited controls) | `TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/boundaries` | Existing – Update |
+| TC-GLB-GATE-003 | `tests/checks/secret-read-boundary.test.ts` (unedited control) | `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts` and `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/secret-read-boundary.test.ts` | Existing – No Change |
+| TC-GLB-GATE-004 | one new `.changeset/*.md`; `tests/checks/id-prefix-register.test.ts`, `tests/checks/changeset-precheck.test.ts`, `tests/structure/changeset-additivity.test.ts` (unedited controls) | `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/id-prefix-register.ts` + `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts` + the three suites | Existing – Update (one new changeset; the three suites are controls) |
 | TC-GLB-DOC-001 | `tests/checks/doc-conformance.test.ts` (registered scope) + the seven pages of spec Appendix A | `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts` | Existing – Update |
 | TC-GLB-DOC-002 | `tests/checks/help-guide-coverage.test.ts`; `doc/decisions/00-index.md` | `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/help-guide-coverage.ts` | Existing – Update |
 | **All cases, aggregate** | none (aggregate) | `TMPDIR=$PWD/tmp/tmpdir pnpm check` | Existing – No Change |
@@ -2593,6 +2605,8 @@ Two different things are never given one label.
 - `tests/conformance/tracker-taxonomy.test.ts` — the `workflow-state-mismatch` gap-reason pin moves to `plan-restriction`, and the GitLab auth-shape / payload-shape recorded-difference arms and the `ownsStatus` pins move with the read parity (`TC-GLB-CAP-002`, `TC-GLB-CAP-005`, `TC-GLB-CONF-003`, `TC-GLB-CONF-004`).
 - `tests/conformance/family-classification.test.ts` — the per-provider gap-reason pin moves to `plan-restriction`, the `ownsStatus` pin and the recorded pagination arm move with the read parity, and the accounting the suite reads is re-derived (`TC-GLB-CONF-003`, `TC-GLB-CONF-005`).
 - `tests/behaviour/providers/gitlab-trap.test.ts` — the delivered trap stimuli gain the depth the pipeline and excerpt reads land, and the catalog entries and their assertions grow together with the frozen names unchanged (`TC-GLB-CONF-011`).
+- `tests/boundaries/fixtures/**` — gains one additive `clean` case admitting a `node:child_process` import under `packages/adapters/src/gitlab/` and nothing else; `boundaries.test.ts`'s exact-equality assertions stay unmoved (`TC-GLB-GATE-002`).
+- `tests/conformance/artifact.test.ts` — extended with the excerpt non-persistence assertion; its pinned field set and bounds do not move (`TC-GLB-EXCERPT-005`).
 - `tests/checks/operation-count-pages.test.ts` — the line-anchored prose pin over the seeds page and its two neighbouring pages; the pin map moves with the reconciled page in the same act, and no row is weakened (`TC-GLB-DOC-001`).
 - `tests/conformance/parity-gate.test.ts` — the GitLab column cells and the register's two entries (`TC-GLB-CAP-005`, `TC-GLB-CONF-003`, `TC-GLB-CONF-004`, `TC-GLB-CONF-012`).
 - `tests/fixtures/providers/conformance/parity/{observation-record,adjudication}.json` and `.../evidence/gitlab-*.json` — regenerated (`TC-GLB-CONF-003`, `TC-GLB-CONF-004`).
@@ -2604,8 +2618,8 @@ Two different things are never given one label.
 - `tests/conformance/live/live-entrypoint.test.ts` and `tests/checks/conformance-workflow.test.ts` — the deferral rows gain the four new non-read steps as `live-read-only` (`TC-GLB-CONF-007`).
 
 **Unedited controls** — neither fixture nor assertion moves; the verdict is what catches a regression:
-- `tests/fixtures/ports/v1-contract-inventory.json`, `tests/structure/harness-contract.test.ts`, `tests/structure/state-contract.test.ts`, `tests/behaviour/providers/github-*.test.ts`, `tests/conformance/github-transport-parity.test.ts`, `tests/conformance/artifact.test.ts` (its field set and bounds), `tests/conformance/broken-adapter-control.test.ts`, `tests/checks/error-table-sync.test.ts`, `tests/checks/allowlist-tripwire.test.ts`, `tests/boundaries/fixture-coverage.test.ts`, `tests/checks/exit-code-literals.test.ts`.
-- A path appears in exactly one list. A case that needs an updated pin labels it **Updated**; a case whose verdict is the guard labels it a **control**.
+- `tests/fixtures/ports/v1-contract-inventory.json`, `tests/structure/harness-contract.test.ts`, `tests/structure/state-contract.test.ts`, `tests/behaviour/providers/github-*.test.ts`, `tests/conformance/github-transport-parity.test.ts`, `tests/conformance/broken-adapter-control.test.ts`, `tests/checks/error-table-sync.test.ts`, `tests/checks/allowlist-tripwire.test.ts`, `tests/boundaries/fixture-coverage.test.ts`, `tests/checks/exit-code-literals.test.ts`, `tests/boundaries/boundaries.test.ts`, `tests/checks/secret-read-boundary.test.ts`, `tests/checks/id-prefix-register.test.ts`, `tests/checks/changeset-precheck.test.ts`, `tests/structure/changeset-additivity.test.ts`.
+- A path appears in exactly one list. A case that needs an updated pin labels it **Updated**; a case whose verdict is the guard labels it a **control**. The four gate suites above (`secret-read-boundary`, `id-prefix-register`, `changeset-precheck`, `changeset-additivity`) are run as controls and are not edited by this change; the identifier and entry mutations they prove are applied to copies, never to the committed suites.
 
 ### 7.2 Not Covered in CI
 
@@ -2641,7 +2655,7 @@ Two different things are never given one label.
 - The mock tenant decodes as untrusted data and fails an unfixtured request by name; the stateful double applies exactly one declared effect per route and fails a missing operand.
 - Credentials are environment-only and resolve through the injected credential port on every request (spec §12, OQ-M3-08).
 - The delivered `CLOSEOUT_OPERATION_TIMEOUT_MS = 30_000` is the timeout ceiling and the reference's 1 MiB output bound is the buffer ceiling.
-- The transport seam carries only `{ status, body }` and this client reports no page count, so the discussion page's completeness is decided by fullness against the declared page size and never by a provider total (spec §8.4.1, DM-6, E-30).
+- The transport seam carries only `{ status, body }` and this client reports no page count, so the discussion page's and the pipeline listing's completeness is decided by fullness against their declared page sizes and never by a provider total (spec §8.4.1, DM-6, F-5, DEC-6, E-30).
 - The production closeout composition accepts a supplied GitLab client (`CloseoutCompositionOptions.provider`), so the declaration's one delivered consumer is testable through the production runtime without a new composition (DEC-9, E-27, E-29).
 - The `TC` row of the identifier register admits `TC-<FEATURE>-<nnn>` at width 3, so `TC-GLB-<FAMILY>-NNN` needs no new register row.
 - One `minor` changeset covers the touched fixed packages (spec DEC-8).
@@ -2670,6 +2684,7 @@ Two different things are never given one label.
 | 1.0 | 2026-12-04 | test-plan-writer | Initial plan against spec v1.0. 36/36 ACs covered across 72 cases in eleven families, allocated `TC-GLB-<FAMILY>-NNN` after grepping nine candidate prefixes across the corpus (four free, four taken and named, one allocated). Mechanisms named concretely: the declarative exact-route tenant, the stateful double with one declared effect, the injected child runner with recorded argv and environment, the throwing-`fetch` and child-process containment guards, and the transport-parity replay of one route table through both transports. Every gate command carries `TMPDIR=$PWD/tmp/tmpdir`. Nine open questions declared, none blocking. |
 | 1.1 | 2026-12-04 | test-plan-writer | **Definition-of-Ready remediation iteration** after readiness iteration 1 (NOT_READY) and spec v1.1. No case id was renumbered; one case was added. Changes, in order: (1) `TC-GLB-READ-005` re-pointed from the unobservable provider-total oracle to the **page-fullness** rule — a page strictly shorter than the declared size succeeds, a page equal to or longer than it fails as possibly truncated, the failure is read/payload class so a closeout gate cannot read the request as review-complete, and the case now states that **no provider total exists and no tenant field may invent one** (the seam is `{status, body}`, the client reports no page count); its previously inverted step wording (equality succeeds, one over fails) was flipped rather than reworded. (2) `TC-GLB-TRAN-008` replaces "page counts" with "the identical delivered collection shape, which reports no page count", mirroring AC-F2-4. (3) `TC-GLB-CAP-002` moves `write-comment` to `plan-restriction` on the backlog-role boundary, and states that the machine-checked half is the reason value alone while the justification is **declared prose beside the declaration** — no justification data field is asserted. (4) New `TC-GLB-THREAD-006` covers AC-F7-5's declared-consumer coherence: the GitLab-supplied closeout resolves the thread step through the adapter member, reports the provider's typed refusal when it refuses, keeps the remaining gaps at `skipped-gap` with exit 0, and fails by name when the composition-invented refusal is restored (F-8, DM-10, NFR-9, DEC-9, RSK-13). (5) The live-evidence wording was corrected in §1.2's `[OUT]` bullet, `GAP-T4`, `TQ-5`, §3.4, §3.6 and §7.2: a live run is **not performable at this pull request** because no production composition constructs a GitLab client; the live half is owed by the M3 EC-5 delivery and the split is surfaced to the owner for acceptance, never claimed as evidence. (6) `TC-GLB-LAND-003` now states one enforcement basis only — the runtime key set plus the recorded request bodies — and makes no type-level probe claim (advisory 11). (7) Coverage bookkeeping reconciled to **37 ACs and 73 cases** across the §3.1 matrix (now a true bijection with each case's `Related IDs`), §3.2/§3.3 roll-ups, §5.1 index, §7 map, §7.1 register and every prose count. Two open questions added (`TQ-10` the landing enforcement basis, closed; `TQ-11` the three paths the new case needs from the plan's phase scope: `packages/cli/src/edge.ts`, `tests/fixtures/closeout/capabilities.ts`, `tests/behaviour/closeout-integration.test.ts`). |
 | 1.2 | 2026-12-04 | test-plan-writer | **Definition-of-Ready remediation iteration 2** after readiness iteration 2 (NOT_READY, finding 5 and minor 10) and spec v1.2. No case id was renumbered, added or removed; the set stays **73 cases over 37 ACs**. (1) `TC-GLB-THREAD-006` now asserts the delivered transaction outcome: step 3 re-points from "the step reports the provider's typed refusal with its code and detail" (a surface the step does not carry) to the **operation ledger record's provider code**, with the step carrying only its outcome; step 4 is restricted to the **success arm** (the remaining declared gaps skip at exit 0); a new step 5 is the **refused arm** — the failed step group stops and the run returns `closeout.write.failed` at a non-zero exit (exit 2, the input the delivered `TC-CLOSE-040` pins, the class a refused GitHub thread write already has); the mutation arm fails by name on `comment-resolution` and the absent adapter write rather than on a code both arms share. (2) The same outcome was reconciled everywhere it is restated: the front-matter summary, §1's consumer guarantee and its expanded paragraph, §1.1's in-scope bullet, §1.2's out-of-scope bullet (which also gains the declared-consumer case), the §3.1 `AC-F7-5` row, the §5.1 index row and the case's title, oracle and evidence. (3) §7.1's **Updated** list gains the five paths v1.1's plan declared and the register omitted: `tracker-taxonomy`, `family-classification`, `closeout-milestone-sync`, `operation-count-pages` and `gitlab-trap`. (4) §7 moves `TC-GLB-THREAD-005` to a phase-3 row (the read-parity suite owns it; the resolution-write suite supplies its write arm), agreeing with plan J-2 and §5.2. (5) `TC-GLB-CONF-003`'s expected outcome states both the keep and the drop arm for `failure-classification` instead of hard-coding five retained classes, agreeing with `TC-GLB-CONF-004`. (6) `TQ-6` and `SPECNUM-TP` now name one owner for the page-size literal — the implementation plan's J-6, landed by the Coder at the delivered constant — so the test plan states no number of its own. The spec reference moves to v1.2. |
+| 1.3 | 2026-12-04 | test-plan-writer | **Two targeted amendments on the reopened `test_planning` phase** against spec v1.2. No case id was added, removed or renumbered: the set stays **73 cases over 37 ACs**. (1) `TC-GLB-PIPE-001` now carries the pipeline full-page arm spec v1.2 decided and `AC-F5-1`/`API-4` state: a listing page **one shorter** than the declared page size succeeds and returns every pipeline, a page **exactly at** the declared size is a **classified read/payload failure** naming the page-fullness signal rather than a short set (a hidden failed pipeline is never a green check), and neither arm requests a follow-up page or reads a count; a mutation that accepts a full page must fail by name, and `Related IDs` gains `API-4`, `RSK-4` and `DEC-6`. The case title and the arm are mirrored in the front-matter summary, §1's bounded-reads paragraph, §1.1's pipelines bullet, §3.1's `AC-F5-1` row, §3.2's `API-4` row, the §5.1 index and §4.3's mutation register. (2) `TC-GLB-GATE-003` step 4 is re-pointed from forbidding the `GITLAB_TOKEN` **name** to what the invariant protects: **no credential material is a string literal** in the subpath and **no material is read from the ambient environment**; the variable name appears only as declared child-environment construction data beside `GITLAB_HOST` (spec §8.4.2; TDR-0085 decision item 3), the material arrives solely from the injected credential port, and the case's mutations — material inlined as a literal, and a `process.env` read — must fail by name. (3) §7 relabels `secret-read-boundary`, `id-prefix-register`, `changeset-precheck` and `changeset-additivity` as **unedited controls** that run unedited, with the same correction in the two cases' target layers. (4) §7.1's one-list rule is made to hold: `tests/conformance/artifact.test.ts` moves from the controls to the **Updated** list (the plan extends it with the excerpt non-persistence assertion), and the `tests/boundaries/**` glob is replaced by `tests/boundaries/fixtures/**` (Updated) with `boundaries.test.ts` and `fixture-coverage.test.ts` as controls — no path appears in both lists. |
 
 ## 10. Test Execution Log
 
