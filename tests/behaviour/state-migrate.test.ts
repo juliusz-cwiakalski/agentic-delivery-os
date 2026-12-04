@@ -66,7 +66,7 @@ const TEST_PLAN = [
   "#### TC-01 - the conversion is one commit",
   "",
   "**Test file**: `tests/behaviour/probe.test.ts`",
-  "**Case**: `\"the probe converts\"`",
+  '**Case**: `"the probe converts"`',
   "",
 ].join("\n");
 
@@ -110,7 +110,10 @@ type Fixture = {
   readonly backupSha: string;
   readonly runtime: ChangeMigrateRuntime;
   readonly command: StateCommandRuntime;
-  run(argv: readonly string[], flags?: Record<string, string | true>): Promise<Record<string, unknown>>;
+  run(
+    argv: readonly string[],
+    flags?: Record<string, string | true>,
+  ): Promise<Record<string, unknown>>;
   head(): string;
   commitCount(): number;
   events(): readonly CapsuleEvent[];
@@ -271,7 +274,9 @@ const createFixture = (files: Record<string, string> = {}): Fixture => {
     },
     treeHash: () => {
       const names = existsSync(folder) ? [...readdirSync(folder)].sort() : [];
-      return sha(names.map((name) => `${name}:${sha(readFileSync(join(folder, name), "utf8"))}`).join("\n"));
+      return sha(
+        names.map((name) => `${name}:${sha(readFileSync(join(folder, name), "utf8"))}`).join("\n"),
+      );
     },
     dispose: () => rmSync(root, { recursive: true, force: true }),
   };
@@ -446,10 +451,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
         "",
       ].join("\n"),
     });
-    const before = readFileSync(
-      `${fixture.folder}/chg-${CHANGE_REF}-open-items.yaml`,
-      "utf8",
-    );
+    const before = readFileSync(`${fixture.folder}/chg-${CHANGE_REF}-open-items.yaml`, "utf8");
     const applied = await migrate(fixture);
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;

@@ -225,7 +225,10 @@ const TITLE_DETERMINERS = new Set([
  * least two words and never starts with a determiner or a lower-case word.
  */
 export const phaseTitleViolation = (title: string): string | undefined => {
-  const words = title.trim().split(/\s+/u).filter((word) => word.length > 0);
+  const words = title
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => word.length > 0);
   if (words.length < 2) return "a phase title is a verb phrase with an object";
   const first = words[0] ?? "";
   if (TITLE_DETERMINERS.has(first.toLowerCase())) {
@@ -604,7 +607,11 @@ const identifierStep = (
     }
     const command = obligation.command;
     if (command !== undefined && command.kind === "cite" && !commands.has(command.name)) {
-      unresolved(`${field}.command.cite`, obligation.id, `${command.name} is not a declared command`);
+      unresolved(
+        `${field}.command.cite`,
+        obligation.id,
+        `${command.name} is not a declared command`,
+      );
     }
   }
   for (const [phaseIndex, phase] of document.work.phases.entries()) {
@@ -914,7 +921,8 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
             : { findings: identifierStep(runtime, document), warnings: [] };
         break;
       case "proof-join":
-        run = document === undefined ? EMPTY_STEP : { findings: joinProofs(document), warnings: [] };
+        run =
+          document === undefined ? EMPTY_STEP : { findings: joinProofs(document), warnings: [] };
         break;
       case "paths":
         run = document === undefined ? EMPTY_STEP : pathStep(runtime, document, read.folder);

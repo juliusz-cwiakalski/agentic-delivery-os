@@ -120,10 +120,7 @@ describe("TC-LINT-001 lint change runs the nine steps in order and stops at the 
     expect(error?.code).toBe("change.id.duplicate");
     expect(String(error?.summary)).toMatch(/RFIND-[0-9]{2}/);
     expect(harness.contractBytes()).toBe(before);
-    expect(harness.folderFiles()).toEqual([
-      `chg-${CHANGE_REF}-contract.yaml`,
-      "events.jsonl",
-    ]);
+    expect(harness.folderFiles()).toEqual([`chg-${CHANGE_REF}-contract.yaml`, "events.jsonl"]);
   });
 });
 

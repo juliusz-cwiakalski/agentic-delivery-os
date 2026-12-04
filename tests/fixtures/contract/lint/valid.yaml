@@ -14,16 +14,27 @@ goal:
     interfaces: []
   nonGoals: []
 criteria:
-  - {id: "AC-01", type: "example", statement: "the probe passes"}
+  - { id: "AC-01", type: "example", statement: "the probe passes" }
 facts: []
 decisions:
   taken: []
   openQuestions: []
 proofs:
   obligations:
-    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe passes", observable: "the probe test result", predicate: "it exits zero", method: "test", notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {
+        id: "PROOF-01",
+        criterion: "AC-01",
+        establishes: "the probe passes",
+        observable: "the probe test result",
+        predicate: "it exits zero",
+        method: "test",
+        notProven: "an unrun probe",
+        test: "TC-01",
+        expectedOnBase: "red",
+        requiredForMerge: true,
+      }
   tests:
-    - {id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe passes"}
+    - { id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe passes" }
 work:
   phases:
     - id: "PH-01"
@@ -35,8 +46,9 @@ work:
       steps:
         - id: "PH-01-S01"
           action: "Write the contract"
-          verify: [{argv: ["bun", "test", "tests/behaviour/probe.test.ts"], cwd: ".", origin: "author"}]
-      verify: [{gate: "pnpm check"}]
+          verify:
+            [{ argv: ["bun", "test", "tests/behaviour/probe.test.ts"], cwd: ".", origin: "author" }]
+      verify: [{ gate: "pnpm check" }]
       dependsOn: []
       handover:
         required: false

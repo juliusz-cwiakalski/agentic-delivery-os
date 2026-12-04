@@ -6,7 +6,15 @@
  * parser. Nothing here is production code: every port is wired the way the
  * production composition wires it, so the cases exercise the real order.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfigYaml } from "@delivery-os/adapters/file";

@@ -316,9 +316,7 @@ type ProjectionAccumulator = {
  * Pure: the sources arrive as text, the YAML port is injected, and every fact
  * that cannot be carried is collected rather than dropped.
  */
-export const mapLegacyChange = (
-  input: ChangeMigrateProjectionInput,
-): ChangeMigrateProjection => {
+export const mapLegacyChange = (input: ChangeMigrateProjectionInput): ChangeMigrateProjection => {
   const acc: ProjectionAccumulator = { mapping: [], unplaced: [] };
   const milestone = input.milestone ?? { required: false };
   const ref = input.changeRef;

@@ -82,13 +82,9 @@ describe("TC-LINT-007 the path step reports out-of-scope and unmodified while th
 
     // 4. The code table declares both map rows with the T4 deferral.
     const rows = ERROR_TABLE.filter(
-      (entry) =>
-        entry.code === "change.map.protected" || entry.code === "change.map.narrowed",
+      (entry) => entry.code === "change.map.protected" || entry.code === "change.map.narrowed",
     );
-    expect(rows.map((row) => row.code)).toEqual([
-      "change.map.protected",
-      "change.map.narrowed",
-    ]);
+    expect(rows.map((row) => row.code)).toEqual(["change.map.protected", "change.map.narrowed"]);
     for (const row of rows) {
       expect(String(row.summary)).toContain("T4");
       expect(String(row.remediationHint)).toContain("verified-empty");
