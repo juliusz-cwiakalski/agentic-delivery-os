@@ -1,0 +1,130 @@
+# pm-notes for GH-337 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-337
+title: "M3-S3: GitLab code-host adapter, CLI-first (M3)"
+milestone: "M3: Harness and tracker integrations"
+branch: feat/GH-337/gitlab-code-host-adapter
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed. The worktree lane for this ref was a
+      detached checkout at fc8cc96f0, equal to the freshly fetched
+      origin/main-tools (0 ahead / 0 behind) with a clean working tree. No
+      feat/GH-337 branch existed locally or on origin, no doc/changes/**/*337*
+      folder existed, no change record existed, and no pull request named the
+      ref. This is a fresh lifecycle start inside an already dispatched lane,
+      not a resume of prior phases.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Milestone confirmed at intake: the ticket is attached to "M3: Harness and
+      tracker integrations" (milestone 6, state open). No milestone change
+      proposed. Ticket state open, label `change`, assignee none.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Branch declared and ensured before any artifact work:
+      feat/GH-337/gitlab-code-host-adapter, created from origin/main-tools
+      (fc8cc96f0) in this worktree. The `branch` key above is the declaration
+      the `merge` primitive reads at the delivery request's head.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Dependency check before artifact phases: GH-338 (M3-S4, GitHub adapter
+      completion, the declared reference implementation) and GH-339 (M3-S5,
+      adapter conformance and parity suite) are both closed, so the parity bar
+      and the harness this story is measured against are delivered. M0-S19 is
+      the closed seed story. Nothing in the dependency set blocks the start.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      System-spec cross-check for clarify_scope. The GitLab seed is read-only:
+      packages/adapters/src/gitlab/ (client.ts, normalize.ts, merge-status.ts,
+      capabilities.ts) supports exactly read-delivery-request and
+      read-pipeline-run and declares the other eight operations
+      adapter-not-implemented. feature-provider-client-seeds.md states the same
+      current truth (seed table rows, the capability posture row, the "every
+      write ... declared adapter-not-implemented" paragraph, and the
+      native-`fetch`-only transport composition), and
+      feature-adapter-reference-behavior.md states the parity bar as GitHub's
+      ten-operation transport matrix plus a capability table reading gitlab 2
+      supported / 8 gaps. feature-adapter-conformance.md fixes the parity matrix
+      at thirty cells (ten closed operations x three adapters) as authored data
+      in packages/testkit/src/conformance/parity.ts with one adjudicated
+      register entry per differing pair. No contradiction with the ticket: the
+      ticket asks for exactly the conversion those pages record as outstanding.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Owner answers that bound the scope, taken from the answered M3 open
+      questions (doc/planning/oss-tooling/milestones/m3/open-questions.md) and
+      the non-blocking questions ticket #342 (zero comments, so every default
+      applies): GitLab is a CODE HOST only, with backlog management staying on
+      GitHub Issues and Jira (OQ-M3-04); gitlab.com first with a personal or
+      project access token resolved through GITLAB_TOKEN (Q-02, Q-03, OQ-M3-08);
+      pipeline depth is status, failed job/task identity, a bounded log excerpt,
+      and durations, with full log archives out of scope (Q-07); squash merge
+      with a crafted title, description, and squash commit message is in scope
+      (OQ-M3-05). Threaded discussions with resolution and pipelines-as-checks
+      are in scope (OQ-M3-05). No owner question is required: the ticket body,
+      the answered questions, and the defaults answer every open point.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Clarify-scope verdict: requirements complete and consistent with the
+      system spec, no owner question required and no blocker raised. The ticket
+      supplies the goal, the task list, one acceptance criterion ("a GitLab
+      repository completes an end-to-end delivery with the same result classes
+      as GitHub"), and the delivery conventions (full eleven-phase lifecycle,
+      commits through the commit primitive, gate commands recorded with
+      TMPDIR=$PWD/tmp/tmpdir, PR targets main-tools, STOP with the PR open). Two
+      things the ticket leaves to the specification are recorded as decisions
+      due at specification rather than invented here: (1) the exact
+      operation-coverage boundary for the GitLab adapter and the declared-gap
+      reason for each remaining operation, given that GitLab is a code host and
+      the work-item and milestone operations belong to the tracker; (2) whether
+      the CLI-first transport and any adapter-contract extension need their own
+      decision record, as TDR-0032 and TDR-0033 did for the GitHub reference.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Documentation-impact risk recorded for phase 7. Known current-truth pages
+      that must be reconciled: feature-provider-client-seeds.md (summary, the
+      three-seed paragraph, the seed and capability tables, the GitLab
+      normalization paragraphs, the transport-composition paragraph, the public
+      API surface row, and the trap-catalog counts), feature-adapter-reference-
+      behavior.md (capability posture table, transport matrix, failure
+      identities, the bounded evidence reads), feature-adapter-ports.md
+      (related_changes, the bounded-reads paragraph, and the one-seam-two-
+      transports statement), feature-adapter-conformance.md (the GitLab parity
+      cells, the adjudicated register, and the per-adapter trap accounting), and
+      doc/decisions (a new TDR plus its index rows). The `.changeset` entry for
+      the touched fixed packages is required before the first gate run, and the
+      GitLab transport must respect the delivered runtime-API confinement, whose
+      allowlist already admits the exact packages/adapters/src/gitlab/ subpath.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Delivery conventions carried into every later phase: gate evidence must be
+      captured with TMPDIR=$PWD/tmp/tmpdir; commits go through the commit
+      primitive only; the plan is a chg-GH-337-plan.yaml phased scope
+      declaration; the pull request targets main-tools and the lane stops with
+      it open, merge authority staying with the owner.
+    type: info
+    date: "2026-12-04"
