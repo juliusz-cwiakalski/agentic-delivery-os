@@ -1656,3 +1656,121 @@ notes:
       tree."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 12 complete (delivery): declaration-only. This phase
+      authors no production file, changes no suite and adds no fixture;
+      the last full battery at the phase-11 boundary reads 13,293 pass /
+      4 skip / 0 fail, and this phase changes no behaviour for a suite
+      to prove, so its declared verify lines are its evidence. The
+      declaration it carries, in three parts. (1) THE DOC-SYNC HANDOFF,
+      what @doc-syncer must produce: reconcile the current-truth pages
+      spec section 16 and the change record's doc-risk inventory name,
+      and author exactly three NEW pages under doc/spec/features:
+      feature-contract.md (the schema, the seven sections, canonical
+      emission, the contract family, state migrate, the compatibility
+      reader and contract show), feature-preflight.md and
+      feature-command-policy.md. The reconciled current-truth feature
+      pages: feature-identifier-register.md (scan.contracts populated;
+      VFACT- and RFIND- as live consumers),
+      feature-change-write-transaction.md (the contract as a consumer,
+      the twenty-five change rows, the expanded writer-role enum),
+      feature-capsule.md (the contract writer's live producers),
+      feature-plan-schema.md (a contract-only ref resolves the DM-10
+      projection, whose synthesized plan names chg-<ref>-contract.yaml;
+      plan.artifact.missing is reserved for a folder holding neither;
+      the contract wins whenever both exist),
+      feature-agents-and-commands.md (the roster of 24, the memory-map
+      rows, the seat-binding consequence), feature-cli-entrypoint.md,
+      feature-mcp-surface.md (the three-tool mirror ships no new tool),
+      feature-result-contract.md, feature-delivery-lifecycle.md (the
+      one-contract process with the eleven phase names kept),
+      feature-open-items-store.md (its change row),
+      feature-claude-plugin-generation.md (24 agents),
+      feature-pm-notes-lint-and-phase-transitions.md (the lint change
+      target, the union staging set with the pm-notes transition always
+      in it, the record-only completion and the optional
+      commit.scopeSource), feature-document-templates.md,
+      feature-autonomous-delivery.md, feature-external-researcher.md,
+      feature-milestone-governance.md, feature-commit-primitive.md (the
+      scope source resolves the contract whenever one exists, the
+      widened degradedScope, the standalone commit that refuses
+      commit.staging-blocked-untracked and the record-only completion),
+      feature-ceremony-runner.md (its section 3.8 tier input is the plan
+      source, the projection whenever a contract exists, tier.phases
+      canonical 1..11 and never a PH-nn ordinal) and
+      feature-scheduling-engine.md (the queue's injected plan facts stay
+      empty at plans: {}, so a contract-only change still queues
+      plan-absent, weight heavy and code plan.artifact.missing, until a
+      later ticket wires the seam; no scheduler or queue read of the
+      projection). The guides: change-lifecycle.md,
+      opencode-agents-and-commands-guide.md,
+      opencode-model-configuration.md, onboarding-existing-project.md,
+      unified-change-convention-tracker-agnostic-specification.md,
+      delivery-modes.md, decision-records-management.md,
+      adding-tool-support.md, ados-processes.md,
+      autonomous-batch-delivery.md and claude-code-setup.md. The pages
+      DoR finding 10 added: doc/documentation-handbook.md,
+      doc/guides/definition-of-ready.md,
+      doc/guides/definition-of-done.md, doc/guides/ceremony-runner.md,
+      doc/planning/oss-tooling/milestones/m1/commands/plan.md and the
+      root README.md; the three legacy templates
+      doc/templates/change-spec-template.md, test-plan-template.md and
+      implementation-plan-template.md STAY as the legacy-shape reference
+      the compatibility reader documents and are reconciled, never
+      deleted. Also
+      doc/planning/concepts/memory-autonomy-and-visibility.md,
+      doc/quality/test-specs/test-spec-dispatch-engine.md (24 seats per
+      profile), doc/templates/README.md,
+      doc/planning/oss-tooling/cli-command-registry.md (contract without
+      conflicts, preflight, lint change and state migrate become
+      delivered rows),
+      doc/planning/oss-tooling/milestones/m1/commands/commit.md,
+      phase.md and man-page.md, and
+      doc/planning/concepts/id-prefix-register.yaml with scan.contracts
+      populated. (2) THE REGISTRATION AND ITS ORDERING. Each new
+      current-truth page under doc/spec/** gains its
+      scripts/checks/forbidden-literals.registry.json entry and exactly
+      one doc/00-index.md row in the commit that carries it; the three
+      new pages are current truth, so each takes one entry and one row;
+      doc/00-index.md is corpus baseline and gains rows only, never a
+      registry entry; this change adds no new M6 command reference page,
+      so no help-coverage inventory row is owed; no committed tree holds
+      a page unregistered or a registry entry for an absent page.
+      Ordering (spec section 18, Documentation registration ordering):
+      @doc-syncer authors the pages in the working tree during
+      system_spec_update and does not commit them alone; ONE standalone
+      commit GH-435 with no --phase then carries the page bodies, the
+      registry entries, the index rows and phase 13's suite edits,
+      because that mode's staging set is the union of every declared
+      phase scope plus the change folder, and phase 12 declares
+      doc/spec/features for exactly that; the commit lands before phase
+      complete system_spec_update; the registration step writes no page
+      body. (3) THE RELEASE OBLIGATIONS. The changeset
+      .changeset/gh-435-one-contract-lint-and-preflight-minor.md (five
+      workspace packages at minor) already landed in phase 2 at
+      0eb7f0494, so this phase owes none and adds none; the docs' index
+      rows are phase 13's and land with their pages; nothing else is
+      owed here. Post-merge observations, declared as observations and
+      never as passing results: AC-G1-2's artifact-line count over the
+      pilot (461 to 230 or less and 3,470 to 1,735 or less) is recorded
+      at DoD as an observation, and the compatibility reader's eventual
+      removal (RSK-7) is a later change's. No review verdict is needed
+      or recorded here (DoR finding 24): the review of the delivered
+      tree against the spec and this plan is lifecycle 8 (review_fix),
+      phase 14, after the registration commit of lifecycle 7, and the
+      reviewer's artifacts land under the change folder's code-review/
+      directory, declared in this phase's scope so phase 14 has its
+      path. The readiness-review directory is declared and carries
+      readiness-iter-1.md to readiness-iter-6.md, all tracked, so no
+      readiness artifact is undeclared. Verify on HEAD
+      fa845acbd96ac4a6b56c2cb3aa7c6582752c0b3: git diff --check exits 0;
+      plan validate GH-435 reads verdict=valid, artifact
+      yaml:chg-GH-435-plan.yaml, tier=full; jaiship lint GH-435 reads
+      target=pm-notes, class=conforms. Observation, not a failure of
+      this phase: preflight GH-435 refuses change.ref.unresolved
+      (finding RFIND-68) because this change's folder carries no
+      chg-GH-435-contract.yaml; it is on the earlier shape the
+      compatibility reader documents (spec section 19), and the plan's
+      phase-12 verify lines and exit criteria name no preflight, while
+      the refusal writes no artifact byte."
+    type: info
+    date: "2026-12-04"
