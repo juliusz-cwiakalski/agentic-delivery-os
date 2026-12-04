@@ -272,11 +272,11 @@ export type ChangeWriterRole = (typeof CHANGE_WRITER_ROLES)[number];
 /** The `change.classified` payload key set (EVT-CHANGE-CLASSIFIED). */
 export const CHANGE_CLASSIFIED_PAYLOAD_FIELDS = {
   required: ["flag", "reason"],
-  optional: ["reference", "changeRef", "flags"],
+  optional: ["reference", "changeRef", "flags", "revision"],
 } as const;
 
 /** The `contract.written` payload key set (EVT-CONTRACT-WRITTEN). */
 export const CONTRACT_WRITTEN_PAYLOAD_FIELDS = {
   required: ["revision", "sections", "reason", "throughCommand"],
-  optional: [],
+  optional: ["allocations"],
 } as const;

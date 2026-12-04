@@ -24,7 +24,7 @@ import {
   type ContractYamlPort,
   emitContractDocument,
   type PreflightCommandRun,
-  type PreflightLiteralOccurrence,
+  type PreflightLiteralSearch,
   type PreflightRuntime,
   type PreflightTypedBlockFacts,
   parseCapsuleEvents,
@@ -174,7 +174,7 @@ export type HarnessOptions = {
   readonly versionResolves?: (version: string) => boolean;
   readonly gateNames?: readonly string[];
   readonly literals?: readonly string[];
-  readonly searchLiteral?: (literal: string) => readonly PreflightLiteralOccurrence[];
+  readonly searchLiteral?: (literal: string) => PreflightLiteralSearch;
   readonly typedBlock?: PreflightTypedBlockFacts;
   /** Overrides one cited command's run: the default answers exit 0. */
   readonly runCommand?: (cited: {
@@ -268,7 +268,15 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
       return okRun(cited);
     },
     literals: async () => options.literals ?? CHANGED_LITERALS,
-    searchLiteral: options.searchLiteral ?? (() => []),
+    searchLiteral:
+      options.searchLiteral ??
+      (() => ({
+        occurrences: [],
+        filesRead: 0,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      })),
     gateNames: options.gateNames ?? [KNOWN_GATE, "TS aggregate check"],
     ...(options.typedBlock === undefined ? {} : { typedBlock: options.typedBlock }),
   };

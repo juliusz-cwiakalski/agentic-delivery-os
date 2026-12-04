@@ -10,6 +10,7 @@ import {
   type ContractWriteOutcome,
   type ContractWriteRequest,
   type ContractYamlPort,
+  CONTRACT_AUTHOR_SECTIONS,
   collectContractIdentifiers,
   contractNextCommand,
   deriveChangeIdempotencyKey,
@@ -17,11 +18,13 @@ import {
 } from "@delivery-os/core";
 import {
   type ChangeWriterRole,
+  CONTRACT_SECTIONS,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
+  CONTRACT_SHOW_MACHINE_MAX_BYTES,
   contractFormTemplate,
   renderContractFormText,
   renderContractIdsText,
@@ -47,6 +50,8 @@ export type ContractRevisionRecord = {
   readonly throughCommand: string;
   readonly reason: string;
   readonly flag?: string;
+  /** The identifiers this write minted (F-14). */
+  readonly allocations?: readonly { readonly prefix: string; readonly id: string }[];
 };
 
 /** Everything the contract handlers read or write; all I/O is injected. */
@@ -64,6 +69,9 @@ export type ContractCommandRuntime = {
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isChangeRef = (value: string | undefined): value is string =>
   value !== undefined && CHANGE_REF.test(value);
@@ -279,6 +287,33 @@ const setHandler = async (
   }
   const form = parseFormDocument(runtime, fromFile);
   if (!form.ok) return changeFailure("change.schema.invalid", form.detail);
+  // F-12: `set --section` projects that one section and checks the role against
+  // it. The flags section is never written by `set` (F-7).
+  const sectionFlag = stringFlag(flags, "--section");
+  if (
+    sectionFlag !== undefined &&
+    !(CONTRACT_SECTIONS as readonly string[]).includes(sectionFlag)
+  ) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the section ${sectionFlag} is not declared; next: contract set ${ref} --role contract-author`,
+    );
+  }
+  if (
+    sectionFlag !== undefined &&
+    !(CONTRACT_AUTHOR_SECTIONS as readonly string[]).includes(sectionFlag)
+  ) {
+    return changeFailure(
+      "change.role.forbidden",
+      `the section ${sectionFlag} changes only through contract classify ${ref}; next: contract classify ${ref}`,
+    );
+  }
+  const document =
+    sectionFlag === undefined
+      ? form.value
+      : isRecord(form.value) && Object.hasOwn(form.value, sectionFlag)
+        ? form.value
+        : { [sectionFlag]: form.value };
   return applyAndReport(runtime, {
     changeRef: ref,
     role,
@@ -286,7 +321,8 @@ const setHandler = async (
     idempotencyKey: deriveChangeIdempotencyKey(["contract", "set", ref, form.text]),
     generatedBy: generatedByFor(runtime, "set"),
     ...expectationFlags(flags),
-    form: { document: form.value },
+    ...(sectionFlag === undefined ? {} : { section: sectionFlag }),
+    form: { document },
   });
 };
 
@@ -463,6 +499,35 @@ const showHandler = (
             .filter((record) => record.revision >= since && record.flag !== undefined)
             .map((record) => ({ flag: record.flag ?? "", reason: record.reason })),
         };
+  const sections = {
+    goal: read.document.goal.statement,
+    criteria: read.document.criteria,
+    facts: read.document.facts,
+    decisions: read.document.decisions,
+    proofs: read.document.proofs,
+    work: read.document.work,
+    flags: read.document.flags,
+  };
+  const full = {
+    arm: "contract",
+    ref,
+    file: read.file,
+    revision: read.document.revision,
+    title: read.document.title,
+    kind: read.document.kind,
+    ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
+    sections,
+    ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
+    ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+    nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+  };
+  // F-24: the machine render is bounded like the human render (NFR-6) and names
+  // its truncation; a reader is never silently handed a clipped document.
+  const bytes = new TextEncoder().encode(JSON.stringify({ data: full })).length;
+  if (bytes <= CONTRACT_SHOW_MACHINE_MAX_BYTES) return { data: full };
+  const omittedSections = Object.entries(sections)
+    .filter(([, value]) => Array.isArray(value))
+    .map(([name, value]) => `${name}:${String((value as readonly unknown[]).length)}`);
   return {
     data: {
       arm: "contract",
@@ -474,15 +539,25 @@ const showHandler = (
       ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
       sections: {
         goal: read.document.goal.statement,
-        criteria: read.document.criteria,
-        facts: read.document.facts,
-        decisions: read.document.decisions,
-        proofs: read.document.proofs,
-        work: read.document.work,
-        flags: read.document.flags,
+        counts: {
+          criteria: read.document.criteria.length,
+          facts: read.document.facts.length,
+          decisions: read.document.decisions.taken.length,
+          openQuestions: read.document.decisions.openQuestions.length,
+          obligations: read.document.proofs.obligations.length,
+          tests: read.document.proofs.tests.length,
+          phases: read.document.work.phases.length,
+          risks: read.document.flags.risks.length,
+        },
+        omitted: omittedSections,
       },
       ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
       ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+      truncated: {
+        reason: "machine-output-bound",
+        totalBytes: bytes,
+        maxBytes: CONTRACT_SHOW_MACHINE_MAX_BYTES,
+      },
       nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
     },
   };
@@ -509,22 +584,50 @@ const idsHandler = (
   if (!isChangeRef(ref)) return invocationFailure("contract ids requires: ids <ref>");
   const read = runtime.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
+  const document = read.document;
   const statusById = new Map<string, string>();
-  for (const decision of read.document.decisions.taken)
-    statusById.set(decision.id, decision.status);
-  const homeOf = (prefix: string): string => {
-    if (prefix === "PH") return "work";
-    if (prefix === "RSK" || prefix === "NG" || prefix === "API") return "flags";
+  for (const decision of document.decisions.taken) statusById.set(decision.id, decision.status);
+  // F-14: the home is the section that holds the item, not a prefix guess.
+  const homeOf = (id: string): string => {
+    if (document.criteria.some((item) => item.id === id)) return "criteria";
+    if (document.facts.some((item) => item.id === id)) return "facts";
+    if (document.decisions.taken.some((item) => item.id === id)) return "decisions";
+    if (document.decisions.openQuestions.some((item) => item.id === id)) return "decisions";
+    if (document.proofs.obligations.some((item) => item.id === id)) return "proofs";
+    if (document.proofs.tests.some((item) => item.id === id)) return "proofs";
+    if (document.work.phases.some((phase) => phase.id === id)) return "work";
+    if (document.work.phases.some((phase) => phase.steps.some((step) => step.id === id))) {
+      return "work";
+    }
+    if (document.flags.risks.some((item) => item.id === id)) return "flags";
+    if (document.goal.nonGoals.some((item) => item.id === id)) return "goal";
+    if (document.goal.scope.interfaces.some((item) => item.id === id)) return "goal";
     return "criteria";
   };
-  const identifiers = collectContractIdentifiers(read.document).map((id) => {
+  // The minting revision is the write that first recorded the identifier; a
+  // write whose payload carries allocations names it outright.
+  const history = runtime.history(ref);
+  const mintedAt = new Map<string, number>();
+  for (const record of history) {
+    for (const allocation of record.allocations ?? []) {
+      if (!mintedAt.has(allocation.id)) mintedAt.set(allocation.id, record.revision);
+    }
+  }
+  const mintingRevisionOf = (id: string): number => {
+    const known = mintedAt.get(id);
+    if (known !== undefined) return known;
+    const home = homeOf(id);
+    const first = history.find((record) => record.sections.includes(home));
+    return first?.revision ?? document.revision;
+  };
+  const identifiers = collectContractIdentifiers(document).map((id) => {
     const prefix = id.includes("-S") ? "PH" : (id.split("-")[0] ?? "");
     return {
       id,
       kind: KIND_OF_PREFIX[prefix] ?? prefix,
       status: statusById.get(id) ?? "active",
-      home: id.includes("-S") ? "work" : homeOf(prefix),
-      revision: read.document.revision,
+      home: homeOf(id),
+      revision: mintingRevisionOf(id),
     };
   });
   return {
@@ -532,7 +635,7 @@ const idsHandler = (
       arm: "contract",
       ref,
       file: read.file,
-      revision: read.document.revision,
+      revision: document.revision,
       identifiers,
       nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
     },

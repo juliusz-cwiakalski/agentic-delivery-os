@@ -36,6 +36,47 @@ const ALLOWED_TAGS = new Set([
 ]);
 
 /**
+ * The field name of the first duplicate key in one YAML source, or `undefined`.
+ *
+ * The contract port surfaces `duplicate-key` with the named field (GH-435
+ * F-29): the pinned parser refuses the document, and this read names the key
+ * that repeated so the refusal is not a bare "does not parse".
+ */
+export const duplicateKeyField = (text: string): string | undefined => {
+  if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return undefined;
+  try {
+    const lineCounter = new LineCounter();
+    const documents = parseAllDocuments(text, {
+      version: "1.2",
+      schema: "core",
+      uniqueKeys: true,
+      merge: false,
+      logLevel: "silent",
+      lineCounter,
+    });
+    for (const document of documents) {
+      for (const error of document.errors) {
+        const code = (error as { readonly code?: unknown }).code;
+        if (code !== "DUPLICATE_KEY") continue;
+        const quoted = /"([^"]+)"/u.exec(error.message);
+        if (quoted?.[1] !== undefined) return quoted[1];
+        // The message names the position, not the key: read the key from the
+        // source line the parser points at.
+        const position = (error as { readonly pos?: readonly [number, number] }).pos;
+        if (position === undefined) return undefined;
+        const line = lineCounter.linePos(position[0]).line;
+        const source = text.split("\n")[line - 1] ?? "";
+        const match = /^\s*(?:-\s+)?([^\s:#][^:#]*?)\s*:/u.exec(source);
+        return match?.[1]?.replace(/^["']|["']$/gu, "");
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * UTF-8 byte length computed from code points: a surrogate pair is one 4-byte
  * code point; a lone surrogate counts as the 3-byte replacement encoding. Kept
  * local to this neutral adapter file: no TextEncoder, no Buffer, no

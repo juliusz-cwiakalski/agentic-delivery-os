@@ -161,3 +161,31 @@ describe("TC-PREFLIGHT-002 a cited version is resolved and a missing version is 
     expect(canonical(baseValue())).toContain('kind: "version", target: "1.4.4"');
   });
 });
+
+describe("TC-PREFLIGHT-001b two different misses never share an RFIND (F-38)", () => {
+  test("two missing citations carry two different findings", async () => {
+    const value = baseValue();
+    const facts = value.facts as Record<string, unknown>[];
+    facts.push({
+      id: "VFACT-99",
+      statement: "the second missing path",
+      check: {
+        kind: "read",
+        target: "doc/spec/features/missing-two.md#a",
+        observed: "it resolves",
+      },
+    });
+    const harness = createPreflightHarness({
+      contract: canonical(value),
+      pathExists: () => false,
+    });
+    try {
+      const outcome = await reportOf(harness);
+      const findings = outcome.report.misses.map((entry) => entry.finding);
+      expect(findings.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(findings).size).toBe(findings.length);
+    } finally {
+      harness.dispose();
+    }
+  });
+});

@@ -19,6 +19,9 @@ export const CONTRACT_SHOW_MAX_LINES = 200;
 /** The declared human byte bound for a rendered contract (NFR-6). */
 const CONTRACT_SHOW_MAX_BYTES = 32_768;
 
+/** The declared machine byte bound for the `show` data object (NFR-6, F-24). */
+export const CONTRACT_SHOW_MACHINE_MAX_BYTES = 65_536;
+
 /** The seven sections in their declared order (DM-1, DM-2). */
 const CONTRACT_SECTION_ORDER = [
   "goal",

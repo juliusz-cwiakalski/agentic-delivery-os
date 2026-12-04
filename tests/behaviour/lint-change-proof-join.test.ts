@@ -86,6 +86,20 @@ describe("TC-LINT-002 the proof join raises coverage, obligation and phase-title
           finding.identifier === "PH-01",
       ),
     ).toBe(true);
+    // F-21: a capitalised noun phrase is not a verb phrase with an object.
+    const nounPhrase: ContractDocument = {
+      ...base,
+      work: {
+        ...base.work,
+        phases: [{ ...phase, title: "Database migration and index cleanup" }],
+      },
+    };
+    expect(
+      joinProofs(nounPhrase).some(
+        (finding) =>
+          finding.code === "change.phase.title.invalid" && finding.field === "work.phases[0].title",
+      ),
+    ).toBe(true);
 
     // 5. A proof missing one of its four required fields is the schema's refusal.
     for (const key of ["establishes", "notProven", "expectedOnBase", "requiredForMerge"]) {

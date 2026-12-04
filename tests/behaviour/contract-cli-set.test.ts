@@ -48,21 +48,15 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(written.revision).toBe(1);
     // The form carries the author's six sections; `flags` is never written by
     // `set` and changes only through `contract classify` (F-7).
-    expect(written.sections).toEqual([
-      "goal",
-      "criteria",
-      "facts",
-      "decisions",
-      "proofs",
-      "work",
-    ]);
+    expect(written.sections).toEqual(["goal", "criteria", "facts", "decisions", "proofs", "work"]);
     expect(String(written.nextCommand)).toContain("contract");
     expect(target.readContractFile()).toContain('title: "the probe change"');
     expect(existsSync(join(target.root, target.folder))).toBe(true);
     expect(target.commits).toHaveLength(1);
   });
 
-  test("the printed form carries the base revision and the tool's docs proposals", async () => {    // The stored contract declares one current-truth document, so the preflight
+  test("the printed form carries the base revision and the tool's docs proposals", async () => {
+    // The stored contract declares one current-truth document, so the preflight
     // proposes it as a `docs:` candidate (DEC-14) and the form carries it.
     const stored = CONTRACT_V1.replace(
       'paths: ["packages/core/src/index.ts"]',
@@ -98,7 +92,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the allocated set"',
         'kind: "feature"',
-        "goal: {statement: \"the allocated set\", docs: none, scope: {in: [\"the probe\"]}, nonGoals: []}",
+        'goal: {statement: "the allocated set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {alias: "c1", type: "example", statement: "the criterion the phase cites"}',
         "facts: []",
@@ -138,7 +132,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     const bytes = target.readContractFile() ?? "";
     expect(bytes).not.toContain("alias");
     expect(bytes).not.toContain("c1");
-    expect(bytes).toContain('active: []');
+    expect(bytes).toContain("active: []");
   });
 
   test("set refuses a duplicate explicit identifier (F-8)", async () => {
@@ -150,7 +144,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the duplicate set"',
         'kind: "feature"',
-        "goal: {statement: \"the duplicate set\", docs: none, scope: {in: [\"the probe\"]}, nonGoals: []}",
+        'goal: {statement: "the duplicate set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {id: "AC-01", type: "example", statement: "one"}',
         '  - {id: "AC-01", type: "example", statement: "the duplicate"}',
@@ -171,5 +165,56 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect((refused.error as { code?: string } | undefined)?.code).toBe("change.id.duplicate");
     expect(target.readContractFile()).toBeUndefined();
     expect(target.commits).toHaveLength(0);
+  });
+});
+
+describe("TC-CLI-001b set --section projects one section and never writes flags (F-7, F-12)", () => {
+  test("a sectioned set writes only that section and checks the role against it", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    try {
+      const form = writeForm(
+        target,
+        "section-criteria.yaml",
+        'criteria: [{id: "AC-01", type: "example", statement: "the narrowed criterion"}]\n',
+      );
+      const written = await invoke(
+        target,
+        ["set", CHANGE_REF, "--section", "criteria", "--from-file", form],
+        { "--section": "criteria", "--from-file": form, "--role": "acceptance-author" },
+      );
+      expect(written.arm).toBe("contract");
+      expect(written.sections).toEqual(["criteria"]);
+      const document = storedContract(target);
+      expect(document.criteria.map((criterion) => criterion.statement)).toEqual([
+        "the narrowed criterion",
+      ]);
+      expect(document.facts.map((fact) => fact.id)).toEqual(["VFACT-01"]);
+      expect(document.work.phases.map((phase) => phase.id)).toEqual(["PH-01"]);
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("a sectioned set of flags is refused: flags change only through classify", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    try {
+      const form = writeForm(
+        target,
+        "section-flags.yaml",
+        'flags: {active: ["security"], removed: [], risks: []}\n',
+      );
+      const refused = await invoke(
+        target,
+        ["set", CHANGE_REF, "--section", "flags", "--from-file", form],
+        { "--section": "flags", "--from-file": form, "--role": "pm" },
+      );
+      expect((refused.error as { readonly code?: string } | undefined)?.code).toBe(
+        "change.role.forbidden",
+      );
+      expect(target.readContractFile()).toBe(CONTRACT_V1);
+      expect(target.commits).toHaveLength(0);
+    } finally {
+      target.dispose();
+    }
   });
 });

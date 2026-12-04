@@ -14,9 +14,11 @@ import { parseConfigYaml } from "@delivery-os/adapters/file";
 import { type PreflightReport, parseContractDocument } from "@delivery-os/core";
 import type { ContractYamlPort } from "@delivery-os/core/contracts";
 import {
+  CONTRACT_SHOW_MACHINE_MAX_BYTES,
   CONTRACT_SHOW_MAX_LINES,
   renderContractShowText,
 } from "../../packages/cli/src/output/contract-text";
+import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
   PREFLIGHT_MAX_HUMAN_BYTES,
   PREFLIGHT_MAX_HUMAN_LINES,
@@ -203,5 +205,79 @@ describe("TC-NFR-005 contract show and the machine outputs stay inside their dec
     const total = Number(/truncated=true totalLines=(\d+)/u.exec(human)?.[1] ?? "0");
     expect(total).toBeGreaterThan(CONTRACT_SHOW_MAX_LINES);
     expect(preflightText).toContain("truncated=true totalLines=");
+  });
+});
+
+describe("TC-NFR-005b the machine render is bounded and names its truncation (F-24)", () => {
+  test("an over-bound contract yields a bounded machine render with a truncation disclosure", async () => {
+    // A contract whose full machine render exceeds 65,536 bytes.
+    const criteriaIndices = Array.from({ length: 200 }, (_, index) => index + 1);
+    const phaseIndices = Array.from({ length: 64 }, (_, index) => index + 1);
+    const big = [
+      'schemaVersion: "change.contract.v1"',
+      'changeRef: "GH-906"',
+      "revision: 1",
+      'generatedBy: "contract set@0.1.0"',
+      'title: "the large change"',
+      'kind: "feature"',
+      "goal:",
+      '  statement: "the large change"',
+      "  docs: none",
+      "  scope:",
+      '    in: ["the large change"]',
+      "  nonGoals: []",
+      "criteria:",
+      ...criteriaIndices.map(
+        (index) =>
+          `  - {id: "AC-${pad(index)}", type: "example", statement: "criterion ${String(index)} holds on the reference tree and carries enough repeated words to make the machine render exceed its declared bound ${"the reference tree holds ".repeat(12)}"}`,
+      ),
+      "facts: []",
+      "decisions: {taken: [], openQuestions: []}",
+      "proofs: {obligations: [], tests: []}",
+      "work:",
+      "  phases:",
+      ...phaseIndices.map(
+        (index) =>
+          `    - {id: "PH-${pad(index)}", title: "Deliver the probe number ${String(index)}", goal: "the probe lands", criteria: ["AC-01"], paths: ["packages/core/src/domain/probe-${pad(index)}.ts"], dependsOn: [], verify: [], steps: [], handover: {required: false, nextInputs: []}}`,
+      ),
+      "flags: {active: [], removed: [], risks: []}",
+      "",
+    ].join("\n");
+    const parsed = parseContractDocument(big, yaml);
+    if (!parsed.ok)
+      throw new Error(`the large fixture does not parse: ${JSON.stringify(parsed.failures)}`);
+    const runtime = {
+      readFile: () => undefined,
+      yaml,
+      read: () => ({
+        ok: true as const,
+        ref: "GH-906",
+        folder: "doc/changes/2026-12/2026-12-04--GH-906--large",
+        file: "doc/changes/2026-12/2026-12-04--GH-906--large/chg-GH-906-contract.yaml",
+        text: big,
+        document: parsed.document,
+      }),
+      history: () => [],
+      apply: async () => {
+        throw new Error("show never writes");
+      },
+      generatedBy: "contract set@0.1.0",
+      formPath: () => `${process.cwd()}/.ai/local/contracts/GH-906-form.yaml`,
+      writeForm: () => true,
+    };
+    const definition = createContractCommandDefinition(runtime);
+    const outcome = (await definition.handler({
+      command: "contract",
+      positionals: ["show", "GH-906"],
+      flags: {},
+      argv: ["contract", "show", "GH-906"],
+      brand: { binaryName: "jaiship" },
+    } as never)) as { data: Record<string, unknown> };
+    const data = outcome.data;
+    expect(new TextEncoder().encode(JSON.stringify({ data })).length).toBeLessThanOrEqual(
+      CONTRACT_SHOW_MACHINE_MAX_BYTES,
+    );
+    expect(data.truncated).toMatchObject({ reason: "machine-output-bound", maxBytes: 65_536 });
+    expect(Number((data.truncated as { totalBytes: number }).totalBytes)).toBeGreaterThan(65_536);
   });
 });

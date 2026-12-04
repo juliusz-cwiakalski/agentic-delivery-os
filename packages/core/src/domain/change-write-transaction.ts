@@ -358,9 +358,7 @@ export const runTypedChangeWrite = async <TDocument>(
     // the exact bytes a refused commit must leave behind — no event a retry
     // could then replay.
     const capsuleSnapshot =
-      request.stateEvent === undefined
-        ? undefined
-        : runtime.capsule?.snapshot?.(resolved.folder);
+      request.stateEvent === undefined ? undefined : runtime.capsule?.snapshot?.(resolved.folder);
     runtime.store.writeAtomic(resolved.file, bytes);
 
     const rollback = (): void => {

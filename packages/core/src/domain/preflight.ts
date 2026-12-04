@@ -27,6 +27,7 @@ import {
   type ContractCommandSlot,
   type ContractDocument,
   type ContractFact,
+  type ContractMilestoneExpectation,
 } from "#contracts";
 import {
   type CitedCommand,
@@ -192,6 +193,19 @@ export type PreflightTypedBlockFacts = {
   readonly detail?: string;
 };
 
+/** One literal search's result: the occurrences and the caps it hit (F-33). */
+export type PreflightLiteralSearch = {
+  readonly occurrences: readonly PreflightLiteralOccurrence[];
+  /** Files whose bytes were read and searched. */
+  readonly filesRead: number;
+  /** True when the 5,000-file cap stopped the walk early. */
+  readonly truncated: boolean;
+  /** Files skipped because they exceed the 256 KiB per-file cap. */
+  readonly skippedOversized: number;
+  /** Paths whose read threw; a literal inside them was not searched. */
+  readonly unreadable: readonly string[];
+};
+
 /** Everything the run reads; every I/O and environment fact is injected. */
 export type PreflightRuntime = {
   readonly read: (changeRef: string) => PreflightFileRead;
@@ -212,11 +226,24 @@ export type PreflightRuntime = {
    */
   readonly literals: (changeRef: string) => Promise<readonly string[]>;
   /** The offline search over the four declared surfaces. */
-  readonly searchLiteral: (literal: string) => readonly PreflightLiteralOccurrence[];
+  readonly searchLiteral: (literal: string) => PreflightLiteralSearch;
   /** The gate names the CI configuration declares. */
   readonly gateNames: readonly string[];
-  /** The ticket's typed block, when the composing edge has read one. */
-  readonly typedBlock?: PreflightTypedBlockFacts;
+  /**
+   * The ticket's typed block, when the composing edge has read one. A provider
+   * resolves the per-change tracker read; a static value is used as it arrives.
+   */
+  readonly typedBlock?:
+    | PreflightTypedBlockFacts
+    | ((changeRef: string) => Promise<PreflightTypedBlockFacts>);
+  /**
+   * The milestone expectation the read enforces (F-5): the tracker/pm-notes
+   * expectation, or a provider that resolves it per change. Absent imposes no
+   * rule, so a read accepts the declared milestone.
+   */
+  readonly milestone?:
+    | ContractMilestoneExpectation
+    | ((changeRef: string) => Promise<ContractMilestoneExpectation>);
 };
 
 /** The outcome: the report, or the first miss as the command envelope's refusal. */
@@ -268,6 +295,9 @@ const GENERIC_LITERALS = new Set([
   "changelog",
 ]);
 
+/** A search set larger than this is the change's own contract prose, not a literal. */
+const MAX_CHANGED_LITERALS = 40;
+
 /**
  * Derive the changed-literal set from the change's declared paths and its diff.
  *
@@ -280,6 +310,8 @@ const GENERIC_LITERALS = new Set([
 export const deriveChangedLiterals = (input: {
   readonly declaredPaths: readonly string[];
   readonly diff: readonly string[];
+  /** The changed lines of the diff (F-23): identifiers changed inside a file. */
+  readonly changedLines?: readonly string[];
 }): readonly string[] => {
   const literals = new Set<string>();
   const add = (value: string): void => {
@@ -297,6 +329,16 @@ export const deriveChangedLiterals = (input: {
     // noise, so they are never a literal.
     const dot = base.indexOf(".");
     add(dot > 0 ? base.slice(0, dot) : base);
+  }
+  // F-23: a literal changed inside a file is searched too, not only a changed
+  // file name. The line's identifiers are the candidates; the generic and
+  // numeric filters apply unchanged.
+  for (const line of input.changedLines ?? []) {
+    if (literals.size >= MAX_CHANGED_LITERALS) break;
+    for (const token of line.match(/[A-Za-z_][A-Za-z0-9_-]{3,}/gu) ?? []) {
+      if (literals.size >= MAX_CHANGED_LITERALS) break;
+      add(token);
+    }
   }
   return [...literals].sort((left, right) => left.localeCompare(right, "en"));
 };
@@ -336,6 +378,33 @@ const miss = (input: {
   }),
   ...(input.decisionId === undefined ? {} : { decisionId: input.decisionId }),
 });
+
+/**
+ * Renumber the report's misses so two different misses never share an `RFIND-`
+ * (F-38). The same miss keeps its derivation; only a collision takes the next
+ * free number, so the run stays deterministic.
+ */
+const uniqueFindings = (misses: readonly PreflightMiss[]): readonly PreflightMiss[] => {
+  const used = new Set<string>();
+  return misses.map((entry) => {
+    let finding = entry.finding;
+    if (used.has(finding)) {
+      const digits = /^RFIND-([0-9]+)$/u.exec(finding)?.[1] ?? "01";
+      const width = digits.length;
+      let value = Number.parseInt(digits, 10);
+      for (let step = 0; step < 100_000; step += 1) {
+        value += 1;
+        const candidate = `RFIND-${String(value).padStart(width, "0")}`;
+        if (!used.has(candidate)) {
+          finding = candidate;
+          break;
+        }
+      }
+    }
+    used.add(finding);
+    return finding === entry.finding ? entry : { ...entry, finding };
+  });
+};
 
 /** The bounded read refusal: a missing or unreadable contract is not a miss list. */
 const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
@@ -584,11 +653,29 @@ const literalCheck = (input: {
   readonly occurrences: readonly PreflightLiteralOccurrence[];
 } => {
   const occurrences: PreflightLiteralOccurrence[] = [];
+  let filesRead = 0;
+  let truncated = false;
+  let skippedOversized = 0;
+  const unreadable = new Set<string>();
   for (const literal of input.literals) {
-    for (const occurrence of input.runtime.searchLiteral(literal)) {
+    const search = input.runtime.searchLiteral(literal);
+    filesRead += search.filesRead;
+    truncated = truncated || search.truncated;
+    skippedOversized += search.skippedOversized;
+    for (const path of search.unreadable) unreadable.add(path);
+    for (const occurrence of search.occurrences) {
       occurrences.push({ literal, path: occurrence.path, surface: occurrence.surface });
     }
   }
+  // F-33: the caps and the read errors are disclosed beside the result, never
+  // silent.
+  const disclosure = [
+    `${String(occurrences.length)} occurrences reported with their path and surface`,
+    `${String(filesRead)} files read`,
+    ...(truncated ? ["the 5,000-file cap truncated the walk"] : []),
+    ...(skippedOversized === 0 ? [] : [`${String(skippedOversized)} files skipped over 256 KiB`]),
+    ...(unreadable.size === 0 ? [] : [`${String(unreadable.size)} unreadable files`]),
+  ].join("; ");
   return {
     report: {
       id: "literals",
@@ -596,7 +683,7 @@ const literalCheck = (input: {
       checked: input.literals.length,
       subject: `${String(input.literals.length)} changed literals across four surfaces`,
       misses: [],
-      detail: `${String(occurrences.length)} occurrences reported with their path and surface`,
+      detail: disclosure,
     },
     occurrences,
   };
@@ -744,6 +831,54 @@ const typedBlockCheck = (
 };
 
 /**
+ * Read a ticket's typed block from its comment bodies (F-22, AC-F11-2).
+ *
+ * The first fenced block tagged `typed-block` or `check` is the carrier: a YAML
+ * list of `{ id, statement }` checks, or a mapping with a `checks` list. No
+ * block is `absent`; a block that does not parse or carries a malformed check is
+ * `malformed` and fails nothing.
+ */
+export const typedBlockFactsOf = (
+  bodies: readonly string[],
+  yaml: ContractYamlPort,
+): PreflightTypedBlockFacts => {
+  for (const body of bodies) {
+    const fence = /```(?:typed-block|check)[^\n]*\n([\s\S]*?)```/u.exec(body);
+    if (fence === null) continue;
+    const parsed = yaml.parse(fence[1] ?? "");
+    if (!parsed.ok) {
+      return { state: "malformed", checks: [], detail: "the typed block does not parse" };
+    }
+    const value = parsed.value;
+    const list = Array.isArray(value)
+      ? value
+      : typeof value === "object" &&
+          value !== null &&
+          Array.isArray((value as { readonly checks?: unknown }).checks)
+        ? (value as { readonly checks: readonly unknown[] }).checks
+        : undefined;
+    if (list === undefined) {
+      return { state: "malformed", checks: [], detail: "the typed block carries no checks" };
+    }
+    const checks: PreflightTypedBlockCheck[] = [];
+    for (const entry of list) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        return { state: "malformed", checks: [], detail: "a typed-block check is not a mapping" };
+      }
+      const record = entry as Record<string, unknown>;
+      const id = record.id;
+      const statement = record.statement;
+      if (typeof id !== "string" || id.length === 0 || typeof statement !== "string") {
+        return { state: "malformed", checks: [], detail: "a typed-block check is incomplete" };
+      }
+      checks.push({ id, statement });
+    }
+    return { state: "read", checks };
+  }
+  return { state: "absent", checks: [] };
+};
+
+/**
  * Run the ordered checks over one stored contract.
  *
  * The run reads the file once, parses it with the pinned parser, checks the byte
@@ -758,6 +893,11 @@ export const runPreflight = async (
 ): Promise<PreflightOutcome> => {
   const read = runtime.read(changeRef);
   if (!read.ok) return readRefusal(read);
+
+  const milestoneExpectation =
+    typeof runtime.milestone === "function"
+      ? await runtime.milestone(changeRef)
+      : runtime.milestone;
 
   const skipped = (id: PreflightCheckId, detail: string): PreflightCheckReport => ({
     id,
@@ -775,7 +915,9 @@ export const runPreflight = async (
       : ({ ok: false, reason: "parse" } as const);
   const document =
     parsed.ok && budget === undefined
-      ? parseContractValue(parsed.value, { milestone: { required: false } })
+      ? parseContractValue(parsed.value, {
+          ...(milestoneExpectation === undefined ? {} : { milestone: milestoneExpectation }),
+        })
       : undefined;
 
   if (budget !== undefined || document === undefined || !document.ok) {
@@ -843,9 +985,13 @@ export const runPreflight = async (
   const literals = literalCheck({ literals: await runtime.literals(changeRef), runtime });
   const gates = gateCheck(runtime, parsedDocument);
   const obligations = obligationCheck(parsedDocument);
-  const typedBlock = typedBlockCheck(parsedDocument, runtime.typedBlock);
+  const typedBlockFacts =
+    typeof runtime.typedBlock === "function"
+      ? await runtime.typedBlock(changeRef)
+      : runtime.typedBlock;
+  const typedBlock = typedBlockCheck(parsedDocument, typedBlockFacts);
 
-  const checks: readonly PreflightCheckReport[] = [
+  const rawChecks: readonly PreflightCheckReport[] = [
     citations.report,
     versions,
     commands.report,
@@ -854,6 +1000,13 @@ export const runPreflight = async (
     obligations,
     typedBlock,
   ];
+  const renumbered = uniqueFindings(rawChecks.flatMap((check) => check.misses));
+  let cursor = 0;
+  const checks: readonly PreflightCheckReport[] = rawChecks.map((check) => {
+    const slice = renumbered.slice(cursor, cursor + check.misses.length);
+    cursor += check.misses.length;
+    return { ...check, misses: slice };
+  });
   const misses = checks.flatMap((check) => check.misses);
   const byCategory: Record<string, number> = {};
   for (const entry of misses) byCategory[entry.category] = (byCategory[entry.category] ?? 0) + 1;

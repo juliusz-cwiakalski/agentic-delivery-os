@@ -343,6 +343,13 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(applied.report.backupSha).toBe(fixture.backupSha);
     expect(applied.report.commitSha).toBe(fixture.head());
     expect(git(fixture.root, ["rev-parse", "HEAD^"])).toBe(fixture.backupSha);
+    // F-34: the backup commit exists and carries the earlier-shape files it
+    // backs up; the conversion commit follows it.
+    const backupFiles = git(fixture.root, ["show", "--name-only", "--format=", fixture.backupSha])
+      .trim()
+      .split("\n");
+    expect(backupFiles.some((file) => file.endsWith("-spec.md"))).toBe(true);
+    expect(backupFiles.some((file) => file.endsWith("-plan.yaml"))).toBe(true);
     expect(fixture.commitCount()).toBe(2);
     expect(applied.report.openItemsOutcome).toBe("created");
     const contractBytes = fixture.contractBytes();

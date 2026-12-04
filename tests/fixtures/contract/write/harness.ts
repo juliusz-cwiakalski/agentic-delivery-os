@@ -311,6 +311,23 @@ export const createHarness = (
             typeof payload.throughCommand === "string" ? payload.throughCommand : event.kind,
           reason: typeof payload.reason === "string" ? payload.reason : "",
           ...(typeof payload.flag === "string" ? { flag: payload.flag } : {}),
+          ...(Array.isArray(payload.allocations)
+            ? {
+                allocations: payload.allocations.flatMap((allocation) => {
+                  if (
+                    typeof allocation !== "object" ||
+                    allocation === null ||
+                    Array.isArray(allocation)
+                  ) {
+                    return [];
+                  }
+                  const record = allocation as { readonly prefix?: unknown; readonly id?: unknown };
+                  return typeof record.prefix === "string" && typeof record.id === "string"
+                    ? [{ prefix: record.prefix, id: record.id }]
+                    : [];
+                }),
+              }
+            : {}),
         },
       ];
     });

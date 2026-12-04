@@ -199,6 +199,24 @@ export type GitBranchSeam = {
     readonly ref: string;
     readonly maxBytes?: number;
   }) => Promise<readonly string[] | undefined>;
+  /**
+   * The changed lines since one ref (GH-435 F-23): one bounded fixed-argv
+   * `git diff --unified=0` read, so the changed-literal set includes literals
+   * changed inside a file and not only the changed file names.
+   */
+  readonly changedDiffSince: (input: {
+    readonly ref: string;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
+  /**
+   * The full message of one commit (GH-435 F-4): one bounded fixed-argv
+   * `git log -1 --format=%B` read, so the lint reads the trailer the writing
+   * commit carries without a second git path.
+   */
+  readonly readCommitMessage: (input: {
+    readonly ref: string;
+    readonly maxBytes?: number;
+  }) => Promise<string | undefined>;
   readonly resolveRef: (input: { readonly ref: string }) => Promise<boolean>;
   readonly restoreCheckout: (input: { readonly baseRef: string }) => Promise<GitMutationResult>;
   readonly deleteBranch: (input: {
@@ -637,6 +655,23 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
+    },
+    readCommitMessage: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const result = await git(["log", "-1", "--format=%B", input.ref], input.maxBytes);
+      return result.status === 0 ? result.stdout : undefined;
+    },
+    changedDiffSince: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const result = await git(
+        ["diff", "--no-color", "--unified=0", `${input.ref}...HEAD`],
+        input.maxBytes,
+      );
+      if (result.status !== 0) return undefined;
+      return result.stdout
+        .split("\n")
+        .filter((line) => line.startsWith("+") || line.startsWith("-"))
+        .filter((line) => !line.startsWith("+++") && !line.startsWith("---"));
     },
     readCommittedBlobAt: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;

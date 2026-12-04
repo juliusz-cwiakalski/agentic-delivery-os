@@ -484,6 +484,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/commands/contract.ts": ["createContractCommandDefinition"],
   "cli/src/output/contract-text.ts": [
+    "CONTRACT_SHOW_MACHINE_MAX_BYTES",
     "CONTRACT_SHOW_MAX_LINES",
     "contractFormTemplate",
     "renderContractFormText",
@@ -1934,6 +1935,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "citationParts",
     "deriveChangedLiterals",
     "runPreflight",
+    "typedBlockFactsOf",
   ],
   "core/src/domain/command-policy.ts": [
     "COMMAND_POLICY_DENIAL_CODE",
@@ -2026,7 +2028,6 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveChangeReadModel",
   ],
   "core/src/domain/contract-identifiers.ts": [
-    "CONTRACT_IDENTIFIER_WIDTH",
     "CONTRACT_STEP_SEGMENT",
     "allocateIdentifiers",
     "formatContractIdentifier",
@@ -3725,7 +3726,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readCommittedConfigDocument",
     "runtimePlatform",
   ],
-  "adapters/src/file/yaml-parser.ts": ["parseConfigYaml", "parserHostSwitchBlocked"],
+  "adapters/src/file/yaml-parser.ts": [
+    "duplicateKeyField",
+    "parseConfigYaml",
+    "parserHostSwitchBlocked",
+  ],
   "adapters/src/file/metrics-baseline.ts": [
     "readMetricsBaselineLog",
     "validateMetricsBaselineDocument",

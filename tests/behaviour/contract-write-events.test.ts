@@ -47,6 +47,7 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
     const written = healthy.events().filter((event) => event.kind === "contract.written");
     expect(written).toHaveLength(1);
     expect(Object.keys(written[0]?.payload ?? {}).sort()).toEqual([
+      "allocations",
       "reason",
       "revision",
       "sections",

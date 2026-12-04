@@ -58,7 +58,13 @@ describe("TC-PREFLIGHT-004 a changed literal is searched across repository, test
     ] as const;
     const harness = createPreflightHarness({
       literals: CHANGED_LITERALS,
-      searchLiteral: (literal) => occurrences.filter((entry) => entry.literal === literal),
+      searchLiteral: (literal) => ({
+        occurrences: occurrences.filter((entry) => entry.literal === literal),
+        filesRead: 1,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
@@ -79,7 +85,13 @@ describe("TC-PREFLIGHT-004 a changed literal is searched across repository, test
     // 4. A literal found in an unexpected surface is reported, never suppressed.
     const unexpected = createPreflightHarness({
       literals: [CHANGED_LITERALS[1]],
-      searchLiteral: (literal) => [{ literal, path: ".github/workflows/ci.yml", surface: "ci" }],
+      searchLiteral: (literal) => ({
+        occurrences: [{ literal, path: ".github/workflows/ci.yml", surface: "ci" }],
+        filesRead: 1,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       const outcome = await runPreflight(unexpected.runtime, CHANGE_REF);
@@ -114,7 +126,13 @@ describe("TC-PREFLIGHT-004 a changed literal is searched across repository, test
     // 6. The search reads only the injected surfaces and writes nothing.
     const offline = createPreflightHarness({
       literals: [CHANGED_LITERALS[0]],
-      searchLiteral: (literal) => [{ literal, path: "doc/probe.md", surface: "documentation" }],
+      searchLiteral: (literal) => ({
+        occurrences: [{ literal, path: "doc/probe.md", surface: "documentation" }],
+        filesRead: 1,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       const before = offline.contractBytes();
@@ -126,6 +144,43 @@ describe("TC-PREFLIGHT-004 a changed literal is searched across repository, test
       ]);
     } finally {
       offline.dispose();
+    }
+  });
+});
+
+describe("TC-PREFLIGHT-004 the literal search discloses its caps and reads literals changed inside a file (F-23, F-33)", () => {
+  test("the changed lines widen the set and the search caps are disclosed", async () => {
+    // F-23: an identifier changed inside a file is a changed literal.
+    const derived = deriveChangedLiterals({
+      declaredPaths: [],
+      diff: ["packages/core/src/domain/probe.ts"],
+      changedLines: ["-const oldGuardName = 1;", "+const newGuardName = 2;"],
+    });
+    expect(derived).toContain("newGuardName");
+    expect(derived).toContain("oldGuardName");
+
+    // F-33: the 5,000-file cap, the 256 KiB per-file skip and a read error are
+    // reported in the literals section rather than swallowed.
+    const harness = createPreflightHarness({
+      literals: [CHANGED_LITERALS[0]],
+      searchLiteral: () => ({
+        occurrences: [],
+        filesRead: 42,
+        truncated: true,
+        skippedOversized: 2,
+        unreadable: ["doc/unreadable.md"],
+      }),
+    });
+    try {
+      const outcome = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      const literals = outcome.report.checks[3];
+      expect(literals?.detail).toContain("42 files read");
+      expect(literals?.detail).toContain("5,000-file cap");
+      expect(literals?.detail).toContain("2 files skipped over 256 KiB");
+      expect(literals?.detail).toContain("1 unreadable files");
+    } finally {
+      harness.dispose();
     }
   });
 });

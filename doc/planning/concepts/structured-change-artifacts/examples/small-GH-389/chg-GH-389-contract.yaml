@@ -29,7 +29,7 @@ criteria:
   - {id: "AC-03", type: "property", statement: "TC-LAYER-001 passes on the candidate and asserts the tracked set, the committed-clean state and the structural anchors of the configuration file, comparing no digest."}
 facts:
   - {id: "VFACT-01", statement: "The delivery profile declares 24 seats, and ten of them carry the model the instruction moves.",
-     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.delivery.seats", observed: "Eight judgment seats are on zai-coding-plan/glm-5.3 and designer and image-reviewer on deepseek/deepseek-flash; each line holds a model id, a pacing class and a capability label."}}
+     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "Eight judgment seats are on zai-coding-plan/glm-5.3 and designer and image-reviewer on deepseek/deepseek-flash; each line holds a model id, a pacing class and a capability label."}}
   - {id: "VFACT-02", statement: "Both reference suites assert the committed configuration literally, so a seat edit fails them until their expectations follow.",
      check: {kind: "read", target: "tests/structure/provider-policy-adoption-reference.test.ts#baseModelFor", observed: "baseModelFor returns zai-coding-plan/glm-5.3 for the judgment seats, and the expected model set is a literal list."}}
   - {id: "VFACT-03", statement: "No file at the merge base names zai-coding-plan/glm-5.4, so nothing in the repository has exercised the model.",

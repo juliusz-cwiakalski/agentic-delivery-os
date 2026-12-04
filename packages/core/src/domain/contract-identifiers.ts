@@ -5,14 +5,7 @@
  * its exemptions arrive as the injected register grammar value (DEC-17); this
  * module holds no catalog constant and imports nothing from `scripts/**`.
  */
-import {
-  type ChangeRegisterGrammar,
-  type ChangeRegisterGrammarRow,
-  type ContractFailure,
-} from "#contracts";
-
-/** The default change-local width: two digits (NFR-12, AC-F3-4). */
-export const CONTRACT_IDENTIFIER_WIDTH = 2 as const;
+import type { ChangeRegisterGrammar, ChangeRegisterGrammarRow, ContractFailure } from "#contracts";
 
 /** The step segment separator a scoped step carries: `PH-01-S02` (AC-F3-4). */
 export const CONTRACT_STEP_SEGMENT = "S" as const;
@@ -82,7 +75,7 @@ const scopeValuesOf = (row: ChangeRegisterGrammarRow): readonly string[] =>
   row.homes?.map((home) => home.scope) ?? [];
 
 const widthOf = (row: ChangeRegisterGrammarRow): number =>
-  row.allocationWidth ?? Math.max(CONTRACT_IDENTIFIER_WIDTH, ...row.widths);
+  row.allocationWidth ?? row.widths[0] ?? 0;
 
 const numericSuffix = (id: string, prefix: string): number | undefined => {
   const expected = `${prefix}-`;
@@ -99,13 +92,13 @@ const nextFree = (stored: readonly number[], taken: Set<number>): number => {
   return next;
 };
 
-/** Render an identifier at its declared width, never narrower than two digits. */
+/** Render an identifier at the width the register row declares. */
 export const formatContractIdentifier = (prefix: string, value: number, width: number): string =>
-  `${prefix}-${String(value).padStart(Math.max(CONTRACT_IDENTIFIER_WIDTH, width), "0")}`;
+  `${prefix}-${String(value).padStart(width, "0")}`;
 
-/** Render a scoped step identifier: `PH-<nn>-S<nn>` (AC-F3-4). */
+/** Render a scoped step identifier at the register row's width: `PH-<nn>-S<nn>`. */
 export const formatStepIdentifier = (parent: string, group: number, width: number): string =>
-  `${parent}-${CONTRACT_STEP_SEGMENT}${String(group).padStart(Math.max(CONTRACT_IDENTIFIER_WIDTH, width), "0")}`;
+  `${parent}-${CONTRACT_STEP_SEGMENT}${String(group).padStart(width, "0")}`;
 
 /** Read a step identifier's parent and group as fields, never by string surgery. */
 export const parseStepIdentifier = (

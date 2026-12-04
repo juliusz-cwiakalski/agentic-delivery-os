@@ -251,6 +251,7 @@ export {
   type WorkspaceScanMember,
 } from "./workspace-scan.js";
 export {
+  duplicateKeyField,
   type ParsedConfig,
   parseConfigYaml,
   parserHostSwitchBlocked,

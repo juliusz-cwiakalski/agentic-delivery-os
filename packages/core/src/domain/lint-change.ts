@@ -24,7 +24,7 @@ import {
 } from "#contracts";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { compactContract, effectiveStepPaths } from "./contract-compact-form.js";
+import { compactContract, checkStepPaths, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -219,10 +219,108 @@ const TITLE_DETERMINERS = new Set([
 ]);
 
 /**
- * The verb-phrase-with-an-object rule (Appendix C step 3, AC-F4-2).
+ * The imperative verbs a phase title's first word must be one of.
  *
- * A title starts with a capitalised verb and names its object, so it carries at
- * least two words and never starts with a determiner or a lower-case word.
+ * The lint cannot parse English, so AC-F4-2's "a verb phrase with an object" is
+ * checked as a declared verb list (F-21): a capitalised noun phrase such as
+ * "Database migration and index cleanup" is refused, and a legitimately
+ * capitalised verb is accepted.
+ */
+const PHASE_TITLE_VERBS = new Set([
+  "add",
+  "adopt",
+  "align",
+  "allow",
+  "apply",
+  "assert",
+  "bind",
+  "bound",
+  "bridge",
+  "build",
+  "capture",
+  "check",
+  "classify",
+  "close",
+  "compose",
+  "connect",
+  "consolidate",
+  "contract",
+  "convert",
+  "correct",
+  "create",
+  "declare",
+  "define",
+  "delete",
+  "deliver",
+  "derive",
+  "detect",
+  "document",
+  "enforce",
+  "ensure",
+  "establish",
+  "expose",
+  "extend",
+  "extract",
+  "fix",
+  "gate",
+  "guard",
+  "handle",
+  "harden",
+  "implement",
+  "improve",
+  "instruct",
+  "introduce",
+  "keep",
+  "land",
+  "limit",
+  "make",
+  "map",
+  "migrate",
+  "move",
+  "note",
+  "open",
+  "pin",
+  "prove",
+  "publish",
+  "read",
+  "record",
+  "reconcile",
+  "refactor",
+  "remove",
+  "rename",
+  "replace",
+  "restrict",
+  "retire",
+  "review",
+  "run",
+  "scan",
+  "set",
+  "ship",
+  "simplify",
+  "split",
+  "stage",
+  "support",
+  "swap",
+  "synchronise",
+  "synchronize",
+  "test",
+  "tighten",
+  "trim",
+  "update",
+  "use",
+  "validate",
+  "verify",
+  "wire",
+  "write",
+  "remediate",
+]);
+
+/**
+ * The verb-phrase-with-an-object rule (Appendix C step 3, AC-F4-2, F-21).
+ *
+ * A title starts with a capitalised verb of the declared list and names its
+ * object, so it carries at least two words and never starts with a determiner,
+ * a lower-case word, a digit or a capitalised noun phrase.
  */
 export const phaseTitleViolation = (title: string): string | undefined => {
   const words = title
@@ -236,6 +334,9 @@ export const phaseTitleViolation = (title: string): string | undefined => {
   }
   if (/^[a-z]/u.test(first)) return "a phase title starts with a capitalised verb";
   if (/^[0-9]/u.test(first)) return "a phase title starts with a verb";
+  if (!PHASE_TITLE_VERBS.has(first.toLowerCase())) {
+    return "a phase title starts with a verb from the declared list";
+  }
   return undefined;
 };
 
@@ -296,13 +397,32 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
   }
   for (const [index, phase] of document.work.phases.entries()) {
     const problem = phaseTitleViolation(phase.title);
-    if (problem === undefined) continue;
-    findings.push({
-      code: "change.phase.title.invalid",
-      field: `work.phases[${String(index)}].title`,
-      identifier: phase.id,
-      detail: problem,
-    });
+    if (problem !== undefined) {
+      findings.push({
+        code: "change.phase.title.invalid",
+        field: `work.phases[${String(index)}].title`,
+        identifier: phase.id,
+        detail: problem,
+      });
+    }
+    for (const [stepIndex, step] of phase.steps.entries()) {
+      // F-18, compact rule 2: a step's own path set lives inside its phase's.
+      const stepProblem = checkStepPaths(
+        phase,
+        step,
+        `work.phases[${String(index)}].steps[${String(stepIndex)}]`,
+      );
+      if (stepProblem === undefined) continue;
+      findings.push({
+        code:
+          stepProblem.code === "change.coverage.missing"
+            ? "change.coverage.missing"
+            : "change.paths.out-of-scope",
+        field: stepProblem.field,
+        identifier: step.id,
+        detail: stepProblem.detail,
+      });
+    }
   }
   const notes = document.notes ?? [];
   if (notes.length > CONTRACT_MAX_NOTES) {
@@ -549,6 +669,55 @@ const parseStep = (
       })),
     };
   }
+  // F-18: compact rules 2 and 3 are stored-form rules. The tool emits the compact
+  // form, so stored bytes that are not that form are refused rather than
+  // silently accepted with the intermediate discarded.
+  if (emitContractDocument(compact.document) !== bytes) {
+    return {
+      findings: [
+        {
+          code: "change.canonical.diverges",
+          field: "<document>",
+          detail: "the stored document is not the compact form the tool emits",
+        },
+      ],
+      document: parsed.document,
+    };
+  }
+  // F-18, compact rule 3: two inline copies of one command that disagree on the
+  // expected exit are refused.
+  const inline = new Map<string, number>();
+  const inlineSlots: { readonly argv: readonly string[]; readonly exit: number }[] = [];
+  const collectInline = (slots: readonly ContractCommandSlot[]): void => {
+    for (const slot of slots) {
+      if (slot.kind !== "spec") continue;
+      inlineSlots.push({ argv: slot.spec.argv, exit: slot.spec.expect?.exit ?? 0 });
+    }
+  };
+  for (const phase of parsed.document.work.phases) {
+    collectInline(phase.verify);
+    for (const step of phase.steps) collectInline(step.verify);
+  }
+  for (const obligation of parsed.document.proofs.obligations) {
+    if (obligation.command !== undefined) collectInline([obligation.command]);
+  }
+  for (const slot of inlineSlots) {
+    const key = slot.argv.join(" ");
+    const previous = inline.get(key);
+    if (previous !== undefined && previous !== slot.exit) {
+      return {
+        findings: [
+          {
+            code: "change.canonical.diverges",
+            field: "work.commands",
+            detail: `the command ${key} is declared inline twice with exits ${String(previous)} and ${String(slot.exit)}`,
+          },
+        ],
+        document: parsed.document,
+      };
+    }
+    inline.set(key, slot.exit);
+  }
   return { findings: [], document: parsed.document };
 };
 
@@ -679,7 +848,16 @@ const pathStep = (
   const findings: LintChangeFinding[] = [];
   const warnings: LintChangeWarning[] = [];
   const declared = declaredPathsOf(document);
+  // The change folder is repository-relative in the diff; the read's folder may
+  // be absolute, so both sides are normalised (F-20).
+  const root = runtime.worktreeRoot.endsWith("/")
+    ? runtime.worktreeRoot.slice(0, -1)
+    : runtime.worktreeRoot;
+  const folderRelative =
+    folder === root ? "" : folder.startsWith(`${root}/`) ? folder.slice(root.length + 1) : folder;
   for (const { entry, field, phase } of declared) {
+    // A glob exists when it matches at least one path; the injected
+    // `pathExists` is the production walk that answers that (F-20).
     if (entry.edit !== "add" && !runtime.pathExists(entry.path)) {
       findings.push({
         code: "change.ref.unresolved",
@@ -692,7 +870,8 @@ const pathStep = (
   const diff = runtime.diff;
   if (diff !== undefined) {
     for (const { entry, field, phase } of declared) {
-      if (entry.access !== "write" || diff.includes(entry.path)) continue;
+      if (entry.access !== "write") continue;
+      if (diff.some((path) => path === entry.path || coversPath(entry.path, path))) continue;
       findings.push({
         code: "change.paths.unmodified",
         field,
@@ -701,7 +880,9 @@ const pathStep = (
       });
     }
     for (const path of diff) {
-      if (path === folder || path.startsWith(`${folder}/`)) continue;
+      if (folderRelative.length > 0) {
+        if (path === folderRelative || path.startsWith(`${folderRelative}/`)) continue;
+      }
       if (declared.some(({ entry }) => entry.path === path)) continue;
       if (declared.some(({ entry }) => coversPath(entry.path, path))) {
         warnings.push({

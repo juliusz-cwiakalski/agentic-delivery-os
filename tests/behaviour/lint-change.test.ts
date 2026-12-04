@@ -291,3 +291,61 @@ describe("TC-LINT-005 the clean control never carries a defect code", () => {
     }
   });
 });
+
+describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form rules (F-18, F-20)", () => {
+  test("a step outside its phase, a repeated step path, a glob and a folder prefix are judged correctly", () => {
+    // F-18 rule 2: a step's own path outside its phase is refused.
+    const outside = baseValue();
+    const outsidePhase = (outside.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (outsidePhase === undefined) throw new Error("the fixture declares no phase");
+    outsidePhase.steps = [
+      {
+        id: "PH-01-S01",
+        action: "Write the contract",
+        verify: [{ gate: "pnpm check" }],
+        paths: ["docs/outside.md"],
+      },
+    ];
+    const outsideHarness = createHarness({ contract: canonical(outside) });
+    const outsideOutcome = lintChange(outsideHarness.runtime, CHANGE_REF);
+    outsideHarness.dispose();
+    expect(outsideOutcome.ok).toBe(false);
+    if (!outsideOutcome.ok) {
+      expect(outsideOutcome.code).toBe("change.paths.out-of-scope");
+      expect(outsideOutcome.field).toContain("steps[0].paths[0]");
+    }
+
+    // F-18 rule 2: a step repeating its phase's paths is not the stored form.
+    const repeated = canonical(baseValue());
+    const repeatedStored = repeated.replace(
+      '          action: "Write the contract"\n          verify:',
+      '          action: "Write the contract"\n          paths: ["packages/core/src/domain/probe.ts"]\n          verify:',
+    );
+    const repeatedHarness = createHarness({ contract: repeatedStored });
+    const repeatedOutcome = lintChange(repeatedHarness.runtime, CHANGE_REF);
+    repeatedHarness.dispose();
+    expect(repeatedOutcome.ok).toBe(false);
+    if (!repeatedOutcome.ok) expect(repeatedOutcome.code).toBe("change.canonical.diverges");
+
+    // F-20: a glob exists when it matches, and a folder prefix is a modified
+    // write path when a file inside it changed.
+    const value = baseValue();
+    const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.paths = ["packages/**/*.ts", "packages/core/src/"];
+    const target = createHarness({
+      contract: canonical(value),
+      pathExists: (path) =>
+        path.includes("*") || path.endsWith("/")
+          ? true
+          : path === "packages/core/src/domain/probe.ts",
+      diff: ["packages/core/src/domain/probe.ts"],
+    });
+    const outcome = lintChange(target.runtime, CHANGE_REF);
+    target.dispose();
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.report.diff.paths).toEqual(["packages/core/src/domain/probe.ts"]);
+    }
+  });
+});

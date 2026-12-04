@@ -47,7 +47,7 @@ export const declarationText = (allow: readonly (readonly string[])[], extra = "
     extra,
     "",
   ]
-    .filter((line) => line.length > 0 || true)
+    .filter((line) => line.length > 0)
     .join("\n");
 
 /** The pinned YAML read the production composition supplies: the delivered parser. */

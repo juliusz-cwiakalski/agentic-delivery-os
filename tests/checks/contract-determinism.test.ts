@@ -18,9 +18,13 @@ describe("TC-NFR-003 twenty identical runs produce byte-identical contract, lint
     // 1. Twenty runs of the same preflight over the same injected facts.
     const harness = createPreflightHarness({
       literals: CHANGED_LITERALS,
-      searchLiteral: (literal) => [
-        { literal, path: "packages/core/src/probe.ts", surface: "repository" },
-      ],
+      searchLiteral: (literal) => ({
+        occurrences: [{ literal, path: "packages/core/src/probe.ts", surface: "repository" }],
+        filesRead: 1,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       const reports: string[] = [];

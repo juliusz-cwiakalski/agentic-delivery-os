@@ -100,14 +100,19 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
 
     // `add`: the allocation and the next command reach the caller.
     const itemPath = join(target.root, "item-entry.yaml");
-    writeFileSync(
-      itemPath,
-      '{item: {type: "example", statement: "a fourth criterion"}}\n',
-      "utf8",
-    );
+    writeFileSync(itemPath, '{item: {type: "example", statement: "a fourth criterion"}}\n', "utf8");
     const added = await run(
       target,
-      ["add", CHANGE_REF, "--section", "criteria", "--from-file", itemPath, "--role", "contract-author"],
+      [
+        "add",
+        CHANGE_REF,
+        "--section",
+        "criteria",
+        "--from-file",
+        itemPath,
+        "--role",
+        "contract-author",
+      ],
       true,
     );
     const addedData = dataOf(added);

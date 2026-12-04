@@ -50,6 +50,7 @@ import {
   refusedCitedCommand,
 } from "./command-policy.js";
 import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
+import { compactContract } from "./contract-compact-form.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
   checkContractBytes,
@@ -391,10 +392,7 @@ export type ContractWriteRuntime = {
      * reads (F-6). A key that ever applied is no longer a receipt once a later
      * write of its kind landed.
      */
-    readonly lastAppliedEventKey: (
-      folder: string,
-      kind: CapsuleEventKind,
-    ) => string | undefined;
+    readonly lastAppliedEventKey: (folder: string, kind: CapsuleEventKind) => string | undefined;
   };
   readonly milestone?: ContractMilestoneExpectation;
   readonly evidence?: ContractClassifyEvidence;
@@ -407,6 +405,12 @@ export type ContractWriteRuntime = {
    * command the policy refuses.
    */
   readonly commandPolicy?: ContractCommandPolicyFacts;
+  /**
+   * The gate names compaction recognises (F-18, rule 3): an inline verify
+   * command whose argv is exactly a declared gate compacts to a gate citation.
+   * Absent compacts every inline command to a definition.
+   */
+  readonly gateNames?: readonly string[];
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -575,9 +579,7 @@ export const collectContractIdentifiers = (document: ContractDocument): readonly
  * and citations, and every cited command. A write never persists a dangling
  * reference and reports `clean` without one.
  */
-export const resolveContractReferences = (
-  document: ContractDocument,
-): readonly ContractFailure[] => {
+const resolveContractReferences = (document: ContractDocument): readonly ContractFailure[] => {
   const failures: ContractFailure[] = [];
   const criteria = new Set(document.criteria.map((criterion) => criterion.id));
   const tests = new Set(document.proofs.tests.map((test) => test.id));
@@ -749,7 +751,8 @@ const withId = (item: unknown, id: string): Record<string, unknown> =>
 const knownId = (item: unknown): string | undefined => (isRecord(item) ? line(item.id) : undefined);
 
 /** The temporary alias a creation declares in its form (AC-F3-2, F-15). */
-const aliasOf = (item: unknown): string | undefined => (isRecord(item) ? line(item.alias) : undefined);
+const aliasOf = (item: unknown): string | undefined =>
+  isRecord(item) ? line(item.alias) : undefined;
 
 /** The declared scope a scoped creation names (F-15). */
 const scopeOf = (item: unknown): string | undefined =>
@@ -766,10 +769,7 @@ const stripAllocationFields = (item: unknown): unknown => {
 const ALIAS_TOKEN = /^[A-Za-z][A-Za-z0-9-]{1,}$/u;
 
 /** Resolve every temporary alias to its allocated identifier, in every string. */
-const substituteAliases = (
-  value: unknown,
-  aliases: Readonly<Record<string, string>>,
-): unknown => {
+const substituteAliases = (value: unknown, aliases: Readonly<Record<string, string>>): unknown => {
   const entries = Object.entries(aliases);
   if (entries.length === 0) return value;
   const walk = (node: unknown): unknown => {
@@ -922,6 +922,14 @@ const mergeContractValue = (
           sections: writtenSections,
           reason,
           throughCommand: "set",
+          ...(prepared.mapping.allocations.length === 0
+            ? {}
+            : {
+                allocations: prepared.mapping.allocations.map((allocation) => ({
+                  prefix: allocation.prefix,
+                  id: allocation.id,
+                })),
+              }),
         },
       },
     };
@@ -1032,6 +1040,7 @@ const mergeContractValue = (
         payload: {
           flag: applied[0] ?? "",
           flags: applied,
+          revision: parsed.document.revision,
           reason: `confirmed ${(request.confirm ?? []).join(",") || "none"}; removed ${(request.remove ?? []).join(",") || "none"}; kind ${parsed.document.kind}; shape ${parsed.document.work.phases.length} phases`,
           ...(request.reason === undefined ? {} : { reference: request.reason }),
           changeRef: request.changeRef,
@@ -1134,10 +1143,7 @@ const mergeContractValue = (
       const successor = itemsOf(form);
       const allocation = mapping.mapping.allocations[0];
       const nextItems = successor.map((item) =>
-        withId(
-          stripAllocationFields(item),
-          allocation?.id ?? request.itemId ?? targetId,
-        ),
+        withId(stripAllocationFields(item), allocation?.id ?? request.itemId ?? targetId),
       );
       for (const next of nextItems) {
         const nextId = knownId(next);
@@ -1254,6 +1260,14 @@ const mergeContractValue = (
         sections: [section],
         reason: request.finding === undefined ? reason : `${reason} (${request.finding})`,
         throughCommand: request.verb,
+        ...(allocations.length === 0
+          ? {}
+          : {
+              allocations: allocations.map((allocation) => ({
+                prefix: allocation.prefix,
+                id: allocation.id,
+              })),
+            }),
       },
     },
   };
@@ -1335,7 +1349,12 @@ const isLegacyFolder = (files: readonly string[], changeRef: string): boolean =>
   const prefix = `chg-${changeRef}`;
   const contract = `${prefix}-contract.yaml`;
   if (files.includes(contract)) return false;
-  return LEGACY_ARTIFACT_SUFFIXES.some((suffix) => files.includes(`${prefix}${suffix}`));
+  // The pm-notes file exists in both shapes (the new shape keeps it), so it is
+  // never evidence of the earlier shape; a first `contract set` in a folder that
+  // already carries pm-notes must land.
+  return LEGACY_ARTIFACT_SUFFIXES.some(
+    (suffix) => suffix !== "-pm-notes.yaml" && files.includes(`${prefix}${suffix}`),
+  );
 };
 
 /**
@@ -1549,13 +1568,24 @@ export const runContractWrite = async (
           runtime.evidence,
         );
         if (!mutation.ok) return current;
+        // F-18: the stored bytes are the compact form, so compact rules 2 and
+        // 3 are a stored-form rule rather than a discarded intermediate.
+        const compacted = compactContract(mutation.document, {
+          gateNames: runtime.gateNames ?? [],
+        });
+        if (!compacted.ok) {
+          mutation = { ok: false, failures: compacted.failures };
+          return current;
+        }
         recordedSectionList = mutation.sections;
         stateEvent.kind = mutation.event.kind;
         stateEvent.payload = mutation.event.payload;
-        return mutation.document;
+        return compacted.document;
       },
       message: {
         subject: `${request.verb === "classify" ? "chore" : "docs"}(${request.changeRef}): contract ${request.verb}`,
+        // The recorded role is the commit primitive's `Role:` trailer (AC-F11-1).
+        body: `Role: ${request.role}`,
       },
       stateEvent,
       ...(request.expectedRevision === undefined

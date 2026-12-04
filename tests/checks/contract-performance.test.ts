@@ -32,7 +32,13 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
         declaredPaths: ["packages/core/src/domain/preflight.ts"],
         diff: ["tests/behaviour/preflight-pass.test.ts", "doc/spec/features/feature-capsule.md"],
       }),
-      searchLiteral: () => [],
+      searchLiteral: () => ({
+        occurrences: [],
+        filesRead: 0,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       // A warm-up run precedes the measurement.

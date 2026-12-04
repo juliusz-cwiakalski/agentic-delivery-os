@@ -100,9 +100,10 @@ export type LintCommandRuntime = {
   /**
    * The additive `change` target (GH-435 F-4): the nine ordered steps over one
    * stored contract. Absent refuses the target as unconfigured without touching
-   * a byte.
+   * a byte. A provider resolves the runtime's per-change facts (the milestone
+   * expectation) before the run; a static object is used as it arrives.
    */
-  readonly change?: LintChangeRuntime;
+  readonly change?: LintChangeRuntime | ((changeRef: string) => Promise<LintChangeRuntime>);
   /** The head SHA the `gate.outcome` records; absent appends no event. */
   readonly readHeadSha?: () => Promise<string | undefined>;
   /** The delivered capsule producer the non-gating `gate.outcome` appends through. */
@@ -438,7 +439,9 @@ const changeTarget = async (
       },
     };
   }
-  const outcome = lintChange(runtime.change, changeRef);
+  const changeRuntime =
+    typeof runtime.change === "function" ? await runtime.change(changeRef) : runtime.change;
+  const outcome = lintChange(changeRuntime, changeRef);
   const disclosure = await appendLintGate(runtime, changeRef, outcome.report);
   if (!outcome.ok) {
     return {

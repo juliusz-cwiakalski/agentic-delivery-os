@@ -62,7 +62,7 @@ describe("TC-CARD-001 the light-card rule holds only for a typed block or comple
       "sections",
       "throughCommand",
     ]);
-    expect(CAPSULE_PAYLOAD_FIELDS["contract.written"].optional).toEqual([]);
+    expect(CAPSULE_PAYLOAD_FIELDS["contract.written"].optional).toEqual(["allocations"]);
     expect(CAPSULE_PAYLOAD_FIELDS["contract.written"].required).not.toContain("role");
 
     // 5. The readiness gate still runs on every shape until T4.

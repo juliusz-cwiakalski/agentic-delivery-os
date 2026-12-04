@@ -398,9 +398,7 @@ const explicitGateOutcome = (value: unknown): CommandResultDetail["gateOutcome"]
   if (typeof appended !== "boolean") return undefined;
   const eventKey = value.eventKey;
   const keylessSkip =
-    appended === false &&
-    typeof value.code === "string" &&
-    value.code === "capsule.append-skipped";
+    appended === false && typeof value.code === "string" && value.code === "capsule.append-skipped";
   if (
     typeof eventKey !== "string" ||
     (eventKey.length === 0 && !keylessSkip) ||

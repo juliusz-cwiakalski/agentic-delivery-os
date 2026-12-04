@@ -95,3 +95,36 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     }
   });
 });
+
+describe("TC-PREFLIGHT-009b the typed block is read from the tracker's comment carrier (F-22)", () => {
+  test("a fenced check block is read, an absent one is absent and a malformed one is malformed", async () => {
+    const { typedBlockFactsOf } = await import("@delivery-os/core");
+    const yaml = {
+      parse: (text: string) =>
+        text.includes("not a mapping")
+          ? { ok: false as const, reason: "parse" as const }
+          : {
+              ok: true as const,
+              value: [
+                { id: "TB-1", statement: "the first check" },
+                { id: "TB-2", statement: "the second check" },
+              ],
+            },
+    };
+    const read = typedBlockFactsOf(
+      [
+        "before\n```check\n- {id: TB-1, statement: the first check}\n- {id: TB-2, statement: the second check}\n```\nafter",
+      ],
+      yaml,
+    );
+    expect(read.state).toBe("read");
+    expect(read.checks).toEqual([
+      { id: "TB-1", statement: "the first check" },
+      { id: "TB-2", statement: "the second check" },
+    ]);
+    expect(typedBlockFactsOf(["no block here"], yaml).state).toBe("absent");
+    expect(typedBlockFactsOf(["```check\n- not a mapping list\n```"], yaml).state).toBe(
+      "malformed",
+    );
+  });
+});

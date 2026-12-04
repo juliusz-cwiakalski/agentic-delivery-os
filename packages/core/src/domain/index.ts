@@ -317,7 +317,6 @@ export {
 } from "./contract-document.js";
 export {
   allocateIdentifiers,
-  CONTRACT_IDENTIFIER_WIDTH,
   CONTRACT_STEP_SEGMENT,
   type ContractAllocationInput,
   type ContractAllocationResult,
@@ -905,6 +904,7 @@ export {
   type PreflightCommandRun,
   type PreflightFileRead,
   type PreflightLiteralOccurrence,
+  type PreflightLiteralSearch,
   type PreflightLiteralSurface,
   type PreflightMiss,
   type PreflightMissCategory,
@@ -915,6 +915,7 @@ export {
   type PreflightTypedBlockFacts,
   type PreflightTypedBlockState,
   runPreflight,
+  typedBlockFactsOf,
 } from "./preflight.js";
 export {
   createDeployGateState,

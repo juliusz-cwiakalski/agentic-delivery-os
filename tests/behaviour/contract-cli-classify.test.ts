@@ -69,6 +69,7 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
       "flag",
       "flags",
       "reason",
+      "revision",
     ]);
     expect(storedContract(target).flags.active).toEqual(["contract", "thin-coverage"]);
 
@@ -135,7 +136,10 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
     expect(removed.arm).toBe("contract");
     expect(storedContract(target).flags.active).not.toContain("security");
     // The classification carries every applied flag (F-31), not only the first.
-    const event = target.events().filter((entry) => entry.kind === "change.classified").at(-1);
+    const event = target
+      .events()
+      .filter((entry) => entry.kind === "change.classified")
+      .at(-1);
     expect(event?.payload.flags).toEqual(["security"]);
   });
 });

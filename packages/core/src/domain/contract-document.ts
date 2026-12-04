@@ -330,10 +330,15 @@ const parsePath = (record: Record<string, unknown>): ContractPath => ({
 /** Validate the milestone header against the injected tracker/pm-notes expectation. */
 const validateMilestone = (
   record: Record<string, unknown>,
-  expectation: ContractMilestoneExpectation,
+  expectation: ContractMilestoneExpectation | undefined,
   validator: ContractValidator,
 ): string | undefined => {
   const declared = record.milestone;
+  // A read carries no ticket expectation: it accepts the declared milestone and
+  // imposes no tracker rule (F-5). Only a write and the lint carry the rule.
+  if (expectation === undefined) {
+    return declared === undefined ? undefined : validator.line(declared, "milestone");
+  }
   if (expectation.required) {
     if (declared === undefined) {
       validator.failures.push(
@@ -455,7 +460,7 @@ export const parseContractValue = (
   const generatedBy = validator.line(root.generatedBy, "generatedBy");
   const title = validator.line(root.title, "title");
   const kind = validator.oneOf<ContractKind>(root.kind, "kind", CONTRACT_KINDS);
-  const milestone = validateMilestone(root, options.milestone ?? { required: false }, validator);
+  const milestone = validateMilestone(root, options.milestone, validator);
 
   const goal = parseGoal(root.goal, validator);
   const criteria = parseCriteria(root.criteria, validator);

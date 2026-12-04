@@ -1,0 +1,338 @@
+/**
+ * TC-COMPOSE-435 — the contract family through the production composition
+ * (GH-435 F-3, F-4, F-5, F-11, F-13, F-19, F-22, F-23, F-27, F-29, F-31, F-32,
+ * F-33).
+ *
+ * One real temp checkout (`main-tools` plus a change branch) carries the
+ * production inputs the family used to be tested without: `.jaiship/config.yaml`
+ * with its command allowlist, the CI workflow the lint mirrors, the register the
+ * allocator reads, and a complete pm-notes carrying the milestone expectation.
+ * The composed program is driven through `runCli` itself, so the first write,
+ * the lint, the preflight and the projections run over the real composition.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { BrandIdentity } from "@delivery-os/core/contracts";
+import type { CommandProgram } from "../../packages/cli/src/index";
+import { runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
+import { createRepository, git } from "../fixtures/projects/temp-repos";
+
+const REF = "GH-900";
+const BRANCH = "feat/GH-900/contract-probe";
+const MILESTONE = "M4: test milestone";
+const FOLDER = `doc/changes/2026-12/2026-12-04--${REF}--contract-probe`;
+
+let root: string | undefined;
+const SAVED_ENVIRONMENT = {
+  GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+  GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
+  GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME,
+  GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL,
+  GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME,
+  GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL,
+};
+afterEach(() => {
+  if (root !== undefined) rmSync(root, { recursive: true, force: true });
+  root = undefined;
+  for (const [key, value] of Object.entries(SAVED_ENVIRONMENT)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+const CONTRACT_FORM = [
+  'schemaVersion: "change.contract.v1"',
+  `changeRef: "${REF}"`,
+  "revision: 1",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "the composed probe"',
+  'kind: "feature"',
+  `milestone: "${MILESTONE}"`,
+  "goal:",
+  '  statement: "the composed probe"',
+  "  docs: none",
+  "  scope:",
+  '    in: ["the probe"]',
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+  "facts:",
+  '  - {id: "VFACT-01", statement: "the delivery profile declares seats",',
+  '     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "the seats resolve"}}',
+  "decisions: {taken: [], openQuestions: []}",
+  "proofs:",
+  "  obligations:",
+  '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs", observable: "the test result",',
+  '       predicate: "it exits zero", method: "test", notProven: "an unrun probe", test: "TC-01",',
+  '       expectedOnBase: "red", requiredForMerge: true}',
+  "  tests:",
+  '    - {id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe runs"}',
+  "work:",
+  "  phases:",
+  '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+  '       criteria: ["AC-01"], paths: ["packages/core/src/domain/probe.ts"], dependsOn: [],',
+  '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+  '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+  "       handover: {required: false, nextInputs: []}}",
+  "flags: {active: [], removed: [], risks: []}",
+  "",
+].join("\n");
+
+const CONFIG = [
+  "commandPolicy:",
+  "  allow:",
+  "    - [git, diff]",
+  "provider:",
+  "  profiles:",
+  "    profiles:",
+  "      delivery:",
+  "        seats:",
+  "          coder: {model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only}",
+  "",
+].join("\n");
+
+const CI = [
+  "jobs:",
+  "  check:",
+  "    name: pnpm check",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: git diff --check",
+  "      - run: pnpm check",
+  "",
+].join("\n");
+
+/** One complete lite pm-notes carrying the milestone expectation (F-5). */
+const pmNotes = (): string => {
+  const base = readFileSync(
+    join(process.cwd(), "tests/fixtures/verify/classification/full/base-complete.yaml"),
+    "utf8",
+  );
+  return `${base.replace("change_id: GH-177", `change_id: ${REF}`)}milestone: "${MILESTONE}"\n`;
+};
+
+export type Composition = {
+  readonly root: string;
+  readonly home: string;
+  readonly program: CommandProgram;
+  readonly brand: BrandIdentity;
+};
+
+/** Build one real checkout with the production inputs and compose the program. */
+const buildComposition = async (): Promise<Composition> => {
+  // The production commit seam spawns git with the process environment; the
+  // fixture pins it so a host signing config cannot break the commit.
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  process.env.GIT_AUTHOR_NAME = "GH-435 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-435 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh435-contract-prod-"));
+  const repo = createRepository(base, "checkout");
+  git(repo, ["branch", "-m", "main-tools"]);
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), CONFIG, "utf8");
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), CI, "utf8");
+  mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+  writeFileSync(
+    join(repo, "packages/core/src/domain/probe.ts"),
+    "export const probe = 1;\n",
+    "utf8",
+  );
+  mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
+    join(repo, "doc/planning/concepts/id-prefix-register.yaml"),
+  );
+  mkdirSync(join(repo, FOLDER), { recursive: true });
+  writeFileSync(join(repo, FOLDER, `chg-${REF}-pm-notes.yaml`), pmNotes(), "utf8");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the production inputs"]);
+  git(repo, ["checkout", "-B", BRANCH]);
+  // One implementation change on the branch, so the declared write path is in
+  // the diff the lint reads.
+  writeFileSync(
+    join(repo, "packages/core/src/domain/probe.ts"),
+    "export const probe = 2;\n",
+    "utf8",
+  );
+  git(repo, ["add", "packages/core/src/domain/probe.ts"]);
+  git(repo, ["commit", "-m", `feat(${REF}): land the probe`]);
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const environment = {
+    HOME: home,
+    PATH: "/usr/bin:/bin",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  };
+  const brand = SYNTHETIC_BRAND;
+  const program = await createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+  })(brand, { command: "contract", groupScoped: false });
+  root = repo;
+  return { root: repo, home, program: program as CommandProgram, brand };
+};
+
+const run = async (
+  composition: Composition,
+  argv: readonly string[],
+): Promise<{ readonly exitCode: number; readonly envelope?: Record<string, unknown> }> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runCli(
+    ["--json", ...argv],
+    { stdout, stderr },
+    {
+      brand: composition.brand,
+      clock: { now: () => 1 },
+      newRunId: () => "run-contract-composition",
+      secrets: [],
+      program: composition.program,
+    },
+  );
+  const text = stdout.value.trim();
+  return {
+    exitCode,
+    ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+  };
+};
+
+const dataOf = (outcome: {
+  readonly exitCode: number;
+  readonly envelope?: Record<string, unknown>;
+}) => outcome.envelope?.data as Record<string, unknown>;
+
+const evidence = async (composition: Composition): Promise<void> => {
+  // The write must land through the real primitive: one new commit carrying the
+  // contract and its event (F-3).
+  const subject = git(composition.root, ["log", "-1", "--format=%s"]).trim();
+  expect(subject).toContain(REF);
+  const changed = git(composition.root, ["show", "--name-only", "--format="]).trim();
+  expect(changed).toContain(`${FOLDER}/chg-${REF}-contract.yaml`);
+  expect(changed).toContain(`${FOLDER}/events.jsonl`);
+};
+
+describe("TC-COMPOSE-435 the contract family runs over the production composition", () => {
+  test("the first write, the milestone, the lint, the preflight and the projections compose real inputs", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+
+    // 1. F-5: a wrong milestone is refused; the refused first write leaves no
+    //    contract and no event (F-2 through production).
+    const wrongMilestone = join(composition.root, "tmp/forms/wrong-milestone.yaml");
+    writeFileSync(
+      wrongMilestone,
+      CONTRACT_FORM.replace(`milestone: "${MILESTONE}"`, 'milestone: "the wrong one"'),
+      "utf8",
+    );
+    const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+    const refused = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      wrongMilestone,
+      "--role",
+      "contract-author",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+
+    // 2. F-3: the first `contract set` lands through the composed runtime with a
+    //    repository-relative commit scope; nothing is a stray.
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    const writtenData = dataOf(written);
+    expect(writtenData.arm).toBe("contract");
+    expect(writtenData.revision).toBe(1);
+    expect(
+      readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8"),
+    ).toContain('title: "the composed probe"');
+    await evidence(composition);
+    // F-28: the provenance names the writing verb.
+    expect(
+      readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8"),
+    ).toContain('generatedBy: "contract set@0.1.0"');
+
+    // 3. F-4, F-11: the lint runs with the merge-base allowlist, the diff, the
+    //    mirrors and the gate names and passes the milestone-carrying contract.
+    const lint = await run(composition, ["lint", "change", REF]);
+    expect(lint.exitCode).toBe(0);
+    const lintData = dataOf(lint);
+    expect(lintData.verdict).toBe("pass");
+    expect((lintData.mirrors as { readonly missing?: readonly string[] }).missing).toEqual([]);
+
+    // 4. F-13: a classification at revision 1 is listed for `--since-revision 1`.
+    const classified = await run(composition, [
+      "contract",
+      "classify",
+      REF,
+      "--confirm",
+      "contract",
+      "--role",
+      "pm",
+    ]);
+    expect(classified.exitCode).toBe(0);
+    const shown = await run(composition, ["contract", "show", REF, "--since-revision", "1"]);
+    expect(shown.exitCode).toBe(0);
+    const since = dataOf(shown).since as
+      | { readonly classifications?: readonly { readonly flag?: string }[] }
+      | undefined;
+    expect(since?.classifications?.map((entry) => entry.flag)).toContain("contract");
+
+    // 5. F-19, F-22, F-23, F-33: the preflight resolves the structured anchor,
+    //    reads the typed block (absent here), derives the literals and reports
+    //    the search caps.
+    const preflight = await run(composition, ["preflight", REF]);
+    expect(preflight.exitCode).toBe(0);
+    const report = dataOf(preflight);
+    expect(report.verdict).toBe("pass");
+    const checks = report.checks as readonly {
+      readonly id: string;
+      readonly status: string;
+      readonly detail?: string;
+    }[];
+    expect(checks.find((check) => check.id === "citations")?.status).toBe("pass");
+    expect(checks.find((check) => check.id === "typed-block")?.status).toBe("skipped");
+    expect(checks.find((check) => check.id === "literals")?.detail).toContain("files read");
+
+    // 6. F-29: a duplicate key names its field, not a bare parse failure.
+    const badFolder = `doc/changes/2026-12/2026-12-04--GH-901--duplicate-key`;
+    mkdirSync(join(composition.root, badFolder), { recursive: true });
+    writeFileSync(
+      join(composition.root, badFolder, "chg-GH-901-contract.yaml"),
+      `${CONTRACT_FORM}revision: 2\n`,
+      "utf8",
+    );
+    const duplicate = await run(composition, ["contract", "show", "GH-901"]);
+    expect(duplicate.exitCode).not.toBe(0);
+    const duplicateError = duplicate.envelope?.error as
+      | { readonly summary?: unknown; readonly code?: unknown }
+      | undefined;
+    expect(String(duplicateError?.summary)).toContain("duplicate");
+    expect(String(duplicateError?.summary)).toContain("revision");
+  });
+});

@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { parseConfigYaml } from "@delivery-os/adapters/file";
 import {
   CHANGE_SECRET_PATTERNS,
+  compactContract,
   emitContractDocument,
   parseCapsuleEvents,
   parseContractValue,
@@ -155,7 +156,15 @@ export const canonical = (value: unknown): string => {
   if (!parsed.ok) {
     throw new Error(`the fixture does not parse: ${JSON.stringify(parsed.failures)}`);
   }
-  return emitContractDocument(parsed.document);
+  // The stored form is the compact form (F-18): the tool compacts on write, so
+  // the fixture emits the same form the lint requires.
+  const compacted = compactContract(parsed.document, {
+    gateNames: ["pnpm check", "git diff --check"],
+  });
+  if (!compacted.ok) {
+    throw new Error(`the fixture does not compact: ${JSON.stringify(compacted.failures)}`);
+  }
+  return emitContractDocument(compacted.document);
 };
 
 /** The typed document of one contract value. */

@@ -2886,6 +2886,7 @@ phases:
         - packages/core/src/domain/index.ts  # access: write, edit: modify (the domain barrel follows the export this phase removes or widens)
         # The registration/definition surfaces the findings and F-26 name.
         - packages/core/src/contracts/ports.ts  # access: write, edit: modify (F-26: the YAML port's `duplicate-key` reason and field reach the parser)
+        - packages/adapters/src/file/yaml-parser.ts  # access: write, edit: modify (F-29: the parser's duplicate key is named, so the production port surfaces `duplicate-key` with its field)
         - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (F-31: the `change.classified` payload carries every applied flag in a declared member)
         - packages/core/src/config/catalog.ts  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
         - packages/adapters/src/git/index.ts  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
@@ -2943,6 +2944,7 @@ phases:
         - tests/fixtures/envelope/golden/commit-phase-atomic.json  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
         - tests/fixtures/envelope/golden/commit-phase-transition-only.json  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
         - tests/fixtures/contract/policy/harness.ts  # access: write, edit: modify (F-37: the no-op `|| true` filter is deleted)
+        - tests/types/verify-gates-suite-map.type-test.ts  # access: write, edit: modify (F-25: the closed `CommandResultDetail` key-set probe follows the declared disclosure members)
       folders:
         - tests/fixtures/contract  # access: write, edit: add; the new case fixtures the remediation's cases read (F-2, F-6, F-8, F-9, F-10, F-15, F-16, F-18, F-19, F-20, F-23, F-29, F-31, F-33, F-34, F-36), never a guessed file name
     interactions:

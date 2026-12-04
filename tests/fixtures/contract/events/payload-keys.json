@@ -2,12 +2,27 @@
   "schemaVersion": "contract-events.fixture.v1",
   "contractWritten": {
     "writer": "contract",
-    "required": ["reason", "revision", "sections", "throughCommand"],
-    "optional": []
+    "required": [
+      "reason",
+      "revision",
+      "sections",
+      "throughCommand"
+    ],
+    "optional": [
+      "allocations"
+    ]
   },
   "changeClassified": {
     "writer": "contract",
-    "required": ["flag", "reason"],
-    "optional": ["changeRef", "reference"]
+    "required": [
+      "flag",
+      "reason"
+    ],
+    "optional": [
+      "changeRef",
+      "flags",
+      "reference",
+      "revision"
+    ]
   }
 }
