@@ -4,5 +4,6 @@
   "class": "failure-classification",
   "referenceValue": "not-observable:no-family-on-reference",
   "adapterValue": "payload-failure-with-status+page-fullness",
-  "reproduces": true
+  "reproduces": true,
+  "annotation": "label-only: the residual behind this label is a page-fullness (truncation) policy rather than a failure classification, and the reference side is not observable through any committed family fixture, so no replay corroborates this class. The label is kept so the adjudication is not read as a replayed failure-classification divergence."
 }

@@ -24,7 +24,12 @@ import {
 } from "../../../packages/cli/src/production";
 import { ADAPTER_OPERATIONS } from "../../../packages/core/src/contracts/index";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
-import { installThrowingFetchGuard, installChildProcessGuard } from "./support";
+import {
+  installThrowingFetchGuard,
+  installChildProcessGuard,
+  readJson,
+  requireRecord,
+} from "./support";
 
 const HOSTNAME = "gitlab.example.com";
 const BASE_URL = `https://${HOSTNAME}`;
@@ -48,10 +53,21 @@ const recordingRunner = (
   };
 };
 
+/**
+ * The committed capture of the real binary's `glab --version` output is the ONLY
+ * version text this suite feeds the production probe: no hand-written
+ * `glab version X.Y.Z` string stands in for it.
+ */
+const CAPTURE = requireRecord(
+  readJson("tests/fixtures/providers/gitlab/glab-version-capture.json"),
+  "glab-version-capture",
+);
+const CAPTURED_VERSION = String(CAPTURE.expectedVersion);
+
 const usableVersion = () => ({
-  stdout: "glab version 1.36.0 (2024-06-05)\n",
-  stderr: "",
-  status: 0,
+  stdout: String(CAPTURE.stdout),
+  stderr: String(CAPTURE.stderr),
+  status: Number(CAPTURE.exitCode),
   timedOut: false,
 });
 
@@ -131,12 +147,22 @@ describe("TC-GLB-TRAN-002 a usable CLI is probed once and serves every request",
     const requestRunner: GitlabChildRunner = async (file, args) => {
       spawnsForRequests.push({ file, args });
       requestCount += 1;
-      return {
-        stdout: `HTTP/2.0 200 OK\ncontent-type: application/json\n\n${JSON.stringify({ iid: 42, id: 4200, title: "t", state: "opened", draft: false, source_branch: "a", target_branch: "b", approvals: 0, detailed_merge_status: "mergeable" })}\n`,
-        stderr: "",
-        status: 0,
-        timedOut: false,
-      };
+      // Each read composes TWO provider requests: the merge request and its
+      // one bounded discussion page. Both answers are provider-shaped, so the
+      // reads the count belongs to succeed.
+      return String(args[1]).includes("/discussions")
+        ? {
+            stdout: "HTTP/2.0 200 OK\ncontent-type: application/json\n\n[]\n",
+            stderr: "",
+            status: 0,
+            timedOut: false,
+          }
+        : {
+            stdout: `HTTP/2.0 200 OK\ncontent-type: application/json\n\n${JSON.stringify({ iid: 42, id: 4200, title: "t", state: "opened", draft: false, source_branch: "a", target_branch: "b", detailed_merge_status: "mergeable" })}\n`,
+            stderr: "",
+            status: 0,
+            timedOut: false,
+          };
     };
     const client = createGitLabClient({
       instance: {
@@ -156,9 +182,11 @@ describe("TC-GLB-TRAN-002 a usable CLI is probed once and serves every request",
         hostname: HOSTNAME,
       }),
     });
-    await client.readDeliveryRequest(42);
-    await client.readDeliveryRequest(42);
-    expect(requestCount).toBe(2);
+    // Two reads, four provider requests: two per read under the delivered
+    // composition. The count belongs to the composition, never to one per call.
+    expect((await client.readDeliveryRequest(42)).ok).toBe(true);
+    expect((await client.readDeliveryRequest(42)).ok).toBe(true);
+    expect(requestCount).toBe(4);
     expect(spawnsForRequests.filter((spawn) => spawn.args[0] === "--version")).toHaveLength(0);
     expect(probe.spawns).toHaveLength(1);
   });
@@ -180,13 +208,13 @@ describe("TC-GLB-TRAN-003 each refusal yields one code, one value, one line", ()
     {
       name: "below-minimum",
       code: "provider.cli.version-unsupported",
-      answer: () => ({ stdout: "glab version 1.0.0\n", stderr: "", status: 0, timedOut: false }),
+      answer: () => ({ stdout: "glab 1.0.0 (deadbee)\n", stderr: "", status: 0, timedOut: false }),
     },
     {
       name: "above-maximum",
       code: "provider.cli.version-unsupported",
       answer: () => ({
-        stdout: "glab version 9.99.0\n",
+        stdout: "glab 9.99.0 (deadbee)\n",
         stderr: "",
         status: 0,
         timedOut: false,
@@ -238,7 +266,7 @@ describe("TC-GLB-TRAN-003 each refusal yields one code, one value, one line", ()
       environment: ENVIRONMENT,
       hostname: HOSTNAME,
     });
-    expect(probe).toEqual({ ok: true, version: "1.36.0" });
+    expect(probe).toEqual({ ok: true, version: CAPTURED_VERSION });
     expect([
       "provider.cli.unavailable",
       "provider.cli.version-unsupported",
@@ -339,7 +367,8 @@ describe("TC-GLB-TRAN-011 the probe runs at composition only", () => {
         string
       >),
       transport: {
-        send: async () => ({ status: 200, body: { pipelines: [], sha: "x" } }),
+        // The provider's bare-array listing: `[]` is the observed empty set.
+        send: async () => ({ status: 200, body: [] }),
       },
     });
     void runner;

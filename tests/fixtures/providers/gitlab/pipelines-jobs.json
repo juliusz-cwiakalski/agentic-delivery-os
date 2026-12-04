@@ -1,53 +1,693 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04",
+  "provenance": "Pipelines API 'List project pipelines' and Jobs API 'List all jobs by pipeline' documented shapes, captured 2026-12-04; the jobs endpoint returns 20 results at a time by default. Job ids are the provider's own, from which the trace address derives; no job object carries a trace field.",
   "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-  "listing": {
-    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-    "pipelines": [
-      {
-        "id": 601,
-        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      },
-      {
-        "id": 602,
-        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-    ]
-  },
+  "listing": [
+    {
+      "id": 601,
+      "iid": 111,
+      "project_id": 7,
+      "status": "success",
+      "source": "push",
+      "ref": "main-tools",
+      "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "created_at": "2026-12-04T09:00:00.000Z",
+      "updated_at": "2026-12-04T09:20:00.000Z"
+    },
+    {
+      "id": 602,
+      "iid": 112,
+      "project_id": 7,
+      "status": "success",
+      "source": "merge_request_event",
+      "ref": "main-tools",
+      "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "created_at": "2026-12-04T09:00:00.000Z",
+      "updated_at": "2026-12-04T09:20:00.000Z"
+    },
+    {
+      "id": 603,
+      "iid": 13,
+      "project_id": 7,
+      "status": "running",
+      "source": "schedule",
+      "ref": "main-tools",
+      "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "created_at": "2026-12-04T09:02:00.000Z",
+      "updated_at": "2026-12-04T09:22:00.000Z"
+    }
+  ],
   "jobs": {
     "601": [
       {
+        "id": 9101,
         "name": "build",
         "status": "success",
+        "stage": "build",
+        "created_at": "2026-12-04T09:59:59.000Z",
+        "ref": "main-tools",
+        "allow_failure": false,
+        "duration": 300.333,
+        "queued_duration": 1.0,
         "started_at": "2026-12-04T10:00:00.123Z",
-        "finished_at": "2026-12-04T10:05:00.456Z",
-        "trace": {
-          "evidenceName": "job-log",
-          "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9101/trace"
-        }
+        "finished_at": "2026-12-04T10:05:00.456Z"
       },
       {
+        "id": 9102,
         "name": "unit",
         "status": "failed",
-        "started_at": "2026-12-04T10:05:01Z",
-        "trace": {
-          "evidenceName": "job-log",
-          "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9102/trace"
-        }
+        "stage": "test",
+        "created_at": "2026-12-04T09:59:59.000Z",
+        "ref": "main-tools",
+        "allow_failure": false,
+        "duration": 300.333,
+        "queued_duration": 1.0,
+        "started_at": "2026-12-04T10:05:01Z"
       }
     ],
     "602": [
       {
+        "id": 9103,
         "name": "deploy",
         "status": "running",
+        "stage": "deploy",
+        "created_at": "2026-12-04T09:59:59.000Z",
+        "ref": "main-tools",
+        "allow_failure": false,
+        "duration": 300.333,
+        "queued_duration": 1.0,
         "started_at": "2026-12-04T10:06:00Z"
+      }
+    ],
+    "603": [
+      {
+        "id": 9104,
+        "name": "lint",
+        "status": "preparing",
+        "stage": "lint",
+        "created_at": "2026-12-04T09:02:01.000Z",
+        "ref": "main-tools",
+        "allow_failure": false,
+        "duration": 0.0,
+        "queued_duration": 0.5
       }
     ]
   },
   "unknownStateJobs": [
     {
+      "id": 9301,
       "name": "mystery",
       "status": "sideways"
+    }
+  ],
+  "undocumentedQueuedJob": [
+    {
+      "id": 9302,
+      "name": "native-queued",
+      "status": "queued"
+    }
+  ],
+  "missingIdJob": [
+    {
+      "name": "no-provider-id",
+      "status": "failed"
+    }
+  ],
+  "documentedStateJobs": [
+    {
+      "id": 9401,
+      "name": "created",
+      "status": "created"
+    },
+    {
+      "id": 9402,
+      "name": "pending",
+      "status": "pending"
+    },
+    {
+      "id": 9403,
+      "name": "preparing",
+      "status": "preparing"
+    },
+    {
+      "id": 9404,
+      "name": "scheduled",
+      "status": "scheduled"
+    },
+    {
+      "id": 9405,
+      "name": "waiting-for-resource",
+      "status": "waiting_for_resource"
+    },
+    {
+      "id": 9406,
+      "name": "waiting-for-callback",
+      "status": "waiting_for_callback"
+    },
+    {
+      "id": 9407,
+      "name": "manual",
+      "status": "manual"
+    },
+    {
+      "id": 9408,
+      "name": "running",
+      "status": "running"
+    },
+    {
+      "id": 9409,
+      "name": "success",
+      "status": "success"
+    },
+    {
+      "id": 9410,
+      "name": "failed",
+      "status": "failed"
+    },
+    {
+      "id": 9411,
+      "name": "canceled",
+      "status": "canceled"
+    },
+    {
+      "id": 9412,
+      "name": "canceling",
+      "status": "canceling"
+    },
+    {
+      "id": 9413,
+      "name": "skipped",
+      "status": "skipped"
+    }
+  ],
+  "jobPageAtSize": [
+    {
+      "id": 9500,
+      "name": "page-job-0",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9501,
+      "name": "page-job-1",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9502,
+      "name": "page-job-2",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9503,
+      "name": "page-job-3",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9504,
+      "name": "page-job-4",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9505,
+      "name": "page-job-5",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9506,
+      "name": "page-job-6",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9507,
+      "name": "page-job-7",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9508,
+      "name": "page-job-8",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9509,
+      "name": "page-job-9",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9510,
+      "name": "page-job-10",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9511,
+      "name": "page-job-11",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9512,
+      "name": "page-job-12",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9513,
+      "name": "page-job-13",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9514,
+      "name": "page-job-14",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9515,
+      "name": "page-job-15",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9516,
+      "name": "page-job-16",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9517,
+      "name": "page-job-17",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9518,
+      "name": "page-job-18",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9519,
+      "name": "page-job-19",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    }
+  ],
+  "jobPageShort": [
+    {
+      "id": 9600,
+      "name": "short-page-job-0",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9601,
+      "name": "short-page-job-1",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9602,
+      "name": "short-page-job-2",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9603,
+      "name": "short-page-job-3",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9604,
+      "name": "short-page-job-4",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9605,
+      "name": "short-page-job-5",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9606,
+      "name": "short-page-job-6",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9607,
+      "name": "short-page-job-7",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9608,
+      "name": "short-page-job-8",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9609,
+      "name": "short-page-job-9",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9610,
+      "name": "short-page-job-10",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9611,
+      "name": "short-page-job-11",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9612,
+      "name": "short-page-job-12",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9613,
+      "name": "short-page-job-13",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9614,
+      "name": "short-page-job-14",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9615,
+      "name": "short-page-job-15",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9616,
+      "name": "short-page-job-16",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9617,
+      "name": "short-page-job-17",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
+    },
+    {
+      "id": 9618,
+      "name": "short-page-job-18",
+      "status": "success",
+      "stage": "test",
+      "created_at": "2026-12-04T09:59:59.000Z",
+      "ref": "main-tools",
+      "allow_failure": false,
+      "duration": 300.333,
+      "queued_duration": 1.0,
+      "started_at": "2026-12-04T10:00:00.123Z",
+      "finished_at": "2026-12-04T10:05:00.456Z"
     }
   ],
   "emptyJobs": []

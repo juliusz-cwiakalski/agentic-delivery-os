@@ -56,9 +56,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * The 2xx body as log text. The provider's trace surface yields text; a JSON
  * envelope (`{ "text": string }`) is accepted too, so a text body costs no
  * second transport shape and a successful text response is never a payload
- * failure.
+ * failure. An ABSENT body — the value both production transports produce for an
+ * empty response — is the observed empty trace, never a malformation.
  */
 const logTextOf = (body: unknown): string | undefined => {
+  if (body === undefined) return "";
   if (typeof body === "string") return body;
   if (isRecord(body) && typeof body.text === "string") return body.text;
   return undefined;

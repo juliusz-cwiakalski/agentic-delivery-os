@@ -120,13 +120,16 @@ describe("TC-GLB-LAND-001 the crafted title is the squash subject and the messag
 
 describe("TC-GLB-LAND-002 the expected head is binding", () => {
   test("a mismatch refuses naming both heads, and a match lands", async () => {
+    // The documented structured refusal costs the landing AND the read-back it
+    // triggers; the read-back observes the request unmerged, so nothing landed.
     const refused = clientWith([
       {
         url: MERGE_URL,
         method: "PUT",
         status: 409,
-        body: { message: "SHA mismatch", sha: MERGE_HEAD },
+        body: { message: "SHA does not match HEAD of source branch", sha: MERGE_HEAD },
       },
+      { url: READ_URL, method: "GET", body: mergedBody({ state: "opened" }) },
     ]);
     const mismatch = await refused.client.mergeDeliveryRequest({
       deliveryRequest: LANDING,
@@ -139,7 +142,9 @@ describe("TC-GLB-LAND-002 the expected head is binding", () => {
       expect(mismatch.detail).toContain(HEAD);
       expect(mismatch.detail).toContain(MERGE_HEAD);
     }
-    expect(refused.requests).toHaveLength(1);
+    // Two requests — one landing and one read-back — and exactly one landing.
+    expect(refused.requests.map((request) => request.method)).toEqual(["PUT", "GET"]);
+    expect(refused.requests.filter((request) => request.method === "PUT")).toHaveLength(1);
 
     const landed = clientWith([{ url: MERGE_URL, method: "PUT", body: mergedBody() }]);
     const success = await landed.client.mergeDeliveryRequest({
@@ -210,34 +215,33 @@ describe("TC-GLB-LAND-003 the excluded strategies are not representable", () => 
   });
 });
 
-describe("TC-GLB-LAND-004 an already-merged answer is success only after an observed read-back", () => {
-  test("already merged plus a merged read-back succeeds with one read-back", async () => {
-    const { client, requests } = clientWith([
-      {
-        url: MERGE_URL,
-        method: "PUT",
-        status: 405,
-        body: { message: "Merge request is already merged" },
-      },
-      { url: READ_URL, method: "GET", body: mergedBody() },
-    ]);
-    const outcome = requireValue(
-      await client.mergeDeliveryRequest({ deliveryRequest: LANDING, strategy: "squash" }),
-      "already merged",
-    );
-    expect(outcome.merged).toBe(true);
-    expect(outcome.mergeCommitSha).toBe("c".repeat(40));
-    expect(requests.map((request) => request.method)).toEqual(["PUT", "GET"]);
-  });
+describe("TC-GLB-LAND-004 a structured 405 or 409 is success only after an observed read-back", () => {
+  const DOCUMENTED_405 = { message: "405 Method Not Allowed" };
+  const DOCUMENTED_409 = { message: "SHA does not match HEAD of source branch" };
 
-  test("an already-merged answer with an unmerged read-back keeps the failure", async () => {
-    const { client } = clientWith([
-      {
-        url: MERGE_URL,
-        method: "PUT",
-        status: 405,
-        body: { message: "Merge request is already merged" },
-      },
+  for (const arm of [
+    { name: "the documented 405", status: 405, body: DOCUMENTED_405 },
+    { name: "the documented 409", status: 409, body: DOCUMENTED_409 },
+  ] as const) {
+    test(`${arm.name} plus a merged read-back succeeds with exactly one landing and one read-back`, async () => {
+      const { client, requests } = clientWith([
+        { url: MERGE_URL, method: "PUT", status: arm.status, body: arm.body },
+        { url: READ_URL, method: "GET", body: mergedBody() },
+      ]);
+      const outcome = requireValue(
+        await client.mergeDeliveryRequest({ deliveryRequest: LANDING, strategy: "squash" }),
+        arm.name,
+      );
+      expect(outcome.merged).toBe(true);
+      expect(outcome.mergeCommitSha).toBe("c".repeat(40));
+      expect(requests.map((request) => request.method)).toEqual(["PUT", "GET"]);
+      expect(requests.filter((request) => request.method === "PUT")).toHaveLength(1);
+    });
+  }
+
+  test("the documented 405 with an unmerged read-back keeps the classified failure", async () => {
+    const { client, requests } = clientWith([
+      { url: MERGE_URL, method: "PUT", status: 405, body: DOCUMENTED_405 },
       { url: READ_URL, method: "GET", body: mergedBody({ state: "opened" }) },
     ]);
     const outcome = await client.mergeDeliveryRequest({
@@ -245,7 +249,47 @@ describe("TC-GLB-LAND-004 an already-merged answer is success only after an obse
       strategy: "squash",
     });
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.httpStatus).toBe(405);
+    if (!outcome.ok) {
+      expect(outcome.code).toBe("provider.payload.invalid");
+      expect(outcome.httpStatus).toBe(405);
+    }
+    expect(requests.filter((request) => request.method === "PUT")).toHaveLength(1);
+  });
+
+  test("prose never decides: another status whose body says already merged is not promoted", async () => {
+    const { client, requests } = clientWith([
+      {
+        url: MERGE_URL,
+        method: "PUT",
+        status: 500,
+        body: { message: "Merge request is already merged" },
+      },
+    ]);
+    const outcome = await client.mergeDeliveryRequest({
+      deliveryRequest: LANDING,
+      strategy: "squash",
+    });
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.httpStatus).toBe(500);
+    expect(requests.map((request) => request.method)).toEqual(["PUT"]);
+  });
+
+  test("a 406 is inert: no read-back is issued and the classified failure stands", async () => {
+    const { client, requests } = clientWith([
+      {
+        url: MERGE_URL,
+        method: "PUT",
+        status: 406,
+        body: { message: "Merge request is already merged" },
+      },
+    ]);
+    const outcome = await client.mergeDeliveryRequest({
+      deliveryRequest: LANDING,
+      strategy: "squash",
+    });
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.httpStatus).toBe(406);
+    expect(requests.map((request) => request.method)).toEqual(["PUT"]);
   });
 
   test("the landing identity is absent when the provider supplies none", async () => {
@@ -335,6 +379,11 @@ describe("TC-GLB-LAND-007 a landing 404 is a payload failure with status", () =>
     for (const status of [409, 405, 500] as const) {
       const refused = clientWith([
         { url: MERGE_URL, method: "PUT", status, body: { message: "no" } },
+        // The structured 405/409 cost their read-back; it observes no merged
+        // truth, so the classified failure stands with its own status.
+        ...(status === 409 || status === 405
+          ? [{ url: READ_URL, method: "GET" as const, body: mergedBody({ state: "opened" }) }]
+          : []),
       ]);
       const result = await refused.client.mergeDeliveryRequest({
         deliveryRequest: LANDING,

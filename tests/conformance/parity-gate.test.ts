@@ -1640,9 +1640,10 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
     );
   });
 
-  test("removing the GitLab trace moves pipeline-model and the gate names that class", async () => {
-    // From phase 4 the trace address lives on the job-listing routes, so the
-    // removal harness strips it from the jobs (and any pipeline-level copy).
+  test("removing the GitLab job identity moves pipeline-model and the gate names that class", async () => {
+    // The trace address derives from the provider's own job `id` (phase 8), so
+    // the removal harness strips that id: without it the job page cannot be
+    // normalized into a run carrying a trace address at all.
     const base = loadMockTenant("gitlab");
     const tenant: MockTenant = {
       ...base,
@@ -1650,7 +1651,7 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
         if (Array.isArray(route.body)) {
           for (const job of route.body) {
             const record = asRecord(job);
-            if (record !== undefined) delete record.trace;
+            if (record !== undefined) delete record.id;
           }
           return route;
         }

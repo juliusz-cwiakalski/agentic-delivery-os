@@ -158,7 +158,11 @@ describe("TC-GLB-THREAD-002 an unresolved or unobservable answer is a failure", 
       threadId: THREAD_ID,
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.detail).toContain("without a resolvable thread");
+    if (!result.ok) {
+      expect(result.code).toBe("provider.payload.invalid");
+      expect(result.detail).toContain(THREAD_ID);
+      expect(result.detail).toContain("not a resolvable review thread");
+    }
   });
 
   test("a returned discussion with another identity fails naming both", async () => {
@@ -211,6 +215,62 @@ describe("TC-GLB-THREAD-003 a write 404, another non-2xx and a transport failure
       expect(guard.calls).toEqual([]);
     } finally {
       guard.restore();
+    }
+  });
+});
+
+describe("TC-GLB-THREAD-005 a non-resolvable discussion is never resolved through this operation", () => {
+  test("the write's own answer refuses it: one request, no resolution reported, nothing written as resolved", async () => {
+    const { client, requests } = clientWith([
+      {
+        url: DISCUSSION_URL,
+        method: "PUT",
+        body: {
+          id: THREAD_ID,
+          notes: [{ id: 9001, resolvable: false, resolved: false }],
+        },
+      },
+    ]);
+    const result = await client.resolveDeliveryThread({
+      deliveryRequest: LANDING,
+      threadId: THREAD_ID,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("provider.payload.invalid");
+      expect(result.detail).toContain(THREAD_ID);
+      expect(result.detail).toContain("not a resolvable review thread");
+      // Never reported resolved: there is no value at all.
+      expect(Object.hasOwn(result, "value")).toBe(false);
+    }
+    // Exactly one provider request: the operation is a pure function of its
+    // inputs and keeps no per-client memory to refuse ahead of the write.
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.method).toBe("PUT");
+  });
+
+  test("a refusal status refuses it too, and the two refusals stay distinguishable", async () => {
+    const refused = clientWith([
+      { url: DISCUSSION_URL, method: "PUT", status: 403, body: { message: "forbidden" } },
+    ]);
+    const statusResult = await refused.client.resolveDeliveryThread({
+      deliveryRequest: LANDING,
+      threadId: THREAD_ID,
+    });
+    expect(statusResult.ok).toBe(false);
+    if (!statusResult.ok) expect(statusResult.httpStatus).toBe(403);
+
+    const unknown = clientWith([
+      { url: DISCUSSION_URL, method: "PUT", status: 404, body: { message: "404 Not Found" } },
+    ]);
+    const unknownResult = await unknown.client.resolveDeliveryThread({
+      deliveryRequest: LANDING,
+      threadId: THREAD_ID,
+    });
+    expect(unknownResult.ok).toBe(false);
+    if (!unknownResult.ok) {
+      expect(unknownResult.httpStatus).toBe(404);
+      expect(unknownResult.detail).toContain("HTTP 404");
     }
   });
 });

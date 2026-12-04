@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04",
+  "provenance": "hand-authored-synthetic 2026-12-04 from the pinned binary's -i output shape (glab 1.135.0, capture in glab-version-capture.json); the text arms are the exact bytes after the header terminator, with no trim and no CRLF rewrite",
   "cases": {
     "proxy-preamble": {
       "stdout": "HTTP/1.1 200 Connection established\n\nHTTP/2.0 201 Created\ncontent-type: application/json\n\n{\"id\":42}\n",
@@ -27,14 +27,42 @@
       "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\nnot json at all\n",
       "expected": {
         "status": 200,
-        "body": "not json at all"
+        "body": "not json at all\n"
       }
     },
     "text-success": {
       "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\nTail line 1\nTail line 2\n",
       "expected": {
         "status": 200,
-        "body": "Tail line 1\nTail line 2"
+        "body": "Tail line 1\nTail line 2\n"
+      }
+    },
+    "leading-whitespace": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\n  indented first line\nplain\n",
+      "expected": {
+        "status": 200,
+        "body": "  indented first line\nplain\n"
+      }
+    },
+    "crlf": {
+      "stdout": "HTTP/2.0 200 OK\r\ncontent-type: text/plain\r\n\r\nline one\r\nline two\r\n",
+      "expected": {
+        "status": 200,
+        "body": "line one\r\nline two\r\n"
+      }
+    },
+    "trailing-newline": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\nonly line\n",
+      "expected": {
+        "status": 200,
+        "body": "only line\n"
+      }
+    },
+    "empty-body": {
+      "stdout": "HTTP/2.0 204 No Content\ncontent-type: text/plain\n\n",
+      "expected": {
+        "status": 204,
+        "noBody": true
       }
     }
   }

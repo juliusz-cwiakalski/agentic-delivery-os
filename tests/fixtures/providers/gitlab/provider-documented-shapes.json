@@ -1,0 +1,302 @@
+{
+  "provenance": "GitLab REST reference, captured 2026-12-04: Merge requests API ('Get a single merge request', 'Create a merge request', 'Update a merge request', 'Merge a merge request', 'List merge request discussions'), Pipelines API ('List project pipelines'), Jobs API ('List all jobs by pipeline', 'Get a job trace') and Merge requests API ('Resolve a merge request thread'). Values are the documented field shapes with example hosts and declared placeholders; no URL and no email address appears in this file.",
+  "addressing": {
+    "projectPath": "project-placeholder",
+    "mrIid": 42,
+    "commitSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "failedJobId": 9002,
+    "createdMrIid": 43,
+    "threadId": "discussion-placeholder"
+  },
+  "reads": [
+    {
+      "case": "readDeliveryRequest",
+      "provenance": "Merge requests API, 'Get a single merge request' and 'List merge request discussions' (captured 2026-12-04)",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "title": "Documented shape request",
+            "description": "Documented shape body",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "can_be_merged",
+            "detailed_merge_status": "mergeable",
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "created_at": "2026-12-04T09:00:00.000Z",
+            "updated_at": "2026-12-04T09:10:00.000Z"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions?per_page=100",
+          "status": 200,
+          "body": [
+            {
+              "id": "discussion-placeholder",
+              "individual_note": false,
+              "notes": [
+                {
+                  "id": 1,
+                  "type": null,
+                  "resolvable": true,
+                  "resolved": true,
+                  "author": {
+                    "id": 1,
+                    "username": "reviewer-placeholder",
+                    "bot": false
+                  },
+                  "created_at": "2026-12-04T09:05:00.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "readPipelineRun",
+      "provenance": "Pipelines API, 'List project pipelines' and Jobs API, 'List all jobs by pipeline' (captured 2026-12-04; the jobs endpoint returns 20 results at a time by default)",
+      "argument": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678&per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 501,
+              "iid": 11,
+              "project_id": 7,
+              "status": "failed",
+              "source": "push",
+              "ref": "main-tools",
+              "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "created_at": "2026-12-04T09:00:00.000Z",
+              "updated_at": "2026-12-04T09:20:00.000Z"
+            }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines/501/jobs?per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 9001,
+              "name": "build",
+              "status": "success",
+              "stage": "build",
+              "created_at": "2026-12-04T09:00:01.000Z",
+              "started_at": "2026-12-04T09:00:02.000Z",
+              "finished_at": "2026-12-04T09:04:02.000Z",
+              "duration": 240.5,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
+            },
+            {
+              "id": 9002,
+              "name": "unit",
+              "status": "failed",
+              "stage": "test",
+              "created_at": "2026-12-04T09:04:03.000Z",
+              "started_at": "2026-12-04T09:04:04.000Z",
+              "finished_at": "2026-12-04T09:12:04.000Z",
+              "duration": 480.0,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "readLogExcerpt",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace' (captured 2026-12-04): a successful trace is text/plain, not JSON",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/short.txt"
+        }
+      ]
+    }
+  ],
+  "writes": [
+    {
+      "case": "writeDeliveryRequestCreate",
+      "provenance": "Merge requests API, 'Create a merge request' 201 answer (captured 2026-12-04)",
+      "argument": {
+        "kind": "create",
+        "sourceRef": "feat/GH-337/provider-shapes",
+        "targetRef": "main-tools",
+        "title": "Documented shape create",
+        "body": "Documented shape body"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/projects/project-placeholder/merge_requests",
+          "status": 201,
+          "body": {
+            "id": 4300,
+            "iid": 43,
+            "project_id": 7,
+            "title": "Documented shape create",
+            "description": "Documented shape body",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "cannot_be_merged",
+            "detailed_merge_status": "checking",
+            "sha": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ]
+    },
+    {
+      "case": "writeDeliveryRequestUpdate",
+      "provenance": "Merge requests API, 'Update a merge request' 200 answer (captured 2026-12-04)",
+      "argument": {
+        "kind": "update",
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "title": "Documented shape update"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "title": "Documented shape update",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "can_be_merged",
+            "detailed_merge_status": "mergeable",
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ]
+    },
+    {
+      "case": "resolveDeliveryThread",
+      "provenance": "Merge requests API, 'Resolve a merge request thread' 200 answer (captured 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "threadId": "discussion-placeholder"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions/discussion-placeholder?resolved=true",
+          "status": 200,
+          "body": {
+            "id": "discussion-placeholder",
+            "individual_note": false,
+            "notes": [
+              {
+                "id": 2,
+                "type": null,
+                "resolvable": true,
+                "resolved": true,
+                "author": {
+                  "id": 1,
+                  "username": "reviewer-placeholder",
+                  "bot": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "case": "mergeDeliveryRequestMerged",
+      "provenance": "Merge requests API, 'Merge a merge request' 200 answer with merged truth (captured 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash",
+        "commitTitle": "chore: documented shape",
+        "commitMessage": "Documented shape body"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "state": "merged",
+            "merge_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "squash_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "detailed_merge_status": "merged"
+          }
+        }
+      ]
+    },
+    {
+      "case": "mergeDeliveryRequestAlreadyMergedRefusal",
+      "provenance": "Merge requests API, 'Merge a merge request' documented refusal 405 carrying '405 Method Not Allowed', plus the 'Get a single merge request' read-back observing merged truth (captured 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 405,
+          "body": {
+            "message": "405 Method Not Allowed"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "state": "merged",
+            "merge_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "detailed_merge_status": "merged"
+          }
+        }
+      ]
+    }
+  ]
+}

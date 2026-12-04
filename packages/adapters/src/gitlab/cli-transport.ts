@@ -49,6 +49,12 @@ export type GitlabChildRunnerResult = {
   readonly stderr: string;
   readonly status: number;
   readonly timedOut: boolean;
+  /**
+   * Set when the runtime stopped the child because its output exceeded the
+   * declared buffer. The runtime reports a string `code`, no `killed` flag and
+   * a truncated stdout, so this fact can never be inferred from the bytes.
+   */
+  readonly outputExceeded?: boolean;
 };
 
 /**
@@ -122,17 +128,79 @@ export type GitlabCliTransportOptions = {
   /**
    * The declared `glab api --hostname` identity. Required: the transport can
    * never re-derive a host from a request URL.
+   *
+   * Limitation: `glab api --hostname` rejects an IP-literal or a `host:port`
+   * identity ("invalid hostname"), and this transport forwards no stderr, so a
+   * port-bearing instance address would turn every request into an anonymous
+   * status-less failure. Such an instance needs glab's own `api_host`
+   * configuration; self-managed onboarding is out of scope here, so nothing is
+   * validated and no configuration key exists.
    */
   readonly hostname: string;
   readonly timeoutMs?: number;
   readonly maxResponseBytes?: number;
 };
 
-/** The declared CLI version window; a version outside it is refused at the probe. */
-export const GITLAB_CLI_VERSION_WINDOW = { minimum: "1.30.0", maximum: "1.99.99" } as const;
+/**
+ * The declared CLI version window; a version outside it is refused at the probe.
+ *
+ * Both bounds are declared adapter data. Their PROVENANCE is the committed
+ * capture of the reference host's binary
+ * (`tests/fixtures/providers/gitlab/glab-version-capture.json`: `glab 1.135.0
+ * (7806b38)`, captured 2026-12-04), which verifies the emitted argv on that
+ * host and sits inside the window. The window is never decided by a fixture:
+ * the capture is bytes the real binary printed, and a parser that cannot read
+ * them fails the shape-guard suite rather than falling back to a default.
+ *
+ * The ceiling is a coarse sanity bound that refuses a future major release, not
+ * a tracker of the vendor's minor cadence: a three-digit minor (`1.135.0`) is
+ * inside it, and any bound that excluded the reference host could only ever
+ * degrade every request to the declared `api` fallback.
+ */
+export const GITLAB_CLI_VERSION_WINDOW = { minimum: "1.30.0", maximum: "1.999.99" } as const;
 
 /** The declared bounded output buffer for one CLI invocation. */
 export const GITLAB_CLI_MAX_OUTPUT_BYTES = 1024 * 1024;
+
+/**
+ * The runtime error code `execFile` reports when a child exceeds `maxBuffer`:
+ * the child is stopped, `killed` is not reported, and stdout is truncated. A
+ * truncated body is never a provider answer, so it must never become a
+ * status-200 payload.
+ */
+export const GITLAB_CLI_OUTPUT_BOUND_ERROR_CODE = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" as const;
+
+/** True when a child-runner error is the runtime's own output-bound stop. */
+export const isGitlabOutputBoundExceeded = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { readonly code?: unknown }).code === GITLAB_CLI_OUTPUT_BOUND_ERROR_CODE;
+
+/**
+ * The ONE mapping from a settled child process to a runner result.
+ *
+ * The production `execFile` default uses it, and the bound test drives it with
+ * the error shape the runtime itself reports, so the overflow classification is
+ * the production mapping and not a transport reaction to an injected flag.
+ */
+export const classifyGitlabChildOutcome = (input: {
+  readonly error: unknown;
+  readonly stdout: string;
+  readonly stderr: string;
+}): GitlabChildRunnerResult => {
+  const error = input.error;
+  const numericCode =
+    typeof (error as { readonly code?: unknown } | null)?.code === "number"
+      ? (error as { readonly code: number }).code
+      : undefined;
+  return {
+    stdout: input.stdout,
+    stderr: input.stderr,
+    status: error === null || error === undefined ? 0 : (numericCode ?? 1),
+    timedOut: error !== null && (error as { readonly killed?: boolean } | null)?.killed === true,
+    ...(isGitlabOutputBoundExceeded(error) ? { outputExceeded: true } : {}),
+  };
+};
 
 /** The API root `glab api` already addresses; a shaped path is served relative to it. */
 const API_ROOT = "api/v4";
@@ -154,31 +222,41 @@ const execFileRunner: GitlabChildRunner = (file, args, options) =>
         encoding: "utf8",
       },
       (error, stdout, stderr) => {
-        const status =
-          error === null
-            ? 0
-            : typeof (error as { readonly code?: unknown }).code === "number"
-              ? (error as { readonly code: number }).code
-              : 1;
-        resolve({
-          stdout,
-          stderr,
-          status,
-          timedOut: error !== null && (error as { readonly killed?: boolean }).killed === true,
-        });
+        resolve(classifyGitlabChildOutcome({ error, stdout, stderr }));
       },
     );
     if (options.input !== undefined) child.stdin?.end(options.input);
   });
 
-const VERSION_PATTERN = /\bglab version (\d+)\.(\d+)\.(\d+)/u;
+/** One dotted version triple, the single grammar both the output and the window use. */
+const VERSION_TRIPLE = String.raw`(\d+)\.(\d+)\.(\d+)`;
 
-const parseVersion = (text: string): readonly [number, number, number] | undefined => {
-  const match = VERSION_PATTERN.exec(text);
+/**
+ * The version line the pinned binary prints, `glab X.Y.Z (build)`, and the
+ * `glab version X.Y.Z` form the binary also tolerates.
+ */
+const VERSION_PATTERN = new RegExp(String.raw`\bglab(?:\s+version)?\s+${VERSION_TRIPLE}`, "u");
+
+/** The declared window literal, parsed by the same grammar. */
+const WINDOW_PATTERN = new RegExp(`^${VERSION_TRIPLE}$`, "u");
+
+const tripleOf = (match: RegExpExecArray | null): readonly [number, number, number] | undefined => {
   if (match === null) return undefined;
   const [, major, minor, patch] = match;
   if (major === undefined || minor === undefined || patch === undefined) return undefined;
   return [Number(major), Number(minor), Number(patch)];
+};
+
+const parseVersion = (text: string): readonly [number, number, number] | undefined =>
+  tripleOf(VERSION_PATTERN.exec(text));
+
+/** Parse a declared window bound; a malformed declaration is a programming error. */
+const parseDeclaredVersion = (literal: string): readonly [number, number, number] => {
+  const parsed = tripleOf(WINDOW_PATTERN.exec(literal));
+  if (parsed === undefined) {
+    throw new TypeError(`GitLab CLI version window bound ${JSON.stringify(literal)} is malformed`);
+  }
+  return parsed;
 };
 
 const compareVersions = (
@@ -192,12 +270,8 @@ const compareVersions = (
   return 0;
 };
 
-const DECLARED_MINIMUM = parseVersion(`glab version ${GITLAB_CLI_VERSION_WINDOW.minimum}`) ?? [
-  1, 30, 0,
-];
-const DECLARED_MAXIMUM = parseVersion(`glab version ${GITLAB_CLI_VERSION_WINDOW.maximum}`) ?? [
-  1, 99, 99,
-];
+const DECLARED_MINIMUM = parseDeclaredVersion(GITLAB_CLI_VERSION_WINDOW.minimum);
+const DECLARED_MAXIMUM = parseDeclaredVersion(GITLAB_CLI_VERSION_WINDOW.maximum);
 
 /** The three isolated directories the child environment points at (C-3). */
 const ISOLATED_CONFIG_NAME = "jaiship-glab-config";
@@ -296,6 +370,31 @@ const argvFor = (request: ProviderRequest, hostname: string): readonly string[] 
 
 const STATUS_LINE = /^HTTP\/[\d.]+\s+(\d{3})(?:\s|$)/u;
 
+/** One line at a byte offset: its content (CR stripped) and where the next line starts. */
+const lineAt = (text: string, offset: number): { readonly text: string; readonly next: number } => {
+  const newline = text.indexOf("\n", offset);
+  if (newline === -1)
+    return { text: text.slice(offset).replace(/\r$/u, ""), next: text.length + 1 };
+  return { text: text.slice(offset, newline).replace(/\r$/u, ""), next: newline + 1 };
+};
+
+/** The header terminator's end offset, so the body starts at the byte after it. */
+const headerTerminatorEnd = (text: string, from: number): number | undefined => {
+  let found = -1;
+  let width = 0;
+  for (const [delimiter, length] of [
+    ["\r\n\r\n", 4],
+    ["\n\n", 2],
+  ] as const) {
+    const at = text.indexOf(delimiter, from);
+    if (at !== -1 && (found === -1 || at < found)) {
+      found = at;
+      width = length;
+    }
+  }
+  return found === -1 ? undefined : found + width;
+};
+
 /**
  * Reconstruct `{ status, body }` from `-i` output.
  *
@@ -303,49 +402,48 @@ const STATUS_LINE = /^HTTP\/[\d.]+\s+(\d{3})(?:\s|$)/u;
  * line stops at that block's pre-body region, so a body line shaped like
  * `HTTP/<ver> <code>` can never override the real status. A status block whose
  * body region begins with another status line is an intermediate response (a
- * proxy preamble or a redirect hop with no body) and the scan continues. The
- * body is JSON when it parses and otherwise the exact text it was, because the
- * job-trace surface yields text. An absent or unparsable status block is refused
+ * proxy preamble or a redirect hop with no body) and the scan continues.
+ *
+ * The header terminator is located by byte offset and everything after it is
+ * returned UNTOUCHED: no line split, no re-join, no trim, no CRLF rewrite. The
+ * body is JSON when the exact bytes parse as JSON and otherwise the exact text
+ * it was, because the job-trace surface yields text and a byte prefix is the
+ * excerpt's whole authority. An absent or unparsable status block is refused
  * rather than assumed to be 200 (RSK-2, C-6).
  */
 const parseIncludedResponse = (stdout: string, boundBytes: number): ProviderResponse => {
   if (Buffer.byteLength(stdout, "utf8") > boundBytes) {
     throw new Error("GitLab CLI response exceeded the declared output bound");
   }
-  const lines = stdout.split(/\r?\n/u);
-  let status: number | undefined;
-  let bodyStart = -1;
-  let index = 0;
-  while (index < lines.length) {
-    const match = STATUS_LINE.exec(lines[index] ?? "");
+  let offset = 0;
+  while (offset <= stdout.length) {
+    const statusLine = lineAt(stdout, offset);
+    const match = STATUS_LINE.exec(statusLine.text);
     if (match?.[1] === undefined) {
-      index += 1;
+      offset = statusLine.next;
       continue;
     }
-    // The header region ends at the first empty line after the status line.
-    let terminator = index + 1;
-    while (terminator < lines.length && (lines[terminator] ?? "").length > 0) terminator += 1;
-    const afterTerminator = terminator + 1;
-    const nextLine = afterTerminator < lines.length ? (lines[afterTerminator] ?? "") : undefined;
-    if (nextLine !== undefined && STATUS_LINE.test(nextLine)) {
-      index = afterTerminator;
+    const afterHeaders = headerTerminatorEnd(stdout, offset + statusLine.text.length);
+    if (afterHeaders === undefined) {
+      // A block with no terminator carries no body region at all.
+      return { status: Number(match[1]), body: undefined };
+    }
+    // A body region that begins with another status line is another hop.
+    if (STATUS_LINE.test(lineAt(stdout, afterHeaders).text)) {
+      offset = afterHeaders;
       continue;
     }
-    status = Number(match[1]);
-    bodyStart = afterTerminator;
-    break;
+    const status = Number(match[1]);
+    const bodyText = stdout.slice(afterHeaders);
+    if (bodyText.length === 0) return { status, body: undefined };
+    try {
+      const body: unknown = JSON.parse(bodyText);
+      return { status, body };
+    } catch {
+      return { status, body: bodyText };
+    }
   }
-  if (status === undefined) {
-    throw new Error("GitLab CLI output has no parsable status block");
-  }
-  const bodyText = lines.slice(bodyStart).join("\n").trim();
-  if (bodyText.length === 0) return { status, body: undefined };
-  try {
-    const body: unknown = JSON.parse(bodyText);
-    return { status, body };
-  } catch {
-    return { status, body: bodyText };
-  }
+  throw new Error("GitLab CLI output has no parsable status block");
 };
 
 /** Build the CLI transport over an injected child runner. */
@@ -375,6 +473,11 @@ export const createGitlabCliTransport = (options: GitlabCliTransportOptions): Pr
         throw new Error("GitLab CLI invocation failed");
       }
       if (result.timedOut) throw new Error("GitLab CLI invocation timed out");
+      if (result.outputExceeded === true) {
+        // The child was stopped at the declared bound and its stdout is a
+        // truncated prefix: a status-less transport failure, never a body.
+        throw new Error("GitLab CLI response exceeded the declared output bound");
+      }
       // The status block is authoritative whenever it parses, regardless of the
       // child's exit code; only a non-zero exit with no parsable block is a
       // status-less transport failure.
@@ -402,7 +505,7 @@ export const probeGitlabCli = async (input: {
   } catch {
     return { ok: false, code: "provider.cli.unavailable" };
   }
-  if (result.timedOut || result.status !== 0) {
+  if (result.timedOut || result.status !== 0 || result.outputExceeded === true) {
     return { ok: false, code: "provider.cli.unavailable" };
   }
   const version = parseVersion(result.stdout);

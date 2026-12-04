@@ -125,7 +125,10 @@ export const createGitLabNativeTransport = (): ProviderTransport => ({
       signal: AbortSignal.timeout(request.timeoutMs ?? CLOSEOUT_OPERATION_TIMEOUT_MS),
     });
     const text = await response.text();
-    if (text.trim().length === 0) return { status: response.status, body: undefined };
+    // Only a ZERO-LENGTH body is "absent": a whitespace-only body is returned as
+    // its exact bytes, so the native path and the CLI path agree on what an
+    // empty response means and on what a text body is.
+    if (text.length === 0) return { status: response.status, body: undefined };
     try {
       const body: unknown = JSON.parse(text);
       return { status: response.status, body };
@@ -153,25 +156,19 @@ const DISCUSSION_PAGE_SIZE = 100;
  */
 const PIPELINES_PAGE_SIZE = 20;
 
+/**
+ * The ONE declared job-listing page bound (AC-F5-1, AC-F5-3). GitLab's jobs
+ * endpoint returns 20 results at a time by default (Jobs API, "List all jobs by
+ * pipeline"), so the size is sent on the wire as `per_page` and a page whose
+ * returned length reaches it fails the read: a hidden failed job must never be
+ * read as a green check.
+ */
+export const GITLAB_JOB_PAGE_SIZE = 20 as const;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isSuccess = (status: number): boolean => status >= 200 && status < 300;
-
-/** The documented "already merged" refusal prose; never a success signal itself. */
-const ALREADY_MERGED = /already\s+merged/iu;
-
-const firstMessage = (body: unknown): string | undefined => {
-  if (typeof body === "string") return body;
-  if (!isRecord(body)) return undefined;
-  const message = body.message;
-  if (typeof message === "string") return message;
-  if (Array.isArray(message)) {
-    const joined = message.filter((entry): entry is string => typeof entry === "string").join(" ");
-    return joined.length === 0 ? undefined : joined;
-  }
-  return undefined;
-};
 
 const commitIdentityOf = (body: unknown): string | undefined => {
   if (!isRecord(body)) return undefined;
@@ -189,15 +186,8 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
   const transport = options.transport ?? createGitLabNativeTransport();
   const timeoutMs = options.timeoutMs ?? CLOSEOUT_OPERATION_TIMEOUT_MS;
   const context = { systemName: options.instance.instanceName };
-  /**
-   * The per-client, per-instance discussion index built by the delivery-request
-   * read: it lets a resolution request refuse a discussion the provider marked
-   * non-resolvable WITHOUT a provider request. It is bounded by the reads this
-   * client performed, never persisted, and never shared between instances.
-   */
-  const discussionResolvability = new Map<string, boolean>();
-  const discussionKey = (mergeRequestIid: number, threadId: string): string =>
-    `${mergeRequestIid}:${threadId}`;
+  /** The declared project's API root: the base every per-job trace address uses. */
+  const projectApiRoot = `${baseUrl}/api/v4/projects/${project}`;
 
   const authorizedHeaders = (): ProviderReadResult<Readonly<Record<string, string>>> => {
     const auth = options.instance.authMethod;
@@ -324,14 +314,8 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
           discussions.value.status,
         );
       }
-      for (const entry of page) {
-        if (!isRecord(entry) || typeof entry.id !== "string") continue;
-        const notes = Array.isArray(entry.notes) ? entry.notes : [];
-        discussionResolvability.set(
-          discussionKey(mergeRequestIid, entry.id),
-          notes.some((note) => isRecord(note) && note.resolvable === true),
-        );
-      }
+      // No per-client memory of what a read learned: the member stays a pure
+      // function of its inputs (NFR-7, AC-F8-3).
       const threads = normalizeDiscussions(page);
       if (!threads.ok) return withStatus(threads, discussions.value.status);
       return withStatus(
@@ -347,13 +331,16 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
         `/api/v4/projects/${project}/pipelines?sha=${encodeURIComponent(commitSha)}&per_page=${encodeURIComponent(String(PIPELINES_PAGE_SIZE))}`,
       );
       if (!listing.ok) return listing;
-      if (!isRecord(listing.value.body) || !Array.isArray(listing.value.body.pipelines)) {
+      // The provider's listing is a BARE ARRAY; `[]` is the observed empty set
+      // and any other body — the invented `{ pipelines: [...] }` wrapper
+      // included — is a payload failure carrying its status.
+      const entries = listing.value.body;
+      if (!Array.isArray(entries)) {
         return providerPayloadFailure(
-          "GitLab pipeline payload has no pipelines array",
+          "GitLab pipeline listing is not an array",
           listing.value.status,
         );
       }
-      const entries = listing.value.body.pipelines;
       if (entries.length >= PIPELINES_PAGE_SIZE) {
         return providerPayloadFailure(
           `GitLab pipeline listing page fullness reached the declared page size ${PIPELINES_PAGE_SIZE} (returned ${entries.length}); the pipeline set may be truncated`,
@@ -377,13 +364,29 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
         const pipelineSha = entry.sha;
         if (typeof pipelineSha === "string" && pipelineSha !== commitSha) continue;
         const jobs = await get(
-          `/api/v4/projects/${project}/pipelines/${encodeURIComponent(String(id))}/jobs`,
+          `/api/v4/projects/${project}/pipelines/${encodeURIComponent(String(id))}/jobs?per_page=${encodeURIComponent(String(GITLAB_JOB_PAGE_SIZE))}`,
         );
         if (!jobs.ok) return jobs;
-        jobsByPipeline.set(String(id), jobs.value.body);
+        const jobPage = jobs.value.body;
+        if (!Array.isArray(jobPage)) {
+          return providerPayloadFailure(
+            `GitLab pipeline ${String(id)} job listing is not an array`,
+            jobs.value.status,
+          );
+        }
+        if (jobPage.length >= GITLAB_JOB_PAGE_SIZE) {
+          return providerPayloadFailure(
+            `GitLab pipeline ${String(id)} job page fullness reached the declared page size ${GITLAB_JOB_PAGE_SIZE} (returned ${jobPage.length}); the job set may be truncated`,
+            jobs.value.status,
+          );
+        }
+        jobsByPipeline.set(String(id), jobPage);
       }
       return withStatus(
-        normalizePipelines(listing.value.body, context, commitSha, { jobsByPipeline }),
+        normalizePipelines(entries, context, commitSha, {
+          jobsByPipeline,
+          traceBaseUrl: projectApiRoot,
+        }),
         listing.value.status,
       );
     },
@@ -532,10 +535,12 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
           value: sha === undefined ? { merged: true } : { merged: true, mergeCommitSha: sha },
         };
       }
-      if (
-        (response.status === 405 || response.status === 406 || response.status === 409) &&
-        ALREADY_MERGED.test(firstMessage(response.body) ?? "")
-      ) {
+      // The confirmation is the read-back, and it triggers on the STRUCTURED
+      // refusal status — the documented 405 and the 409 the delivered arm names
+      // — never on provider prose (spec section 10). The read-back alone
+      // decides: merged truth observed is success, anything else leaves the
+      // classified failure standing with its status.
+      if (response.status === 405 || response.status === 409) {
         const observed = await landedFromReadBack();
         if (observed.ok) return observed;
       }
@@ -558,14 +563,10 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
       if (input.threadId.length === 0) {
         return providerPayloadFailure("GitLab discussion identity is empty");
       }
-      if (discussionResolvability.get(discussionKey(iid, input.threadId)) === false) {
-        // A discussion the provider marks non-resolvable is not a review thread
-        // and cannot be resolved through this operation: refused by name with
-        // ZERO provider requests, distinct from an unknown identity.
-        return providerPayloadFailure(
-          `GitLab discussion ${input.threadId} is not a resolvable review thread`,
-        );
-      }
+      // No per-client memory: every resolution attempt costs exactly one
+      // provider request (NFR-7) and the WRITE'S OWN ANSWER decides. A
+      // discussion the provider does not mark resolvable therefore comes back
+      // without a resolvable note and is refused, whatever preceded it.
       const resolved = await send(
         "PUT",
         `/api/v4/projects/${project}/merge_requests/${encodeURIComponent(String(iid))}/discussions/${encodeURIComponent(input.threadId)}?resolved=true`,
@@ -574,7 +575,7 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
       const thread = normalizeDiscussionThread(resolved.value);
       if (thread === undefined) {
         return providerPayloadFailure(
-          `GitLab discussion ${input.threadId} answered without a resolvable thread`,
+          `GitLab discussion ${input.threadId} is not a resolvable review thread: the provider answered without a resolvable note, so nothing was written as resolved`,
         );
       }
       if (thread.threadId !== input.threadId) {

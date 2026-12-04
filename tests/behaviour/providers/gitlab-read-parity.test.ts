@@ -53,6 +53,8 @@ const mergeRequestUrl = (iid: number): string => `${BASE}${API_ROOT}/merge_reque
 const discussionsUrl = (iid: number, perPage = 100): string =>
   `${mergeRequestUrl(iid)}/discussions?per_page=${perPage}`;
 const DISCUSSION_URL = `${BASE}${API_ROOT}/merge_requests/42/discussions/thread-1?resolved=true`;
+const NON_RESOLVABLE_URL = `${BASE}${API_ROOT}/merge_requests/42/discussions/thread-3?resolved=true`;
+const UNKNOWN_THREAD_URL = `${BASE}${API_ROOT}/merge_requests/42/discussions/thread-404?resolved=true`;
 
 const mergeRequests = arrayField(
   readJson("tests/fixtures/providers/gitlab/merge-requests.json"),
@@ -126,6 +128,39 @@ describe("TC-GLB-READ-001 the read carries identity, refs, state, title, head an
     ]);
     expect(requests).toHaveLength(2);
     expect(requests[1]?.url).toBe(discussionsUrl(42));
+  });
+
+  test("the provider's three draft markers are stripped only when the provider asserts draft", async () => {
+    // Appended arms 6 to 8 of merge-requests.json: two drafts and one verbatim.
+    const bracketed = requireValue(
+      await readWith({
+        iid: 48,
+        mergeRequest: itemAt(mergeRequests, 6),
+      }).client.readDeliveryRequest(48),
+      "bracketed",
+    );
+    expect(bracketed.reviewState).toBe("draft");
+    expect(bracketed.title).toBe("bracketed seed");
+    const parenthesised = requireValue(
+      await readWith({
+        iid: 49,
+        mergeRequest: itemAt(mergeRequests, 7),
+      }).client.readDeliveryRequest(49),
+      "parenthesised",
+    );
+    expect(parenthesised.reviewState).toBe("draft");
+    expect(parenthesised.title).toBe("parenthesised seed");
+    // A title that begins with a marker while the provider asserts draft=false
+    // is copied VERBATIM: the state decides, not the text.
+    const verbatim = requireValue(
+      await readWith({
+        iid: 50,
+        mergeRequest: itemAt(mergeRequests, 8),
+      }).client.readDeliveryRequest(50),
+      "verbatim",
+    );
+    expect(verbatim.reviewState).not.toBe("draft");
+    expect(verbatim.title).toBe("Draft: verbatim seed");
   });
 
   test("the state is resolved by the declared table, never by prose", async () => {
@@ -220,6 +255,21 @@ describe("TC-GLB-READ-003 the read classification matrix", () => {
     if (!malformed.ok) {
       expect(malformed.code).toBe("provider.payload.invalid");
       expect(malformed.httpStatus).toBe(200);
+    }
+  });
+
+  test("a whitespace-only body is still not an object: the JSON read keeps its classification", async () => {
+    // Only a ZERO-LENGTH body is "absent" for the transports; a whitespace-only
+    // body reaches the normalizer as its exact bytes and is a payload failure.
+    const { client } = clientWith([
+      { url: mergeRequestUrl(42), method: "GET", body: " \n" },
+    ]);
+    const result = await client.readDeliveryRequest(42);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("provider.payload.invalid");
+      expect(result.httpStatus).toBe(200);
+      expect("detail" in result ? result.detail : "").toContain("not an object");
     }
   });
 
@@ -353,25 +403,87 @@ describe("TC-GLB-READ-007 no discussion body crosses the boundary", () => {
 });
 
 describe("TC-GLB-THREAD-005 a non-resolvable discussion never becomes a thread and never resolves", () => {
-  test("the read excludes it and the resolution refuses with zero provider requests", async () => {
+  /**
+   * The write's OWN answer decides: a 2xx carrying no resolvable note refuses
+   * the resolution, whatever preceded it. The operation keeps no memory, so the
+   * same input gives the same request count with and without a prior read.
+   */
+  const nonResolvableRoutes = (): FixtureRoute[] => [
+    { url: mergeRequestUrl(42), method: "GET", body: itemAt(mergeRequests, 0) },
+    { url: discussionsUrl(42), method: "GET", body: discussionRead },
+    {
+      url: NON_RESOLVABLE_URL,
+      method: "PUT",
+      body: { id: "thread-3", notes: [{ id: 9, resolvable: false, resolved: false }] },
+    },
+  ];
+
+  test("the read excludes it, then the write's own answer refuses it without a preceding read", async () => {
     const { client, requests } = readWith({ mergeRequest: itemAt(mergeRequests, 0) });
     const view = requireValue(await client.readDeliveryRequest(42), "read");
     expect(view.threads.map((thread) => thread.threadId)).not.toContain("thread-3");
-    const before = requests.length;
-    const refused = await client.resolveDeliveryThread({
-      deliveryRequest: {
-        systemName: instance.instanceName,
-        entityId: "42",
-      },
+    expect(requests.map((request) => request.method)).toEqual(["GET", "GET"]);
+  });
+
+  test("the same input gives the same request count with and without a prior read", async () => {
+    const withoutRead = clientWith(nonResolvableRoutes());
+    const refusedDirectly = await withoutRead.client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
       threadId: "thread-3",
     });
-    expect(refused.ok).toBe(false);
-    if (!refused.ok) {
-      expect(refused.code).toBe("provider.payload.invalid");
-      expect(refused.detail).toContain("thread-3");
-      expect(refused.detail).toContain("not a resolvable review thread");
+    expect(refusedDirectly.ok).toBe(false);
+    // Exactly ONE provider request per resolution attempt — never zero, never two.
+    expect(withoutRead.requests).toHaveLength(1);
+    expect(withoutRead.requests[0]?.url).toBe(NON_RESOLVABLE_URL);
+
+    const afterRead = clientWith(nonResolvableRoutes());
+    await afterRead.client.readDeliveryRequest(42);
+    const beforeResolution = afterRead.requests.length;
+    const refusedAfterRead = await afterRead.client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      threadId: "thread-3",
+    });
+    expect(afterRead.requests.length - beforeResolution).toBe(withoutRead.requests.length);
+    expect(refusedAfterRead).toEqual(refusedDirectly);
+    // The outcome, not a request-count mechanism: nothing was written as
+    // resolved and the discussion never becomes a thread.
+    expect(refusedAfterRead.ok).toBe(false);
+    if (!refusedAfterRead.ok) {
+      expect(refusedAfterRead.code).toBe("provider.payload.invalid");
+      expect(refusedAfterRead.detail).toContain("thread-3");
+      expect(refusedAfterRead.detail).toContain("not a resolvable review thread");
     }
-    expect(requests).toHaveLength(before);
+  });
+
+  test("the refusal is distinguishable from an unknown identity, both from structured data", async () => {
+    const unknown = clientWith([
+      {
+        url: UNKNOWN_THREAD_URL,
+        method: "PUT",
+        status: 404,
+        body: { message: "404 Not Found" },
+      },
+    ]);
+    const unknownResult = await unknown.client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      threadId: "thread-404",
+    });
+    expect(unknownResult.ok).toBe(false);
+    if (!unknownResult.ok) {
+      expect(unknownResult.code).toBe("provider.payload.invalid");
+      expect(unknownResult.httpStatus).toBe(404);
+      expect(unknownResult.detail).toContain("HTTP 404");
+    }
+    const nonResolvable = clientWith(nonResolvableRoutes());
+    const notAThread = await nonResolvable.client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      threadId: "thread-3",
+    });
+    expect(notAThread.ok).toBe(false);
+    if (!notAThread.ok) {
+      expect(Object.hasOwn(notAThread, "httpStatus")).toBe(false);
+      expect(notAThread.detail).not.toContain("HTTP 404");
+    }
   });
 
   test("a resolvable identity still resolves (control)", async () => {

@@ -9,12 +9,17 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
 import {
   createGitlabCliTransport,
   type GitlabChildRunner,
 } from "../../packages/adapters/src/gitlab/cli-transport";
 import { createGitLabClient, type GitLabClient } from "../../packages/adapters/src/gitlab/client";
+import {
+  createGitLabLogExcerptReader,
+  type GitLabLogExcerptReader,
+} from "../../packages/adapters/src/gitlab/log-excerpt";
 import type {
   ProviderRequest,
   ProviderTransport,
@@ -38,7 +43,10 @@ type RouteRequest = {
 
 type Route = {
   readonly name: string;
+  /** A client member, or absent for a reader route. */
   readonly member: string;
+  /** The bounded excerpt reader the text routes replay; never a client member. */
+  readonly reader: string;
   readonly argument: unknown;
   readonly requests: readonly RouteRequest[];
 };
@@ -74,6 +82,7 @@ const doc = (): {
         return {
           name: String(entry.name),
           member: String(entry.member),
+          reader: String(entry.reader ?? ""),
           argument: entry.argument,
           requests: requests
             .filter((request) => isRecord(request))
@@ -81,7 +90,10 @@ const doc = (): {
               method: String(request.method) as ProviderRequest["method"],
               path: String(request.path),
               status: Number(request.status),
-              body: request.body,
+              body:
+                typeof request.bodyFile === "string"
+                  ? readFileSync(request.bodyFile, "utf8")
+                  : request.body,
             })),
         };
       }),
@@ -117,12 +129,21 @@ const apiTransportFor = (
   };
 };
 
+/**
+ * The `-i` block for one wire answer. A string body is a text surface (the job
+ * trace), so it is spliced in BYTE-FOR-BYTE: no JSON encoding, no closing
+ * newline is added, and an absent body renders no body region at all.
+ */
 const statusBlockFor = (endpoint: string, method: string, route: Route): string => {
   const match = route.requests.find(
     (candidate) => candidate.method === method && candidate.path === `/${endpoint}`,
   );
   if (match === undefined) throw new Error(`unfixtured CLI request ${method} ${endpoint}`);
-  return `HTTP/2.0 ${match.status} OK\ncontent-type: application/json\n\n${JSON.stringify(match.body)}\n`;
+  const headers = `HTTP/2.0 ${match.status} OK\ncontent-type: ${
+    typeof match.body === "string" ? "text/plain" : "application/json"
+  }\n\n`;
+  if (match.body === undefined) return headers;
+  return `${headers}${typeof match.body === "string" ? match.body : JSON.stringify(match.body)}`;
 };
 
 const cliRunnerFor = (
@@ -146,6 +167,14 @@ const clientOver = (transport: ProviderTransport): GitLabClient =>
     instance,
     credentials,
     ...({ ["projectPath"]: addressing["projectPath"] } as Record<"projectPath", string>),
+    transport,
+  });
+
+const readerOver = (transport: ProviderTransport): GitLabLogExcerptReader =>
+  createGitLabLogExcerptReader({
+    instance,
+    credentials,
+    ...({ ["repositoryPath"]: addressing["projectPath"] } as Record<"repositoryPath", string>),
     transport,
   });
 
@@ -182,15 +211,18 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       const apiTransport = apiTransportFor(route);
       const apiClient = clientOver(apiTransport);
       const cli = cliRunnerFor(route);
-      const cliClient = clientOver(
-        createGitlabCliTransport({
-          runner: cli.runner,
-          environment: { PATH: "/opt/example/bin", TMPDIR: "/opt/example-tmp" },
-          hostname: new URL(doc().baseUrl).host,
-        }),
-      );
-      const viaApi = await invoke(apiClient, route.member, route.argument);
-      const viaCli = await invoke(cliClient, route.member, route.argument);
+      const cliTransport = createGitlabCliTransport({
+        runner: cli.runner,
+        environment: { PATH: "/opt/example/bin", TMPDIR: "/opt/example-tmp" },
+        hostname: new URL(doc().baseUrl).host,
+      });
+      const cliClient = clientOver(cliTransport);
+      const viaApi = route.reader
+        ? await readerOver(apiTransport).readLogExcerpt(String(route.argument))
+        : await invoke(apiClient, route.member, route.argument);
+      const viaCli = route.reader
+        ? await readerOver(cliTransport).readLogExcerpt(String(route.argument))
+        : await invoke(cliClient, route.member, route.argument);
       expect(viaCli).toEqual(viaApi);
       if (route.requests.length === 0) {
         // The transport-failure arm: both transports record the single attempt
@@ -208,7 +240,7 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
     });
   }
 
-  test("the route table covers exactly the members that exist at this commit", () => {
+  test("the route table covers exactly the surfaces that exist at this commit", () => {
     expect(doc().routes.map((route) => route.name)).toEqual([
       "read-delivery-request",
       "read-pipeline-run",
@@ -220,7 +252,15 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       "read-delivery-request-other-non-2xx",
       "read-delivery-request-malformed",
       "read-delivery-request-transport-failure",
+      "read-log-excerpt-text",
+      "read-log-excerpt-cap-boundary",
     ]);
+    // The two text routes replay the bounded excerpt reader, never a client member.
+    const readerRoutes = doc().routes.filter((route) => route.reader.length > 0);
+    expect(readerRoutes.map((route) => route.reader)).toEqual(["readLogExcerpt", "readLogExcerpt"]);
+    expect(
+      Object.keys(clientOver({ send: async () => ({ status: 200, body: {} }) })),
+    ).not.toContain("readLogExcerpt");
   });
 });
 
@@ -231,14 +271,16 @@ describe("TC-GLB-TRAN-008 zero network and zero live child processes", () => {
     try {
       for (const route of doc().routes) {
         const cli = cliRunnerFor(route);
-        const client = clientOver(
-          createGitlabCliTransport({
-            runner: cli.runner,
-            environment: { PATH: "/opt/example/bin", TMPDIR: "/opt/example-tmp" },
-            hostname: new URL(doc().baseUrl).host,
-          }),
-        );
-        await invoke(client, route.member, route.argument);
+        const transport = createGitlabCliTransport({
+          runner: cli.runner,
+          environment: { PATH: "/opt/example/bin", TMPDIR: "/opt/example-tmp" },
+          hostname: new URL(doc().baseUrl).host,
+        });
+        if (route.reader) {
+          await readerOver(transport).readLogExcerpt(String(route.argument));
+        } else {
+          await invoke(clientOver(transport), route.member, route.argument);
+        }
       }
       expect(network.calls).toEqual([]);
       expect(child.calls).toEqual([]);

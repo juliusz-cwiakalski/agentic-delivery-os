@@ -9,6 +9,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
+import { createGitlabCliTransport } from "../../../packages/adapters/src/gitlab/cli-transport";
+import { createGitLabNativeTransport } from "../../../packages/adapters/src/gitlab/client";
 import {
   boundGitLabLogExcerpt,
   createGitLabLogExcerptReader,
@@ -50,6 +52,51 @@ const readerWith = (
 const text = (file: string): string =>
   readFileSync(`tests/fixtures/providers/gitlab/log-traces/${file}`, "utf8");
 
+/** The production native transport over a scripted `fetch`; nothing reaches the network. */
+const installScriptedFetch = (
+  answer: () => { readonly status: number; readonly body: string },
+): { readonly calls: string[]; readonly restore: () => void } => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url =
+      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    calls.push(url);
+    const replied = answer();
+    return new Response(replied.body, { status: replied.status });
+  }) as typeof fetch;
+  return {
+    calls,
+    restore: () => {
+      globalThis.fetch = original;
+    },
+  };
+};
+
+const nativeReader = (): GitLabLogExcerptReader =>
+  createGitLabLogExcerptReader({
+    instance,
+    credentials,
+    ...({ ["repositoryPath"]: REPO_SLUG } as Record<"repositoryPath", string>),
+    transport: createGitLabNativeTransport(),
+  });
+
+/** The production CLI parser over an `-i` block the pinned binary would print. */
+const cliReader = (stdout: string): GitLabLogExcerptReader =>
+  createGitLabLogExcerptReader({
+    instance,
+    credentials,
+    ...({ ["repositoryPath"]: REPO_SLUG } as Record<"repositoryPath", string>),
+    transport: createGitlabCliTransport({
+      runner: async () => ({ stdout, stderr: "", status: 0, timedOut: false }),
+      environment: { PATH: "/opt/example/bin", TMPDIR: "/opt/example-tmp" },
+      hostname: "gitlab.example.com",
+    }),
+  });
+
+const statusBlock = (body: string): string =>
+  `HTTP/2.0 200 OK\ncontent-type: text/plain\n\n${body}`;
+
 describe("TC-GLB-EXCERPT-001 the closed shape and a faithful prefix", () => {
   test("a short trace is returned whole with its exact byte length", async () => {
     const body = text("short.txt");
@@ -88,8 +135,8 @@ describe("TC-GLB-EXCERPT-002 at the cap, one byte over and a multi-byte boundary
   });
 });
 
-describe("TC-GLB-EXCERPT-003 a text body and the JSON envelope are the same shape", () => {
-  test("both arms yield the closed shape with one request and a text success is never a payload failure", async () => {
+describe("TC-GLB-EXCERPT-003 a text body, an absent body and the JSON envelope", () => {
+  test("a text body and the JSON envelope yield the closed shape with one request", async () => {
     const body = "trace line\n";
     const asText = await readerWith([
       { url: TRACE_URL, method: "GET", body },
@@ -101,16 +148,102 @@ describe("TC-GLB-EXCERPT-003 a text body and the JSON envelope are the same shap
     expect(asEnvelope.ok).toBe(true);
     if (asText.ok && asEnvelope.ok) expect(asText.value).toEqual(asEnvelope.value);
   });
+
+  test("an absent 2xx body is the observed empty excerpt through both production transports", async () => {
+    const network = installScriptedFetch(() => ({ status: 200, body: "" }));
+    try {
+      const viaNative = await nativeReader().readLogExcerpt("9102");
+      expect(network.calls).toHaveLength(1);
+      expect(viaNative).toEqual({
+        ok: true,
+        value: { jobId: "9102", excerpt: "", truncated: false, byteLength: 0 },
+      });
+    } finally {
+      network.restore();
+    }
+    const viaCli = await cliReader(statusBlock("")).readLogExcerpt("9102");
+    expect(viaCli).toEqual({
+      ok: true,
+      value: { jobId: "9102", excerpt: "", truncated: false, byteLength: 0 },
+    });
+  });
+
+  test("a whitespace-only body is its exact bytes on both transports, never the empty excerpt", async () => {
+    const whitespace = " \n\t";
+    const network = installScriptedFetch(() => ({ status: 200, body: whitespace }));
+    let viaNative: Awaited<ReturnType<GitLabLogExcerptReader["readLogExcerpt"]>>;
+    try {
+      viaNative = await nativeReader().readLogExcerpt("9102");
+    } finally {
+      network.restore();
+    }
+    const viaCli = await cliReader(statusBlock(whitespace)).readLogExcerpt("9102");
+    expect(viaNative).toEqual(viaCli);
+    expect(viaNative.ok).toBe(true);
+    if (viaNative.ok) {
+      expect(viaNative.value.excerpt).toBe(whitespace);
+      expect(viaNative.value.byteLength).toBe(Buffer.byteLength(whitespace, "utf8"));
+      expect(viaNative.value.truncated).toBe(false);
+    }
+  });
+
+  test("a body of another shape is a payload failure with its status on both transports", async () => {
+    const malformed = JSON.stringify({ unexpected: "shape" });
+    const network = installScriptedFetch(() => ({ status: 200, body: malformed }));
+    try {
+      const viaNative = await nativeReader().readLogExcerpt("9102");
+      expect(viaNative.ok).toBe(false);
+      if (!viaNative.ok) {
+        expect(viaNative.code).toBe("provider.payload.invalid");
+        expect(viaNative.httpStatus).toBe(200);
+      }
+    } finally {
+      network.restore();
+    }
+    const viaCli = await cliReader(statusBlock(malformed)).readLogExcerpt("9102");
+    expect(viaCli.ok).toBe(false);
+    if (!viaCli.ok) {
+      expect(viaCli.code).toBe("provider.payload.invalid");
+      expect(viaCli.httpStatus).toBe(200);
+    }
+  });
+
+  test("the 26-byte reference body arrives as 26 bytes on both transports", async () => {
+    const reference = text("reference-26-bytes.txt");
+    expect(Buffer.byteLength(reference, "utf8")).toBe(26);
+    const network = installScriptedFetch(() => ({ status: 200, body: reference }));
+    let viaNative: Awaited<ReturnType<GitLabLogExcerptReader["readLogExcerpt"]>>;
+    try {
+      viaNative = await nativeReader().readLogExcerpt("9102");
+    } finally {
+      network.restore();
+    }
+    const viaCli = await cliReader(statusBlock(reference)).readLogExcerpt("9102");
+    expect(viaNative).toEqual(viaCli);
+    if (viaNative.ok) {
+      expect(viaNative.value.excerpt).toBe(reference);
+      expect(viaNative.value.byteLength).toBe(26);
+      expect(viaNative.value.truncated).toBe(false);
+    }
+  });
 });
 
 describe("TC-GLB-EXCERPT-004 the excerpt classification matrix", () => {
   test("empty success, 404, another non-2xx and a transport failure", async () => {
-    const empty = await readerWith([
-      { url: TRACE_URL, method: "GET", body: "" },
-    ]).reader.readLogExcerpt("9102");
-    expect(empty.ok).toBe(true);
-    if (empty.ok) {
-      expect(empty.value).toEqual({ jobId: "9102", excerpt: "", truncated: false, byteLength: 0 });
+    const network = installScriptedFetch(() => ({ status: 200, body: "" }));
+    try {
+      const empty = await nativeReader().readLogExcerpt("9102");
+      expect(empty.ok).toBe(true);
+      if (empty.ok) {
+        expect(empty.value).toEqual({
+          jobId: "9102",
+          excerpt: "",
+          truncated: false,
+          byteLength: 0,
+        });
+      }
+    } finally {
+      network.restore();
     }
 
     const notFound = await readerWith([

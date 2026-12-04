@@ -18,6 +18,10 @@ import {
   type GitLabClient,
   type GitLabDeliveryRequestWriteInput,
 } from "../../../packages/adapters/src/gitlab/client";
+import {
+  GITLAB_DRAFT_MARKERS,
+  stripDraftMarker,
+} from "../../../packages/adapters/src/gitlab/normalize";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
 import {
   createFixtureTransport,
@@ -232,6 +236,60 @@ describe("TC-GLB-WRITE-003 a draft reads back from the review state, never from 
       const readBack = requireValue(await transport.client.readDeliveryRequest(42), "read back");
       expect(readBack.reviewState).toBe("draft");
     })();
+  });
+
+  test("each documented marker is stripped when the provider asserts draft, and only then", async () => {
+    expect([...GITLAB_DRAFT_MARKERS]).toEqual(["Draft:", "(Draft)", "[Draft]"]);
+    // A `wip` spelling or a separator form is not a provider marker.
+    expect(stripDraftMarker("wip-notes: feat: x")).toBe("wip-notes: feat: x");
+    expect(stripDraftMarker("draft-notes: feat: x")).toBe("draft-notes: feat: x");
+
+    for (const marker of ["[Draft]", "(Draft)"]) {
+      const transport = clientWith([
+        {
+          url: CREATE_URL,
+          method: "POST",
+          status: 201,
+          body: mergeRequestBody({ title: `${marker} Bracketed craft`, draft: true }),
+        },
+      ]);
+      const created = requireValue(
+        await transport.client.writeDeliveryRequest({
+          kind: "create",
+          sourceRef: "feat/GH-337/crafted",
+          targetRef: "main-tools",
+          title: "Bracketed craft",
+          body: CRAFTED_BODY,
+          draft: true,
+        }),
+        `${marker} create`,
+      );
+      expect(created.reviewState).toBe("draft");
+      expect(created.title).toBe("Bracketed craft");
+    }
+
+    // The state decides: a non-draft title that begins with a marker is copied
+    // verbatim, never stripped.
+    const verbatim = clientWith([
+      {
+        url: CREATE_URL,
+        method: "POST",
+        status: 201,
+        body: mergeRequestBody({ title: "Draft: verbatim craft", draft: false }),
+      },
+    ]);
+    const created = requireValue(
+      await verbatim.client.writeDeliveryRequest({
+        kind: "create",
+        sourceRef: "feat/GH-337/crafted",
+        targetRef: "main-tools",
+        title: "Draft: verbatim craft",
+        body: CRAFTED_BODY,
+      }),
+      "verbatim create",
+    );
+    expect(created.reviewState).not.toBe("draft");
+    expect(created.title).toBe("Draft: verbatim craft");
   });
 
   test("without the flag the review state is not draft and the title is unchanged", async () => {

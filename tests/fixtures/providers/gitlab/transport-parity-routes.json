@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-12-04",
+  "provenance": "hand-authored-synthetic 2026-12-04; every read and write body is the GitLab REST reference's documented shape (Merge requests, Pipelines, Jobs APIs) with example hosts and declared placeholders. The pipeline listing is the provider's bare array, each job page carries the provider's own `id` and no `trace`, and the two text routes replay the bounded excerpt reader (not a client member) over the same bytes on both transports.",
   "baseUrl": "https://gitlab.example.com",
   "apiRoot": "https://gitlab.example.com/api/v4",
   "addressing": {
@@ -87,38 +87,37 @@
           "method": "GET",
           "path": "/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678&per_page=20",
           "status": 200,
-          "body": {
-            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-            "pipelines": [
-              {
-                "id": 501,
-                "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-                "jobs": [
-                  {
-                    "name": "typecheck",
-                    "status": "success"
-                  }
-                ],
-                "trace": {
-                  "evidenceName": "job-log",
-                  "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9001/trace"
-                }
-              }
-            ]
-          }
+          "body": [
+            {
+              "id": 501,
+              "iid": 11,
+              "project_id": 7,
+              "status": "success",
+              "source": "push",
+              "ref": "main-tools",
+              "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "created_at": "2026-12-04T09:00:00.000Z",
+              "updated_at": "2026-12-04T09:20:00.000Z"
+            }
+          ]
         },
         {
           "method": "GET",
-          "path": "/projects/project-placeholder/pipelines/501/jobs",
+          "path": "/projects/project-placeholder/pipelines/501/jobs?per_page=20",
           "status": 200,
           "body": [
             {
+              "id": 9001,
               "name": "typecheck",
               "status": "success",
-              "trace": {
-                "evidenceName": "job-log",
-                "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9001/trace"
-              }
+              "stage": "test",
+              "created_at": "2026-12-04T09:00:01.000Z",
+              "started_at": "2026-12-04T09:00:02.000Z",
+              "finished_at": "2026-12-04T09:04:02.000Z",
+              "duration": 240.0,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
             }
           ]
         }
@@ -292,6 +291,34 @@
       "member": "readDeliveryRequest",
       "argument": 42,
       "requests": []
+    },
+    {
+      "name": "read-log-excerpt-text",
+      "reader": "readLogExcerpt",
+      "argument": "9002",
+      "provenance": "Jobs API 'Get a job trace': a successful trace is text/plain; this body is the reviewer's 26-byte end-to-end reference (leading CRLF, indentation, two CRLF line endings and a trailing CRLF).",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt"
+        }
+      ]
+    },
+    {
+      "name": "read-log-excerpt-cap-boundary",
+      "reader": "readLogExcerpt",
+      "argument": "9202",
+      "provenance": "Jobs API 'Get a job trace' with a body longer than the one fixed 8192-byte cap; the cap is adapter data and truncation is the only authority it reports.",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9202/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/over-cap.txt"
+        }
+      ]
     }
   ]
 }

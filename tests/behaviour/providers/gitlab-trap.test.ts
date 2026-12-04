@@ -81,11 +81,13 @@ const context: GitLabNormalizationContext = { systemName: instance.instanceName 
 const mergeRequestUrl = (iid: number): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}`;
 
+const PROJECT_API_ROOT = `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}`;
+
 const pipelinesUrl = (sha: string): string =>
-  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`;
+  `${PROJECT_API_ROOT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`;
 
 const jobsUrl = (pipelineId: string | number): string =>
-  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines/${encodeURIComponent(String(pipelineId))}/jobs`;
+  `${PROJECT_API_ROOT}/pipelines/${encodeURIComponent(String(pipelineId))}/jobs?per_page=20`;
 
 const discussionsUrl = (iid: number): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}/discussions?per_page=100`;
@@ -102,6 +104,10 @@ const mergeRequests = arrayField(readJson(MERGE_REQUESTS), "merge_requests");
 const discussions = arrayField(readJson(DISCUSSIONS), "read");
 const pipelineFixture = readJson(PIPELINES);
 const pipelines = arrayField(pipelineFixture, "pipelines");
+const pipelineJobPages = requireRecord(
+  requireRecord(pipelineFixture, "pipelines").jobs,
+  "job pages",
+);
 const pipelineSha = stringField(pipelineFixture, "sha");
 
 const itemAt = <T>(items: readonly T[], index: number): T => {
@@ -209,43 +215,35 @@ const pipelineCheck = async (
   const jobsByPipeline = new Map<string, unknown>();
   for (const pipeline of pipelines) {
     const record = requireRecord(pipeline, "pipeline");
-    jobsByPipeline.set(String(record.id), record.jobs);
+    jobsByPipeline.set(String(record.id), pipelineJobPages[String(record.id)]);
   }
-  const reversed = normalizePipelines(
-    { pipelines: [...pipelines].reverse() },
-    context,
-    pipelineSha,
-    { jobsByPipeline },
-  );
+  const reversed = normalizePipelines([...pipelines].reverse(), context, pipelineSha, {
+    jobsByPipeline,
+    traceBaseUrl: PROJECT_API_ROOT,
+  });
   const reversedRuns = requireValue(reversed, "reversed pipelines");
   expect(reversedRuns.map((run) => run.identity.entityId).sort()).toEqual(identities);
 };
 
-const pipelineJobsRoute = (pipeline: unknown, sha: string, baseUrl = pipelinesUrl(sha)) => {
+const pipelineJobsRoute = (pipeline: unknown): FixtureRoute => {
   const record = requireRecord(pipeline, "pipeline");
   const id = record.id;
   if (typeof id !== "number" && typeof id !== "string") throw new Error("pipeline has no id");
-  return {
-    url: baseUrl.endsWith("per_page=20") ? jobsUrl(id) : jobsUrl(id),
-    body: record.jobs,
-  };
+  return { url: jobsUrl(id), body: pipelineJobPages[String(id)] };
 };
 
 const defaultPipelineReader = async (sha: string): Promise<readonly PipelineRun[]> => {
   const client = clientFor([
-    { url: pipelinesUrl(sha), body: pipelineFixture },
-    ...pipelines.map((pipeline) => pipelineJobsRoute(pipeline, sha)),
+    { url: pipelinesUrl(sha), body: pipelines },
+    ...pipelines.map((pipeline) => pipelineJobsRoute(pipeline)),
   ]);
   return requireValue(await client.readPipelineRun(sha), PIPELINES);
 };
 
 const dropOnePipelineReader = async (sha: string): Promise<readonly PipelineRun[]> => {
   const client = clientFor([
-    {
-      url: pipelinesUrl(sha),
-      body: { provenance: "mutation-control", sha, pipelines: pipelines.slice(0, 1) },
-    },
-    ...pipelines.slice(0, 1).map((pipeline) => pipelineJobsRoute(pipeline, sha)),
+    { url: pipelinesUrl(sha), body: pipelines.slice(0, 1) },
+    ...pipelines.slice(0, 1).map((pipeline) => pipelineJobsRoute(pipeline)),
   ]);
   return requireValue(await client.readPipelineRun(sha), "dropped pipeline control");
 };
@@ -471,17 +469,15 @@ const jobsCompositionCheck = async (): Promise<void> => {
     "depth",
   );
   const sha = String(depth.sha);
-  const listing = requireRecord(depth.listing, "listing");
+  const listing = depth.listing;
+  if (!Array.isArray(listing)) throw new Error("the provider's pipeline listing is a bare array");
   const jobPages = requireRecord(depth.jobs, "jobs");
   const transport = createFixtureTransport([
     {
-      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`,
+      url: pipelinesUrl(sha),
       body: listing,
     },
-    ...Object.entries(jobPages).map(([id, body]) => ({
-      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines/${id}/jobs`,
-      body,
-    })),
+    ...Object.entries(jobPages).map(([id, body]) => ({ url: jobsUrl(id), body })),
   ]);
   const client = createGitLabClient({
     instance,
@@ -490,7 +486,7 @@ const jobsCompositionCheck = async (): Promise<void> => {
     transport,
   });
   const runs = requireValue(await client.readPipelineRun(sha), "pipelines");
-  expect(transport.requests).toHaveLength(3);
+  expect(transport.requests).toHaveLength(4);
   expect(runs.flatMap((run) => run.jobs).some((job) => job.jobState === "failed")).toBe(true);
 };
 

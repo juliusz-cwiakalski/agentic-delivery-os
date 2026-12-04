@@ -4,12 +4,16 @@
  * hygiene. Every arm uses a recording runner; nothing is spawned.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import type { ProviderRequest } from "../../../packages/adapters/src/io/provider-transport";
 import {
+  classifyGitlabChildOutcome,
   createGitlabCliTransport,
   GITLAB_CLI_MAX_OUTPUT_BYTES,
+  GITLAB_CLI_OUTPUT_BOUND_ERROR_CODE,
   type GitlabChildRunner,
   type GitlabChildRunnerResult,
+  isGitlabOutputBoundExceeded,
 } from "../../../packages/adapters/src/gitlab/cli-transport";
 import { createGitLabClient } from "../../../packages/adapters/src/gitlab/client";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
@@ -241,8 +245,14 @@ describe("TC-GLB-TRAN-007 status recovery", () => {
     );
   });
 
-  test("a non-JSON 2xx and a text success hand the body through unchanged", async () => {
-    for (const name of ["non-json-2xx", "text-success"]) {
+  test("a non-JSON 2xx and every text arm hand the exact bytes through unchanged", async () => {
+    for (const name of [
+      "non-json-2xx",
+      "text-success",
+      "leading-whitespace",
+      "crlf",
+      "trailing-newline",
+    ]) {
       const fixture = caseOf(name);
       const calls = recordingRunner(() => ({
         stdout: String(fixture.stdout),
@@ -292,18 +302,51 @@ describe("TC-GLB-TRAN-010 one child per request, the delivered bounds and zero r
     expect(calls.calls).toHaveLength(1);
   });
 
-  test("an over-bound response is refused, never truncated into a success", async () => {
-    const huge = "x".repeat(GITLAB_CLI_MAX_OUTPUT_BYTES + 1);
-    const calls = recordingRunner(() => ({
-      stdout: `HTTP/2.0 200 OK\n\n{"text":"${huge}"}\n`,
+  test("the production runner maps a max-buffer overflow, and a truncated stdout never becomes a body", async () => {
+    // The error shape the runtime reports when a child exceeds `maxBuffer`: a
+    // string `code`, no `killed`, and a truncated stdout. The production runner
+    // itself classifies it, so this arm proves the mapping rather than the
+    // transport's reaction to a flag.
+    const runtimeError = {
+      code: GITLAB_CLI_OUTPUT_BOUND_ERROR_CODE,
+      name: "Error",
+      message: "stdout maxBuffer length exceeded",
+    };
+    expect(isGitlabOutputBoundExceeded(runtimeError)).toBe(true);
+    expect(isGitlabOutputBoundExceeded({ code: 1 })).toBe(false);
+    const outcome = classifyGitlabChildOutcome({
+      error: runtimeError,
+      stdout: 'HTTP/2.0 200 OK\ncontent-type: application/json\n\n{"text":"trunc',
       stderr: "",
-      status: 0,
-      timedOut: false,
-    }));
+    });
+    expect(outcome.outputExceeded).toBe(true);
+    expect(outcome.timedOut).toBe(false);
+    expect(outcome.status).toBe(1);
+
+    const calls = recordingRunner(() => outcome);
     await expect(transportWith(calls).send(requestOf("read-delivery-request"))).rejects.toThrow(
       /exceeded the declared output bound/u,
     );
     expect(calls.calls).toHaveLength(1);
+    expect(GITLAB_CLI_MAX_OUTPUT_BYTES).toBe(1024 * 1024);
+  });
+
+  test("the text arm returns the bytes after the header terminator untouched", async () => {
+    const reference = readFileSync(
+      "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt",
+      "utf8",
+    );
+    expect(Buffer.byteLength(reference, "utf8")).toBe(26);
+    const calls = recordingRunner(() => ({
+      stdout: `HTTP/2.0 200 OK\ncontent-type: text/plain\n\n${reference}`,
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    }));
+    const response = await transportWith(calls).send(requestOf("read-delivery-request"));
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(reference);
+    expect(Buffer.byteLength(String(response.body), "utf8")).toBe(26);
   });
 
   test("a timeout is one classified failure with no retry", async () => {
@@ -410,10 +453,14 @@ describe("TC-GLB-TRAN-010 the fixture documents its own shape", () => {
   test("the status-block fixture's expected arms are well formed", () => {
     const cases = requireRecord(statusDoc.cases, "cases");
     expect(Object.keys(cases).sort()).toEqual([
+      "crlf",
+      "empty-body",
+      "leading-whitespace",
       "non-json-2xx",
       "proxy-preamble",
       "status-shaped-body-line",
       "text-success",
+      "trailing-newline",
       "unparsable",
     ]);
     for (const name of Object.keys(cases)) {
@@ -422,7 +469,11 @@ describe("TC-GLB-TRAN-010 the fixture documents its own shape", () => {
       if (name !== "unparsable") {
         const expected = requireRecord(fixture.expected, `${name} expected`);
         expect(typeof expected.status).toBe("number");
-        expect(isRecord(expected.body) || typeof expected.body === "string").toBe(true);
+        if (expected.noBody === true) {
+          expect(Object.hasOwn(expected, "body")).toBe(false);
+        } else {
+          expect(isRecord(expected.body) || typeof expected.body === "string").toBe(true);
+        }
       }
     }
   });

@@ -1,10 +1,15 @@
 /**
- * TC-GLB-PIPE-001..006 — pipelines-as-checks over GitLab.
+ * TC-GLB-PIPE-001..006 — pipelines-as-checks over GitLab, over the provider's
+ * documented shapes.
  *
- * One bounded listing plus at most one job-listing request per pipeline; a
- * listing page whose returned length reaches the declared size fails the read as
- * possibly truncated; multiplicity is preserved; an unknown native job state
- * fails visibly; the two provider timestamps are copied verbatim.
+ * One bounded listing (the provider's BARE ARRAY) plus at most one job listing
+ * per pipeline returned, each job page carrying the declared `per_page` and
+ * failing the read when its returned length reaches that size; a listing page
+ * that reaches its own declared size fails the read; multiplicity is preserved;
+ * every documented native job state normalizes and an unknown one fails
+ * visibly; the two provider timestamps are copied verbatim beside the
+ * provider's own duration fields; and each job's trace address derives from the
+ * provider's job id and is the address the excerpt read consumes.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -13,31 +18,43 @@ import { classifyPipelineRuns } from "../../../packages/core/src/domain/ci-resul
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import {
   createGitLabClient,
+  GITLAB_JOB_PAGE_SIZE,
   type GitLabClient,
 } from "../../../packages/adapters/src/gitlab/client";
+import { createGitLabLogExcerptReader } from "../../../packages/adapters/src/gitlab/log-excerpt";
+import { GITLAB_JOB_STATES } from "../../../packages/adapters/src/gitlab/normalize";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
 import {
   createFixtureTransport,
   installThrowingFetchGuard,
+  readJson,
   requireRecord,
   requireValue,
-  readJson,
   type FixtureRoute,
 } from "./support";
 
 const REPO_SLUG = "group-placeholder/project-placeholder";
 const BASE = "https://gitlab.example.com";
 const API_ROOT = `/api/v4/projects/${encodeURIComponent(REPO_SLUG)}`;
+const REPOSITORY_API_ROOT = `${BASE}${API_ROOT}`;
 
 const doc = requireRecord(readJson("tests/fixtures/providers/gitlab/pipelines-jobs.json"), "depth");
 const SHA = String(doc.sha);
-const listing = requireRecord(doc.listing, "listing");
+const listing = doc.listing;
+if (!Array.isArray(listing)) throw new Error("the provider's listing is a bare array");
 const jobs = requireRecord(doc.jobs, "jobs");
 const unknownStateJobs = doc.unknownStateJobs;
+const undocumentedQueuedJob = doc.undocumentedQueuedJob;
+const missingIdJob = doc.missingIdJob;
+const documentedStateJobs = doc.documentedStateJobs;
+const jobPageAtSize = doc.jobPageAtSize;
+const jobPageShort = doc.jobPageShort;
 
 const pipelinesUrl = (sha: string, perPage = 20): string =>
   `${BASE}${API_ROOT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=${perPage}`;
-const jobsUrl = (id: string | number): string => `${BASE}${API_ROOT}/pipelines/${id}/jobs`;
+const jobsUrl = (id: string | number): string =>
+  `${BASE}${API_ROOT}/pipelines/${id}/jobs?per_page=${GITLAB_JOB_PAGE_SIZE}`;
+const traceUrl = (jobId: string | number): string => `${BASE}${API_ROOT}/jobs/${jobId}/trace`;
 
 const instance = {
   instanceName: "gitlab",
@@ -73,62 +90,135 @@ const defaultRoutes = (): FixtureRoute[] => {
   return routes;
 };
 
-const pageOf = (count: number): Record<string, unknown> => ({
-  sha: SHA,
-  pipelines: Array.from({ length: count }, (_unused, index) => ({ id: 700 + index, sha: SHA })),
-});
+const pipelinePage = (count: number): Record<string, unknown>[] =>
+  Array.from({ length: count }, (_unused, index) => ({
+    id: 700 + index,
+    iid: 100 + index,
+    status: "success",
+    source: "push",
+    ref: "main-tools",
+    sha: SHA,
+    created_at: "2026-12-04T09:00:00.000Z",
+    updated_at: "2026-12-04T09:20:00.000Z",
+  }));
+
+const pageRoutes = (count: number): FixtureRoute[] => [
+  { url: pipelinesUrl(SHA), method: "GET", body: pipelinePage(count) },
+  ...Array.from({ length: count }, (_unused, index) => ({
+    url: jobsUrl(700 + index),
+    method: "GET" as const,
+    body: [],
+  })),
+];
 
 describe("TC-GLB-PIPE-001 multiplicity within a non-full listing page", () => {
-  test("every pipeline is returned with its own identity and job set", async () => {
+  test("every pipeline the provider reports is returned with its own identity and job set", async () => {
     const { client, requests } = clientWith(defaultRoutes());
     const runs = requireValue(await client.readPipelineRun(SHA), "pipelines");
-    expect(runs.map((run) => run.identity.entityId)).toEqual(["601", "602"]);
+    expect(runs.map((run) => run.identity.entityId)).toEqual(["601", "602", "603"]);
     expect(runs[0]?.jobs.map((job) => job.jobName)).toEqual(["build", "unit"]);
     expect(runs[1]?.jobs.map((job) => job.jobName)).toEqual(["deploy"]);
-    expect(requests).toHaveLength(3);
+    expect(runs[2]?.jobs.map((job) => job.jobName)).toEqual(["lint"]);
+    // Order follows the provider's listing order and nothing collapses.
+    expect(new Set(runs.map((run) => run.identity.entityId)).size).toBe(3);
+    expect(requests).toHaveLength(4);
   });
 
   test("a listing page at the declared size fails; one shorter succeeds", async () => {
-    const full = clientWith([{ url: pipelinesUrl(SHA), method: "GET", body: pageOf(20) }]);
+    const full = clientWith([{ url: pipelinesUrl(SHA), method: "GET", body: pipelinePage(20) }]);
     const failed = await full.client.readPipelineRun(SHA);
     expect(failed.ok).toBe(false);
     if (!failed.ok) {
       expect(failed.code).toBe("provider.payload.invalid");
       expect(failed.httpStatus).toBe(200);
       expect("detail" in failed ? failed.detail : "").toContain("returned 20");
+      expect("detail" in failed ? failed.detail : "").toContain("20");
     }
 
-    const shortRoutes: FixtureRoute[] = [
-      { url: pipelinesUrl(SHA), method: "GET", body: pageOf(19) },
-      ...Array.from({ length: 19 }, (_unused, index) => ({
-        url: jobsUrl(700 + index),
-        method: "GET" as const,
-        body: [],
-      })),
-    ];
-    const shorter = clientWith(shortRoutes);
+    const shorter = clientWith(pageRoutes(19));
     const runs = requireValue(await shorter.client.readPipelineRun(SHA), "19 pipelines");
     expect(runs).toHaveLength(19);
+    expect(runs.map((run) => run.identity.entityId)[0]).toBe("700");
+  });
+
+  test("neither arm requests a follow-up page and no count is read", async () => {
+    const shorter = clientWith(pageRoutes(19));
+    await shorter.client.readPipelineRun(SHA);
+    expect(
+      shorter.requests.filter((request) => request.url.startsWith(pipelinesUrl(SHA))),
+    ).toHaveLength(1);
+    for (const request of shorter.requests) {
+      const url = new URL(request.url);
+      expect(url.searchParams.has("page")).toBe(false);
+      expect(url.searchParams.has("total")).toBe(false);
+    }
   });
 });
 
-describe("TC-GLB-PIPE-002 a native job state outside the closed table fails visibly", () => {
-  test("the failure names the pipeline and the unknown state", async () => {
-    const { client } = clientWith([
-      {
-        url: pipelinesUrl(SHA),
-        method: "GET",
-        body: { sha: SHA, pipelines: [{ id: 601, sha: SHA }] },
-      },
-      { url: jobsUrl(601), method: "GET", body: unknownStateJobs },
-    ]);
-    const result = await client.readPipelineRun(SHA);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.code).toBe("provider.payload.invalid");
-      expect("detail" in result ? result.detail : "").toContain("601");
-      expect("detail" in result ? result.detail : "").toContain("unknown job state");
+describe("TC-GLB-PIPE-002 the documented job-state vocabulary", () => {
+  test("the table's native key set is exactly the provider's thirteen documented values", () => {
+    expect(Object.keys(GITLAB_JOB_STATES).sort()).toEqual(
+      [
+        "canceled",
+        "canceling",
+        "created",
+        "failed",
+        "manual",
+        "pending",
+        "preparing",
+        "running",
+        "scheduled",
+        "skipped",
+        "success",
+        "waiting_for_callback",
+        "waiting_for_resource",
+      ].sort(),
+    );
+    expect(Object.keys(GITLAB_JOB_STATES)).toHaveLength(13);
+    const closed = ["queued", "running", "succeeded", "failed", "canceled", "skipped"];
+    for (const state of Object.values(GITLAB_JOB_STATES)) {
+      expect(closed).toContain(state);
     }
+    // The undocumented native `queued` has no row.
+    expect(Object.hasOwn(GITLAB_JOB_STATES, "queued")).toBe(false);
+  });
+
+  for (const arm of [
+    { name: "an unknown native status", jobs: unknownStateJobs, expected: "sideways" },
+    { name: "the undocumented native queued", jobs: undocumentedQueuedJob, expected: "queued" },
+  ] as const) {
+    test(`${arm.name} fails visibly, naming the state and the pipeline`, async () => {
+      const { client } = clientWith([
+        { url: pipelinesUrl(SHA), method: "GET", body: [{ id: 601, sha: SHA }] },
+        { url: jobsUrl(601), method: "GET", body: arm.jobs },
+      ]);
+      const result = await client.readPipelineRun(SHA);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe("provider.payload.invalid");
+        expect("detail" in result ? result.detail : "").toContain("601");
+        expect("detail" in result ? result.detail : "").toContain("unknown job state");
+        expect("detail" in result ? result.detail : "").toContain(arm.expected);
+      }
+    });
+  }
+
+  test("one arm per documented state normalizes as the table declares", async () => {
+    const { client } = clientWith([
+      { url: pipelinesUrl(SHA), method: "GET", body: [{ id: 601, sha: SHA }] },
+      { url: jobsUrl(601), method: "GET", body: documentedStateJobs },
+    ]);
+    const runs = requireValue(await client.readPipelineRun(SHA), "documented states");
+    const declared = Object.fromEntries(
+      (documentedStateJobs as readonly Record<string, unknown>[]).map((job) => [
+        String(job.name),
+        GITLAB_JOB_STATES[String(job.status)],
+      ]),
+    );
+    for (const job of runs[0]?.jobs ?? []) {
+      expect(job.jobState).toBe(declared[job.jobName] as string);
+    }
+    expect(runs[0]?.jobs).toHaveLength(13);
   });
 });
 
@@ -137,6 +227,8 @@ describe("TC-GLB-PIPE-003 provider timestamps are verbatim and no duration is de
     const { client } = clientWith(defaultRoutes());
     const runs = requireValue(await client.readPipelineRun(SHA), "pipelines");
     const [build, unit] = runs[0]?.jobs ?? [];
+    // The provider-shaped job objects carry `duration` and `queued_duration`;
+    // neither reaches the normalized job, and nothing is derived from the span.
     expect(build).toEqual({
       jobName: "build",
       jobState: "succeeded",
@@ -156,22 +248,103 @@ describe("TC-GLB-PIPE-003 provider timestamps are verbatim and no duration is de
   });
 });
 
-describe("TC-GLB-PIPE-004 the 1+N bounded composition", () => {
-  test("one listing plus one job listing per pipeline, a failed job and its trace address", async () => {
+describe("TC-GLB-PIPE-004 the bounded 1+N composition and the trace address", () => {
+  test("one listing plus one job listing per pipeline, each with the declared per_page", async () => {
     const { client, requests } = clientWith(defaultRoutes());
     const runs = requireValue(await client.readPipelineRun(SHA), "pipelines");
-    expect(requests.map((request) => request.method)).toEqual(["GET", "GET", "GET"]);
+    expect(requests.map((request) => request.method)).toEqual(["GET", "GET", "GET", "GET"]);
     expect(requests[0]?.url).toBe(pipelinesUrl(SHA));
-    expect(requests.slice(1).map((request) => request.url)).toEqual([jobsUrl(601), jobsUrl(602)]);
+    expect(requests.slice(1).map((request) => request.url)).toEqual([
+      jobsUrl(601),
+      jobsUrl(602),
+      jobsUrl(603),
+    ]);
     for (const request of requests) {
-      expect(new URL(request.url).searchParams.has("page")).toBe(false);
+      const url = new URL(request.url);
+      expect(url.searchParams.has("page")).toBe(false);
     }
+    for (const request of requests.slice(1)) {
+      expect(new URL(request.url).searchParams.get("per_page")).toBe(String(GITLAB_JOB_PAGE_SIZE));
+    }
+    // No request addresses a single job, and nothing is retried.
+    expect(new Set(requests.map((request) => request.url)).size).toBe(requests.length);
     const failed = runs.flatMap((run) => run.jobs).filter((job) => job.jobState === "failed");
     expect(failed.map((job) => job.jobName)).toEqual(["unit"]);
-    expect(runs[0]?.traceEvidence.map((trace) => trace.location)).toEqual([
-      "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9101/trace",
-      "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9102/trace",
+  });
+
+  test("one trace address per job, in the provider's job order, derived from the job id", async () => {
+    const { client } = clientWith(defaultRoutes());
+    const runs = requireValue(await client.readPipelineRun(SHA), "pipelines");
+    expect(runs[0]?.jobs.map((job) => job.jobName)).toEqual(["build", "unit"]);
+    expect(runs[0]?.traceEvidence).toEqual([
+      { evidenceName: "job-log", location: traceUrl(9101) },
+      { evidenceName: "job-log", location: traceUrl(9102) },
     ]);
+    expect(runs[1]?.traceEvidence).toEqual([{ evidenceName: "job-log", location: traceUrl(9103) }]);
+    expect(runs[2]?.traceEvidence).toEqual([{ evidenceName: "job-log", location: traceUrl(9104) }]);
+    // The address never comes from a `trace` object the provider does not send.
+    expect(JSON.stringify(runs)).not.toContain('"trace":');
+  });
+
+  test("the failed job's address is the URL the excerpt read requests, end to end", async () => {
+    const { client } = clientWith(defaultRoutes());
+    const runs = requireValue(await client.readPipelineRun(SHA), "pipelines");
+    const unitIndex = runs[0]?.jobs.findIndex((job) => job.jobName === "unit") ?? -1;
+    expect(unitIndex).toBeGreaterThanOrEqual(0);
+    const address = runs[0]?.traceEvidence[unitIndex]?.location;
+    expect(typeof address).toBe("string");
+    const transport = createFixtureTransport([
+      { url: String(address), method: "GET", body: "unit job log\n" },
+    ]);
+    const reader = createGitLabLogExcerptReader({
+      instance,
+      credentials,
+      ...({ ["repositoryPath"]: REPO_SLUG } as Record<"repositoryPath", string>),
+      transport,
+    });
+    const excerpt = requireValue(await reader.readLogExcerpt("9102"), "excerpt");
+    expect(transport.requests).toHaveLength(1);
+    expect(transport.requests[0]?.url).toBe(address);
+    expect(excerpt.jobId).toBe("9102");
+  });
+
+  test("a job page at the declared size fails the read; one shorter succeeds", async () => {
+    const full = clientWith([
+      { url: pipelinesUrl(SHA), method: "GET", body: [{ id: 601, sha: SHA }] },
+      { url: jobsUrl(601), method: "GET", body: jobPageAtSize },
+    ]);
+    const failed = await full.client.readPipelineRun(SHA);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.code).toBe("provider.payload.invalid");
+      expect(failed.httpStatus).toBe(200);
+      expect("detail" in failed ? failed.detail : "").toContain(
+        `returned ${(jobPageAtSize as unknown[]).length}`,
+      );
+      expect("detail" in failed ? failed.detail : "").toContain(String(GITLAB_JOB_PAGE_SIZE));
+    }
+    expect(full.requests).toHaveLength(2);
+
+    const short = clientWith([
+      { url: pipelinesUrl(SHA), method: "GET", body: [{ id: 601, sha: SHA }] },
+      { url: jobsUrl(601), method: "GET", body: jobPageShort },
+    ]);
+    const runs = requireValue(await short.client.readPipelineRun(SHA), "short job page");
+    expect(runs[0]?.jobs).toHaveLength((jobPageShort as unknown[]).length);
+    expect(short.requests).toHaveLength(2);
+  });
+
+  test("a job entry without the provider's id fails the read visibly", async () => {
+    const { client } = clientWith([
+      { url: pipelinesUrl(SHA), method: "GET", body: [{ id: 601, sha: SHA }] },
+      { url: jobsUrl(601), method: "GET", body: missingIdJob },
+    ]);
+    const result = await client.readPipelineRun(SHA);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect("detail" in result ? result.detail : "").toContain("601");
+      expect("detail" in result ? result.detail : "").toContain("no provider id");
+    }
   });
 });
 
@@ -192,7 +365,10 @@ describe("TC-GLB-PIPE-005 the pipeline classification matrix", () => {
       ]);
       const result = await refused.client.readPipelineRun(SHA);
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.httpStatus).toBe(status);
+      if (!result.ok) {
+        expect(result.code).toBe("provider.payload.invalid");
+        expect(result.httpStatus).toBe(status);
+      }
     }
     const transport = clientWith([]);
     const guard = installThrowingFetchGuard();
@@ -206,12 +382,25 @@ describe("TC-GLB-PIPE-005 the pipeline classification matrix", () => {
     }
   });
 
-  test("a provider-asserted empty pipeline set is an observed empty success", async () => {
-    const { client } = clientWith([
-      { url: pipelinesUrl(SHA), method: "GET", body: { sha: SHA, pipelines: [] } },
-    ]);
-    const runs = requireValue(await client.readPipelineRun(SHA), "empty");
-    expect(runs).toEqual([]);
+  test("the provider's empty bare array is an observed empty success; a wrapper object is not", async () => {
+    const empty = clientWith([{ url: pipelinesUrl(SHA), method: "GET", body: [] }]);
+    expect(requireValue(await empty.client.readPipelineRun(SHA), "empty")).toEqual([]);
+
+    for (const wrapper of [
+      { pipelines: [] },
+      { sha: SHA, pipelines: [] },
+      { unexpected: "shape" },
+      " \n",
+    ]) {
+      const refused = clientWith([{ url: pipelinesUrl(SHA), method: "GET", body: wrapper }]);
+      const result = await refused.client.readPipelineRun(SHA);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe("provider.payload.invalid");
+        expect(result.httpStatus).toBe(200);
+        expect("detail" in result ? result.detail : "").toContain("not an array");
+      }
+    }
   });
 });
 

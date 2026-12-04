@@ -22,8 +22,8 @@
     },
     {
       "trapName": "GL339-AUTH-SHAPE",
-      "providerBehavior": "A GitLab non-2xx response is built without a structured status, so an authorization rejection is not distinguishable from a transport failure.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed and the failure owns no httpStatus property; the difference is recorded as failure-classification.",
+      "providerBehavior": "A GitLab authorization rejection is a non-2xx response that carries its own structured HTTP status (401), so it is distinguishable from a transport failure.",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 401; the failure owns its httpStatus, and the family's posture is covered rather than a recorded failure-classification difference.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/auth-shape.json#/stimulus"
     },
     {
@@ -34,14 +34,14 @@
     },
     {
       "trapName": "GL339-RATE-LIMIT",
-      "providerBehavior": "A GitLab throttled response is built without a structured status.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed because the status is structurally absent.",
+      "providerBehavior": "A GitLab throttled response is a non-2xx response that carries its own structured HTTP status (429).",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 429; the failure owns its httpStatus and is not mistaken for a status-less transport failure.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/rate-limit.json#/stimulus"
     },
     {
       "trapName": "GL339-PAYLOAD-SHAPE",
-      "providerBehavior": "A GitLab 2xx body that does not decode is a status-less payload failure.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed and the difference is recorded as failure-classification.",
+      "providerBehavior": "A GitLab 2xx body that does not decode to the expected shape is a genuinely malformed provider payload, not a status-less failure.",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 200; the failure owns its httpStatus and the family's posture is covered.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/payload-shape.json#/stimulus"
     },
     {
