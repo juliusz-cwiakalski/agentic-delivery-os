@@ -1,0 +1,193 @@
+# pm-notes for GH-382 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-382
+title: "M4-S21: Peak windows must express the weekday-only directive (M4)"
+milestone: "M4: Jaiship-native delivery"
+story_code: M4-S21
+branch: feat/GH-382/peak-window-weekday-directive
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-04T21:17:57.208Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed. This worktree is the GH-382 dispatch
+      lane: `jaiship dispatch status GH-382` reports delivering=true,
+      probe=live, sessionId=ses_dbd191353ffe51B1Cp5gh4Od7s (this session),
+      attemptId=attempt-GH-382-1796418754399-db8112e2-893c-479c-88f2-d16eee471bdd,
+      worktreePath=/home/juliusz/git/jaiship/jaiship-GH-382, behind=false. HEAD
+      was a detached checkout at 5a9ef2a3d, equal to origin/main-tools, clean
+      tree. `jaiship phase list GH-382` returned `phases: {}`; no
+      doc/changes/**/*382* folder existed, no feat/GH-382 branch existed locally
+      or on origin, no pull request named the ref. This is a fresh lifecycle
+      start inside an already dispatched lane, not a resume of prior phases.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Milestone confirmed at intake: the ticket is attached to "M4:
+      Jaiship-native delivery" (milestone 5, state open), label `change`, state
+      open, no assignee. No milestone change proposed.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Branch declared and ensured before any artifact work:
+      feat/GH-382/peak-window-weekday-directive, created from the freshly
+      fetched origin/main-tools in this worktree. The `branch` key above is the
+      declaration the `merge` primitive reads at the delivery request's head.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Owner scope amendments read from the ticket's comments before analysis:
+      (a) 2026-11-23 CEO-D-117 extends the scope to the committed peak bounds
+      (deepseek's 01:00Z start corrected to the directive's 06:00Z) and to the
+      profile-eligibility rule, with an explicit order to decide and pin the
+      rule here; (b) 2026-11-27 vocabulary amendment — "project" reads as
+      "product"/"repository", no new identifier coined with "project" in it; (c)
+      2026-12-04 section-5 surface check — this is the line-B lane, its declared
+      surface is packages/core/src/contracts/provider.ts (ProviderPeakWindow),
+      packages/core/src/provider/peak.ts (window evaluation), the provider
+      config schema/defaults, park evidence, fixtures and tests, and the
+      committed provider policy; it must not touch the lifecycle core or any
+      prompt that A5 (GH-435) is rewriting.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      System-spec cross-check for clarify_scope (recording what exists, not what
+      the ticket assumes). (1) Contract: ProviderPeakWindow is {timezone,
+      startSecondsOfDay, endSecondsOfDay, bufferSeconds} with no day dimension
+      (packages/core/src/contracts/provider.ts); the per-profile shape at
+      packages/core/src/contracts/provider-profile.ts adds multiplier and the
+      two buffers, and is parsed by packages/core/src/provider/peak-rules.ts.
+      (2) Evaluation: evaluatePeakWindow (packages/core/src/provider/peak.ts)
+      tests the declared zone's local second-of-day only, parks with an absolute
+      expiry from peakWindowEndInstantMs, and emits evidence {conditionKinds,
+      waitSeconds, timezone} — that single site is the only producer of a
+      peak-window condition, so the day test and the evidence field both land
+      there. (3) Validation: parsePeak (packages/core/src/provider/validate.ts)
+      returns a field path that parseDescriptor prefixes as
+      entries.<name>.peak.<field>, and the catalog declares the same four fields
+      (packages/core/src/config/catalog.ts); the shipped default is a daily
+      zai-coding-plan window at the directive's bounds with a 7200s buffer
+      (packages/core/src/config/defaults.ts). (4) The committed
+      .jaiship/config.yaml declares a daily zai window 06:00-10:00Z, a daily
+      deepseek window 01:00-10:00Z, and two daily profile peakWindows
+      (01:00-04:00Z multiplier 2, 06:00-10:00Z multiplier 3), so the directive
+      is unstatable on both the admission rail and the lane-pausing rail. (5)
+      doc/spec impact set: feature-provider-engine.md (config table peak rows,
+      shipped default, "a peak window must be non-empty and must not cross
+      midnight", the evaluation paragraph), feature-provider-profiles.md
+      (consumed-window sentences), feature-peak-pausing.md (the window rule
+      data), and the dispatch-engine/resident-daemon park descriptions that
+      quote window facts. (6) TDR-0077 already names this change in its revisit
+      triggers and fixes the rule-source split this change must not disturb:
+      provider-entry peaks stay admission-only, profile peakWindows drive the
+      lane watch.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Scope ruling 1 (day representation). `days` list over the closed tokens
+      mon..sun, absent means every day; a present list must be non-empty,
+      closed-set and repetition-free, and any violation is a field-named refusal
+      under the delivered config-invalid identity. Rationale: the ticket's own
+      AC pins a `days: []` fixture, a weekdaysOnly boolean cannot express a
+      weekend-only window, and absence-means-all-seven is what keeps every
+      existing configuration's behaviour (constraint C-1 of TDR-0086).
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Scope ruling 2 (which shapes carry the day dimension). Both: the
+      provider-entry `peak` that gates admission and chain resolution, and the
+      per-profile `peakWindows` that drive lane pausing. Required behaviour 3
+      says the committed policy is corrected "so weekends resolve normally on
+      every rail"; a daily profile window still pauses a weekend lane, and a
+      paused lane is the more expensive failure. TDR-0077's rule-source split is
+      preserved — only the rule data gains a day dimension, which its own
+      revisit trigger anticipated.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Decision pinned:
+      doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+      (DEC-1 to DEC-6, status Proposed, index row added). It records the day
+      contract, the declared-zone civil weekday derivation as pure arithmetic
+      over the injected offset, the field-named refusal, the park evidence
+      field, both window shapes, the committed-policy correction (deepseek start
+      corrected from 01:00Z to 06:00Z with weekday day sets, plus the shipped
+      default), and the eligibility ruling. Authored directly by @pm because the
+      @decision-advisor seat was unavailable for the lane's whole window (see
+      the provider-quota note below); authoring directly is the fallback the PM
+      instructions permit, and the record follows doc/guides/decision-making.md
+      and the delivered TDR shape.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Eligibility ruling (the owner's "decide and pin it here"). A profile stays
+      eligible if and only if every provider it declares is available. Both
+      owner-named options were evaluated and are unsound under the delivered
+      seat re-check, which consumes recorded unavailability only: relaxing to
+      "at least one provider available" would let the 14 deepseek-bound seats
+      run inside deepseek's declared window (the directive would be silently
+      violated for those seats), and a "fallback providers outside the
+      eligibility list" key either produces the same unsoundness when a seat
+      binds the fallback or changes nothing when none does. The observed 01:18Z
+      Monday refusal is traced to the over-broad committed deepseek bound and
+      the missing day dimension, both corrected in this change; at the corrected
+      policy the same instant resolves. The operational remedy for a rail that
+      must stay available inside a declared window is a provider-narrowed
+      profile in the preference chain — already delivered, no schema change —
+      and the revisit trigger is the extension of seat substitution to declared
+      peak conditions.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Release-gate note: this change edits packages/** (contracts, provider,
+      config), so it is release-affecting under TDR-0083 and the plan must carry
+      a .changeset entry; a changeset is a delivery obligation of this change,
+      not a follow-up.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Operator-local overlay: the ticket's AC "the operator-local workaround is
+      removed on merge" is an operator act on .jaiship/config.local.yaml (its
+      zero-length deepseek window), not a committed-tree change; the committed
+      policy is corrected in this change and the overlay's retirement is
+      recorded for the merge step.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Provider-quota stop, observed not assumed: the z.ai subscription rail is
+      exhausted for the lane's window — the @decision-advisor seat refused twice
+      with "Usage limit reached for 5 hour. Your limit will reset at 2026-12-05
+      05:48:35" (2026-12-05 is a Saturday, so no weekday peak conflict). Four
+      lifecycle seats bind that rail: decision-advisor, plan-writer,
+      readiness-reviewer, reviewer. The deepseek seats (pm, spec-writer,
+      test-plan-writer, coder, doc-syncer, runner, pr-manager) remain available.
+      Consequence: artifact phases that the deepseek seats own can complete now;
+      delivery_planning onwards cannot, because no seat can author the plan,
+      gate the DoR, or review. This is an infrastructure limit, NOT a
+      peak-window park: the recorded peak windows are clear at this instant and
+      no provider park caused it.
+    type: blocker
+    date: "2026-12-04"
+  - text: >-
+      Retro: the lane was dispatched into a window where the subscription rail
+      had already spent its quota, so the first advisory delegation failed after
+      the branch and change record existed. The decision work still landed
+      because PM may author a record directly; the next dispatch of this lane
+      should read the provider rail's remaining quota before admission rather
+      than discovering it at the first judgment seat.
+    type: retro
+    date: "2026-12-04"
