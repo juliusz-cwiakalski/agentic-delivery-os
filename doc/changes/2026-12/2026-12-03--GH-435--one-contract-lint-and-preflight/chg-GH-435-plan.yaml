@@ -2886,6 +2886,7 @@ phases:
         - packages/core/src/domain/index.ts  # access: write, edit: modify (the domain barrel follows the export this phase removes or widens)
         # The registration/definition surfaces the findings and F-26 name.
         - packages/core/src/contracts/ports.ts  # access: write, edit: modify (F-26: the YAML port's `duplicate-key` reason and field reach the parser)
+        - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (F-31: the `change.classified` payload carries every applied flag in a declared member)
         - packages/core/src/config/catalog.ts  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
         - packages/adapters/src/git/index.ts  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
         - .opencode/commands/check-readiness.md  # access: write, edit: modify (F-26: declared here, changed in the delivered branch outside every earlier phase's scope)
