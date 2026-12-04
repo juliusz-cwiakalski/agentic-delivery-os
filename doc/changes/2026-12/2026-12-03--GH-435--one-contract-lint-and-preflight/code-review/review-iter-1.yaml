@@ -1,0 +1,617 @@
+version: 1
+iteration: 1
+mode: local
+workItemRef: GH-435
+work_item_ref: GH-435
+head: 608049776060bbf75b197b4d68885446170741ef
+base: aaf901ca60b771c024b3d7c541d8363078b2d88b
+base_branch: main-tools
+branch: feat/GH-435/one-contract-lint-and-preflight
+status: FAIL
+summary: "The change is large and much of it is sound: the DM-10 projection, the contract-wins rule, the staging union and the per-branch disclosure carriers match the table, the agent inventory, both seat maps and the generated plugin agree, the layering greps are clean, and typecheck, the error-table sync, the identifier register and the plugin-current suite are green on this head. It fails because the two headline surfaces do not work through the shipped entrypoint: every successful `contract` command exits 2 as `fallback.internal` after the write has committed (F-1), a first `contract set` can never land and poisons its folder for retries (F-3, F-2), and `lint change` in production still runs on the phase-7 stub inputs, refusing every argv command and every milestone-carrying contract (F-4, F-5). Below that, the write path's receipt and allocation semantics are wrong in four independent ways (F-6 to F-10), `set` bypasses the classification rules and hand-mints identifiers (F-7, F-8), the compact form's rules 2 and 3 are not enforced (F-18), and the preflight cannot resolve a structured anchor (F-19). The green battery does not reach any of this because the contract suites call `handler` directly and inject the production inputs the composition never supplies; the evidence is recorded per finding as harness probes and as runs of the real entrypoint in a scratch repository that mirrors the production inputs."
+severity_breakdown:
+  critical: 1
+  high: 7
+  medium: 16
+  low: 12
+  info: 2
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps:
+  OPEN_PHASES:
+    - "14 (in progress: this review and the aggregate battery are its content)"
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION:
+    - 17 changed paths outside every phase's declared scope (F-26)
+criteria_unsatisfied:
+  - AC-F1-1 (milestone rule inverted in production, F-5; generatedBy, F-28)
+  - AC-F1-4 (duplicate key not refused with the named field, F-29)
+  - AC-F1-7 and AC-F1-8 (compact rules 2 and 3 not enforced, F-18)
+  - AC-F2-1..AC-F2-5, AC-F2-7 (no successful contract command returns through the entrypoint, F-1; first write cannot land, F-3; --section ignored, F-12; flags rewritten outside classify, F-7)
+  - AC-F2-4 (owner flags removable only through the set bypass, F-7 and F-27)
+  - AC-F2-5 and AC-F8-1 (ids home and minting revision, F-14; since-revision classifications, F-13)
+  - AC-F3-1..AC-F3-4 (hand-minted identifiers in set, F-8; no alias or step allocation, F-15; mixed-list allocation, F-9; replay allocation, F-10)
+  - AC-F4-1..AC-F4-3 and AC-F4-5 (production lint stub, F-4; verb-phrase rule, F-21; path misjudgements, F-20)
+  - AC-F5-1 (anchor resolver, F-19)
+  - AC-F5-4 in substance (stem-only literals, F-23)
+  - AC-F7-1..AC-F7-3 (first write refused, F-3; false replay after a refused commit, F-2; references and policy unchecked on write, F-11 and F-16)
+  - AC-F10-3 (no backup commit, F-34)
+  - AC-F11-2 (typed block never read, F-22)
+  - NFR-1 (event appended by a refused write, F-2 and F-17)
+  - NFR-2 (replay returns a different result, F-6 and F-10)
+  - NFR-6 (contract show machine output unbounded, F-24)
+criteria_judged_satisfied_by_reading_or_probe:
+  - "AC-F7-5 and DM-10: the projection, contract-wins, the union staging rule and the per-branch carriers match the table (contract-scope.ts, edge.ts resolvePlanRead, commit.ts, phase.ts, commit-staging.ts)"
+  - "AC-F9-1..AC-F9-6: roster 24, both seat maps 24 with identical inherited bindings, no retired binding, no model literal in a definition, inventories, memory map and plugin current"
+  - "AC-G1-12: the eleven lifecycle phase names and the phase family's surface are unchanged apart from the disclosed scopeSource field"
+  - "NFR-9, NFR-15: id-prefix-register 27 rows / 0 findings; error-table-sync entries=202 documented=202"
+  - "NFR-16: typecheck exit 0; plugin-current suite 10 pass"
+verification:
+  typecheck: pnpm typecheck exit 0
+  error_table_sync: entries=202 documented=202 S1=693 S3=32 corpus=83 ignored=1312, OK
+  id_prefix_register: 27 rows, 33 grandfathered, 24 exemptions, 0 findings
+  contract_plugin_current: 10 pass / 0 fail
+  plan_validate: verdict=valid, artifact yaml:chg-GH-435-plan.yaml, tier full
+  plan_diff: "input.value.rejected: repository diff for GH-435 could not be read (the tool's own diff read; the scope check was done by script instead)"
+  aggregate: not re-run; 14,473 pass / 4 skip / 0 fail on this head per the caller's log
+  probes: scratch scripts under tmp/gh435-review-probe (write-probes.ts, write-probes-2.ts, lint-probes.ts, bounds-probe.ts, humantext-probe.ts, production-contract-probe.ts) and the real entrypoint run in a scratch git repository mirroring the production inputs
+remediation:
+  appended_to_plan: false
+  reason: The caller instructed that no delivered file be modified, so the remediation phase is proposed here for @pm to add as plan phase 15 instead of being appended to chg-GH-435-plan.yaml.
+  proposed_phase: "Phase 15: Code Review Remediation (Iteration 1)"
+  tasks:
+    - "F-1: wrap every contract success in { data }; add one runCli-level case per verb asserting exit 0."
+    - "F-2: restore the capsule on a refused commit (or bind the receipt to the last applied event); make the replay arm total; F-17: correct the refusals assertion."
+    - "F-3: resolve the commit scope to repository-relative paths and map the primitive's refusal to a declared code; prove the first write through the production composition."
+    - "F-4: wire the lint's allowlist, diff, mirrors, gate names and writing-commit facts, or narrow F-4."
+    - "F-5: compose the milestone expectation for the write and the lint."
+    - "F-6: bind the receipt to the latest applied write; add the confirm-remove-reconfirm case."
+    - "F-7: exclude flags from set and revise; F-27: wire or disclose the owner-answer source."
+    - "F-8: allocate in set and validate identifiers on write; F-15: define the alias syntax and step allocation, or withdraw AC-F3-2."
+    - "F-9, F-10: fix the allocation ordinal and the replay recovery; F-14, F-13: correct contract ids and show --since-revision."
+    - "F-11, F-16: compose the command policy into the write and resolve in-document references; F-12: honour or reject set --section."
+    - "F-18: enforce compact rules 2 and 3 on stored bytes; F-20: fix the path step; F-21: state or check the title rule."
+    - "F-19: resolve anchors by file shape; F-36: correct the example's first fact."
+    - "F-22, F-23, F-33: compose or record the typed block, widen the literal derivation, disclose the search caps."
+    - "F-24: bound contract show machine output; F-25, F-32: carry the disclosure and field through the envelope."
+    - "F-26: declare the seventeen undeclared paths. F-28, F-29, F-30, F-31, F-34, F-35, F-37, F-38: the low and informational corrections."
+findings:
+  - id: F-1
+    severity: critical
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/contract.ts:157
+    violates:
+      - AC-F2-1
+      - AC-F2-2
+      - AC-F2-5
+      - AC-F2-7
+      - AC-F8-1
+      - AC-G1-6
+      - AC-G1-9
+    evidence: real entrypoint W7' and W8 (contract add landed as b05f01d, exit 2), show, ids, classify; in-process handler and humanText succeed; packages/cli/src/index.ts:451-457
+    message: Every `contract` handler returns its success record without the `data` wrapper (`writeData`, the form arm, `showHandler`, `idsHandler`), and the edge's `outcomeFromResult` requires exactly one of `data` or `error`. Through the shipped entrypoint every successful `contract set`, `add`, `revise`, `classify`, `show` and `ids` therefore exits 2 as `fallback.internal` ("The failure could not be classified.") after the write has committed, so the state, the revision, the allocated identifiers and the next allowed command never reach the caller. The suites call `definition.handler` directly and never `runCli`, which is why 14,473 green tests hide it.
+    suggestion: Wrap each success in `{ data }` as `lint change` and `preflight` already do, and add one entrypoint-level case per verb that asserts exit 0 and the printed mapping.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:1010
+    violates:
+      - AC-F7-2
+      - AC-F7-3
+      - AC-F3-3
+      - NFR-1
+    evidence: harness probes P1 and P1b; real entrypoint W6 and W3
+    message: "The contract's idempotency receipt is membership of the derived event key in the append-only capsule, and the transaction's rollback restores only the contract file, never the appended event (change-write-transaction.ts:344-346, 378-382). A write whose commit is refused leaves `contract.written` behind, and the same-key retry is answered `ok, replayed: true` with nothing written; on a first write the retry throws out of the transaction. In production the retry dies as exit 2 `fallback.internal`. The refusals suite pins the residue (F-17)."
+    suggestion: Restore the capsule to its pre-write bytes in the rollback (or make the receipt the last applied event, not any event), make the replay arm total for an absent document, and add a commit-refusal case that asserts the retry either re-applies or is refused.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:8007
+    violates:
+      - AC-F2-1
+      - AC-F7-1
+      - AC-F7-2
+      - NFR-1
+    evidence: real entrypoint W6 (first write refused) against W7' (tracked contract commits); pm-notes note 31 names the mechanism
+    message: "`commitTypedWrite` hands the primitive absolute paths as the commit scope (the contract store is built on the absolute `changesDirectory`), so the untracked contract and `events.jsonl` of a first write are classified as strays and the primitive refuses; the refusal is masked as `fallback.internal` (\"the primitive refused\") because a `commit.*` code is returned under kind `change`. The folder is left with a capsule event and no contract, and the retry then fails as in F-2. This is the mechanism of issue #458, which the notes say GH-435 does not fix for the open-items arm; nothing states that the new family's first write (`contract set` on every new change) is blocked by it."
+    suggestion: "Resolve the commit scope to repository-relative paths (or fix #458 in this change), map the primitive's refusal to a declared code, and prove the first write through the production composition."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:3291
+    violates:
+      - AC-F4-1
+      - AC-F4-3
+      - AC-F4-5
+      - F-4
+    evidence: real entrypoint `lint change GH-389` run 2 on the CI-validated example
+    message: 'The production `lint change` runtime is still the phase-7 stub: `allowlist: []` refuses every argv command although `.jaiship/config.yaml` declares `commandPolicy.allow` (the example fails step 5 with "matches no declared allowlist prefix"), and `diff: undefined`, `mirrors: []`, `gateNames: []` and an absent `writingCommit` leave the diff rules, the tracker-hint rule and the trailer check unreachable while every verify command warns `ci-mirror-missing`. The phase-7 note disclosed the stub on the premise that phases 8 and 9 would wire the merge-base allowlist and the diff and mirror reads; they wired the preflight only.'
+    suggestion: Feed the lint the same `readCommandAllowlist()`, the changed-path read and the CI reads the preflight composes, or narrow F-4 and Appendix C to what ships; add a composition-level case over the stored examples.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:8201
+    violates:
+      - AC-F1-1
+      - AC-F9-5
+      - DEC-21
+    evidence: real entrypoint W1 (write) and `lint change` run 1 (lint) on a milestone-carrying contract
+    message: 'No milestone expectation is composed for the write or the lint, so both run with `{ required: false }`: the production write refuses any `milestone` other than `none` ("the ticket carries no milestone; only the `none` exemption is allowed") and the lint fails every milestone-carrying contract at step 1, while a contract that omits the milestone of a ticket that carries one passes. The rule is therefore inverted in production and undisclosed.'
+    suggestion: Compose the tracker and pm-notes milestone expectation into both runtimes and add a production-shaped case for each arm.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:1010
+    violates:
+      - AC-F2-4
+      - AC-F3-3
+      - NFR-2
+    evidence: harness probe P2
+    message: "Because any earlier event with the same derived key counts as a receipt, a key that ever applied replays for the life of the folder. The CLI derives the key from content only (packages/cli/src/commands/contract.ts:401-407), so confirm, remove and re-confirm of one flag answers the re-confirm `ok, replayed: true` and leaves the flag removed; re-adding content that was added and later changed behaves the same."
+    suggestion: Treat only the latest applied write as the receipt (the last event of that verb, or an event revision equal to the stored revision) and add a confirm-remove-reconfirm case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:500
+    violates:
+      - AC-F2-1
+      - AC-F2-4
+      - EVT-CHANGE-CLASSIFIED
+    evidence: harness probe P5
+    message: "`contract set` copies every section present in the form, `flags` included, although the module's own `CONTRACT_AUTHOR_SECTIONS` excludes it. A `set` form with `flags.active: []` dropped `security` and `thin-coverage` with no VFACT and no owner answer, recorded `contract.written` instead of `change.classified`, and left `flags.removed` empty, so the section is not a projection of the classification events and the removal rules are bypassed."
+    suggestion: Refuse or ignore `flags` in a `set` form so the section changes only through `contract classify` (and the risks list).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/domain/contract-write.ts:509
+    violates:
+      - AC-F3-1
+      - AC-F3-4
+      - NFR-12
+      - G-3
+    evidence: harness probes P9 and P9b
+    message: "`contract set`, the author's first write, allocates nothing: an id-less item is refused \"missing required field\", so the author must hand-mint every identifier, and the write then stores them unchecked. A `set` form with `AC-1` and two `AC-01` items was accepted at revision 1. F-3 states that the tool allocates every change-local identifier and that a creation carries none."
+    suggestion: Allocate in `set` as `add` does (id-less items get numbers, id-carrying items are validated against the register grammar and refused on duplicates), or refuse a `set` form that carries identifiers.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:742
+    violates:
+      - AC-F2-2
+    evidence: harness probe P3
+    message: "`mapping.mapping.allocations[index]` indexes the full incoming list while the allocator received only the id-less items, so a list with an update before a creation is refused `change.schema.invalid: an item was not allocated`; the reversed list succeeds."
+    suggestion: Track a separate creation ordinal while iterating and add a mixed-list case in both orders.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:781
+    violates:
+      - AC-F3-3
+      - NFR-2
+    evidence: harness probe P4
+    message: "A replay recovers allocations by JSON equality of the stored item and the form item with `id` removed. Key order is significant, so a form whose key order differs from the canonical emission replays with `allocations: []` while the first run returned the identifier."
+    suggestion: Record the allocation somewhere replayable (the receipt) or compare canonically, and add a replay case with a non-canonical key order.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:8201
+    violates:
+      - F-7
+      - AC-F6-1
+    evidence: "static: the production `apply` runtime carries no `commandPolicy` key; contract-write.ts:997-1007"
+    message: The production `apply` wiring passes no `commandPolicy` to `runContractWrite`, so the write's whole-file command-policy validation is never active outside a test runtime that injects it. F-7 requires the write to validate against the command policy, and the phase-8 note describes the hook as if it guarded production writes.
+    suggestion: Pass the merge-base allowlist facts into the contract write's runtime and prove it with a composition-level case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/commands/contract.ts:259
+    violates:
+      - AC-F2-1
+      - F-2
+    evidence: harness probe P5b
+    message: "`contract set --section <id>` is declared in the flag table and in the spec (Appendix A, \"a whole section\") but the handler never reads `--section`: with a file every section in the form is written and the role check covers all six author sections. A narrowed write silently becomes a whole-document write that can revert other roles' sections, and an `acceptance-author` is refused \"no rights over goal\" for a `--section criteria` call."
+    suggestion: Honour `--section` in `setHandler` (project that section and check the role against it) or reject the flag for `set` and correct the spec.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:8181
+    violates:
+      - AC-F8-1
+      - AC-F2-5
+    evidence: harness probe P6 over the production-shaped history derivation
+    message: "`contract show --since-revision <n>` never lists classifications for n of 1 or more: the production history derives revision 0 for every `change.classified` event (the payload carries no revision) and the handler filters `revision >= since`. The case is invisible to the suite because a hand-built history can carry any revision."
+    suggestion: Give the classified event its revision or order classifications by event position, and drive the case through the production derivation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/commands/contract.ts:487
+    violates:
+      - AC-F2-5
+    evidence: harness probe P7
+    message: "`contract ids` prints the document's current revision as the revision of every identifier instead of the minting revision, and `homeOf` reports VFACT, PROOF and TC as `criteria` and NG and API as `flags`."
+    suggestion: Derive the home from the section that holds the item and the minting revision from the history, or narrow the criterion.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-15
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/domain/contract-write.ts:660
+    violates:
+      - AC-F3-2
+      - AC-F3-4
+      - F-3
+    evidence: harness probe P10; no production caller sets `alias`, `scope` or `steps`
+    message: "The write path builds every creation as `{ prefix }`: no alias, scope or step request ever reaches `allocateIdentifiers`. An `alias` field in a form is refused as undeclared, so the temporary alias of AC-F3-2 has no syntax a user can write, and step identifiers are never allocated by the tool. The allocator's alias and step branches are exercised only by direct unit calls."
+    suggestion: Define the alias syntax in the form, map it to the allocator and substitute references before validation, and route step creation through the allocator, or withdraw the criterion with a reason.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-16
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/domain/contract-write.ts:965
+    violates:
+      - F-7
+      - AC-F7-1
+    evidence: harness probe P8b
+    message: "The write's whole-file validation is `validate: () => []` plus the byte cap, the secret scan and the optional policy; in-document references are never resolved. A write persisted an obligation citing `AC-99` and `TC-NOPE` and a phase depending on `PH-77`, each reporting `lintVerdict: \"clean\"`, which the transaction hard-codes and no `lint change` run backs."
+    suggestion: Resolve criterion, test, phase and dependency references in `refusalFor`, and compute or drop the reported lint verdict.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-17
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/contract-write-refusals.test.ts:96
+    violates:
+      - AC-F7-2
+      - NFR-1
+    evidence: the assertion at lines 96-105 against the ledger rows for TC-WRITE-002 and TC-NFR-001
+    message: The suite asserts that a commit-refused write leaves the appended `contract.written` event, while the ledger marks TC-WRITE-002 ("leaves zero bytes") and TC-NFR-001 ("no partial file and no event") as covering AC-F7-2 and NFR-1. The assertion pins the opposite of the criteria and is the direct cause of F-2.
+    suggestion: Correct the behaviour (F-2) and assert that no event remains after a refused commit; keep the ledger row honest meanwhile.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-18
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/domain/lint-change.ts:542
+    violates:
+      - AC-F1-7
+      - AC-F1-8
+      - AC-G1-13
+    evidence: lint probes R2a, R2b, R3a over bytes exactly as the write path stores them
+    message: The lint computes the compacted document in step 1 and then discards it, and `checkStepPaths` has no production caller. Tool-stored bytes pass with a step that repeats its phase's paths, with a step whose own path is outside its phase (the refusal AC-F1-7 names), and with two inline copies of one command that disagree on the expected exit (the refusal AC-F1-8 names). The write path emits the parsed document, never the compacted one, so rules 2 and 3 are not a stored-form rule.
+    suggestion: Refuse a stored document whose compaction differs from its bytes (or compact on write and compare), call `checkStepPaths` in the proof join, and add the three negative cases.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-19
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:3510
+    violates:
+      - AC-F5-1
+      - AC-G1-3
+    evidence: 'real entrypoint `preflight GH-906` on the stored example: "the anchor provider.profiles.delivery.seats resolves to no symbol in .jaiship/config.yaml"'
+    message: "`anchorResolves` is a word-boundary text search for the anchor string, so a dotted YAML or JSON path can never resolve in a structured file, and any occurrence of the token anywhere in a file resolves an anchor regardless of the named symbol. The stored example's own VFACT-01 is refused on the repository's real config."
+    suggestion: Resolve an anchor against the file's shape (a YAML or JSON path, a code symbol) and add a case per file kind; correct the example (F-36).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-20
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/lint-change.ts:694
+    violates:
+      - AC-F4-1
+      - AC-F4-5
+    evidence: lint probes P and D with a production-shaped `pathExists`
+    message: Step 4 misjudges non-file paths. A declared glob is refused `change.ref.unresolved` because production tests it with `existsSync` (live today). With a diff supplied, a folder-prefix write path with changed files inside it is `change.paths.unmodified` (`diff.includes(entry.path)` compares the prefix with file paths), and the change-folder exclusion compares the absolute `read.folder` with repository-relative diff paths, so the change folder's own files are out of scope (latent while production passes no diff, F-4).
+    suggestion: Match diff paths with the scope semantics already in `scopeCoversPath`, compare the folder after normalising both sides, and treat a glob as existing when it matches at least one path.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-21
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/lint-change.ts:227
+    violates:
+      - AC-F4-2
+    evidence: lint probe R4
+    message: '`phaseTitleViolation` only rejects a determiner, a lower-case or a digit first word and a one-word title; a capitalised noun phrase such as "Database migration and index cleanup" passes, so "a verb phrase with an object" is not what the lint checks.'
+    suggestion: State the rule the lint can check in AC-F4-2, or check the first word against a declared verb list.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-22
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:3580
+    violates:
+      - AC-F11-2
+      - F-11
+    evidence: 'static: `typedBlock: { state: "absent", checks: [] }`; pm-notes phase 9 ("declared absent")'
+    message: The typed block is hard-coded absent in production and no tracker read is composed, so the obligation check AC-F11-2 requires never runs for a ticket that carries a block; the criterion and section 8.4 still claim the read.
+    suggestion: Compose the tracker primitive read, or record the deferral in the spec and the ledger instead of the notes alone.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-23
+    severity: medium
+    confidence: medium
+    category: spec-compliance
+    location: packages/core/src/domain/preflight.ts:280
+    violates:
+      - AC-F5-4
+      - G-5
+    evidence: "static: `deriveChangedLiterals`"
+    message: The changed-literal set is the file stems of the declared and changed paths, so a literal changed inside a file (a renamed constant, code or flag) is never searched. The letter of AC-F5-4, which leaves the derivation to the tool, is met; the goal ("searches every changed literal") is not.
+    suggestion: Derive literals from the changed lines of the diff as well as the path stems, or record the narrower definition in the spec.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-24
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/commands/contract.ts:443
+    violates:
+      - NFR-6
+    evidence: "bounds probe: a 96,150-byte contract yields 95,900 bytes of machine output"
+    message: "`contract show` machine output is the whole document with no bound: a contract well under the 256 KiB cap produces more than the 65,536-byte bound, with no truncation or disclosure. The human render is bounded (42 lines, 31,988 bytes in the same probe)."
+    suggestion: Bound the machine output as the human render is bounded and name the truncation, or raise the bound in NFR-6 with a reason.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-25
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/index.ts:575
+    violates:
+      - AC-F4-6
+      - AC-F5-7
+      - EVT-GATE-OUTCOME
+    evidence: real entrypoint envelopes for `lint change` and `preflight` failures
+    message: On a failing `lint change` or `preflight` the structured `field`, `finding`, `report` and `gateOutcome` members placed on the error object are dropped by the envelope builder, so a capsule refusal is not disclosed beside a failing verdict and the field survives only inside the summary prose.
+    suggestion: Carry the disclosure and the field through the envelope's `detail` member, as other commands do.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-26
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: chg-GH-435-plan.yaml:705
+    violates:
+      - "Plan escalation trigger: a file declared by no phase's scope"
+    evidence: scope check of `git diff --name-only main-tools...HEAD` against all 14 phases' scope
+    message: "Seventeen changed paths outside the change folder are declared by no phase's scope: .opencode/commands/check-readiness.md, doc/overview/glossary.md, packages/adapters/src/git/index.ts, packages/core/src/config/catalog.ts, packages/core/src/contracts/ports.ts, packages/core/src/domain/change-write-transaction.ts, tests/behaviour/config-schema.test.ts, tests/checks/id-prefix-register-mutants.test.ts, tests/checks/milestone-gate.test.ts, tests/checks/provider-policy-adoption-prompt-scan.test.ts, tests/fixtures/envelope/golden/commit-phase-atomic.json, tests/fixtures/envelope/golden/commit-phase-transition-only.json, tests/gate/changeset-precheck-wiring.test.ts, tests/gate/gate-wiring-invariants.test.ts, tests/structure/config-contract.test.ts, tests/structure/cross-repository-contract.test.ts, tests/structure/supervision-error-family.test.ts. The notes disclose them; plan v1.7 never declares them, although the trigger says declare before committing."
+    suggestion: Declare the seventeen paths in the plan (or the remediation phase) so `plan diff` and the DoD scope check can see them.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-27
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:8240
+    violates:
+      - AC-F2-4
+    evidence: harness probe P13 with the production evidence wiring
+    message: "Production wires `hasOwnerAnswer: () => false`, so `security`, `data`, `irreversible` and `protected-path` can never be removed, even by `--role owner`. No note discloses it, and the only route that drops them is the `set` bypass of F-7."
+    suggestion: Wire a real owner-answer source or record the closed route as a disclosed limit with its follow-up.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-28
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:8246
+    violates:
+      - AC-F4-5
+    evidence: harness probe P12
+    message: "`generatedBy` is the constant `contract set@0.1.0` for every verb; an `add` stores `contract set@0.1.0`, so the provenance field misnames the writing command while the lint's provenance step trusts it."
+    suggestion: Build the value from the verb in the handler.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-29
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:8124
+    violates:
+      - AC-F1-4
+    evidence: harness probe P11
+    message: The production YAML port returns reason `parse` for every failure, so the parser's `duplicate-key` arm with the named field is unreachable; a duplicate key is refused as "does not parse as YAML 1.2" with field `<document>` instead of the named field.
+    suggestion: Surface the duplicate-key reason and field from the port.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-30
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/change-write-transaction.ts:251
+    violates: []
+    evidence: real entrypoint control W5
+    message: After the hook generalisation the stored-document refusal still says "is not a valid open-items file" for a malformed contract, and the envelope's remediation hint names an open-items write.
+    suggestion: Move the artifact name into the hook or make the message neutral.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-31
+    severity: low
+    confidence: medium
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:621
+    violates:
+      - EVT-CHANGE-CLASSIFIED
+    evidence: harness probe P13
+    message: The `change.classified` payload carries only the first applied flag in `flag`, packs the rest into a free-text `reason`, and states `tripwire none` unconditionally although no tripwire is computed on this path.
+    suggestion: Compute the tripwire or omit the claim, and carry every applied flag.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-32
+    severity: low
+    confidence: medium
+    category: correctness
+    location: packages/cli/src/commands/lint.ts:380
+    violates:
+      - AC-F4-6
+      - AC-F5-7
+    evidence: "static: the same guard at packages/cli/src/commands/preflight.ts:62"
+    message: When HEAD cannot be read the gate event is skipped silently on both commands, although every run is said to append one; nothing discloses the skipped append.
+    suggestion: Disclose the skipped append beside the verdict.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-33
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:3434
+    violates:
+      - AC-F5-4
+      - NFR-6
+    evidence: "static: the walk and the per-file skip"
+    message: The literal search stops after 5000 files per root and skips any file over 256 KiB without disclosing it (this change's own test plan is such a file), and both reads swallow errors in empty `catch {}` blocks, so a literal in an unsearched file is reported as absent.
+    suggestion: Report the truncation and the skipped files in the literals section, and log the swallowed read errors.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-34
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/domain/change-migrate.ts:912
+    violates:
+      - AC-F10-3
+    evidence: static; pm-notes phase 6 discloses the reading
+    message: '`state migrate` records HEAD as `backupSha` and creates no backup commit; AC-F10-3 says "in one commit after a backup commit". The reading (the committed earlier files are the backup) is disclosed in the notes but the criterion still says otherwise.'
+    suggestion: Align the criterion's wording with the shipped behaviour or create the backup commit.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-35
+    severity: low
+    confidence: medium
+    category: spec-compliance
+    location: packages/core/src/domain/contract-identifiers.ts:15
+    violates:
+      - AC-F3-5
+      - NG-9
+    evidence: static
+    message: "`CONTRACT_IDENTIFIER_WIDTH = 2` is a width held as a constant and floors the register's `allocationWidth` at 104 and 108, while the module header says it holds no catalog constant and the register already declares `allocation: 2` for every change-local row."
+    suggestion: Take the width from the register row alone, or state the two-digit rule as the spec's rule and exempt it in AC-F3-5.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-36
+    severity: low
+    confidence: medium
+    category: spec-compliance
+    location: doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/chg-GH-389-contract.yaml
+    violates:
+      - AC-F1-10
+      - DM-8
+    evidence: the repository's config resolves `provider.profiles.profiles.delivery.seats`, not the cited path
+    message: The re-emitted example's VFACT-01 cites `.jaiship/config.yaml#provider.profiles.delivery.seats`, a path the repository's configuration does not have, so the example the CI validates and authors copy fails the preflight on its first fact.
+    suggestion: Re-verify the example's facts against the tree and correct the citation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-37
+    severity: info
+    confidence: high
+    category: correctness
+    location: tests/fixtures/contract/policy/harness.ts
+    violates: []
+    evidence: static
+    message: The fixture helper ends with `.filter((line) => line.length > 0 || true)`, a no-op filter carrying a `|| true` literal that the plan's bypass scan is meant to catch.
+    suggestion: Delete the no-op filter.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-38
+    severity: info
+    confidence: medium
+    category: spec-compliance
+    location: packages/core/src/domain/contract-write.ts:215
+    violates:
+      - DM-4
+    evidence: static
+    message: The mechanical `RFIND-` is a digest modulo 89 plus one. DM-4's "a new miss in the same space takes the next free number; a collision is refused rather than renumbered" is not implemented, so two different misses can carry one identifier; NFR-12 limits the claim to stored identifiers, which keeps this informational.
+    suggestion: Record the envelope-only derivation's collision behaviour in DM-4.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-04T22:32:08.393Z
+next_step: CALL_CODER (EXECUTE_REMEDIATION_PHASE once @pm lands the proposed phase 15), then re-review
+
