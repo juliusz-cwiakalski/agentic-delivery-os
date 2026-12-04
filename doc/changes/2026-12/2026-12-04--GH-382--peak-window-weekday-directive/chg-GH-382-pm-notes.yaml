@@ -11,7 +11,7 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T21:17:57.208Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-04T21:23:19.886Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -190,4 +190,55 @@ notes:
       should read the provider rail's remaining quota before admission rather
       than discovering it at the first judgment seat.
     type: retro
+    date: "2026-12-04"
+  - text: >-
+      Specification authored and validated: chg-GH-382-spec.md, F-1..F-7,
+      DEC-1..DEC-10, NFR-1..NFR-9, RSK-1..RSK-10, DM-1..DM-8, 28 acceptance
+      criteria (AC-F1-1..AC-F7-3) each traced to a requirement, plus an
+      acceptance trace back to every ticket AC and to the CEO-D-117 addendum.
+      The spec cites TDR-0086 DEC-1..DEC-6 and keeps the eligibility ruling as a
+      recorded non-change (section 5.2). Validated against the ticket, the
+      record and the delivered code: the seams it names exist at the lines it
+      cites, and its closed sets match.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Three delivery constraints the specification had to absorb, found by
+      reading the code rather than the ticket: (1) the per-profile window rail
+      is evaluated at a SECOND site, peakWindowOpenAt in
+      packages/core/src/domain/daemon-peak-pause.ts, which does not call
+      evaluatePeakWindow — a day test in one site only would still pause weekend
+      lanes; (2) the profile-window duplicate check refuses equal start:end
+      spans regardless of days, so the duplicate identity must become span plus
+      normalised day set or the obvious weekday/weekend pair is unrepresentable;
+      (3) the domain-to-provider boundary exception in .dependency-cruiser.cjs
+      is file-level and carries a firing negative fixture in tests/boundaries,
+      so the matrix and the fixture are in the change's scope.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the specification's four flagged settlements (DEC-7..DEC-10),
+      all accepted: the evidence member is `days` rendering the effective
+      governing set in canonical order (all seven for a day-less window) and
+      optional on the type for persisted records; the `days` list is the sole
+      encoding and a `weekdaysOnly` key is refused by the delivered unknown-key
+      discipline; the refusal identities are the delivered
+      provider.chain.invalid and provider.profile.invalid with the field paths
+      named; and the bounded park-evidence allowlist gains exactly one member.
+      TDR-0086 DEC-6 was corrected in the same pass so it no longer reads "no
+      closed set changes" while the evidence allowlist must grow — the record
+      now says the allowlist gains one member within its bound and no other
+      closed vocabulary changes.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the committed profile windows: the 01:00-04:00Z profile
+      window keeps its bounds, multiplier and buffers and gains a weekday day
+      set; it is not removed. Rationale: it is the owner's declared cost window
+      (multiplier 2), the directive's operative clause is that weekends are not
+      restricted, and removing a declared window would be a scope change this
+      change may not make on the owner's behalf. It is stricter than the
+      directive on weekdays and is flagged for the owner at the pull-request
+      review.
+    type: decision
     date: "2026-12-04"
