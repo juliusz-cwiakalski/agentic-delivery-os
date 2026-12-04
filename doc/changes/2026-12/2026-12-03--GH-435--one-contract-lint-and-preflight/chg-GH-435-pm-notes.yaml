@@ -1088,3 +1088,87 @@ notes:
       with 0 failures, so the time-of-day property is unchanged and not hidden."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 7 complete (delivery): commit
+      84e6697220cec66776ac9ffcfc86c0a66b52009d. The change lint lands.
+      packages/core/src/domain/lint-change.ts runs the nine declared steps in
+      order and stops at the first failure, reports every step in the declared
+      order with the later ones `skipped`, and raises only the closed table's
+      codes: parse and schema (the 256 KiB cap first, the pinned parse and its
+      duplicate-key refusal, the one contract parser, the compact stored form via
+      the delivered compactContract); identifiers (the injected register grammar
+      through the delivered identifierViolations, the duplicate rule, every
+      reference over criteria, tests, commands, phases, dependsOn, step cites
+      and the step's parent); the proof join (coverage.missing per unproven
+      criterion, obligation.unpinned per missing observable/predicate/test/
+      command, phase.title.invalid by the verb-phrase rule, the note rule);
+      paths (a missing declared path without `add` is ref.unresolved, a diff
+      path outside every declaration is paths.out-of-scope, a diff path covered
+      by a declared folder or glob but not named exactly is the
+      change.paths.undeclared warning, and an unchanged declared write path is
+      paths.unmodified against the injected diff); commands (the pure
+      decideCommandPolicy over the injected allowlist, cwd and origin, the
+      tracker hint, and the mirrored-CI-job report as a warning);
+      secrets (contractScanStrings over every persisted string, keys included,
+      naming the field and never the value); shape (the recomputed flags, a new
+      flag as a recorded escalation and never an error); provenance (a
+      generatedBy naming a shipped command, the writing commit's trailer, and
+      byte-for-byte re-emission as canonical.diverges); measures (duplicate line
+      share, words per criterion, a note over its guide) as warnings. The report
+      carries counts by code, the reached step, the RFIND- derived with the
+      delivered mechanicalFinding, the mirrors, the diff status, each work
+      phase's effective scope and the shape echo, and the map read is reported
+      verified-empty with change.map.protected and change.map.narrowed declared
+      and unreachable until T4. packages/core/src/domain/command-policy.ts is
+      the pure decision the step consumes: origin absent, an empty vector, a cwd
+      that is absolute or leaves the worktree, and a vector off the exact
+      argument-vector prefix allowlist each return change.command.not-allowed
+      with its named reason, and nothing runs. packages/cli/src/commands/lint.ts
+      adds the `change <ref>` target beside the byte-unchanged whole-change and
+      plan targets (the handler is async and the declared flags are unchanged at
+      --pm-notes/--registry/--open-items): a failure exits 1 and writes no
+      artifact byte while either verdict appends exactly one non-gating
+      gate.outcome under the delivered verify writer with the delivered
+      gateSet/headSha/gates payload (gateSet change.lint.v1, one entry per step),
+      and the mechanical RFIND- rides the envelope summary because the delivered
+      error object has no free-form member. One declared path the plan listed
+      needed no edit (packages/cli/src/edge.ts: the family's handler is already
+      registered). One undeclared path added, disclosed: packages/cli/src/
+      production.ts composes the change target over the delivered contract store,
+      YAML parse, register grammar, secret patterns and capsule producer;
+      because the plan gives the repository allowlist declaration to phase 8 and
+      the diff/mirror/known-gate reads to the admission work, the composition
+      injects the empty allowlist, no diff, no mirrors and no gate names, so the
+      target refuses every unlisted spec command rather than permitting
+      silently, reports a missing mirror as a warning, reports the diff
+      unreadable and never guesses it, and treats a named repository gate as the
+      gate owner's declaration rather than a policy vector (the named-gate
+      existence check is the preflight's, Appendix D). An earlier-shape folder
+      has no contract, so `lint change` answers lint.target.missing there; the
+      change's own folder stays on the delivered `lint <ref>` / `lint plan`
+      targets. AC-G1-14 is owned here and is met by the phase-1 table itself
+      (9 + 16 = 25 rows, TC-LINT-008) plus this phase's TC-LINT-007, which reads
+      both deferral rows out of the error table and proves the lint raises
+      neither. Surfaces: the case files are tests/behaviour/lint-change.test.ts
+      (TC-LINT-001, 005, 006), lint-change-proof-join.test.ts (TC-LINT-002),
+      lint-change-commands.test.ts (TC-LINT-003), lint-change-secrets.test.ts
+      (TC-LINT-004) and tests/checks/contract-lint-path-map.test.ts
+      (TC-LINT-007), over tests/fixtures/contract/lint/ (the harness, the
+      canonical valid.yaml, the declared unchanged.txt and the folder-covered
+      inside.txt); the M1 lint page is edited in place and the domain barrel, the
+      root barrel, the inventory and the executable allowances carry the two new
+      modules. Verify, every declared line exit 0: the four behaviour files 7/7
+      (107 expects), the path-map plus error-table checks 10/10 (120 expects),
+      error-table-sync entries=202 documented=202 S1=692 S3=32 corpus=83
+      ignored=1293 OK, help-guide-coverage covered, privacy-literals OK (27
+      allowlisted, 7 binary skipped, 1 excluded), the whole tests/behaviour
+      tests/checks battery 11,087 pass / 4 skip / 0 fail across 11,091 tests in
+      1,373 files (1,431.72s), content-inventory 12/12, the whole tests/structure
+      suite 2,148 pass / 0 fail across 224 files, typecheck, check:boundaries
+      (576 modules, 1,902 dependencies), git diff --check and plan validate
+      (verdict=valid, artifact yaml:chg-GH-435-plan.yaml, tier=full) clean. The
+      known environmental failure did not appear: the battery ran outside both
+      live provider peak windows and
+      tests/behaviour/seat-binding-admission.test.ts TC-SEATB-ADMIT-001 passed
+      with 0 failures."
+    type: info
+    date: "2026-12-04"
