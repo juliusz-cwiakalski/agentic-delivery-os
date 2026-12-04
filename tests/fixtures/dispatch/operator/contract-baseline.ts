@@ -160,7 +160,9 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, and the eight per-style keys). GH-404 DM-3/DM-4: the two
   // additive lane worktree worker settings grow it by two more leaf keys.
   // GH-413 DM-6: the peak-pausing exception grows it by one more leaf key.
-  configurationKeyCount: 98,
+  // GH-435 DM-6: the command policy's declaration grows it by the
+  // `commandPolicy` branch and its one `allow` leaf.
+  configurationKeyCount: 100,
   opencode: {
     supportedOperations: [
       "spawn",

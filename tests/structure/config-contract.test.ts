@@ -24,6 +24,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       // GH-394 DM-5: the declarable tracker credential reference.
       "github",
       "verify",
+      // GH-435 DM-6: the command policy's per-repository allowlist.
+      "commandPolicy",
       "metrics",
       "lane",
       "queue",
@@ -107,6 +109,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       // carries the credential source key only — no adapter surface.
       "github",
       "verify",
+      // GH-435 DM-6: the command policy's per-repository allowlist.
+      "commandPolicy",
       "metrics",
       "lane",
       "queue",

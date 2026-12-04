@@ -16,9 +16,9 @@ import { DEFAULT_ENV_RECORD_NAME_PATTERN } from "../../packages/core/src/contrac
 import { envRecordNameForAgent } from "../../packages/core/src/provider/profile-env-record";
 import { parseJsonc, validate } from "../../scripts/checks/harness-seat-binding";
 import {
+  expectedBindings,
   NAME_PREFIX,
   PINNED_WORKING_NAME,
-  expectedBindings,
   readProfiles,
   rosterOf,
 } from "../fixtures/seat-binding/binding-set";
@@ -187,7 +187,7 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
       string,
       unknown
     >;
-    expect(Object.keys(config).sort()).toEqual(["provider", "verify"]);
+    expect(Object.keys(config).sort()).toEqual(["commandPolicy", "provider", "verify"]);
     expect(JSON.stringify(config)).not.toMatch(/workingName|working-name|working_name/);
     // A different prefix finds no committed name; the pivot detects it (24 seats).
     const alias = resolveBrandIdentity({ workingName: "delivery-os" });

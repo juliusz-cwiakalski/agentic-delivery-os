@@ -411,6 +411,7 @@
     "src/harness/telemetry-claude.ts",
     "src/harness/telemetry-opencode.ts",
     "src/harness/telemetry-session-totals.ts",
+    "src/host/command-policy-runner.ts",
     "src/host/index.ts",
     "src/inference/index.ts",
     "src/io/envelope-codec.ts",

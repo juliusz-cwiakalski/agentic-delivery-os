@@ -165,3 +165,16 @@ provider:
         credentialRef: deepseek
         floor: 2
         maxAgeSeconds: 900
+
+# GH-435 F-6, DM-6: the command policy's per-repository allowlist. Every vector a
+# cited command runs must match one prefix exactly at an argument boundary, and
+# the policy reads this declaration from the MERGE BASE so a change cannot widen
+# its own allowlist. No egress entry exists: egress stays denied by default.
+commandPolicy:
+  allow:
+    - [bun, test]
+    - [bun, run, scripts/checks]
+    - [pnpm, typecheck]
+    - [pnpm, test]
+    - [pnpm, check:boundaries]
+    - [git, diff]

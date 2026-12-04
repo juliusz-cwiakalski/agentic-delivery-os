@@ -393,6 +393,27 @@ export const VERIFY_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `commandPolicy` branch (GH-435 DM-6, AC-F6-1).
+ *
+ * One key, `commandPolicy.allow`, default absent: no prefix is ever permitted by
+ * default, so an absent declaration permits nothing. Like the `verify.suite-map`
+ * branch, this constrains whole-document validity for consumers that resolve the
+ * merged tree; it is NOT the reader the policy uses, because the policy reads the
+ * declaration at the MERGE BASE and a change must not widen its own allowlist.
+ * The branch declares no egress key: egress stays denied by default, and a
+ * document that declares one is refused by the policy declaration's own read.
+ */
+export const COMMAND_POLICY_BRANCH = {
+  type: "object",
+  fields: {
+    allow: {
+      type: "array",
+      items: { type: "array", items: { type: "string" } },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The typed `metrics` branch (GH-299 DM-6, DEC-4).
  *
  * One key, `metrics.burn-rate`, default absent: no default threshold is
@@ -613,6 +634,7 @@ export const PRODUCTION_CATALOG = {
   harness: HARNESS_BRANCH,
   github: GITHUB_BRANCH,
   verify: VERIFY_BRANCH,
+  commandPolicy: COMMAND_POLICY_BRANCH,
   metrics: METRICS_BRANCH,
   lane: LANE_BRANCH,
   queue: QUEUE_BRANCH,

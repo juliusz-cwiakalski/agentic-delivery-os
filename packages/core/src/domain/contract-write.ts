@@ -44,6 +44,11 @@ import {
   type ChangeWriteHooks,
   runTypedChangeWrite,
 } from "./change-write-transaction.js";
+import {
+  COMMAND_POLICY_DENIAL_CODE,
+  type ContractCommandPolicyFacts,
+  refusedCitedCommand,
+} from "./command-policy.js";
 import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
@@ -156,6 +161,13 @@ export type ContractWriteRuntime = {
   readonly evidence?: ContractClassifyEvidence;
   /** The delivered secret scan over one persisted string; true means a hit. */
   readonly secretScan?: (value: string) => boolean;
+  /**
+   * The command policy the whole-file validation applies to every cited command
+   * (F-6, AC-F6-1). Absent skips the hook; the production composition supplies
+   * the merge-base allowlist and the worktree, so a write cannot persist a
+   * command the policy refuses.
+   */
+  readonly commandPolicy?: ContractCommandPolicyFacts;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -979,6 +991,17 @@ export const runContractWrite = async (
             code: found.code,
             detail: found.detail,
             field: found.field,
+          } satisfies ChangeTransactionRefusal;
+        }
+      }
+      if (runtime.commandPolicy !== undefined) {
+        const refused = refusedCitedCommand(document, runtime.commandPolicy);
+        if (refused !== undefined) {
+          return {
+            ok: false,
+            code: COMMAND_POLICY_DENIAL_CODE,
+            detail: `${refused.detail} (cited at ${refused.field})`,
+            field: refused.field,
           } satisfies ChangeTransactionRefusal;
         }
       }

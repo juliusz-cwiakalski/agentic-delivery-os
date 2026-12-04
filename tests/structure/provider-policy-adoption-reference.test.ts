@@ -17,23 +17,23 @@ import { parse } from "yaml";
 import { acquireFileConfig, nodeFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import {
-  deriveGraceSecondsMax,
-  parseProfilePeakWindows,
-} from "../../packages/core/src/provider/peak-rules";
-import { UTC_ZONE_FACTS, evaluatePeakWindow } from "../../packages/core/src/provider/peak";
-import {
-  parseAndValidateProfileConfiguration,
-  parseAndValidateProviderConfiguration,
-  selectProviderChain,
-} from "../../packages/core/src/provider/validate";
-import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
 import {
   PROVIDER_MIGRATE_MAX_SOURCES,
   PROVIDER_MIGRATE_SOURCE_MAX_BYTES,
   PROVIDER_MIGRATE_SOURCE_MAX_LINES,
 } from "../../packages/core/src/contracts/provider";
-import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
+import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
+import {
+  deriveGraceSecondsMax,
+  parseProfilePeakWindows,
+} from "../../packages/core/src/provider/peak-rules";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+  selectProviderChain,
+} from "../../packages/core/src/provider/validate";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();
@@ -1536,7 +1536,9 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
 describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling branch was added", () => {
   test("the top level is exactly provider and verify, and the map is the delivered declaration", () => {
     const document = readDocument();
-    expect(Object.keys(document).sort()).toEqual(["provider", "verify"]);
+    // GH-435 DM-6: the command policy's own branch is the one sibling this
+    // change adds; the map stays the delivered declaration.
+    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "provider", "verify"]);
     const verify = asRecord(document.verify);
     expect(verify).toEqual({
       "suite-map": {
@@ -1578,7 +1580,7 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
   test("a third top-level key is detected by the pin", () => {
     const document = deepClone(readDocument());
     document.extra = { branch: true };
-    expect(Object.keys(document).sort()).toEqual(["extra", "provider", "verify"]);
+    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "extra", "provider", "verify"]);
   });
 });
 
