@@ -341,7 +341,10 @@
     "doc/templates/memory-index-template.md",
     "doc/templates/memory-instruction-expectations-template.md",
     "doc/templates/memory-kernel-section-template.md",
-    "doc/templates/memory-retro-notes-template.md"
+    "doc/templates/memory-retro-notes-template.md",
+    "doc/spec/features/feature-contract.md",
+    "doc/spec/features/feature-preflight.md",
+    "doc/spec/features/feature-command-policy.md"
   ],
   "priorNamespace": {
     "seeds": [

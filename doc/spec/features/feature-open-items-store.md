@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-OPEN-ITEMS-STORE
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-01
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed change-folder working state: `chg-<ref>-open-items.yaml` under `change.open-items.v1`, its closed header and per-list field sets, the within-file `ref`, the blockers/questions/owner-gates/decisions model with no next-actions list, the canonical emission that makes a hand edit detectable, the 128 KiB cap, the injected register grammar the identifier and reference rules consume, the ranked read, the writers (`blockers` change arm and `decisions`), the `lint --open-items` verdicts and the `state repair` path, and its standing as a tool-written file outside both the state ledger and the capsule."
@@ -122,7 +122,7 @@ The ranking is one pure order over the three lists: blockers first, then questio
 
 | Path | Responsibility |
 |---|---|
-| `packages/core/src/contracts/change.ts` | The store vocabulary: schema identity and file pattern, header keys, the three list names, per-list required and optional field sets, the receipt, the generation pattern, the idempotency-key shape, the lock budget, the 128 KiB cap, the repair outcomes, the reference prefixes, the eight `change` codes and the two open-items lint codes, the injected register-grammar value, and the document, item, target and report types. Types and `as const` data only. |
+| `packages/core/src/contracts/change.ts` | The store vocabulary: schema identity and file pattern, header keys, the three list names, per-list required and optional field sets, the receipt, the generation pattern, the idempotency-key shape, the lock budget, the 128 KiB cap, the repair outcomes, the reference prefixes, the writer-role enum and the `change` payload field sets the contract rows share, the twenty-five `change` codes and the two open-items lint codes, the injected register-grammar value, and the document, item, target and report types. Types and `as const` data only. |
 | `packages/core/src/domain/change-open-items.ts` | The pure store rules: closed-key parsing, required fields, value types, the byte cap, identifier and reference validation against the injected grammar, the secret scan, the canonical emitter, the idempotency-key derivation, the ranking, the item add/remove transforms and the verified-empty document. No I/O, clock, parser or randomness. |
 | `packages/core/src/domain/change-repair.ts` | `decideChangeRepair`: canonical / formatting-only / value-change / unparseable, with no value ever invented. |
 | `packages/adapters/src/file/change-open-items.ts` | The file adapter: folder resolution, read, the same-directory temporary plus rename, restore-on-refusal, and the host-local lock port. |
@@ -154,7 +154,7 @@ No UI and no localized surface: the file is machine-readable YAML with bounded f
 
 | Level | Suites | Scope |
 |---|---|---|
-| Structure | `tests/structure/content-inventory.test.ts`, `tests/structure/error-table.test.ts` | Contract data only, the eight `change` rows in both error tables, the injected-grammar seam, and inventory registration. |
+| Structure | `tests/structure/content-inventory.test.ts`, `tests/structure/error-table.test.ts` | Contract data only, the twenty-five `change` rows in both error tables, the injected-grammar seam, and inventory registration. |
 | Behaviour — store and schema | `tests/behaviour/open-items-store.test.ts`, `open-items-write-validation.test.ts` | Creation at revision 1, verified-empty reads, closed keys, per-list field sets, ref allocation, the byte cap, the secret scan, identifier and reference validation. |
 | Behaviour — hand edit and repair | `tests/behaviour/open-items-hand-edit.test.ts`, `state-repair.test.ts`, `state-repair-trailers.test.ts` | Divergence detection, the lint verdicts, formatting-only repair with every value preserved, `change.repair.unsafe` on a semantic edit or an unparseable file, `change.repair.not-needed` on a clean file, and the repair commit's trailer lines. |
 | Behaviour — writers | `tests/behaviour/blockers-change-arm.test.ts`, `blockers-owner-gate.test.ts`, `decisions-change-arm.test.ts`, `blockers-nonregression.test.ts` | The five change verbs and the two decision verbs, the question/gate shape rule, the ranking, the arm identity in the payload, and the lane arm's unchanged behaviour. |

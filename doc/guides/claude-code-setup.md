@@ -288,7 +288,7 @@ Inside Claude Code:
    @pm What ADOS version or branch am I testing? Do not modify files.
    ```
 
-3. Confirm ADOS slash commands are visible or accepted, for example `/write-spec`, `/run-plan`, `/review`, and `/pr`. Do not run ticket-creating or file-writing commands as the first smoke test unless you are in a disposable repo.
+3. Confirm ADOS slash commands are visible or accepted, for example `/write-contract`, `/run-plan`, `/review`, and `/pr`. Do not run ticket-creating or file-writing commands as the first smoke test unless you are in a disposable repo.
 
 ## Using ADOS with Claude Code
 
@@ -301,9 +301,7 @@ ADOS commands and agents work the same way in Claude Code as in OpenCode:
 Or manually:
 
 ```text
-/write-spec GH-1
-/write-test-plan GH-1
-/write-plan GH-1
+/write-contract GH-1
 /run-plan GH-1
 /review GH-1
 /sync-docs GH-1

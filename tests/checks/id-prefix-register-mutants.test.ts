@@ -103,14 +103,19 @@ const withTree = <T>(files: Record<string, string>, body: (directory: string) =>
   }
 };
 
-const runTemp = (doc: Loose, scanned: string | undefined): readonly Finding[] =>
-  withTree(
+// A synthetic workspace holds the register and at most the scanned document, so
+// the declared contract corpus is emptied with it; the live corpus is asserted
+// against the real tree.
+const runTemp = (doc: Loose, scanned: string | undefined): readonly Finding[] => {
+  scanOf(doc).contracts = [];
+  return withTree(
     {
       [REGISTER_PATH]: stringify(doc),
       ...(scanned === undefined ? {} : { "doc/scanned.md": scanned }),
     },
     (directory) => runCheck({ root: directory }).findings,
   );
+};
 
 const ofRule = (findings: readonly Finding[], ruleId: string): readonly Finding[] =>
   findings.filter((finding) => finding.ruleId === ruleId);
@@ -322,6 +327,8 @@ describe("TC-IDREG-010 the grammar rejects each defect and the accepted widths p
     const fixtureFindings = withTree(
       (() => {
         const doc = documents(liveDoc(), ["doc/scanned.md"]);
+        // A synthetic workspace carries no contract corpus.
+        scanOf(doc).contracts = [];
         return {
           [REGISTER_PATH]: stringify(doc),
           "doc/scanned.md": read(`${FIXTURES}/scanned-valid.md`),
@@ -467,6 +474,8 @@ describe("TC-IDREG-014 an unregistered prefix in a declared document fails", () 
 describe("TC-IDREG-015 excluded files and declared tokens produce no finding", () => {
   test("an excluded path with a reason is honoured and an undeclared look-alike is still checked", () => {
     const doc = documents(liveDoc(), ["doc/changes/x.md"]);
+    // A synthetic workspace carries no contract corpus.
+    scanOf(doc).contracts = [];
     scanOf(doc).exclude = [{ path: "doc/changes/**", reason: "fixture exclusion" }];
     const excluded = withTree(
       {

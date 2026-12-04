@@ -8,7 +8,7 @@ status: Draft
 created: 2026-07-03
 owners: ["engineering"]
 links:
-  related_changes: ["GH-146", "GH-148", "GH-185", "GH-242", "GH-268", "GH-313"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "GH-242", "GH-268", "GH-313"]
 summary: "Deliver multiple tickets unattended with liveness monitoring, session resilience, and push-to-completion PR feedback. Covers deliver-ticket.sh, batch-deliver.sh, and clean-merged-branches."
 ---
 
@@ -78,7 +78,7 @@ ADOS supports three ways to run the Change Delivery lifecycle:
 
 | Mode | How | Human involvement | Best for |
 |---|---|---|---|
-| **Manual** | Run each command (`/write-spec`, `/run-plan`, `/review`, ...) | Every step | Learning, debugging, tight control |
+| **Manual** | Run each command (`/write-contract`, `/run-plan`, `/review`, ...) | Every step | Learning, debugging, tight control |
 | **Autopilot** | `@pm deliver change GH-456` | Decisions and review only | Interactive single-ticket delivery |
 | **Autonomous batch** | `scripts/batch-deliver.sh GH-108 GH-110` | Review PRs, approve, answer questions | Overnight, multi-ticket, unattended |
 

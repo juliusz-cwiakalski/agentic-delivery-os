@@ -6,11 +6,11 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-DOCUMENT-TEMPLATES
 status: Current
 created: 2026-03-10
-last_updated: 2026-11-15
+last_updated: 2026-12-04
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 links:
-  related_changes: ["GH-32", "GH-52", "GH-133", "GH-226", "GH-301", "GH-302", "GH-313"]
+  related_changes: ["GH-435", "GH-32", "GH-52", "GH-133", "GH-226", "GH-301", "GH-302", "GH-313"]
   guides:
     - "doc/documentation-handbook.md"
     - "doc/guides/onboarding-existing-project.md"
@@ -28,7 +28,7 @@ ADOS maintains templates in `doc/templates/` that serve as the structural source
 ### Problem Statement
 
 - **Problem:** Agent prompts embed document structure inline, creating drift risk between what agents produce and what the Documentation Handbook prescribes. No canonical templates exist for humans to reference.
-- **Affected Users:** AI agents (`@spec-writer`, `@plan-writer`, `@test-plan-writer`, `@doc-syncer`) and human contributors authoring ADOS documents.
+- **Affected Users:** AI agents (`@contract-author`, `@acceptance-author`, `@doc-syncer`) and human contributors authoring ADOS documents; a change on the earlier shape still reads the three legacy change templates.
 - **Business Impact:** Without templates, structural inconsistency accumulates across documents, and the Documentation Handbook's template references (section 17) point to non-existent files.
 
 ### Goals & Success Metrics
@@ -42,19 +42,19 @@ ADOS maintains templates in `doc/templates/` that serve as the structural source
 
 | Template | Purpose | Agent Consumer |
 |----------|---------|---------------|
-| `change-spec-template.md` | Change specification structure, including the required `change.milestone` front-matter field | `@spec-writer` |
-| `implementation-plan-template.md` | Implementation plan structure | `@plan-writer` |
-| `test-plan-template.md` | Test plan structure | `@test-plan-writer` |
+| `change-spec-template.md` | Earlier-shape change specification structure, including the `change.milestone` front-matter field | A change on the earlier shape; the current contract is written through the `contract` family, not from a template |
+| `implementation-plan-template.md` | Earlier-shape implementation plan structure | A change on the earlier shape |
+| `test-plan-template.md` | Earlier-shape test plan structure | A change on the earlier shape |
 | `feature-spec-template.md` | Feature specification for `doc/spec/features/` | `@doc-syncer` |
 | `decision-record-template.md` | Decision record (all types: ADR/PDR/TDR/BDR/ODR) — type-selection helper, clean front matter, tiered-default section applicability, recommendation/decision split, evidence pack, worked R1/R2/R3 examples | `@decision-advisor` |
 | `test-spec-template.md` | Test specification for `doc/quality/test-specs/` | `@doc-syncer` |
 | `north-star-template.md` | Product north star document for `doc/overview/01-north-star.md` | `@bootstrapper` |
 
-### Required change.milestone field
+### The milestone field and its carriers
 
-The change-specification template carries `change.milestone` as a required front-matter field. Its value is the tracker milestone title verbatim (`M<n>: <outcome phrase>`), equal to the `milestone` value in `chg-<workItemRef>-pm-notes.yaml`, so the spec, the pm-notes record, and the tracker can be compared without translation. The literal `none` is permitted only where the product's tracker instructions declare that the product's tracker has no milestone construct; it is never a per-change convenience.
+The contract header carries `milestone`: required when the tracker ticket carries one, the tracker milestone title verbatim (`M<n>: <outcome phrase>`), equal to the `milestone` value in `chg-<workItemRef>-pm-notes.yaml`, and the literal `none` only under the existing exemption when the ticket carries none ([Change Contract](feature-contract.md)). A change on the earlier shape carries the same value as the `change.milestone` front-matter field of its change specification, whose template still declares it. Its value is the tracker milestone title verbatim (`M<n>: <outcome phrase>`), equal to the `milestone` value in `chg-<workItemRef>-pm-notes.yaml`, so the spec, the pm-notes record, and the tracker can be compared without translation. The literal `none` is permitted only where the product's tracker instructions declare that the product's tracker has no milestone construct; it is never a per-change convenience.
 
-Only the change-specification template carries the field. Plan and test-plan templates inherit the change's identity through `links.change_spec`; a feature specification spans milestones; the engineering roadmap is itself the milestone register, so a milestone field on it would be circular; and a decision record is not milestone-scoped. The operating rule behind the field is documented in [Milestone Governance](feature-milestone-governance.md).
+Only the change specification (on the earlier shape) and the contract header carry the value; the earlier-shape plan and test-plan templates inherit the change's identity through `links.change_spec`; a feature specification spans milestones; the engineering roadmap is itself the milestone register, so a milestone field on it would be circular; and a decision record is not milestone-scoped. The operating rule behind the field is documented in [Milestone Governance](feature-milestone-governance.md).
 
 ### Meeting Notes Template
 
@@ -117,7 +117,7 @@ The bootstrap renders the scaffold, kernel-section, and wiring templates at Phas
 ### Capabilities
 
 - **Structural guidance (F-1):** Templates include front matter or stable register schema and concise section guidance.
-- **Agent runtime reading (F-2):** Agents (`@spec-writer`, `@plan-writer`, `@test-plan-writer`, `@doc-syncer`) read the corresponding template from `doc/templates/` to guide document structure.
+- **Agent runtime reading (F-2):** `@doc-syncer` reads `feature-spec-template.md` when authoring a feature specification, and `@decision-advisor` reads `decision-record-template.md` when authoring a record. The change contract is written through the `contract` family against the machine schema, not from a template; the three change templates are read only for a change on the earlier shape.
 - **Graceful fallback (F-3):** If a template file does not exist, agents fall back to their embedded default structures with no errors. This ensures ADOS works in projects that haven't copied the templates directory.
 - **Human authoring (F-4):** Templates include deterministic placeholders for manual and agent usage.
 - **Profile-aware safety (F-6):** The profile contract template may be used to make disabled or enabled behavior explicit; business strategy templates are optional and should be used only when the repository profile enables business docs.
@@ -177,10 +177,9 @@ Business Markdown templates intentionally stay concise (front matter + headings 
 
 Agents that produce documents are configured to read templates at runtime:
 
-- **`@spec-writer`** reads `change-spec-template.md` when creating change specifications and requires the `change.milestone` front-matter field (milestone title verbatim, or `none` only where the product's tracker instructions declare no milestone construct)
-- **`@plan-writer`** reads `implementation-plan-template.md` when creating implementation plans (`chg-<workItemRef>-plan.yaml`)
-- **`@test-plan-writer`** reads `test-plan-template.md` when creating test plans
-- **`@doc-syncer`** reads `feature-spec-template.md` when creating/updating feature specifications
+- **`@contract-author`** writes the change contract through `contract set`/`add`/`revise`; the machine schema and the form the tool prints are its structural guide, and it does not read a change template.
+- **`@doc-syncer`** reads `feature-spec-template.md` when creating or updating a feature specification.
+- **A change on the earlier shape** is read through the compatibility projection; its specification, plan and test plan keep whatever structure `change-spec-template.md`, `implementation-plan-template.md` and `test-plan-template.md` declare, and the templates stay as that legacy-shape reference.
 
 The fallback-to-defaults pattern ensures agents work correctly even when templates are absent, which is expected for newly onboarded projects that haven't yet copied the templates directory.
 
@@ -202,8 +201,8 @@ The fallback-to-defaults pattern ensures agents work correctly even when templat
 |-------|-------|-------|
 | Manual | Template rendering | Open changed Markdown templates; verify structure and readability |
 | Automated | YAML parsing | Parse changed `.yaml` templates with a YAML parser |
-| Manual | Agent fallback | Remove `doc/templates/` directory; run `/write-spec`; verify document is produced with embedded defaults |
-| Manual | Agent template reading | With templates present; run `/write-spec`; verify document follows template structure |
+| Manual | Agent fallback | Remove `doc/templates/`; run `/sync-docs` on a change that creates a feature specification; verify the document is produced with embedded defaults |
+| Manual | Agent template reading | With templates present; run `/sync-docs` on a change that creates a feature specification; verify the document follows the template structure |
 
 ## Operational & Support
 

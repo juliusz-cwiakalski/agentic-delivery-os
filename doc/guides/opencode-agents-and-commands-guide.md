@@ -59,9 +59,7 @@ Use these when you want to trigger a specific step in the process.
 | Command                  | Description                                                   | When to use                                |
 | :----------------------- | :------------------------------------------------------------ | :----------------------------------------- |
 | `/plan-change`           | Interactive session to define a change (scope, goals, risks). | **Step 1**: To start a new feature or fix. |
-| `/write-spec <ref>`      | Generates the canonical `chg-<ref>-spec.md` file.             | **Step 2**: After planning is complete.    |
-| `/write-test-plan <ref>` | Generates the test strategy `chg-<ref>-test-plan.md`.         | **Step 3**: After the spec is approved.    |
-| `/write-plan <ref>`      | Generates the phased `chg-<ref>-plan.yaml`.                   | **Step 4**: After the test plan.           |
+| `/write-contract <ref>`  | Writes the change contract through `@contract-author`, then runs `lint change` and `preflight`. | **Step 2**: After planning is complete. |
 | `/run-plan <ref>`        | Launches the **Coder** to code the active phase.              | **Step 5**: To write code.                 |
 | `/review <ref>`          | Launches the **Reviewer** to critique work.                   | **Step 6**: After coding a phase.          |
 | `/review-deep <ref>`     | Deep review with a stronger reasoning model.                  | When thorough analysis is needed.          |
@@ -85,9 +83,8 @@ Use these when you need intelligent analysis or orchestration.
 | `@pm`             | **Orchestrator**. Manages tickets (Jira/GitHub) and turns backlog into accepted artifacts. | Use for **Autopilot** (see Section 4).          |
 | `@coder`          | **Implementer**. Writes code per implementation plan phases.                               | Invoked by PM or via `/run-plan`.               |
 | `@decision-advisor` | **Decision Advisor**. Decisions of all types (architecture, product, business, technical, operating); decision record authoring. | Use for complex decisions or ADR/PDR/BDR/TDR/ODR. |
-| `@spec-writer`    | **Spec Author**. Generates canonical change specifications.                                | Invoked by PM or via `/write-spec`.             |
-| `@plan-writer`    | **Plan Author**. Generates phased implementation plans.                                    | Invoked by PM or via `/write-plan`.             |
-| `@test-plan-writer` | **Test Plan Author**. Generates test plans with traceable coverage.                      | Invoked by PM or via `/write-test-plan`.        |
+| `@contract-author` | **Contract Author**. Writes the change contract (goal, criteria, facts, decisions, proofs, work) through the `contract` family. | Invoked by PM or via `/write-contract`. |
+| `@acceptance-author` | **Acceptance Author**. Writes the acceptance criteria and tests first, invoked only by the `security` and `data` flags. | Invoked by PM when the flags require it. |
 | `@reviewer`       | **Reviewer**. Reviews code against spec/plan (read-only).                                  | Invoked by PM or via `/review`.                 |
 | `@fixer`          | **Troubleshooter**. Fixes broken tests or quality gates.                                   | Use when tests fail or bugs arise.              |
 | `@designer`       | **Designer**. Implements UI/UX per design system.                                          | Use for frontend work.                          |
@@ -118,36 +115,23 @@ Start an interactive session to clarify requirements.
 
 _Output_: A structured planning summary in the chat.
 
-### Step 2: Generate the Spec
+### Step 2: Write the Contract
 
-Turn the planning summary into a canonical file.
-
-```bash
-/write-spec <ref>
-```
-
-_Output_: `doc/changes/.../chg-<ref>-spec.md`
-
-> **Recommendation**: Open the generated `chg-<ref>-spec.md` file and review it carefully. If the requirements (
-> acceptance criteria, interface definitions) are incorrect, the downstream plans and code will be incorrect. Edit the
-> file directly if needed before proceeding.
-
-### Step 3: Generate Plans
-
-Create the test plan and implementation plan based on the spec.
+Turn the planning summary into the change contract.
 
 ```bash
-/write-test-plan <ref>
-/write-plan <ref>
+/write-contract <ref>
 ```
 
-_Output_: `chg-<ref>-test-plan.md` and `chg-<ref>-plan.yaml`
+_Output_: `doc/changes/.../chg-<ref>-contract.yaml` under `change.contract.v1`.
 
-> **Plan format**: `chg-<ref>-plan.yaml` is the machine-readable `delivery.plan.v1` document validated by `plan validate` and `lint plan`. A legacy `chg-<ref>-plan.md` stays readable during the transition and is classified `plan.format.legacy-markdown`; when both exist, the YAML plan wins.
+> **Recommendation**: Read the contract with `contract show <ref>` and review it carefully. The contract holds the goal, criteria, facts, decisions, proofs and work; the tool writes it, so correct a section through `contract revise` rather than editing the file. A change on the earlier shape carries `chg-<ref>-spec.md`, `chg-<ref>-test-plan.md` and `chg-<ref>-plan.yaml` instead, and the tool reads them through the compatibility projection.
 
-> **Note**: The order is spec → test plan → implementation plan. This ensures the test plan informs implementation priorities.
+> **Plan source**: the contract's `work` section is projected as the delivery plan. `plan validate <ref>` and `lint plan <ref>` take the artifact `plan validate` names, and for a contract-only change that is `chg-<ref>-contract.yaml`. A `chg-<ref>-plan.yaml` is the plan source only when no contract exists.
 
-> **Readiness gate**: Before implementing, run `/check-readiness <ref>` (`@readiness-reviewer`) to adversarially critique the spec + test-plan + plan against the ticket. See [Definition of Ready](definition-of-ready.md).
+> **Sequence**: `specification` writes the goal, criteria, facts and decisions; `test_planning` writes the proofs; `delivery_planning` writes the work section and then runs `lint change <ref>` and `preflight <ref>`, which must both exit `0` before any reader is invoked.
+
+> **Readiness gate**: Before implementing, run `/check-readiness <ref>` (`@readiness-reviewer`) to adversarially critique the contract against the ticket. See [Definition of Ready](definition-of-ready.md).
 
 ### Step 4: Implement (Phased Loop)
 
@@ -236,9 +220,9 @@ Or with a Jira ticket:
 The `@pm` orchestrates these phases (see `doc/guides/change-lifecycle.md` for details):
 
 1. **clarify_scope** — Ensure requirements are unambiguous; record in `chg-<ref>-pm-notes.yaml`
-2. **specification** — Delegate to `@spec-writer` to create `chg-<ref>-spec.md`
-3. **test_planning** — Delegate to `@test-plan-writer` to create `chg-<ref>-test-plan.md`
-4. **delivery_planning** — Delegate to `@plan-writer` to create `chg-<ref>-plan.yaml`
+2. **specification** — Delegate to `@contract-author` to write the contract's goal, criteria, facts and decisions
+3. **test_planning** — Delegate to `@contract-author` to write the contract's proofs (and `@acceptance-author` for the `security`/`data` flags)
+4. **delivery_planning** — Delegate to `@contract-author` to write the work section, then run `lint change <ref>` and `preflight <ref>`
 5. **dor_check** — Delegate to `@readiness-reviewer`; hard DoR gate before delivery; reopen artifact phases on `NOT_READY`
 6. **delivery** — Invoke `@coder` for implementation (via `/run-plan`)
 7. **system_spec_update** — Delegate to `@doc-syncer` to reconcile system docs
@@ -267,11 +251,11 @@ You review and merge manually.
 
 ## 5. Best Practices
 
-- **Trust the Artifacts**: Don't try to "prompt" your way through complex coding. Generate the Spec and Plan first. The
+- **Trust the Artifacts**: Don't try to "prompt" your way through complex coding. Write the contract first. The
   agents work much better when they have a document to follow.
 - **One Change at a Time**: Keep changes scoped. If a change gets too big, split it.
-- **Review the Spec**: The AI writes the spec, but **you** must read it. If the spec is wrong, the code will be wrong.
-- **Use the IDs**: Refer to requirements by ID (e.g., "F-1", "AC-2") when discussing issues with agents.
+- **Review the Contract**: The tool writes the contract, but **you** must read it. If the goal or a criterion is wrong, the code will be wrong.
+- **Use the IDs**: Refer to requirements by ID (e.g., "AC-2", "PROOF-1") when discussing issues with agents.
 - **Filesystem is Memory**: Agents rely on the files in `doc/changes/`. Do not delete them until the change is merged
   and settled.
 - **Tracker is Source of Truth**: The external tracker (Jira/GitHub) owns workflow status. `@pm` syncs status via MCP;

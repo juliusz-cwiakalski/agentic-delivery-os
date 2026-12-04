@@ -27,9 +27,10 @@ nothing.
 
 A completion lands the ledger transition and the conventional commit
 atomically **by default** — both land or neither — computed from the
-working tree and the plan scope the lifecycle phase maps to (`delivery`
-covers every delivery-kind plan phase; a lifecycle phase with no plan-phase
-correspondence degrades to `plan-absent`). `--no-commit` records the
+working tree and the plan source (`delivery` covers every delivery-kind
+plan phase; a lifecycle phase with no plan-phase correspondence degrades to
+`plan-absent`, and a change carrying a contract resolves the contract
+projection first). `--no-commit` records the
 transition alone for that call, and the `commit.phaseCommit` key
 `commit.phaseCommit: false` disables the commit per product. A
 completion with no stageable pending work lands the transition alone; an
@@ -151,12 +152,18 @@ no-op that cites the stored basis and creates no commit.
 A completion stages the mapped plan-phase scope union the change folder; a
 lifecycle phase without a plan-phase correspondence contributes only the
 change folder. The pm-notes transition is written before the commit act and
-the pre-write bytes are restored if the act fails.
+the pre-write bytes are restored if the act fails. Because the transition is
+written into the change folder, a completion with no other stageable work
+lands the transition alone as a record-only completion and creates no
+commit, so `commit.staging-blocked-untracked` is unreachable for a
+completion. The `commit` block carries the optional `scopeSource`
+(`"contract-projection"`, `"plan-phase"` or `"plan-absent"`) that names the
+plan source the staging set came from.
 
 ## ERRORS
 
 `input.value.rejected`, `lint.*` (post-transition document conformance),
-`state.*` (ledger failures), `commit.staging-blocked-untracked`,
+`state.*` (ledger failures),
 `commit.commitlint-failed`, `commit.safety.secret-suspected`,
 `commit.safety.scan-unavailable`, `commit.atomic-abort`.
 

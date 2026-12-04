@@ -207,7 +207,7 @@ ADOS is both a framework you adopt **and** a system that uses itself. Some artif
 | Repository overview | `doc/overview/` | Create & customize | North star, architecture, glossary |
 | Feature specs | `doc/spec/features/` | Create & customize | Current-truth feature descriptions |
 | Coding rules | `.ai/rules/<topic>.md` | Create & customize | Language/framework-specific coding standards |
-| Testing strategy | `.ai/rules/testing-strategy.md` | Create & customize | Required before `@test-plan-writer` can run |
+| Testing strategy | `.ai/rules/testing-strategy.md` | Create & customize | Required before `@acceptance-author` can run |
 | Repository guides | `doc/guides/` | Create & customize | Dev setup, debugging, deployment, etc. |
 
 > **Decision management:** All decisions (architecture, product, technical, business, operational) go in `doc/decisions/` — see the [Decision Records Management Guide](decision-records-management.md).
@@ -585,10 +585,10 @@ Once your mandatory artifacts are in place, try running the full 11-phase workfl
 The `@pm` agent will orchestrate all 11 phases:
 
 1. **Clarify scope** — PM reads the ticket and cross-checks against system spec
-2. **Specification** — `@spec-writer` creates the change spec
-3. **Test planning** — `@test-plan-writer` creates the test plan
-4. **Delivery planning** — `@plan-writer` creates the implementation plan
-5. **DoR check** — `@readiness-reviewer` gates delivery on readiness (spec+test-plan+plan vs ticket)
+2. **Specification** — `@contract-author` writes the contract's goal, criteria, facts and decisions
+3. **Test planning** — `@contract-author` writes the contract's proofs, with `@acceptance-author` writing the acceptance tests first when the `security` or `data` flag is set
+4. **Delivery planning** — `@contract-author` writes the contract's work section, then runs `lint change` and `preflight`
+5. **DoR check** — `@readiness-reviewer` gates delivery on readiness (the contract vs ticket)
 6. **Delivery** — `@coder` executes the plan phases
 7. **System spec update** — `@doc-syncer` reconciles docs
 8. **Review** — `@reviewer` audits against spec/plan
@@ -600,9 +600,7 @@ The `@pm` agent will orchestrate all 11 phases:
 
 ```
 /plan-change GH-1
-/write-spec GH-1
-/write-test-plan GH-1
-/write-plan GH-1
+/write-contract GH-1
 /check-readiness GH-1
 /run-plan GH-1
 /review GH-1

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MILESTONE-GOVERNANCE
 status: Current
 created: 2026-11-14
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
 summary: "The milestone-first operating rule and its enforcement: milestone identity and naming, attachment at ticket creation, intake verification, the exit-review-gated closure executed by closeout's `milestone-sync` step, the canonical ordered issue-event evaluation with its five verdicts and closed write vocabulary, the capture exemption, the zero-write advisory sweep, the workflow's least-privilege posture and separation from the offline aggregate gate, the planning-corpus mirror and its consistency rules, and the user-facing documentation obligations that keep the rule discoverable and honest."
 links:
-  related_changes: ["GH-313", "GH-349", "GH-418"]
+  related_changes: ["GH-435", "GH-313", "GH-349", "GH-418"]
   decisions: ["PDR-0005", "ODR-0005"]
   guides:
     - "doc/guides/milestone-management.md"
@@ -142,9 +142,9 @@ Sweep the debt          manual dispatch → advisory report, one local artifact,
 | `.github/workflows/ticket-milestone-check.yml` | Issue-event workflow | Consumes the seven issue actions plus a manual dispatch sweep; job-scoped permissions `contents: read` and `issues: write`; SHA-pinned actions; no secret, no `pull_request_target`, no bypass construct, no schedule |
 | `.ai/agent/pm-instructions.md` | product tracker instructions | Declares the product's milestone set, the attach-from-existing resolution rule, the label vocabulary, intake verification, and the backlog source of truth |
 | `.opencode/agents/pm.md` | PM prompt | Tracker-agnostic creation and intake rules; a missing milestone is proposed, never created |
-| `.opencode/agents/spec-writer.md` | Spec-writer prompt | Requires `change.milestone` in change-spec front matter with its value and `none` rules |
+| `.opencode/agents/contract-author.md` | Contract-author prompt | Requires the contract header's `milestone` with its value and `none` rules; the milestone prompt check reads this definition |
 | `.opencode/agents/bootstrapper.md` | Bootstrapper prompt | Generates the milestone section in a new product's tracker instructions |
-| `doc/templates/change-spec-template.md` | Change-spec template | Carries the required `change.milestone` field with its resolution rule |
+| `doc/templates/change-spec-template.md` | Change-spec template (earlier shape) | Carries the `change.milestone` field with its resolution rule for a change on the earlier shape |
 | `scripts/checks/forbidden-literals.registry.json` | Documentation registry | Registers each new user-facing page so the forbidden-literal scan is total and fails closed |
 
 ### Least privilege and gate separation
@@ -155,7 +155,7 @@ The enforcement is deliberately outside `pnpm check`. The aggregate gate stays d
 
 ### Data and vocabulary
 
-- **`change.milestone`:** required change-spec front-matter field whose value is the tracker milestone title verbatim (equal to the pm-notes `milestone`); the literal `none` is permitted only where the product's tracker instructions declare no milestone construct.
+- **`change.milestone` / contract `milestone`:** the change's declaration of its tracker milestone. The contract header carries `milestone`; a change on the earlier shape carries `change.milestone` in its change-spec front matter. Either value is the tracker milestone title verbatim (equal to the pm-notes `milestone`), and the literal `none` is permitted only where the product's tracker instructions declare no milestone construct.
 - **Flag label:** `needs-milestone`.
 - **Exemption label:** `backlog-capture`.
 - **Comment marker:** a stable marker token inside the one comment the check posts, used to recognize its own prior output.
@@ -230,7 +230,7 @@ The enforcement is deliberately outside `pnpm check`. The aggregate gate stays d
 - **Operating-rule guide:** [milestone-management.md](../../guides/milestone-management.md) — naming, creation, attachment, entry and exit review, planned scope, closure, extension/reopening, enforcement.
 - **Decision record:** [PDR-0005](../../decisions/PDR-0005-milestone-first-planning-and-delivery.md) — the precedent-setting rule, its alternatives, constraints, and revisit triggers.
 - **Pack conventions:** [doc/planning/oss-tooling/milestones/README.md](../../planning/oss-tooling/milestones/README.md) — the convention pointer to the guide.
-- **Spec field:** [feature-document-templates.md](feature-document-templates.md) — the required `change.milestone` template field.
+- **Milestone field:** [Change Contract](feature-contract.md) and [Document Templates](feature-document-templates.md) — the contract header's `milestone` and the earlier-shape `change.milestone` template field.
 - **Prompt rules:** [feature-agents-and-commands.md](feature-agents-and-commands.md) — creation, intake, and generated-plugin obligations.
 - **Lifecycle intake:** [feature-delivery-lifecycle.md](feature-delivery-lifecycle.md) — the phase-1 precondition.
 - **Unattended runs:** [feature-autonomous-delivery.md](feature-autonomous-delivery.md) — the planned-scope precondition for unattended delivery.

@@ -3221,3 +3221,104 @@ describe("GH-434 the three doc-sync pages are registered and indexed", () => {
     );
   });
 });
+
+/**
+ * GH-435 phase 13 — the three current-truth pages the one-contract change adds:
+ * exactly one `doc/00-index.md` row each in the current-truth table, its link
+ * resolving, its text naming the feature, one registry entry each, and no
+ * registry entry for the index itself. Four mutant controls prove the block
+ * non-vacuous in the suite's injected-read idiom.
+ */
+const CHG435_INDEX_PAGES = [
+  { page: "doc/spec/features/feature-contract.md", name: "Change Contract" },
+  { page: "doc/spec/features/feature-preflight.md", name: "Preflight" },
+  { page: "doc/spec/features/feature-command-policy.md", name: "Command Policy" },
+] as const;
+
+/** The rows of the "Start Here" table, which is where current truth is listed. */
+const startHereRows = (indexText: string): readonly string[] => {
+  const start = indexText.indexOf("## Start Here");
+  if (start < 0) throw new Error("the Start Here table is missing from doc/00-index.md");
+  const rest = indexText.slice(start + "## Start Here".length);
+  const end = rest.indexOf("\n## ");
+  const table = end < 0 ? rest : rest.slice(0, end);
+  return table.split("\n").filter((line) => line.trimStart().startsWith("| ["));
+};
+
+export const chg435IndexViolations = (
+  pages: readonly { readonly page: string; readonly name: string }[],
+  indexText: string,
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const rows = startHereRows(indexText);
+  for (const { page, name } of pages) {
+    const link = indexLinkOf(page);
+    const matching = rows.filter((row) => row.includes(`](${link})`));
+    if (matching.length === 0) {
+      failures.push(`missing current-truth index row for ${page}`);
+      continue;
+    }
+    if (matching.length > 1) failures.push(`duplicate current-truth index row for ${page}`);
+    const row = matching[0] as string;
+    if (!row.includes(name)) failures.push(`index row does not name the feature for ${page}`);
+    const target = /\]\(([^)]+)\)/u.exec(row)?.[1];
+    const resolved = target === undefined ? undefined : pageText(`doc/${target}`);
+    if (resolved === undefined) failures.push(`index row link does not resolve for ${page}`);
+  }
+  return failures;
+};
+
+describe("GH-435 the three one-contract pages are registered and indexed", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("each declared page has exactly one resolving, named current-truth index row", () => {
+    expect(chg435IndexViolations(CHG435_INDEX_PAGES, read("doc/00-index.md"), pageText)).toEqual(
+      [],
+    );
+  });
+
+  test("the three pages are each registered once and the index stays unregistered", () => {
+    const registry = JSON.parse(
+      readFileSync(join(ROOT, "scripts/checks/forbidden-literals.registry.json"), "utf8"),
+    ) as { readonly registered: readonly string[] };
+    for (const { page } of CHG435_INDEX_PAGES) {
+      expect(registry.registered.filter((entry) => entry === page)).toHaveLength(1);
+    }
+    expect(registry.registered).not.toContain("doc/00-index.md");
+  });
+
+  test("the four mutant controls each fail by name", () => {
+    const index = read("doc/00-index.md");
+    const [first] = CHG435_INDEX_PAGES;
+    if (first === undefined) return;
+    const link = indexLinkOf(first.page);
+    const row = startHereRows(index).find((line) => line.includes(`](${link})`)) as string;
+    const withoutRow = index
+      .split("\n")
+      .filter((line) => line !== row)
+      .join("\n");
+    expect(chg435IndexViolations([first], withoutRow, pageText).join("\n")).toContain(
+      "missing current-truth index row",
+    );
+    const duplicated = index.replace(row, `${row}\n${row}`);
+    expect(chg435IndexViolations([first], duplicated, pageText).join("\n")).toContain(
+      "duplicate current-truth index row",
+    );
+    const unresolvedReader = (candidate: string): string | undefined =>
+      candidate === `doc/${link}` ? undefined : pageText(candidate);
+    expect(chg435IndexViolations([first], index, unresolvedReader).join("\n")).toContain(
+      "index row link does not resolve",
+    );
+    const unnamed = index.replace(row, row.replace(first.name, "An Unrelated Page"));
+    expect(chg435IndexViolations([first], unnamed, pageText).join("\n")).toContain(
+      "index row does not name the feature",
+    );
+  });
+});

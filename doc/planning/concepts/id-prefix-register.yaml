@@ -256,7 +256,14 @@ rules:
       - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/brief/02-before-dod.md
       - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/bundles/coder.md
       - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/bundles/reviewer.md
-    contracts: []
+    # The contract corpus: every `chg-<ref>-contract.yaml` the tree holds outside
+    # the historical change folders. A declared contract that is missing is a
+    # `scan` finding, so this list is never vacuous. `doc/changes/**` stays
+    # excluded as historical evidence (DEC-5), exactly as it is for the
+    # documents above.
+    contracts:
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/chg-GH-416-contract.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/chg-GH-389-contract.yaml
     exclude:
       - path: "doc/changes/**"
         reason: historical change folders are evidence, not current truth; a later prose token there must not break CI (DEC-5)

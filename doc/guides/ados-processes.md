@@ -78,7 +78,7 @@ Each card captures what the process solves, who it is for, its primary output, a
 
 - **Problem it solves:** Turn a ticket into a reviewed, tested PR through a deterministic, traceable, 11-phase workflow — replacing "prompt roulette" with versioned artifacts and gates.
 - **Audience:** Every delivery team using ADOS day-to-day.
-- **Primary output:** Spec, plan, test plan, code, reconciled docs, and a merged PR — one per change.
+- **Primary output:** The change contract (goal, criteria, facts, decisions, proofs, work), code, reconciled docs, and a merged PR — one per change.
 - **Guide:** [change-lifecycle.md](change-lifecycle.md)
 - **Engine-first operation:** [engine-first-operations.md](engine-first-operations.md) — the daily typed-engine routine, the handover gate and fleet row, flip and reversal, and the shell fallback.
 
@@ -109,7 +109,7 @@ Change Delivery can run from fully interactive to fully unattended. The two inte
 
 | Mode | How to start | Human involvement | Best for |
 |---|---|---|---|
-| **Manual** | Run each command (`/write-spec`, `/run-plan`, `/review`, ...) | Every step | Learning, debugging, tight control |
+| **Manual** | Run each command (`/write-contract`, `/run-plan`, `/review`, ...) | Every step | Learning, debugging, tight control |
 | **Autopilot** | `@pm deliver change GH-456` | Decisions and review only | Interactive single-ticket delivery |
 | **Mode A — Autonomous CEO loop** | `scripts/ceo-loop.sh` | None until they stop the loop; the `@ceo` agent is the merge authority | Overnight/weekend, unattended |
 | **Mode B — Manual batch** | `scripts/batch-deliver.sh GH-108 GH-110 GH-37` | Review PRs, approve, answer blocking questions | Curated batch with a human merge gate |
