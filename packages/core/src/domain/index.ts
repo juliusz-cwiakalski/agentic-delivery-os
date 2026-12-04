@@ -318,6 +318,20 @@ export {
   runContractWrite,
 } from "./contract-write.js";
 export {
+  CHANGE_MIGRATE_GENERATED_BY,
+  type ChangeMigrateOutcome,
+  type ChangeMigrateProjection,
+  type ChangeMigrateProjectionInput,
+  type ChangeMigrateReport,
+  type ChangeMigrateRequest,
+  type ChangeMigrateRuntime,
+  type LegacySourceFiles,
+  type MigrationMappingEntry,
+  type MigrationUnplacedFact,
+  mapLegacyChange,
+  runChangeMigrate,
+} from "./change-migrate.js";
+export {
   controlOfferedVersions,
   decodeControlLine,
   encodeControlFrame,

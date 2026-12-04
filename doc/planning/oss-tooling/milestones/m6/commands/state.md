@@ -7,6 +7,9 @@ ados_distribution: redistributable
 tool-written open-items store in the change folder. `state repair <ref>
 --file <path>` is the only repair path from a lint rejection to a valid file,
 and it restores the canonical emission without changing a parsed value.
+`state migrate <ref> [--dry-run]` converts a change in flight from the earlier
+specification, test plan, plan and ledger to one contract, in one commit after
+a backup commit, and refuses to drop content.
 
 ## Help and version
 
@@ -19,17 +22,22 @@ jaiship --version
 
 ```text
 jaiship state repair <ref> --file <path>
+jaiship state migrate <ref> [--dry-run]
 ```
 
-Exactly one verb, one work-item reference and one `--file` value. A missing or
-malformed reference, a missing `--file`, or an undeclared flag is the delivered
-`fallback.invocation` refusal. The global `--json`, `--verbose` and `--pretty`
-flags are accepted.
+One verb, one work-item reference and, for `repair`, one `--file` value;
+`migrate` accepts the additive boolean `--dry-run` and no other flag. A missing
+or malformed reference, a missing `--file` on `repair`, or an undeclared flag is
+the delivered `fallback.invocation` refusal. The global `--json`, `--verbose`
+and `--pretty` flags are accepted.
 
 ## Inputs
 
-- `<ref>` — the tracker work-item reference whose change folder holds the file.
-- `--file <path>` — the open-items file the `lint --open-items` target rejects.
+- `<ref>` — the tracker work-item reference whose change folder holds the file
+  or the earlier-shape artifacts.
+- `--file <path>` — the open-items file the `lint --open-items` target rejects
+  (`repair` only).
+- `--dry-run` — print the mapping and write nothing (`migrate` only).
 
 ## Behaviour
 
@@ -50,6 +58,27 @@ decides one of four outcomes:
 - `unparseable` — a document that does not parse refuses `change.repair.unsafe`
   and is never repaired.
 
+`state migrate` projects the earlier-shape files onto one contract:
+
+- The read set is declared: the specification's `## 1. SUMMARY` line and its
+  `| AC-... |` rows, the test plan's `TC-` blocks that carry both a test file and
+  a case, each `delivery` plan phase (title, summary as its goal, classified
+  paths, cited criteria, verify vectors, `dependsOn`), the ledger's `milestone`,
+  and — when absent — the canonical empty open-items file.
+- Every carried value is `verbatim`, a declared `renamed` form of the same
+  reference (`1` becomes `PH-01`; a verify string becomes its argument vector) or
+  a declared `default` the contract requires. No value changes.
+- A fact with no home refuses the whole conversion with `change.migrate.loss`,
+  naming the source and the fact, with zero bytes and no commit: an
+  `interactions`, `leases`, `weightClass` or `doneArtifacts` plan field, a shell
+  string a vector cannot carry, a phase citing no declared criterion, or a
+  milestone the delivered rule cannot place. The earlier files stay where they
+  are; the lane either gives the fact a place or lands on the files it has.
+- A conversion is one commit after the recorded backup SHA, carries the one
+  `contract.written` event with `throughCommand: "state migrate"`, and a second
+  run is idempotent: the same mapping, zero bytes and no second commit.
+- `--dry-run` prints the mapping and writes nothing.
+
 ## Supersession
 
 `doc/planning/oss-tooling/milestones/m1/commands/state.md` states "the `state`
@@ -61,9 +90,11 @@ reference.
 ## Exit projection
 
 A landed repair is success data (the file, the outcome, the preserved-values
-marker and the commit SHA). `change.repair.unsafe` and
-`change.repair.not-needed` project as the delivered user-validation class at
-exit 1.
+marker and the commit SHA). A migration is success data (the mapping, one commit
+after the backup SHA, the written files and the byte count; `--dry-run` returns
+the mapping with zero bytes). `change.repair.unsafe`, `change.repair.not-needed`,
+`change.migrate.loss` and `change.revision.stale` project as the delivered
+user-validation class at exit 1.
 
 ## Related
 

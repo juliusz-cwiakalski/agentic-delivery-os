@@ -124,6 +124,7 @@
     "src/domain/ceremony-tier.ts",
     "src/domain/change-generation.ts",
     "src/domain/change-lock.ts",
+    "src/domain/change-migrate.ts",
     "src/domain/change-open-items.ts",
     "src/domain/change-repair.ts",
     "src/domain/change-write-transaction.ts",

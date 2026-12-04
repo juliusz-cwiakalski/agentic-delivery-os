@@ -1908,6 +1908,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/change-generation.ts": ["computeChangeGeneration", "generationMoved"],
   "core/src/domain/change-lock.ts": ["acquireChangeLock", "changeLockPath", "releaseChangeLock"],
+  "core/src/domain/change-migrate.ts": [
+    "CHANGE_MIGRATE_GENERATED_BY",
+    "mapLegacyChange",
+    "runChangeMigrate",
+  ],
   "core/src/domain/change-write-transaction.ts": ["runChangeWrite", "runTypedChangeWrite"],
   "core/src/contracts/contract.ts": [
     "CONTRACT_ACCESS_VALUES",

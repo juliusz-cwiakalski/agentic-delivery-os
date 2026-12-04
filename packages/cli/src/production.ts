@@ -272,6 +272,7 @@ import {
   resolveProjectGroupMember,
   resolveQueueSettings,
   reversibilityOf,
+  runChangeMigrate,
   runChangeWrite,
   runContractWrite,
   runDispatchLanePush,
@@ -8017,6 +8018,62 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           stalenessMs: CHANGE_LOCK_STALENESS_MS,
         },
         commit: commitTypedWrite,
+        // GH-435 F-10: the earlier-shape migration through the same contract
+        // store, host-local lock, generation facts, capsule runtime and
+        // delivered commit primitive as the typed write path.
+        migrate: (request) =>
+          runChangeMigrate(
+            {
+              store: contractStore,
+              repository: { commit: commitTypedWrite },
+              yaml: { parse: contractYamlParse },
+              lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+              lock: {
+                port: changeLockPort,
+                sleep: (milliseconds) => {
+                  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+                },
+                maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+                retryMs: CHANGE_LOCK_RETRY_MS,
+                stalenessMs: CHANGE_LOCK_STALENESS_MS,
+              },
+              generationFacts: changeGenerationFacts,
+              capsule: {
+                append: (event) => {
+                  const appended = changeCapsule.append({
+                    changeRef: event.changeRef,
+                    writer: "contract",
+                    kind: event.kind,
+                    eventKey: event.eventKey,
+                    payload: event.payload,
+                    runId: "state-migrate",
+                  });
+                  return appended.ok
+                    ? { ok: true, appended: appended.appended }
+                    : { ok: false, code: appended.code, detail: appended.detail };
+                },
+                eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+              },
+              headSha: () => commitRuntime.currentHead(),
+              readSource: (folder, ref) => {
+                const readText = (path: string): string | undefined => {
+                  try {
+                    return readFileSync(path, "utf8");
+                  } catch {
+                    return undefined;
+                  }
+                };
+                return {
+                  spec: readText(`${folder}/chg-${ref}-spec.md`),
+                  testPlan: readText(`${folder}/chg-${ref}-test-plan.md`),
+                  plan: readText(`${folder}/chg-${ref}-plan.yaml`),
+                  notes: readText(`${folder}/chg-${ref}-pm-notes.yaml`),
+                };
+              },
+              role: "pm",
+            },
+            request,
+          ),
       },
       dispatch,
       verify: {
