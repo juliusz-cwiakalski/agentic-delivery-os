@@ -10,9 +10,9 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
-  specification: { started: null, completed: 2026-12-04T05:33:40.327Z }
-  test_planning: { started: null, completed: 2026-12-04T05:43:25.665Z }
-  delivery_planning: { started: null, completed: 2026-12-04T05:51:42.209Z }
+  specification: { started: null, completed: 2026-12-04T10:54:03.127Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -526,6 +526,85 @@ notes:
       finalize phase names the two monorepo lines, so neither can be lost; DoR
       iteration 2 judges whether the spec itself must be amended.
     type: risk
+    date: "2026-12-04"
+  - text: >-
+      Plan v1.1 re-completed at commit f9eff59f9 (7 phases, 67 distinct declared
+      paths across 97 declarations, 37/37 ACs and 73/73 TCs owned; plan validate
+      verdict=valid with readyForDevelopment=true; lint plan and lint pm-notes
+      both valid, zero scope drift). Phase 1 now carries the five pin suites,
+      packages/cli/src/edge.ts and AC-F7-5 with TC-GLB-THREAD-006; phase 5
+      carries tests/fixtures/providers/gitlab and the three family fixtures;
+      phase 7 carries operation-count-pages.test.ts and the widened
+      reconciliation input. The declared transient set is still exactly two, and
+      the five pinning suites are ordinary scope updated by the phase that
+      invalidates them. All four artifact phases are complete again; DoR
+      iteration 2 is running.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Session resumed after the weekday peak window parked the lane. State
+      observed rather than assumed: four phases complete (clarify_scope,
+      specification, test_planning, delivery_planning), dor_check absent, no
+      delivery phase, branch 7 ahead / 0 behind origin/main-tools, tree dirty
+      only by an uncommitted pm-notes note, TDR-0085 still untracked by design,
+      dispatch attempt terminal (delivering=false, probe=dead). The cancelled
+      iteration-2 reviewer had written nothing, so iteration 2 was re-run rather
+      than inferred.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 5 major blocking, 9 minor, 3 nit, 4 info). Four iteration-1
+      findings are closed (truncation rule, phase-5 fixture mechanics,
+      live-evidence claim, write-comment reason, advisories) and the two
+      disclosed spec residuals are explicitly judged non-blocking with their
+      compensation accepted. The five blockers are narrower: (1) phase 1 cannot
+      complete in its declared scope because its own verify line runs the
+      taxonomy, family-classification and parity-gate suites, which read
+      accounting.json, observation-record.json and adjudication.json - three
+      data files declared only in phase 5, measured as 18 observed-contradiction
+      violations; (2) phase 3 cannot complete either, because it runs
+      gitlab-trap.test.ts as a read-only control while declaring that file only
+      in phase 4, and it breaks provider-credentials.test.ts which no phase
+      declares; (3) phase 5 cannot pass TC-GLB-CONF-011 without declaring
+      gitlab-trap.test.ts, because catalog entries and their assertions must
+      land in one commit; (4) the "exactly two transients" claim is still false
+      - four undeclared red windows remain at phase 1 to 5, 3 to 9, 4 to 5 and 3
+      to 5; (5) NEW - TC-GLB-THREAD-006 asserts an outcome closeout cannot
+      produce: a provider-refused thread write is a failed step returning
+      closeout.write.failed at exit 2 (pinned by delivered TC-CLOSE-040), not
+      skipped-gap at exit 0, so AC-F7-5, spec section 8.5 and the case's steps
+      3-4 carry the wrong outcome.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: iteration 2's blockers are almost all one mistake repeated - the
+      plan declares the file a phase EDITS but not the files its own verify line
+      READS. A suite that reads a value another phase owns is a scope
+      dependency, not a read-only control, and declaring it as the latter
+      guarantees a red phase. The same shape produced iteration 1's transient
+      finding. Lesson: derive each phase's declared scope from its verify line -
+      every suite it runs and every data file that suite reads - not from the
+      list of files the phase intends to change.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      retro: AC-F7-5 was written from the fix's intent (a supported operation
+      must not be refused by its consumer) rather than from the consumer's
+      delivered outcome vocabulary. The intent was right; the artefact asserted
+      exit 0 for a provider refusal that the closeout transaction classifies as
+      closeout.write.failed at exit 2. Lesson: when a criterion describes a
+      behaviour change inside an existing state machine, it must be derived from
+      that machine's own outcome rows, not from the desired shape.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Operator directives carried into the remaining phases: the pull request
+      title must be a compliant Conventional Commit subject of at most 100
+      characters and not sentence-case, and merge authority sits with the CEO
+      rather than the owner, superseding the earlier "owner" phrasing in this
+      change's notes and the plan's release bullet.
+    type: decision
     date: "2026-12-04"
   - text: >-
       Plan remediation (v1.1) delegated to @plan-writer for findings 2, 3, 4 and
