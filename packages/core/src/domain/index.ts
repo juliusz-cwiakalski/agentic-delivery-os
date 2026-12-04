@@ -283,6 +283,19 @@ export {
   parseStepIdentifier,
 } from "./contract-identifiers.js";
 export {
+  type ContractScopeInput,
+  type ContractScopePath,
+  type ContractScopePhase,
+  type ContractScopeStep,
+  type ContractScopeWork,
+  canonicalPhaseIndicesForVariant,
+  effectiveVariantOf,
+  emitProjectedPlan,
+  planOriginOf,
+  deriveContractPlan,
+  projectedPlanArtifactPath,
+} from "./contract-scope.js";
+export {
   CONTRACT_AUTHOR_SECTIONS,
   CONTRACT_SECTION_ROLES,
   CONTRACT_WRITE_VERBS,

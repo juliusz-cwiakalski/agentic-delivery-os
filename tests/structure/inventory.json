@@ -145,6 +145,7 @@
     "src/domain/contract-compatibility.ts",
     "src/domain/contract-document.ts",
     "src/domain/contract-identifiers.ts",
+    "src/domain/contract-scope.ts",
     "src/domain/contract-write.ts",
     "src/domain/control-codec.ts",
     "src/domain/control-session.ts",

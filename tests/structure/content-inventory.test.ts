@@ -1983,6 +1983,14 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "parseContractValue",
     "pathOf",
   ],
+  "core/src/domain/contract-scope.ts": [
+    "canonicalPhaseIndicesForVariant",
+    "effectiveVariantOf",
+    "emitProjectedPlan",
+    "planOriginOf",
+    "deriveContractPlan",
+    "projectedPlanArtifactPath",
+  ],
   "core/src/domain/contract-write.ts": [
     "collectContractIdentifiers",
     "CONTRACT_AUTHOR_SECTIONS",
@@ -2095,7 +2103,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/plan.ts": [
     "LINT_DOCUMENT_UNREADABLE_CODE",
+    "PLAN_ARTIFACT_DEFAULT_ORIGIN",
     "PLAN_ARTIFACT_KINDS",
+    "PLAN_ARTIFACT_ORIGINS",
     "PLAN_DEFAULT_DIFF_BASE",
     "PLAN_DIFF_CLASSIFICATIONS",
     "PLAN_DONE_ARTIFACT_SLOTS",

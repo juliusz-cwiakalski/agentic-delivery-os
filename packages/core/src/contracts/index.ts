@@ -2256,7 +2256,9 @@ export {
 export {
   LINT_DOCUMENT_UNREADABLE_CODE,
   leaseClassForPhaseKind,
+  PLAN_ARTIFACT_DEFAULT_ORIGIN,
   PLAN_ARTIFACT_KINDS,
+  PLAN_ARTIFACT_ORIGINS,
   PLAN_DEFAULT_DIFF_BASE,
   PLAN_DIFF_CLASSIFICATIONS,
   PLAN_DONE_ARTIFACT_SLOTS,
@@ -2292,6 +2294,7 @@ export {
   PLAN_VALIDATION_VERDICTS,
   PLAN_YAML_FILE_SUFFIX,
   type PlanArtifactKind,
+  type PlanArtifactOrigin,
   type PlanArtifactRead,
   type PlanArtifactRef,
   type PlanDiffClassification,

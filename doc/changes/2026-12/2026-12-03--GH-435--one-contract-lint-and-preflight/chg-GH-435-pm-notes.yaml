@@ -727,6 +727,28 @@ notes:
       accompany were verified true. The next authoring touch corrects both."
     type: info
     date: "2026-12-03"
+  - text: "Delivery progress and the plan defects it exposed, recorded for the
+      retrospective. Phases 1 to 4 are complete and green: phase 1 (1bc9e8278)
+      landed the sixteen change rows and every total pin 186 to 202; phase 2
+      (0eb7f0494) the contract types, the JSON schema, the four compact rules and
+      the re-emitted examples (222 to 85 and 515 to 183 lines, 19 and 62 distinct
+      ids preserved); phase 3 (af0f48aea) identifier allocation and the
+      compatibility projection, plus a boundary remediation (fb7a5167e); phase 4
+      (c22ba9bd4) the contract family and its write path, with contract joining
+      the prompt-required set as the thirty-fourth across the whole carrier family.
+      The whole battery was 0 fail at every boundary. Three plan defects were
+      found and disclosed rather than absorbed: phase 1 classified two suites as
+      read-and-classify that actually pin the error table's membership and tail
+      (cross-repository-contract, supervision-error-family); phase 3 exposed three
+      undeclared gate-wiring chain pins that the whole battery caught and a
+      remediation commit fixed; phase 4 needed five paths the plan's scope omitted,
+      including the transaction's own hook seam in change-write-transaction.ts,
+      because the delivered transaction was typed to the open-items document.
+      Lesson for the next plan: a phase that extends a delivered transaction needs
+      that transaction's file in scope by name, and any suite that pins a count,
+      a membership or a tail belongs in the write set, never in read-and-classify."
+    type: retro
+    date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is

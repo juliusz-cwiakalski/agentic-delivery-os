@@ -80,6 +80,15 @@ export const PLAN_VALIDATION_VERDICTS = ["valid", "invalid"] as const;
 /** Plan artifact formats. */
 export const PLAN_ARTIFACT_KINDS = ["yaml", "markdown"] as const;
 
+/**
+ * Where a resolved plan came from (GH-435 DM-10, DEC-22): a document read from
+ * disk (`chg-<ref>-plan.yaml`) or a plan synthesized from the change's contract.
+ */
+export const PLAN_ARTIFACT_ORIGINS = ["plan-artifact", "contract-projection"] as const;
+
+/** The origin a read without one carries: every read made before the projection. */
+export const PLAN_ARTIFACT_DEFAULT_ORIGIN = "plan-artifact" as const;
+
 /** The documented base used when `--against` is omitted. */
 export const PLAN_DEFAULT_DIFF_BASE = "main-tools" as const;
 
@@ -167,6 +176,9 @@ export type PlanValidationVerdict = (typeof PLAN_VALIDATION_VERDICTS)[number];
 
 /** The plan artifact format read for a ref. */
 export type PlanArtifactKind = (typeof PLAN_ARTIFACT_KINDS)[number];
+
+/** The provenance of a resolved plan (DM-10). */
+export type PlanArtifactOrigin = (typeof PLAN_ARTIFACT_ORIGINS)[number];
 
 /**
  * Per-phase declared scope. A phase must declare at least one non-empty key;
@@ -344,6 +356,12 @@ export type PlanArtifactRead =
       readonly ok: true;
       readonly artifact: PlanArtifactRef;
       readonly text: string;
+      /**
+       * The plan's provenance (DM-10). Optional on `ok: true` and absent reads
+       * `plan-artifact`, so every existing constructor keeps its meaning; a
+       * projection from the contract always names `contract-projection`.
+       */
+      readonly origin?: PlanArtifactOrigin;
     }
   | {
       readonly ok: false;

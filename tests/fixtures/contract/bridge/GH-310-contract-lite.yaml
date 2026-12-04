@@ -1,0 +1,186 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-310"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Bridge fixture: twelve work phases on a lite change"
+kind: "fix"
+milestone: none
+goal:
+  statement: "A lite contract-only change resolves its scope from twelve work phases."
+  docs: none
+  scope:
+    in:
+      - "The contract-as-scope projection for a lite change."
+    interfaces: []
+  nonGoals: []
+criteria:
+  - { id: "AC-01", type: "property", statement: "More work phases never enlarge the tier set." }
+facts: []
+decisions:
+  taken: []
+  openQuestions: []
+proofs:
+  obligations: []
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Bridge phase 01"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-01.ts", edit: add }
+      steps:
+        - id: "PH-01-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-02"
+      title: "Bridge phase 02"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-02.ts", edit: add }
+      steps:
+        - id: "PH-02-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-03"
+      title: "Bridge phase 03"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-03.ts", edit: add }
+      steps:
+        - id: "PH-03-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-04"
+      title: "Bridge phase 04"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-04.ts", edit: add }
+      steps:
+        - id: "PH-04-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-05"
+      title: "Bridge phase 05"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-05.ts", edit: add }
+      steps:
+        - id: "PH-05-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-06"
+      title: "Bridge phase 06"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-06.ts", edit: add }
+      steps:
+        - id: "PH-06-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-07"
+      title: "Bridge phase 07"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-07.ts", edit: add }
+      steps:
+        - id: "PH-07-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-08"
+      title: "Bridge phase 08"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-08.ts", edit: add }
+      steps:
+        - id: "PH-08-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-09"
+      title: "Bridge phase 09"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-09.ts", edit: add }
+      steps:
+        - id: "PH-09-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-10"
+      title: "Bridge phase 10"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-10.ts", edit: add }
+      steps:
+        - id: "PH-10-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-11"
+      title: "Bridge phase 11"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-11.ts", edit: add }
+      steps:
+        - id: "PH-11-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-12"
+      title: "Bridge phase 12"
+      goal: "One declared work phase of the twelve-phase fixture."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/phase-12.ts", edit: add }
+      steps:
+        - id: "PH-12-S01"
+          action: "Write the declared path."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+flags:
+  active: []
+  removed: []
+  risks: []

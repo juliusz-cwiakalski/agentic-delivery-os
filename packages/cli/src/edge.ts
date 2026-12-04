@@ -31,6 +31,7 @@ import {
   decisionRecordIds,
   ensureProjectIdentityMarkerText,
   type FileSystemFacts,
+  locateChangeFolder,
   type MetricsCorpusFileSystemFacts,
   neutralEnvironmentFacts,
   nodeCapsuleFileSystemFacts,
@@ -41,6 +42,7 @@ import {
   type ProviderMigrateFileSystem,
   parseCeremonyNoteText,
   parseConfigYaml,
+  planTierOf,
   type RuntimePlatform,
   readCeremonyDeclarationDocument,
   readCeremonyTierContextFiles,
@@ -163,6 +165,7 @@ import {
   defaultParkRecheckMs,
   deriveCapsuleEventKey,
   dispatchLogByteLength,
+  emitProjectedPlan,
   emptyIngestTally,
   evaluateCeremonyTier,
   evaluateClaimPreconditions,
@@ -188,11 +191,14 @@ import {
   PRODUCTION_DEFAULTS,
   parkConditionForCause,
   parseCapsuleEvents,
+  parseContractValue,
   parseMemberRef,
   parseProjectIdentityMarker,
   payloadFieldViolations,
   planDispatchResume,
+  planOriginOf,
   prioritizeQueueEntry,
+  deriveContractPlan,
   type QueueCiFact,
   type QueueCloseFact,
   type QueueDependencyRemovalResult,
@@ -330,6 +336,7 @@ import {
   type CloseoutWorktreeFacts,
   type CloseoutWriteOutcome,
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
+  CONTRACT_FILE_SUFFIX,
   type CommitGitPort,
   type CommitlintPort,
   type CommitPlanPhaseContext,
@@ -379,8 +386,11 @@ import {
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
   type PhaseTransitionRecord,
+  type PlanArtifactOrigin,
+  type PlanArtifactRead,
   type PlanDiffPort,
   type PlanMemberDeclaration,
+  type PlanTierDeclaration,
   PROVIDER_SIMULATE_FIXTURE_MAX_BYTES,
   type ProfileProviderAvailability,
   type ProviderAnnouncementRecord,
@@ -918,22 +928,106 @@ const planPhasesOf = (values: Record<string, unknown>): readonly CommitPlanPhase
   return contexts;
 };
 
-const readPlanContext = (
+/**
+ * Resolve one change's plan read: the contract's projection when the change
+ * folder holds a contract, else the delivered plan artifact (GH-435 DM-10,
+ * DEC-22). Once a contract exists it wins, so a migrated change's leftover plan
+ * is never its scope source; a folder holding neither stays `plan-absent`.
+ *
+ * The projected read returns the contract's own file name as the artifact path
+ * and always names `contract-projection`, so every consumer can tell the
+ * projection from `plan-phase`/`plan-absent` without re-deriving it.
+ */
+const resolvePlanRead = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
   changeRef: string,
-): { readonly planPresent: boolean; readonly phases: readonly CommitPlanPhaseContext[] } => {
-  const artifact = readPlanArtifact({
+): PlanArtifactRead => {
+  const folder = locateChangeFolder({
     changeRef,
     changesDirectory: options.changesDirectory,
     fs: options.fs,
   });
+  if (folder === undefined) {
+    return readPlanArtifact({
+      changeRef,
+      changesDirectory: options.changesDirectory,
+      fs: options.fs,
+    });
+  }
+  const contractPath = `chg-${changeRef}${CONTRACT_FILE_SUFFIX}`;
+  const contractFile = `${folder}/${contractPath}`;
+  if (!options.fs.exists(contractFile)) {
+    return readPlanArtifact({
+      changeRef,
+      changesDirectory: options.changesDirectory,
+      fs: options.fs,
+    });
+  }
+  const artifact = { kind: "yaml" as const, path: contractPath };
+  let text: string;
+  try {
+    text = options.fs.readText(contractFile);
+  } catch {
+    return { ok: false, reason: "unreadable", workItemRef: changeRef, path: contractPath };
+  }
+  const parsed = parseConfigYaml(text, "repository-committed", contractFile);
+  const contract = parsed.ok ? parseContractValue(parsed.facts.values) : undefined;
+  if (contract === undefined || !contract.ok) {
+    return { ok: false, reason: "unreadable", workItemRef: changeRef, path: contractPath };
+  }
+  const notes = readPmNotesText({
+    changeRef,
+    changesDirectory: options.changesDirectory,
+    fs: options.fs,
+  });
+  const notesValue =
+    notes.ok &&
+    typeof notes.value === "object" &&
+    notes.value !== null &&
+    !Array.isArray(notes.value)
+      ? (notes.value as Record<string, unknown>)
+      : undefined;
+  const projected = deriveContractPlan({
+    changeRef,
+    work: contract.document.work,
+    ...(notesValue === undefined ? {} : { variant: notesValue.variant }),
+  });
+  return {
+    ok: true,
+    artifact,
+    text: emitProjectedPlan(projected),
+    origin: "contract-projection",
+  };
+};
+
+/**
+ * The projected plan's tier declaration, when the change's plan came from the
+ * contract. A plan-artifact read and an absent read yield `undefined`, so the
+ * ceremony tier keeps its delivered file read for every other change.
+ */
+const projectedTierOf = (read: PlanArtifactRead): PlanTierDeclaration | undefined => {
+  if (!read.ok || read.origin !== "contract-projection") return undefined;
+  const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
+  return parsed.ok ? planTierOf(parsed.facts.values) : undefined;
+};
+
+const readPlanContext = (
+  options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
+  changeRef: string,
+): {
+  readonly planPresent: boolean;
+  readonly phases: readonly CommitPlanPhaseContext[];
+  readonly origin?: PlanArtifactOrigin;
+} => {
+  const artifact = resolvePlanRead(options, changeRef);
   if (!artifact.ok || artifact.artifact.kind !== "yaml") {
     return { planPresent: false, phases: [] };
   }
   const parsed = parseConfigYaml(artifact.text, "repository-committed", artifact.artifact.path);
+  const origin = planOriginOf(artifact.origin);
   return parsed.ok
-    ? { planPresent: true, phases: planPhasesOf(parsed.facts.values) }
-    : { planPresent: true, phases: [] };
+    ? { planPresent: true, phases: planPhasesOf(parsed.facts.values), origin }
+    : { planPresent: true, phases: [], origin };
 };
 
 const currentPhaseOf = (store: StateStorePort, changeRef: string): string | undefined => {
@@ -1104,7 +1198,11 @@ export const createPhaseCommitExtension = (
     const planContext = readPlanContext(options, changeRef);
     if (!planContext.planPresent) return { planPresent: false };
     const phase = planPhaseForLifecycle(planContext.phases, phaseId);
-    return phase === undefined ? { planPresent: true } : { planPresent: true, planPhase: phase };
+    return {
+      planPresent: true,
+      ...(planContext.origin === undefined ? {} : { origin: planContext.origin }),
+      ...(phase === undefined ? {} : { planPhase: phase }),
+    };
   },
   readEvidence: async (changeRef, phaseId): Promise<PhaseCommitEvidence> => {
     const read = readChangeTransitionsTolerant(options.store, changeRef);
@@ -1252,6 +1350,7 @@ export const createCommitCommandRuntime = (
       ...(currentPhaseId === undefined ? {} : { currentPhaseId }),
       planPresent: plan.planPresent,
       phases: plan.phases,
+      ...(plan.origin === undefined ? {} : { origin: plan.origin }),
     };
   },
   runAct: createCommitActRunner(options, (request) => ({
@@ -3758,12 +3857,7 @@ export type PlanRuntimeOptions = {
 
 /** Compose the plan runtime over the file adapter and an injected diff reader. */
 export const createPlanCommandRuntime = (options: PlanRuntimeOptions): PlanCommandRuntime => ({
-  readPlan: (changeRef) =>
-    readPlanArtifact({
-      changeRef,
-      changesDirectory: options.changesDirectory,
-      fs: options.fs,
-    }),
+  readPlan: (changeRef) => resolvePlanRead(options, changeRef),
   readDiff:
     options.readDiff ?? ((workItemRef) => ({ ok: false, reason: "unreadable", workItemRef })),
   parseYaml: (text) => {
@@ -5101,10 +5195,14 @@ export const createCeremonyCommandRuntime = (
     if (state === undefined) return undefined;
     const changeRef = selectDeliveryChangeRef(state.transitions);
     if (changeRef === undefined) return undefined;
+    const fs = nodeCeremonyTierContextFileSystem();
+    const planRead = resolvePlanRead({ changesDirectory: options.changesDirectory, fs }, changeRef);
+    const projectedTier = projectedTierOf(planRead);
     const files = readCeremonyTierContextFiles({
       changeRef,
       changesDirectory: options.changesDirectory,
-      fs: nodeCeremonyTierContextFileSystem(),
+      fs,
+      ...(projectedTier === undefined ? {} : { projectedPlanTier: projectedTier }),
     });
     const evidence = ceremonyTierEvidenceFromLifecycle({
       transitions: state.transitions
