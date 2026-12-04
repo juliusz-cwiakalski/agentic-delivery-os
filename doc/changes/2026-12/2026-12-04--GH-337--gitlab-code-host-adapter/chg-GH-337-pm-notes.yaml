@@ -12,7 +12,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
   specification: { started: null, completed: 2026-12-04T04:37:27.425Z }
   test_planning: { started: null, completed: 2026-12-04T04:51:28.723Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-04T05:01:18.667Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -288,4 +288,45 @@ notes:
       skipped by the seat substitution and should be scheduled at the pull
       request.
     type: risk
+    date: "2026-12-04"
+  - text: >-
+      Test plan accepted at PM validation (v1.0, chg-GH-337-test-plan.md, 2,615
+      lines): 72 cases in ten families (CAP 5, TRAN 12, WRITE 6, READ 7, PIPE 6,
+      EXCERPT 6, LAND 7, THREAD 5, CONF 12, GATE 4, DOC 2), with 36/36
+      acceptance criteria covered, no TODO rows and no orphan cases, and the
+      index, detail and automation-plan id sets identical at 72. The three
+      milestone scenarios are carried as named shapes (CONF-008 for
+      TC-M3-GITLAB-001, CONF-009 for TC-M3-PARITY-001, CONF-010 for
+      TC-M3-OFFLINE-001). Case-id prefixes were grep-verified before allocation:
+      TC-GLB- is free and allocated, while TC-GITLAB- (32 existing),
+      TC-TRANSPORT- (96), TC-LAND- (54) and TC-CLI- (179) are taken and were
+      rejected - the collision lesson from GH-415 was applied rather than
+      repeated. All 15 gate commands carry the TMPDIR=$PWD/tmp/tmpdir prefix.
+      Nine non-blocking open questions (TQ-1..TQ-9) are declared, including TQ-5
+      (the live end-to-end evidence boundary) which matches the OQ-1 decision
+      already recorded here.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      test_planning landed at commit 0d802e61d. Observed staging behaviour,
+      recorded because it constrains the plan: the commit primitive staged the
+      change folder AND the tracked doc/decisions/00-index.md while reporting
+      that index file under excluded.scopeDrift, and it excluded the untracked
+      TDR-0085 file under excluded.untrackedNotStaged. So the decision index is
+      committed while the record it points at is not, and the plan MUST declare
+      both paths in phase 1 or the record never lands. That is now a hard
+      requirement in the delivery-planning brief.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery planning (phase 4) delegated to @plan-writer with the spec, the
+      test plan, TDR-0085 and these notes as inputs, plus four hard
+      requirements: phase 1 declares the TDR, the decision index and the
+      changeset; the plan must pass `plan validate` with
+      readyForDevelopment=true and `lint plan`; every touched path is declared
+      per phase because the commit primitive stages exactly the declared scope;
+      and tests are authored by the phase that lands their code. Scope
+      guardrails restated from the spec's Appendix B and the TDR's explicit
+      non-decisions.
+    type: info
     date: "2026-12-04"
