@@ -12,7 +12,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
   specification: { started: null, completed: 2026-12-04T05:33:40.327Z }
   test_planning: { started: null, completed: 2026-12-04T05:43:25.665Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-04T05:51:42.209Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -481,5 +481,57 @@ notes:
       write-comment reason, and the unwired closeout consumer) plus advisories 8
       and 10 and nit 12. The test plan and the plan are amended separately, and
       no existing id may be renumbered.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Specification v1.1 re-completed at commit 13f843f55 (37 ACs; new AC-F7-5;
+      DEC-9; RSK-13; evidence rows E-27..E-31). The commit staged the spec, this
+      pm-notes and readiness-review/readiness-iter-1.md, with zero scope drift
+      and the TDR still excluded by design. The page-fullness rule replaced the
+      unobservable provider-total signal in ten places, six of which the
+      spec-writer found beyond the four the gate named. All five gaps are now
+      plan-restriction with anchors, and the resolve-delivery-thread flip
+      carries its consumer fix (edge.ts delegates the supported member) in the
+      same change.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Test plan v1.1 re-completed at commit dc95eb63a (73 cases, 37/37 ACs, true
+      bidirectional bijection; new TC-GLB-THREAD-006 for AC-F7-5).
+      TC-GLB-READ-005 was rewritten against page fullness with its inverted arms
+      flipped, and TC-GLB-LAND-003 is now explicitly runtime-enforcement only
+      (TQ-10), so the plan must not declare a type-probe file.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      The test-plan pass found two further delivered pins that the DoR gate did
+      not name, both accepted into the plan remediation (TQ-11):
+      `tests/fixtures/closeout/capabilities.ts` still declares
+      resolve-delivery-thread a GitLab gap, and
+      `tests/behaviour/closeout-integration.test.ts::TC-CLOSE-056` asserts
+      comment-resolution is skipped-gap under that declaration. Both go red on
+      phase 1 and neither was in any phase's scope. Same under-declaration class
+      as finding 2, found by the same grep-the-literal method.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Two spec-side residuals recorded for the reviewer rather than silently
+      carried: Appendix A's monorepo row still covers only the runtime-API
+      confinement narrative and not the two "GitLab reads only" sentences at
+      feature-monorepo-scaffold-toolchain.md:19 and :239; and Appendix B item 10
+      ("the closeout plan ... not migrated onto new GitLab writes") reads
+      against DEC-9 and narrowed NG-7, which deliberately make the one
+      GitLab-supplied closeout runtime delegate the already-supported thread
+      write. The plan's phase-1 comment carries the narrowed reading and its
+      finalize phase names the two monorepo lines, so neither can be lost; DoR
+      iteration 2 judges whether the spec itself must be amended.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Plan remediation (v1.1) delegated to @plan-writer for findings 2, 3, 4 and
+      advisory 11 plus the two TQ-11 pins: the five-suite transient set, phase
+      5's GitLab fixture folder and the three family fixtures, the
+      operation-count- pages and probe-row doc pins, edge.ts in phase 1, the
+      37-AC and 73-TC ledger, and three new escalation triggers.
     type: info
     date: "2026-12-04"
