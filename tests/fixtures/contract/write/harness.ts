@@ -377,14 +377,16 @@ export const invoke = async (
     "../../../../packages/cli/src/commands/contract"
   );
   const definition = createContractCommandDefinition(harness.command);
-  const outcome = await definition.handler({
+  const outcome = (await definition.handler({
     command: "contract",
     positionals: argv,
     flags,
     argv: ["contract", ...argv],
     brand: { binaryName: "jaiship" },
-  } as never);
-  return outcome as Record<string, unknown>;
+  } as never)) as Record<string, unknown>;
+  // The delivered handler answers the envelope's `{ data }`/`{ error }` shape
+  // (F-1); a direct handler call unwraps the success so a case reads the record.
+  return "data" in outcome ? (outcome.data as Record<string, unknown>) : outcome;
 };
 
 /** Write one form file into the temporary root and answer its path. */

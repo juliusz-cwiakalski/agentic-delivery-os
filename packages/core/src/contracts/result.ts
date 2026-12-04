@@ -9,6 +9,7 @@
  * rendered into.
  */
 
+import type { CapsuleDisclosure } from "./capsule.js";
 import type { HarnessKind, HarnessMode, HarnessVersionVerdict } from "./harness.js";
 
 /** The only home of the v1 envelope schema identifier (DEC-8, DEC-9). */
@@ -65,6 +66,17 @@ export type CommandResultDetail = {
   readonly holder?: string;
   readonly suiteBreadth?: readonly string[];
   readonly harness?: CommandFailureHarnessDetail;
+  /**
+   * The declared field a `lint change` or `preflight` refusal names (GH-435
+   * F-25): one single-line field path inside the bounded detail member.
+   */
+  readonly field?: string;
+  /** The deterministic mechanical `RFIND-` the refusal carries (GH-435 F-25). */
+  readonly finding?: string;
+  /** The command's own report object, so a refusal is disclosed beside it (F-25). */
+  readonly report?: Readonly<Record<string, unknown>>;
+  /** The non-gating `gate.outcome` append disclosure (GH-435 F-25, F-32). */
+  readonly gateOutcome?: CapsuleDisclosure;
 };
 
 /** The bounded normalized-version member of the harness evidence slot (TDR-0041). */

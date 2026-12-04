@@ -2867,6 +2867,7 @@ phases:
         # 1. The envelope shape (F-1, F-25).
         - packages/cli/src/index.ts  # access: write, edit: modify (F-1's `{ data }` requirement on every success, F-25's `detail` carrier on a failure)
         - packages/core/src/contracts/commit.ts  # access: write, edit: modify (the envelope's optional `detail` member this phase carries the disclosure and the field through)
+        - packages/core/src/contracts/result.ts  # access: write, edit: modify (the declared `CommandResultDetail` member set the envelope's `detail` carrier is declared in; added by the remediation because the envelope contract lives here, not in commit.ts)
         # 2. The write transaction's receipt and replay (F-2, F-6, F-9, F-10, F-16).
         - packages/core/src/domain/change-write-transaction.ts  # access: write, edit: modify (the rollback restores the capsule an appended event changed; F-2, and F-30's neutral stored-document refusal)
         - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (the receipt, the total replay arm, the creation ordinal, canonical replay comparison, reference resolution and the computed verdict; F-2, F-6, F-9, F-10, F-16, F-31, F-38)

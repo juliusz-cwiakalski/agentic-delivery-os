@@ -93,6 +93,13 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         expect(missed.exitCode).toBe(1);
         const error = missed.envelope?.error as Record<string, unknown>;
         expect(String(error.summary)).toMatch(/finding RFIND-[0-9]{2}$/u);
+        // F-25: the field, the finding, the report and the gate append are
+        // carried through the envelope's `detail`, not lost in the prose.
+        const detail = missed.envelope?.detail as Record<string, unknown>;
+        expect(detail.field).toBeDefined();
+        expect(String(detail.finding)).toMatch(/^RFIND-[0-9]{2}$/u);
+        expect(detail.report).toBeDefined();
+        expect((detail.gateOutcome as { readonly appended?: boolean }).appended).toBe(true);
         expect(artifacts(failing)).toEqual(["chg-GH-902-contract.yaml"]);
         // The miss still records its one non-gating gate.outcome.
         expect(failing.events().filter((event) => event.kind === "gate.outcome")).toHaveLength(1);

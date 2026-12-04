@@ -107,7 +107,8 @@ const render = async (): Promise<string> => {
     argv: ["contract", "show", CHANGE_REF],
     brand: { binaryName: "jaiship" },
   } as never)) as Record<string, unknown>;
-  const human = definition.humanText?.(outcome) ?? "";
+  const shown = "data" in outcome ? (outcome.data as Record<string, unknown>) : outcome;
+  const human = definition.humanText?.(shown) ?? "";
   expect(writes.count).toBe(0);
   return human;
 };

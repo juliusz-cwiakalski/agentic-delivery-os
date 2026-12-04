@@ -115,10 +115,30 @@ describe("TC-LINT-001 lint change runs the nine steps in order and stops at the 
     const run = await harness.run(["change", CHANGE_REF]);
     expect(run.exitCode).toBe(1);
     const error = run.envelope?.error as
-      | { readonly code?: unknown; readonly summary?: unknown }
+      | {
+          readonly code?: unknown;
+          readonly summary?: unknown;
+        }
       | undefined;
+    const detail = run.envelope?.detail as Record<string, unknown> | undefined;
     expect(error?.code).toBe("change.id.duplicate");
     expect(String(error?.summary)).toMatch(/RFIND-[0-9]{2}/);
+    // F-25: the field, the finding, the report and the gate append survive the
+    // envelope, so a capsule refusal is disclosed beside the verdict.
+    expect(detail?.field).toBe("criteria[1].id");
+    expect(String(detail?.finding)).toMatch(/^RFIND-[0-9]{2}$/u);
+    expect(detail?.report).toBeDefined();
+    expect((detail?.gateOutcome as { readonly appended?: boolean })?.appended).toBe(true);
+    // F-32: an unreadable HEAD discloses the skipped append instead of hiding it.
+    harness.setHead("");
+    const skipped = await harness.run(["change", CHANGE_REF]);
+    expect(skipped.exitCode).toBe(1);
+    const skippedDetail = skipped.envelope?.detail as Record<string, unknown> | undefined;
+    expect(skippedDetail?.gateOutcome).toMatchObject({
+      appended: false,
+      code: "capsule.append-skipped",
+    });
+    harness.setHead("sha-fail");
     expect(harness.contractBytes()).toBe(before);
     expect(harness.folderFiles()).toEqual([`chg-${CHANGE_REF}-contract.yaml`, "events.jsonl"]);
   });

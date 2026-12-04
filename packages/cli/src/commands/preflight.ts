@@ -60,7 +60,15 @@ const appendPreflightGate = async (
 > => {
   if (runtime.capsule === undefined || runtime.readHeadSha === undefined) return undefined;
   const headSha = (await runtime.readHeadSha()) ?? "";
-  if (headSha.length === 0) return undefined;
+  if (headSha.length === 0) {
+    // F-32: the skip is disclosed beside the verdict, never silent.
+    return {
+      appended: false,
+      eventKey: "",
+      code: "capsule.append-skipped",
+      detail: "the head SHA is unreadable, so no gate.outcome was appended",
+    };
+  }
   const eventKey = capsuleGateEventKey(PREFLIGHT_GATE_SET, headSha);
   const gates = report.checks.map((check) => ({
     gateId: check.id,
@@ -118,11 +126,19 @@ const runTarget = async (
       error: {
         kind: "change",
         code: outcome.code,
-        summary: [outcome.detail, `finding ${outcome.finding}`].join("; "),
-        field: outcome.field,
-        finding: outcome.finding,
-        ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
-        report: payload,
+        summary: [
+          outcome.detail,
+          `finding ${outcome.finding}`,
+          ...(disclosure === undefined || disclosure.appended
+            ? []
+            : [`gate.outcome: ${disclosure.code ?? "skipped"}`]),
+        ].join("; "),
+        detail: {
+          field: outcome.field,
+          finding: outcome.finding,
+          report: payload,
+          ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+        },
       },
     };
   }

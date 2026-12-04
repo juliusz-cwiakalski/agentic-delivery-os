@@ -148,14 +148,14 @@ const run = async (
   flags: Readonly<Record<string, string | true>>,
 ): Promise<Record<string, unknown>> => {
   const definition = createContractCommandDefinition(createRuntime(counters));
-  const outcome = await definition.handler({
+  const outcome = (await definition.handler({
     command: "contract",
     positionals: argv,
     flags,
     argv: ["contract", ...argv],
     brand: { binaryName: "jaiship" },
-  } as never);
-  return outcome as Record<string, unknown>;
+  } as never)) as Record<string, unknown>;
+  return "data" in outcome ? (outcome.data as Record<string, unknown>) : outcome;
 };
 
 describe("TC-SHOW-001 contract show renders every section and --since-revision adds the delta", () => {

@@ -34,14 +34,14 @@ const invoke = async (
   flags: Readonly<Record<string, string | true>>,
 ): Promise<Record<string, unknown>> => {
   const definition = createContractCommandDefinition(target.command);
-  const outcome = await definition.handler({
+  const outcome = (await definition.handler({
     command: "contract",
     positionals: argv,
     flags,
     argv: ["contract", ...argv],
     brand: { binaryName: "jaiship" },
-  } as never);
-  return outcome as Record<string, unknown>;
+  } as never)) as Record<string, unknown>;
+  return "data" in outcome ? (outcome.data as Record<string, unknown>) : outcome;
 };
 
 describe("TC-WRITE-001 the contract write runs the delivered transaction order with one write path", () => {

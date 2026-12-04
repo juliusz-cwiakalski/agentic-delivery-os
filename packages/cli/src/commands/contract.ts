@@ -193,12 +193,21 @@ const refusalOf = (
   },
 });
 
+/**
+ * Shape one write outcome as the command result the entrypoint maps (F-1): a
+ * success always carries the envelope's `data` member, a failure its `error`.
+ * The edge's `outcomeFromResult` requires exactly one of the two, so a bare
+ * success record would be classified `fallback.internal` after the write
+ * committed.
+ */
 const applyAndReport = async (
   runtime: ContractCommandRuntime,
   request: ContractWriteRequest,
 ): Promise<Record<string, unknown>> => {
   const outcome = await runtime.apply(request);
-  return outcome.ok ? writeData(request.changeRef, outcome) : refusalOf(request.changeRef, outcome);
+  return outcome.ok
+    ? { data: writeData(request.changeRef, outcome) }
+    : refusalOf(request.changeRef, outcome);
 };
 
 /**
@@ -239,13 +248,15 @@ const setHandler = async (
     const path = runtime.formPath(ref);
     const written = runtime.writeForm(path, text);
     return {
-      arm: "contract-form",
-      ref,
-      revision,
-      proposals,
-      text,
-      path: written ? path : null,
-      nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+      data: {
+        arm: "contract-form",
+        ref,
+        revision,
+        proposals,
+        text,
+        path: written ? path : null,
+        nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+      },
     };
   }
   if (role === undefined) {
@@ -441,25 +452,27 @@ const showHandler = (
             .map((record) => ({ flag: record.flag ?? "", reason: record.reason })),
         };
   return {
-    arm: "contract",
-    ref,
-    file: read.file,
-    revision: read.document.revision,
-    title: read.document.title,
-    kind: read.document.kind,
-    ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
-    sections: {
-      goal: read.document.goal.statement,
-      criteria: read.document.criteria,
-      facts: read.document.facts,
-      decisions: read.document.decisions,
-      proofs: read.document.proofs,
-      work: read.document.work,
-      flags: read.document.flags,
+    data: {
+      arm: "contract",
+      ref,
+      file: read.file,
+      revision: read.document.revision,
+      title: read.document.title,
+      kind: read.document.kind,
+      ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
+      sections: {
+        goal: read.document.goal.statement,
+        criteria: read.document.criteria,
+        facts: read.document.facts,
+        decisions: read.document.decisions,
+        proofs: read.document.proofs,
+        work: read.document.work,
+        flags: read.document.flags,
+      },
+      ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
+      ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+      nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
     },
-    ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
-    ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
-    nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
   };
 };
 
@@ -503,12 +516,14 @@ const idsHandler = (
     };
   });
   return {
-    arm: "contract",
-    ref,
-    file: read.file,
-    revision: read.document.revision,
-    identifiers,
-    nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+    data: {
+      arm: "contract",
+      ref,
+      file: read.file,
+      revision: read.document.revision,
+      identifiers,
+      nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+    },
   };
 };
 

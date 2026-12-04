@@ -378,7 +378,15 @@ const appendLintGate = async (
   if (runtime.capsule === undefined || runtime.readHeadSha === undefined) return undefined;
   if (report === undefined) return undefined;
   const headSha = (await runtime.readHeadSha()) ?? "";
-  if (headSha.length === 0) return undefined;
+  if (headSha.length === 0) {
+    // F-32: the skip is disclosed beside the verdict, never silent.
+    return {
+      appended: false,
+      eventKey: "",
+      code: "capsule.append-skipped",
+      detail: "the head SHA is unreadable, so no gate.outcome was appended",
+    };
+  }
   const eventKey = capsuleGateEventKey(LINT_CHANGE_GATE_SET, headSha);
   const gates = report.steps.map((step) => ({
     gateId: step.id,
@@ -442,8 +450,12 @@ const changeTarget = async (
           outcome.detail,
           ...(outcome.finding === undefined ? [] : [`finding ${outcome.finding}`]),
         ].join("; "),
-        ...(outcome.field === undefined ? {} : { field: outcome.field }),
-        ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+        detail: {
+          ...(outcome.field === undefined ? {} : { field: outcome.field }),
+          ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
+          ...(outcome.report === undefined ? {} : { report: outcome.report }),
+          ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+        },
       },
     };
   }
