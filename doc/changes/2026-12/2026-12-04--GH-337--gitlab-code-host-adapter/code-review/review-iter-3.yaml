@@ -1,0 +1,330 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-337
+branch: feat/GH-337/gitlab-code-host-adapter
+status: PASS
+summary: >-
+  Verdict PASS. Every iteration-2 finding is verified fixed against source, the
+  real binary and the vendor's tagged source, and nothing above low severity
+  remains. The telemetry fix holds under an independent reproduction: the
+  pre-fix transport extracted from 7174b2631 and run through its default runner
+  and closed child environment made 14 socket requests for 7 adapter requests,
+  7 of them credentialed `POST /api/v4/usage_data/track_event`, and HEAD's
+  transport made exactly the 7 shaped requests, in order, with the probe adding
+  none. The switch is causal: dropping `GLAB_SEND_TELEMETRY` alone restores the
+  7 usage POSTs and overriding it to `true` does the same. The vendor's second
+  site is separate and also closed: with a proxy trap the pre-fix transport's
+  first `api` run in a fresh isolated directory made a blocking
+  `CONNECT gitlab.com:443`, HEAD's made none, and dropping `GLAB_CHECK_UPDATE`
+  alone restored it. Four more releases of the declared window, official
+  v1.30.0, v1.60.0, v1.63.0 and v1.72.0 binaries, behave the same under the
+  transport's environment: 6 requests to 6, no usage event, no egress, the probe
+  parsing each (`glab version 1.30.0` is that release's real output), one `-i`
+  layout. The committed capture is faithful entry for entry and arm by arm.
+  Twenty-two of 27 mutations over scratch copies of HEAD die by name: the
+  dropped thread, the mis-mapped `success`, JSON decoding restored on either
+  transport, the unterminated-block return, case-sensitive markers, either
+  switch deleted on request or probe, the LFCRLF terminator, the pre-release
+  acceptance and its refusal code, the window edges and a non-proving capture;
+  the survivors are the case and trim tolerance of the `text/plain` predicate
+  (unreachable through the reader), a body-status-line variant equivalent to the
+  residual TDR-0085 records, and the floor's exact value. Spec compliance is 37
+  of 37 met; AC-F4-1 and AC-F6-2, partial at iteration 2, are met. Gates at
+  HEAD, each stage's exit code recorded separately: lint 0 (177 warnings, 83
+  infos, no error), format:check 0 over 3540 files, typecheck 0, the four test
+  roots green in full (structure and behaviour 11394 pass / 4 skip / 0 fail
+  over 11398 tests in 1368 files, conformance 555/555 over 48 files, checks
+  1982/1982 over 213 files, boundaries 157/157 over 2 files), check:boundaries
+  clean over 566 modules with the five-entry secret-read allowlist,
+  new-code-naming 0 violations, changeset precheck satisfied, commit-range PASS
+  over 32 commits, doc distribution no drift over 96 docs, plan validate valid,
+  plan and ledger lint conform; the doc-sensitive suites answer 120/120 after
+  the three-page reconciliation. The residuals are documentary: the
+  re-completed documentation
+  pass has no ledger note, one fixture provenance over-claims what the capture
+  holds, the recapture procedure omits glab's 600 rule, and one fixture says
+  'captured' for hand-authored bytes. No remediation phase is appended.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 4
+  info: 9
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml:18
+    message: >-
+      `system_spec_update.completed` moved from 16:47:41Z to 18:55:33Z when three
+      phase-7 pages were reconciled at 704cfc6b0 (the two switches, the
+      case-insensitive draft rule, the pre-release refusal, the label-only parity
+      annotation, the 113-fixture count), but the ledger carries no `notes:` entry
+      for that second pass: its last note is the phase-9 boundary commit, and
+      nothing names the pass, its commit or the doc-gate results. The plan's own
+      Definition of Done asks for per-phase evidence (phase id, commit hash, test
+      result), so a reader of the ledger cannot tell why the timestamp moved. The
+      pass itself is green when re-run: the doc-sensitive suites answer 120/120
+      over six files at HEAD, the help-guide check passes and the distribution
+      guard reports no drift over 96 docs. Graded a hygiene finding rather than a
+      plan gap: no phase is open, no path lies outside a declared scope, and
+      phase 7 keeps its original completion note.
+    suggestion: >-
+      The PM appends one note (phase id, commit 704cfc6b0, the three pages, the
+      gate results) before dod_check. No coder round and no edit to the
+      reconciled pages is needed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: documentation
+    location: tests/fixtures/providers/gitlab/glab-environment.json:2
+    message: >-
+      The provenance says both switches are 'recorded on the wire in
+      glab-loopback-capture.json'. The capture records the wire effect of
+      `GLAB_SEND_TELEMETRY` only: the update check targets gitlab.com, not the
+      instance host, so it leaves no trace in either arm. TDR-0085 states the
+      basis correctly (the capture proves the first on the wire, the five-tag
+      source read proves both); this string over-claims the capture's coverage,
+      the class phase 9 exists to remove. The test plan's `glab-environment.json`
+      row and its v1.5 history entry still call the second switch conditional
+      ('if plan J-28 is adopted').
+    suggestion: >-
+      Reword the string to say what the capture holds and that the update check
+      is source-read at five tags. The reviewer's observation may be recorded
+      beside it: with a proxy trap the pre-fix transport's first `api` run in a
+      fresh isolated directory made a blocking `CONNECT gitlab.com:443` and the
+      remediated transport made none.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: documentation
+    location: tests/fixtures/providers/gitlab/glab-loopback-capture.json:3
+    message: >-
+      The `procedure` omits a step the reference host's binary enforces: glab
+      1.135.0 refuses a `config.yml` whose mode is not exactly 600 ('has the
+      permissions 664, but glab requires 600', exit 2). With this host's umask
+      (0002) a file written as the procedure describes is 664, so a recapture
+      following it verbatim produces no request at all and the probe answers
+      `provider.cli.unavailable`; the plan required the procedure to be enough to
+      recapture the capture. The capture's bytes are genuine: every `included`
+      arm's layout was reproduced against the real binary. glab creates the file
+      itself with mode 600 on a normal first run, so the delivered transport is
+      unaffected.
+    suggestion: >-
+      Record the permission requirement where the recapture is documented (the
+      test plan's reference-host row or a ledger note); the committed capture
+      does not need to be edited.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: medium
+    category: documentation
+    location: tests/fixtures/providers/gitlab/provider-documented-shapes.json:2
+    message: >-
+      Hand-authored payloads modelled on the REST reference are marked 'captured
+      2026-12-04' at the top level and in each case string. The provenance
+      convention this change wrote onto the seeds page at 704cfc6b0 reserves 'a
+      capture' for a reference-host recording, 'so a synthetic input is never
+      presented as observed bytes', and the sibling fixtures say
+      'hand-authored-synthetic ... shape re-checked'. Iteration-2 F-7 named four
+      other strings of this class and left this one.
+    suggestion: >-
+      Use the sibling form ('hand-authored from the documented shape, read
+      2026-12-04') at both levels; no assertion moves.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/providers/gitlab-transport-selection.test.ts:267
+    message: >-
+      The refusal arms (window bounds, pre-release, capability) reach the probe
+      through `packages/cli/src/production.ts`, which imports
+      `@delivery-os/adapters/gitlab` from the package's built `dist`, so the
+      suite's standalone verify line is evidence about the source only after
+      `pnpm build`. In a scratch where the alias resolves to the source, both
+      pre-release mutations fail by name (`pre-release-candidate`,
+      `pre-release-dev`), and the dist at HEAD carries the phase-9 source, so the
+      F-6 claim holds; the environment contract is simply undeclared on that
+      verify line. Pre-existing suite shape, not a phase-9 regression.
+    suggestion: >-
+      Add two direct-source arms for the pre-release lines beside the existing
+      direct `probeGitlabCli` arm, or declare the build precondition on the
+      verify line.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/client.ts:121
+    message: >-
+      `declaresTextPlain` is duplicated verbatim in client.ts and
+      cli-transport.ts, and its stated case-insensitive, trimmed matching has no
+      arm: case-sensitive and untrimmed mutants survive on both transports. The
+      variants are unreachable in production (the excerpt reader composes exactly
+      `Accept: text/plain`) and the end-to-end property is pinned through the
+      reader, so this is a stated-but-untested tolerance, not a defect.
+    suggestion: >-
+      One internal helper shared by both transports and one arm each for case
+      and trim, or drop the two qualifiers from the comments.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: packages/adapters/src/gitlab/cli-transport.ts:164
+    message: >-
+      The window's floor is pinned only between its neighbours: any floor in
+      (1.0.0, 1.135.0] passes, because the arms are `glab 1.0.0` refused and the
+      captured 1.135.0 accepted. The edges are otherwise pinned (a floor of 0.0.1
+      and a ceiling below the captured build each fail by name).
+    suggestion: >-
+      Add `1.29.99` refused and `1.30.0` accepted arms through the direct source
+      import.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/gitlab/cli-transport.ts:167
+    message: >-
+      Above the declared 1 MiB output bound the two transports diverge: for a
+      2 MiB trace the native transport answers the 8192-byte truncated excerpt
+      (`truncated: true`) and the CLI transport answers a status-less
+      `provider.payload.invalid` (executed on both). This is the fail-safe design
+      iteration-1 F-12 asked for, the reference adapter carries the same bound,
+      and AC-F6-1 and AC-F6-2 hold on the CLI path only within it. Job traces
+      above 1 MiB are common and the default policy prefers the CLI.
+    suggestion: >-
+      Name it for the first GitLab-backed composition (the EC-5 binding) and in
+      TDR-0085's Negative Outcomes beside the other residuals.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: info
+    confidence: medium
+    category: security
+    location: packages/adapters/src/gitlab/cli-transport.ts:306
+    message: >-
+      When the injected `TMPDIR` is absent or relative, the isolated
+      configuration directory is `<os-tmp>/jaiship-glab-config`, a predictable
+      path in a shared directory. Another local user who pre-creates it denies
+      the CLI path on every composition: with a 644 config the probe answers
+      `provider.cli.unavailable` and the selection degrades to `api` with one
+      diagnostic line (reproduced). glab's own 600 rule blocks config injection.
+      The reference adapter uses the same pattern and a hostile local user is
+      outside spec section 21, so this is a follow-up candidate, not a GH-337
+      defect.
+    suggestion: >-
+      A unique base per process, or an ownership and mode check before use, in a
+      change that covers both adapters.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-plan.yaml:3196
+    message: >-
+      The five commits since the iteration-2 review head carry the commit
+      primitive's template subject ('update doc/changes/...', truncated, empty
+      body). 863ed36db is typed `docs` while carrying the phase-9 source fix
+      that disables the vendor's credentialed usage event, and 6a777ea59 is typed
+      `feat` while carrying a whitespace reflow of the ledger. The range gate
+      reads PASS over 32 commits by its rules, so this is history quality rather
+      than a gate miss, and git history cannot locate the fix by message.
+    suggestion: >-
+      Candidate tooling item: derive the type from the staged paths, or require
+      an explicit message when a commit touches `packages/**/src`.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: tests/fixtures/providers/gitlab/transport-parity-routes.json:2
+    message: >-
+      Disclosure check of the out-of-scope items: fenced and disclosed, none
+      silently dropped. `approvals` and `review_threads` are labelled as
+      undocumented adapter input in both fixtures, in the ledger's risk note and
+      in the plan's NOT IN THIS PHASE. The closeout read-gated
+      `provider-unsupported` divergence is recorded in the ledger, in the plan
+      and in review-iter-1 F-16, and `packages/core` is byte-unchanged on the
+      branch. The reference excerpt reader's empty-body mapping is named in the
+      same ledger risk note as the reference adapter's own change. The job page
+      size 20 is in review-iter-2 F-11 and the plan comment and its rule is on
+      the seeds page, but no ledger note carries it to the pull-request body.
+    suggestion: >-
+      One consolidated 'owed and known limits' ledger note, so the pull-request
+      body has a single list to draw from.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml:1592
+    message: >-
+      Review-time state, recorded so nothing is attributed to the wrong hand. The
+      working tree was not clean while this review ran: the PM appended two
+      uncommitted notes at 20:22 local (lifecycle phase-9 quality-gates evidence
+      at 704cfc6b0), which is lifecycle work running beside this review. The
+      reviewer authored none of them; it wrote only its scratch under
+      tmp/tmpdir and this record. The 91 committed notes are append-only in
+      substance: the 76 present at 7174b2631 are identical at HEAD, and the
+      reflow commit 6a777ea59 changed whitespace and two phase timestamps only.
+    suggestion: >-
+      Commit the two notes with the next ledger commit.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: info
+    confidence: high
+    category: documentation
+    location: packages/adapters/src/gitlab/cli-transport.ts:632
+    message: >-
+      The PM's quality-gates note leaves one caveat open and the scoped run
+      answers it for this subpath: `biome lint packages/adapters/src/gitlab` over
+      the 7 files reports exactly one warning, `lint/complexity/useOptionalChain`
+      (fixable), on a line phase 2 introduced at 99f409b0a. Phase 9 did not touch
+      it, so the ledger's 'none new in a phase-9 file' holds, and `pnpm lint`
+      exits 0.
+    suggestion: >-
+      Optional: fold the optional chain when the file is next edited; no gate
+      depends on it.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-04T19:31:24Z
+next_step: >-
+  PROCEED. No remediation phase is appended: nothing needs a coder round and
+  the caller asked for a read-only review of artifacts. Before dod_check the PM
+  appends the documentation-pass note (F-1). F-2 to F-4 are one-line text
+  corrections that may ride the pull-request preparation commit or be named as
+  follow-ups in the pull-request body; none needs another review round. Carry
+  F-8, F-9 and F-11 into the pull-request body's owed and known-limits list.

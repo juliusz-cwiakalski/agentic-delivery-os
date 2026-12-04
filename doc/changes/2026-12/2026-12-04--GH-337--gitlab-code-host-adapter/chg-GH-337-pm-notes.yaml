@@ -16,7 +16,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
   delivery: { started: null, completed: 2026-12-04T18:49:46.457Z }
   system_spec_update: { started: null, completed: 2026-12-04T18:55:33.352Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-04T19:34:21.045Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -1587,4 +1587,86 @@ notes:
       GH-337` valid; `jaiship lint plan GH-337` conforms; `jaiship lint GH-337`
       conforms. Nothing was pushed and no pull request was created.
     type: info
+    date: "2026-12-04"
+  - text: >-
+      Lifecycle quality_gates evidence (phase 9), aggregate run at
+      704cfc6b0f27b508c015915e304d7faf6c1402ea: `pnpm check` exits 0 in 1376 s
+      with all eighteen stages executed and no stage waived - lint, format:check
+      (3540 files), typecheck (six packages plus tests/types), the changeset
+      precheck (satisfied, one changeset, 107 changed paths), the test battery,
+      check:boundaries (566 modules, 1862 dependencies, ambient-globals 287,
+      workspace-entrypoints, secret-read 531 files with five entries),
+      allowlist-tripwire (121 surfaces), memory, forbidden-literals (7/7),
+      new-code-naming (2768 files), vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding, prompt-conformance,
+      v1-frontmatter, help-guide-coverage and exports-parity. Test totals: 14580
+      pass, 4 skip, 0 fail over 14584 tests in 1706 files. The four skips are
+      opt-in live-provider smokes, named and recovered with a junit run
+      (TC-QREADY-031, TC-STATUS-032 twice, TC-VGATES-059), whose gates are unset
+      and whose non-live counterparts all ran and passed. The commit-range gate
+      reads VERDICT PASS over 32 commits with 0 offending and 0 rules hit. The
+      changeset suite was additionally run three times at the default budget and
+      is deterministically green (13/13 at 15.8-16.6 s), so the earlier
+      default-budget failure was host load, now confirmed rather than assumed.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Gate caveats recorded rather than smoothed over: biome reports 177
+      warnings and 83 infos with 240 diagnostics suppressed by its default
+      reporter cap, none of them gating; of the visible ones exactly one is on a
+      file this branch adds, `packages/adapters/src/gitlab/cli-transport.ts:630`
+      (`lint/complexity/useOptionalChain`), and every other visible finding is
+      on a pre-existing file. Because the reporter cap hides 240 diagnostics,
+      the aggregate cannot prove which of them touch this branch's 107 changed
+      paths; a scoped `biome lint packages/adapters/src/gitlab` would answer it
+      and is recorded as a follow-up rather than treated as green.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 3 verdict: PASS (code-review/review-iter-3.yaml;
+      spec_compliance PASS, plan_compliance PASS; 37 of 37 ACs met; 0 critical,
+      0 high, 0 medium; 4 low and 9 info residuals, all text-only). The reviewer
+      independently reproduced the telemetry causality with its own loopback
+      harness: the pre-fix source made 7 adapter requests produce 14 socket
+      requests with 7 credentialed usage POSTs and a CONNECT to gitlab.com; HEAD
+      produced 7 in order with none; dropping or overriding GLAB_SEND_TELEMETRY
+      restored the 14, and dropping GLAB_CHECK_UPDATE restored a release read to
+      gitlab.com with no trace on the instance socket - which the committed
+      capture could not show, so the second site is confirmed by observation
+      rather than by the fixture. It also ran official v1.30.0, v1.60.0, v1.63.0
+      and v1.72.0 binaries under the transport's environment (6 to 6 requests,
+      no usage event, no egress, same `-i` layout), turning part of the
+      source-read-only window into observation. 22 of 27 mutations die; the five
+      survivors are recorded as harmless. The two iteration-1 mutations still
+      die by name, so the shape guards pin values rather than parity.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Ledger note the gate asked for: the re-completed documentation pass at
+      704cfc6b0 has no note of its own. It reconciled three current-truth pages
+      for the phase-9 behaviour - the GitLab child-environment rows in
+      feature-provider-client-seeds.md and feature-adapter-reference-behavior.md
+      now state that GLAB_SEND_TELEMETRY and GLAB_CHECK_UPDATE are fixed false
+      construction data and why; the seeds page also gained the pre-release
+      refusal, the case-insensitive draft rule, the label-only parity
+      annotation, the synthetic-versus-captured provenance split and the
+      corrected 113 fixture count; feature-adapter-conformance.md states the
+      failure-classification class is label-only with no replay corroboration.
+      Doc-sensitive suites re-read green at 120/120 with no anchor moved, and
+      bash scripts/.tests/test-doc-distribution.sh reports no drift over 96
+      in-scope docs.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Three text-only residuals the gate permitted to ride the pull request
+      rather than a further code change, so the reviewed tree and the shipped
+      tree stay identical: glab-environment.json says both switches are
+      "recorded on the wire" while the capture holds only the usage event; the
+      capture's procedure omits glab's 600 rule so a verbatim recapture fails on
+      this host though the transport is unaffected; and
+      provider-documented-shapes.json says "captured" for hand-authored bytes.
+      Plus the job page size 20, which is named in the review and the plan but
+      in no ledger note. All four are disclosed in the pull request body instead
+      of being silently carried.
+    type: risk
     date: "2026-12-04"
