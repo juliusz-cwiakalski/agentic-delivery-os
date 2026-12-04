@@ -2,6 +2,153 @@
 # GH-337: M3-S3: GitLab code-host adapter, CLI-first (M3)
 # Milestone "M3: Harness and tracker integrations".
 #
+# Plan revision v1.3 (2026-12-04). Code-review iteration 1 (FAIL) remediation.
+# Appends phase 8, "Code review remediation (iteration 1)", and changes
+# nothing else in phases 1 to 7: their ids, order, kinds, scope and ownership
+# are byte-unchanged, phase 7's comment included, and no phase is reopened.
+# The authority for every item of the appendix is
+# code-review/review-iter-1.yaml (status FAIL: 0 critical, 4 high, 5 medium,
+# 9 low, 4 info; spec_compliance FAIL and plan_compliance FAIL; 27 of 37 ACs
+# met, 4 partial and 6 not met). The spec is v1.2; the test plan is v1.3 as
+# read in the working tree (73 cases, the v1.2 content plus its two targeted
+# amendments). Every finding, file and line the review names was re-read in
+# the delivered tree before this revision relied on it, and two of its claims
+# were reproduced: `glab --version` on this host prints
+# `glab 1.135.0 (7806b38)`, and the suite of F-4 is red (15 pass, 1 fail).
+# What this revision does, and why:
+#   - v1.2's statements below that describe v1.2's own shape are read WITH
+#     this revision and are not rewritten: "Seven phases, ids 1 to 7", the
+#     PHASE PURPOSES list, the OWNERSHIP LEDGER totals and the reader census
+#     of VALUES 1 to 6 describe the plan as v1.2 authored it. The plan now
+#     carries EIGHT phases; phase 8's own comment carries its reader census.
+#   - WHY A DELIVERY PHASE FOLLOWS THE PLANNING PHASE. The lifecycle's review
+#     stage runs after the finalize declaration, so the remediation of its
+#     findings is appended after phase 7, as chg-GH-413, GH-415, GH-416 and
+#     GH-422 append theirs. Phase 7's release obligations (the pull request
+#     against main-tools, which the CEO merges) are CONSUMED after phase 8 is
+#     complete, and its pull-request body is read together with phase 8's
+#     owed-work item: the body names what phase 8 registers as owed outside
+#     this change (F-16, F-22), beside the owed live run.
+#   - THE ROOT CAUSE, STATED ONCE. The review found the change weaker than
+#     its fixtures claimed, because the tenants and fixtures this change
+#     authored encoded payload shapes no provider documents: a
+#     `{ sha, pipelines }` wrapper around a listing the provider returns as a
+#     bare array, a per-job `trace` object the job listing never carries, a
+#     version line the real binary never prints, a merge-refusal prose the
+#     documented 405 does not contain, an empty-trace body neither production
+#     transport produces. The suites therefore proved the fixtures. Phase 8
+#     replaces each with the provider's documented shape or a real capture,
+#     every one carrying its provenance, and lands ONE shape-guard suite that
+#     drives the PRODUCTION client through BOTH PRODUCTION transports over
+#     those shapes. THE RULE IT ADDS: a fixture-decided detail (spec Appendix
+#     D) is decided from the provider's documented schema or a real capture,
+#     never composed from expectation, and the provenance is recorded beside
+#     the shape it decided.
+#   - RE-OWNERSHIP, DECLARED. Phase 8 RE-OWNS the ten ACs the review found
+#     unmet or partial (AC-F2-2, AC-F2-4, AC-F5-1, AC-F5-2, AC-F5-3, AC-F5-4,
+#     AC-F6-1, AC-F6-3, AC-F7-3, AC-F8-3) and the 18 cases the test plan's
+#     section 3.1 maps to them (TC-GLB-TRAN-002, 003, 004, 007, 008, 011;
+#     TC-GLB-PIPE-001..006; TC-GLB-EXCERPT-001, 002, 004; TC-GLB-LAND-004,
+#     007; TC-GLB-THREAD-005). This is a SECOND, REMEDIATION ownership. The
+#     primary owners in phases 1 to 4 keep every ledger entry: no AC or case
+#     is reassigned there, no earlier phase is reopened, and the re-ownership
+#     is recorded here rather than performed by silent reassignment.
+#   - THE SCOPE RULE, APPLIED AGAIN. Phase 8's scope was derived from its
+#     verify line exactly as v1.2 derived phases 1 to 7 (THE SCOPE RULE
+#     below). Every reader that a phase-8 flip invalidates is declared in the
+#     phase; a reader no flip reaches is named a read-only control and is
+#     still run. One path the change already edited outside every declared
+#     scope, `tests/structure/harness-imports.test.ts` (F-18; landed in
+#     `9518c162c` as disclosed drift), is declared here, so the plan now
+#     covers every path the change touches.
+#   - THE DECLARED TRANSIENTS STAY EXACTLY TWO, and phase 8 opens none. Both
+#     windows end at the lifecycle's documentation phase (T1 for
+#     `tests/structure/reference-behavior.test.ts`, T2 for
+#     `tests/checks/doc-conformance.test.ts`), which precedes the review
+#     stage. Phase 8 is therefore the first delivery phase whose commit lands
+#     after that end condition, and it RUNS both suites instead of excluding
+#     them (84 pass at the review head).
+#   - J-6 IS EXTENDED BY ONE LITERAL. The declared job-listing page size is
+#     adapter data with one literal, beside the discussion and pipeline
+#     listing sizes. Spec Appendix D (its last bullet) and test plan TQ-6
+#     already name all three listings; v1.2's J-6 named two. The Coder lands
+#     it at the declared constant and it is asserted as data, never as a
+#     provider fact.
+#   - THREE ESCALATION TRIGGERS ARE ADDED at the end of the stop-and-report
+#     list, for the class of defect this review found: a fixture asserting a
+#     payload shape no provider documents; a probe or parser matching a
+#     hand-written string instead of a captured one; a test passing only
+#     against a tenant the change itself authored.
+#   - OPEN ITEMS THE PM OWNS. The remediation contradicts statements of test
+#     plan v1.3 and surfaces one matter the review did not name. They are
+#     flagged, not fixed: phase 8's PRECONDITION list names each, and the
+#     coder stops at the item until the PM rules or the test plan is revised.
+#     The precise statements are in the plan-writer's report of 2026-12-04.
+#   No guardrail, non-extension or gate was widened, and no gate command lost
+#   its `TMPDIR=$PWD/tmp/tmpdir` prefix.
+#
+# PLAN-AUTHOR JUDGEMENT CALLS OF v1.3 (recorded so the reviewer can challenge
+# them rather than discover them; J-1 to J-13 above are unchanged):
+#   - J-14 (the appended phase): id 8, `kind: delivery`, after the planning
+#     phase, for the lifecycle reason above. The alternative (editing the
+#     delivered phases in place) would hide a remediation inside phases whose
+#     evidence the review has already read.
+#   - J-15 (F-10, which arm): the review's FIRST arm, refuse on the write's
+#     own response. Its second arm (fetch resolvability inside the write)
+#     would break NFR-7 and TC-GLB-THREAD-001's one request per resolution.
+#     The first keeps that bound and contradicts only the MECHANISM test plan
+#     v1.3 states for TC-GLB-THREAD-005 (P-1); the spec's AC-F8-3 asks for
+#     "never resolvable", which both arms satisfy.
+#   - J-16 (what "empty" means, F-5 and F-6 together): an ABSENT 2xx body is
+#     the observed empty excerpt; a whitespace-only body is NOT empty and is
+#     returned as its exact bytes. This follows from two requirements the
+#     review states, not from preference: cross-transport identity and a
+#     byte-faithful text arm. The native transport collapses whitespace-only
+#     into "absent" today (`client.ts:128`), the CLI arm would not, so the
+#     two transports must agree on "absent" and only a zero-length body is.
+#   - J-17 (F-8, which arm): send the declared `per_page` on the job request
+#     AND apply the page-fullness rule to the job page, because spec Appendix
+#     D and TQ-6 name a job-listing size on the wire and F-5's rule exists so
+#     a hidden failed job cannot read as a green check.
+#   - J-18 (F-7, the trigger set): the read-back triggers on the structured
+#     405 or 409 merge answer, as the review and the PM name them. The
+#     documented table (captured 2026-12-04 from the GitLab REST reference,
+#     "Merge a merge request": 400, 401, 405 `405 Method Not Allowed`, 409
+#     `SHA does not match HEAD of source branch`, 422 `Branch cannot be
+#     merged`) lists no 406; the delivered 406 arm may stay only as an inert
+#     trigger, because the read-back decides in every case.
+#   - J-19 (F-15, who edits the record): TDR-0085 is THIS change's own
+#     Proposed record (phase 1 declares it, status `Proposed`,
+#     `decision_date: null`), not a historical one, so its FACTUAL
+#     reconciliation is declared in phase 8. A correction that would change
+#     what is decided rather than what is stated is a stop: the PM routes it
+#     to `@decision-advisor`. Decision needed on any such item: consult
+#     `@decision-advisor`.
+#   - J-20 (F-17, which the brief did not list): the review's SECOND arm, an
+#     annotation that the class is label-only. Its first arm moves a residual
+#     to a replay-corroborated dimension, which is a parity re-adjudication
+#     only the PM can route. Declared CONDITIONAL so the PM can strike it.
+#   - J-21 (two build identifiers): the review and this revision both read
+#     `glab 1.135.0 (7806b38)` on the reference host; TDR-0085:313 cites
+#     `glab 1.135.0 (0a12cea)`. The reconciliation states the build actually
+#     captured; neither identifier is chosen by preference.
+#   - J-22 (the wrapper is not tolerated): once the listing is read as the
+#     bare array the provider returns, the `{ pipelines: [...] }` wrapper is
+#     a payload failure like any other non-array. Keeping it as an accepted
+#     shape would keep the defect the review found.
+#   - J-23 (the review folder): `code-review/` is declared in phase 8 by
+#     folder because it is untracked and outside every scope, so a commit
+#     would exclude the review record (`excluded.untrackedNotStaged`, the
+#     loss this folder already suffered once) and because the re-review's
+#     record lands there. The reviewer's probes under `tmp/tmpdir/review-probe/`
+#     are the reference for what a committed capture must reproduce; they are
+#     scratch and are never staged.
+#   - J-24 (F-3, attributability without a contract field): `TraceEvidenceRef`
+#     is exactly `{ evidenceName, location }` and `PipelineJob` carries no
+#     identity (Appendix B item 4), so a caller can attribute an address to a
+#     job only by position. The phase therefore requires one address per job,
+#     in the provider's job order.
+#
 # Plan revision v1.2 (2026-12-04). Definition-of-Ready remediation after
 # readiness iteration 2 (NOT_READY): blocking findings 1, 2, 3 and 4, the
 # phase-7 half of finding 5, minors 8, 9, 11 and 12, and nit 15. The spec is
@@ -843,6 +990,9 @@ tier:
     - "THE CHANGESET IS NOT ONE FILE, is `patch` or `major`, names a package outside the five fixed-group packages, names `@delivery-os/testkit`, or a pre-existing changeset, `.changeset/config.json`, a `package.json` version or the lockfile is edited (spec DEC-8, NFR-9, TC-GLB-GATE-004): stop and report."
     - "THE DELIVERY EDITS A `doc/spec/**` OR `doc/overview/**` PAGE, a historical decision record, or ADR-0005: those belong to the lifecycle's phase 7 (`@doc-syncer`) and to a later decision act. Edit the page through the PM's route, never from a delivery phase (spec Appendix A, section 18)."
     - "THE LANE MERGES ITS OWN PULL REQUEST, or the pull request title is not a compliant Conventional Commit subject — a header longer than 100 characters, a subject in sentence-case, start-case, pascal-case or upper-case, or a type outside the conventional set: stop and report. Merge authority is the CEO's and the lane stops with the pull request open (operator directive, pm-notes 2026-12-04)."
+    - "A FIXTURE ASSERTS A PAYLOAD SHAPE NO PROVIDER DOCUMENTS (THE ROOT CAUSE OF REVIEW ITERATION 1): a tenant, fixture or inline test body whose field names, nesting, envelope or cardinality a GitLab response does not document — a wrapper object around a listing the provider returns as a bare array, a per-job trace object, a field only the delivered fixtures carry — reaches a suite without a documented-schema or captured provenance; a provider-documented shape is kept out because dropping an invented one would turn a pinned projection red; or an invented wrapper stays an accepted shape beside the documented one (F-2, F-3, F-9; AC-F5-1, AC-F5-3, AC-F5-4): stop and report. The documented shape wins and the pin is re-pointed through the PM, never the shape."
+    - "A PROBE OR PARSER MATCHES A HAND-WRITTEN STRING INSTEAD OF A CAPTURED ONE: a version pattern, a status-block fixture, a merge-refusal body, a draft marker or a version-window bound composed from expectation rather than taken from the real binary's captured output or the provider's documented schema, with the provenance recorded beside it; a capture edited by hand after it was taken; a bound that has no verifiable provenance and is left in place or moved silently; or a case in CI invoking a real `glab` or a real provider to obtain one (F-1, F-6, F-7, F-11, F-14; TDR-0085 C-1 and C-6; AC-F2-2, AC-F7-3): stop and report."
+    - "A TEST PASSES ONLY AGAINST A TENANT THE CHANGE ITSELF AUTHORED: a suite proves a projection solely through a hand-built `ProviderResponse` or a body this change wrote, with no arm that drives the production client through both production transports over a provider-documented shape; a shape or capture fixture carries no provenance; or a suite is red at a phase's own commit while a subset run is reported as the whole (F-4, F-5, F-12, F-18; AC-F2-4, AC-F6-3, NFR-4): stop and report."
 defaultLeases:
   - "repo:main-tools"
 defaultWeightClass: standard
@@ -2868,3 +3018,801 @@ phases:
     doneArtifacts:
       mergeRequestUrl: "the GH-337 pull request against main-tools, open for the CEO's merge — the lane never merges its own pull request — titled with a compliant Conventional Commit subject of at most 100 characters in lower case, and carrying the evidence-boundary note (the offline end-to-end proof here plus the live run owed by the M3 EC-5 wave, stated as owed and never claimed as performed) and naming TDR-0085 for the owner's acceptance"
       pipelineId: "the CI pipeline of the GH-337 pull request (the aggregate pnpm check green with every suite executed and the same job set, plus the commit-range gate verdict recorded)"
+
+  - id: 8
+    title: "Code review remediation (iteration 1): the provider's documented shapes and the real `glab` output replace the fixtures that proved themselves"
+    kind: delivery
+    summary: "remediates code-review iteration 1 against the provider instead of the fixtures: the probe accepts the version line the real glab prints, the pipeline read accepts the bare-array listing and every documented job state with a bounded job page, each job's trace address derives from the provider's job id and is the address the excerpt read accepts, an empty 2xx trace is the observed empty excerpt, the CLI text arm is byte-faithful, the already-merged read-back triggers on the structured status, the resolvability cache is removed, the draft markers are the provider's three, a max-buffer overflow is a status-less failure, TDR-0085 states the delivered transport, and every tenant and fixture the change authored is re-authored from the provider's documented schema or a real capture with its provenance, proven by one shape-guard suite driving the production client through both production transports"
+    # Scope: code-review/review-iter-1.yaml (FAIL; the authority for every
+    # item below: F-1..F-4 high, F-5..F-9 medium, F-10..F-18 low, F-19..F-22
+    # info); spec v1.2 (F-2, F-4, F-5, F-6, F-7, F-8; API-4, API-5, API-6,
+    # API-9; DM-3, DM-5, DM-7, DM-8; NFR-4, NFR-5, NFR-6, NFR-7, NFR-11;
+    # section 10; section 17.10; Appendix B items 2 and 4; Appendix D);
+    # test plan v1.3 (the cases named under RE-OWNED ACCEPTANCE CRITERIA and
+    # the arms the items below re-point).
+    #
+    # RE-OWNED ACCEPTANCE CRITERIA — the ten the review found unmet (six) or
+    # partial (four), each re-stated with the case that proves it in THIS
+    # phase. They are re-owned here explicitly; their primary owners in
+    # phases 1 to 4 keep their ledger entries and are not reopened. "Both
+    # transports" always means the production client over the production
+    # native transport AND over the production CLI parser.
+    #   AC-F2-2 (unmet; TC-GLB-TRAN-002, TC-GLB-TRAN-003, TC-GLB-TRAN-011).
+    #     A USABLE CLI selects `glab`: driven by the committed capture of
+    #     the real binary's `glab --version` output, the production probe
+    #     answers `{ ok: true, version: "1.135.0" }`, the composition
+    #     selects `glab` with no degradation and renders no line, and the
+    #     CLI transport serves every request. Absent, outside the window or
+    #     missing a capability still yield exactly one closed code, one
+    #     selection value carrying it and one diagnostic line, and no probe
+    #     runs outside composition.
+    #   AC-F2-4 (partial; TC-GLB-TRAN-007, TC-GLB-TRAN-008). The same route
+    #     table yields IDENTICAL normalized views, failure identities,
+    #     structured statuses and the page-less collection shape through
+    #     both transports, over PROVIDER-SHAPED bodies, and the table now
+    #     carries a text-bodied trace route whose excerpt is the same bytes,
+    #     with the same truncation flag and byte length, on both paths.
+    #   AC-F5-1 (unmet; TC-GLB-PIPE-001, TC-GLB-PIPE-002, TC-GLB-PIPE-006).
+    #     Against the provider's bare-array listing every pipeline reported
+    #     is returned with its own identity and job set, nothing collapses,
+    #     EVERY documented job state normalizes, an unknown native value
+    #     still fails visibly, and a listing page that reaches the declared
+    #     size is a classified read failure.
+    #   AC-F5-2 (partial; TC-GLB-PIPE-003). Over provider-shaped job objects,
+    #     which carry the provider's own duration fields beside the two
+    #     timestamps, the timestamps are copied verbatim, absence stays
+    #     absent, and no duration is derived, added or back-filled.
+    #   AC-F5-3 (unmet; TC-GLB-PIPE-004). The read still composes as at most
+    #     one listing plus at most one job listing per pipeline, a failed job
+    #     is identifiable, and ITS trace address is on the run — derived from
+    #     the provider's job id and EQUAL to the address the excerpt read
+    #     accepts: an arm takes the failed job's address from the run and
+    #     reads the excerpt through it.
+    #   AC-F5-4 (unmet; TC-GLB-PIPE-005, TC-GLB-PIPE-006). A 404, another
+    #     non-2xx, a transport failure and the provider's empty listing
+    #     (`[]`) produce the not-found result, a payload failure with
+    #     status, a payload failure without status and an observed empty
+    #     set — never an empty success for a failure.
+    #   AC-F6-1 (partial; TC-GLB-EXCERPT-001, TC-GLB-EXCERPT-002). The excerpt
+    #     is a faithful byte prefix whose byte length equals the returned
+    #     bytes UNDER ONE FIXED CAP, on BOTH transports: the same wire body
+    #     yields the same excerpt and the same truncation verdict under, at
+    #     and over the cap.
+    #   AC-F6-3 (unmet; TC-GLB-EXCERPT-004). An empty success is the observed
+    #     empty excerpt through both production transports, never a payload
+    #     failure; a 404, another non-2xx and a transport failure classify
+    #     as delivered.
+    #   AC-F7-3 (unmet; TC-GLB-LAND-004, TC-GLB-LAND-007). The documented
+    #     merge refusal (405 carrying `405 Method Not Allowed`) becomes
+    #     success only when the read-back observes merged truth, stays the
+    #     classified 405 failure otherwise, and the landing identity is
+    #     returned only when the provider supplies it.
+    #   AC-F8-3 (partial; TC-GLB-THREAD-005, as the PM rules under P-1). A
+    #     discussion the provider does not mark resolvable is never a review
+    #     thread and is never resolvable through the operation, whatever
+    #     request sequence preceded it: the same input and injected
+    #     dependencies give the same request count after a read and without
+    #     one.
+    #
+    # TC RE-OWNERSHIP: the 18 cases the header's v1.3 block lists. The phase
+    # ALSO RE-PROVES arms of cases whose primary ownership stays where it
+    # is: TC-GLB-TRAN-005, 006, 009, 010 and 012 (argv and environment are
+    # unchanged; the runner seam and the over-bound arm move);
+    # TC-GLB-EXCERPT-003, 005 and 006 (the text arm, both transports);
+    # TC-GLB-LAND-002 and 005 (the 409 arm costs its read-back);
+    # TC-GLB-THREAD-001..004 (one request per resolution is kept);
+    # TC-GLB-WRITE-003 and TC-GLB-READ-001 (the draft markers);
+    # TC-GLB-CONF-001, 002, 006, 008, 009 and 010 (the re-authored tenants);
+    # TC-GLB-CAP-005, TC-GLB-CONF-003 and 004 (the gate over the re-authored
+    # tenant, and F-17's annotation); TC-GLB-GATE-001 (the export pins, if
+    # they move). No case id is allocated.
+    #
+    # PRECONDITION — PM DECISIONS THIS PHASE WAITS ON. The remediation
+    # contradicts statements of test plan v1.3 and surfaces one matter the
+    # review did not name. For each item marked WAITS, the coder STOPS AT
+    # THAT ITEM and reports until the PM's decision stands as a pm-notes
+    # `notes:` entry or the test plan is revised; every other item proceeds.
+    # Nothing here is fixed by this plan: the test plan, the spec, the
+    # pm-notes and the review record are not this phase's to edit.
+    #   P-1 (F-10) WAITS. TC-GLB-THREAD-005 steps 2, 3 and 5, its expected
+    #       outcome and its evidence line require the zero-request refusal
+    #       the cache provided and make "attempting the write" the mutation
+    #       that must fail. The spec's AC-F8-3 asks only "never resolvable".
+    #   P-2 (F-7) WAITS. TC-GLB-LAND-004's oracle marks the already-merged
+    #       answer variant fixture-decided (spec Appendix D, third bullet).
+    #   P-3 (F-1, F-6, F-12, F-14) WAITS. Test plan section 7.2 ("Real-`glab`
+    #       version and flag behaviour"; "The production `execFile` child
+    #       default"), section 8.3's TQ-2 and TQ-3, section 8.1's
+    #       status-block and recording-runner risk rows and section 3.6's
+    #       `FIXTURE-TP` row close these shapes as fixture-decided and
+    #       decline to assert a real binary. `OFFLINE-TP` and section 6.1
+    #       STAY TRUE under this phase: no case runs `glab`; the capture is
+    #       committed with its provenance.
+    #   P-4 (F-5) WAITS. TC-GLB-EXCERPT-003 step 4 calls every non-text body
+    #       a malformation; an absent body is the empty success that
+    #       TC-GLB-EXCERPT-004 step 1 requires.
+    #   P-5 (F-8) WAITS. No case carries the job page's fullness rule, and
+    #       `SPECNUM-TP` names two page-size literals where TQ-6 names three.
+    #   P-6 (F-6) WAITS. TC-GLB-TRAN-008's precondition names client members
+    #       and the production client only; a text-bodied excerpt route
+    #       replays the excerpt reader, which is not a client member.
+    #   P-7 (NOT A REVIEW FINDING; nothing in this phase touches it). The
+    #       `approvals` field on the merge-request object: every GitLab
+    #       merge-request fixture carries it and the delivered merge-status
+    #       table promotes `approved` from it, but the provider's documented
+    #       merge-request object carries no such field (only the deprecated
+    #       `approvals_before_merge`; approvals sit behind their own API).
+    #       It is load-bearing for the tenant's `reviewState: "approved"`
+    #       projection and the conformance replays. The first trigger of
+    #       v1.3 fires if a re-authoring reaches it.
+    #   P-8 (findings the remediation brief did not list) WAITS on F-17 only:
+    #       this phase takes the annotation arm (J-20). F-22 is named with
+    #       the owed work and needs no decision.
+    #   P-9 (for the test plan's owner, not this phase). Section 10's
+    #       `TC-GLB-TRAN-001..012` row records `selection 16/16` as Pass
+    #       while the suite is red at the review head (15 pass, 1 fail).
+    #
+    # THE RULE (the review's root cause, made binding). Every payload shape
+    # a suite feeds the adapter is taken from the provider's documented
+    # response schema or from a real capture, and the fixture records which:
+    # a `provenance` string naming the document and section, or the captured
+    # command, build and date. A capture is COMMITTED; no case runs `glab`
+    # or reaches a provider, and recapture is a documented manual step on
+    # the reference host, never a CI step. Provider examples are never
+    # pasted verbatim: tests/checks/fixture-sanitization.test.ts rejects an
+    # email address, a non-example host and any `gitlab.com/<segment>/` path
+    # in a `.json` fixture, so a guard carries the documented FIELD SHAPE
+    # (names, nesting, types, cardinality) with example hosts, declared
+    # placeholders and NO URL, and stays inside that scan.
+    #
+    # THE PHASE-8 READER CENSUS (THE SCOPE RULE applied to the review head;
+    # every line number was read there on 2026-12-04). For each value the
+    # phase flips: where it lives, and every suite or data file that reads
+    # it. Whatever a flip invalidates is declared below.
+    #
+    # VALUE 8-1 — the probe's accepted version output (F-1, F-14). Lives in
+    # packages/adapters/src/gitlab/cli-transport.ts (`:174` the pattern;
+    # `:195-200` the bounds parsed through the same pattern; `:132` the
+    # window). Readers: the three fixture strings of
+    # gitlab-transport-selection.test.ts (`:52`, `:183`, `:189`) and its
+    # expected version (`:241`). The window's NAME is read by TDR-0085
+    # `:313`, content-inventory.test.ts (`:3708`, `:3726`) and
+    # provider-surface.test.ts (`:37`); its VALUE is read by no suite.
+    #
+    # VALUE 8-2 — the pipeline listing's accepted shape (F-2). Lives in
+    # client.ts `:350-355` and normalize.ts `:290-292`. Readers that encode
+    # the wrapper: the stateless tenant (`:82-94`), pipelines-jobs.json
+    # (`listing`), transport-parity-routes.json (`:90-108`),
+    # families/pagination-truncation.json (`stimulus.body`),
+    # pipelines-per-commit.json (served whole as the listing body by
+    # gitlab-trap.test.ts `:236`); gitlab-pipelines.test.ts (`:69`, `:76-79`,
+    # `:92`, `:102`, `:121`, `:211`), gitlab-trap.test.ts (`:214-219`,
+    # `:236`, `:246`), gitlab-transport-selection.test.ts (`:342`), and
+    # gitlab-transport-parity.test.ts through its table.
+    #
+    # VALUE 8-3 — the trace address and its source (F-3). Lives in
+    # normalize.ts `:215-221`, `:310-311`, `:318-319`. Readers: every
+    # `trace: { evidenceName, location }` object (pipelines-jobs.json `:24`,
+    # `:33`; pipelines-per-commit.json `:13`, `:23`;
+    # transport-parity-routes.json `:102`, `:118`; the stateless tenant
+    # `:104`, `:123` and its expected projection `:235-260`);
+    # gitlab-pipelines.test.ts `:171-174` (web locations the excerpt reader
+    # does not accept); gitlab-trap.test.ts `:205`; parity-gate.test.ts
+    # `:1643-1661` (the trace-removal mutation deletes `record.trace`).
+    #
+    # VALUE 8-4 — the job-listing request's wire form (F-8). Lives in
+    # client.ts `:379-381`. Readers: every job route URL (the stateless
+    # tenant `:98`, `:117`; transport-parity-routes.json `:112`;
+    # gitlab-pipelines.test.ts `:40`; gitlab-trap.test.ts `:87-88`, `:482`).
+    # family-classification.test.ts and tracker-taxonomy.test.ts match
+    # `/jobs` by substring and pin two requests and `per_page=` on the
+    # LISTING: not invalidated, run as controls.
+    #
+    # VALUE 8-5 — the native-to-closed job-state table (F-9). Lives in
+    # normalize.ts `:149-159`. No fixture carries a native `queued`. The
+    # readers are gitlab-pipelines.test.ts `:115-133` (the unknown-state arm)
+    # and gitlab-trap.test.ts `:201` (the closed-set assertion).
+    #
+    # VALUE 8-6 — the CLI text arm and the meaning of an absent body (F-5,
+    # F-6). Lives in cli-transport.ts `:315`, `:341-348`; client.ts `:128`;
+    # log-excerpt.ts `:128-131`. Readers: glab-status-blocks.json
+    # (`text-success`, `:33-39`), gitlab-cli-transport.test.ts (`:244-256`,
+    # and `:409-428` the case-key pin), gitlab-log-excerpt.test.ts
+    # (`:108-114`, `body: ""`), gitlab-transport-parity.test.ts (`:120-126`
+    # renders every CLI body as JSON).
+    #
+    # VALUE 8-7 — the already-merged read-back trigger (F-7). Lives in
+    # client.ts `:161-162`, `:535-541`. Readers: gitlab-landing.test.ts
+    # (`:213-266` the prose fixtures; `:122-142` the 409 arm with no
+    # read-back route and one counted request; `:335-345` the 405/409 arms).
+    #
+    # VALUE 8-8 — the per-client resolvability cache (F-10). Lives in
+    # client.ts `:192-200`, `:327-334`, `:561-568`. Readers:
+    # gitlab-read-parity.test.ts `:355-376` (the zero-request refusal and
+    # the detail it names).
+    #
+    # VALUE 8-9 — the draft markers (F-11). Lives in normalize.ts `:49-72`,
+    # applied at `:258-262`. Readers: merge-requests.json `:43` (item 1,
+    # `draft: true`), gitlab-trap.test.ts `:168-179` and `:377-408`,
+    # gitlab-content-write.test.ts `:207-228`; the export names are pinned
+    # by content-inventory.test.ts `:3745`, `:3750`.
+    #
+    # VALUE 8-10 — the max-buffer overflow (F-12). Lives in cli-transport.ts
+    # `:144-172`, `:312-314`. Readers: gitlab-cli-transport.test.ts
+    # `:295-307` (a stdout the production runner never yields).
+    #
+    # VALUE 8-11 — the re-authored tenants. Readers that replay them and are
+    # NOT edited: mock-conformance.test.ts (`:1166-1171`),
+    # live/live-entrypoint.test.ts (`:84-98`, exact route URLs),
+    # gitlab-lifecycle-parity.test.ts, gitlab-offline-containment.test.ts,
+    # stateful-double.test.ts, artifact.test.ts,
+    # structure/conformance-coverage.test.ts, the replay of
+    # parity-gate.test.ts, and checks/fixture-sanitization.test.ts (every
+    # `.json` this phase adds or re-authors).
+    #
+    # (1) F-1 — THE PROBE ACCEPTS WHAT THE REAL BINARY PRINTS (AC-F2-2).
+    #   - packages/adapters/src/gitlab/cli-transport.ts: `VERSION_PATTERN`
+    #     (`:174`) parses the output the real binary prints, `glab X.Y.Z
+    #     (build)` — the reference-host capture is `glab 1.135.0 (7806b38)`
+    #     — and still tolerates the `glab version X.Y.Z` form, as the review
+    #     directs; the returned version for that capture is `1.135.0`.
+    #   - `DECLARED_MINIMUM` and `DECLARED_MAXIMUM` (`:195-200`) no longer
+    #     derive the bounds by feeding a synthetic `glab version ...` string
+    #     through the pattern, behind which a silent `[1, 30, 0]` fallback
+    #     waits today: the bounds are parsed by the one version grammar, with
+    #     no fallback.
+    #   - tests/behaviour/providers/gitlab-transport-selection.test.ts: the
+    #     three hand-written strings (`:52`, `:183`, `:189`) and the expected
+    #     version (`:241`) are re-pointed to genuine output; TC-GLB-TRAN-002's
+    #     usable-CLI arm is driven by the committed capture through the
+    #     PRODUCTION probe and the PRODUCTION composition resolver.
+    #   - tests/fixtures/providers/gitlab/glab-version-capture.json (NEW): the
+    #     captured stdout and stderr, the exit code, the command, the build,
+    #     the package identity (`/snap/bin/glab`) and the capture date. The
+    #     suite asserts that the production parser accepts the committed
+    #     bytes, so a hand edit of either side fails the other.
+    # (2) F-2 — THE LISTING IS THE PROVIDER'S BARE ARRAY (AC-F5-1, AC-F5-4).
+    #   - client.ts `:350-355` and normalize.ts `:290-292`: the listing body
+    #     is the array the pipeline listing returns (captured 2026-12-04 from
+    #     the GitLab REST reference, Pipelines API, "List project pipelines":
+    #     `[{ id, iid, project_id, status, source, ref, sha, ... }]`). `[]`
+    #     is the OBSERVED EMPTY SET. Any other body — an object (the invented
+    #     wrapper included, J-22), a string, an absent body — is a payload
+    #     failure carrying its status.
+    #   - Every encoding of the wrapper is re-authored (VALUE 8-2).
+    # (3) F-3 — THE TRACE ADDRESS DERIVES FROM THE PROVIDER'S JOB ID
+    # (AC-F5-3; TC-GLB-PIPE-004 step 5 as the test plan states it).
+    #   - normalize.ts `:215-221`, `:310-311`, `:318-319`: the pipeline-level
+    #     `trace` and the per-job `trace` object are no longer read. The job
+    #     listing's own `id` yields ONE address per job, in the provider's
+    #     job order, so `jobs[i]` has its address at `traceEvidence[i]` and a
+    #     caller holding the failed job reaches it with no job-identity
+    #     field (J-24; Appendix B item 4). `evidenceName` stays `job-log`.
+    #   - The address is the one the bounded excerpt read accepts: the trace
+    #     endpoint log-excerpt.ts `:115` calls, absolute on the declared
+    #     instance. An END-TO-END arm takes the failed job's address from a
+    #     provider-shaped read, reads the excerpt for that job, and asserts
+    #     the reader's single request URL equals the address on the run.
+    #   - A job-listing entry without the provider's `id` fails the read
+    #     visibly: it would break the one-address-per-job correspondence.
+    #   - `PipelineJob` gains no field and `TraceEvidenceRef` stays exactly
+    #     `{ evidenceName, location }`.
+    # (4) F-4 — THE RED SUITE (plan compliance).
+    #   - gitlab-transport-selection.test.ts `:161` expects two requests for
+    #     two reads; each read has been two provider requests since phase 3.
+    #     The pin becomes four (two reads, two requests each) and the suite
+    #     is declared HERE, in the phase whose verify line must prove the
+    #     read's request composition. `:342`'s invented
+    #     `{ pipelines: [], sha: "x" }` body becomes the provider's `[]`, and
+    #     its runner (`:131-140`) answers BOTH requests of a read with
+    #     provider shapes, so the reads it counts succeed.
+    # (5) F-5 — AN EMPTY 2XX TRACE IS THE OBSERVED EMPTY EXCERPT (AC-F6-3).
+    #   - log-excerpt.ts `:128-131`: an ABSENT 2xx body — `body: undefined`,
+    #     the value both production transports produce for an empty response
+    #     — is the observed empty excerpt `{ jobId, excerpt: "", truncated:
+    #     false, byteLength: 0 }`, never a payload failure. A body that is
+    #     neither text, nor the `{ text }` envelope, nor absent (an object of
+    #     another shape) is still a payload failure carrying its status.
+    #   - J-16: client.ts `:128` maps only a ZERO-LENGTH body to `undefined`
+    #     (today it trims first), so both transports agree on "absent" and a
+    #     whitespace-only trace is returned as its exact bytes on both. Every
+    #     JSON read keeps its classification: a whitespace-only body is still
+    #     "not an object" or "not an array".
+    #   - gitlab-log-excerpt.test.ts `:108-114` no longer injects `body: ""`:
+    #     the empty arm is proven through the production native transport
+    #     over an injected `fetch` answering an empty response, and through
+    #     the production CLI parser over a `-i` block with no body.
+    # (6) F-6 — THE CLI TEXT ARM IS BYTE-FAITHFUL (AC-F2-4, AC-F6-1).
+    #   - cli-transport.ts `:315`, `:341-348`: the header terminator is
+    #     located by BYTE OFFSET and the remaining bytes are returned
+    #     untouched — no line split, no re-join, no trim. JSON is attempted
+    #     on the exact bytes; otherwise the text is returned as it was. The
+    #     reference for "untouched" is the reviewer's end-to-end measurement
+    #     with the real binary: a 26-byte body with a leading CRLF,
+    #     indentation and a trailing CRLF arrives as 26 bytes through the CLI
+    #     path, exactly as through the native path. If the pinned binary
+    #     appends a terminator that is not on the wire, the delivery stops
+    #     and reports: it cannot be stripped without guessing.
+    #   - glab-status-blocks.json: `text-success` (`:33-39`) expects its
+    #     exact text, trailing newline included; new cases cover leading
+    #     whitespace, CRLF line endings, a trailing newline and an empty
+    #     body. gitlab-cli-transport.test.ts re-points its case-key pin
+    #     (`:409-428`) and its text arm (`:244-256`).
+    #   - transport-parity-routes.json gains a TEXT-BODIED trace route (a
+    #     body with leading whitespace, CRLF and a trailing newline) and a
+    #     CAP-BOUNDARY route (a body longer than the fixed cap).
+    #     gitlab-transport-parity.test.ts renders a text body byte-for-byte
+    #     into the `-i` block (`:120-126`), replays the excerpt reader over
+    #     both transports (`:152-177`), and re-points its route-name pin
+    #     (`:211-224`). The excerpt reader is NOT added to the client: three
+    #     suites pin the client's member set.
+    # (7) F-7 — THE READ-BACK TRIGGERS ON THE STRUCTURED STATUS (AC-F7-3).
+    #   - client.ts `:161-162`, `:535-541`: the read-back runs when the merge
+    #     answer carries the documented refusal status 405, or the 409 the
+    #     delivered arm names (J-18), and never because a body matches
+    #     prose. `ALREADY_MERGED` is removed as a gate. The read-back alone
+    #     decides: merged truth observed is success with the supplied
+    #     identity; anything else leaves the classified failure standing
+    #     with its status (spec section 10: failure identities from
+    #     structured data, never from provider prose).
+    #   - gitlab-landing.test.ts: TC-GLB-LAND-004's already-merged arm
+    #     (`:213-231`) answers the DOCUMENTED 405 body,
+    #     `{"message":"405 Method Not Allowed"}`, with a merged read-back;
+    #     the unmerged arm (`:233-249`) answers the same documented body; the
+    #     prose fixture stays as ONE additional arm and is no longer
+    #     required. TC-GLB-LAND-002 (`:122-142`): the 409 mismatch now costs
+    #     the landing request plus its read-back's requests — the fixture
+    #     gains an unmerged read-back route, the LANDING request count stays
+    #     one, and the refusal still names both heads. TC-GLB-LAND-007's 405
+    #     and 409 arms (`:335-345`) keep their statuses and gain their
+    #     unmerged read-back route. A landing is still issued at most once.
+    # (8) F-8 — THE JOB PAGE IS DECLARED AND BOUNDED (AC-F5-1, AC-F5-3).
+    #   - client.ts `:379-381`: the job-listing request carries the declared
+    #     job page size on the wire as a `per_page` query parameter, one
+    #     literal of
+    #     adapter data (J-6 as v1.3 extends it), and the page-fullness rule
+    #     applies to the job page: a job page whose returned length reaches
+    #     the declared size is a classified read failure; a shorter page is
+    #     complete. The composition is unchanged — at most one job listing
+    #     per pipeline, never a follow-up page. Documented: the jobs endpoint
+    #     "returns 20 results at a time" by default (Jobs API, "List all jobs
+    #     by pipeline").
+    #   - Every job route URL moves with the wire (VALUE 8-4). Two arms land
+    #     with TC-GLB-PIPE-004's family: a job page at the declared size
+    #     fails the read, one shorter succeeds. No test-plan case names them
+    #     (P-5); the precedent is the listing's full-page arm of phase 4.
+    # (9) F-9 — THE JOB-STATE TABLE IS THE PROVIDER'S DOCUMENTED VOCABULARY
+    # (AC-F5-1).
+    #   - normalize.ts `:149-159`: exactly the thirteen values the Jobs API
+    #     documents for `status` (captured 2026-12-04). To `queued`:
+    #     `created`, `pending`, `preparing`, `scheduled`,
+    #     `waiting_for_resource`, `waiting_for_callback`, `manual`. To
+    #     `canceled`: `canceled`, `canceling`. Unchanged: `running`,
+    #     `success` to `succeeded`, `failed`, `skipped`. The undocumented
+    #     native `queued` is removed: a value the provider does not document
+    #     has no row and fails visibly like any unknown value.
+    #   - gitlab-pipelines.test.ts: one fixture arm per added state; the
+    #     unknown-state arm (`:115-133`) and the closed-set assertion of
+    #     gitlab-trap.test.ts `:201` are kept.
+    # (10) F-10 — NO RESOLVABILITY CACHE (AC-F8-3). WAITS ON P-1.
+    #   - client.ts `:192-200`, `:327-334`, `:561-568`: the per-client map is
+    #     removed. `resolveDeliveryThread` is a pure function of its inputs:
+    #     every resolution costs exactly ONE provider request (NFR-7,
+    #     TC-GLB-THREAD-001) and the write's own answer decides. Success
+    #     still requires an answer that is a resolvable thread observed
+    #     resolved, so a discussion the provider does not mark resolvable is
+    #     never resolved through this operation, whatever preceded it.
+    #   - gitlab-read-parity.test.ts `:355-376`: the same input and injected
+    #     dependencies give the same request count after a read and without
+    #     one; the non-resolvable arm is proven against the write's own
+    #     answer (a 2xx answer carrying no resolvable note; a refusal
+    #     status), and a non-resolvable discussion stays distinguishable
+    #     from an unknown identity (a 404) from structured data alone.
+    # (11) F-11 — THE DRAFT MARKERS ARE THE PROVIDER'S THREE
+    # (TC-GLB-WRITE-003, TC-GLB-READ-001).
+    #   - normalize.ts `:49-72`: exactly the documented markers — `[Draft]`,
+    #     `Draft:`, `(Draft)` ("Draft merge requests") — and the marker is
+    #     stripped only when the provider asserts `draft`. The `wip` form and
+    #     the `draft-`/`wip-` separator form are removed. The adapter's own
+    #     draft convention constant `GITLAB_DRAFT_TITLE_PREFIX` is one of
+    #     the documented markers and stays.
+    #   - merge-requests.json: the arms are APPENDED (the two delivered
+    #     entries keep their fields and their positions): `[Draft]` and
+    #     `(Draft)` with `draft: true` are stripped; a title that begins with
+    #     a marker while `draft` is false is copied verbatim. The arms live
+    #     in gitlab-read-parity.test.ts.
+    # (12) F-12 — A MAX-BUFFER OVERFLOW IS A STATUS-LESS FAILURE (NFR-5;
+    # TC-GLB-TRAN-010 step 3). WAITS ON P-3.
+    #   - cli-transport.ts `:144-172`, `:373-377`: the production runner
+    #     recognises the error `execFile` reports when the child exceeds
+    #     `maxBuffer` (`ERR_CHILD_PROCESS_STDIO_MAXBUFFER`: a string `code`,
+    #     no `killed`, truncated stdout) and surfaces it as the status-less
+    #     "exceeded the declared output bound" transport failure. A truncated
+    #     stdout never becomes a status-200 body.
+    #   - The classification lives in a seam the production runner ITSELF
+    #     uses, and gitlab-cli-transport.test.ts `:295-307` drives that seam
+    #     with the error shape Node reports, so the test proves the
+    #     production mapping and not only the transport's reaction to an
+    #     injected flag. No case spawns a process.
+    # (13) F-13 AND F-14 — TWO NOTES, STATED WHERE THE NEXT READER LOOKS.
+    #   - F-13: beside the host identity in cli-transport.ts (`:122-126`)
+    #     the limitation is stated: `glab api --hostname` rejects an
+    #     IP-literal or `host:port` identity, so a port-bearing instance
+    #     address needs glab's `api_host` configuration. A note only: no
+    #     probe validation is added and no configuration key exists (NG-8,
+    #     NG-9).
+    #   - F-14 (WAITS ON P-3): beside `GITLAB_CLI_VERSION_WINDOW`
+    #     (`:131-132`) the provenance of BOTH bounds — the capture or
+    #     documentation actually verified. A bound whose provenance cannot
+    #     be established is neither left unexplained nor moved silently: the
+    #     delivery stops and reports (the second trigger of v1.3).
+    # (14) F-15 — TDR-0085 STATES THE DELIVERED TRANSPORT (J-19).
+    #   - doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md,
+    #     three factual corrections: the prompt-suppression row (`:210`) —
+    #     the delivered transport sets `GLAB_NO_PROMPT=1`; Decision item 4
+    #     (`:312`) — the delivered failure details name no exit code; item 5
+    #     (`:313`) — the delivered probe takes `{ runner, environment,
+    #     hostname, timeoutMs? }`, and the window's provenance is the
+    #     capture (J-21). The F-13 limitation and the F-14 provenance are
+    #     recorded there too.
+    #   - Fences: the record stays `Proposed`, `decision_date: null`, and is
+    #     never marked accepted; only facts move. A correction that would
+    #     change WHAT is decided is a stop for the PM and `@decision-advisor`
+    #     (decision needed: consult `@decision-advisor`). It is this
+    #     change's own record, not a historical one.
+    # (15) F-16 AND F-22 — OWED WORK OUTSIDE THIS LANE, REGISTERED NOT FIXED.
+    #   - packages/core/src/domain/closeout.ts is NOT edited. Its four
+    #     read-gated closeout steps answer the literal `provider-unsupported`
+    #     where the declaration says `plan-restriction` (`:766`, `:853`,
+    #     `:877`, `:886`); routing them through the existing
+    #     `gapReasonFor(capabilities, "read-work-item")` is owed work.
+    #   - The PM registers ONE owed work item in the tracker before the pull
+    #     request (the coder writes no tracker). Phase 7's pull-request body
+    #     names it beside the owed live run, together with F-22's note that
+    #     the transport-selection binding is owed by the EC-5 delivery that
+    #     composes a GitLab code host. Neither is claimed as delivered.
+    # (16) F-17 — THE `failure-classification` CLASS IS LABEL-ONLY (J-20).
+    # WAITS ON P-8. CONDITIONAL: the register entry and its evidence state
+    # that the class's remaining difference is the page-fullness rule, a
+    # truncation policy, and that its evidence is a label no replay
+    # corroborates. An annotation only: no class is added, moved or
+    # dropped, no observation value changes, and the parity gate's counts
+    # hold. Its prose carries no `tracker.` literal and no provider literal
+    # (the two scans below).
+    # (17) F-18 — BOTH STRUCTURE SUITES, AND NO SUBSET REPORTED AS THE WHOLE.
+    #   - tests/structure/harness-imports.test.ts is DECLARED here: its edit
+    #     (the child-process inventory) landed in `9518c162c` outside every
+    #     scope. This phase edits it only if a flip reaches it, and runs it
+    #     green.
+    #   - tests/structure/branding-seam.test.ts is a read-only control in
+    #     the verify line: a new exported string constant takes the house
+    #     `as const` form (F-19); a violation is repaired at the constant,
+    #     never in the suite.
+    #   - The phase's evidence runs the four test roots in full (the test
+    #     plan's G5, G6 and G7) and labels any narrower run as a subset.
+    # F-19, F-20 AND F-21: NO ACTION (judged correct or disclosed). This
+    # phase edits none of lane A5's surfaces, packages/cli/src/production.ts
+    # included: if a fix appears to need that file, the coder stops and
+    # reports (F-21).
+    #
+    # THE SHAPE GUARDS — at least one provider-documented shape per read and
+    # per write, which files carry them, and how they are proven. WAITS ON
+    # P-3 and P-6.
+    #   - tests/fixtures/providers/gitlab/provider-documented-shapes.json
+    #     (NEW) carries, each with a `provenance` string naming the GitLab
+    #     REST reference document and section and the capture date:
+    #       reads:   the merge request and its discussions page
+    #                (readDeliveryRequest); the pipeline listing and a job
+    #                listing (readPipelineRun); the job trace text
+    #                (readLogExcerpt);
+    #       writes:  the created merge request (201), the updated merge
+    #                request (200), the resolved discussion (200), and the
+    #                merged merge request (200) with the documented refusal
+    #                `405 {"message":"405 Method Not Allowed"}`.
+    #     Values are example hosts and declared placeholders; no URL and no
+    #     email address appears in the file.
+    #   - tests/behaviour/providers/gitlab-provider-shapes.test.ts (NEW) is
+    #     the shape-guard suite: for each shape it drives the PRODUCTION
+    #     client member — and the excerpt reader for the trace — through the
+    #     production native transport (an injected `fetch` answering the
+    #     wire status and body) AND through the production CLI transport (an
+    #     injected runner answering an `-i` block built from the SAME wire
+    #     bytes), then asserts the normalized result and its identity across
+    #     the two paths. No hand-built `ProviderResponse` enters it. It also
+    #     carries the probe's captured-version arm. Its arms are labelled
+    #     with the case ids they re-prove; it allocates no new id.
+    #   - tests/behaviour/providers/support.ts, CONDITIONAL: edited only to
+    #     add, beside `installThrowingFetchGuard`, the scripted-`fetch`
+    #     helper the native-transport arms need; every existing export keeps
+    #     its name and its behaviour (41 suites import this module).
+    #
+    # THE RE-AUTHORED FIXTURES AND TENANTS (each with a `provenance` naming
+    # the documented schema it now follows):
+    #   - tests/fixtures/providers/conformance/gitlab/tenant.json: the
+    #     listing becomes a bare array; the job routes gain the declared
+    #     `per_page`; the job bodies carry the provider's `id` and no
+    #     `trace`; the expected `traceEvidence` locations become the derived
+    #     addresses. `addressing` and every write route are unchanged.
+    #   - tests/fixtures/providers/gitlab/pipelines-jobs.json: `listing`
+    #     becomes a bare array; jobs carry `id`, not `trace`; arms are added
+    #     for the five documented states and for the job page at its
+    #     declared size and one shorter.
+    #   - tests/fixtures/providers/gitlab/pipelines-per-commit.json: re-
+    #     authored IN PLACE — it keeps its path, its `pipelines` key and the
+    #     frozen `GL-PIPELINE-MULTIPLICITY` pointer `#/pipelines`; its
+    #     pipeline entries take the documented listing fields, and its
+    #     inline `jobs` and `trace` give way to job pages.
+    #   - tests/fixtures/providers/gitlab/transport-parity-routes.json: the
+    #     listing and job bodies as above, the job path gains `per_page`,
+    #     and the two text routes are added.
+    #   - tests/fixtures/providers/gitlab/families/pagination-truncation.json:
+    #     `stimulus.body` becomes the bare array and `stimulus.jobs` the
+    #     documented job shape. The exact-marker pin of gitlab-trap.test.ts
+    #     (`:353`) is re-pointed to the re-authored marker: the pin proves a
+    #     marker is present, not a date.
+    #   - glab-status-blocks.json, glab-version-capture.json and
+    #     merge-requests.json: as items (1), (6) and (11) state. Any further
+    #     trace text the text routes need lands under
+    #     tests/fixtures/providers/gitlab/log-traces/ (the folder is
+    #     declared; the delivery names each file it authors).
+    #
+    # CONDITIONAL scope entries (an untouched conditional file is an
+    # `undeclared-missing` observation in `plan diff`, never a failure):
+    #   - packages/adapters/src/gitlab/index.ts,
+    #     tests/structure/content-inventory.test.ts,
+    #     tests/structure/provider-surface.test.ts and
+    #     tests/structure/inventory.json — only if the Coder EXPORTS a
+    #     constant or type to assert a declared value (the job page size,
+    #     the documented job-state table, the documented draft markers); the
+    #     export pins move in the same commit (J-6).
+    #   - tests/behaviour/providers/gitlab-content-write.test.ts — only for
+    #     a `[Draft]` create arm; its delivered assertions do not move.
+    #   - tests/behaviour/providers/gitlab-thread-resolution.test.ts — only
+    #     if TC-GLB-THREAD-005's re-pointed write arm lands here (the test
+    #     plan names this suite for that arm).
+    #   - tests/behaviour/providers/support.ts — the scripted-`fetch` helper.
+    #   - tests/fixtures/providers/conformance/stateful/gitlab/tenant.json
+    #     (no pipeline route and no write answer this phase moves), the four
+    #     family fixtures no flip reaches,
+    #     tests/fixtures/providers/traps/gitlab.traps.json (only a moved
+    #     `fixtureReference` pointer or prose that states an invented shape;
+    #     names, order and pointers are frozen) and
+    #     tests/fixtures/providers/sanitization/placeholders.json.
+    #   - doc/decisions/00-index.md — only if the record's paragraph needs
+    #     the corrected facts; its status never moves here.
+    #   - packages/testkit/src/conformance/parity.ts and
+    #     tests/fixtures/providers/conformance/parity/evidence/gitlab-read-delivery-request.failure-classification.json
+    #     — F-17's annotation (J-20).
+    #
+    # Read-only controls in this phase (never edited; each is RUN below):
+    # tests/behaviour/providers/gitlab-capabilities.test.ts,
+    # tests/behaviour/providers/provider-credentials.test.ts,
+    # tests/behaviour/closeout-request.test.ts,
+    # tests/behaviour/closeout-bounds.test.ts (client.ts keeps its timeout
+    # constant), tests/behaviour/closeout-integration.test.ts,
+    # tests/conformance/github-transport-parity.test.ts,
+    # tests/conformance/mock-conformance.test.ts (it replays both GitLab
+    # reads against the re-authored tenant),
+    # tests/conformance/stateful-double.test.ts,
+    # tests/conformance/artifact.test.ts,
+    # tests/conformance/live/live-entrypoint.test.ts,
+    # tests/conformance/gitlab-lifecycle-parity.test.ts,
+    # tests/conformance/gitlab-offline-containment.test.ts,
+    # tests/conformance/family-classification.test.ts and
+    # tests/conformance/tracker-taxonomy.test.ts (their pagination arms pin
+    # two requests and `per_page=` and do not move),
+    # tests/conformance/broken-adapter-control.test.ts,
+    # tests/structure/conformance-family-accounting.test.ts,
+    # tests/structure/conformance-coverage.test.ts,
+    # tests/structure/trap-catalog.test.ts, tests/structure/subpaths.test.ts,
+    # tests/structure/port-contract-inventory.test.ts,
+    # tests/structure/port-carrier-types.test.ts,
+    # tests/structure/adapter-operation-consumers.test.ts,
+    # tests/structure/registration-participation.test.ts,
+    # tests/structure/changeset-additivity.test.ts,
+    # tests/structure/branding-seam.test.ts (F-18),
+    # tests/structure/reference-behavior.test.ts and
+    # tests/checks/doc-conformance.test.ts (T1 and T2: both windows ended at
+    # the lifecycle's documentation phase, before this phase's commit),
+    # tests/checks/parity-gate-wiring.test.ts,
+    # tests/checks/tracker-literal-scan.test.ts,
+    # tests/checks/secret-read-boundary.test.ts,
+    # tests/checks/allowlist-tripwire.test.ts,
+    # tests/checks/error-table-sync.test.ts,
+    # tests/checks/decision-record.test.ts (TDR-0085 beside its index row),
+    # tests/checks/fixture-sanitization.test.ts,
+    # tests/checks/changeset-precheck.test.ts,
+    # tests/boundaries/boundaries.test.ts and
+    # tests/boundaries/fixture-coverage.test.ts (through `bun test
+    # tests/boundaries`), tests/types/provider-views.type-test.ts (through
+    # `pnpm typecheck`), scripts/checks/secret-read-boundary.ts,
+    # .dependency-cruiser.cjs, and every packages/core/src/contracts/** file
+    # (unchanged by construction).
+    #
+    # FENCES IN FORCE (not one of them widened): no closed operation, schema
+    # version, carrier kind or core contract field is added, removed or
+    # retyped — `PipelineJob` gains no job identity and no `durationMs`
+    # (Appendix B item 2), `DeliveryRequest` and `DeliveryThread` keep their
+    # field sets, and packages/core/src/contracts/** is not edited; no
+    # configuration key, settings type or catalog branch (NG-8); no
+    # per-request failover, no second write on a second transport, and no
+    # force, bypass, auto-merge, merge-queue, rebase, merge-commit or
+    # source-branch-removal option becomes representable (NG-6, NFR-11); the
+    # excerpt cap stays one fixed constant with no override (NG-5); the
+    # secret-read allowlist gains no entry and stays at five with exactly
+    # one `credential-material` entry; the confinement entry
+    # `^packages/adapters/src/gitlab/` gains no path; no pin is weakened to
+    # pass; no license header; nothing under `tmp/**` is staged; and no new
+    # `.ts` file carries an identifier with a `project` segment or a bare
+    # `projectKey`, `repoKey` or `groupKey` token
+    # (scripts/checks/new-code-naming.ts; the delivered suites'
+    # `["projectPath"]` computed-key form is the house pattern).
+    #
+    # Verify (the ENTRY PROBE, alone and first: F-4's suite is red at the
+    # review head, and nothing else is trusted while it is):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-transport-selection.test.ts
+    # Verify (the ACCEPTANCE PROBE, alone: its outcomes must come from the
+    # production client through both production transports, never from a
+    # hand-built response):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-provider-shapes.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-cli-transport.test.ts tests/behaviour/providers/gitlab-pipelines.test.ts tests/behaviour/providers/gitlab-log-excerpt.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-landing.test.ts tests/behaviour/providers/gitlab-read-parity.test.ts tests/behaviour/providers/gitlab-thread-resolution.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-trap.test.ts tests/behaviour/providers/gitlab-content-write.test.ts tests/behaviour/providers/gitlab-capabilities.test.ts tests/behaviour/providers/provider-credentials.test.ts tests/behaviour/closeout-request.test.ts tests/behaviour/closeout-bounds.test.ts tests/behaviour/closeout-integration.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/gitlab-transport-parity.test.ts tests/conformance/github-transport-parity.test.ts tests/conformance/parity-gate.test.ts tests/checks/parity-gate-wiring.test.ts tests/structure/registration-participation.test.ts tests/checks/tracker-literal-scan.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/family-classification.test.ts tests/conformance/tracker-taxonomy.test.ts tests/structure/conformance-family-accounting.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/mock-conformance.test.ts tests/conformance/stateful-double.test.ts tests/conformance/artifact.test.ts tests/conformance/live/live-entrypoint.test.ts tests/conformance/gitlab-lifecycle-parity.test.ts tests/conformance/gitlab-offline-containment.test.ts tests/conformance/broken-adapter-control.test.ts tests/structure/conformance-coverage.test.ts tests/structure/trap-catalog.test.ts tests/checks/fixture-sanitization.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-surface.test.ts tests/structure/content-inventory.test.ts tests/structure/subpaths.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/port-carrier-types.test.ts tests/structure/adapter-operation-consumers.test.ts
+    # Verify (F-18: both structure suites, run and reported by name):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/harness-imports.test.ts tests/structure/branding-seam.test.ts
+    # Verify (T1 and T2, past their end condition for this phase's commit):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/reference-behavior.test.ts tests/checks/doc-conformance.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/secret-read-boundary.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/secret-read-boundary.test.ts tests/checks/allowlist-tripwire.test.ts tests/checks/error-table-sync.test.ts tests/checks/decision-record.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts
+    # Verify (THE FULL SWEEP — the test plan's G5, G6 and G7: the four test
+    # roots in full, so a reader the census missed cannot stay red; the
+    # aggregate `pnpm check` still runs once, at lifecycle phase 9):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure tests/behaviour
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-337
+    # Exit criteria:
+    #   - every verify line exits 0, and each PM decision a WAITS item
+    #     needed is recorded as a pm-notes `notes:` entry before that item's
+    #     evidence is taken;
+    #   - AC-F2-2: the production probe, driven by the committed capture,
+    #     answers `{ ok: true, version: "1.135.0" }`, `prefer-cli` selects
+    #     `glab` with no degradation and no diagnostic line, two reads
+    #     through the CLI transport add no second probe, and the three
+    #     refusals each yield one closed code, one selection value and one
+    #     line (TC-GLB-TRAN-002, TC-GLB-TRAN-003, TC-GLB-TRAN-011);
+    #   - AC-F2-4: one route table of provider-shaped bodies, the text
+    #     routes included, is deep-equal through both transports in view,
+    #     failure identity, status presence and value, and collection shape,
+    #     with equal request counts and both guard call lists empty
+    #     (TC-GLB-TRAN-007, TC-GLB-TRAN-008);
+    #   - AC-F5-1 and AC-F5-4: the bare-array listing returns every pipeline
+    #     with its own identity and job set, all thirteen documented job
+    #     states normalize, an unknown native state and a job entry without
+    #     an `id` fail visibly, a full listing page and a full job page each
+    #     fail the read, and `[]` is the observed empty set
+    #     (TC-GLB-PIPE-001, TC-GLB-PIPE-002, TC-GLB-PIPE-005,
+    #     TC-GLB-PIPE-006);
+    #   - AC-F5-2: the two timestamps are verbatim over provider-shaped job
+    #     objects that carry the provider's duration fields, absence stays
+    #     absence, and the contract inventory is byte-identical
+    #     (TC-GLB-PIPE-003);
+    #   - AC-F5-3: the composition is still at most one listing plus at most
+    #     one job listing per pipeline, each job request carries the declared
+    #     `per_page`, a failed job is identifiable, and its address on the
+    #     run is the URL the excerpt read requests (TC-GLB-PIPE-004);
+    #   - AC-F6-1: the same wire body yields the same excerpt, truncation
+    #     flag and byte length through both transports under, at and over the
+    #     cap, and the 26-byte reference body arrives as 26 bytes on both
+    #     (TC-GLB-EXCERPT-001, TC-GLB-EXCERPT-002);
+    #   - AC-F6-3: an empty 2xx is the observed empty excerpt through both
+    #     production transports, and 404, another non-2xx and a transport
+    #     failure classify as delivered (TC-GLB-EXCERPT-004);
+    #   - AC-F7-3: the documented 405 answer is success only after a merged
+    #     read-back and stays the classified 405 failure otherwise, the
+    #     landing identity is absent when unsupplied, and no landing is
+    #     issued twice (TC-GLB-LAND-004, TC-GLB-LAND-007);
+    #   - AC-F8-3: a non-resolvable discussion is never a thread and is
+    #     never resolved, with the same request count whatever preceded it
+    #     (TC-GLB-THREAD-005, as the PM ruled under P-1);
+    #   - the ten RE-OWNED ACs are each proven by the cases named beside
+    #     them, and no AC or case changed its primary owner;
+    #   - every shape-guard fixture carries a provenance, every capture is
+    #     committed bytes, no case ran `glab` or reached a provider, and
+    #     `tests/checks/fixture-sanitization.test.ts` is green over every
+    #     `.json` this phase adds or re-authors;
+    #   - `parityViolations` and `familyAccountingViolations` report nothing
+    #     over the re-authored tenant and the committed data;
+    #   - TDR-0085 states the delivered transport and stays `Proposed` with
+    #     `decision_date: null`;
+    #   - the owed closeout work item is registered by the PM and named for
+    #     phase 7's pull-request body; `packages/core/src/domain/closeout.ts`
+    #     is byte-unchanged;
+    #   - the four test roots are green in full, the two structure suites of
+    #     F-18 are green and reported by name, and any narrower run in the
+    #     phase's evidence is labelled a subset;
+    #   - `jaiship plan validate GH-337` returns `valid`;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - doc/decisions/00-index.md
+        - doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md
+        - packages/adapters/src/gitlab/cli-transport.ts
+        - packages/adapters/src/gitlab/client.ts
+        - packages/adapters/src/gitlab/index.ts
+        - packages/adapters/src/gitlab/log-excerpt.ts
+        - packages/adapters/src/gitlab/normalize.ts
+        - packages/testkit/src/conformance/parity.ts
+        - tests/behaviour/providers/gitlab-cli-transport.test.ts
+        - tests/behaviour/providers/gitlab-content-write.test.ts
+        - tests/behaviour/providers/gitlab-landing.test.ts
+        - tests/behaviour/providers/gitlab-log-excerpt.test.ts
+        - tests/behaviour/providers/gitlab-pipelines.test.ts
+        - tests/behaviour/providers/gitlab-provider-shapes.test.ts
+        - tests/behaviour/providers/gitlab-read-parity.test.ts
+        - tests/behaviour/providers/gitlab-thread-resolution.test.ts
+        - tests/behaviour/providers/gitlab-transport-selection.test.ts
+        - tests/behaviour/providers/gitlab-trap.test.ts
+        - tests/behaviour/providers/support.ts
+        - tests/conformance/gitlab-transport-parity.test.ts
+        - tests/conformance/parity-gate.test.ts
+        - tests/fixtures/providers/conformance/gitlab/tenant.json
+        - tests/fixtures/providers/conformance/parity/evidence/gitlab-read-delivery-request.failure-classification.json
+        - tests/fixtures/providers/conformance/stateful/gitlab/tenant.json
+        - tests/fixtures/providers/gitlab/families/auth-shape.json
+        - tests/fixtures/providers/gitlab/families/pagination-truncation.json
+        - tests/fixtures/providers/gitlab/families/payload-shape.json
+        - tests/fixtures/providers/gitlab/families/rate-limit.json
+        - tests/fixtures/providers/gitlab/families/transport-failure.json
+        - tests/fixtures/providers/gitlab/glab-status-blocks.json
+        - tests/fixtures/providers/gitlab/glab-version-capture.json
+        - tests/fixtures/providers/gitlab/merge-requests.json
+        - tests/fixtures/providers/gitlab/pipelines-jobs.json
+        - tests/fixtures/providers/gitlab/pipelines-per-commit.json
+        - tests/fixtures/providers/gitlab/provider-documented-shapes.json
+        - tests/fixtures/providers/gitlab/transport-parity-routes.json
+        - tests/fixtures/providers/sanitization/placeholders.json
+        - tests/fixtures/providers/traps/gitlab.traps.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/harness-imports.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/provider-surface.test.ts
+      folders:
+        - doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/code-review
+        - tests/fixtures/providers/gitlab
+    interactions:
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/cli-transport.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/client.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/log-excerpt.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/gitlab/normalize.ts
+        role: producer
+      - kind: contract-file
+        target: tests/behaviour/providers/gitlab-provider-shapes.test.ts
+        role: producer
+      - kind: contract-file
+        target: tests/fixtures/providers/gitlab/provider-documented-shapes.json
+        role: producer
+      - kind: contract-file
+        target: doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md
+        role: producer
+    dependsOn: [1, 2, 3, 4, 5, 6]

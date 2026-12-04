@@ -11,10 +11,10 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
   specification: { started: null, completed: 2026-12-04T10:54:03.127Z }
-  test_planning: { started: null, completed: 2026-12-04T11:47:19.454Z }
+  test_planning: { started: null, completed: 2026-12-04T15:11:13.438Z }
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
-  delivery: { started: null, completed: 2026-12-04T14:09:41.326Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: 2026-12-04T14:11:34.834Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -1035,4 +1035,117 @@ notes:
       delivery repair, expect one boundary commit to carry both, and record why
       rather than inventing a second staging route.
     type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 1: FAIL (code-review/review-iter-1.yaml; 0 critical, 4
+      high, 5 medium, 9 low, 4 info; spec_compliance FAIL, plan_compliance
+      FAIL). AC compliance 27 of 37 met, 4 partial, 6 not met; the unmet set is
+      AC-F2-2, AC-F5-1, AC-F5-3, AC-F5-4, AC-F6-3 and AC-F7-3. The high findings
+      are production-truth defects that the fixture tier could not see because
+      the tenants encoded invented payloads: the probe requires `glab version
+      X.Y.Z` while the real binary prints `glab 1.135.0 (7806b38)`, so the CLI
+      transport is never selected and every CLI claim is unexercised; the
+      pipeline read requires a `{pipelines: [...]}` envelope while the API
+      returns a bare array, failing with HTTP 200 on both transports; no trace
+      address reaches the caller because the code reads a per-job `trace` object
+      the job listing does not carry; and gitlab-transport-selection.test.ts:161
+      is red at HEAD because phase 3 changed the read without re-pointing its
+      request-count assertion.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: the conformance and behaviour tiers were green while the adapter
+      could not talk to GitLab. Every payload came from a tenant the delivery
+      itself authored, so the tests proved the fixture and not the provider -
+      exactly the failure mode the DoR gate warned about in a different place,
+      reproduced here because no case was ever run against a captured provider
+      response. Lesson: a provider adapter's test tier needs at least one
+      provider-shaped shape guard per read and write, captured from the real API
+      or the vendor's documented schema, and a transport test that runs the real
+      binary's version output rather than a hand-written string.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review remediation plan: append a new plan phase covering F-1 (parse the
+      real glab version output and re-point the three fixture strings, pinning
+      the reference-host capture), F-2/F-3/F-8/F-9 (accept the bare-array
+      listing, derive the trace reference from the job id, declare per_page on
+      jobs under the fullness rule, add the five documented job states, and
+      re-author the tenants with provider-shaped payloads plus a shape-guard
+      test), F-4 (re-point the request-count assertion and declare the suite
+      wherever the read composition changes), F-5 (an empty 2xx body is an
+      observed empty excerpt proven through both production transports), F-6
+      (return exact text after the header terminator and add a text route to the
+      parity table), F-7 (trigger the already-merged read-back on the structured
+      405/409 signal), and the low set F-10 to F-18 with F-16's closeout
+      divergence registered as owed work outside this lane. The test plan's
+      fixture section may need a reopen; that is decided after the remediation,
+      not before.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Quality-gate battery attempt 1 (run early, in parallel with the review, as
+      evidence rather than as phase 9): aggregate `pnpm check` exit 1 in 1963 s.
+      Fourteen of the fifteen stages are green, including boundaries (566
+      modules, 1862 dependencies), secret-read-boundary (531 production files,
+      five allowlisted entries), ambient-globals, allowlist-tripwire, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding, prompt-conformance,
+      v1-frontmatter, help-guide-coverage and exports-parity; the chain aborts
+      on the test stage with 14517 pass, 4 skip and 2 fail across 1705 files.
+      The two failures are:
+      `tests/behaviour/providers/gitlab-transport-selection.test.ts`
+      TC-GLB-TRAN-002, expecting 2 requests and receiving 4 - the same defect
+      the reviewer raised independently as F-4, so two independent checks agree
+      it is real; and `tests/checks/changeset-precheck.test.ts` TC-CHGSET-030,
+      which times out at the suite's 5 s default on this host and passes 1/1 in
+      5.11 s at `--timeout 60000`, because its fixture commits pay a global
+      commit.gpgsign=true. The commit-range gate reads VERDICT PASS: 22 commits
+      in range, 0 offending, 0 rules hit, commitlint from the repository-local
+      node_modules/.bin/commitlint, exit 0.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Gate caveat recorded for phase 9 rather than smoothed over:
+      TC-CHGSET-030's default-budget timeout is a host-environment condition
+      (global commit signing), not a defect in this change and not an assertion
+      being weakened. Phase 9 must either re-run the aggregate on a quieter host
+      and read it green, or record the aggregate red on that one environmental
+      case with the 60 s proof and the base-commit comparison, and it must never
+      report the aggregate as passing on a silent timeout override.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      PM rulings on the phase-8 items the plan author flagged, recorded so the
+      coder and the test-plan author work from one decision. (1) The six
+      contradictions are NOT ruled around in prose: the test plan is reopened,
+      because its text encodes the fixture-decided assumptions that caused the
+      defects - including the statement that a real binary's drift "is caught by
+      the probe's refusal, not by a test", which is exactly what failed. (2)
+      Empty trace: an absent body is the observed empty excerpt and a
+      whitespace-only body is returned as its exact bytes, because transport
+      identity plus a byte-faithful text arm require it; TC-GLB-EXCERPT-003 step
+      4 is corrected to match. (3) Read-back trigger: both 405 and 409 trigger
+      it, so TC-GLB-LAND-002's counted requests move from one to two while the
+      landing count stays one. (4) TDR-0085 may be edited for the three factual
+      corrections only and stays Proposed with decision_date null. (5) The F-17
+      annotation arm stays conditional. (6) The code-review folder is declared
+      so the review record lands with the remediation.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Three defects the plan author found beyond the review, recorded rather
+      than fixed in this lane: the merge-request object's `approvals` field is
+      not a documented GitLab field (only the deprecated
+      `approvals_before_merge` is, and approvals have their own API), so the
+      merge-status table's promotion to `approved` never fires against a real
+      provider - the failure is fail-safe (never a false approval) and it is
+      recorded for a follow-up rather than widened into phase 8; the three
+      trap-catalog entries GL339-AUTH-SHAPE, GL339-RATE-LIMIT and
+      GL339-PAYLOAD-SHAPE still describe the status-less classification that
+      phase 3 replaced, and are folded into phase 8 because the catalog is
+      already in its scope; and `packages/adapters/src/github/log-excerpt.ts`
+      carries the same empty-body mapping, which is outside this lane and
+      belongs to the reference adapter's own change.
+    type: risk
     date: "2026-12-04"

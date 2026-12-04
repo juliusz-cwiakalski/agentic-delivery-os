@@ -1,0 +1,347 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-337
+branch: feat/GH-337/gitlab-code-host-adapter
+status: FAIL
+summary: 'The capability boundary, the parity column, the three promoted writes, the expected-head landing guard and the
+  closeout delegation are delivered as specified and are green under typecheck, lint, format, boundaries (five-entry secret-read
+  allowlist) and the changed suites, with one exception. Against the real provider the change is weaker than its fixtures
+  claim: driving the production client and both production transports against the documented GitLab shapes and the real
+  glab 1.135.0 binary, the CLI probe never accepts a real `glab`, the pipeline read rejects GitLab''s bare-array listing,
+  no trace address ever reaches the caller, an empty trace is a failure, and the CLI text arm rewrites the excerpt; one
+  suite is red at the review head. Positive evidence from the same runs: with the real binary, JSON reads, explicit-404
+  promotion, the landing and thread-resolution writes and the crafted `--input -` body are identical and byte-faithful across
+  transports, no credential reached argv or the isolated config directory, and nothing in the tree claims a live run. Spec
+  compliance is 27 of 37 criteria met, 4 partial, 6 not met; the plan has no open phase and no missing evidence, one undeclared
+  path and disclosed drift in the boundary commit. Reviewer probes that produced this evidence are untracked under tmp/tmpdir/review-probe/.'
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 5
+  low: 9
+  info: 4
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+- id: F-1
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/cli-transport.ts:174
+  message: The probe only accepts a version printed as `glab version X.Y.Z`, but the real binary (glab 1.135.0 on this,
+    the TDR-0085 reference host) prints `glab 1.135.0 (7806b38)`; driven through `probeGitlabCli` with the production runner
+    it answers `provider.cli.capability-unsupported`, so `prefer-cli` always degrades to the API and the CLI transport is
+    never selected. The tests feed only the `glab version ...` form (`tests/behaviour/providers/gitlab-transport-selection.test.ts:52,183,189`),
+    a value the provider never returns. Implicates F-2, AC-F2-2 (the usable-CLI arm), G-2, TDR-0085 C-1 and Decision item
+    5.
+  suggestion: Parse the real output (`glab X.Y.Z`), tolerate both forms, and re-point the three fixture strings to genuine
+    output; pin the reference-host capture `glab 1.135.0 (7806b38)` as one arm and record that capture as the window's provenance.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-2
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/client.ts:350
+  message: '`readPipelineRun` requires the listing body to be an object with a `pipelines` array, while GitLab''s `GET /projects/:id/pipelines`
+    returns a bare array; replaying the documented shape through the production client on both transports yields `provider.payload.invalid`
+    "GitLab pipeline payload has no pipelines array" with httpStatus 200, so the declared-supported read can never succeed
+    and an empty pipeline set is never observed. The tenant (`tests/fixtures/providers/conformance/gitlab/tenant.json`)
+    encodes `{sha, pipelines}`, a shape no artifact adjudicated. Implicates F-5, AC-F5-1, AC-F5-4 (empty-set arm), API-4,
+    G-3; the wrapper pre-dates this change but is re-fixtured and documented here as delivered.'
+  suggestion: Accept the provider's bare-array listing (and `[]` as the observed empty set), re-author the stateless, stateful
+    and family tenants with provider-shaped payloads, and add a guard test that replays the documented response shapes.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-3
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/normalize.ts:318
+  message: 'The per-job trace address is read from a `trace: { evidenceName, location }` object that GitLab''s job listing
+    never returns (its job objects carry `id`, `status`, `name`, `started_at`, `finished_at`, `web_url`), so `traceEvidence`
+    is always empty against the provider; because `PipelineJob` carries no identity (DM-7), no caller can ever reach the
+    bounded excerpt read. Implicates F-5 ("the run carries the provider trace address"), AC-F5-3, F-6/AC-F6-1..4 (unreachable),
+    G-3.'
+  suggestion: Derive the trace reference from the provider's own job `id` (`/projects/:id/jobs/:job_id/trace`) and assert
+    it against a provider-shaped job page; keep the identity out of `PipelineJob` as Appendix B item 4 requires.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-4
+  severity: high
+  confidence: high
+  category: plan-compliance
+  location: tests/behaviour/providers/gitlab-transport-selection.test.ts:161
+  message: 'The suite is red at the review head (15 pass, 1 fail, reproduced in isolation): it counts requests from two
+    `readDeliveryRequest` calls and expects 2, but phase 3 made each read two requests (4 observed). It reads a value phase
+    3 flipped yet is declared only in phase 2, which is the plan''s own trigger "A VERIFY LINE READS AN UNDECLARED FLIPPED
+    VALUE", and phase 3''s completion evidence never re-ran it, so the plan''s "every other suite is green at each phase''s
+    own commit" does not hold.'
+  suggestion: Re-point the assertion to the read's composed requests and declare the suite in every phase whose verify line
+    must prove a change to the read's request composition.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-5
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/log-excerpt.ts:129
+  message: 'An empty 2xx trace is a payload failure through both production transports, which map an empty response to `body:
+    undefined` (`client.ts:128`, `cli-transport.ts:342`); the reader then returns `provider.payload.invalid` "GitLab job
+    trace has no text" with httpStatus 200, reproduced on both. AC-F6-3, F-6 and section 8.4.3 require an observed empty
+    excerpt; the test passes only because it injects `body: ""` (`tests/behaviour/providers/gitlab-log-excerpt.test.ts:108`),
+    a value neither production transport produces.'
+  suggestion: Treat an absent or whitespace-only 2xx body as the observed empty excerpt, and prove the arm through the production
+    native transport and the CLI parser rather than a hand-built response.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-6
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/cli-transport.ts:341
+  message: 'The CLI transport''s text arm splits on line endings and trims, so it does not return "the exact text it was":
+    for the same wire body (leading CRLF, indentation, CRLF, trailing CRLF; 26 bytes) the native transport returns the exact
+    text and the real-glab CLI path returns `line one\nline two` (17 bytes), verified end to end with glab 1.135.0. That
+    breaks cross-transport identity for the excerpt and its `truncated` authority at the cap; the parity route table (`tests/fixtures/providers/gitlab/transport-parity-routes.json`)
+    has no text-bodied route, although TDR-0085 C-6 and Implementation Plan step 5 require one. Implicates AC-F2-4, AC-F6-1,
+    NFR-4.'
+  suggestion: Locate the header terminator by byte offset and return the remaining bytes untouched, and add a text-bodied
+    trace route (leading whitespace, CRLF, trailing newline, and a cap-boundary arm) to the parity table.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-7
+  severity: medium
+  confidence: medium
+  category: correctness
+  location: packages/adapters/src/gitlab/client.ts:535
+  message: 'The already-merged arm is entered only when a 405, 406 or 409 body matches `/already\s+merged/i`, but GitLab
+    documents the unmergeable answer as `405 {"message":"405 Method Not Allowed"}`, so against the provider the read-back
+    never runs and the success-after-read-back path (AC-F7-3, F-7, NFR-11) is reachable only through the fixture `{ message:
+    "Merge request is already merged" }` (`tests/behaviour/providers/gitlab-landing.test.ts:220`). Section 10 also requires
+    classification from structured data, never provider prose. The direction is fail-safe (the classified failure stands).'
+  suggestion: Trigger the read-back on the structured signal (a 405 or 409 merge answer) and let the read-back alone decide,
+    keeping the prose arm as an additional fixture and adding the documented 405 arm.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-8
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/client.ts:379
+  message: The job-listing request carries no `per_page`, and GitLab's jobs endpoint returns 20 per page by default, newest
+    first, while the fullness rule is applied only to the pipeline listing; a pipeline with more than 20 jobs therefore
+    yields a silently partial job set with no truncation signal, the hazard section 21 names ("a hidden failed ... cannot
+    be read as a green check") moved one level down. Implicates API-5 ("one bounded page"), section 8.4.3, AC-F5-3 ("a failed
+    job is identifiable").
+  suggestion: Send a declared `per_page` on the job request and apply the same fullness rule to the job page, or declare
+    the provider default and fail visibly on a full page.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-9
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/normalize.ts:149
+  message: '`JOB_STATES` maps nine names, one of which (`queued`) is not a GitLab status, and omits five documented job
+    states (`canceling`, `preparing`, `scheduled`, `waiting_for_callback`, `waiting_for_resource`); any pipeline holding
+    a job in one of these common transient states fails the whole read as "unknown job state" instead of normalizing it.
+    F-5''s "fails visibly" rule is honoured, but AC-F5-1 ("every pipeline ... is returned") is defeated for ordinary commits.'
+  suggestion: Map the documented waiting and preparing states to `queued` and `canceling` to `canceled`, and cover each
+    added state with a fixture arm.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-10
+  severity: low
+  confidence: medium
+  category: correctness
+  location: packages/adapters/src/gitlab/client.ts:198
+  message: 'A per-client mutable `discussionResolvability` map makes `resolveDeliveryThread` depend on this client''s call
+    history: after a read it refuses a non-resolvable discussion with zero requests, without one it sends the write and
+    relies on the provider''s answer, so the same input and injected dependencies give different request counts. It is unspecified,
+    grows with every read, and AC-F8-3''s "never resolvable" holds only when a read happened first.'
+  suggestion: Drop the cache and refuse on the write's own response (or fetch resolvability in the write), so the member
+    is a pure function of its inputs; `.ai/rules/typescript.md` section 5.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-11
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/normalize.ts:51
+  message: '`stripDraftMarker` strips `Draft: ` and `(Draft)` but not GitLab''s third documented marker `[Draft]`, and it
+    also strips `wip`/`draft` followed by `:` or `-`, so `[Draft] feat: x` keeps a marker the state already reports as draft
+    while `wip-notes: feat: x` is altered to `notes: feat: x` (executed). The provider-asserted title is therefore not copied
+    faithfully for requests not created through this adapter (F-3, AC-F3-2, AC-F4-1, DEC-4).'
+  suggestion: Match exactly the provider's documented markers and strip only when the provider asserts `draft`.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-12
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/gitlab/cli-transport.ts:312
+  message: 'The declared output bound cannot fire through the production runner: `execFile` stops the child at `maxBuffer`
+    with `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`, reports no `killed`, and returns truncated stdout (reproduced under Bun 1.4.4
+    and Node 24), so an oversized JSON response arrives as a status-200 body that fails as a payload rather than as the
+    status-less "exceeded the declared output bound" refusal. The oversized-output case (`tests/behaviour/providers/gitlab-cli-transport.test.ts:296`)
+    injects a stdout the runner never yields. Implicates NFR-5 ("bounded output buffer"), TDR-0085 C-7.'
+  suggestion: Recognise the max-buffer error in the runner and surface it as a status-less transport failure, and prove
+    the arm through a runner-shaped seam.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-13
+  severity: low
+  confidence: medium
+  category: correctness
+  location: packages/adapters/src/gitlab/cli-transport.ts:291
+  message: 'glab 1.135.0 rejects an IP-literal or `host:port` `--hostname` ("error parsing --hostname: invalid hostname",
+    exit 1, empty stdout; reproduced four times), and the transport discards stderr, so an instance address that carries
+    a port turns every CLI request into an anonymous status-less transport failure. Section 8.4.2 makes the host identity
+    required construction data; NG-9 keeps self-managed onboarding out of scope, hence low.'
+  suggestion: State the limitation beside the host identity (a port-bearing address needs glab's `api_host` configuration)
+    or validate the identity at the probe.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-14
+  severity: low
+  confidence: medium
+  category: correctness
+  location: packages/adapters/src/gitlab/cli-transport.ts:132
+  message: 'The version window starts at 1.30.0 and no artifact records why: TDR-0085 says the minimum is decided by fixture,
+    which a fixture cannot do; the oldest documentation I could confirm for `-i`, `--input` and `--hostname` is glab 1.36.0.
+    A version inside the window that lacks an emitted flag passes the probe and, with no per-request failover, fails every
+    request. Implicates RSK-1, TDR-0085 Decision item 5.'
+  suggestion: Record the provenance of both bounds (the versions actually verified to accept the emitted argv) or raise
+    the minimum to the oldest verified version.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-15
+  severity: low
+  confidence: high
+  category: documentation
+  location: doc/decisions/TDR-0085-gitlab-adapter-cli-first-provider-transport.md:210
+  message: The record the owner is asked to accept states that glab documents no prompt-suppression variable and that non-interactivity
+    rests on the probe rather than an environment switch, while the delivered transport sets `GLAB_NO_PROMPT=1` (present
+    in the real 1.135.0 binary); its probe signature (`minimumVersion`, `maximumVersion`, line 313) and its "detail names
+    the exit code only" rule (line 312) also differ from the delivered code. The code is the better of the two; the record
+    is inaccurate.
+  suggestion: Reconcile TDR-0085's facts and Decision items 3 to 5 with the delivered transport before the owner accepts
+    the record.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-16
+  severity: low
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/domain/closeout.ts:766
+  message: On a GitLab-hosted change the four read-gated closeout steps skip with the literal `provider-unsupported` (lines
+    766, 853, 877, 886) although the declaration now says `plan-restriction`, so the one consumer that renders gap reasons
+    states a reason the specification calls false for that surface (section 8.5 "its consumers are checked in this change",
+    the gap-reason truthfulness KPI, RSK-8). The divergence pre-dates this change, core is declared untouched, and the closeout
+    page states it accurately; deferring is acceptable, but it is recorded only as prose.
+  suggestion: Do not fix it in this change; register an owed work item to route these branches through the existing `gapReasonFor(capabilities,
+    "read-work-item")`, and record it in the pull request beside the owed live run.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-17
+  severity: low
+  confidence: medium
+  category: spec-compliance
+  location: packages/testkit/src/conformance/parity.ts:224
+  message: 'Keeping the `failure-classification` class is defensible under the plan''s KEEP arm, but its remaining difference
+    (page fullness) is a truncation policy rather than a failure classification, and its "regenerated evidence" is a hand-authored
+    label that must equal another hand-authored label: the gate''s replay corroboration derives only identity-scheme, pipeline-model,
+    state-vocabulary and carrier-absent (`tests/conformance/parity-gate.test.ts:1569`). A reader of the register is told
+    GitLab still classifies failures differently after this change closed that difference. Implicates AC-F9-3, NFR-10, DM-9.'
+  suggestion: Record the page-fullness residual under a dimension whose replay corroborates it, or annotate the class and
+    the register entry as label-only so the adjudication is not read as a replayed failure-classification divergence.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-18
+  severity: low
+  confidence: high
+  category: plan-compliance
+  location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-plan.yaml
+  message: 'Plan gaps. OPEN_PHASES none and EVIDENCE_MISSING none: every plan phase has a pm-notes entry naming the phase,
+    its commit and its test results. SCOPE_DEVIATION: one path outside every declared scope (`tests/structure/harness-imports.test.ts`)
+    and twelve disclosed drift paths in `9518c162c`. Evidence accuracy: phase 6 reported "structure 38/38 green" from a
+    selected subset while `branding-seam` and `harness-imports` were red on the same tree (AGENTS.md section 11: a check
+    that did not run is not reported as passing).'
+  suggestion: Declare both structure suites in the structural phase's verify line, and require phase evidence to label a
+    subset run as a subset.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-19
+  severity: info
+  confidence: high
+  category: plan-compliance
+  location: packages/adapters/src/gitlab/normalize.ts:49
+  message: 'Judged acceptable. `as const` on `GITLAB_DRAFT_TITLE_PREFIX` is a form fix on provider data, not an evasion:
+    the branding-seam rule matches only a bare string-literal initializer (`tests/structure/branding-seam.test.ts:64`) and
+    `as const` is the house form for 479 exported uppercase string constants, the single bare form being the one declared
+    exception. The value is not brand-derived. The check itself is blind to the house form, a pre-existing weakness worth
+    its own item.'
+  suggestion: No action in this change.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-20
+  severity: info
+  confidence: high
+  category: plan-compliance
+  location: doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-pm-notes.yaml
+  message: Judged disclosed, not laundered. The twelve drift paths in `9518c162c` are the ten phase-7 documentation pages
+    (phase 7 scope), the line-anchored pin map and the declared child-process inventory; the commit primitive stages every
+    tracked pending file and only discloses drift, both source repairs are required and correct, and the retro records why.
+  suggestion: No action in this change.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-21
+  severity: info
+  confidence: high
+  category: plan-compliance
+  location: packages/cli/src/edge.ts
+  message: 'Parallel lane A5 (#435): this lane edits none of A5''s surfaces (command registry, help, port and error-table
+    contracts) and its edits to the six files both lanes touch (`edge.ts`, `production.ts`, `glossary.md`, `doc-conformance.test.ts`,
+    `content-inventory.test.ts`, `inventory.json`) are additive or rewordings on the base, with nothing dropped (glossary
+    rows 665 to 665). A5''s commits are simply absent from this branch.'
+  suggestion: Whoever lands second rebases and re-runs the three pinned-inventory suites.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-22
+  severity: info
+  confidence: high
+  category: spec-compliance
+  location: packages/cli/src/production.ts:2216
+  message: Nothing in production binds `gitlabTransportSelection.selected` to a transport (the GitHub path does at `production.ts:3169`),
+    so the selection value is consumed only for its one diagnostic line. The plan declares this (J-4) and no GitLab client
+    is composed in production, so no criterion fails; the first GitLab-backed command owes the binding.
+  suggestion: Name the binding in the EC-5 evidence delivery that composes a GitLab code host.
+  suppressed: false
+  published_url: null
+  published_at: null
+reviewed_at: '2026-12-04T14:30:24Z'
+next_step: EXECUTE_REMEDIATION_PHASE (coder), then re-review as iteration 2; no remediation phase was appended because the
+  caller asked for a read-only review.
