@@ -2113,8 +2113,8 @@ notes:
       pnpm check:boundaries exit 0 (581 modules); the range gate PASS over 69
       commits; git diff --check clean; plan validate valid; lint plan exit 0;
       the aggregate TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null pnpm check
-      exit 0 with every suite executed and none skipped (14,504 pass / 4 skip
-      in the log at tmp/tmpdir/pnpm-check-4.log). One test-only
+      exit 0 with every suite executed and none skipped (14,505 pass / 4 skip
+      in the log at tmp/tmpdir/pnpm-check-final.log). One test-only
       determinism fix is disclosed outside the 53 declared paths:
       tests/behaviour/seat-binding-admission.test.ts now injects the
       composition clock (2026-12-01T00:00Z); without it the provider peak
