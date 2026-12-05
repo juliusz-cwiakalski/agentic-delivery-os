@@ -20,7 +20,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-05T04:45:59.666Z }
   quality_gates: { started: null, completed: 2026-12-05T04:47:06.354Z }
   dod_check: { started: null, completed: 2026-12-05T04:48:38.651Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-05T05:14:55.038Z }
 
 notes:
   - text: >-
@@ -685,5 +685,17 @@ notes:
       directory). Head 8abf715fa. The one informational biome diagnostic (an
       unsafe-fix suggestion in packages/cli/src/commands/verify.ts) did not fail
       the chain and is pre-existing, not introduced here.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      pr_creation: pull request #461 opened against main-tools —
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/461 — base
+      main-tools, head 87906855b, recorded MERGEABLE, issue #382 left open and
+      assigned to the owner for review. CI on that head: verdict=pass,
+      reason=ci-green, 24 of 24 required check-runs green (48 total runs, none
+      failing). Merge authority is the CEO's; TDR-0086 stays Proposed and takes
+      the owner's acceptance at this review. Merge-step obligation carried by
+      the pull request body: the operator retires .jaiship/config.local.yaml,
+      leaving the committed policy as the sole source of the directive.
     type: info
     date: "2026-12-05"
