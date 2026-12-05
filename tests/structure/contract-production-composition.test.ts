@@ -809,5 +809,16 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
     expect(lintDetail?.report?.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
+
+    // The preflight composes the same resolver: it applies no milestone rule on
+    // the unread fact and discloses that it did not, beside whatever the
+    // migrated change's own missing obligation reports.
+    const preflight = await run(composition, ["preflight", EARLIER_REF]);
+    const preflightDetail = preflight.envelope?.detail as
+      | { readonly report?: { readonly disclosures?: readonly string[] } }
+      | undefined;
+    expect(preflightDetail?.report?.disclosures).toEqual([
+      "the milestone source is unreadable; the milestone rule was not applied",
+    ]);
   });
 });

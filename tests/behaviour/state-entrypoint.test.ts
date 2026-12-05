@@ -1,6 +1,6 @@
 /**
- * TC-STATE-ENTRYPOINT — the `state` family answers the shipped entrypoint
- * (GH-435 F-10, Q-2).
+ * TC-MIGRATE-003 and TC-MIGRATE-001 — the `state` family answers the shipped
+ * entrypoint (GH-435 F-10, Q-2).
  *
  * The edge's `outcomeFromResult` requires exactly one of `{ data }` or
  * `{ error }`; a handler that returns its success record bare is classified
@@ -15,11 +15,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChangeMigrateOutcome } from "@delivery-os/core";
 import { parse } from "yaml";
-import { runCli } from "../../packages/cli/src/index";
 import {
   createStateCommandDefinition,
   type StateCommandRuntime,
 } from "../../packages/cli/src/commands/state";
+import { runCli } from "../../packages/cli/src/index";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const ROOT = process.cwd();
@@ -58,6 +58,7 @@ const runtime = (): StateCommandRuntime => ({
   repairedBy: "pm",
   readFile: (path) => {
     if (path.endsWith("healthy.yaml")) return healthy;
+    if (path.endsWith("missing.yaml")) return undefined;
     return handEdited;
   },
   committedBlob: () => healthy,
@@ -106,7 +107,7 @@ const dataOf = (outcome: Run): Record<string, unknown> => {
   return outcome.envelope?.data as Record<string, unknown>;
 };
 
-describe("TC-STATE-ENTRYPOINT the state family answers the shipped entrypoint with exit 0", () => {
+describe("TC-MIGRATE-003 the state family answers the shipped entrypoint with exit 0", () => {
   test("state migrate --dry-run prints its mapping and state migrate reports its success", async () => {
     const dry = await run(["migrate", REF, "--dry-run"], true);
     const dryData = dataOf(dry);
@@ -152,6 +153,15 @@ describe("TC-STATE-ENTRYPOINT the state family answers the shipped entrypoint wi
     expect(refused.exitCode).not.toBe(0);
     expect((refused.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
       "fallback.invocation",
+    );
+
+    // S-9 (TC-MIGRATE-001): the same rejection class is proven for `state
+    // repair` through `runCli`, not only at the handler level. A missing file is
+    // the handler's own `change.repair.unsafe`, carried as the envelope error.
+    const repairRefused = await run(["repair", REF, "--file", "chg-GH-901-missing.yaml"], true);
+    expect(repairRefused.exitCode).not.toBe(0);
+    expect((repairRefused.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+      "change.repair.unsafe",
     );
   });
 });

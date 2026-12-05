@@ -341,7 +341,6 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
 
     // 2. A real run converts in one commit after the backup commit.
     const applied = await migrate(fixture);
-    if (!applied.ok) console.log("MIGRATE-REFUSED", applied);
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     expect(applied.report.backupSha).toBe(fixture.backupSha);

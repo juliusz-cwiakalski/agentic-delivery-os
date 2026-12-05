@@ -2477,3 +2477,24 @@ notes:
       another FAIL, stops the lane for the CEO with no phase 19 appended by an agent.
     type: info
     date: "2026-12-05"
+  - text: >-
+      S-6 owner proposal (plan phase 19): four follow-ups are recorded here, not minted. The
+      CEO's rule asks a deferral to carry a follow-up and no agent may mint a tracker item for
+      this round, so each is proposed ready-to-paste for the owner's act before the DoD check
+      (lifecycle phase 10). No issue, typed blocker or tracker item was minted by an agent;
+      GitHub's newest item is #462 of 2026-12-05. The four proposals, each with its path and the
+      behaviour re-run at this head: (1) Q-7 damage-integrity — "change write: refuse a capsule
+      that diverges from the committed contract blob" (packages/core/src/domain/
+      change-write-transaction.ts; a torn last capsule line answers fallback.internal with
+      consequence unknown, and an emptied capsule lets AC-02 be minted again); (2) Q-8 —
+      "plan path scope: a declared path whose only wildcard is ? is not a glob"
+      (packages/core/src/domain/plan-paths.ts; packageCovers and the lint treat ? as one
+      character); (3) Q-9 — "preflight human output: disclose the unread milestone source in
+      the human lines" (packages/cli/src/output/preflight-text.ts; the disclosure reaches the
+      two machine reports and not the preflight's human lines); (4) Q-13's help half —
+      "state --help: document migrate and --dry-run" (packages/cli/src/help.ts; state --help
+      prints the repair usage and --file only while state(1) documents both). Owner act: the
+      owner, or the CEO on the owner's authority, mints the four items. Due point: before the
+      DoD check.
+    type: info
+    date: "2026-12-05"
