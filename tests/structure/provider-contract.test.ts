@@ -38,6 +38,7 @@ import {
   PROVIDER_WATCH_MAPPING_KINDS,
   PROVIDER_ZONE_NAME_MAX_LENGTH,
 } from "../../packages/core/src/contracts/provider";
+import { PROVIDER_MIGRATE_REFUSAL_REASONS } from "../../packages/core/src/provider/migrate";
 import {
   PARK_CAUSE_TAXONOMY,
   type ParkCauseClassification,
@@ -140,9 +141,25 @@ describe("TC-PROV-001 contract surface", () => {
   test("the five declared bound constants are pinned by name and value", () => {
     expect(PROVIDER_ZONE_NAME_MAX_LENGTH).toBe(64);
     expect(PROVIDER_SIMULATE_FIXTURE_MAX_BYTES).toBe(65536);
-    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(65536);
+    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(262144);
     expect(PROVIDER_MIGRATE_SOURCE_MAX_LINES).toBe(2000);
     expect(PROVIDER_MIGRATE_MAX_SOURCES).toBe(64);
+  });
+
+  test("the migration bounds declare a 16 MiB worst case and the nine closed reasons", () => {
+    expect(PROVIDER_MIGRATE_MAX_SOURCES * PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(16 * 1024 * 1024);
+    expect([...PROVIDER_MIGRATE_REFUSAL_REASONS]).toEqual([
+      "no-source",
+      "unreadable-source",
+      "oversized-source",
+      "shell-construct",
+      "dynamic-value",
+      "target-exists",
+      "proposal-invalid",
+      "no-checkout",
+      "no-mappable-source",
+    ]);
+    expect(new Set(PROVIDER_MIGRATE_REFUSAL_REASONS).size).toBe(9);
   });
 
   test("evidence allowlists are exactly fifteen and eighteen fields", () => {

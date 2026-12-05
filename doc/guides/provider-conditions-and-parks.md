@@ -158,10 +158,22 @@ match `provider resolve` for the same facts.
 
 `provider migrate legacy` reads the legacy profile directory and the
 pre-iteration hook as compatibility input under an assignment-only grammar,
-prints a reviewable proposal, and discloses every name it could not map. It
-refuses the whole run as `provider.migrate.refused` rather than emitting a
-partial artifact, and `--write` creates the repository-committed document only when
-it does not already exist. It never executes, sources, or imports the hook.
+prints a reviewable proposal, and discloses every name it could not map. Its
+verdict is per source: every mapped source is named, and every source outside
+the grammar or over a read bound is named `skipped` with its closed reason and,
+where the grammar located the construct, its line, without aborting the other
+sources. A clean run exits 0; a partial run returns the proposal and report as
+data at exit 1; a run whose selected sources map no name refuses
+`provider.migrate.refused (no-mappable-source)` and writes nothing. `--file`
+names one profile file by bare `.sh` basename and is repeatable; `--write`
+creates the repository-committed document only when it does not already exist.
+It never executes, sources, or imports the hook.
+
+When a profile is dynamic, carry its intent by hand into `provider.profiles` as
+the **seats**, **chains**, **peak windows** and **budgets** it declares, and
+prove the declared policy offline with `provider simulate --fixture <path>`
+(zero state writes, zero credential reads, zero network calls). A source over a
+declared cap is refused for size and is never truncated.
 
 ## Resume and expiry semantics
 

@@ -1,0 +1,50 @@
+{
+  "sources": [
+    {
+      "kind": "profiles",
+      "path": "<home>/.delivery-os/config/profiles/a-dynamic.sh",
+      "state": "skipped",
+      "reason": "dynamic-value",
+      "line": 11
+    },
+    {
+      "kind": "profiles",
+      "path": "<home>/.delivery-os/config/profiles/bytes.sh",
+      "state": "skipped",
+      "reason": "oversized-source",
+      "summary": "is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144"
+    },
+    {
+      "kind": "profiles",
+      "path": "<home>/.delivery-os/config/profiles/zai.sh",
+      "state": "read",
+      "bytes": 135
+    },
+    {
+      "kind": "hook",
+      "path": "<home>/.delivery-os/hooks/pre-opencode-iteration",
+      "state": "absent"
+    }
+  ],
+  "mapped": [
+    {
+      "name": "OC_ADOS_MODEL_PROFILE",
+      "target": "provider.profiles.preferenceChain.base"
+    },
+    {
+      "name": "ADOS_ZAI_PEAK_START_UTC",
+      "target": "provider.entries.zai-coding-plan.peak.startSecondsOfDay"
+    },
+    {
+      "name": "ADOS_ZAI_PEAK_END_UTC",
+      "target": "provider.entries.zai-coding-plan.peak.endSecondsOfDay"
+    },
+    {
+      "name": "ZAI_API_KEY",
+      "target": "provider.credentials.zai.sourceKey"
+    }
+  ],
+  "unmapped": [
+    "ADOS_HOOK_AGENT"
+  ]
+}

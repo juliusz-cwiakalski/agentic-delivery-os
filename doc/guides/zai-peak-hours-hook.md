@@ -41,40 +41,64 @@ not of the typed path.
 
 ### Migrating off the hook: `provider migrate legacy`
 
-`provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]` reads
-the legacy profile directory (`~/.<priorWorkingName>/config/profiles/*.sh`) and
+`provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]`
+reads the legacy profile directory (`~/.<priorWorkingName>/config/profiles/*.sh`) and
 the hook as **data**, under one assignment-only grammar: blank lines, `#`
 comments, and `NAME=value` or `export NAME=value` with a single literal token.
 Nothing is executed, sourced, word-split, glob-expanded, evaluated, or shelled
-out, and no environment is read. Anything outside that grammar refuses the whole
-run as `provider.migrate.refused` — `shell-construct` or `dynamic-value` — naming
-the file and line, with no proposal and nothing written.
+out, and no environment is read.
 
-The shipped example is a program (driver loop, condition functions), so it
-refuses as `shell-construct`. **The supported posture for the hook is a
-parameters file only.** The remedy is to declare the window, the quota endpoint,
-and the credential reference in the provider branch and retire the hook from the
-path; no hook import is implied.
+The verdict is per source. Each selected source is either admitted, with its
+recognised names mapped and its unrecognised names disclosed `unmapped`, or
+`skipped` with its path, one closed reason and — where the grammar located the
+construct — its line, never its content. A skipped source does not abort the
+others, so a directory that holds one dynamic profile still maps every static
+one. A clean run exits 0; a partial run returns the proposal and report as data
+and exits 1; a run whose selected sources map no name refuses
+`provider.migrate.refused (no-mappable-source)`, names every skipped source and
+writes nothing. `--file` names one profile file by bare `.sh` basename and is
+repeatable, sorted and deduplicated; when it is present the directory is not
+listed, and it never selects the hook.
+
+A source over a declared read bound is refused for size and is never truncated: `PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144`,
+`PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000`, and
+`PROVIDER_MIGRATE_MAX_SOURCES = 64`. The 262,144-byte bound admits the shipped
+hook as data, so it is refused for what it is — a program (`shell-construct`)
+— and not for its size.
+
+The shipped example is a program (driver loop, condition functions). **The
+supported posture for the hook is a parameters file only.** The executable
+procedure is: read the skipped reason that names the hook and its line; declare the hook's intent in the provider branch (the seats, chains, peak windows and budgets it encodes); prove the declared policy with `provider simulate --fixture <path>`; then retire the hook from the iteration path. The hook is never executed by the migration, and no hook import is implied.
 
 The read maps recognised variables literally: `OC_ADOS_MODEL_PROFILE`,
 `OC_ADOS_AGENT_<AGENT>_MODEL` (addressed under the profile literal),
 `ADOS_ZAI_PEAK_START_UTC`, `ADOS_ZAI_PEAK_END_UTC`, `ADOS_ZAI_BUFFER_SECONDS`,
-`ADOS_ZAI_MAX_SLEEP_LOOPS`, and `ADOS_ZAI_QUOTA_DISABLED` (`1` and `0` only).
-A credential-shaped name (`*_API_KEY`, `*_API_TOKEN`, `*_ACCESS_TOKEN`,
-`*_SECRET`, `*_PASSWORD`, `*_PRIVATE_KEY`, `*_CLIENT_SECRET`) is classified
-before its value is examined and contributes a **reference only**; the value is
-discarded at the parse boundary. `ADOS_ZAI_CONDITIONS`, `ADOS_HOOK_AGENT`,
-`ADOS_HOOK_ENV_V1`, and every unrecognised name are reported `unmapped` by name
-and omitted.
+`ADOS_ZAI_MAX_SLEEP_LOOPS`, and `ADOS_ZAI_QUOTA_DISABLED` (`1` and `0` only; any
+other literal is disclosed `unmapped` and omitted). A credential-shaped name
+(`*_API_KEY`, `*_API_TOKEN`, `*_ACCESS_TOKEN`, `*_SECRET`, `*_PASSWORD`,
+`*_PRIVATE_KEY`, `*_CLIENT_SECRET`) is classified before its value is examined
+and contributes a **reference only**; the value is discarded at the parse
+boundary. `ADOS_ZAI_CONDITIONS`, `ADOS_HOOK_AGENT`, `ADOS_HOOK_ENV_V1`, and
+every unrecognised name are reported `unmapped` by name and omitted.
 
-The proposal is printed on stdout; the report — sources with byte counts, mapped
-names, unmapped names, absent sources — goes to the diagnostic stream, or to
-`data.report` with `--json`. Every read is bounded by
-`PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536`, `PROVIDER_MIGRATE_SOURCE_MAX_LINES
-= 2000`, and `PROVIDER_MIGRATE_MAX_SOURCES = 64`. `--write` creates the
-repository-committed document only when it does not exist; an existing document
-refuses `target-exists` and is never modified. Review and complete the proposal
-before committing it.
+The proposal is printed on stdout; the report — one row per selected source with
+its state, mapped names, skipped sources with reason and line, unmapped names,
+absent sources — goes to the diagnostic stream, or to `data.report` with
+`--json`. `--write` creates the repository-committed document only when it does
+not exist; an existing document refuses `target-exists` and is never modified.
+Review and complete the proposal before committing it.
+
+**When a profile is dynamic, carry its intent by hand.** A profile outside the
+grammar is `skipped`; the source is not made mappable, and line-level guessing
+is excluded. Read the skipped reason and convert the file's intent into
+`provider.profiles` as four classes: the **seats** (tier, profile, seat name,
+model, pacing class, capability), the **chains** (declared order and
+paid-fallback policy), the **peak windows** (zone, start, end, buffer, optional
+days, and per-profile windows where needed), and the **budgets** (trailing-day
+and per-ticket ceilings). Prove the declared policy reproduces the legacy
+behaviour offline with `provider simulate --fixture <path>`: zero state writes,
+zero credential reads, zero network calls, and resolve keys matching
+`provider resolve` for the same facts.
 
 This command is a **provider-policy** import: it moves no name, path, state root,
 or artifact. It is not the M4-S2 namespace migration, and it does not delegate to

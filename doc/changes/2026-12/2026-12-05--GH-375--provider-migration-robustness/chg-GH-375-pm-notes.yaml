@@ -1,0 +1,421 @@
+change_id: GH-375
+title: "M4-S17: Provider migration robustness — real legacy inputs (M4)"
+branch: feat/GH-375/provider-migration-robustness
+delivery_mode: autonomous
+milestone: "M4: Jaiship-native delivery"
+phases:
+  clarify_scope: { started: null, completed: 2026-12-05T05:49:26.895Z }
+  specification: { started: null, completed: 2026-12-05T09:05:29.386Z }
+  test_planning: { started: null, completed: 2026-12-05T10:02:25.026Z }
+  delivery_planning: { started: null, completed: 2026-12-05T08:24:43.343Z }
+  dor_check: { started: null, completed: 2026-12-05T10:19:54.478Z }
+  delivery: { started: null, completed: 2026-12-05T10:44:53.988Z }
+  system_spec_update: { started: null, completed: 2026-12-05T10:50:43.616Z }
+  review_fix: { started: null, completed: 2026-12-05T14:40:08.139Z }
+  quality_gates: { started: null, completed: 2026-12-05T15:05:32.918Z }
+  dod_check: { started: null, completed: 2026-12-05T15:41:23.238Z }
+  pr_creation: { started: null, completed: 2026-12-05T15:44:35.481Z }
+notes:
+  - text: "State detection at intake: detached HEAD at main-tools tip cb7bea322; no
+      local or remote branch containing GH-375; phase ledger empty; no change
+      capsule; no pull request; `jaiship dispatch status GH-375` reports
+      delivering=false, marker absent, 0 recorded attempts. Branch
+      feat/GH-375/provider-migration-robustness created from the main-tools tip.
+      Ticket is open, labeled `change`, milestone `M4: Jaiship-native delivery`
+      attached. This is a fresh start, not a resumed lane; no second session is
+      started."
+    type: info
+    date: "2026-12-05"
+  - text: "Documentation-impact risks for phase 7: the migration contract is stated
+      in doc/spec/features/feature-provider-engine.md (CLI surface and the
+      whole-run refusal sentence), and the operator guidance is in
+      doc/guides/zai-peak-hours-hook.md and
+      doc/guides/provider-conditions-and-parks.md; the reference page
+      doc/planning/oss-tooling/milestones/m1/commands/provider.md and the
+      command registry also pin the grammar and the 65536-byte bound. Every one
+      of those pins must be reconciled with the delivered per-file, selection,
+      and hook-size behaviour."
+    type: risk
+    date: "2026-12-05"
+  - text: "Precedent to capture: TDR-0061 mandates a whole-run refusal on any
+      unsupported construct. The ticket requires per-file isolation with a
+      partial verdict, so the change narrows that recorded boundary. A new
+      decision record (next free id is TDR-0087) must be authored by
+      @decision-advisor in this change and cited by the specification."
+    type: info
+    date: "2026-12-05"
+  - text: "Reference-host evidence (decision-advisor probe, 2026-12-05): the
+      installed ~/.ados/config/profiles directory holds 8 files and every one is
+      refused dynamic-value, so file-level isolation yields 9 skipped / 0 mapped
+      on this host. The installed hook is 75,217 bytes at 72b9ee8 and 1,672
+      lines, so the 64 KiB byte cap (not the 2,000-line cap) is what blocks it.
+      PM decision: OPTION A — keep the ticket scope. AC1 is a synthetic mixed
+      directory, and required-behaviour #5 covers dynamic profiles by documented
+      manual conversion; 'the reference host produces a proposal' is not an
+      acceptance criterion. The change's value is a complete per-file verdict,
+      explicit selection, the correct hook reason, and the executable conversion
+      guide."
+    type: risk
+    date: "2026-12-05"
+  - text: "Retro (test_planning reopened once): the plan-writer found two
+      decision-record link targets and one suite path in the test plan that
+      named files which do not exist (TDR-0061/TDR-0005 slugs and tests/checks
+      vs tests/structure for provider-composition-absence). Root cause: the
+      author wrote reference links from memory instead of resolving them against
+      the tree. Improvement: resolve every relative link in an artifact against
+      the repository before declaring the artifact complete; a plan-writer
+      cross-check catches it, but the test-plan author should catch it first."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 1 = NOT_READY (Pause Required: no). Facets:
+      cross_artifact_consistency and ac_quality FAIL; eight PASS. Blocking
+      findings: (1) test-plan row P-11 / TC-MIG-039 makes the non-mappable flag
+      literal ADOS_ZAI_QUOTA_DISABLED=yes a skip dynamic-value total refusal,
+      while spec DEC-11 / TC-MIG-022 arm C make it an admitted source disclosed
+      unmapped at exit 0; TDR-0087 open question 5 recommends the disclosure, so
+      the spec stands and the test plan moves. (2) test-plan row P-15 says
+      regenerate the delivered golden pair, which would overwrite the unmoved
+      control the parity oracle compares against. Minors: TC-MIG-013 absent from
+      the re-pin inventory; AC-F1-1 demands literal byte identity across a
+      renamed file; 'stdout empty' is false under --json; DEC-11 removed a
+      delivered refusal without an AC; the all-unmapped refusal discloses a
+      count where feature-provider-engine.md promises every unmapped name;
+      P-1..P-6 ordering leaves the constant/grammar/reason pins red until phase
+      3; RSK-10's first-declaration proof uses disjoint names;
+      feature-result-contract.md missing from the spec sweep set. Reopened
+      specification (blocking), test_planning (blocking), delivery_planning
+      (minor). Remediation: spec adds the DEC-11 AC and fixes the wording/sweep;
+      test plan aligns P-11/TC-MIG-039, keeps the delivered goldens as the
+      control, adds TC-MIG-013 and the absent-all-named and first-declaration
+      arms; plan declares the intermediate-red pins and adds the adapter index
+      re-export surface."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 1): the gate caught two genuine contradictions that
+      a coder would have had to resolve silently in delivery: a mapping-stage
+      flag literal that two artifacts classified differently, and a regeneration
+      instruction that would have destroyed the parity control it was meant to
+      prove. Root cause: the test plan was authored after the spec but its
+      re-pin rows inherited the delivered behaviour instead of re-deriving it
+      from the spec, and the golden-update mechanism was copied without checking
+      which files the plan declared unmoved. Improvement: every re-pin row must
+      cite the spec decision it now expresses, and a 'regenerate' instruction
+      must name the exact files and prove they are not controls."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 2 = NOT_READY (Pause Required: no). Iteration-1 findings: 9
+      CLOSED, 4 PARTIAL, 0 OPEN; both iteration-1 blockers closed. Facets:
+      ac_quality and cross_artifact_consistency FAIL. Two new blocking findings,
+      both wording/arm mismatches, not design: (1) AC-F8-1 still says 'each of
+      the three verdicts' requires the report lines and data.report, but the
+      v1.1 total refusal emits a single summary and no data; owning phase
+      specification. (2) TC-MIG-027's 64-source arm needs a fixture that maps a
+      name (exit 0), but the delivered fixture is all-unmapped, which DEC-3
+      makes a total refusal; the 65-source arm needs the map-nothing fixture;
+      owning phase test_planning. Minors: AC-F2-2 Given missing 'at least one
+      name is mapped'; AC-NFR7-1/§8.5 do not record the exit-0 to
+      no-mappable-source reversal; F-2 omits the every-named-absent
+      classification; Appendix D still says byte-identical stdout; TC-MIG-030
+      scans the partial verdict only; no symlink arm; TC-MIG-025 arm 3 and
+      TC-MIG-026 expect a report a total refusal cannot emit; §7's P-1..P-6
+      sentence contradicts the plan order. Decided to fix all in the iteration-3
+      remediation, adding the symlink assertion to an existing case so the plan
+      needs no reopen. Reopened specification and test_planning."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 2): the second gate found two more places where the
+      v1.1 restatement fixed the flow/table text but not the owning AC or the
+      count-arm fixture's mapping content. Root cause: remediation edited the
+      normative prose and left the acceptance criterion and the fixture's
+      mapping assumption untouched; a wording sweep must start from the ACs and
+      walk down, not from the prose and stop at the ACs it notices. Improvement:
+      after any contract change, enumerate every AC and every arm that mentions
+      the changed verdict class and re-derive its Given/Then explicitly."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 3 = NOT_READY (Pause Required: no). Iteration-2 findings: 7
+      CLOSED, 4 PARTIAL, 3 OPEN (nits); both iteration-2 blockers closed. One
+      new blocker, test_traceability: TC-MIG-030 names GH_TOKEN as the admitted
+      source's credential-shaped name and expects it in mapped, but GH_TOKEN
+      matches none of the seven delivered credential suffixes, so a correct
+      implementation discloses it unmapped. Fix: use GITHUB_ACCESS_TOKEN (a
+      delivered _ACCESS_TOKEN suffix). This is a two-line fixture correction,
+      not a stalemate, so the PM takes one bounded correction pass scoped to
+      finding 28 and the cheap minors (v1.1→v1.2 references, the symlink
+      recorder, the credential-family count), then a focused re-check. Reopened
+      test_planning only."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 3): the v1.2 arm split introduced GH_TOKEN, which is
+      not credential-shaped under the delivered suffix list, because the fixture
+      name was invented for the arm rather than taken from the firewall's closed
+      suffix set. Improvement: a credential fixture must name a suffix from
+      PROVIDER_MIGRATE_CREDENTIAL_SUFFIXES and cite it; never invent a token
+      shape."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 4 (focused) = NOT_READY (Pause Required: no). Finding 28
+      CLOSED: GITHUB_ACCESS_TOKEN is credential-shaped, derives github, and maps
+      to provider.credentials.github.sourceKey; no invented credential name
+      remains. New blocker finding 37: the v1.3 TC-MIG-032 asserts the total
+      refusal diagnostic stream is exactly one line, but the delivered CLI-wide
+      carrier writes two (the brand-prefixed identity line plus one summary
+      line) in human and --json modes, and that carrier lives in
+      packages/cli/src/index.ts, outside every plan phase. The reviewer supplies
+      exact replacement wording verified against the executed carrier; the fix
+      is three phrases in the test plan only, with no spec or plan change. This
+      is the second blocker in a row introduced by a remediation edit, but it is
+      a verified text correction, not a design gap; the PM takes one final
+      bounded pass and a focused re-check rather than escalate three phrases.
+      Reopened test_planning."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 4): the gate's own iteration-3 suggestion ('assert
+      exactly one diagnostic line') was wrong against the delivered carrier; the
+      test-plan author implemented it faithfully and it became blocker 37. Root
+      cause: a remediation instruction asserted a line count without executing
+      the carrier that produces it. Improvement: a diagnostic-shape oracle must
+      be derived from the carrier's code or an executed run, never from the
+      absence of a report line; the spec's AC is satisfied by the delivered
+      two-line rendering."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 5 (focused) = READY (Pause Required: no). Finding 37 CLOSED
+      against an executed run of the delivered composition: every refusal emits
+      the brand-prefixed identity line plus exactly one summary line, human
+      stdout empty, --json stdout the error envelope with error.code
+      provider.migrate.refused and no data. The v1.4 diff introduced no new
+      blocker; 18/18 ACs and 28/28 cases hold. All majors are closed. Advisory
+      residuals are spec prose qualifiers (16, 19, 27, 31), spec/record wording
+      nits (24–26, 32–34), and the refusal-golden note (A8); none asserts an
+      outcome. Delivery is unblocked; proceeding to phase 6."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 1 = FAIL (code-review/review-iter-1.yaml). The reviewer
+      reproduced the three-way verdict, per-source isolation, --file
+      containment, the 262144 size-first cap and the credential firewall as
+      correct, so the failure is missing or vacuous proof, not behaviour: F-1
+      (high) the three composed credential arms of TC-MIG-030 were never
+      written; F-2 (medium) TC-MIG-032, the sole AC-F8-1 owner, was not
+      implemented and the human-stream parity assertions were deleted; F-6
+      (medium) three vacuous assertions;
+      F-3/F-7/F-8/F-9/F-10/F-11/F-12/F-13/F-14/F-15 minors and nits. PM
+      decisions: F-4 is FIXED, not deferred — a reader-level skip carries its
+      content-free bound summary into the migrate skipped line, the partial
+      summary and the header, with the spec DM-2/DM-5/§16.1 amended and the
+      goldens re-pinned; F-5 is FIXED with own-property table lookups plus a
+      toString=x case; F-14 is re-pinned to the current thirtieth ordinal; F-13
+      is closed by the PM adding per-plan-phase evidence notes. Remediation is
+      anchored as plan phase 6 and executed by @coder before review iteration
+      2."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (review iteration 1): the coder delivered correct behaviour but
+      substituted a direct parser-seam test for the composed credential scan and
+      dropped the human-stream parity case, and three oracles were vacuous. Root
+      cause: the phase-3 re-pin work was measured by 'the targeted suites pass'
+      rather than by a per-AC case inventory, so missing named cases did not
+      show as red. Improvement: the coder's phase report must enumerate the TC
+      ids it implemented and name any it did not, and the PM must diff the test
+      plan's case inventory against the delivered tests before completing
+      delivery."
+    type: retro
+    date: "2026-12-05"
+  - text: "Plan phase 1 complete (commit 2c74fdcd1): the byte cap is 262144, the
+      reason set is nine with no-mappable-source, the reader returns a
+      per-source outcome, --file takes bare basenames, the mapper never refuses,
+      the header names skips, and the TDR-0087 record plus its index row land.
+      Targeted evidence: provider-evidence-bounds 12 pass / 1 declared-red
+      (P-18); the direct contract pins that read 65536/the eight reasons/the
+      three-flag grammar are the declared intermediate red until phase 3."
+    type: info
+    date: "2026-12-05"
+  - text: "Plan phase 2 complete (commit 83c1d83f5): the grammar accepts the
+      repeatable --file, a foreign flag gets the four-flag message, a
+      non-basename value is input.value.rejected before any filesystem read, the
+      provider command's exit projection returns user-validation for a partial
+      report, the handler is three-way, and help gains the flag. Targeted
+      evidence: provider-migrate + provider-migrate-cli 26 pass / 8 fail, every
+      failure inside the declared intermediate-red set (P-6..P-12, P-34)."
+    type: info
+    date: "2026-12-05"
+  - text: "Plan phase 3 complete (commit a67711383): 28 cases TC-MIG-016..043, 11
+      fixture modules, five new goldens beside the untouched delivered pair, and
+      the §3.5 re-pins P-2..P-20 and P-34. Targeted evidence: 177 pass / 0 fail
+      across the ten affected suites. Formatting remediation bc404f7d1 left the
+      result at 177 pass / 0 fail; tsc for core, adapters, cli and tests green."
+    type: info
+    date: "2026-12-05"
+  - text: "Plan phase 4 complete (commit 77daf5c19): the hook and parks guides carry
+      the per-source verdict, the conversion classes, the simulate proof, the
+      hook procedure and the 262144/64 bounds; doc-conformance gains the
+      fail-by-name guide rows; the five-package minor changeset lands. Targeted
+      evidence: doc-conformance 71 pass / 1 declared-red (P-22
+      doc/spec/nonfunctional.md bound phrase), help-guide-coverage 5 pass."
+    type: info
+    date: "2026-12-05"
+  - text: "Plan phase 5 complete (declaration-only; commit 174ad6160): the
+      doc-syncer reconciled feature-provider-engine, nonfunctional,
+      feature-result-contract, the M1 provider reference page and the command
+      registry, and swept both operator guides; it also closed two pre-existing
+      stale prompt-required ordinals. Evidence: doc-conformance 72 pass / 0 fail
+      (P-22 closed), doc distribution no drift, vocabulary-prose clean. The
+      coder range is 2c74fdcd1..bc404f7d1; the delivery phase commit is
+      4b677340d."
+    type: info
+    date: "2026-12-05"
+  - text: "Plan phase 6 complete (commit dce7bcae8): the review-iteration-1
+      remediation closed F-1 (composed credential arms), F-2 (TC-MIG-032), F-6
+      (non-vacuous oracles), F-4 (bound summary on every skip surface), F-5
+      (own-property table lookups), F-3/F-7/F-8/F-9/F-10/F-11/F-12/F-14/F-15/
+      F-16. Targeted evidence: 223 pass / 0 fail; the post-commit full
+      behaviour/checks/structure/golden run is 13862 pass / 4 skip / 0 fail (the
+      eight pre-commit failures were a git-index race on the deleted facts.ts);
+      typecheck and biome green."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 2 = PASS (code-review/review-iter-2.yaml). Spec PASS;
+      plan compliance FAIL only on two mechanical items (F-20: phase 6 touched
+      packages/core/src/provider/index.ts without declaring it; F-21: no phase-6
+      completion note). Fifteen iteration-1 findings closed; F-12 partial (low);
+      F-17/F-18 open (info). No regressions; 959 targeted tests pass; the
+      delivered golden pair and every main-tools golden are byte-identical. One
+      PM decision, F-19 (medium, pre-existing, not a regression): a __proto__
+      arriving as a derived path segment (OC_ADOS_MODEL_PROFILE=__proto__, or an
+      agent token __proto__) still ends fallback.internal at exit 2 and writes
+      onto Object.prototype through setPath. PM decision: FIX in a short phase 7
+      (decline the derivation and add own-property-safe setPath traversal plus
+      two arms), because a prototype-pollution path in the story whose contract
+      is a complete typed verdict is not acceptable to defer. F-20/F-21 are
+      closed by the plan scope amendment, the phase-6 note above, and a
+      test-plan section 10 reconciliation; F-22 (the pages do not yet name the
+      v1.3 skip summary) is closed by a doc-syncer pass."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (review iteration 2): the remediation fixed the named prototype
+      keys but the derived-path interpolation of a profile value or agent token
+      remained uncovered. Root cause: the F-5 fix guarded the three lookup
+      tables and stopped there; it did not walk the builder's path construction.
+      Improvement: a prototype-pollution fix must cover every place a parsed
+      value becomes an object key, including derived path segments, and the test
+      arm must use a value in each derived position."
+    type: retro
+    date: "2026-12-05"
+  - text: "Plan phase 7 complete (commit 5b8d2f252): PROTOTYPE_KEYS and
+      isPrototypeKey decline a derived profile/agent segment that is
+      __proto__/prototype/constructor (the name is disclosed unmapped, source
+      admitted, typed verdict), and setPath is own-property-safe (Object.hasOwn
+      reads, Object.defineProperty writes), so no parsed value can reach the
+      object prototype; the two derived-path arms land in TC-MIG-042 with an
+      Object.prototype snapshot oracle; the spec v1.4 DM-8, test plan v1.6,
+      engine-page skip summary and pm-notes land in the same commit. Targeted
+      evidence: behaviour/provider-migrate 60 pass / 0 fail; affected battery 88
+      pass / 0 fail; broader provider battery 98 pass / 0 fail; typecheck and
+      biome green. A narrow re-review follows."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 3 (narrow) = FAIL (code-review/review-iter-3.yaml). The
+      F-19 fix is confirmed in code: both brief inputs give a typed verdict, a
+      hostile table cannot mutate Object.prototype, and setPath has no inherited
+      read/write. One blocking proof gap F-31: both arm-6 fixtures omit
+      OC_ADOS_MODEL_PROFILE, so the derivation returns before the prototype
+      guard and the agent-token check is unproven (removing it survives the
+      suite). F-32/F-33 unpinned constructor/prototype and setPath semantics;
+      F-34 (PM decision) the credential reference is a third data-derived
+      segment and a CONSTRUCTOR_API_KEY name ends in a typed proposal-invalid,
+      pre-existing and safe; F-37 the current-truth page does not yet carry
+      DM-8; F-38 the phase evidence does not name suites. No regression; 1486
+      provider tests and 160 boundary tests pass; the delivered golden pair is
+      blob-identical. Decision: fix F-31 by adding OC_ADOS_MODEL_PROFILE=zai to
+      both arm-6 fixtures and the matching assertions, pin constructor/prototype
+      and the setPath semantics, and record F-34 in DM-8; the doc-syncer adds
+      DM-8 to the engine page. Then a final narrow re-review."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (review iteration 3): the agent-token arm was written without the
+      profile declaration the derivation requires, so it exercised the early
+      return instead of the guard. Root cause: the fixture was authored from the
+      variable name being tested, not from the derivation's precondition.
+      Improvement: a guard arm must satisfy every precondition of the path it
+      claims to exercise, and a mutation check (remove the guard, expect a
+      failure) must accompany it."
+    type: retro
+    date: "2026-12-05"
+  - text: "Plan phase 7 continuation complete (commit a246fbdc3): both arm-6
+      fixtures now declare OC_ADOS_MODEL_PROFILE=zai so the derivation reaches
+      the agent-token guard, arm 4 and a table-driven arm cover
+      constructor/prototype in both derived positions, and a hostile-table
+      setPath arm proves own-property construction. Mutation evidence: removing
+      the agent-token check in src and dist fails arm 6 and the F-32 cells test;
+      reverting setPath fails F-33; restored and diff-verified. Targeted:
+      behaviour/provider-migrate 62 pass / 0 fail; migrate+golden+checks 91 pass
+      / 0 fail; biome green. Spec v1.5 (F-34 credential-reference limitation),
+      test plan v1.7 (arm-6 exit 0) and the engine-page DM-8 sentence are in the
+      tree."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 4 (narrow) = PASS (code-review/review-iter-4.yaml). F-31
+      closed by mutation (with only the agent-token check removed, arm 6 fails
+      alone); F-32/F-33/F-34/F-37 closed; F-19 closed; no regression (78
+      migrate, 72 doc-conformance, 160 boundary and 1261 provider tests pass;
+      all 17 main-tools goldens blob-identical; typecheck/lint/format/quick
+      checks green). Residual non-blocking: F-39 (engine-page sentence misstates
+      the credential case), F-40 (this note and the v1.7 test plan uncommitted),
+      F-41 (test plan arm-4 count/traceability lag), F-42 (one stale code
+      comment, accepted as an info advisory), F-12 partial, F-17/F-18 info,
+      F-23..F-30. F-39/F-40/F-41 are fixed before phase 9; the review_fix
+      completion commits the change folder and the phase-7 scope. Proceeding to
+      quality gates."
+    type: info
+    date: "2026-12-05"
+  - text: "QUALITY GATES = PASS at HEAD 81e0d4cdc. `TMPDIR=$PWD/tmp/tmpdir pnpm
+      check` exit 0: 14713 pass / 4 skip / 0 fail across 14717 tests and 1708
+      files (1377s); lint 0 errors (177 pre-existing warnings), format clean,
+      typecheck all six packages, dependency-cruiser 566 modules no violations,
+      memory-lint 0/0, forbidden-literals 0 violations, prompt-conformance,
+      help-guide-coverage, exports-parity and every invariant check green. `git
+      diff --check` clean. RANGE GATE: VERDICT PASS — base main-tools,
+      merge-base cb7bea322, head 81e0d4cdc, 24 commits in range, 0 offending
+      commits, 0 distinct rules, mode none, resolved commitlint
+      node_modules/.bin/commitlint (repository-local, ref
+      refs/remotes/origin/main-tools). Logs: tmp/gates/gh375-pnpm-check.log,
+      tmp/gates/gh375-range-lint.log."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 5 (lifecycle delta) = PASS at b24cf0f51
+      (code-review/review-iter-5.yaml). The delta a246fbdc3..b24cf0f51 is seven
+      files, all under doc/: pm-notes, test plan v1.8, the four review records
+      and one engine-page sentence; packages/ and tests/ are byte-identical,
+      spec v1.5 and the plan are untouched, so the iteration-4 PASS covers the
+      tip. The reviewer re-ran pm-notes-corpus at the tip (50/50) and the range
+      gate passes on all 25 commits. Residual non-blocking: F-43/F-44/F-45 are
+      test-plan prose nits whose behaviour the reviewer verified by probe; F-46
+      is the F-22 residual wording. Accepted as advisories; no re-review.
+      Working tree clean, the only addition is review-iter-5.yaml."
+    type: info
+    date: "2026-12-05"
+  - text: "DoD CHECK = PASS. Ledger 9/11 phases complete through quality_gates (the
+      remaining two are this dod_check and pr_creation); phase list reports nine
+      completed; plan validate is valid with seven plan phases; jaiship lint
+      reports conforms; all seven plan phases carry a pm-notes evidence note
+      naming the phase, commit and test result; all 18 ACs are covered by
+      spec-compliance PASS at review-iter-4 and the doc-only tip at
+      review-iter-5; TDR-0087 is tracked, Proposed and indexed; the
+      current-truth docs are reconciled with no residual gap and doc-conformance
+      72/0; quality gates pass (14713/4/0). No phase reopened. Proceeding to
+      pr_creation."
+    type: info
+    date: "2026-12-05"
+  - text: "PR CREATED:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/462 —
+      feat/GH-375/provider-migration-robustness → main-tools, head
+      8973546aaea96ede076083e8b86c23c15f2197ae, open, ready for review, not
+      draft, not merged; merge authority with the owner. sync GH-375 answered
+      up-to-date with consumed=false (behind=false, baseHead cb7bea322), so the
+      evidence tail (range gate, synced-head push, CI read) did not run; the
+      phase-9 range gate PASS at 81e0d4cdc (24 commits, 0 offending) stands, and
+      the reviewer re-ran it over 25 commits at the tip. The branch was pushed
+      by the PR manager as the pre-PR push (origin tracking set). Ticket #375 is
+      marked ready for review with the PR link."
+    type: info
+    date: "2026-12-05"

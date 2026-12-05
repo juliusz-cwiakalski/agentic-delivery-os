@@ -1313,7 +1313,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> provider profile resolve [--agent <name>] [--for-spawn]",
       "<binary> provider watch status [--provider <name>]",
       "<binary> provider simulate --fixture <path>",
-      "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]",
+      "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
     ],
     [
       ["--chain <name>", "Resolve one declared chain instead of the default chain (`resolve`)"],
@@ -1328,6 +1328,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
         "Read legacy profiles from one declared directory (`migrate legacy`)",
       ],
       ["--hook <path>", "Read the pre-iteration hook from one declared path (`migrate legacy`)"],
+      [
+        "--file <name>",
+        "Select one legacy profile file by bare basename; repeatable (migrate legacy)",
+      ],
       [
         "--write",
         "Write the migration proposal to the project-committed document (`migrate legacy`)",
@@ -1406,10 +1410,16 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["provider", "migrate", "legacy"],
     "Read legacy provider profiles and the pre-iteration hook as compatibility input and emit a proposal",
-    ["<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]"],
+    [
+      "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
+    ],
     [
       ["--profiles-dir <dir>", "Read legacy profiles from one declared directory"],
       ["--hook <path>", "Read the pre-iteration hook from one declared path"],
+      [
+        "--file <name>",
+        "Select one legacy profile file by bare basename; repeatable (migrate legacy)",
+      ],
       ["--write", "Write the proposal to the project-committed configuration document"],
     ],
     [
