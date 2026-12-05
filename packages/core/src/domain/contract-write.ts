@@ -49,8 +49,8 @@ import {
   type ContractCommandPolicyFacts,
   refusedCitedCommand,
 } from "./command-policy.js";
-import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
 import { compactContract } from "./contract-compact-form.js";
+import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
   checkContractBytes,
@@ -181,7 +181,23 @@ type PendingStep = {
   readonly step: Record<string, unknown>;
 };
 
-/** Give one phase's id-less steps their `PH-<nn>-S<nn>` requests (F-15). */
+/** The identifiers a write's own form stores, checked against the history (S-3, S-4). */
+type StepIdentifierFacts = {
+  /** Every identifier the current document stores. */
+  readonly stored: ReadonlySet<string>;
+  /** Every identifier the change has ever stored. */
+  readonly historic: ReadonlySet<string>;
+};
+
+/**
+ * Give one phase's id-less steps their `PH-<nn>-S<nn>` requests (F-15).
+ *
+ * S-4: an id-carrying step whose identifier is historic and no longer stored is
+ * refused with the message the top-level items give, in a `set` form and in a
+ * `revise` patch of the parent phase. S-5: an id-carrying step's group counts as
+ * used before the id-less ones are numbered, and its identifier is reported in
+ * `formIds`, so the allocator can never land one identifier twice.
+ */
 const collectStepRequests = (
   phase: Record<string, unknown>,
   parent: string,
@@ -189,6 +205,8 @@ const collectStepRequests = (
   field: string,
   failures: ContractFailure[],
   pending: PendingStep[],
+  facts: StepIdentifierFacts,
+  formIds: string[],
 ): void => {
   if (!Array.isArray(phase.steps)) return;
   const used = [...(groups.get(parent) ?? [])];
@@ -196,6 +214,7 @@ const collectStepRequests = (
     if (!isRecord(step)) continue;
     const id = line(step.id);
     if (id !== undefined) {
+      formIds.push(id);
       const parsed = parseStepIdentifierValue(id);
       if (parsed === undefined || parsed.parent !== parent) {
         failures.push(
@@ -205,7 +224,20 @@ const collectStepRequests = (
             "a step identifier is PH-<nn>-S<nn> of its phase",
           ),
         );
+        continue;
       }
+      if (!facts.stored.has(id) && facts.historic.has(id)) {
+        failures.push(
+          failure(
+            "change.ref.unresolved",
+            `${field}.steps[${String(index)}].id`,
+            `the identifier ${id} is historic but no longer stored; existing identifiers: ${[...facts.stored].join(", ")}`,
+          ),
+        );
+        continue;
+      }
+      // S-5: the group this step already carries counts as used.
+      if (!used.includes(parsed.group)) used.push(parsed.group);
       continue;
     }
     const group = nextStepGroup(parent, used);
@@ -331,6 +363,11 @@ const prepareSetSections = (input: {
   const pendingSteps: PendingStep[] = [];
   const groups = storedStepGroups(readPath(input.stored ?? {}, ["work", "phases"]));
   mergeStepGroups(groups, historicStepGroups(input.historic));
+  const stepFacts: StepIdentifierFacts = {
+    stored: new Set(baseIds),
+    historic: new Set(input.historic),
+  };
+  const formStepIds: string[] = [];
   let creationIndex = 0;
 
   for (const spec of SET_LIST_SPECS) {
@@ -353,7 +390,16 @@ const prepareSetSections = (input: {
       if (spec.section !== "work" || !isRecord(phase)) continue;
       const parent = knownId(phase);
       if (parent === undefined) continue;
-      collectStepRequests(phase, parent, groups, field, failures, pendingSteps);
+      collectStepRequests(
+        phase,
+        parent,
+        groups,
+        field,
+        failures,
+        pendingSteps,
+        stepFacts,
+        formStepIds,
+      );
     }
     writePath(value, spec.path, list);
   }
@@ -367,6 +413,9 @@ const prepareSetSections = (input: {
           ...allocationExisting,
           ...existing,
           ...allocations.map((allocation) => allocation.id),
+          // S-5: the form's own step identifiers are existing facts to the
+          // allocator, so it never lands one identifier twice.
+          ...formStepIds,
         ]),
       ],
       creations: [],
@@ -1004,6 +1053,9 @@ const mergeContractValue = (
       ...(milestone === undefined ? {} : { milestone }),
     });
     if (!parsed.ok) return { ok: false, failures: parsed.failures };
+    // S-3: the applied event names every identifier this revision stores, so a
+    // later `set` that drops an author-named identifier never mints it again.
+    const storedIds = collectContractIdentifiers(parsed.document);
     return {
       ok: true,
       document: parsed.document,
@@ -1016,6 +1068,7 @@ const mergeContractValue = (
           sections: writtenSections,
           reason,
           throughCommand: "set",
+          ...(storedIds.length === 0 ? {} : { storedIds }),
           ...(prepared.mapping.allocations.length === 0
             ? {}
             : {
@@ -1318,6 +1371,11 @@ const mergeContractValue = (
     const stepFailures: ContractFailure[] = [];
     const groups = storedStepGroups(list);
     mergeStepGroups(groups, historicStepGroups(historic));
+    const stepFacts: StepIdentifierFacts = {
+      stored: new Set(existingIds),
+      historic: new Set(historic),
+    };
+    const formStepIds: string[] = [];
     for (const [index, phase] of list.entries()) {
       if (!isRecord(phase)) continue;
       const parent = knownId(phase);
@@ -1329,6 +1387,8 @@ const mergeContractValue = (
         `work.phases[${String(index)}]`,
         stepFailures,
         pendingSteps,
+        stepFacts,
+        formStepIds,
       );
     }
     if (stepFailures.length > 0) return { ok: false, failures: stepFailures };
@@ -1340,6 +1400,8 @@ const mergeContractValue = (
             ...allocationHighWater,
             ...existingIds,
             ...allocations.map((allocation) => allocation.id),
+            // S-5: the form's own step identifiers are existing facts.
+            ...formStepIds,
           ]),
         ],
         creations: [],
@@ -1362,6 +1424,8 @@ const mergeContractValue = (
     ...(milestone === undefined ? {} : { milestone }),
   });
   if (!parsed.ok) return { ok: false, failures: parsed.failures };
+  // S-3: the applied event names every identifier this revision stores.
+  const storedIds = collectContractIdentifiers(parsed.document);
   return {
     ok: true,
     document: parsed.document,
@@ -1374,6 +1438,7 @@ const mergeContractValue = (
         sections: [section],
         reason: request.finding === undefined ? reason : `${reason} (${request.finding})`,
         throughCommand: request.verb,
+        ...(storedIds.length === 0 ? {} : { storedIds }),
         ...(allocations.length === 0
           ? {}
           : {
@@ -1443,14 +1508,26 @@ const aliasesOfEventPayload = (
   return aliases;
 };
 
+/** Every identifier an applied payload records the revision as storing (S-3). */
+const storedIdsOfEventPayload = (
+  payload: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] => {
+  if (payload === undefined) return [];
+  const value = payload.storedIds;
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === "string");
+};
+
 /**
- * Every identifier the change has ever minted, read from the applied
- * `contract.written` payloads (N-8).
+ * Every identifier the change has ever stored, read from the applied
+ * `contract.written` payloads (N-8, S-3).
  *
  * Allocation is above every identifier the document has ever stored, not only
  * the ones it stores now: a `set` that drops an identifier must never re-mint it
- * for other content. The payloads already carry each write's allocations, so the
- * capsule is the history and no second store is introduced.
+ * for other content. The payloads carry each write's allocations and, since
+ * S-3, every identifier the revision stores, so an identifier the author named
+ * is in the history too. The capsule is the history and no second store is
+ * introduced.
  */
 const historicAllocationIds = (
   capsule: ContractWriteRuntime["capsule"],
@@ -1458,14 +1535,16 @@ const historicAllocationIds = (
 ): readonly string[] => {
   const ids: string[] = [];
   const seen = new Set<string>();
+  const push = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
   for (const key of capsule.eventKeys(folder)) {
     const payload = capsule.eventPayload(folder, key);
     if (payload === undefined) continue;
-    for (const allocation of allocationsOfEventPayload(payload) ?? []) {
-      if (seen.has(allocation.id)) continue;
-      seen.add(allocation.id);
-      ids.push(allocation.id);
-    }
+    for (const allocation of allocationsOfEventPayload(payload) ?? []) push(allocation.id);
+    for (const id of storedIdsOfEventPayload(payload)) push(id);
   }
   return ids;
 };

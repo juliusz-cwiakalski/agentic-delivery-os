@@ -303,10 +303,37 @@ export const createHarness = (
     };
   };
 
-  const history = (): readonly ContractRevisionRecord[] =>
-    events(folder).flatMap((event) => {
+  // S-3: mirror the production history read: every identifier the applied
+  // event records as stored is a record of the revision that first stored it,
+  // so `contract ids` reports an author-named identifier's first store.
+  const history = (): readonly ContractRevisionRecord[] => {
+    const seen = new Set<string>();
+    return events(folder).flatMap((event) => {
       if (event.kind !== "contract.written" && event.kind !== "change.classified") return [];
       const payload = event.payload;
+      const minted = Array.isArray(payload.allocations)
+        ? payload.allocations.flatMap((allocation) => {
+            if (
+              typeof allocation !== "object" ||
+              allocation === null ||
+              Array.isArray(allocation)
+            ) {
+              return [];
+            }
+            const record = allocation as { readonly prefix?: unknown; readonly id?: unknown };
+            return typeof record.prefix === "string" && typeof record.id === "string"
+              ? [{ prefix: record.prefix, id: record.id }]
+              : [];
+          })
+        : [];
+      const allocated = new Set(minted.map((entry) => entry.id));
+      const stored = Array.isArray(payload.storedIds)
+        ? payload.storedIds.filter((entry): entry is string => typeof entry === "string")
+        : [];
+      const firstStored = stored
+        .filter((id) => !allocated.has(id) && !seen.has(id))
+        .map((id) => ({ prefix: id.includes("-S") ? "PH" : (id.split("-")[0] ?? ""), id }));
+      for (const id of [...allocated, ...firstStored.map((entry) => entry.id)]) seen.add(id);
       return [
         {
           revision: typeof payload.revision === "number" ? payload.revision : 0,
@@ -317,26 +344,13 @@ export const createHarness = (
             typeof payload.throughCommand === "string" ? payload.throughCommand : event.kind,
           reason: typeof payload.reason === "string" ? payload.reason : "",
           ...(typeof payload.flag === "string" ? { flag: payload.flag } : {}),
-          ...(Array.isArray(payload.allocations)
-            ? {
-                allocations: payload.allocations.flatMap((allocation) => {
-                  if (
-                    typeof allocation !== "object" ||
-                    allocation === null ||
-                    Array.isArray(allocation)
-                  ) {
-                    return [];
-                  }
-                  const record = allocation as { readonly prefix?: unknown; readonly id?: unknown };
-                  return typeof record.prefix === "string" && typeof record.id === "string"
-                    ? [{ prefix: record.prefix, id: record.id }]
-                    : [];
-                }),
-              }
-            : {}),
+          ...(minted.length + firstStored.length === 0
+            ? {}
+            : { allocations: [...minted, ...firstStored] }),
         },
       ];
     });
+  };
 
   const command: ContractCommandRuntime = {
     readFile: (path) => {

@@ -68,6 +68,7 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { formatContractIdentifier } from "./contract-identifiers.js";
+import { collectContractIdentifiers } from "./contract-write.js";
 
 /** The `generatedBy` the conversion stamps on the contract it writes. */
 export const CHANGE_MIGRATE_GENERATED_BY = "state migrate@0.1.0" as const;
@@ -998,6 +999,10 @@ export const runChangeMigrate = async (
     changeRefOf: (document) => document.changeRef,
   };
 
+  // S-3: the conversion's own event names every identifier the converted
+  // revision stores, so a migrated change's history covers its author-named
+  // identifiers as well as the ones a later write allocates.
+  const storedIds = collectContractIdentifiers(projection.document);
   const stateEvent: {
     kind: CapsuleEventKind;
     eventKey: string;
@@ -1010,6 +1015,7 @@ export const runChangeMigrate = async (
       sections: [...CONTRACT_SECTIONS],
       reason: "migrate the earlier shape",
       throughCommand: "state migrate",
+      ...(storedIds.length === 0 ? {} : { storedIds }),
     },
   };
 

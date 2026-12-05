@@ -416,6 +416,10 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(written).toHaveLength(1);
     expect(written[0]?.writer).toBe("contract");
     expect(written[0]?.payload.throughCommand).toBe("state migrate");
+    // S-3: the conversion's own event names every identifier the converted
+    // revision stores, so a migrated change's history covers its author-named
+    // identifiers too.
+    expect(written[0]?.payload.storedIds).toEqual(["AC-01", "AC-02", "TC-01", "PH-01"]);
   });
 
   test("a milestone-carrying ledger converts and places its milestone verbatim when the expectation is unknown (Q-3)", async () => {

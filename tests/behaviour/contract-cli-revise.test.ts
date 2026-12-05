@@ -245,3 +245,112 @@ describe("TC-CLI-003 a revise that appends a step after a dropped one allocates 
     ]);
   });
 });
+
+/** One full-document set form with the given step rows under PH-01. */
+const documentWithSteps = (steps: readonly string[]): string =>
+  [
+    'title: "the revise probe"',
+    'kind: "feature"',
+    'goal: {statement: "the probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+    "criteria:",
+    '  - {type: "example", statement: "the criterion"}',
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs: {obligations: [], tests: []}",
+    "work:",
+    '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+    '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+    `    steps: [${steps.join(", ")}], handover: {required: false, nextInputs: []}}]`,
+    "",
+  ].join("\n");
+
+/** One `revise --id PH-01` work form naming exactly the given step rows. */
+const phasePatch = (steps: readonly string[]): string =>
+  [
+    "section: work",
+    "item:",
+    '  id: "PH-01"',
+    '  title: "deliver the probe"',
+    '  goal: "the probe lands"',
+    '  criteria: ["AC-01"]',
+    '  paths: ["packages/core/src/index.ts"]',
+    "  dependsOn: []",
+    "  verify: []",
+    `  steps: [${steps.join(", ")}]`,
+    "  handover: {required: false, nextInputs: []}",
+    "",
+  ].join("\n");
+
+describe("TC-CLI-003 a revise patch of the parent phase cannot revive a dropped step identifier (S-4)", () => {
+  test("a dropped step identifier named again in a revise patch is refused and lands nothing", async () => {
+    const target = createHarness();
+    harness = target;
+
+    const seed = writeForm(
+      target,
+      "s4-revise-seed.yaml",
+      documentWithSteps([
+        '{action: "the first action", verify: []}',
+        '{action: "the SECOND action, first content", verify: []}',
+      ]),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", seed], {
+      "--from-file": seed,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+
+    const drop = writeForm(
+      target,
+      "s4-revise-drop.yaml",
+      phasePatch(['{id: "PH-01-S01", action: "the first action", verify: []}']),
+    );
+    const dropped = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "drop the second step", "--from-file", drop],
+      {
+        "--reason": "drop the second step",
+        "--from-file": drop,
+        "--id": "PH-01",
+        "--role": "contract-author",
+      },
+    );
+    expect(dropped.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+
+    const before = target.treeHash();
+    const revive = writeForm(
+      target,
+      "s4-revise-revive.yaml",
+      phasePatch([
+        '{id: "PH-01-S01", action: "the first action", verify: []}',
+        '{id: "PH-01-S02", action: "NEW content under a dropped step id", verify: []}',
+      ]),
+    );
+    const refused = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "revive the dropped step", "--from-file", revive],
+      {
+        "--reason": "revive the dropped step",
+        "--from-file": revive,
+        "--id": "PH-01",
+        "--role": "contract-author",
+      },
+    );
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.ref.unresolved");
+    expect(String(error?.summary)).toContain("historic but no longer stored");
+    expect(target.treeHash()).toBe(before);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+  });
+});

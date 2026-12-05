@@ -121,7 +121,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],
-    optional: ["allocations", "aliases"],
+    optional: ["allocations", "aliases", "storedIds"],
   },
 } as const;
 
@@ -442,6 +442,11 @@ export type CapsuleContractWrittenPayload = {
   readonly sections: readonly string[];
   readonly reason: string;
   readonly throughCommand: string;
+  /**
+   * Every identifier the written revision stores (S-3, NFR-12, RSK-4): the
+   * no-reuse history is the document's, not only the tool's allocations.
+   */
+  readonly storedIds?: readonly string[];
 };
 
 /** The parsed candidate model (F-4, DM-2). */

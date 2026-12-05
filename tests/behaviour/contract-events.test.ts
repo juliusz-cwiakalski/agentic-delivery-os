@@ -114,6 +114,14 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
         expect(typeof event.payload.aliases).toBe("object");
         expected.push("aliases");
       }
+      // S-3: every revision that stores an identifier records the identifiers
+      // it stores, so the no-reuse history is the document's and not only the
+      // allocator's.
+      if ("storedIds" in event.payload) {
+        expect(Array.isArray(event.payload.storedIds)).toBe(true);
+        expected.push("storedIds");
+        expect((event.payload.storedIds as readonly unknown[]).length).toBeGreaterThan(0);
+      }
       expect(keys).toEqual([...expected].sort());
       expect(payloadFieldViolations("contract.written", event.payload)).toEqual([]);
       expect(event.writer).toBe("contract");

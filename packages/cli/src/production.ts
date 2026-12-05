@@ -8647,9 +8647,36 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       history: (changeRef) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return [];
+        // S-3: `contract ids` reports the revision that first stored a named
+        // identifier. The applied event names every stored identifier, so the
+        // record where one first appears carries it; a later revision does not
+        // move the first-store revision.
+        const seen = new Set<string>();
         return readContractEvents(located.folder).flatMap((event) => {
           const payload = event.payload;
           if (event.kind !== "contract.written" && event.kind !== "change.classified") return [];
+          const minted = Array.isArray(payload.allocations)
+            ? payload.allocations.flatMap((entry) => {
+                if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+                  return [];
+                }
+                const record = entry as { readonly prefix?: unknown; readonly id?: unknown };
+                return typeof record.prefix === "string" && typeof record.id === "string"
+                  ? [{ prefix: record.prefix, id: record.id }]
+                  : [];
+              })
+            : [];
+          const allocated = new Set(minted.map((entry) => entry.id));
+          const stored = Array.isArray(payload.storedIds)
+            ? payload.storedIds.filter((entry): entry is string => typeof entry === "string")
+            : [];
+          const firstStored = stored
+            .filter((id) => !allocated.has(id) && !seen.has(id))
+            .map((id) => ({
+              prefix: id.includes("-S") ? "PH" : (id.split("-")[0] ?? ""),
+              id,
+            }));
+          for (const id of [...allocated, ...firstStored.map((entry) => entry.id)]) seen.add(id);
           return [
             {
               revision: typeof payload.revision === "number" ? payload.revision : 0,
@@ -8660,19 +8687,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 typeof payload.throughCommand === "string" ? payload.throughCommand : event.kind,
               reason: typeof payload.reason === "string" ? payload.reason : "",
               ...(typeof payload.flag === "string" ? { flag: payload.flag } : {}),
-              ...(Array.isArray(payload.allocations)
-                ? {
-                    allocations: payload.allocations.flatMap((entry) => {
-                      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-                        return [];
-                      }
-                      const record = entry as { readonly prefix?: unknown; readonly id?: unknown };
-                      return typeof record.prefix === "string" && typeof record.id === "string"
-                        ? [{ prefix: record.prefix, id: record.id }]
-                        : [];
-                    }),
-                  }
-                : {}),
+              ...(minted.length + firstStored.length === 0
+                ? {}
+                : { allocations: [...minted, ...firstStored] }),
             },
           ];
         });

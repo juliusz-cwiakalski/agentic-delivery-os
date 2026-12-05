@@ -677,3 +677,225 @@ describe("TC-CLI-001b set --section projects one section and never writes flags 
     }
   });
 });
+
+/** One `set --section work` form carrying exactly the given step rows. */
+const workForm = (steps: readonly string[]): string =>
+  [
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+    `       steps: [${steps.join(", ")}],`,
+    "       handover: {required: false, nextInputs: []}}",
+    "",
+  ].join("\n");
+
+/** Store the base document with one criterion and the given steps at revision 1. */
+const seedSteps = async (target: Harness, steps: readonly string[]): Promise<void> => {
+  const form = writeForm(
+    target,
+    "seed-steps.yaml",
+    documentForm(['{id: "AC-01", type: "example", statement: "the first criterion"}'], steps),
+  );
+  const written = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+    "--from-file": form,
+    "--role": "contract-author",
+  });
+  expect(written.arm).toBe("contract");
+};
+
+describe("TC-CLI-001 the identifier history is every stored identifier and one identifier never names two steps (S-3, S-4, S-5)", () => {
+  test("an author-named identifier dropped by a set is never minted again for other content, and ids reports the first store (S-3)", async () => {
+    const target = createHarness();
+    harness = target;
+
+    // 1. A full set stores AC-01 and a hand-named AC-02; neither is allocated.
+    const first = writeForm(
+      target,
+      "s3-criteria-first.yaml",
+      documentForm(
+        [
+          '{id: "AC-01", type: "example", statement: "the first criterion"}',
+          '{id: "AC-02", type: "example", statement: "HAND-NAMED by the author"}',
+        ],
+        [],
+      ),
+    );
+    const stored = await invoke(target, ["set", CHANGE_REF, "--from-file", first], {
+      "--from-file": first,
+      "--role": "contract-author",
+    });
+    expect(stored.allocations).toEqual([]);
+
+    // 2. A set storing AC-01 alone drops the author-named AC-02.
+    const drop = writeForm(
+      target,
+      "s3-criteria-drop.yaml",
+      'criteria: [{id: "AC-01", type: "example", statement: "the first criterion"}]\n',
+    );
+    await invoke(target, ["set", CHANGE_REF, "--section", "criteria", "--from-file", drop], {
+      "--section": "criteria",
+      "--from-file": drop,
+      "--role": "contract-author",
+    });
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual(["AC-01"]);
+
+    // 3. An id-less add is minted above the whole history: AC-03, never AC-02.
+    const fresh = writeForm(
+      target,
+      "s3-criteria-add.yaml",
+      '{item: {type: "example", statement: "NEW content after AC-02 was dropped"}}\n',
+    );
+    const created = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "criteria", "--from-file", fresh],
+      { "--section": "criteria", "--from-file": fresh, "--role": "contract-author" },
+    );
+    expect(created.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual([
+      "AC-01",
+      "AC-03",
+    ]);
+
+    // `contract ids` reports AC-03 at its minting revision and never AC-02.
+    const ids = await invoke(target, ["ids", CHANGE_REF], {});
+    const rows = ids.identifiers as readonly { readonly id: string; readonly revision: number }[];
+    expect(rows.find((row) => row.id === "AC-03")?.revision).toBe(Number(created.revision));
+    expect(rows.find((row) => row.id === "AC-02")).toBeUndefined();
+
+    // A hand-named identifier first stored at revision 2 is reported at 2, not
+    // at the revision that first wrote the section.
+    const second = writeForm(
+      target,
+      "s3-criteria-second.yaml",
+      [
+        'criteria: [{id: "AC-01", type: "example", statement: "the first criterion"},',
+        '  {id: "AC-03", type: "example", statement: "NEW content after AC-02 was dropped"},',
+        '  {id: "AC-09", type: "example", statement: "named by the author at revision 4"}]',
+        "",
+      ].join("\n"),
+    );
+    const named = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "criteria", "--from-file", second],
+      { "--section": "criteria", "--from-file": second, "--role": "contract-author" },
+    );
+    expect(named.revision).toBe(4);
+    const later = await invoke(target, ["ids", CHANGE_REF], {});
+    const laterRows = later.identifiers as readonly {
+      readonly id: string;
+      readonly revision: number;
+    }[];
+    expect(laterRows.find((row) => row.id === "AC-09")?.revision).toBe(4);
+  });
+
+  test("a hand-named step dropped by a set is never re-minted for other content (S-3)", async () => {
+    const target = createHarness();
+    harness = target;
+    await seedSteps(target, ['{id: "PH-01-S07", action: "the hand-named action", verify: []}']);
+
+    // A set drops the author-named S07.
+    const dropForm = writeForm(target, "s3-step-drop.yaml", workForm([]));
+    const dropped = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", dropForm],
+      { "--section": "work", "--from-file": dropForm, "--role": "contract-author" },
+    );
+    expect(dropped.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps).toEqual([]);
+
+    // The next id-less step is allocated above the historic S07: S08.
+    const addForm = writeForm(
+      target,
+      "s3-step-add.yaml",
+      workForm(['{action: "a NEW action, never stored before", verify: []}']),
+    );
+    const added = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", addForm],
+      { "--section": "work", "--from-file": addForm, "--role": "contract-author" },
+    );
+    expect(added.allocations).toEqual([{ prefix: "PH", id: "PH-01-S08" }]);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S08",
+    ]);
+  });
+
+  test("a dropped step identifier named again in a set form is refused and lands nothing (S-4)", async () => {
+    const target = createHarness();
+    harness = target;
+    await seedSteps(target, [
+      '{action: "the first action", verify: []}',
+      '{action: "the SECOND action, first content", verify: []}',
+    ]);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+
+    const dropForm = writeForm(
+      target,
+      "s4-step-drop.yaml",
+      workForm(['{id: "PH-01-S01", action: "the first action", verify: []}']),
+    );
+    await invoke(target, ["set", CHANGE_REF, "--section", "work", "--from-file", dropForm], {
+      "--section": "work",
+      "--from-file": dropForm,
+      "--role": "contract-author",
+    });
+
+    const before = target.treeHash();
+    const reviveForm = writeForm(
+      target,
+      "s4-step-revive.yaml",
+      workForm([
+        '{id: "PH-01-S01", action: "the first action", verify: []}',
+        '{id: "PH-01-S02", action: "NEW content under a dropped step id", verify: []}',
+      ]),
+    );
+    const refused = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", reviveForm],
+      { "--section": "work", "--from-file": reviveForm, "--role": "contract-author" },
+    );
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.ref.unresolved");
+    expect(String(error?.summary)).toContain("historic but no longer stored");
+    expect(target.treeHash()).toBe(before);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+  });
+
+  test("a hand-named step beside an id-less one never stores one identifier twice (S-5)", async () => {
+    const target = createHarness();
+    harness = target;
+    await seedSteps(target, ['{action: "the first action", verify: []}']);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+
+    // The form carries the stored S01, a brand-new hand-named S02 and an id-less
+    // step. The id-less step is numbered above S02, never under the same id.
+    const form = writeForm(
+      target,
+      "s5-step-form.yaml",
+      workForm([
+        '{id: "PH-01-S01", action: "the first action", verify: []}',
+        '{id: "PH-01-S02", action: "the hand-named action", verify: []}',
+        '{action: "the id-less action", verify: []}',
+      ]),
+    );
+    const written = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", form],
+      { "--section": "work", "--from-file": form, "--role": "contract-author" },
+    );
+    expect(written.allocations).toEqual([{ prefix: "PH", id: "PH-01-S03" }]);
+    const steps = storedContract(target).work.phases[0]?.steps.map((step) => step.id) ?? [];
+    expect(steps).toEqual(["PH-01-S01", "PH-01-S02", "PH-01-S03"]);
+    expect(new Set(steps).size).toBe(steps.length);
+  });
+});
