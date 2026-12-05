@@ -1,0 +1,513 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-375
+branch: feat/GH-375/provider-migration-robustness
+base: main-tools@cb7bea32211d2c4d61aea1a3e6aab4bc3bf17262
+head: 5b8d2f2528ad805619864d9ad3e180da580402b0
+reviewed_range: dce7bcae8114c99386e1ae49abd8cf23f3575410..5b8d2f2528ad805619864d9ad3e180da580402b0
+review_scope: narrow; the F-19 fix (plan phase 7) and regression only
+previous_iteration:
+  artifact: code-review/review-iter-2.yaml
+  head: dce7bcae8114c99386e1ae49abd8cf23f3575410
+  verdict: PASS, with F-19 (medium, pre-existing) as the one PM decision; the PM chose FIX in plan phase 7
+artifacts_reviewed:
+  spec: v1.4
+  test_plan: v1.6 as committed, plus an uncommitted correction of the arm 5 and arm 6 wording in the working tree
+  plan: seven phases (phase 7 appended for the F-19 fix); plan validate valid, readyForDevelopment true
+  working_tree: two uncommitted change-artifact edits (the phase-7 completion note and the test-plan correction); no tracked source or test edit
+status: FAIL
+summary: >-
+  Iteration 3 of GH-375 (M4-S17) re-reviews head 5b8d2f252, plan phase 7 and
+  the F-19 fix, against main-tools cb7bea322, scoped to F-19 and regression.
+  The fix is correct and complete in the code: both derived-path inputs end in
+  typed verdicts through the composed handler and the real binary, the derived
+  names are disclosed unmapped, Object.prototype is unchanged by name and
+  descriptor on every run, and setPath keeps no inherited read or write (a
+  hostile table that writes four properties onto Object.prototype on the
+  pre-fix builder leaves it untouched). I found no regression: the three-way
+  verdict, per-source isolation, --file containment, the 262144-byte cap, the
+  credential firewall and the report, header and exit shapes hold through the
+  real binary; 1486 provider tests and 160 boundary tests pass with no
+  failure; every golden on main-tools, the delivered pair included, is
+  blob-identical; and typecheck, boundaries, biome and the quick checks are
+  green. The FAIL is narrow and is about proof, not behaviour: TC-MIG-042 arm
+  6 declares no profile variable, so the derivation returns before the
+  prototype check and the arm passes on the pre-fix builder and with the
+  agent-token check deleted; the agent-token clause that spec v1.4 adds to
+  AC-F1-3 and AC-F5-1 therefore has no case that observes it (F-31), which is
+  the iteration-1 F-6 class under DOD-1. The production code needs no change:
+  one fixture line with its assertions closes the blocking finding, and the
+  remaining items are low or info.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 6
+  info: 1
+severity_breakdown_scope: new findings of this iteration (F-31 to F-38); the disposition of the iteration 1 and 2 findings is in prior_findings
+spec_compliance: FAIL
+spec_compliance_note: >-
+  FAIL on DOD-1 for one clause; every behaviour is implemented and verified by
+  probe. Sixteen acceptance criteria are closed by a named case and green. The
+  agent-token clause that spec v1.4 appends to AC-F1-3 ("or an agent token of
+  __proto__") and to AC-F5-1 ("a prototype-key derived ... agent segment") is
+  implemented (composed handler and real binary: exit 0, the name unmapped, no
+  mutation) but its named case, TC-MIG-042 arm 6, does not reach it, because
+  the fixture declares no profile (F-31). DM-8, F-1 and the glossary row
+  undercount the data-derived path segments (F-34, low, PM decision). The
+  iteration-1 F-5 guards remain in place; nothing phase 7 touched reopened a
+  closed criterion.
+plan_compliance: FAIL
+plan_compliance_note: >-
+  FAIL on mechanical items only. No OPEN_PHASES: phases 1 to 6 carry committed
+  completion notes and phase 7 carries its commit. No SCOPE_DEVIATION: 54
+  changed files, 48 declared, 9 change artifacts, none outside every declared
+  scope; the phase-7 commit's eight files are all inside phase 7; iteration
+  2's F-20 is closed. EVIDENCE_MISSING on phase 7 at HEAD (F-36): its
+  completion note and the test-plan correction exist only as uncommitted
+  working-tree edits. Test plan v1.6 is stale against the delivered arms in
+  four places (F-35). Plan validate is valid with readyForDevelopment true.
+blocking: [F-31]
+decision_required: [F-34]
+acceptance_criteria:
+  - {id: AC-F1-1, verdict: PASS, evidence: "TC-MIG-016/018/039 green; reproduced through the real binary (G2 partial: one skip line, one skipped row)"}
+  - {id: AC-F1-2, verdict: PASS, evidence: "TC-MIG-017 green"}
+  - {id: AC-F1-3, verdict: PARTIAL, evidence: "arms 1 to 5 green; the profile-literal clause of the new arm is observed by arm 5, which fails when the guard is removed; the agent-token clause is implemented and probe-verified but arm 6 does not reach it (F-31)"}
+  - {id: AC-F2-1, verdict: PASS, evidence: "TC-MIG-019/035 green; all 17 goldens on main-tools, the delivered pair included, are blob-identical at this head and phase 7 touched no golden"}
+  - {id: AC-F2-2, verdict: PASS, evidence: "TC-MIG-020/036 green; real binary: partial verdict exits 1 with data and no error identity (G2)"}
+  - {id: AC-F2-3, verdict: PASS, evidence: "TC-MIG-021/022/025/041 green; real binary: G3 and G3b exit 1 with the error envelope, no data, nothing written"}
+  - {id: AC-F3-1, verdict: PASS, evidence: "TC-MIG-023 green; real binary: --file a.sh reports only that row"}
+  - {id: AC-F3-2, verdict: PASS, evidence: "TC-MIG-024 green; real binary: ../x.sh, /etc/passwd.sh and sub/b.sh each refuse input.value.rejected with the pinned message"}
+  - {id: AC-F3-3, verdict: PASS, evidence: "TC-MIG-025 green; real binary: --file a.sh --file missing.sh is partial with one no-source skip line"}
+  - {id: AC-F4-1, verdict: PASS, evidence: "TC-MIG-026/027 green; real binary: a 262145-byte source beside a mapped one names PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144 on the skip line, the partial summary, the --json row, the proposal header and the written header, with zero padding bytes emitted"}
+  - {id: AC-F4-2, verdict: PASS, evidence: "real binary: 262143 and 262144 bytes are read at exit 0, 262145 is skipped; --max-bytes and --max-sources are typed unknown-flag refusals"}
+  - {id: AC-F5-1, verdict: PARTIAL, evidence: "TC-MIG-028/029 green; no-mutation is observed by arm 5's snapshot for the profile position and by a hostile-table probe for every constructed node, but no named case observes the agent position (F-31) or setPath itself (F-33)"}
+  - {id: AC-F6-1, verdict: PASS, evidence: "TC-MIG-030 green; real binary: 0 canary hits on stdout, stderr and the written document across human, --json and --write; GITHUB_ACCESS_TOKEN appears only as a name and target reference"}
+  - {id: AC-F7-1, verdict: PASS, evidence: "TC-MIG-031 green; real binary: the document is created on a partial verdict and a second --write refuses target-exists with the document byte-stable"}
+  - {id: AC-F8-1, verdict: PASS, evidence: "TC-MIG-032 green; real binary: migrate sources, skipped, partial summary, mapped, unmapped and wrote lines on the partial verdict; identity line plus one summary line on a refusal"}
+  - {id: AC-F9-1, verdict: PASS, evidence: "TC-MIG-033 green"}
+  - {id: AC-NFR1-1, verdict: PASS, evidence: "TC-MIG-034/043 green"}
+  - {id: AC-NFR7-1, verdict: PASS, evidence: "TC-MIG-022/035/036/038/040 green; the reason set is still nine and the error table is not in the diff"}
+prior_findings:
+  summary: {closed_this_iteration: [F-20, F-21, F-26], fixed_in_code_proof_open: [F-19], partial: [F-12, F-22], open_info: [F-17, F-18], unchanged_low_or_info: [F-23, F-24, F-25, F-27, F-28, F-29, F-30], reopened: []}
+  note: >-
+    Scoped to F-19 and regression, I did not re-verify the iteration 1 and 2
+    findings beyond checking that phase 7 left them as recorded. None was
+    reopened: the F-5 table guards, the F-8 builder shape and the F-9 fixture
+    deletion are unchanged.
+  items:
+    - {id: F-19, severity: medium, status: "FIXED IN CODE; PROOF OPEN", evidence: "Both derived positions are fixed and verified (composed handler and real binary; isolated per-case runs against the pre-fix builder reproduce the exit 2 fallback.internal and the Object.prototype write for both). The profile position is pinned by arm 5. The agent-token position has no observing case, because arm 6 declares no profile (F-31)."}
+    - {id: F-12, severity: low, status: PARTIAL, evidence: "Unchanged: the skipped member still accepts any of the nine reasons and providerMigrateSkippedEntry still accepts any state."}
+    - {id: F-17, severity: info, status: OPEN, evidence: "Unchanged."}
+    - {id: F-18, severity: info, status: OPEN, evidence: "Unchanged."}
+    - {id: F-20, severity: low, status: CLOSED, evidence: "Phase 6 now declares packages/core/src/provider/index.ts (plan line 166)."}
+    - {id: F-21, severity: low, status: CLOSED, evidence: "The phase-6 completion note names commit dce7bcae8 and its test result; the execution log records phase 6 as Green."}
+    - {id: F-22, severity: low, status: PARTIAL, evidence: "The engine page names the cap-skip summary (feature-provider-engine.md:222) and the sentence is accurate against the real binary. The M1 provider page, the parks guide and the changeset still do not name it (F-37)."}
+    - {id: F-23, severity: low, status: "OPEN, NON-BLOCKING", evidence: "Unchanged."}
+    - {id: F-24, severity: low, status: "OPEN, NON-BLOCKING", evidence: "Unchanged (migrate.ts:500, :514, :521)."}
+    - {id: F-25, severity: low, status: "OPEN, NON-BLOCKING", evidence: "Unchanged; provider-migrate-source.ts is not in the phase-7 commit."}
+    - {id: F-26, severity: low, status: CLOSED, evidence: "v1.6 records the facts.ts removal, the inline recorder and the E1 to E3 count. v1.6 itself is stale on arms 4 to 6 (F-35)."}
+    - {id: F-27, severity: info, status: OPEN, evidence: "Unchanged."}
+    - {id: F-28, severity: info, status: OPEN, evidence: "Unchanged."}
+    - {id: F-29, severity: info, status: OPEN, evidence: "Unchanged."}
+    - {id: F-30, severity: info, status: OPEN, evidence: "Unchanged."}
+findings:
+  - id: F-31
+    severity: medium
+    confidence: high
+    category: testing
+    location: "tests/fixtures/provider/migrate/mapping-disclosure.ts:47"
+    message: >-
+      The new arm 6 does not exercise the fix it is named for. Both fixtures
+      (mapping-disclosure.ts:47 and :50) carry an agent token of __proto__ but
+      no OC_ADOS_MODEL_PROFILE line, and agentModelTarget returns undefined
+      when no profile is declared (migrate.ts:393) before the prototype check
+      at :400 is reached. In a disposable copy of this head, with every suite
+      file resolving into that copy, removing the whole guard fails only the
+      arm-5 profile test and removing only isPrototypeKey(agent) fails no test
+      in the four migrate suites. The input that reproduces F-19 in the
+      agent-token position is an agent token of __proto__ beside a declared
+      profile: on the pre-fix builder it ends fallback.internal at exit 2 with
+      Object.prototype.model written, and at this head it is declined and
+      disclosed unmapped. The bare line of the brief's second input is typed
+      before and after the fix, so it never reproduced F-19 on its own. Spec
+      v1.4 names arm 6 as the proof of the agent-token clause of AC-F1-3 and
+      AC-F5-1, test plan v1.6 (line 1180) says arm 6 pins it, and spec DOD-1
+      requires a named case that observes each clause. This is the iteration-1
+      F-6 class; the code is not at fault.
+    suggestion: >-
+      Add OC_ADOS_MODEL_PROFILE=zai to both arm-6 fixtures and assert exit 0,
+      OC_ADOS_MODEL_PROFILE in mapped, the agent-model name in unmapped, the
+      source read, no mapped target containing __proto__ and an unchanged
+      prototype snapshot. A profile always maps, so this position has no
+      all-unmapped variant; keep the bare line only as the no-mappable-source
+      arm and stop presenting it as the prototype proof. I ran the corrected
+      arm in a disposable copy: it passes unmutated and fails by name under
+      both mutants.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-32
+    severity: low
+    confidence: high
+    category: testing
+    location: "packages/core/src/provider/migrate.ts:352"
+    message: >-
+      DM-8 names three prototype keys, but only __proto__ in the profile
+      position is pinned. No delivered arm puts constructor or prototype in
+      either derived position, so reducing PROTOTYPE_KEYS to __proto__ passes
+      the four migrate suites. The behaviour is right (probe: all six cells
+      exit 0 with the derived name unmapped and no mutation); a regression
+      would be a typed proposal-invalid refusal rather than a pollution,
+      because the configuration parser refuses those mapping keys
+      (yaml-parser.ts:168).
+    suggestion: >-
+      Four cells beside arm 6: constructor and prototype as the profile literal
+      and as the agent token, each asserting the derived name unmapped and the
+      profile mapped. The candidate cells fail by name when the key set is
+      reduced.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-33
+    severity: low
+    confidence: high
+    category: testing
+    location: "packages/core/src/provider/migrate.ts:370"
+    message: >-
+      The own-property setPath is unpinned. The derivation guard keeps
+      prototype keys out of every path the shipped table can build, so no
+      composed arm can tell the new setPath from the old one: reverting it to
+      the inherited-read body, writing by assignment and reading the inherited
+      member each pass the four migrate suites. The implementation is correct
+      (hostile-table probe against the reviewed source: Object.prototype
+      unchanged by name and descriptor, __proto__ and the nested nodes are own
+      data properties, the branch prototype intact; the same table on the
+      pre-fix builder writes four properties onto Object.prototype). Spec v1.4
+      nevertheless states it as an observable contract (NFR-2, and AC-F5-1:
+      every constructed path node is an own property).
+    suggestion: >-
+      One direct arm on buildProviderMigrationProposal with a table whose paths
+      hold __proto__, for example ["__proto__", "polluted"] and ["toString",
+      "deep", "__proto__"]: assert the prototype snapshot equal, a fresh
+      object's polluted undefined, Object.hasOwn for each node, the branch
+      prototype still Object.prototype and the YAML line present. The
+      candidate arm fails by name under all three setPath mutants.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-34
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-spec.md:281"
+    message: >-
+      Spec v1.4 undercounts the data-derived path segments. F-1, DM-8 and the
+      glossary row say the only ones are the per-agent model address's profile
+      literal and agent token, and the new comment at migrate.ts:397 repeats
+      it, while the same module's header (migrate.ts:22) and the table's header
+      (provider-migrate-table.ts:11) name a second derivation: the credential
+      reference, taken from the credential-shaped variable name
+      (migrate.ts:484). That reference cannot equal __proto__ (underscores
+      become hyphens), but CONSTRUCTOR_API_KEY or PROTOTYPE_ACCESS_TOKEN derive
+      constructor or prototype; the name is mapped, not declined, and the run
+      then refuses whole-run as a typed proposal-invalid because the
+      configuration parser refuses those mapping keys (probe: exit 1, no
+      mutation, before and after the fix). The outcome is typed and the input
+      contrived, and neither the derivation nor the parser guard is changed by
+      this branch. DM-8's rule as written, that a data-derived prototype-key
+      segment is disclosed unmapped, does not hold for this third segment.
+    suggestion: >-
+      PM decision, not blocking. Either amend F-1, DM-8, the glossary row and
+      the migrate.ts comment to name three derived segments and to state the
+      credential reference's outcome, or extend isPrototypeKey to the
+      reference so the name is disclosed unmapped; the second changes
+      behaviour and needs a narrow re-review.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-35
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md:1172"
+    message: >-
+      Test plan v1.6 does not match the delivered arms in four places.
+      (a) As committed, arm 5's expected outcome (line 1172) says the
+      companion-less variant is no-mappable-source at exit 1; it is exit 0,
+      because the profile literal maps as a value. The working tree corrects
+      this, uncommitted. (b) Step 4 (line 1164) and the outcome line 1174 put
+      arm 4 under the Object.prototype snapshot; the delivered arm 4
+      (provider-migrate.test.ts:2355) takes no snapshot. (c) The section 10
+      row for arms 5 and 6 (line 1367) still reads Pending, and the v1.6
+      revision row says it keeps the F-19 arms pending, in the commit that
+      delivered them. (d) Line 1180 attributes a written model to arm 6, which
+      its fixture cannot write (F-31). The arm 6 wording itself matches the
+      delivered behaviour: exit 0 with the companion and no-mappable-source
+      alone. The arm 5 wording matches only in the working tree.
+    suggestion: >-
+      A v1.7 row with the four corrections, written together with the F-31
+      fixture change so that arm 6 names its profile line, and with the
+      working-tree arm 5 correction committed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-36
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml:300"
+    message: >-
+      EVIDENCE_MISSING for plan phase 7 at HEAD. The completion note that names
+      phase 7, commit 5b8d2f252 and the test results, and the arm 5 correction
+      of the test plan, exist only as uncommitted working-tree edits
+      (git status shows both files modified); a checkout of HEAD has neither.
+      Both files are inside phase 7's declared scope and the note is otherwise
+      complete. Mechanical, and the same ordering iteration 2 recorded for
+      phase 6: the note could only be committed after this review.
+    suggestion: >-
+      Land both edits through the commit primitive with the remediation, then
+      re-record the note against that commit, naming the suites beside each
+      count (F-38).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-37
+    severity: low
+    confidence: high
+    category: documentation
+    location: "doc/spec/features/feature-provider-engine.md:222"
+    message: >-
+      No current-truth page carries DM-8. The engine page's migrate paragraph,
+      the nonfunctional page, TDR-0087 and the changeset do not mention the
+      derived-segment decline or the own-property construction that spec v1.4
+      adds to NFR-2 and the section 21 highlights; the rule now lives only in
+      the change spec and two code comments, and will leave the record with
+      the change folder. No statement on any page is false, so DOD-6 holds.
+      This is also where F-22 remains open: the M1 provider page, the parks
+      guide and the changeset still do not name the cap-skip summary.
+    suggestion: >-
+      Doc-syncer, before pr_creation: one sentence on the engine page (a
+      derived path segment naming a prototype key is disclosed unmapped, and
+      every path node is built as an own property), and the F-22 clause on the
+      M1 page and in the changeset, or a recorded acceptance.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-38
+    severity: info
+    confidence: high
+    category: documentation
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml:300"
+    message: >-
+      The phase-7 evidence counts name no suites: "affected battery 88 pass /
+      0 fail" and "broader provider battery 98 pass / 0 fail" could not be
+      mapped to a file set (the natural groupings give 24, 65, 96 and 1486).
+      The first figure, behaviour/provider-migrate 60 pass / 0 fail,
+      reproduces exactly.
+    suggestion: >-
+      Name the suites beside each count when the note is re-recorded.
+    suppressed: false
+    published_url: null
+    published_at: null
+f19_verification:
+  method: >-
+    Three independent lines. (1) The composed handler, as the behaviour suite
+    drives it, with 25 inputs and Object.prototype snapshotted by own-property
+    name and descriptor before and after each run. (2) The real binary
+    (packages/cli/bin/jaiship.ts) over a scratch home and its own scratch
+    checkout, with Object.prototype observed inside the binary's process. (3)
+    The builder driven directly with a hostile table. Each pre-fix case was run
+    in its own process, because the first polluted run corrupts every later
+    run in the same process.
+  brief_inputs:
+    - {input: "OC_ADOS_MODEL_PROFILE=__proto__ with OC_ADOS_AGENT_X_MODEL=foo", pre_fix: "exit 2 fallback.internal; Object.prototype mutated", head_composed: "exit 0; OC_ADOS_AGENT_X_MODEL unmapped; OC_ADOS_MODEL_PROFILE mapped as a value (base: \"__proto__\"); source read; prototype unchanged", head_real_binary: "exit 0; prototype unchanged"}
+    - {input: "OC_ADOS_AGENT___proto___MODEL=bar alone", pre_fix: "exit 1 provider.migrate.refused (no-mappable-source); no mutation", head_composed: "exit 1 provider.migrate.refused (no-mappable-source) naming the source and OC_ADOS_AGENT___proto___MODEL unmapped; prototype unchanged", head_real_binary: "exit 1 provider.migrate.refused; prototype unchanged", note: "declined by the no-profile rule before the prototype check in both builds; typed at HEAD as the brief requires, but not a reproduction of F-19"}
+  the_input_that_reproduces_f19_in_the_agent_position:
+    input: "ADOS_ZAI_PEAK_START_UTC=21600, OC_ADOS_MODEL_PROFILE=zai, OC_ADOS_AGENT___proto___MODEL=bar"
+    pre_fix: "exit 2 fallback.internal; Object.prototype.model written"
+    head_composed: "exit 0; OC_ADOS_AGENT___proto___MODEL unmapped; OC_ADOS_MODEL_PROFILE and the peak name mapped; no target containing __proto__; prototype unchanged"
+    head_real_binary: "exit 0 in --json, human and --write (document written, prototype unchanged)"
+  other_positions:
+    - "constructor and prototype in either derived position: exit 0, derived name unmapped, no mutation"
+    - "an uppercase agent token is lowercased before the check: OC_ADOS_AGENT___PROTO___MODEL is declined"
+    - "case variants that are not keys (__Proto__) map as ordinary own keys at a typed verdict"
+    - "cross-source derivation (profile in one file, agent token in another) and the hook as the profile's source are declined alike"
+    - "the credential reference with a constructor or prototype stem: typed proposal-invalid refusal, no mutation, identical before and after the fix (F-34)"
+    - "an empty profile literal beside an agent-model name: typed proposal-invalid refusal (an empty path segment is not a mapping key), no mutation, identical before and after the fix; pre-existing and outside F-19"
+  setPath: >-
+    No inherited read or write remains. Reads go only through ownNode
+    (Object.hasOwn) and writes only through defineOwn
+    (Object.defineProperty); serialise uses Object.entries, which is own and
+    enumerable only. Hostile table against the reviewed source: Object.prototype
+    unchanged, branch own keys __proto__, constructor, prototype,
+    hasOwnProperty, toString and shared, each a data property, with the nested
+    shared.__proto__ and toString.deep.__proto__ own as well. The same table on
+    the pre-fix setPath adds polluted, q, m and flag to Object.prototype.
+  layers: >-
+    With the guard removed but the new setPath kept, all 25 inputs stay typed
+    with no mutation: the old worst case degrades only to a typed
+    proposal-invalid, because the own-property node is then refused by the
+    configuration parser's mapping-key guard (yaml-parser.ts:168). The fix
+    therefore has two independent layers behind the verdict.
+plan_audit:
+  format: yaml
+  plan_validate: "valid; readyForDevelopment true (jaiship plan validate GH-375 --json through this tree's binary, exit 0)"
+  plan_diff: "not usable through the binary: production composes the plan runtime without a diff reader (production.ts:3262, edge.ts:3768), so plan diff refuses input.value.rejected with or without --against; identical on main-tools and outside this change; scope conformance computed from git instead"
+  scope_conformance: PASS
+  changed_files: 54
+  declared_scope_files: 48
+  change_artifacts: 9
+  outside_every_declared_scope: []
+  declared_never_changed: ["tests/fixtures/provider/migrate/facts.ts (added in phase 3 and deleted in phase 6: no net difference from main-tools)"]
+  phase_7_commit:
+    commit: 5b8d2f252
+    changed_files: 8
+    in_phase_7_scope: 7
+    plan_file_itself: 1
+    outside_phase_7_scope: []
+    declared_but_unchanged: ["packages/cli/src/edge.ts", "packages/core/src/provider/index.ts"]
+    appends_only: "plan +17/-0; pm-notes +37/-0"
+  working_tree:
+    uncommitted: ["chg-GH-375-pm-notes.yaml", "chg-GH-375-test-plan.md"]
+    in_phase_7_scope: true
+  gaps: [EVIDENCE_MISSING]
+  gap_detail: >-
+    EVIDENCE_MISSING on phase 7 only (F-36): the completion note is in the
+    working tree, not at HEAD. No OPEN_PHASES and no SCOPE_DEVIATION.
+test_coverage_gaps:
+  - "an agent token of __proto__ beside a declared profile keeps a typed verdict (F-31)"
+  - "constructor and prototype in either derived position (F-32)"
+  - "setPath builds every node as an own property (F-33)"
+  - "the state word of a migrate sources entry against a swap (F-23, low, unchanged)"
+  - "the singular form of the partial line (F-27, info, unchanged)"
+  - "absence decided before the count cap (F-17, info, unchanged)"
+  - "a non-regular named source is skipped unreadable-source instead of blocking (F-18, info, follow-up)"
+verified_independently:
+  suites:
+    - {command: "bun test tests/behaviour/provider-migrate.test.ts", result: "60 pass, 0 fail (phase 7's first figure reproduced)"}
+    - {command: "bun test over behaviour, golden and the three migrate checks suites (the mutation baseline)", result: "76 pass, 0 fail"}
+    - {command: "bun test over the six core migrate suites (behaviour, golden, cli, secrets, evidence-bounds, doc-conformance)", result: "161 pass, 0 fail; re-run after the typecheck rebuild"}
+    - {command: "bun test over every tests/**/provider*.test.ts plus content-inventory, supervision-error-family and doc-conformance", result: "1486 pass, 0 fail across 86 files"}
+    - {command: "bun test tests/boundaries", result: "160 pass, 0 fail"}
+  gates:
+    - {command: "pnpm typecheck (with pnpm build as its pre-step)", result: "exit 0"}
+    - {command: "pnpm check:boundaries", result: "OK (depcruise 566 modules; ambient-globals 287 files; workspace-entrypoints; secret-read-boundary 531 files)"}
+    - {command: "biome check on the three TypeScript files phase 7 touched; on all 29 changed TypeScript files; pnpm lint; pnpm format:check", result: "0 errors (5 infos, 8 infos); exit 0 each"}
+    - {command: "bash scripts/.tests/test-doc-distribution.sh", result: "no drift; 96 in-scope docs"}
+    - {command: "bun run scripts/checks/{vocabulary-prose,changeset-precheck,new-code-naming,exports-parity,prompt-conformance,v1-frontmatter,help-guide-coverage}.ts; pnpm check:forbidden-literals; pnpm check:privacy-literals", result: "all exit 0"}
+    - {command: "jaiship plan validate GH-375 --json; git diff --check main-tools...HEAD", result: "valid, exit 0; clean"}
+  controls:
+    - "All 17 goldens that exist on main-tools are blob-identical at this head, the delivered migrate-proposal.txt and migrate-report.txt pair included; no commit on the branch touches that pair and phase 7 touched no golden."
+    - "packages/adapters/src/file/yaml-parser.ts and packages/cli/src/production.ts are unchanged from main-tools, so the parser's mapping-key guard and the plan-diff stub cited above are pre-existing."
+    - "The tracked tree was identical before and after: git status shows only the two pre-existing change-artifact edits and the untracked code-review directory."
+  mutation_probes: >-
+    Run in a disposable copy of HEAD (git archive, built dist copied, the
+    per-package node_modules copied and a root node_modules whose workspace
+    links point into the copy, verified by resolving @delivery-os/core/provider
+    from each suite file). The mutants were applied to the copy's BUILT core
+    migrate module, the file the composed suites load. Against the delivered
+    suites: M31 guard removed entirely (the pre-fix derivation) fails one test,
+    the arm-5 profile test, and leaves arm 6 green; M32 agent-token check
+    removed survives; M33 profile check removed fails arm 5; M34 key set
+    reduced to __proto__ survives; M35 setPath reverted, M36 assignment writes
+    and M37 inherited reads all survive; M38 the pre-fix builder fails four
+    tests, where arm 6's failure is contamination from arm 5's pollution in the
+    shared process and not detection (arm 6 passes under M31, the same
+    derivation without pollution). With three candidate arms added to the copy
+    only (a corrected arm 6, the four constructor and prototype cells, and a
+    hostile-table arm on the builder), the control is 79 pass, 0 fail and every
+    mutant M31 to M38 fails by name.
+  probes: >-
+    Real binary: 40 runs. F-19 group in --json, human and --write (eight
+    inputs, Object.prototype unchanged in every process). Regression group:
+    clean exit 0; partial exit 1 with data and one skip line; total refusal
+    exit 1 with no data; all-unmapped refusal naming the source and the name;
+    --file selection by bare basename; --file ../x.sh, /etc/passwd.sh and
+    sub/b.sh refused as input.value.rejected; every named-absent file
+    no-mappable-source; 262143 and 262144 bytes read at exit 0 and 262145
+    skipped naming the byte bound on five surfaces; bound-shaped flags refused;
+    credential canaries 0 hits on stdout, stderr and the written document in
+    human, --json and --write; a second --write refused target-exists with the
+    document byte-stable and the target inside the scratch checkout.
+  not_run:
+    - "the full pnpm test battery (lifecycle phase 9 owns it)"
+    - "./scripts/lint-commit-range.sh --base main-tools (lifecycle phase 9 owns it)"
+    - "jaiship plan diff (unusable through the binary; see plan_audit)"
+  environment: >-
+    TMPDIR inside the repository's tmp/tmpdir; every scratch tree carried its
+    own .git directory, and the repository's committed .jaiship/config.yaml
+    would have refused any mis-rooted write as target-exists. pnpm typecheck
+    rebuilt dist from the current source; the rebuild carries the fix.
+out_of_scope_observations:
+  - "jaiship plan diff always refuses through the binary, because the production composition injects no diff reader (production.ts:3262). Identical on main-tools; a candidate for a separate open-source work item, not a finding for GH-375."
+  - "Every commit subject on this branch is derived from the first changed path, so the phase-7 commit is titled docs(GH-375) although it changes the core builder. A property of the commit primitive, outside this change; relevant only if the branch is not squashed."
+remediation:
+  plan_phase_appended: false
+  plan_phase_note: >-
+    I did not edit chg-GH-375-plan.yaml; as in iterations 1 and 2 this record
+    was scoped to the review artifact. When the PM or plan-writer appends the
+    phase it is phase 8 (the highest existing id is 7), kind delivery, titled
+    "Code Review Remediation (Iteration 3)", with the files of steps 1 to 3 as
+    its scope and the steps below as its task list. I also published no typed
+    blocker: the change has none, and that state write is the PM's.
+  steps:
+    - order: 1
+      closes: [F-31]
+      owner: coder
+      blocking: true
+      files: ["tests/fixtures/provider/migrate/mapping-disclosure.ts", "tests/behaviour/provider-migrate.test.ts"]
+      action: "Give both arm-6 fixtures a declared profile (add OC_ADOS_MODEL_PROFILE=zai) and assert exit 0, OC_ADOS_MODEL_PROFILE in mapped, the agent-model name in unmapped, the source read, no mapped target containing __proto__ and the prototype snapshot equal. Keep the bare line as the no-mappable-source arm and relabel it."
+      evidence: "removing the guard, or only the agent-token check, fails arm 6 by name"
+    - order: 2
+      closes: [F-32]
+      owner: coder
+      files: ["tests/behaviour/provider-migrate.test.ts"]
+      action: "Add the four cells: constructor and prototype as the profile literal and as the agent token, each asserting the derived name unmapped and the profile mapped."
+      evidence: "reducing PROTOTYPE_KEYS to __proto__ fails by name"
+    - order: 3
+      closes: [F-33]
+      owner: coder
+      files: ["tests/behaviour/provider-migrate.test.ts"]
+      action: "Add one direct arm on buildProviderMigrationProposal with a hostile table whose paths hold __proto__."
+      evidence: "the three setPath mutants each fail by name"
+    - order: 4
+      closes: [F-35]
+      owner: test-plan-writer
+      files: ["doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md"]
+      action: "v1.7: arm 6 with its profile line; the snapshot step and outcome scoped to the arms that snapshot; the section 10 row for arms 5 and 6; line 1180."
+      evidence: "every arm text equals the delivered arm"
+    - order: 5
+      closes: [F-36, F-38]
+      owner: pm
+      files: ["doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml"]
+      action: "Commit the working-tree artifacts with the remediation and re-record the phase-7 note against the resulting commit, naming the suites beside each count."
+      evidence: "one note naming phase 7, its commit and the test results, at HEAD"
+    - order: 6
+      closes: [F-34]
+      owner: pm
+      after: "PM decision"
+      files: ["doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-spec.md", "packages/core/src/provider/migrate.ts"]
+      action: "Amend F-1, DM-8, the glossary row and the migrate.ts comment to name the credential reference as the third derived segment and state its outcome; or extend the decline, which changes behaviour and needs a narrow re-review."
+      evidence: "the spec and the module agree on the derivations"
+    - order: 7
+      closes: [F-37]
+      owner: doc-syncer
+      files: ["doc/spec/features/feature-provider-engine.md", "doc/planning/oss-tooling/milestones/m1/commands/provider.md", ".changeset/gh-375-provider-migration-robustness-minor.md"]
+      action: "One sentence for DM-8 on the engine page; the F-22 clause on the M1 page and in the changeset, or a recorded acceptance."
+      evidence: "doc-conformance and doc distribution stay green"
+next_step: CALL_CODER
+next_step_note: >-
+  FAIL on one finding. Steps 1 to 3 are test-only: no production file
+  changes, and each candidate was run in a disposable copy, so the coder can
+  take them as written. If the PM anchors them as plan phase 8 the step becomes
+  EXECUTE_REMEDIATION_PHASE. Re-review as iteration 4, narrow to the test
+  delta and the artifact commits, and repeat the two mutants: arm 6 must fail
+  when the guard goes and when only the agent-token check goes. Steps 4 to 7
+  are not blocking and can ride the same commit or the quality-gates pass.
+  Outside that delta the tree is ready for quality gates: every regression
+  surface holds, the goldens are untouched and every gate I ran is green. The
+  F-34 decision and the F-12, F-17, F-18 and F-23 to F-30 residuals stay
+  non-blocking advisories as before.
+reviewed_at: 2026-12-05T13:42:00Z

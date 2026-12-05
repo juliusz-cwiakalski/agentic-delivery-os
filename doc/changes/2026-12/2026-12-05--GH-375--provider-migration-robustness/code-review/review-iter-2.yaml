@@ -1,0 +1,496 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-375
+branch: feat/GH-375/provider-migration-robustness
+base: main-tools@cb7bea32211d2c4d61aea1a3e6aab4bc3bf17262
+head: dce7bcae8114c99386e1ae49abd8cf23f3575410
+reviewed_range: 174ad6160421c771d0f95c1bb8065daa626a920c..dce7bcae8114c99386e1ae49abd8cf23f3575410
+previous_iteration:
+  artifact: code-review/review-iter-1.yaml
+  head: 174ad6160421c771d0f95c1bb8065daa626a920c
+  verdict: FAIL on F-1, F-2 and F-6, with F-4 and F-5 awaiting a PM decision
+artifacts_reviewed:
+  spec: v1.3
+  test_plan: v1.5
+  plan: six phases (phase 6 appended for the remediation; `jaiship plan validate GH-375 --json` valid, readyForDevelopment true)
+status: PASS
+summary: >-
+  Iteration 2 of GH-375 (M4-S17) reviews head dce7bcae8, the phase-6
+  remediation of iteration 1, against main-tools cb7bea322. The remediation
+  closes the three blocking findings and delivers every decision the PM took:
+  the composed credential arms, TC-MIG-032 and the tightened oracles exist and
+  each fails by name under mutation, the declared-bound summary reaches every
+  surface of a partial verdict, the three table lookups are own-property
+  guarded, and the ordinal re-pin is true. I found no regression: 959 targeted
+  tests pass, the delivered golden pair and every golden that exists on
+  main-tools are byte-identical, and typecheck, boundaries, the quick gates and
+  plan validate are green. One decision remains for the PM: F-5 is only partly
+  closed, because a grammar-admitted `__proto__` arriving as a derived path
+  segment (a profile value or an agent token) still ends as `fallback.internal`
+  at exit 2 and writes onto `Object.prototype`; that is pre-existing and
+  contrived, not a regression, and is recorded as F-19. The plan gaps are
+  mechanical: one path in the phase-6 commit that phase 6 does not declare, and
+  the phase-6 evidence entry, which can only be recorded after this review.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 7
+  info: 4
+severity_breakdown_scope: new findings of this iteration (F-19 to F-30); the disposition of iteration 1's F-1 to F-18 is in prior_findings
+spec_compliance: PASS
+spec_compliance_note: >-
+  All 18 acceptance criteria are implemented and closed by a named case against
+  spec v1.3. AC-F6-1 is now observed by the composed TC-MIG-030 arms and
+  AC-F8-1 by TC-MIG-032 plus the restored golden parity. AC-F4-1 and AC-F4-2
+  hold on the partial verdict as well as the total refusal: the declared-bound
+  summary is asserted and reproduced on the skip line, the partial summary, the
+  proposal header, the --json row and the written header. F-3's missing-directory
+  notice now survives a partial verdict. No statement in the current-truth pages
+  is false; they do not yet name the v1.3 summary member (F-22, low).
+plan_compliance: FAIL
+plan_compliance_note: >-
+  FAIL on two mechanical items only; every code and test obligation of phase 6
+  is delivered. SCOPE_DEVIATION: the phase-6 commit changes
+  packages/core/src/provider/index.ts, which phase 6 does not declare (F-20); it
+  is a one-line re-export removal entailed by F-8 and no file is outside every
+  declared phase scope. EVIDENCE_MISSING: plan phase 6 has no pm-notes
+  completion entry yet (F-21); it can only name commit dce7bcae8 and a test
+  result once the commit exists, as it now does. No OPEN_PHASES. Plan validate is
+  valid with readyForDevelopment true.
+blocking: []
+decision_required: [F-19]
+acceptance_criteria:
+  - {id: AC-F1-1, verdict: PASS, evidence: "TC-MIG-016/018/039 green; the skip line is counted, the row count is an oracle (M1, M2 fail by name); reproduced by probe"}
+  - {id: AC-F1-2, verdict: PASS, evidence: "TC-MIG-017 green"}
+  - {id: AC-F1-3, verdict: PASS, evidence: "TC-MIG-042 and the TC-MIG-006 re-pin green"}
+  - {id: AC-F2-1, verdict: PASS, evidence: "TC-MIG-019/035 green; every golden that exists on main-tools is byte-identical at this head"}
+  - {id: AC-F2-2, verdict: PASS, evidence: "TC-MIG-020/036 green; the exitProjection branch is unchanged and no exit literal was added"}
+  - {id: AC-F2-3, verdict: PASS, evidence: "TC-MIG-021/022/025/041 green; probe: empty human stdout, error envelope without data, nothing written"}
+  - {id: AC-F3-1, verdict: PASS, evidence: "TC-MIG-023 green; zero listings, one read per file"}
+  - {id: AC-F3-2, verdict: PASS, evidence: "TC-MIG-024 green; probe: ../x.sh refused as input.value.rejected"}
+  - {id: AC-F3-3, verdict: PASS, evidence: "TC-MIG-025 green including arm 6; the notice is the first diagnostics line on a partial verdict (M6 and M20 fail by name)"}
+  - {id: AC-F4-1, verdict: PASS, evidence: "TC-MIG-026/027 green; E1 asserts the declared-bound summary on all five surfaces including the written header, E2 on the four read surfaces with the written header following from written-equals-proposal (M3 and M15 fail by name); probes P1 and P2"}
+  - {id: AC-F4-2, verdict: PASS, evidence: "edges and the 65th source proven; E3 names the count bound on four surfaces and the written header equals the proposal (E1, TC-MIG-031); the bound-flag arm is non-vacuous (M8)"}
+  - {id: AC-F5-1, verdict: PASS, evidence: "TC-MIG-028/029 green"}
+  - {id: AC-F6-1, verdict: PASS, evidence: "TC-MIG-030 composed arms green; a canary planted on stderr fails TC-MIG-030 by name (M16); probes Q1 to Q4: 0 hits, the new summary surfaces included"}
+  - {id: AC-F7-1, verdict: PASS, evidence: "TC-MIG-031 green; probe: written header carries the bound summary, second --write refuses target-exists"}
+  - {id: AC-F8-1, verdict: PASS, evidence: "TC-MIG-032 green; M1, M10, M11, M12, M21 and M22 each fail by name; the entry state word is not pinned against a swap (F-23, low)"}
+  - {id: AC-F9-1, verdict: PASS, evidence: "TC-MIG-033 green with seven fragments that exist only in the new text"}
+  - {id: AC-NFR1-1, verdict: PASS, evidence: "TC-MIG-034/043 green"}
+  - {id: AC-NFR7-1, verdict: PASS, evidence: "TC-MIG-022/035/036/038/040 green; packages/core/src/contracts/error-table.ts is unchanged from main-tools; the reason set is exactly nine"}
+prior_findings:
+  summary: {closed: 14, partial: 2, open: 2}
+  items:
+    - {id: F-1, severity: high, status: CLOSED, evidence: "TC-MIG-030 is implemented as three composed arms (clean; partial with --write --json; total refusal with the admitted all-unmapped source) through createConfigProgram and runCli in tests/checks/provider-migrate-secrets.test.ts. Each arm scans stdout, stderr, the whole envelope, data.report, data.proposal, the human streams and, on the write arm, the written document for both canaries and the construct marker; the skip is asserted shell-construct at line 3 and GITHUB_ACCESS_TOKEN only as a name and target. M16 plants a canary on stderr and fails this case by name. My real-binary scan of the same fixtures found 0 hits on every surface."}
+    - {id: F-2, severity: medium, status: CLOSED, evidence: "TC-MIG-032 exists in the behaviour suite (clean, partial, total refusal, all-unmapped) and the mapped and unmapped parity assertions are restored in the golden suite. The plan's mutants each fail by name: an aggregate migrate sources row (M10), a second summary line (M11), a report line family in refusal mode (M23), and duplicated or dropped lines (M1, M12, M21, M22). One clause of AC-F8-1 is still not pinned: the state word of a migrate sources entry (F-23, low)."}
+    - {id: F-3, severity: low, status: CLOSED, evidence: "A new TC-MIG-037 block in tests/structure/provider-policy-adoption-reference.test.ts pins the usage line and the --file row in help.ts and on the M1 page, the exit-status phrases, the nine reasons on the page and in the registry, the re-pinned ordinal, the missing --file value refusal (fallback.invocation) and the stale three-flag and twenty-eighth arms. M5 fails the sibling arm by name."}
+    - {id: F-4, severity: medium, status: CLOSED, evidence: "Spec v1.3 amends DM-2, DM-5, section 16.1, F-2, F-4, section 8.6, NFR-4, NFR-5 and AC-F4-1, AC-F4-2, AC-F8-1. The reader's declared-bound summary is carried onto the cap-skip report row (edge.ts:5791) and reaches the skip line, the partial summary, the proposal header, the --json row and the written header. TC-MIG-027 E1 to E3 assert it; M3 and M15 fail by name; the two partial goldens were re-pinned and equal a fresh regeneration; probes P1 to P3 reproduce it through the real binary."}
+    - {id: F-5, severity: medium, status: PARTIAL, evidence: "The three table lookups are guarded with Object.hasOwn (migrate.ts:472, :486, :493) and TC-MIG-042 arm 4 pins a typed verdict for six Object.prototype member names; with the guard reverted (M4) five of the six throw. Closed as written. The prototype-key typed verdict is still not established one step later in the same function: a derived path segment equal to __proto__ writes onto Object.prototype and ends as fallback.internal at exit 2 (F-19). Pre-existing; not a regression."}
+    - {id: F-6, severity: medium, status: CLOSED, evidence: "(a) The bound-flag arm asserts fallback.invocation, the unknown-flag message, zero reads and zero listings and no data; M8 shows the arm fails when the grammar accepts --max-bytes with exit 1 and an error defined, which is what the iteration-1 oracle accepted. (b) TC-MIG-018 asserts 5 and 2 rows with per-state counts; M2 fails it by name. (c) TC-MIG-016 counts the skip lines and asserts exactly one; M1 fails it by name."}
+    - {id: F-7, severity: low, status: CLOSED, evidence: "The notice is returned on the handler's ok arm and unshifted as the first diagnostics line (provider.ts:603); it reaches stderr in both modes on a partial verdict (probe P5 through the no-prior-identity bin). M6 and M20 fail TC-MIG-025 arm 6 by name; the refusal-summary notice stays pinned (M19)."}
+    - {id: F-8, severity: low, status: CLOSED, evidence: "buildProviderMigrationProposal returns the proposal directly; ProviderMigrateBuild, the handler's failure arm, the else states.push branch and the mappedNames filter are gone and the redundant startsWith clause is dropped. ProviderMigrateBuild was an exported type at the merge base (F-30, info)."}
+    - {id: F-9, severity: low, status: CLOSED, evidence: "facts.ts is deleted; countFixtureC and D, STATIC_DISABLED, MINIMAL, shellAt and duplicateWithHook are removed; admittedUnmappedSource is used by TC-MIG-030; ProviderMigrateSourceSkip is imported by edge.ts. Three module-internal helpers (NON_MAPPABLE_LITERAL, STATIC_FILES, dynamicFile) keep a superfluous export; they are used inside their own module, so this is not dead code."}
+    - {id: F-10, severity: low, status: CLOSED, evidence: "The module header, the parser JSDoc and the behaviour suite header state the per-source verdict; a sweep of the touched source and suites finds only the correct sentence that two whole-run failures remain."}
+    - {id: F-11, severity: low, status: CLOSED, evidence: "A zero-assignment admitted source is named '<path>: declares no mappable name' and the detail is built without a trailing separator (probes P6); the partial line is pluralized (M13 fails arm C by name). The singular form is delivered but unpinned (F-27, info)."}
+    - {id: F-12, severity: low, status: PARTIAL, evidence: "ProviderMigrateSourceState is a discriminated union in core and in the adapters reader, so a skipped row always has a reason and a read row always has bytes, and the handler reuses ProviderMigrateSourceSkip for the reader's skips. Not delivered: the skipped member still accepts any of the nine reasons rather than the skip-only subset, and providerMigrateSkippedEntry still accepts any state (with an explicit non-skipped arm) instead of narrowing to the skipped member."}
+    - {id: F-13, severity: low, status: CLOSED, evidence: "Five pm-notes entries name plan phases 1 to 5 with their commit hashes and test results, and the test plan's execution log is populated for those phases. Phase 6 has no entry yet (F-21)."}
+    - {id: F-14, severity: low, status: CLOSED, evidence: "The doc-conformance pin is 'The provider family is the thirtieth prompt-required command family' and the page list is reduced to ordinals (install 28th). Verified against packages/cli/src/help/prompt-required-commands: provider is the 30th of 34."}
+    - {id: F-15, severity: low, status: CLOSED, evidence: "Seven required phrases were replaced by fragments that occur 0 times on main-tools and at least once at this head: carry its intent by hand (both guides), as four classes, paid-fallback policy and per-ticket ceilings (hook guide), and three per-source sentences (parks guide). The fail-by-name arm covers GH375_ROWS."}
+    - {id: F-16, severity: low, status: CLOSED, evidence: "All six sibling subcommands reject --file with input.value.rejected and their own message (probes P8; M5 fails resolve by name)."}
+    - {id: F-17, severity: info, status: OPEN, evidence: "Unchanged and still unrecorded: an absent --file target is skipped no-source before the count is incremented, and neither the spec nor a test states that precedence."}
+    - {id: F-18, severity: info, status: OPEN, evidence: "Unchanged, as iteration 1 recommended (follow-up, not this change) and no follow-up is named: a FIFO named with a .sh suffix in the profiles directory still produces no verdict within 6 s through the real binary, while the same directory without it exits 0."}
+findings:
+  - id: F-19
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/core/src/provider/migrate.ts:354"
+    message: >-
+      F-5's sibling, new information, pre-existing. The own-property guards
+      close the three table lookups, but the same Object.prototype mechanism is
+      still reachable one step later in the same function: setPath reads
+      current[segment] without an own-property check (line 354), and the
+      agent-model target interpolates two data-derived segments (line 374), the
+      profile value and the lowercased agent token captured from an
+      assignment name. A grammar-admitted source with
+      `OC_ADOS_MODEL_PROFILE=__proto__` beside `OC_ADOS_AGENT_X_MODEL=foo`
+      assigns onto Object.prototype (an own `seats` property), and
+      `OC_ADOS_AGENT___proto___MODEL=bar` assigns `Object.prototype.model`. In
+      both cases the builder returns a report whose mapped array names a target
+      the YAML does not contain, and the composed run ends as
+      `fallback.internal` at exit 2, "The failure could not be classified." —
+      the symptom F-5 set out to remove, outside every row of spec section 8.6
+      and against TDR-0087 C-4 and C-7. Controls isolate the cause: the same
+      positions filled with `constructor`, `toString` or `hasOwnProperty`
+      (inherited function members, which setPath replaces) give typed
+      verdicts. setPath and the derivation are byte-unchanged from the merge
+      base, so this is not a regression and TC-MIG-042 arm 4 is not at fault;
+      its claim should be read as covering assignment names only. The input is
+      contrived and comes from the operator's own legacy files, so no boundary
+      is crossed.
+    suggestion: >-
+      PM decision, as for F-5. To fix here: have agentModelTarget decline the
+      derivation when `profile` or `agent` is `__proto__`, so the name is
+      disclosed unmapped at a typed verdict, and give setPath own-property
+      semantics for the walk (a bare `current["__proto__"] = {}` invokes the
+      accessor instead of creating a key, so use Object.defineProperty or
+      prototype-free nodes); add both inputs as arms of TC-MIG-042. Otherwise
+      open a named follow-up and record its id in the change artifacts. The
+      builder changes in the first case, so that delta needs a narrow
+      re-review.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-20
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-plan.yaml:136"
+    message: >-
+      SCOPE_DEVIATION in the phase-6 commit. It removes the
+      `type ProviderMigrateBuild` re-export (packages/core/src/provider/index.ts:58
+      at the merge base), a path phase 6
+      does not declare (phase 1 declares it). The edit is entailed by F-8:
+      leaving the re-export of a deleted type would not typecheck. Iteration
+      1's remediation step list omitted the file, and the plan mirrored that
+      list. Against all six phases together, 45 of the 54 changed files are
+      declared and the other 9 are change artifacts, so nothing is outside
+      every declared scope.
+    suggestion: >-
+      Plan-writer or PM: add packages/core/src/provider/index.ts to phase 6's
+      scope with a one-line comment attributing the re-export removal to F-8.
+      A declaration amendment only; no code change.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-21
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml:262"
+    message: >-
+      EVIDENCE_MISSING for plan phase 6. No pm-notes entry names phase 6 with
+      commit dce7bcae8 and a test result, and the test plan's execution log
+      still carries the remediation arms as "Pending". DOD-10 requires the
+      entry before dod_check. PM-owned, and only recordable now that the
+      commit exists.
+    suggestion: >-
+      Append one completion note for phase 6 (commit dce7bcae8) with the test
+      result, and replace the Pending row of the execution log with the runs
+      at this head (the coder's 223 pass / 0 fail, or the 959 targeted tests
+      recorded under verified_independently).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-22
+    severity: low
+    confidence: high
+    category: documentation
+    location: "doc/spec/features/feature-provider-engine.md:222"
+    message: >-
+      The v1.3 amendment landed after phases 4, 5 and 7 wrote the release note
+      and the current-truth pages, and none names the new member.
+      feature-provider-engine.md:222 and :277, the M1 provider page (:64), the
+      hook guide (:53, :85) and the parks guide (:163) describe a skipped
+      source as its path, one closed reason and, where located, its line; the
+      changeset prose predates the amendment. Every sentence is still true —
+      none says "only" — so DOD-6's stale-statement sweep holds; the pages are
+      silent on the declared-bound summary a cap skip now carries on the
+      report row, the skip line and the header.
+    suggestion: >-
+      Doc-syncer, one clause per page before pr_creation: "and, for a source
+      over a declared cap, the bound it crossed". Add the same clause to the
+      changeset, or accept as is.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-23
+    severity: low
+    confidence: high
+    category: testing
+    location: "tests/behaviour/provider-migrate.test.ts:2000"
+    message: >-
+      Residual of F-2. The state of a `migrate sources:` entry is not pinned
+      against a swap. TC-MIG-032's clean arm asserts that the entry count
+      equals the row count and that each row's path appears; TC-MIG-014 pins
+      only the bare fragment `read `. In a scratch copy, rendering every
+      entry as `read` (skipped and absent rows included) and rendering skipped
+      entries as `absent` both pass the five migrate suites with 0 failures.
+      AC-F8-1 asks for "one entry per present source and its state" and test
+      plan v1.5 step 3 for "its state and bytes". The behaviour is correct
+      (probes P1, P10, P13) and the skip lines still name every skip.
+    suggestion: >-
+      In TC-MIG-032's clean and partial arms, assert each entry equals
+      `${kind} ${path}: read ${bytes} bytes`, `skipped` or `absent`, taken from
+      the report row.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-24
+    severity: low
+    confidence: high
+    category: type-safety
+    location: "packages/core/src/provider/migrate.ts:473"
+    message: >-
+      The F-5 guard narrows an indexed read with an `as` assertion
+      (migrate.ts:473, :487, :494) after Object.hasOwn, under
+      noUncheckedIndexedAccess. .ai/rules/typescript.md section 3 prescribes
+      an early return, `??` or a single validation at the boundary and "never
+      assert"; section 0 bars an `as` used to satisfy the type checker. Sibling
+      code reads the guarded index without a cast (packages/cli/src/commands/config.ts:43,
+      packages/core/src/config/harness.ts:74). Biome does not gate this, so it
+      is reported here rather than as a gate miss.
+    suggestion: >-
+      `const flag = Object.hasOwn(input.table.flags, name) ? input.table.flags[name] : undefined;`
+      then `if (flag !== undefined)`, and the same for the two direct tables.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-25
+    severity: low
+    confidence: high
+    category: documentation
+    location: "packages/adapters/src/file/provider-migrate-source.ts:78"
+    message: >-
+      A comment the remediation rewrote is already stale against spec v1.3.
+      Line 78 says "the report row (DM-2) carries only path, reason and line"
+      and lines 52 to 53 that the declared-bound message is carried "never on
+      the report row"; since the F-4 fix the handler adds that summary to the
+      cap-skip report row (edge.ts:5791 to 5800) and DM-2 says so.
+    suggestion: >-
+      State the split as it is: the reader's row carries path, reason and
+      line; the handler copies the reader's declared-bound summary onto the
+      cap-skip report row (DM-2).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-26
+    severity: low
+    confidence: high
+    category: documentation
+    location: "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md:1252"
+    message: >-
+      Test plan v1.5 is not reconciled with what phase 6 delivered. Section 6.3
+      still lists tests/fixtures/provider/migrate/facts.ts as a fixture and
+      section 6.2 still says one recorder serves every case and that
+      expectInside runs after every case; phase 6 deleted the module (F-9) and
+      the behaviour suite uses its own recorder. The revision log and the
+      execution log name a fixture E4; three exist. Three arms differ from
+      their text: TC-MIG-042 arm 4 is one source with all six names run under
+      --json (the plan says two sources, human and --json); TC-MIG-037's
+      missing-value arm asserts the identity and message but not a zero-read
+      journal (the parser refuses before the command runs; TC-MIG-024 owns the
+      journal for value-shape refusals); and TC-MIG-027's E2 and E3 assert
+      four of the five surfaces the plan names (the written header is shown
+      equal to the proposal for E1 only, and by TC-MIG-031 in general).
+    suggestion: >-
+      A v1.6 revision-log row recording the deletion, the E1 to E3 count and
+      the three arm shapes. No test change is needed for the deltas.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-27
+    severity: info
+    confidence: high
+    category: testing
+    location: "packages/cli/src/commands/provider.ts:374"
+    message: >-
+      The singular form of the partial line ("1 name mapped from 1 admitted
+      source") is delivered (probes P1, P3) but unpinned: the mutant "1 names
+      mapped" passes the five migrate suites with 0 failures. OQ-T3 settles
+      for membership rather than sentence templates, so this may be accepted.
+    suggestion: >-
+      One exact-phrase assertion in TC-MIG-032's one-name partial arm, or
+      accept.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-28
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: "packages/cli/src/edge.ts:5863"
+    message: >-
+      The same cap skip renders in two shapes: `<path>: oversized-source: <summary>`
+      on the partial surfaces (section 16.1, DM-5) and
+      `<path>: oversized-source (<summary>)` inside the total-refusal summary.
+      Both are within the spec, which gives the refusal summary's punctuation
+      as an example (OQ-T3).
+    suggestion: >-
+      Align the refusal summary to `: <summary>` if that shape is ever pinned;
+      otherwise nothing.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-29
+    severity: info
+    confidence: high
+    category: documentation
+    location: "packages/adapters/src/file/provider-migrate-source.ts:254"
+    message: >-
+      The count-cap summary changed in this remediation from "is beyond" to
+      "declares more than PROVIDER_MIGRATE_MAX_SOURCES = 64" and is now pinned
+      in spec DM-2 and F-4. In the skip-entry position the phrase has no
+      accurate subject: "<path>: oversized-source: declares more than
+      PROVIDER_MIGRATE_MAX_SOURCES = 64" reads as the source declaring a count,
+      while it is the selection that exceeds the cap. The bound is named, which
+      is what F-4 required.
+    suggestion: >-
+      Optional, by spec amendment only (for example "is beyond the 64-source
+      selection cap; PROVIDER_MIGRATE_MAX_SOURCES = 64").
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-30
+    severity: info
+    confidence: high
+    category: api-compatibility
+    location: "packages/core/src/provider/index.ts:58 (merge base)"
+    message: >-
+      ProviderMigrateBuild was an exported type of the core provider surface at
+      the merge base; phase 6 removes it (F-8), together with the builder's
+      wrapped result. No in-repo consumer remains (typecheck and exports-parity
+      are green) and the package is private at 0.0.0, so no external consumer
+      exists. The minor changeset does not name the removal.
+    suggestion: >-
+      Nothing required; name the removed type in the pull request description
+      if the release note is kept as is.
+    suppressed: false
+    published_url: null
+    published_at: null
+plan_audit:
+  format: yaml
+  plan_validate: "valid; readyForDevelopment true (jaiship plan validate GH-375 --json, exit 0)"
+  scope_conformance: PASS_WITH_ONE_PHASE_LEVEL_DEVIATION
+  changed_files: 54
+  declared_scope_files: 45
+  change_artifacts: 9
+  outside_every_declared_scope: []
+  declared_never_changed: []
+  phase_6_commit:
+    commit: dce7bcae8
+    changed_files: 21
+    in_phase_6_scope: 19
+    in_phase_6_scope_note: 16 source, test, golden and page files plus the 3 change artifacts phase 6 declares
+    plan_file_itself: 1
+    outside_phase_6_scope: ["packages/core/src/provider/index.ts (declared in phase 1 only; see F-20)"]
+    declared_but_unchanged: ["packages/adapters/src/file/index.ts", "tests/checks/provider-migrate-cli.test.ts", "tests/fixtures/provider/golden/migrate-refusal.txt", "tests/fixtures/provider/migrate/credentials.ts", "tests/fixtures/provider/migrate/mapping-disclosure.ts", "tests/structure/content-inventory.test.ts"]
+  gaps: [SCOPE_DEVIATION, EVIDENCE_MISSING]
+  gap_detail: >-
+    SCOPE_DEVIATION on one path and EVIDENCE_MISSING on phase 6 (F-20, F-21),
+    both mechanical. No OPEN_PHASES: phases 1 to 5 carry their completion
+    notes and phase 6 carries its commit. The plan file gained phase 6 by pure
+    append and the pm-notes file by pure append.
+test_coverage_gaps:
+  - "a derived __proto__ path segment (profile value or agent token) keeps a typed verdict (F-19)"
+  - "the state word of a migrate sources entry against a swap (F-23)"
+  - "the singular form of the partial line (F-27)"
+  - "absence decided before the count cap (F-17, info, unchanged)"
+  - "a non-regular named source is skipped unreadable-source instead of blocking (F-18, info, follow-up)"
+verified_independently:
+  suites:
+    - {command: "bun test tests/behaviour/provider-migrate.test.ts tests/golden/provider-migrate-golden.test.ts", result: "63 pass, 0 fail, 838 expect calls"}
+    - {command: "bun test tests/checks/provider-migrate-cli.test.ts tests/checks/provider-migrate-secrets.test.ts tests/checks/provider-evidence-bounds.test.ts tests/checks/doc-conformance.test.ts", result: "96 pass, 0 fail"}
+    - {command: "bun test over nine provider structure and control suites (provider-contract, provider-policy-adoption-reference, provider-composition-absence, content-inventory, supervision-error-family, error-table, error-table-sync, provider-legacy-reads, provider-entrypoint-reachability)", result: "365 pass, 0 fail"}
+    - {command: "bun test over eight further provider structure and control suites (provider-mounting, provider-surface, legacy-confinement, provider-legacy-absence, entrypoint-bin, provider-legacy-source-scan, provider-hermetic, provider-coverage-mount)", result: "99 pass, 0 fail"}
+    - {command: "bun test over 19 sibling-subcommand suites (simulate, watch, budgets and budget-ref CLI; alias baseline; profile bounds and hermeticity; credential canary; zone refusal; prompt scan; watch privacy; six structure contracts)", result: "176 pass, 0 fail"}
+    - {command: "bun test tests/boundaries", result: "160 pass, 0 fail"}
+    - {command: "total targeted", result: "959 pass, 0 fail"}
+  gates:
+    - {command: "pnpm typecheck", result: "exit 0"}
+    - {command: "pnpm check:boundaries", result: "OK (depcruise 566 modules; ambient-globals 287 files; workspace-entrypoints; secret-read-boundary 531 files)"}
+    - {command: "biome check on the 29 changed TypeScript files; pnpm lint; pnpm format:check", result: "0 errors, 5 infos, exit 0 each"}
+    - {command: "bash scripts/.tests/test-doc-distribution.sh", result: "no drift; 96 in-scope docs"}
+    - {command: "bun run scripts/checks/vocabulary-prose.ts; help-guide-coverage.ts; changeset-precheck.ts; new-code-naming.ts; prompt-conformance.ts; v1-frontmatter.ts; exports-parity.ts; pnpm check:forbidden-literals; pnpm check:privacy-literals", result: "all exit 0 (changeset: 1 for 55 changed paths; new-code-naming: 2781 files, 0 violations)"}
+    - {command: "jaiship plan validate GH-375 --json; git diff --check main-tools...HEAD", result: "valid, exit 0; clean"}
+  controls:
+    - "Every golden that exists on main-tools (17 files, the delivered migrate-proposal.txt and migrate-report.txt pair included) is byte-identical at this head."
+    - "The clean per-source goldens and the refusal golden are untouched by the remediation; the two partial goldens equal a fresh MIGRATE_GOLDEN_UPDATE=1 regeneration in a scratch copy."
+    - "packages/core/src/contracts/error-table.ts, TDR-0061, doc/changes/2026-11 and the GH-374 evidence artifact are unedited."
+    - "The plan and pm-notes changes in the remediation commit are pure appends."
+  mutation_probes: >-
+    Run in a disposable copy of HEAD under tmp/tmpdir (git archive with
+    node_modules linked); the working tree was not touched. Fail by name:
+    M1 duplicated skip line (TC-MIG-016, TC-MIG-027, TC-MIG-032); M2 one report
+    row dropped (18 cases, TC-MIG-018 among them); M3 and M15 bound summary
+    removed (TC-MIG-027, TC-MIG-032, TC-MIG-035); M4 own-property guard
+    reverted, builder driven directly (TypeError for five of six names); M5
+    sibling resolve ignores --file (TC-MIG-037); M6 and M20 notice dropped on
+    the partial path (TC-MIG-025 arm 6); M8 grammar accepts --max-bytes
+    (TC-MIG-027: expected fallback.invocation, received input.value.rejected at
+    exit 1 with an error defined); M10 aggregate sources row (TC-MIG-014,
+    TC-MIG-032); M11 second summary line (TC-MIG-032); M12, M21, M22 mapped,
+    unmapped and wrote lines dropped (TC-MIG-035, TC-MIG-032); M13 zero-assignment
+    source omitted (TC-MIG-022); M16 canary planted on stderr (TC-MIG-005,
+    TC-MIG-030); M18 refusal summary loses the reader-skip parentheticals
+    (TC-MIG-011, TC-MIG-027); M19 notice dropped from the refusal summary
+    (TC-MIG-025). Silent, and reported as findings: M9b and M9c state word
+    swapped in a migrate sources entry (F-23); M17 "1 names mapped" (F-27).
+    M23, a migrate line family emitted in refusal mode, fails 29 cases with
+    TC-MIG-032 and the refusal golden among them.
+  probes: >-
+    Real binary (bun packages/cli/bin/jaiship.ts with the production
+    composition over a scratch home and checkout; the no-prior-identity bin
+    for the notice arm). P1 to P3: an over-cap source beyond 262,144 bytes
+    (262,160 in my probe; the suites pin the 262,144 and 262,145 edge), with
+    --write (a written header carrying the bound, and a second --write refused
+    target-exists), an over-cap source of 2,001 lines, and a static hook as the
+    65th selected source beside 64 mapped ones: the declared-bound summary on
+    the skip line, the partial summary, the proposal header, the --json row
+    and the written header; exit 1 with data. P4: six Object.prototype member
+    names as assignment names give exit 0 with every name disclosed unmapped,
+    and alone the typed no-mappable-source refusal. P5: the notice is the first
+    diagnostics line on a partial verdict in both modes. P6: a zero-assignment
+    admitted source is named with no dangling separator, alone and beside
+    others. P8, P9, P12: a sibling subcommand with --file, a bound-shaped flag,
+    a missing --file value and ../x.sh each refuse with the typed identity and
+    message. P10, P11, P13: clean, total-refusal and mixed partial shapes. Q1
+    to Q4: 0 hits for both credential canaries and the markers across clean,
+    partial (human, --json, --write --json and the written document) and total
+    refusal (with --write, nothing written), including an over-cap source that
+    holds a canary and a padding marker, on the new summary surfaces as well.
+    F-19: two reproductions and four controls through the real binary, plus
+    the builder driven in-process to show the Object.prototype write. FIFO
+    named pipe.sh: no verdict within 6 s; the same directory without it exits
+    0.
+  not_run:
+    - "the full pnpm check battery (lifecycle phase 9 owns it)"
+    - "./scripts/lint-commit-range.sh --base main-tools (lifecycle phase 9 owns it)"
+  environment: >-
+    TMPDIR=$PWD/tmp/tmpdir; dist rebuilt with pnpm build before the binary
+    probes; tracked files identical to HEAD before and after (git status
+    --porcelain shows only the untracked code-review/ directory). The real
+    binary also prints an identity-fallback diagnostics line on the scratch
+    home once the no-prior-identity bin has run; it belongs to another feature
+    and the refusal oracles count the summary and migrate lines, so it does
+    not affect them.
+remediation:
+  plan_phase_appended: false
+  plan_phase_note: >-
+    No remediation phase is required for a PASS. I did not edit the plan; this
+    record was scoped to the review artifact. If the PM chooses to fix F-19
+    here, anchor it as plan phase 7 (the highest existing id is 6), kind
+    delivery, with the files below, and re-review that delta.
+  steps:
+    - {order: 1, closes: [F-19], owner: coder, after: "PM decision", files: ["packages/core/src/provider/migrate.ts", "tests/behaviour/provider-migrate.test.ts"], action: "Decline the agent-model derivation for a __proto__ profile or agent segment and give setPath own-property semantics; add both inputs to TC-MIG-042 arm 4.", evidence: "both inputs give a typed verdict through the composed handler; the Object.prototype own-property check stays false"}
+    - {order: 2, closes: [F-20], owner: plan-writer, files: ["doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-plan.yaml"], action: "Declare packages/core/src/provider/index.ts in phase 6.", evidence: "plan validate valid; the phase-6 commit has no undeclared path"}
+    - {order: 3, closes: [F-21], owner: pm, files: ["doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml", "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md"], action: "Record the phase-6 completion note and the execution-log row.", evidence: "one notes entry naming phase 6, commit dce7bcae8 and the test result"}
+    - {order: 4, closes: [F-22, F-26], owner: doc-syncer, files: ["doc/spec/features/feature-provider-engine.md", "doc/planning/oss-tooling/milestones/m1/commands/provider.md", "doc/guides/provider-conditions-and-parks.md", "doc/guides/zai-peak-hours-hook.md", ".changeset/gh-375-provider-migration-robustness-minor.md", "doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md"], action: "One clause for the cap-skip summary on each page and in the changeset; a test plan v1.6 row for the facts.ts deletion and the three arm shapes.", evidence: "doc-conformance, the adoption-reference suite and doc distribution stay green"}
+    - {order: 5, closes: [F-23, F-24, F-25, F-27], owner: coder, files: ["tests/behaviour/provider-migrate.test.ts", "packages/core/src/provider/migrate.ts", "packages/adapters/src/file/provider-migrate-source.ts"], action: "Pin the entry state, read the guarded index without a cast, rewrite the stale comment, pin the singular partial line.", evidence: "typecheck, biome and the migrate suites stay green"}
+next_step: PROCEED
+next_step_note: >-
+  Proceed to the lifecycle quality_gates phase; the aggregate pnpm check is
+  the PM's to run. Before dod_check, the PM records the F-19 decision in the
+  change artifacts: fix here (the builder's behaviour changes, so re-review
+  that delta) or a named follow-up whose id is recorded. Also before dod_check:
+  F-20 (declare the one path in phase 6) and F-21 (the phase-6 completion note
+  and the execution-log row). F-22 to F-27 are small documentation, test and
+  comment edits to route to the doc-syncer and the coder inside the
+  quality-gates pass, or to record as accepted residuals; the F-24 cast removal
+  is behaviour-neutral and needs only green gates. F-28 to F-30 need no
+  action. F-17 and F-18 are unchanged info items from iteration 1 with no
+  recorded decision: name the follow-up or record acceptance. A re-review is
+  warranted only if the builder's or the handler's behaviour changes again.
+reviewed_at: 2026-12-05T12:50:00Z
