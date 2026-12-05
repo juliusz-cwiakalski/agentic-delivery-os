@@ -132,9 +132,7 @@ export type Composition = {
 
 /** Build one real checkout with the production inputs and compose the program. */
 const buildComposition = async (
-  options: {
-    readonly transport?: ProviderTransport;
-  } = {},
+  options: { readonly transport?: ProviderTransport } = {},
 ): Promise<Composition> => {
   // The production commit seam spawns git with the process environment; the
   // fixture pins it so a host signing config cannot break the commit.
@@ -569,9 +567,9 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
     const code = (refused.envelope?.error as { readonly code?: unknown } | undefined)?.code;
     expect(String(code)).toMatch(/^commit\./u);
     // The commit failure rolls the whole write back: zero bytes, no event, same HEAD.
-    expect(
-      readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8"),
-    ).toBe(bytesBefore);
+    expect(readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8")).toBe(
+      bytesBefore,
+    );
     expect(readFileSync(join(composition.root, FOLDER, "events.jsonl"), "utf8")).toBe(eventsBefore);
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
   });

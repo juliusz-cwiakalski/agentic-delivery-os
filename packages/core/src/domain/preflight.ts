@@ -960,8 +960,7 @@ export const runPreflight = async (
       : runtime.milestone;
   // N-14: a provider that answers `undefined` means the milestone source could
   // not be read. No rule is applied, and the run discloses that it was not.
-  const milestoneUnreadable =
-    runtime.milestone !== undefined && milestoneExpectation === undefined;
+  const milestoneUnreadable = runtime.milestone !== undefined && milestoneExpectation === undefined;
 
   const skipped = (id: PreflightCheckId, detail: string): PreflightCheckReport => ({
     id,

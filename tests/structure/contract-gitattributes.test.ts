@@ -74,7 +74,9 @@ describe("TC-SHOW-002 the root .gitattributes collapses the contract and the two
     const eolPatterns = declaredPatterns.filter((line) => line.trim().endsWith("-text"));
     expect(eolPatterns).toEqual(["tests/fixtures/providers/gitlab/log-traces/*.txt -text"]);
     expect(declaredPatterns).toHaveLength(markedPatterns.length + eolPatterns.length);
-    expect(checkAttr(["text"], "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt")).toEqual({
+    expect(
+      checkAttr(["text"], "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt"),
+    ).toEqual({
       text: "unset",
     });
 

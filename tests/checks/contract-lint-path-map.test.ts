@@ -108,7 +108,11 @@ describe("TC-LINT-007 a `?` glob is exactly one character and a `?` glob matchin
     const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
     if (phase === undefined) throw new Error("the fixture declares no phase");
     phase.paths = ["packages/core/src/pr?be.ts"];
-    const harness = createHarness({ contract: canonical(value), diff: [], pathExists: () => false });
+    const harness = createHarness({
+      contract: canonical(value),
+      diff: [],
+      pathExists: () => false,
+    });
     try {
       const outcome = lintChange(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(false);

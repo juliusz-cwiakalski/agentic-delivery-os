@@ -903,6 +903,24 @@ notes:
       and the lane stops for the owner with both records."
     type: decision
     date: "2026-12-05"
+  - text: "History incident recorded (2026-12-05). The base moved to cb7bea322 (GH-415,
+      GH-337, GH-382) while the branch was based on 5a9ef2a, and jaiship sync refused
+      with outcome conflicted on six paths without merging. Two agents then wrote the
+      same worktree at once: the merge agent completed the merge as f70eb2f4a
+      (parents 1dfda807e + cb7bea322, all six conflicts combined, both sides'
+      capabilities kept) while plan phase 17 was still committing, and the merge
+      agent's amend of its own commit rewrote phase 17's first group faf911e12 into
+      2ee40515a, differing by exactly one file (tests/structure/contract-gitattributes.test.ts,
+      the merge-required adaptation). No phase-17 content was lost, the orphan
+      remains in the object database, the tree is clean and the range gate passes
+      over 78 commits. The history was accepted as it stands rather than
+      reconstructed, because the merge content is correct and green and a rebuild
+      carries more risk than the anomaly. Lesson: a resumed session must confirm
+      that the previous phase's agent is dead before dispatching a second writer to
+      the same worktree, and a merge that lands mid-phase must be sequenced after
+      the phase, never beside it."
+    type: retro
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is

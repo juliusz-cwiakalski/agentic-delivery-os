@@ -179,11 +179,10 @@ describe("TC-CLI-004 classify on a change with no contract and with an unknown m
   test("a change with no contract answers the stored-document refusal and names the first action", async () => {
     const target = createHarness();
     harness = target;
-    const refused = await invoke(
-      target,
-      ["classify", CHANGE_REF, "--confirm", "contract"],
-      { "--confirm": "contract", "--role": "pm" },
-    );
+    const refused = await invoke(target, ["classify", CHANGE_REF, "--confirm", "contract"], {
+      "--confirm": "contract",
+      "--role": "pm",
+    });
     const error = refused.error as
       | { readonly code?: unknown; readonly summary?: unknown }
       | undefined;
@@ -201,11 +200,10 @@ describe("TC-CLI-004 classify on a change with no contract and with an unknown m
     );
     const target = createHarness({ contract: withMilestone });
     harness = target;
-    const confirmed = await invoke(
-      target,
-      ["classify", CHANGE_REF, "--confirm", "contract"],
-      { "--confirm": "contract", "--role": "pm" },
-    );
+    const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", "contract"], {
+      "--confirm": "contract",
+      "--role": "pm",
+    });
     expect(confirmed.arm).toBe("contract");
     expect(storedContract(target).flags.active).toEqual(["contract"]);
   });

@@ -12,11 +12,7 @@ import {
   lintChange,
   type LintChangeOutcome,
 } from "@delivery-os/core";
-import {
-  compactContract,
-  emitContractDocument,
-  parseContractValue,
-} from "@delivery-os/core";
+import { compactContract, emitContractDocument, parseContractValue } from "@delivery-os/core";
 import {
   baseValue,
   canonical,

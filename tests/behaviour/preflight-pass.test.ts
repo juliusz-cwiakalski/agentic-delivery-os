@@ -8,11 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { PREFLIGHT_GATE_SET, payloadFieldViolations, runPreflight } from "@delivery-os/core";
 import { CAPSULE_EVENT_KINDS, CAPSULE_PAYLOAD_FIELDS } from "@delivery-os/core/contracts";
-import {
-  compactContract,
-  emitContractDocument,
-  parseContractValue,
-} from "@delivery-os/core";
+import { compactContract, emitContractDocument, parseContractValue } from "@delivery-os/core";
 import {
   baseValue,
   CHANGE_REF,
