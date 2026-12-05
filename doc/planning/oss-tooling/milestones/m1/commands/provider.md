@@ -17,7 +17,7 @@ simulation, and legacy migration.
 <binary> provider profile resolve [--agent <name>] [--for-spawn]
 <binary> provider watch status [--provider <name>]
 <binary> provider simulate --fixture <path>
-<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]
+<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]
 ```
 
 ## DESCRIPTION
@@ -28,7 +28,7 @@ announcements. Model hosts only (tracker, VCS, and CI providers are adapters,
 not this family). Credentials resolve through the credential port, never direct
 environment reads.
 
-The family is the twenty-eighth prompt-required command family; GH-416's `push` is the twenty-ninth and GH-412's `sync` is the thirtieth and last. It
+The provider family is the thirtieth prompt-required command family; the prompt-required inventory is exactly 34 - `supervise` 25th, `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `push` 31st, `state` 32nd, `decisions` 33rd, and `sync` 34th and last. It
 answers `--help` from the static help inventory and `--version` as the
 identity-only read, and every member below is reachable through the installed
 product binary.
@@ -59,8 +59,12 @@ and never reported as an outage.
 `provider simulate` replays one resolution from a bounded fixture with zero
 state, credential, network, spend, or local-context effect, so a decision can
 be verified offline. `provider migrate legacy` reads legacy provider profiles
-and the pre-iteration hook as compatibility input, prints a reviewable proposal,
-and writes only under `--write`; it never imports or executes the hook.
+and the pre-iteration hook as compatibility input under an assignment-only
+grammar, prints a reviewable proposal with a per-source report, and writes only
+under `--write`; a skipped source is reported by path with a closed reason and
+never aborts the others, a partial run exits 1 with the proposal and report as
+data, a run whose selected sources map no name refuses `no-mappable-source`, and
+it never imports or executes the hook.
 
 ## MEMBERS
 
@@ -158,7 +162,7 @@ Examples: `<binary> provider simulate --fixture tmp/simulate.json`,
 Exit status: `0` the replay completed; `1` a classified fixture or input
 refusal; `2` a platform failure prevented the replay.
 
-### `provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]`
+### `provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]`
 
 Read legacy sources as compatibility input and emit a proposal.
 
@@ -166,12 +170,15 @@ Read legacy sources as compatibility input and emit a proposal.
 |---|---|
 | `--profiles-dir <dir>` | Read legacy profiles from one declared directory |
 | `--hook <path>` | Read the pre-iteration hook from one declared path |
+| `--file <name>` | Select one legacy profile file by bare `.sh` basename; repeatable |
 | `--write` | Write the proposal to the repository-committed configuration document |
 
 Examples: `<binary> provider migrate legacy`,
-`<binary> provider migrate legacy --profiles-dir ~/.delivery-os/config/profiles --json`.
+`<binary> provider migrate legacy --profiles-dir ~/.delivery-os/config/profiles --json`,
+`<binary> provider migrate legacy --profiles-dir ./legacy/profiles --file a.sh --file b.sh --write`.
 
-Exit status: `0` a proposal was produced; `1` a classified migration refusal
+Exit status: `0` a clean run produced a proposal; `1` a partial run returned the
+proposal and report as data, or a classified migration refusal
 (`provider.migrate.refused`) or an input refusal; `2` a platform failure
 prevented the read.
 
@@ -286,12 +293,17 @@ env-record contract adds `provider.env-record.unauthorized`,
 `provider.env-record.oversized`. The GH-350 surface adds
 `provider.peak.zone-unknown` (an undeclared or unknown IANA zone, refused before
 evaluation), `provider.budget.exceeded` (a declared budget ceiling at or above
-its bound), and `provider.migrate.refused` (a legacy read, parse, proposal, or
-target-exists refusal). Budget evaluation with no resolvable work-item ref is
+its bound), and `provider.migrate.refused` with one of its nine closed reasons —
+`no-source`, `unreadable-source`, `oversized-source`, `shell-construct`,
+`dynamic-value`, `target-exists`, `proposal-invalid`, `no-checkout`, and
+`no-mappable-source` — for a whole-run refusal; a skipped source on a partial run
+is data, not this identity. Budget evaluation with no resolvable work-item ref is
 `input.value.rejected`, not a provider identity.
 
 ## SEE ALSO
 
 [doctor.md](doctor.md), [queue.md](queue.md),
-[feature-provider-engine.md](../../../spec/features/feature-provider-engine.md),
-[feature-provider-profiles.md](../../../spec/features/feature-provider-profiles.md)
+[feature-provider-engine.md](../../../../../spec/features/feature-provider-engine.md),
+[feature-provider-profiles.md](../../../../../spec/features/feature-provider-profiles.md),
+[provider-conditions-and-parks.md](../../../../../guides/provider-conditions-and-parks.md),
+[zai-peak-hours-hook.md](../../../../../guides/zai-peak-hours-hook.md)

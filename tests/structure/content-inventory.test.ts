@@ -3102,9 +3102,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "buildProviderMigrationProposal",
     "credentialReferenceName",
     "isCredentialShapedName",
+    "isProviderMigrateFileBasename",
     "parseProviderMigrateSource",
     "providerMigrateNoCheckoutRefusal",
     "providerMigrateRefusalSummary",
+    "providerMigrateSkippedEntry",
     "renderProviderMigrateProposal",
   ],
   "core/src/provider/simulate.ts": [

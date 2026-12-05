@@ -17,23 +17,23 @@ import { parse } from "yaml";
 import { acquireFileConfig, nodeFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import {
-  deriveGraceSecondsMax,
-  parseProfilePeakWindows,
-} from "../../packages/core/src/provider/peak-rules";
-import { UTC_ZONE_FACTS, evaluatePeakWindow } from "../../packages/core/src/provider/peak";
-import {
-  parseAndValidateProfileConfiguration,
-  parseAndValidateProviderConfiguration,
-  selectProviderChain,
-} from "../../packages/core/src/provider/validate";
-import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
 import {
   PROVIDER_MIGRATE_MAX_SOURCES,
   PROVIDER_MIGRATE_SOURCE_MAX_BYTES,
   PROVIDER_MIGRATE_SOURCE_MAX_LINES,
 } from "../../packages/core/src/contracts/provider";
-import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
+import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
+import {
+  deriveGraceSecondsMax,
+  parseProfilePeakWindows,
+} from "../../packages/core/src/provider/peak-rules";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+  selectProviderChain,
+} from "../../packages/core/src/provider/validate";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();
@@ -1624,8 +1624,8 @@ describe("GH-374 TC-POL-MIG-001 the evidence artifact records both refusals and 
 /* -------------------------------- MIG-002 -------------------------------- */
 
 describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tree invariant", () => {
-  test("three caps, eight closed reasons and its declared files are unchanged", () => {
-    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(65536);
+  test("three caps, nine closed reasons and its declared files are unchanged", () => {
+    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(262144);
     expect(PROVIDER_MIGRATE_SOURCE_MAX_LINES).toBe(2000);
     expect(PROVIDER_MIGRATE_MAX_SOURCES).toBe(64);
     const migrateSource = readFileSync(join(ROOT, "packages/core/src/provider/migrate.ts"), "utf8");
@@ -1639,6 +1639,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
     expect(declaredReasons.sort()).toEqual([
       "dynamic-value",
       "no-checkout",
+      "no-mappable-source",
       "no-source",
       "oversized-source",
       "proposal-invalid",
@@ -1646,7 +1647,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
       "target-exists",
       "unreadable-source",
     ]);
-    expect(declaredReasons).toHaveLength(8);
+    expect(declaredReasons).toHaveLength(9);
     const files = [
       "packages/core/src/provider/migrate.ts",
       "tests/behaviour/provider-migrate.test.ts",
@@ -1660,11 +1661,11 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
     }
   });
 
-  test("the grammar accepts exactly --profiles-dir, --hook, --write (plus --json)", async () => {
+  test("the grammar accepts exactly --profiles-dir, --hook, --file, --write (plus --json)", async () => {
     const composed = composedCheckout("mig002", { withProvider: true });
     try {
       // A flag belonging to another provider subcommand is refused by the
-      // delivered grammar, naming the three accepted flags.
+      // delivered grammar, naming the four accepted flags.
       const foreignFlag = await composed.run([
         "provider",
         "migrate",
@@ -1676,7 +1677,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
       expect(foreignFlag.exitCode).toBe(1);
       expect(foreignFlag.error?.code).toBe("input.value.rejected");
       expect(String(foreignFlag.error?.summary)).toContain(
-        "migrate legacy accepts only --profiles-dir, --hook and --write",
+        "migrate legacy accepts only --profiles-dir, --hook, --file and --write",
       );
 
       // `--write` and the global `--json` are accepted; with no source the
@@ -1710,6 +1711,107 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
       if (!suite.endsWith("provider-policy-adoption-reference.test.ts")) {
         expect([suite, callsMigrator]).toEqual([suite, false]);
       }
+    }
+  });
+});
+
+/* -------------------------------- MIG-037 -------------------------------- */
+
+describe("GH-375 TC-MIG-037 grammar, help and reference pages move together", () => {
+  const usage =
+    "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]";
+  const fileRow = "Select one legacy profile file by bare basename; repeatable (migrate legacy)";
+  const reasons = [
+    "no-source",
+    "unreadable-source",
+    "oversized-source",
+    "shell-construct",
+    "dynamic-value",
+    "target-exists",
+    "proposal-invalid",
+    "no-checkout",
+    "no-mappable-source",
+  ] as const;
+
+  test("help and the reference pages pin the same usage line and file option", () => {
+    const help = readFileSync(join(ROOT, "packages/cli/src/help.ts"), "utf8");
+    const providerPage = readFileSync(
+      join(ROOT, "doc/planning/oss-tooling/milestones/m1/commands/provider.md"),
+      "utf8",
+    );
+    const registry = readFileSync(
+      join(ROOT, "doc/planning/oss-tooling/cli-command-registry.md"),
+      "utf8",
+    );
+    // The family and provider pages in help.ts each carry the usage line and row.
+    expect(help.split(usage).length - 1).toBeGreaterThanOrEqual(2);
+    expect(help.split(fileRow).length - 1).toBeGreaterThanOrEqual(2);
+    // The M1 page carries the usage line, the option row, the exit status and the reasons.
+    expect(providerPage).toContain(usage);
+    expect(providerPage).toContain("--file <name>");
+    expect(providerPage).toContain("a clean run produced a proposal");
+    expect(providerPage).toContain("proposal and report as data");
+    expect(providerPage).toContain("a platform failure prevented the read");
+    for (const reason of reasons) expect(providerPage).toContain(reason);
+    expect(providerPage).toContain(
+      "The provider family is the thirtieth prompt-required command family",
+    );
+    // The registry carries the migrate member and the nine closed reasons.
+    expect(registry).toContain(
+      "migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
+    );
+    for (const reason of reasons) expect(registry).toContain(reason);
+    // Stale arms: the three-flag usage and the GH-350-era ordinal pin are gone.
+    const threeFlag = "migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]";
+    expect(providerPage).not.toContain(threeFlag);
+    expect(help).not.toContain(threeFlag);
+    expect(registry).not.toContain(threeFlag);
+    expect(providerPage).not.toContain("the twenty-eighth prompt-required command family");
+  });
+
+  test("a missing --file value and a file flag on a sibling subcommand each refuse", async () => {
+    const composed = composedCheckout("mig037", { withProvider: true });
+    try {
+      const missing = await composed.run(["provider", "migrate", "legacy", "--file", "--json"]);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.error?.code).toBe("fallback.invocation");
+      expect(missing.stderr).toContain('missing value for "--file"');
+
+      const siblings = [
+        {
+          argv: ["provider", "resolve", "--file", "x.sh", "--json"],
+          message: "resolve accepts only --chain and --profile",
+        },
+        {
+          argv: ["provider", "quota", "--file", "x.sh", "--json"],
+          message: "quota accepts only --provider",
+        },
+        {
+          argv: ["provider", "parks", "list", "--file", "x.sh", "--json"],
+          message: "parks list accepts only --all and --provider",
+        },
+        {
+          argv: ["provider", "profile", "resolve", "--file", "x.sh", "--json"],
+          message: "profile resolve accepts only --agent and --for-spawn",
+        },
+        {
+          argv: ["provider", "simulate", "--file", "x.sh", "--json"],
+          message:
+            "simulate accepts only --fixture; chain and profile selection live inside the fixture",
+        },
+        {
+          argv: ["provider", "watch", "status", "--file", "x.sh", "--json"],
+          message: "watch status accepts only --provider",
+        },
+      ] as const;
+      for (const { argv, message } of siblings) {
+        const result = await composed.run(argv);
+        expect(result.exitCode, argv.join(" ")).toBe(1);
+        expect(result.error?.code, argv.join(" ")).toBe("input.value.rejected");
+        expect(String(result.error?.summary), argv.join(" ")).toContain(message);
+      }
+    } finally {
+      composed.cleanup();
     }
   });
 });

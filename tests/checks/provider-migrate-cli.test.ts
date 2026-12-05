@@ -173,7 +173,7 @@ describe("TC-MIG-014 the report discloses the whole effect in both modes", () =>
       const machine = await run(scratch, ["migrate", "legacy", "--json"]);
       expect(machine.exitCode).toBe(0);
       const report = machine.data?.report as {
-        sources: Array<{ kind: string; state: string; bytes?: number }>;
+        sources: Array<{ kind: string; state: string; path: string; bytes?: number }>;
         mapped: Array<{ name: string }>;
         unmapped: string[];
       };
@@ -181,6 +181,7 @@ describe("TC-MIG-014 the report discloses the whole effect in both modes", () =>
         "profiles:read",
         "hook:absent",
       ]);
+      expect(report.sources[0]?.path.endsWith("zai.sh")).toBe(true);
       expect(report.sources[0]?.bytes).toBeGreaterThan(0);
       expect(report.mapped.map((entry) => entry.name)).toEqual([
         "ADOS_ZAI_PEAK_START_UTC",
