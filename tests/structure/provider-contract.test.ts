@@ -381,3 +381,14 @@ describe("GH-377 TC-PROFILE-080/083 the eight-cause table pins every cause and i
     expect(taxonomyFailures(clearing)).toContain("taxonomy: provider-outage clears a provider");
   });
 });
+
+/** GH-382 TC-WDAY-034 — the day set is data, never a closed-set kind. */
+describe("GH-382 TC-WDAY-034 days is evidence data and no closed vocabulary", () => {
+  test("days is in both evidence allowlists and in no closed set", () => {
+    expect(INVENTORY.evidence.park).toContain("days");
+    expect(INVENTORY.evidence.announcement).toContain("days");
+    for (const [name, values] of Object.entries(INVENTORY.closedSets)) {
+      expect([name, values.includes("days")]).toEqual([name, false]);
+    }
+  });
+});

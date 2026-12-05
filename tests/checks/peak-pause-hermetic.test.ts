@@ -28,6 +28,7 @@ const WATCHED_FILES = [
   "tests/behaviour/daemon-peak-window-resume.test.ts",
   // GH-382: the day-gate verdict suite joins the watched set.
   "tests/behaviour/provider-peak-days.test.ts",
+  "tests/fixtures/provider/peak-days/host-zone-probe.ts",
   // GH-413: the dispatch-owned watch, the operator stop, and their suites are
   // under the same hermetic regime.
   "packages/core/src/app/dispatch-peak-pause.ts",

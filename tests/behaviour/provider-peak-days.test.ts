@@ -9,7 +9,7 @@
  * the lane rail through `peakWindowOpenAt`; both consume the one shared
  * predicate before the buffer-inclusive open test.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -524,5 +524,72 @@ describe("TC-WDAY-004 a non-canonical declared day order renders canonically", (
       expect(canonical.evidence.days).toEqual(["mon", "wed", "fri"]);
     const runs = [evaluatePeakWindow(window, monday), evaluatePeakWindow(window, monday)];
     expect(JSON.stringify(runs[0])).toBe(JSON.stringify(runs[1]));
+  });
+});
+
+describe("TC-WDAY-008 identical verdicts in separate processes under different host zones", () => {
+  const ROOT = process.cwd();
+  const PROBE = join(ROOT, "tests/fixtures/provider/peak-days/host-zone-probe.ts");
+  const INSTANT = Date.UTC(2026, 5, 1, 7, 0, 0);
+  const FACTS = { offsetSecondsAt: () => 32_400, nextTransitionAtOrAfter: () => undefined };
+  const WINDOW = {
+    timezone: "Asia/Tokyo",
+    startSecondsOfDay: 0,
+    endSecondsOfDay: 86_399,
+    bufferSeconds: 0,
+    days: ["mon", "tue", "wed", "thu", "fri"],
+  };
+  const RULES: ProviderProfilePeakRules = {
+    windows: [
+      {
+        timezone: "Asia/Tokyo",
+        startSecondsOfDay: 0,
+        endSecondsOfDay: 86_399,
+        multiplier: 1,
+        bufferBeforeSeconds: 0,
+        bufferAfterSeconds: 0,
+        days: ["mon", "tue", "wed", "thu", "fri"],
+      },
+    ],
+    graceSecondsDefault: 120,
+    graceSecondsMax: 0,
+  };
+  const expected = `${JSON.stringify({
+    provider: evaluatePeakWindow(WINDOW, INSTANT, FACTS),
+    lane: peakWindowOpenAt(RULES, INSTANT, () => FACTS),
+  })}\n`;
+  const spawn = (env: Record<string, string>) =>
+    Bun.spawnSync({
+      cmd: [process.execPath, PROBE],
+      env,
+      cwd: ROOT,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 30_000,
+    });
+
+  test("two literal environments print byte-identical output equal to the in-process verdict", () => {
+    const guard = spyOn(globalThis, "fetch");
+    try {
+      const first = spawn({
+        PATH: "/usr/local/bin:/usr/bin:/bin",
+        TZ: "UTC",
+        LANG: "C",
+        LC_ALL: "C",
+      });
+      const second = spawn({
+        PATH: "/usr/local/bin:/usr/bin:/bin",
+        TZ: "Pacific/Kiritimati",
+        LANG: "de_DE.UTF-8",
+        LC_ALL: "tr_TR.UTF-8",
+      });
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(0);
+      expect(first.stdout.toString()).toBe(second.stdout.toString());
+      expect(first.stdout.toString()).toBe(expected);
+      expect(guard).not.toHaveBeenCalled();
+    } finally {
+      guard.mockRestore();
+    }
   });
 });

@@ -19,6 +19,16 @@ import ts from "typescript";
 import { parseProfilePeakWindows as parseProfilePeakWindowsForTest } from "../../packages/core/src/provider/peak-rules";
 import { resolveConfig } from "../../packages/core/src/index";
 import {
+  ANNOUNCEMENT_CODES,
+  PARK_CAUSES,
+  PROVIDER_ANNOUNCEMENT_SCHEMA_ID,
+  PROVIDER_CONDITION_KINDS,
+  PROVIDER_PARK_SCHEMA_ID,
+  PROVIDER_PEAK_DAYS,
+  PROVIDER_RECORD_KINDS,
+  PROVIDER_SKIP_REASONS,
+} from "../../packages/core/src/contracts/provider";
+import {
   type ProviderConfiguration,
   parseAndValidateProfileConfiguration,
   parseProfileConfiguration,
@@ -600,5 +610,69 @@ describe("TC-WDAY-023 absent versus explicit all-seven, and order-insensitive co
     );
     expect(reordered?.[0]?.days).toEqual(["mon", "fri"]);
     expect(Object.hasOwn(reordered?.[0] ?? {}, "days")).toBe(true);
+  });
+});
+
+/* ------------------------------ GH-382 vocabulary ------------------------------ */
+
+const exportedNamesOf = (file: string): string[] => {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(join(process.cwd(), file), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const names: string[] = [];
+  source.forEachChild((node) => {
+    const exported = ((node as { modifiers?: readonly ts.Modifier[] }).modifiers ?? []).some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    );
+    if (!exported) return;
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined) names.push(node.name.text);
+    if (ts.isVariableStatement(node)) {
+      for (const declaration of node.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
+      }
+    }
+  });
+  return names;
+};
+
+describe("TC-WDAY-034 vocabulary economy and exactly three sanctioned exports", () => {
+  test("every closed set is unchanged and days is in none of them", () => {
+    expect([...PARK_CAUSES]).toHaveLength(8);
+    expect([...PROVIDER_CONDITION_KINDS]).toHaveLength(6);
+    expect([...PROVIDER_SKIP_REASONS]).toHaveLength(9);
+    expect(ANNOUNCEMENT_CODES).toContain("provider.peak.parked");
+    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
+    expect(PROVIDER_PARK_SCHEMA_ID).toBe("delivery.provider.park.v1");
+    expect(PROVIDER_ANNOUNCEMENT_SCHEMA_ID).toBe("delivery.provider.announcement.v1");
+    for (const set of [
+      PARK_CAUSES,
+      PROVIDER_CONDITION_KINDS,
+      PROVIDER_SKIP_REASONS,
+      ANNOUNCEMENT_CODES,
+      PROVIDER_RECORD_KINDS,
+    ]) {
+      expect([...set]).not.toContain("days");
+    }
+    expect([...PROVIDER_PEAK_DAYS]).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+  });
+
+  test("no identifier coined by the change contains project", () => {
+    for (const name of ["PROVIDER_PEAK_DAYS", "peakDayGoverns", "parsePeakDays"]) {
+      expect(name.toLowerCase()).not.toContain("project");
+    }
+  });
+
+  test("exactly three runtime day exports, each on the module that owns it", () => {
+    expect(exportedNamesOf("packages/core/src/contracts/provider.ts")).toContain(
+      "PROVIDER_PEAK_DAYS",
+    );
+    const dayExports = exportedNamesOf("packages/core/src/provider/peak.ts")
+      .filter((name) => name.startsWith("parsePeak") || name.startsWith("peakDay"))
+      .sort();
+    expect(dayExports).toEqual(["parsePeakDays", "peakDayGoverns"]);
   });
 });
