@@ -19,9 +19,11 @@ import { dirname, join } from "node:path";
 import { createChangeLockPort } from "@delivery-os/adapters/file";
 import {
   type ChangeMigrateRuntime,
+  type ContractWriteRuntime,
   parseCapsuleEvents,
   parseContractDocument,
   runChangeMigrate,
+  runContractWrite,
 } from "@delivery-os/core";
 import type { CapsuleEvent } from "@delivery-os/core/contracts";
 import { createContractFileStore } from "../../packages/adapters/src/file/contract";
@@ -105,6 +107,7 @@ type Fixture = {
   readonly folder: string;
   readonly runtime: ChangeMigrateRuntime;
   migrate(): ReturnType<typeof runChangeMigrate>;
+  addObligation(): ReturnType<typeof runContractWrite>;
   contractBytes(): string | undefined;
   lint(): Promise<{ readonly exitCode: number; readonly envelope?: Record<string, unknown> }>;
   dispose(): void;
@@ -208,6 +211,27 @@ const createFixture = (planText: string): Fixture => {
           : { ok: false, code: appended.code, detail: appended.detail };
       },
       eventKeys: () => eventsOf(folder).map((event) => event.eventKey),
+      lastAppliedEventKey: (_path, kind) => {
+        const matching = eventsOf(folder).filter((event) => event.kind === kind);
+        return matching[matching.length - 1]?.eventKey;
+      },
+      eventPayload: (_path, eventKey) =>
+        eventsOf(folder).find((event) => event.eventKey === eventKey)?.payload,
+      snapshot: (path) => {
+        const eventsFile = join(path, "events.jsonl");
+        return {
+          folder: path,
+          bytes: existsSync(eventsFile) ? readFileSync(eventsFile, "utf8") : undefined,
+        };
+      },
+      restore: (snapshot) => {
+        const eventsFile = join(snapshot.folder, "events.jsonl");
+        if (snapshot.bytes === undefined) {
+          if (existsSync(eventsFile)) rmSync(eventsFile);
+          return;
+        }
+        writeFileSync(eventsFile, snapshot.bytes, "utf8");
+      },
     },
     headSha: async () => git(root, ["rev-parse", "HEAD"]),
     readSource: (_path, ref) => {
@@ -286,11 +310,49 @@ const createFixture = (planText: string): Fixture => {
     };
   };
 
+  // The delivered write runtime, wired over the same store, capsule and commit
+  // primitive, so a later author write (the one proof obligation the earlier
+  // shape never carried) is a real write and not a hand-edited file.
+  const writeRuntime: ContractWriteRuntime = {
+    store,
+    repository: runtime.repository,
+    yaml,
+    grammar: GRAMMAR,
+    lockPath: runtime.lockPath,
+    lock: runtime.lock,
+    generationFacts: runtime.generationFacts,
+    capsule: runtime.capsule as ContractWriteRuntime["capsule"],
+    secretScan: () => false,
+    gateNames: GATES,
+  };
+
   return {
     root,
     folder,
     runtime,
     migrate: () => runChangeMigrate(runtime, { changeRef: CHANGE_REF, dryRun: false }),
+    addObligation: () =>
+      runContractWrite(writeRuntime, {
+        changeRef: CHANGE_REF,
+        role: "contract-author",
+        verb: "add",
+        section: "proofs",
+        idempotencyKey: "idem-90390390390390390390390390390390",
+        generatedBy: "contract add@0.1.0",
+        form: {
+          item: {
+            criterion: "AC-01",
+            establishes: "the converted change passes the lint the flow runs next",
+            observable: "the lint verdict",
+            predicate: "it exits zero",
+            method: "test",
+            test: "TC-01",
+            notProven: "an unrun lint",
+            expectedOnBase: "red",
+            requiredForMerge: true,
+          },
+        },
+      }),
     contractBytes: () => (existsSync(file) ? readFileSync(file, "utf8") : undefined),
     lint,
     dispose: () => rmSync(root, { recursive: true, force: true }),
@@ -364,6 +426,30 @@ describe("TC-MIGRATE-003 a converted plan with a verify list passes the lint the
       | { readonly report?: { readonly reachedStep?: unknown } }
       | undefined;
     expect(reReport?.report?.reachedStep).toBe("proof-join");
+  });
+
+  test("with the one author-owned proof obligation the earlier shape never carried, the lint exits 0", async () => {
+    // The conversion is lossless: it carries the criteria and tests the earlier
+    // shape declared and invents no proof obligation. The first check reports
+    // that true coverage miss; once the author supplies the obligation through
+    // the delivered write, the same converted contract passes every step.
+    fixture = createFixture(plan(["bun test tests/behaviour/probe.test.ts"]));
+    const applied = await fixture.migrate();
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    const written = await fixture.addObligation();
+    expect(written.ok).toBe(true);
+    if (!written.ok) return;
+    expect(written.report.allocations).toEqual([{ prefix: "PROOF", id: "PROOF-01" }]);
+
+    const linted = await fixture.lint();
+    expect(linted.exitCode).toBe(0);
+    const data = linted.envelope?.data as
+      | { readonly verdict?: unknown; readonly reachedStep?: unknown }
+      | undefined;
+    expect(data?.verdict).toBe("pass");
+    expect(data?.reachedStep).toBe("measures");
   });
 
   test("a plan without a verify list still converts and its canonical step is accepted", async () => {
