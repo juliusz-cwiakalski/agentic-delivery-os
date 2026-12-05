@@ -2498,3 +2498,98 @@ notes:
       DoD check.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Plan phase 19 evidence (the single bounded round CEO-D-187 authorized after review
+      iteration 5; phase 19 owns no AC and no TC). Commits: f38accdd6 (plan v1.12: phase 19,
+      phase 18's scope gains tests/behaviour/state-repair-trailers.test.ts and its three
+      annotations are corrected, S-7), b2410d241 (S-1 and S-2), 944c9e7bc (S-3, S-4 and S-5),
+      21b5c3fe2 (S-9, the S-6 owner proposal note, the two current-truth pages for S-10 and the
+      spec's amendment-history rows for S-8), a32bb82da (the lint-after-migrate suite's exit-0
+      arm), c0b08bae3 (the key-set comment), cae8c38b8 (the S-2 cases read the injected runtime,
+      so the two harnesses outside the phase's declared fixture list stay byte-unchanged) and
+      9441f0364 (plan v1.13 declares the third key-set pin the battery found, and that pin's
+      assertion follows the declared key set) and this evidence note. S-1
+      closes: the conversion compacts the projected document with compactContract and the
+      composed ciGateNames() before the transaction writes it, the compacted bytes are the
+      idempotence key and writtenBytes, a verify list stores citations (cmd-01) and gate
+      citations (pnpm check), a plan without one stores no commands, and
+      tests/behaviour/lint-change-after-migrate.test.ts proves the lint's canonical step accepts
+      the converted file immediately and — with the one author-owned proof obligation the
+      earlier shape never carried, added through the delivered `contract add` — that the same
+      contract exits the lint 0; the production composition proves the same canonical step and
+      compact stored form. NOTE ON THE PLAN'S LETTER: "lint change exits 0 ... immediately after
+      state migrate" is not reachable losslessly. The lint's proof-join requires one obligation
+      per criterion, the earlier shape carries none, and the conversion invents no value
+      (AC-F10-3 "changes no value", DEC-20/DM-7). After S-1 the lint's first failure is the true
+      `change.coverage.missing` at proof-join, never `change.canonical.diverges`; the suite
+      records that and proves the exit-0 flow once the author supplies the obligation. S-2
+      closes: resolveMilestoneExpectation reads a pm-notes `none` as the exemption (undefined
+      when the tracker is unreadable, { required: false } when the tracker was read with none),
+      never as { required: true, expected: "none" }; the parser representation and its comment
+      align in contract-document.ts; `none` cases cover state migrate, contract set, lint
+      change, preflight and the parser, plus migrate/lint/preflight through the production
+      composition over a tracker answering 500 (no rule applied, unread disclosed). S-3 closes:
+      contract.written's declared optional member `storedIds` names every identifier the
+      revision stores (core contracts/capsule.ts and contracts/change.ts, the payload-keys
+      fixture), emitted by set/add/revise and by state migrate; the history reads it beside the
+      allocations and the production history read reports an author-named identifier's first
+      store, so `contract ids` reports the first-store revision; cases cover a hand-named
+      criterion dropped and an id-less add then minting AC-03 (not AC-02), a hand-named AC-09
+      first stored at revision 4 reported at 4, and a hand-named step S07 dropped with an
+      id-less set then minting S08. S-4 closes: a dropped step identifier named again in a
+      `set --section work` form or in a `revise --id PH-01` patch is refused
+      `change.ref.unresolved` with the top-level message and lands nothing. S-5 closes: an
+      id-carrying step's group counts as used before the id-less ones are numbered and the
+      form's step ids join the allocator's existing set; a form carrying S01, a hand-named S02
+      and an id-less step stores S01/S02/S03 and never S02 twice. S-6 is an owner proposal
+      only: the four follow-ups are ready-to-paste in the S-6 note above and no issue, blocker
+      or tracker item was minted by an agent. S-7 closes by declaration: phase 18's scope and
+      annotations moved at v1.12; the scope check reads phase 18's own range
+      (e08757ec1..2b27b91d2) 15 paths outside the change folder and 0 undeclared, phase 19's
+      range (15a520e10..HEAD) 24 paths outside and 0 undeclared, and the whole branch
+      (main-tools...HEAD) 359 paths outside and 0 undeclared. The phase's own aggregate battery
+      found one exact key-set pin the v1.12 list missed, tests/behaviour/contract-write-events.test.ts
+      (TC-WRITE-004): S-3's declared member changes its literal key list, so the assertion
+      follows the key set and plan v1.13 declares the path with its reason, keeping the phase's
+      range fully declared. S-8's three parts are
+      dispositioned: this plan is v1.12; the spec's v1.11 row is corrected and a v1.12 row
+      added by @spec-writer; the packages/core/src/domain/preflight.ts:452 comment is DEFERRED
+      with a named follow-up (owner @pm to mint; the file is outside this round's authorized
+      paths). S-9 closes: the entrypoint suite's title names TC-MIGRATE-003 and TC-MIGRATE-001
+      with no minted id, a `state repair` refusal is proven through runCli
+      (`change.repair.unsafe`), and the debug print at state-migrate.test.ts:344 is removed.
+      S-10 is dispositioned: feature-capsule.md (payload table row, producer bullet, fold-table
+      row 4) and feature-contract.md (Events bullet) name state migrate as a contract.written
+      producer and the `storedIds` member, authored by @doc-syncer; the real-corpus observation
+      is ACCEPTED and left to the owner — over this repository's 86 earlier-shape changes
+      `state migrate --dry-run` converts none, every refusal naming a fact the state(1) page
+      lists as having no home (interactions 80, defaultLeases 72, tier.phases 70,
+      tier.escalationTriggers 68, doneArtifacts 61, and a phase citing no declared criterion in
+      all 86), so nothing is repaired on this branch and what F-10 is for is the owner's
+      question. Verify lines: (1) state migrate/repair/entrypoint 16 pass / 0 fail; (2)
+      contract cli set/revise + contract-idempotency + write idempotency 28 pass / 0 fail; (3)
+      lint change + lint-change-after-migrate + preflight pass 15 pass / 0 fail; (4)
+      contract-events + contract-schema + light-card 29 pass / 0 fail; (5) production
+      composition 7 pass / 0 fail; (6) tests/structure 2202 pass / 0 fail over 227 files; (7)
+      contract-schema-examples 2 valid / 1 negative refused; (8) forbidden-literals 7/7 scope
+      classes, 0 violations; (9) typecheck exit 0; (10) check:boundaries exit 0 (585 modules);
+      (11) the range gate PASS over 94 commits; (12) git diff --check clean; (13) plan
+      validate valid (yaml:chg-GH-435-plan.yaml); (14) lint plan exit 0; (15) the aggregate
+      TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null pnpm check exit 0 with all 19 stages
+      green and 14984 pass / 4 skip / 0 fail over 14988 tests and 1773 files (log
+      tmp/run-logs-runner/2026-12-05/191613-pnpm-check-aggregate.log).
+      Commit fidelity: the delivered commit primitive stages the tracked pending tree and
+      offers no per-path staging, so S-1 and S-2 landed in one commit and S-3/S-4/S-5 in
+      another (S-4 and S-5 were implemented with S-3); S-7 is declaration-only in f38accdd6.
+      One delivered assertion was changed because it asserted the form S-1 forbids: the
+      state-migrate suite's stored verify slot now asserts a citation plus one definition
+      instead of an inline spec. No requirement moved: chg-GH-435-spec.md and
+      chg-GH-435-test-plan.md are byte-unchanged through the coder except the S-8 history-table
+      rows authored by @spec-writer; the ledger is still 78 ACs and 82 TCs, phase 19 owns none
+      and no AC or TC was minted, moved or retired. Admission note: `preflight GH-435` exits 1
+      change.ref.unresolved/RFIND-68 because this change is on the earlier shape and holds no
+      contract; the phase's declared verify set uses plan validate and lint plan instead. Next:
+      review iteration 6; a new high, or a new medium in the core, stops the lane for the CEO
+      and the human owner, and no phase 20 is appended by an agent.
+    type: info
+    date: "2026-12-05"
