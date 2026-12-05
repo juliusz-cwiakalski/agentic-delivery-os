@@ -1207,7 +1207,7 @@ phases:
   - id: 5
     title: "Committed policy, shipped default and the committed-policy pins"
     kind: delivery
-    summary: "declares weekday day sets on both committed provider windows and all four committed profile windows, corrects the deepseek start to 06:00 local, states the weekday set in the shipped default, and re-pins every committed-policy and shipped-default assertion to the directive"
+    summary: "declares weekday day sets on both committed provider windows and all four committed profile windows, corrects the deepseek start to 06:00 local, keeps the shipped default day-less, and re-pins every committed-policy and shipped-default assertion to the directive (phase 9 supersedes the shipped-default expectation this phase first set)"
     # F-5 (DM-6), DEC-5, DEC-4 (the eligibility rule is NOT touched); NFR-3;
     # RSK-5; spec sections 2.2, 5.2 and 18; the PM rulings on the committed
     # profile windows and the operator overlay; TDR-0086 DEC-3 and DEC-5.

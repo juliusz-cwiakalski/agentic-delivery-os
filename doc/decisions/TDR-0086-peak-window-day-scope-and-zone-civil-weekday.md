@@ -35,7 +35,7 @@ governance:
     - "@reviewer"
     - "Human owner (GH-382 pull-request review — this record pins a rule the owner asked to be decided here)"
   performers:
-    - "@coder (GH-382: the contract member, the closed day-token constant, the shared predicate and day-list validator, both consumers, both parsers, the evidence member, the committed policy and shipped default, the pinned pages and the re-pinned documentation truth table, fixtures and tests)"
+    - "@coder (GH-382: the contract member, the closed day-token constant, the shared predicate and day-list validator, both consumers, both parsers, the evidence member, the committed policy with the shipped default left day-less, the pinned pages and the re-pinned documentation truth table, fixtures and tests)"
     - "@doc-syncer (GH-382 documentation phase: the pages the documentation truth table does not pin — the glossary, the dispatch-engine park descriptions and the resident-daemon window wording — and verification that every pinning suite stays green)"
   informed:
     - "Operators of dispatched lanes, who may now dispatch on a weekend without a park"
@@ -242,7 +242,7 @@ A `peak-window` park's evidence carries the declared day set beside the declared
 ## Execution
 
 1. `@spec-writer` authors the change specification citing DEC-1 to DEC-6, with the owner-facing AC set from the ticket expressed as traceable functional requirements.
-2. `@coder` delivers the contract element, the shared day predicate, both parsers and catalog entries, the evidence field, the committed policy and shipped default, with fixtures and tests for the weekday/weekend, empty-list, non-UTC-civil and adopter-compatibility arms, plus the changeset the release gate requires for `packages/**`.
+2. `@coder` delivers the contract element, the shared day predicate, both parsers and catalog entries, the evidence field and the committed policy — leaving the shipped default day-less — with fixtures and tests for the weekday/weekend, empty-list, non-UTC-civil and adopter-compatibility arms, plus the changeset the release gate requires for `packages/**`.
 3. The delivery role writes the pages the documentation truth table pins and re-pins that table in one commit; `@doc-syncer` reconciles only the pages the table does not pin and verifies the pinned suites stay green without further edits.
 4. The human owner accepts or rejects this record at the GH-382 pull-request review; the record is not self-accepting.
 

@@ -28,10 +28,12 @@ summary: >-
   without a promised field path; a semantically invalid list refused by the
   parser naming the field) on both shapes under the delivered
   configuration-invalid identities, with the profile duplicate-window identity
-  extended to span plus normalised day set; the committed policy and shipped
-  default corrected to the owner directive (each provider window 06:00-10:00 in
-  its own declared zone, both `UTC` today, with a weekday set, and a fresh
-  install inheriting it); the re-pinned GH-374 documentation truth table, so the
+  extended to span plus normalised day set; the committed policy corrected to the
+  owner directive (each provider window 06:00-10:00 in its own declared zone,
+  both `UTC` today, with a weekday set) while the shipped default stays day-less,
+  so a fresh installation keeps the delivered daily window and no adopter's
+  day-less declaration inherits a weekday restriction; the re-pinned GH-374
+  documentation truth table, so the
   guide pages stop requiring the daily admission window and the now-true
   weekday-only claims leave the retired-claim set without weakening the guard;
   and the
