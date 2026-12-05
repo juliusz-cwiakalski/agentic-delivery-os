@@ -12,25 +12,9 @@ import {
   type CredentialResolutionFailure,
   DELIVERY_RESULT_TOKENS,
   ERROR_TABLE,
+  PARK_EVIDENCE_FIELDS,
   type ProviderParkEvidence,
 } from "../../packages/core/src/contracts/index";
-
-const PARK_EVIDENCE_FIELDS = [
-  "providerName",
-  "chainName",
-  "conditionKinds",
-  "waitSeconds",
-  "resetEpochMs",
-  "httpStatus",
-  "failureClass",
-  "credentialRefName",
-  "timezone",
-  "budgetName",
-  "budgetScope",
-  "budgetBasis",
-  "budgetMeasured",
-  "budgetCeiling",
-] as const;
 
 const CREDENTIAL_ROW_FIELDS = [
   "code",

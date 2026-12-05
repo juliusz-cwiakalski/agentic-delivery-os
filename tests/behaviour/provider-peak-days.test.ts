@@ -462,3 +462,67 @@ describe("TC-WDAY-031 a day-less adopter configuration validates and parks every
     }
   });
 });
+
+describe("TC-WDAY-001 a governed weekday inside the interval parks with the named expiry", () => {
+  test("the weekday park carries the interval, identity and canonical evidence", () => {
+    const window = {
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      bufferSeconds: 0,
+      days: [...WEEKDAYS],
+    };
+    const monday = Date.UTC(2026, 5, 1, 7, 0, 0);
+    const first = evaluatePeakWindow(window, monday);
+    expect(first.status).toBe("parked");
+    if (first.status !== "parked") return;
+    expect(first.kind).toBe("peak-window");
+    expect(first.announcementCode).toBe("provider.peak.parked");
+    expect(first.expiresAtMs).toBe(Date.UTC(2026, 5, 1, 10, 0, 0));
+    expect(first.evidence.days).toEqual([...WEEKDAYS]);
+    expect(JSON.stringify(evaluatePeakWindow(window, monday))).toBe(JSON.stringify(first));
+  });
+});
+
+describe("TC-WDAY-003 a day-less window parks on all seven civil weekdays", () => {
+  test("all seven weekdays park and the input object is not mutated", () => {
+    const window = {
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      bufferSeconds: 0,
+    };
+    for (let offset = 0; offset < 7; offset += 1) {
+      const result = evaluatePeakWindow(window, Date.UTC(2026, 5, 1 + offset, 7, 0, 0));
+      expect([offset, result.status]).toEqual([offset, "parked"]);
+      if (result.status === "parked") {
+        expect(result.evidence.days).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+      }
+    }
+    expect(Object.hasOwn(window, "days")).toBe(false);
+  });
+});
+
+describe("TC-WDAY-004 a non-canonical declared day order renders canonically", () => {
+  test("evidence is mon..sun order regardless of declaration order", () => {
+    const window = {
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      bufferSeconds: 0,
+      days: ["fri", "mon", "wed"],
+    };
+    const monday = Date.UTC(2026, 5, 1, 7, 0, 0);
+    const result = evaluatePeakWindow(window, monday);
+    expect(result.status).toBe("parked");
+    if (result.status !== "parked") return;
+    expect(result.evidence.days).toEqual(["mon", "wed", "fri"]);
+    const single = evaluatePeakWindow({ ...window, days: ["thu"] }, Date.UTC(2026, 5, 4, 7, 0, 0));
+    if (single.status === "parked") expect(single.evidence.days).toEqual(["thu"]);
+    const canonical = evaluatePeakWindow({ ...window, days: ["mon", "wed", "fri"] }, monday);
+    if (canonical.status === "parked")
+      expect(canonical.evidence.days).toEqual(["mon", "wed", "fri"]);
+    const runs = [evaluatePeakWindow(window, monday), evaluatePeakWindow(window, monday)];
+    expect(JSON.stringify(runs[0])).toBe(JSON.stringify(runs[1]));
+  });
+});

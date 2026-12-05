@@ -145,9 +145,9 @@ describe("TC-PROV-001 contract surface", () => {
     expect(PROVIDER_MIGRATE_MAX_SOURCES).toBe(64);
   });
 
-  test("evidence allowlists are exactly fourteen and seventeen fields", () => {
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(17);
+  test("evidence allowlists are exactly fifteen and eighteen fields", () => {
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
     expect([...PARK_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.park);
     expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.announcement);
   });

@@ -225,12 +225,21 @@ export const evaluatePeakWindow = (
     bufferAfterSeconds: 0,
   });
   const waitSeconds = Math.floor((expiresAtMs - nowMs) / 1_000);
+  const governingDays =
+    window.days === undefined
+      ? [...PROVIDER_PEAK_DAYS]
+      : PROVIDER_PEAK_DAYS.filter((day) => window.days?.includes(day));
   return {
     status: "parked",
     kind: "peak-window",
     waitSeconds,
     expiresAtMs,
     announcementCode: "provider.peak.parked",
-    evidence: { conditionKinds: ["peak-window"], waitSeconds, timezone: window.timezone },
+    evidence: {
+      conditionKinds: ["peak-window"],
+      waitSeconds,
+      timezone: window.timezone,
+      days: governingDays,
+    },
   };
 };

@@ -143,8 +143,8 @@ export const PROVIDER_PARK_RECORD_KEY = "provider.parks" as const;
 export const PROVIDER_ANNOUNCEMENT_RECORD_KEY = "provider.announcements" as const;
 
 /**
- * The closed fourteen-field park evidence allowlist (DM-10, NFR-5; GH-350 adds
- * `timezone` plus the five budget fields).
+ * The closed fifteen-field park evidence allowlist (DM-10, NFR-5; GH-350 adds
+ * `timezone` plus the five budget fields; GH-382 appends the governing `days`).
  */
 export const PARK_EVIDENCE_FIELDS = [
   "providerName",
@@ -161,11 +161,13 @@ export const PARK_EVIDENCE_FIELDS = [
   "budgetBasis",
   "budgetMeasured",
   "budgetCeiling",
+  "days",
 ] as const;
 
 /**
- * The closed seventeen-field announcement evidence allowlist (DM-11, NFR-5;
- * GH-350 spreads the fourteen-field park list and adds three).
+ * The closed eighteen-field announcement evidence allowlist (DM-11, NFR-5;
+ * GH-350 spreads the fourteen-field park list and adds three; GH-382 inherits
+ * the appended `days`).
  */
 export const ANNOUNCEMENT_EVIDENCE_FIELDS = [
   ...PARK_EVIDENCE_FIELDS,
@@ -305,7 +307,7 @@ export type CombinedProviderCondition =
       readonly evidence: ProviderParkEvidence;
     };
 
-/** The park evidence shape: exactly the fourteen allowlisted fields, all optional. */
+/** The park evidence shape: exactly the fifteen allowlisted fields, all optional. */
 export type ProviderParkEvidence = {
   readonly providerName?: string;
   readonly chainName?: string;
@@ -321,9 +323,15 @@ export type ProviderParkEvidence = {
   readonly budgetBasis?: ProviderBudgetBasis;
   readonly budgetMeasured?: number;
   readonly budgetCeiling?: number;
+  /**
+   * The effective governing day set of a `peak-window` condition (GH-382,
+   * DM-4), in canonical `mon`..`sun` order; optional so a persisted record
+   * written before the member stays valid.
+   */
+  readonly days?: readonly (typeof PROVIDER_PEAK_DAYS)[number][];
 };
 
-/** The announcement evidence shape: the fourteen base fields plus three (max 17). */
+/** The announcement evidence shape: the fifteen base fields plus three (max 18). */
 export type ProviderAnnouncementEvidence = ProviderParkEvidence & {
   readonly parkName?: string;
   readonly parkExpiresAt?: string;

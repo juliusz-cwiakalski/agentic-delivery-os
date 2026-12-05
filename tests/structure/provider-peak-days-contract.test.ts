@@ -14,6 +14,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
+import {
+  ANNOUNCEMENT_EVIDENCE_FIELDS,
+  PARK_EVIDENCE_FIELDS,
+  PROVIDER_EVIDENCE_MAX_BYTES,
+  PROVIDER_EVIDENCE_MAX_FIELDS,
+} from "../../packages/core/src/contracts/provider";
 
 const ROOT = process.cwd();
 const PROVIDER_CONTRACT = "packages/core/src/contracts/provider.ts";
@@ -249,5 +255,27 @@ describe("TC-WDAY-033 arm 5b the vocabulary is imported where the rule lives", (
     }
     const rules = readFileSync(join(ROOT, "packages/core/src/provider/peak-rules.ts"), "utf8");
     expect(rules).toContain("PROVIDER_PEAK_DAYS");
+  });
+});
+
+/* ----------------------------- arms 2 and 3 ----------------------------- */
+
+describe("TC-WDAY-033 arm 2 the allowlist grows by exactly one within the bound", () => {
+  test("park evidence is fifteen fields ending in days, announcement eighteen, bounds unchanged", () => {
+    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(15);
+    expect(PARK_EVIDENCE_FIELDS.at(-1)).toBe("days");
+    expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toHaveLength(18);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toContain("days");
+    expect(PROVIDER_EVIDENCE_MAX_FIELDS).toBe(20);
+    expect(PROVIDER_EVIDENCE_MAX_BYTES).toBe(1024);
+  });
+});
+
+describe("TC-WDAY-033 arm 3 the evidence member is optional over the closed token union", () => {
+  test("ProviderParkEvidence.days is optional and typed as the closed token list", () => {
+    const alias = typeAlias(PROVIDER_CONTRACT, "ProviderParkEvidence");
+    const days = member(alias, "days");
+    expect(days.questionToken).toBeDefined();
+    expect(days.type?.getText()).toContain("PROVIDER_PEAK_DAYS");
   });
 });

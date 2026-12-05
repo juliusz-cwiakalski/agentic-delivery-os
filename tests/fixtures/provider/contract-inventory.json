@@ -162,7 +162,8 @@
       "budgetScope",
       "budgetBasis",
       "budgetMeasured",
-      "budgetCeiling"
+      "budgetCeiling",
+      "days"
     ],
     "announcement": [
       "providerName",
@@ -179,6 +180,7 @@
       "budgetBasis",
       "budgetMeasured",
       "budgetCeiling",
+      "days",
       "parkName",
       "parkExpiresAt",
       "announcementCode"

@@ -53,8 +53,8 @@ describe("TC-PROV-049 evidence bounds and closed allowlists", () => {
     };
     expect(evidenceFailures(max.park, parkAllowlist)).toEqual([]);
     expect(evidenceFailures(max.announcement, announcementAllowlist)).toEqual([]);
-    expect(Object.keys(max.park)).toHaveLength(14);
-    expect(Object.keys(max.announcement)).toHaveLength(17);
+    expect(Object.keys(max.park)).toHaveLength(15);
+    expect(Object.keys(max.announcement)).toHaveLength(18);
     expect(PROVIDER_EVIDENCE_MAX_BYTES).toBe(1024);
     expect(PROVIDER_EVIDENCE_MAX_FIELDS).toBe(20);
   });
@@ -72,11 +72,11 @@ describe("TC-PROV-049 evidence bounds and closed allowlists", () => {
     expect(unknown.join("\n")).toContain("unknown evidence key rawBody");
   });
 
-  test("the two allowlists are the closed fourteen and seventeen fields", () => {
+  test("the two allowlists are the closed fifteen and eighteen fields", () => {
     expect(PARK_EVIDENCE_FIELDS).toEqual(parkAllowlist);
     expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toEqual(announcementAllowlist);
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(17);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
   });
 
   test("announcement evidence filters unknown keys and the bounds still reject", () => {
@@ -119,15 +119,15 @@ describe("TC-PROV-049 evidence bounds and closed allowlists", () => {
 const allowlistFixture = (name: string): string[] => (fixture(name) as { fields: string[] }).fields;
 
 describe("GH-350 TC-BUD-015 the five budget fields and the stated arithmetic", () => {
-  test("the allowlist constants and the stated arithmetic are exactly 14 and 17", () => {
+  test("the allowlist constants and the stated arithmetic are exactly 15 and 18", () => {
     const park = allowlistFixture("park-allowlist.json");
     const announcement = allowlistFixture("announcement-allowlist.json");
     expect(park).toEqual(PARK_EVIDENCE_FIELDS);
     expect(announcement).toEqual(ANNOUNCEMENT_EVIDENCE_FIELDS);
-    // Eight delivered base fields + timezone + the five budget fields.
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(8 + 1 + 5);
+    // Eight delivered base fields + timezone + the five budget fields + days.
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(8 + 1 + 5 + 1);
     // The announcement list spreads the park list and adds three.
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(8 + 1 + 5 + 3);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(8 + 1 + 5 + 1 + 3);
     expect(PARK_EVIDENCE_FIELDS.filter((field) => field.startsWith("budget"))).toEqual([
       "budgetName",
       "budgetScope",
@@ -193,7 +193,7 @@ describe("GH-350 TC-CONFORM-004 the maximal object is constructed, never inferre
       readonly announcement: Record<string, unknown>;
     };
 
-  test("the constructed maximal park is 14 fields and the maximal announcement 17", () => {
+  test("the constructed maximal park is 15 fields and the maximal announcement 18", () => {
     const max = MAX();
     expect(Object.keys(max.park).sort()).toEqual([...PARK_EVIDENCE_FIELDS].sort());
     expect(Object.keys(max.announcement).sort()).toEqual([...ANNOUNCEMENT_EVIDENCE_FIELDS].sort());
@@ -218,6 +218,7 @@ describe("GH-350 TC-CONFORM-004 the maximal object is constructed, never inferre
       "budgetBasis",
       "budgetMeasured",
       "budgetCeiling",
+      "days",
     ]);
   });
 
@@ -283,8 +284,8 @@ describe("GH-350 TC-CONFORM-004 the maximal object is constructed, never inferre
     expect(evidenceFailures(manyFields, ANNOUNCEMENT_EVIDENCE_FIELDS).join("\n")).toContain(
       "too many fields: 21",
     );
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(PARK_EVIDENCE_FIELDS).not.toHaveLength(15);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(PARK_EVIDENCE_FIELDS).not.toHaveLength(16);
   });
 });
 
