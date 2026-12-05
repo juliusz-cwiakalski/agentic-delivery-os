@@ -212,7 +212,13 @@ const refusalOf = (
       ...(outcome.observedGeneration === undefined
         ? []
         : [`observed generation ${outcome.observedGeneration}`]),
-      `next: ${outcome.nextCommand || contractNextCommand({ verb: "add", changeRef: ref })}`,
+      // R-2: a change with no contract has one first action — write the
+      // contract. The verb-specific next command would fail the same way.
+      `next: ${
+        outcome.detail.startsWith("no contract is stored")
+          ? `contract set ${ref}`
+          : outcome.nextCommand || contractNextCommand({ verb: "add", changeRef: ref })
+      }`,
     ].join("; "),
   },
 });

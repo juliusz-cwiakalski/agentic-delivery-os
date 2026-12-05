@@ -4,7 +4,7 @@
  * and no surface map is created (AC-F4-1, AC-G1-14, DEC-19, Appendix C).
  */
 import { describe, expect, test } from "bun:test";
-import { lintChange } from "@delivery-os/core";
+import { globToRegExp, lintChange } from "@delivery-os/core";
 import type { LintChangeOutcome } from "@delivery-os/core";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import {
@@ -93,5 +93,30 @@ describe("TC-LINT-007 the path step reports out-of-scope and unmodified while th
     // 5. No surface map is created: the change folder keeps only its contract.
     expect(harness.folderFiles()).toEqual([`chg-${CHANGE_REF}-contract.yaml`]);
     harness.dispose();
+  });
+});
+
+describe("TC-LINT-007 a `?` glob is exactly one character and a `?` glob matching nothing is refused (R-5)", () => {
+  test("the glob is one character and the path step refuses an unmatched declared glob", () => {
+    // `?` is exactly one character inside a segment; never a run and never zero.
+    expect(globToRegExp("pr?be.ts").test("pr1be.ts")).toBe(true);
+    expect(globToRegExp("pr?be.ts").test("prbe.ts")).toBe(false);
+    expect(globToRegExp("pr?be.ts").test("pr-anything-be.ts")).toBe(false);
+
+    // A declared `?` glob that matches nothing fails the path step.
+    const value = baseValue();
+    const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.paths = ["packages/core/src/pr?be.ts"];
+    const harness = createHarness({ contract: canonical(value), diff: [], pathExists: () => false });
+    try {
+      const outcome = lintChange(harness.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(false);
+      if (outcome.ok) return;
+      expect(outcome.code).toBe("change.ref.unresolved");
+      expect(outcome.field).toContain("paths[0].path");
+    } finally {
+      harness.dispose();
+    }
   });
 });

@@ -69,3 +69,19 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
     expect(healthy.commits).toHaveLength(1);
   });
 });
+
+describe("TC-WRITE-004 an alias-carrying write records the alias mapping on the applied event (R-7)", () => {
+  test("the applied contract.written carries the alias-to-identifier mapping", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const applied = await write(target, {
+      idempotencyKey: "idem-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      form: { item: { alias: "sync", type: "example", statement: "the alias criterion" } },
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(applied.report.aliases).toEqual({ sync: "AC-03" });
+    const event = target.events().find((entry) => entry.kind === "contract.written");
+    expect(event?.payload.aliases).toEqual({ sync: "AC-03" });
+  });
+});

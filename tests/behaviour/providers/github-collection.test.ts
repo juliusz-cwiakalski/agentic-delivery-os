@@ -634,3 +634,75 @@ describe("TC-BACKLOG-002 the content write creates and updates, never lands", ()
     });
   }
 });
+
+describe("TC-PREFLIGHT-009e the comment read follows the provider's pages to a declared bound (R-4, R-8)", () => {
+  const issueUrl = `${instance.baseUrl}${repoPath}/issues/900`;
+  const commentsUrl = (page: number): string =>
+    `${issueUrl}/comments?per_page=100&page=${String(page)}`;
+  const issue = {
+    number: 900,
+    title: "the issue with comments",
+    state: "open",
+    milestone: { title: "M4: test milestone" },
+  };
+  const comment = (id: number): Record<string, unknown> => ({
+    id,
+    body: `comment ${String(id)}`,
+    user: { login: "owner" },
+  });
+
+  test("a present comment set is carried with its bodies", async () => {
+    const transport = createFixtureTransport([
+      { url: issueUrl, body: issue },
+      { url: commentsUrl(1), body: [comment(1), comment(2)] },
+    ]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const observation = await client.readWorkItemObservation("900", { includeComments: true });
+    expect(observation.observation).toBe("observed");
+    if (observation.observation !== "observed") return;
+    expect(observation.value.comments?.map((entry) => entry.body)).toEqual([
+      "comment 1",
+      "comment 2",
+    ]);
+    expect(transport.requests.some((request) => request.url === commentsUrl(1))).toBe(true);
+  });
+
+  test("the hundred-and-first comment is read from the second page, never reported absent", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => comment(index + 1));
+    const transport = createFixtureTransport([
+      { url: issueUrl, body: issue },
+      { url: commentsUrl(1), body: firstPage },
+      { url: commentsUrl(2), body: [comment(101)] },
+    ]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const observation = await client.readWorkItemObservation("900", { includeComments: true });
+    expect(observation.observation).toBe("observed");
+    if (observation.observation !== "observed") return;
+    expect(observation.value.comments).toHaveLength(101);
+    expect(observation.value.comments?.[100]?.body).toBe("comment 101");
+  });
+
+  test("a failed comments request leaves the set unknown, never empty", async () => {
+    const transport = createFixtureTransport([
+      { url: issueUrl, body: issue },
+      { url: commentsUrl(1), body: {}, status: 500 },
+    ]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const observation = await client.readWorkItemObservation("900", { includeComments: true });
+    expect(observation.observation).toBe("observed");
+    if (observation.observation !== "observed") return;
+    expect(observation.value.comments).toBeUndefined();
+  });
+
+  test("a non-array comments body leaves the set unknown, never empty", async () => {
+    const transport = createFixtureTransport([
+      { url: issueUrl, body: issue },
+      { url: commentsUrl(1), body: { not: "a list" } },
+    ]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const observation = await client.readWorkItemObservation("900", { includeComments: true });
+    expect(observation.observation).toBe("observed");
+    if (observation.observation !== "observed") return;
+    expect(observation.value.comments).toBeUndefined();
+  });
+});

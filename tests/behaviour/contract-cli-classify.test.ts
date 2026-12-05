@@ -174,3 +174,39 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
     expect(event?.payload.flags).toEqual(["security"]);
   });
 });
+
+describe("TC-CLI-004 classify on a change with no contract and with an unknown milestone (R-2, N-14)", () => {
+  test("a change with no contract answers the stored-document refusal and names the first action", async () => {
+    const target = createHarness();
+    harness = target;
+    const refused = await invoke(
+      target,
+      ["classify", CHANGE_REF, "--confirm", "contract"],
+      { "--confirm": "contract", "--role": "pm" },
+    );
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.schema.invalid");
+    expect(String(error?.summary)).toContain("no contract is stored");
+    expect(String(error?.summary)).toContain(`next: contract set ${CHANGE_REF}`);
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+  });
+
+  test("classify passes a milestone-carrying contract when the milestone source is unreadable (N-14)", async () => {
+    const withMilestone = CONTRACT_AT_FOUR.replace(
+      'kind: "feature"',
+      'kind: "feature"\nmilestone: "M4: test milestone"',
+    );
+    const target = createHarness({ contract: withMilestone });
+    harness = target;
+    const confirmed = await invoke(
+      target,
+      ["classify", CHANGE_REF, "--confirm", "contract"],
+      { "--confirm": "contract", "--role": "pm" },
+    );
+    expect(confirmed.arm).toBe("contract");
+    expect(storedContract(target).flags.active).toEqual(["contract"]);
+  });
+});

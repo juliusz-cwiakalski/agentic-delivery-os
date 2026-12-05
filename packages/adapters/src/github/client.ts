@@ -404,41 +404,57 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
   };
 
   /**
-   * Read one issue's comment bodies (F-22): one bounded request over the
-   * provider's comment set. A refusal leaves the set absent, so an unknown
-   * comment set is never reported as an empty one.
+   * Read one issue's comment bodies (F-22, R-4): every page up to a declared
+   * bound, so a block past the first hundred comments is read rather than
+   * reported absent. A refusal or a bound reached with a full page leaves the set
+   * absent, so a truncated read is never reported as a known-empty one.
    */
+  const COMMENT_PAGE_SIZE = 100;
+  const COMMENT_MAX_PAGES = 10;
   const readCommentBodies = async (
     entityId: string,
     headers: Readonly<Record<string, string>>,
   ): Promise<readonly WorkItemComment[] | undefined> => {
-    try {
-      const response = await transport.send({
-        url: `${baseUrl}${repositoryPath}/issues/${encodeURIComponent(entityId)}/comments?per_page=100`,
-        method: "GET",
-        headers,
-        timeoutMs,
-      });
+    const readPage = async (
+      page: number,
+    ): Promise<{ readonly status: number; readonly body: unknown } | undefined> => {
+      try {
+        return await transport.send({
+          url: `${baseUrl}${repositoryPath}/issues/${encodeURIComponent(entityId)}/comments?per_page=${String(COMMENT_PAGE_SIZE)}&page=${String(page)}`,
+          method: "GET",
+          headers,
+          timeoutMs,
+        });
+      } catch {
+        return undefined;
+      }
+    };
+    const comments: WorkItemComment[] = [];
+    for (let page = 1; page <= COMMENT_MAX_PAGES; page += 1) {
+      const response = await readPage(page);
+      if (response === undefined) return undefined;
       if (response.status < 200 || response.status >= 300) return undefined;
       if (!Array.isArray(response.body)) return undefined;
-      return response.body.flatMap((entry) => {
-        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return [];
+      for (const entry of response.body) {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
         const record = entry as Record<string, unknown>;
         const id = record.id;
         const body = record.body;
         if ((typeof id !== "string" && typeof id !== "number") || typeof body !== "string") {
-          return [];
+          continue;
         }
         const user =
           typeof record.user === "object" && record.user !== null
             ? (record.user as Record<string, unknown>)
             : undefined;
         const login = typeof user?.login === "string" ? user.login : "";
-        return [{ commentId: String(id), authorAccount: login, body }];
-      });
-    } catch {
-      return undefined;
+        comments.push({ commentId: String(id), authorAccount: login, body });
+      }
+      if (response.body.length < COMMENT_PAGE_SIZE) return comments;
     }
+    // The declared bound was reached with a full page: there may be more, so the
+    // set is unknown, never a known-complete one.
+    return undefined;
   };
 
   const withCommentBodies = async (

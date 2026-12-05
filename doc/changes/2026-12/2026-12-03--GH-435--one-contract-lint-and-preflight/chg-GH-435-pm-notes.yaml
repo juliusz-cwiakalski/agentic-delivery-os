@@ -2158,3 +2158,17 @@ notes:
       78-AC/82-TC ledger is unchanged; phase 16 owns none."
     type: info
     date: "2026-12-05"
+  - text: >-
+      Phase 17 R-6: the iteration-3 remediation range touched 42 paths outside the
+      change folder; the eight paths the phase-16 note left partly undeclared are
+      now declared in phase 17's scope with their reasons:
+      packages/adapters/src/git/index.ts, packages/core/src/contracts/index.ts,
+      packages/core/src/domain/contract-compact-form.ts, packages/core/src/domain/index.ts,
+      tests/behaviour/providers/github-collection.test.ts,
+      tests/behaviour/seat-binding-admission.test.ts,
+      tests/fixtures/ports/v1-contract-inventory.json and
+      tests/structure/content-inventory.test.ts. The phase-16 verify line 1 count is
+      corrected here, not by rewriting phase 16: the six files give 47 pass/0 fail at
+      HEAD 8c7fa4761, not 46.
+    type: info
+    date: "2026-12-05"

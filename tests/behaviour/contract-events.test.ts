@@ -90,11 +90,18 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
       form: { item: { type: "example", statement: "the first criterion, tightened" } },
     });
     expect(revise.ok).toBe(true);
+
+    // N-9, R-7: an alias-carrying write records the alias mapping on the event.
+    const aliasAdd = await write(target, {
+      idempotencyKey: "idem-40404040404040404040404040404040",
+      form: { item: { alias: "sync", type: "example", statement: "the alias write" } },
+    });
+    expect(aliasAdd.ok).toBe(true);
     const events = writtenEvents(target);
-    expect(events).toHaveLength(3);
+    expect(events).toHaveLength(4);
 
     // The declared payload key set is exact: the four required members, plus
-    // `allocations` only when the write minted one (N-9).
+    // `allocations` and `aliases` only when the write minted/tracked one (N-9).
     for (const event of events) {
       const keys = Object.keys(event.payload).sort();
       const expected = [...CONTRACT_WRITTEN_PAYLOAD_FIELDS.required];
@@ -102,6 +109,10 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
         expect(Array.isArray(event.payload.allocations)).toBe(true);
         expected.push("allocations");
         expect((event.payload.allocations as readonly unknown[]).length).toBeGreaterThan(0);
+      }
+      if ("aliases" in event.payload) {
+        expect(typeof event.payload.aliases).toBe("object");
+        expected.push("aliases");
       }
       expect(keys).toEqual([...expected].sort());
       expect(payloadFieldViolations("contract.written", event.payload)).toEqual([]);

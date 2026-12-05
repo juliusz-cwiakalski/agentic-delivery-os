@@ -318,7 +318,7 @@ export const MAX_CHANGED_LITERALS = 40;
 export const MAX_PATH_LITERALS = 40;
 
 /** The disclosure an unreadable milestone source reports (N-14, DEC-21). */
-export const MILESTONE_UNREADABLE_DISCLOSURE =
+const MILESTONE_UNREADABLE_DISCLOSURE =
   "the milestone source is unreadable; the milestone rule was not applied";
 
 /** The envelope's reported literal occurrences are capped and the cap named (N-10). */

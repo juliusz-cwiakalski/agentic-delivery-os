@@ -207,3 +207,69 @@ describe("TC-WRITE-003 a replay returns the recorded result with one revision an
     expect(replay.report.allocations).toEqual(applied);
   });
 });
+
+describe("TC-WRITE-003 a stale retry of a revise and of an alias-carrying write keeps its result (R-1, R-7)", () => {
+  test("the revise replays with no allocation and the alias write with its mapping", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+
+    const aliasKey = "idem-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const aliasFirst = await write(target, {
+      idempotencyKey: aliasKey,
+      form: { item: { alias: "sync", type: "example", statement: "the alias write" } },
+    });
+    expect(aliasFirst.ok).toBe(true);
+    if (!aliasFirst.ok) return;
+    expect(aliasFirst.report.aliases).toEqual({ sync: "AC-03" });
+
+    const reviseKey = "idem-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const reviseFirst = await write(target, {
+      verb: "revise",
+      section: "criteria",
+      itemId: "AC-01",
+      reason: "tighten the first criterion",
+      idempotencyKey: reviseKey,
+      form: { item: { type: "example", statement: "the first criterion, revised" } },
+    });
+    expect(reviseFirst.ok).toBe(true);
+    if (!reviseFirst.ok) return;
+    expect(reviseFirst.report.allocations).toEqual([]);
+
+    // A later write lands; both earlier commands are now stale retries.
+    const later = await write(target, {
+      idempotencyKey: "idem-cccccccccccccccccccccccccccccc",
+      form: { item: { type: "example", statement: "the later write" } },
+    });
+    expect(later.ok).toBe(true);
+    if (!later.ok) return;
+    const events = target.events().filter((event) => event.kind === "contract.written").length;
+    const commits = target.commits.length;
+
+    const aliasReplay = await write(target, {
+      idempotencyKey: aliasKey,
+      form: { item: { alias: "sync", type: "example", statement: "the alias write" } },
+    });
+    expect(aliasReplay.ok).toBe(true);
+    if (!aliasReplay.ok) return;
+    expect(aliasReplay.report.replayed).toBe(true);
+    expect(aliasReplay.report.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(aliasReplay.report.aliases).toEqual({ sync: "AC-03" });
+
+    const reviseReplay = await write(target, {
+      verb: "revise",
+      section: "criteria",
+      itemId: "AC-01",
+      reason: "tighten the first criterion",
+      idempotencyKey: reviseKey,
+      form: { item: { type: "example", statement: "the first criterion, revised" } },
+    });
+    expect(reviseReplay.ok).toBe(true);
+    if (!reviseReplay.ok) return;
+    expect(reviseReplay.report.replayed).toBe(true);
+    expect(reviseReplay.report.allocations).toEqual([]);
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(
+      events,
+    );
+    expect(target.commits).toHaveLength(commits);
+  });
+});

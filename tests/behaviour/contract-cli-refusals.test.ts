@@ -177,3 +177,14 @@ describe("TC-CLI-007 every contract write reports state and the next allowed com
     }
   });
 });
+
+describe("TC-CLI-007 a change with no contract names the failing input and the first action (R-2)", () => {
+  test("the stored-document refusal names the first action, not a failing next command", async () => {
+    const target = createHarness();
+    harness = target;
+    const refused = await add(target, "contract-author");
+    expect(codeOf(refused)).toBe("change.schema.invalid");
+    expect(summaryOf(refused)).toContain("no contract is stored");
+    expect(summaryOf(refused)).toContain(`next: contract set ${CHANGE_REF}`);
+  });
+});

@@ -278,5 +278,5 @@ export const CHANGE_CLASSIFIED_PAYLOAD_FIELDS = {
 /** The `contract.written` payload key set (EVT-CONTRACT-WRITTEN). */
 export const CONTRACT_WRITTEN_PAYLOAD_FIELDS = {
   required: ["revision", "sections", "reason", "throughCommand"],
-  optional: ["allocations"],
+  optional: ["allocations", "aliases"],
 } as const;

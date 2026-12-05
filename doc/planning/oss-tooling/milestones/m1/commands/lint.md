@@ -114,8 +114,14 @@ The change target raises only the `change` kind's closed rows:
 `change.paths.out-of-scope`, `change.paths.unmodified`, `change.map.protected`,
 `change.map.narrowed`, `change.command.not-allowed`,
 `change.secret.detected`, `change.canonical.diverges` and
-`change.provenance.missing`. It mints no row of its own; a warning uses
-`change.paths.undeclared` and is never a gate.
+`change.provenance.missing`. It mints no row of its own; a warning uses one of
+the six kinds `change.paths.undeclared`, `change.paths.not-started`,
+`change.paths.capped`, `ci-mirror-missing`, `flag-escalation` and `measure`,
+and is never a gate. `change.paths.unmodified` applies only once delivery has
+started (at least one declared write path is in the diff); before then the run
+reports `change.paths.not-started`. An unreadable milestone source applies no
+milestone rule and is disclosed as `the milestone source is unreadable; the
+milestone rule was not applied`.
 
 ## SEE ALSO
 

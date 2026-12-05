@@ -973,6 +973,11 @@ const mergeContractValue = (
                   id: allocation.id,
                 })),
               }),
+          // R-7: the alias-to-identifier mapping is part of the applied result,
+          // so a replay returns exactly what the first run returned.
+          ...(Object.keys(prepared.mapping.aliases).length === 0
+            ? {}
+            : { aliases: prepared.mapping.aliases }),
         },
       },
     };
@@ -1319,6 +1324,8 @@ const mergeContractValue = (
                 id: allocation.id,
               })),
             }),
+        // R-7: the applied event records the alias mapping beside the allocations.
+        ...(Object.keys(aliases).length === 0 ? {} : { aliases }),
       },
     },
   };
@@ -1359,6 +1366,23 @@ const allocationsOfEventPayload = (
     if (typeof prefix === "string" && typeof id === "string") allocations.push({ prefix, id });
   }
   return allocations;
+};
+
+/**
+ * The alias mapping an applied `contract.written` event carries (R-7): a replay
+ * returns the mapping its first run returned, never an empty one.
+ */
+const aliasesOfEventPayload = (
+  payload: Readonly<Record<string, unknown>> | undefined,
+): Readonly<Record<string, string>> => {
+  if (payload === undefined) return {};
+  const value = payload.aliases;
+  if (!isRecord(value)) return {};
+  const aliases: Record<string, string> = {};
+  for (const [alias, id] of Object.entries(value)) {
+    if (typeof id === "string") aliases[alias] = id;
+  }
+  return aliases;
 };
 
 /**
@@ -1654,7 +1678,11 @@ export const runContractWrite = async (
         // N-4: a classification that changes nothing answers as a replay and
         // never reaches the commit primitive; a re-confirm leaves a different
         // flag state, so its event key differs and the change is recorded.
-        if (document === undefined || !classificationChanges(document, request)) return true;
+        // R-2: a change with no stored contract is not a replay — the receipt
+        // arm would name a receipt that does not exist. The mutation answers the
+        // stored-document refusal instead.
+        if (document === undefined) return false;
+        if (!classificationChanges(document, request)) return true;
         const key = deriveCapsuleEventKey([
           request.changeRef,
           request.verb,
@@ -1779,7 +1807,12 @@ export const runContractWrite = async (
                 runtime.capsule.eventPayload?.(located.folder, eventKey),
               ) ?? recoverAllocations(outcome.document, request))
             : [],
-      aliases: mutation?.ok === true ? mutation.mapping.aliases : {},
+      aliases:
+        mutation?.ok === true
+          ? mutation.mapping.aliases
+          : outcome.report.replayed
+            ? aliasesOfEventPayload(runtime.capsule.eventPayload?.(located.folder, eventKey))
+            : {},
     },
   };
 };

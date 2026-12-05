@@ -74,7 +74,7 @@ export const LINT_CHANGE_WARNING_KINDS = [
 export type LintChangeWarningKind = (typeof LINT_CHANGE_WARNING_KINDS)[number];
 
 /** The disclosure an unreadable milestone source reports (N-14, DEC-21). */
-export const MILESTONE_UNREADABLE_DISCLOSURE =
+const MILESTONE_UNREADABLE_DISCLOSURE =
   "the milestone source is unreadable; the milestone rule was not applied";
 
 /** The two surface-map codes the path step declares and reports verified-empty until T4. */
@@ -464,7 +464,8 @@ const declaredPathsOf = (document: ContractDocument): readonly DeclaredPath[] =>
 const coversPath = (declared: string, target: string): boolean => {
   if (declared.endsWith("/")) return target.startsWith(declared);
   if (declared.includes("*") || declared.includes("?")) {
-    return globToRegExp(declared.replace(/\?/gu, "*")).test(target);
+    // R-5: `?` is one character, so it is never widened to `*`.
+    return globToRegExp(declared).test(target);
   }
   return false;
 };

@@ -158,3 +158,25 @@ describe("TC-CLI-002 contract add appends one item or a list, and --id updates w
     }
   });
 });
+
+describe("TC-CLI-002 a replayed alias-carrying write returns its mapping (R-7)", () => {
+  test("a stale retry of an alias write returns the alias-to-identifier mapping", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const text = '{item: {alias: "sync", type: "example", statement: "the alias write"}}\n';
+    const first = await add(target, "alias-replay.yaml", text);
+    expect(first.arm).toBe("contract");
+    expect(first.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(first.aliases).toEqual({ sync: "AC-03" });
+
+    // A later write lands in between.
+    const later = await add(target, "later.yaml", criterionItem("the later criterion"));
+    expect(later.arm).toBe("contract");
+
+    // The same alias command retried replays and returns the first mapping.
+    const replay = await add(target, "alias-replay.yaml", text);
+    expect(replay.replayed).toBe(true);
+    expect(replay.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(replay.aliases).toEqual({ sync: "AC-03" });
+  });
+});

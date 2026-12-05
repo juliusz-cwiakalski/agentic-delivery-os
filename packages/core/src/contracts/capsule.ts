@@ -121,7 +121,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],
-    optional: ["allocations"],
+    optional: ["allocations", "aliases"],
   },
 } as const;
 

@@ -3634,10 +3634,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     let pathWalkUsed = false;
     let pathWalkExhausted = false;
     const pathOrGlobExists = (path: string): boolean => {
-      // N-15: `?` is a glob, like the scope classifier treats it.
+      // R-5: `?` is exactly one character in `globToRegExp`; it is not widened
+      // to `*`.
       if (!path.includes("*") && !path.includes("?")) return existsSync(join(cwd, path));
       pathWalkUsed = true;
-      const pattern = globToRegExp(path.replace(/\?/gu, "*"));
+      const pattern = globToRegExp(path);
       const stack: string[] = [cwd];
       let seen = 0;
       while (stack.length > 0 && seen < PATH_WALK_FILE_CAP) {

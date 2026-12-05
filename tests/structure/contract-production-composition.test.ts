@@ -27,6 +27,7 @@ import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
+import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 
 const REF = "GH-900";
 const BRANCH = "feat/GH-900/contract-probe";
@@ -130,7 +131,11 @@ export type Composition = {
 };
 
 /** Build one real checkout with the production inputs and compose the program. */
-const buildComposition = async (): Promise<Composition> => {
+const buildComposition = async (
+  options: {
+    readonly transport?: ProviderTransport;
+  } = {},
+): Promise<Composition> => {
   // The production commit seam spawns git with the process environment; the
   // fixture pins it so a host signing config cannot break the commit.
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
@@ -174,6 +179,30 @@ const buildComposition = async (): Promise<Composition> => {
     GIT_CONFIG_SYSTEM: "/dev/null",
   };
   const brand = SYNTHETIC_BRAND;
+  const injected =
+    options.transport === undefined
+      ? {}
+      : {
+          githubTransport: options.transport,
+          // A transport stub resolves no credential; supply a fixed test token
+          // so the read reaches the injected transport.
+          credentials: {
+            resolve: () => ({ ok: true as const, material: { value: "test-token" } }),
+          },
+          githubInstance: {
+            instanceName: "vcs-github",
+            systemKind: "vcs" as const,
+            baseUrl: "https://github.example.com",
+            authMethod: {
+              mechanism: "credential-reference" as const,
+              reference: {
+                referenceName: "github-read",
+                sourceKey: { style: "literal" as const, name: "GITHUB_TOKEN" },
+              },
+            },
+          },
+          repositoryFacts: { originUrl: "https://github.example.com/acme/probe.git" },
+        };
   const program = await createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     environment,
@@ -182,6 +211,7 @@ const buildComposition = async (): Promise<Composition> => {
     workingName: brand.binaryName,
     processId: 4242,
     signalHost: { once: () => undefined, removeListener: () => undefined },
+    ...injected,
   })(brand, { command: "contract", groupScoped: false });
   root = repo;
   return { root: repo, home, program: program as CommandProgram, brand };
@@ -419,5 +449,172 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
     expect(lint.exitCode).toBe(1);
     const error = lint.envelope?.error as { readonly code?: unknown } | undefined;
     expect(error?.code).toBe("change.provenance.missing");
+  });
+});
+
+describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the owner-answer gate (R-8, N-17)", () => {
+  test("a present typed block is read through the composed tracker over an injected transport (R-8)", async () => {
+    const requests: string[] = [];
+    const issue = {
+      number: 900,
+      title: "the composed probe",
+      state: "open",
+      milestone: { title: MILESTONE },
+    };
+    const comments = [
+      {
+        id: 1,
+        body: "```typed-block\n- {id: TB-1, statement: the probe runs}\n```",
+        user: { login: "owner" },
+      },
+    ];
+    const transport = {
+      send: async (request: { readonly url: string }) => {
+        requests.push(request.url);
+        if (request.url.endsWith("/issues/900")) return { status: 200, body: issue };
+        if (request.url.includes("/issues/900/comments")) return { status: 200, body: comments };
+        throw new Error(`unfixtured provider request ${request.url}`);
+      },
+    };
+    const composition = await buildComposition({
+      transport: transport as ProviderTransport,
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+
+    const preflight = await run(composition, ["preflight", REF]);
+    expect(preflight.exitCode).toBe(0);
+    const report = dataOf(preflight);
+    const checks = report.checks as readonly {
+      readonly id: string;
+      readonly status: string;
+      readonly subject?: string;
+      readonly detail?: string;
+    }[];
+    // A present block reaches the obligation check through the real adapter
+    // rather than being reported absent.
+    const typedCheck = checks.find((check) => check.id === "typed-block");
+    expect(requests.length).toBeGreaterThan(0);
+    expect(typedCheck).toMatchObject({ status: "pass" });
+  });
+
+  test("a refused commit leaves zero bytes and no event through the composition (N-17)", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    const bytesBefore = readFileSync(
+      join(composition.root, FOLDER, `chg-${REF}-contract.yaml`),
+      "utf8",
+    );
+    const eventsBefore = readFileSync(join(composition.root, FOLDER, "events.jsonl"), "utf8");
+    const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    const addPath = join(composition.root, "tmp/forms/add.yaml");
+    writeFileSync(
+      addPath,
+      '{item: {type: "example", statement: "the refused-commit criterion"}}\n',
+      "utf8",
+    );
+    // An empty git identity makes the commit primitive refuse the commit.
+    const savedName = process.env.GIT_AUTHOR_NAME;
+    const savedEmail = process.env.GIT_AUTHOR_EMAIL;
+    const savedCommitter = process.env.GIT_COMMITTER_NAME;
+    const savedCommitterEmail = process.env.GIT_COMMITTER_EMAIL;
+    process.env.GIT_AUTHOR_NAME = "";
+    process.env.GIT_AUTHOR_EMAIL = "";
+    process.env.GIT_COMMITTER_NAME = "";
+    process.env.GIT_COMMITTER_EMAIL = "";
+    let refused: Awaited<ReturnType<typeof run>>;
+    try {
+      refused = await run(composition, [
+        "contract",
+        "add",
+        REF,
+        "--section",
+        "criteria",
+        "--from-file",
+        addPath,
+        "--role",
+        "contract-author",
+      ]);
+    } finally {
+      process.env.GIT_AUTHOR_NAME = savedName;
+      process.env.GIT_AUTHOR_EMAIL = savedEmail;
+      process.env.GIT_COMMITTER_NAME = savedCommitter;
+      process.env.GIT_COMMITTER_EMAIL = savedCommitterEmail;
+    }
+    expect(refused.exitCode).not.toBe(0);
+    const code = (refused.envelope?.error as { readonly code?: unknown } | undefined)?.code;
+    expect(String(code)).toMatch(/^commit\./u);
+    // The commit failure rolls the whole write back: zero bytes, no event, same HEAD.
+    expect(
+      readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8"),
+    ).toBe(bytesBefore);
+    expect(readFileSync(join(composition.root, FOLDER, "events.jsonl"), "utf8")).toBe(eventsBefore);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+  });
+
+  test("removing an owner flag without an owner answer is refused through the composition (N-17)", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    const confirmed = await run(composition, [
+      "contract",
+      "classify",
+      REF,
+      "--confirm",
+      "security",
+      "--role",
+      "pm",
+    ]);
+    expect(confirmed.exitCode).toBe(0);
+    const removed = await run(composition, [
+      "contract",
+      "classify",
+      REF,
+      "--remove",
+      "security",
+      "--role",
+      "owner",
+    ]);
+    expect(removed.exitCode).not.toBe(0);
+    const error = removed.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.role.forbidden");
+    expect(String(error?.summary)).toContain("owner's answer");
   });
 });
