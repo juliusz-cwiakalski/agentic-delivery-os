@@ -485,6 +485,12 @@ const runComposedDispatch = async (input: {
     homeDirectory: input.home,
     workingName: "jaiship",
     processId: process.pid,
+    // The composition clock is injected so provider peak windows never depend
+    // on the wall clock; it matches the entrypoint clock below.
+    clock: {
+      nowMs: () => Date.parse("2026-12-01T00:00:00Z"),
+      nowIso: () => "2026-12-01T00:00:00.000Z",
+    },
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     dispatchDelay: async () => {},
     harnessSpawnRunner: async () => ({

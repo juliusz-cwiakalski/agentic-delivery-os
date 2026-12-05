@@ -441,6 +441,14 @@ const writeBody = (request: RecordedWrite | undefined): Record<string, unknown> 
 
 describe("TC-PREFLIGHT-009d a provider-supplied comment set is carried with its bodies (F-22)", () => {
   test("comment bodies are normalized and a count is not treated as a comment set", () => {
+    const context = { systemName: "github" } as const;
+    const baseIssue = {
+      number: 702,
+      title: "Issue with comments",
+      state: "open",
+      labels: [{ name: "epic:payments" }, { name: "points:5" }],
+      updated_at: "2026-10-30T00:00:00Z",
+    };
     const withComments = requireValue(
       normalizeGithubIssue(
         {
