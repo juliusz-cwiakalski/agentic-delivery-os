@@ -6,7 +6,7 @@ milestone: "M4: Jaiship-native delivery"
 phases:
   clarify_scope: { started: null, completed: 2026-12-05T05:49:26.895Z }
   specification: { started: null, completed: 2026-12-05T09:05:29.386Z }
-  test_planning: { started: null, completed: 2026-12-05T09:09:37.788Z }
+  test_planning: { started: null, completed: 2026-12-05T09:40:08.778Z }
   delivery_planning: { started: null, completed: 2026-12-05T08:24:43.343Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -131,5 +131,26 @@ notes:
       walk down, not from the prose and stop at the ACs it notices. Improvement:
       after any contract change, enumerate every AC and every arm that mentions
       the changed verdict class and re-derive its Given/Then explicitly."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 3 = NOT_READY (Pause Required: no). Iteration-2 findings: 7
+      CLOSED, 4 PARTIAL, 3 OPEN (nits); both iteration-2 blockers closed. One
+      new blocker, test_traceability: TC-MIG-030 names GH_TOKEN as the admitted
+      source's credential-shaped name and expects it in mapped, but GH_TOKEN
+      matches none of the seven delivered credential suffixes, so a correct
+      implementation discloses it unmapped. Fix: use GITHUB_ACCESS_TOKEN (a
+      delivered _ACCESS_TOKEN suffix). This is a two-line fixture correction,
+      not a stalemate, so the PM takes one bounded correction pass scoped to
+      finding 28 and the cheap minors (v1.1→v1.2 references, the symlink
+      recorder, the credential-family count), then a focused re-check. Reopened
+      test_planning only."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 3): the v1.2 arm split introduced GH_TOKEN, which is
+      not credential-shaped under the delivered suffix list, because the fixture
+      name was invented for the arm rather than taken from the firewall's closed
+      suffix set. Improvement: a credential fixture must name a suffix from
+      PROVIDER_MIGRATE_CREDENTIAL_SUFFIXES and cite it; never invent a token
+      shape."
     type: retro
     date: "2026-12-05"
