@@ -3,13 +3,13 @@
 # Milestone "M4: Jaiship-native delivery".
 # Branch feat/GH-382/peak-window-weekday-directive.
 #
-# Plan revision v1.3 (2026-12-05), after the Definition-of-Ready gate's
-# iteration 1 (readiness-review/readiness-iter-1.md). Derived from
-# chg-GH-382-spec.md revision 1.4 (F-1..F-7, G-1..G-7, DEC-1..DEC-11,
+# Plan revision v1.4 (2026-12-05), after the Definition-of-Ready gate's
+# iteration 2 (readiness-review/readiness-iter-2.md). Derived from
+# chg-GH-382-spec.md revision 1.5 (F-1..F-7, G-1..G-7, DEC-1..DEC-11,
 # NFR-1..NFR-10, DM-1..DM-8, RSK-1..RSK-10, the 28 ACs AC-F1-1..AC-F7-3,
 # section 18 delivery order, the delivery-phase write and
 # documentation-phase split, and the merge-step obligations),
-# chg-GH-382-test-plan.md revision 1.3 (39 cases TC-WDAY-001..039, the
+# chg-GH-382-test-plan.md revision 1.4 (39 cases TC-WDAY-001..039, the
 # section 7.1 case-to-file map, the section 7.3 gate commands), TDR-0086
 # DEC-1..DEC-6, the pm-notes rulings and the declared tripwires,
 # doc/spec/features/feature-plan-schema.md, .ai/rules/testing-strategy.md
@@ -46,7 +46,7 @@
 #     first commit's content equal its declaration.
 #   - the documentation phase's commit is the standalone `commit <ref>` that
 #     `/sync-docs` triggers after `@doc-syncer` returns (`@doc-syncer` makes
-#     no git operation). It takes the same union of all phases, so the three
+#     no git operation). It takes the same union of all phases, so the four
 #     residual pages are inside the declared scope because phase 8 declares
 #     them. Only `delivery` and `delivery_planning` map to plan phases: a
 #     commit made with `--phase system_spec_update` would resolve none,
@@ -55,7 +55,7 @@
 #     edits tracked files only.
 #   - phase 8 declares no `tests/**` path. `@doc-syncer` does not modify
 #     source code, so the paths its declaration adds to every plan-scoped
-#     staging set are three doc pages, and a test edit is never the
+#     staging set are four doc pages, and a test edit is never the
 #     documentation phase's.
 #   - the lane's `jaiship` on PATH is the worktree-local wrapper over this
 #     branch's source, so the lane's own commands read the catalog this
@@ -234,6 +234,9 @@
 #   phase 8, the documentation phase (`@doc-syncer`), declaration only:
 #     - doc/spec/features/feature-dispatch-engine.md: the park descriptions
 #       that quote window facts;
+#     - doc/spec/features/feature-resident-daemon.md (lines 389-393, the
+#       peak-window watch paragraph): the open rule gains the day gate and
+#       the skip-to-next-window rule (RR2-07; spec 1.5);
 #     - doc/overview/glossary.md (lines 205 and 219, the Peak window and
 #       Peak-window rules definitions);
 #     - doc/spec/nonfunctional.md (line 184, the Provider row): edited only
@@ -245,21 +248,22 @@
 #   the code states fifteen and eighteen and weekday sets; the phrase rows
 #   pin the old wording, so `doc-conformance` stays green on both sides of
 #   the gap and the pages and the rows close it together in phase 7. Between
-#   phase 7 and phase 8 the glossary and the dispatch-engine page still
-#   state the day-less window; no row of the conformance suite and no
-#   assertion of the pinning suites states a day-less window on those pages,
-#   so nothing is red in the gap and phase 8 closes it.
+#   phase 7 and phase 8 the glossary, the dispatch-engine page and the
+#   resident-daemon page's open rule still state the day-less window; no row
+#   of the conformance suite and no assertion of the pinning suites states a
+#   day-less window on those pages, so nothing is red in the gap and phase 8
+#   closes it.
 #
 # SIBLING LANE GH-435 (as read on its branch at plan revision time). The
 # delivered overlap function, run over this plan and GH-435's, answers
-# `run-in-sequence` on fifteen shared paths: .jaiship/config.yaml,
+# `run-in-sequence` on sixteen shared paths: .jaiship/config.yaml,
 # packages/core/src/config/catalog.ts, packages/core/src/contracts/index.ts,
 # tests/fixtures/ports/v1-contract-inventory.json,
 # tests/structure/content-inventory.test.ts,
 # tests/structure/provider-policy-adoption-reference.test.ts,
 # tests/behaviour/provider-policy-adoption.test.ts,
-# tests/checks/doc-conformance.test.ts, five spec pages, doc/00-index.md and
-# the glossary.
+# tests/checks/doc-conformance.test.ts, six spec pages (the resident-daemon
+# page joined when phase 8 gained it), doc/00-index.md and the glossary.
 # The order it prints is its lexicographic fallback, not a ruling; the PM
 # sequences the lanes. GH-435's hunks in the committed policy are seats and
 # a `commandPolicy` branch, not peaks, and its hunks in the pin are seat
@@ -356,7 +360,7 @@
 #        pages (plan phase 8). NFR-10's one-commit clause is unchanged.
 #
 # READINESS ITERATION 1 (readiness-review/readiness-iter-1.md). The plan's
-# four findings, each closed in this revision:
+# four findings, each closed in plan revision v1.3:
 #   RR1-01 (blocking) The profile-branch refusal path was stated as
 #          `profiles.<name>.peakWindows.windows[<index>].days`. The delivered
 #          path is `peakWindows.windows[<index>].days`: the parser's field
@@ -367,15 +371,15 @@
 #          test plan 1.3 carry the same form.
 #   RR1-03 (material, PM ruling) "Exactly two exported symbols" forbade the
 #          shared day-list validator while phase 3 expected one. Exactly
-#          THREE runtime exports are sanctioned and the inventory pins
-#          register exactly three: `PROVIDER_PEAK_DAYS` (the closed token
-#          tuple, in contracts/provider.ts and re-exported through the
-#          contracts barrel), `peakDayGoverns` (the pure predicate) and
-#          `parsePeakDays` (the shared day-list validator), the latter two
-#          in provider/peak.ts. Two private copies are rejected: the two
-#          parsers live in different modules, and a copy would make parity a
-#          hope rather than a fact. Phases 1, 2, 3 and 6 and the export
-#          trigger carry the count.
+#          THREE runtime exports are sanctioned: `PROVIDER_PEAK_DAYS` (the
+#          closed token tuple, in contracts/provider.ts and re-exported
+#          through the contracts barrel), `peakDayGoverns` (the pure
+#          predicate) and `parsePeakDays` (the shared day-list validator),
+#          the latter two in provider/peak.ts. Two private copies are
+#          rejected: the two parsers live in different modules, and a copy
+#          would make parity a hope rather than a fact. Phases 1, 2, 3 and
+#          6 and the export trigger carry the count; where each name is
+#          registered is iteration 2's RR2-03 (below).
 #   RR1-07 (minor) Three hazards the TRIPWIRES list did not name are named
 #          in it and in the phase that handles each: the paired length pins
 #          at provider-evidence-bounds 286-287 (phase 4), the hand-copied
@@ -383,38 +387,93 @@
 #          and `isClosed` dropping `days` at the policy pin 1022-1034 (phase
 #          5). tests/checks/provider-hermetic.test.ts joins the second Verify
 #          line of phases 7 and 8: it pins phrases on the rewritten guide.
-#   RR1-09 (minor) The GH-435 shared-path count is fifteen in the header and
-#          in the sync trigger, and the index page is declared conditionally
-#          in phase 7, as spec 1.4 lists it.
+#   RR1-09 (minor) The GH-435 shared-path count matches the overlap
+#          function in the header and in the sync trigger: fifteen at
+#          iteration 1, sixteen once phase 8 gained the resident-daemon page
+#          (below). The index page is declared conditionally in phase 7, as
+#          spec 1.4 lists it.
 #   RR1-02, RR1-05, RR1-06 and RR1-08 are the spec's and the test plan's.
 #   The plan already stated the continue rule (phase 2), and it now names
 #   the arms test plan 1.3 gives it and NFR-7's attribution to
 #   `peakWindowEndInstantMs` as spec 1.4 states it.
+#
+# READINESS ITERATION 2 (readiness-review/readiness-iter-2.md). The plan's
+# findings, each closed in this revision, v1.4:
+#   RR2-03 (material) The plan said the inventory pins register all three
+#          names. They do not: both contract inventories pin
+#          packages/core/src/contracts/*.ts only (port-contract-inventory
+#          reads CONTRACTS_DIR; provider-contract reads contracts/provider.ts),
+#          so `PROVIDER_PEAK_DAYS` is the one name they gain. The two
+#          functions are pinned by the `peak.ts` executable-export allowance
+#          row and the provider barrel. Phases 1, 2 and 6, this note and the
+#          export trigger now state one name in the inventories and two in
+#          the allowance row and the barrel, so a correct tree is not a stop.
+#   RR2-07 (minor) doc/spec/features/feature-resident-daemon.md, whose
+#          peak-window watch paragraph states the open rule with no day
+#          dimension, is declared in phase 8: the open rule gains the day
+#          gate and the skip-to-next-window rule (spec 1.5 names it). The
+#          page is also a GH-435 shared path, so the overlap count is
+#          sixteen and the header and the sync trigger say so.
+#   Finding 13 (nit) Phase 3 said the parsers import the vocabulary
+#          constant from `./peak.js`; phase 1 declares it in `#contracts`.
+#          Phase 3 now says the constant from `#contracts` and the validator
+#          from `./peak.js`, and names where each parser reads the constant.
+#   RR2-05 (minor, the plan's half) Phase 6 quoted TC-WDAY-037 step 4 as
+#          "gained no days, weekday or peak reference", a diff-shaped
+#          assertion that is false for "peak". It now quotes the test plan's
+#          form: on code identifiers only, no `days` or `weekday` token and
+#          no import from `./peak.js`.
+#   RR2-01, RR2-02, RR2-04, RR2-06, RR2-08 and the other nits are the
+#   spec's and the test plan's. They move no phase boundary: the new arms
+#   (TC-WDAY-010 step 4, TC-WDAY-013 step 2) sit in suites phases 2 and 4
+#   already own.
+#
+# ESCALATION TRIGGERS ARE NUMBERED BY POSITION below (a `# n` comment stands
+# above each), and every reference in this header uses that number.
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-382
 tier:
   name: full
   escalationTriggers:
+    # 1
     - "A SECOND DAY TEST APPEARS: weekday arithmetic (`% 7`, `86400`, a token-order array literal) outside its two declared homes (the vocabulary in packages/core/src/contracts/provider.ts, the arithmetic in packages/core/src/provider/peak.ts), or daemon-peak-pause.ts computes a weekday instead of importing the shared predicate (F-2, NFR-8; TC-WDAY-006, TC-WDAY-035, TC-WDAY-036): stop and report."
+    # 2
     - "THE BOUNDARY EXCEPTION IS WIDENED OR THE PREDICATE MOVES: the day predicate leaves provider/peak.ts, the tier-domain-not-provider rule gains a pathNot entry, a directory-level pattern or a lower severity, or the domain site imports any provider module other than ../provider/peak.js (RSK-7; TC-WDAY-036): stop and report. The matrix changes by comment only; the negative fixture set grows."
+    # 3
     - "THE DAY TEST READS ANYTHING BUT THE INJECTED ZONE FACTS: an Intl use, Date.now, a new Date(...).getUTCDay()-class calendar read, process, Bun, host zone data, a filesystem or network read, or a real clock (F-2, NFR-1; TC-WDAY-008, TC-WDAY-035): stop and report."
+    # 4
     - "THE DAY GATE LANDS IN ONE SITE ONLY, OR AFTER THE OPEN TEST: evaluatePeakWindow or peakWindowOpenAt keeps a time-of-day-only path, or a non-governed instant performs a transition lookup or an expiry derivation (RSK-6; TC-WDAY-007, TC-WDAY-009, TC-WDAY-024): stop and report. Both consumers move in one commit."
+    # 5
     - "A DAY DECLARATION IS COERCED: an empty, unknown-token, repeated or non-string list is read as every day, no day or an ignored token; a non-list value is coerced to a one-element list or to an absent declaration; days gains a catalog default or becomes required; absence is materialised at parse time; or a weekdaysOnly key is honoured (F-4, NFR-3, NFR-4; TC-WDAY-014 to TC-WDAY-020, TC-WDAY-031, TC-WDAY-033): stop and report."
+    # 6
     - "A DELIVERED SEMANTIC MOVES: profile eligibility, seat substitution or packages/core/src/provider/profile.ts is edited; a new error identity, park cause, condition kind, skip reason, announcement code, exit code, record kind or schema identifier appears; or the MAX and tie rule, peakWindowEndInstantMs, the peak-window cause, the provider.peak.parked code, the effective interval or the rule-source split changes (DEC-4, NG-1, NG-3, NG-8, NFR-6; TC-WDAY-032, TC-WDAY-034, TC-WDAY-037): stop and report."
+    # 7
     - "THE EVIDENCE BOUND MOVES: the park allowlist grows by more than one field, the announcement allowlist by more than one, days becomes required on the evidence type, the 20-field or 1024-byte bound is edited, or a merged chain park unions or recomputes the contributing day sets instead of taking the first contributing peak-window condition (DM-4, DEC-10, NFR-5; TC-WDAY-012, TC-WDAY-013, TC-WDAY-033): stop and report."
+    # 8
     - "A TRIPWIRE IS DELETED, LOOSENED, SKIPPED OR MADE CONDITIONAL INSTEAD OF RE-PINNED to the delivered truth, or a fixture or golden is regenerated by blanket rewrite: the shipped-default equality, every fourteen and seventeen count (the paired length pins at provider-evidence-bounds 286-287 included), the three evidence fixtures, the hand-copied allowlist of tests/structure/credential-vocabulary-invariants.test.ts, the committed-policy pin and its peak-narrowed drift mutant, the isClosed helper's forwarding of days, TC-POL-CFG-009, TC-POL-NOM-002, the peak.ts forbidden-literal source pin, the export inventories and the doc-conformance phrase rows (RSK-4, RSK-8; the TRIPWIRES list): stop and report."
+    # 9
     - "THE RELEASE OBLIGATION IS NOT MET: the changeset is not exactly .changeset/gh-382-peak-window-day-scope-minor.md, is not minor for the five fixed packages, names @delivery-os/testkit, a second changeset is added, a pre-existing changeset, .changeset/config.json, a package.json version or the lockfile is edited, or a packages/** edit is committed before the changeset exists (TDR-0083; TC-WDAY-038): stop and report."
+    # 10
     - "THE DECISION RECORD IS NOT LANDED AS AUTHORED: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md is edited in delivery, is staged without its tracked index rows, leaves status Proposed, or a merge brought a newer record under the same identifier (the pm-notes resume instruction): stop and report."
+    # 11
     - "THE CHANGE LEAVES ITS DECLARED SURFACE: any edit to the lifecycle core (packages/core/src/domain/change* and the phase, commit, lint and verify command families), to any .opencode/** prompt or .ados-claude/** file, to packages/cli/**, packages/adapters/**, packages/mcp/** or packages/opencode/**, or to packages/core/src/config/schema.ts (NG-6, RSK-9; the sibling lane GH-435 owns the lifecycle core): stop and report."
+    # 12
     - "THE OPERATOR OVERLAY ENTERS THE COMMITTED TREE: .jaiship/config.local.yaml is created, edited, staged or committed in this lane, or its retirement is claimed as delivered (NG-5; it is the operator merge act of spec section 18): stop and report."
+    # 13
     - "THE COMMITTED POLICY MOVES BEYOND THE DIRECTIVE: the 01:00-04:00Z profile window is removed or re-bounded, a committed window zone, end, buffer, multiplier or grace changes, the zai-coding-plan buffer leaves 7200, or any quota, budget, chain, seat or suite-map declaration changes (F-5, DM-6; TC-WDAY-025, TC-WDAY-027): stop and report."
+    # 14
     - "A PATH LANDS OUTSIDE THE DECLARED SCOPE: a file this change creates or edits is declared by no phase, a phase writes outside its own scope, a new fixture needs a path outside the declared files and folders, a commit is made by hand, or .ai/local/**, tmp/** or a scratch artifact is staged: stop and declare it through the PM before committing, never after."
+    # 15
     - "A GATE IS MISREPORTED: pnpm test, pnpm check or any whole-battery run is started inside a plan phase, a verify command is recorded without its TMPDIR=$PWD/tmp/tmpdir prefix, a run that executes nothing is reported as a pass, a targeted run is reported as the whole suite, or a packed config artifact is hand-edited instead of rebuilt: stop and report."
-    - "THE DOCUMENTATION WRITE EXCEEDS ITS DECLARED PAGES, THE ONE-COMMIT RULE IS BROKEN, OR THE GH-374 TRUTH TABLE IS LOOSENED INSTEAD OF RE-PINNED. The sanctioned action is the re-pin: the GH-374 block of tests/checks/doc-conformance.test.ts states the delivered truth, and its delivered retired-claim count assertion (line 2826, `toBeGreaterThanOrEqual(12)`) is re-pinned to the new count, exactly 10 of the delivered 12, asserted as an exact value (NFR-10, DEC-11; TC-WDAY-039). The tripwire is a count assertion RELAXED to a bare bound or DELETED, as are a page leaving the closed eight-page set, a retired claim removed other than the two now-true ones, a non-vacuity arm or a stale-phrase or required-phrase control deleted or no longer firing by name, a delta marker that masks a claim the scan must still see, the table landing in a commit apart from the pages it pins, a doc-conformance phrase row that cannot state the delivered truth inside those limits, another suite pinning a phrase the reconciliation must move, a test file edited from the documentation lifecycle phase, a residual page (the glossary, the dispatch-engine page, the nonfunctional row) edited from a coder commit, or a page other than the six plan phase 7 declares edited from a coder commit: stop and report."
+    # 16
+    - "THE DOCUMENTATION WRITE EXCEEDS ITS DECLARED PAGES, THE ONE-COMMIT RULE IS BROKEN, OR THE GH-374 TRUTH TABLE IS LOOSENED INSTEAD OF RE-PINNED. The sanctioned action is the re-pin: the GH-374 block of tests/checks/doc-conformance.test.ts states the delivered truth, and its delivered retired-claim count assertion (line 2826, `toBeGreaterThanOrEqual(12)`) is re-pinned to the new count, exactly 10 of the delivered 12, asserted as an exact value (NFR-10, DEC-11; TC-WDAY-039). The tripwire is a count assertion RELAXED to a bare bound or DELETED, as are a page leaving the closed eight-page set, a retired claim removed other than the two now-true ones, a non-vacuity arm or a stale-phrase or required-phrase control deleted or no longer firing by name, a delta marker that masks a claim the scan must still see, the table landing in a commit apart from the pages it pins, a doc-conformance phrase row that cannot state the delivered truth inside those limits, another suite pinning a phrase the reconciliation must move, a test file edited from the documentation lifecycle phase, a residual page (the glossary, the dispatch-engine page, the resident-daemon page, the nonfunctional row) edited from a coder commit, or a page other than the six plan phase 7 declares edited from a coder commit: stop and report."
+    # 17
     - "A PRODUCT BUILD WHOSE CATALOG PREDATES THIS CHANGE READS THE CORRECTED COMMITTED POLICY and refuses days as an unknown key: the remedy is a build at or past this change (the workspace upgrade rule), never a days-less committed policy and never an overlay: stop and report."
-    - "AN IDENTIFIER COINED BY THIS CHANGE CONTAINS project, THE EXPORT COUNT LEAVES THREE, or a new TypeScript file trips the new-code naming fence. Exactly three runtime exports are sanctioned (the PM ruling on RR1-03): PROVIDER_PEAK_DAYS, the closed token tuple in packages/core/src/contracts/provider.ts, re-exported through the contracts barrel; peakDayGoverns, the pure predicate; and parsePeakDays, the shared day-list validator, the latter two in packages/core/src/provider/peak.ts. The tripwire is a fourth name (a separately exported token type included, because both inventory collectors count exported type aliases), a sanctioned name missing from the export inventories or the executable-export allowance, or a second copy of the day-list rule in a parser instead of parsePeakDays (NFR-6, ODR-0006, ODR-0007; TC-WDAY-033 step 6, TC-WDAY-034 step 4): stop and report."
-    - "A SYNC OR REBASE BRINGS THE SIBLING LANE GH-435 INTO THIS BRANCH: the overlap verdict is run-in-sequence on fifteen shared paths (the committed policy and its pin, the catalog, the contracts barrel, both export inventories, the executable-export allowance, the conformance table, the spec pages, the index and the glossary). Re-read each shared file before the phase that edits it and re-cut its pins against the merged truth; never resolve a conflict by dropping either lane's rows or names: stop and report."
+    # 18
+    - "AN IDENTIFIER COINED BY THIS CHANGE CONTAINS project, THE EXPORT COUNT LEAVES THREE, or a new TypeScript file trips the new-code naming fence. Exactly three runtime exports are sanctioned (the PM ruling on RR1-03), each registered where its module is pinned (RR2-03): PROVIDER_PEAK_DAYS, the closed token tuple in packages/core/src/contracts/provider.ts, listed by the two contract inventories, which read packages/core/src/contracts/*.ts only, and re-exported through the contracts barrel; peakDayGoverns, the pure predicate, and parsePeakDays, the shared day-list validator, both in packages/core/src/provider/peak.ts, listed by that file's executable-export allowance row in tests/structure/content-inventory.test.ts and re-exported by the provider barrel. A correct tree is therefore not a stop: the two function names never appear in the contract inventories. The tripwire is a fourth name (a separately exported token type included, because both inventory collectors count exported type aliases), PROVIDER_PEAK_DAYS missing from either contract inventory, peakDayGoverns or parsePeakDays missing from the peak.ts allowance row or the provider barrel, or a second copy of the day-list rule in a parser instead of parsePeakDays (NFR-6, ODR-0006, ODR-0007; TC-WDAY-033 step 6, TC-WDAY-034 step 4): stop and report."
+    # 19
+    - "A SYNC OR REBASE BRINGS THE SIBLING LANE GH-435 INTO THIS BRANCH: the overlap verdict is run-in-sequence on sixteen shared paths (the committed policy and its pin, the catalog, the contracts barrel, both export inventories, the executable-export allowance, the conformance table, the six spec pages, the index and the glossary). Re-read each shared file before the phase that edits it and re-cut its pins against the merged truth; never resolve a conflict by dropping either lane's rows or names: stop and report."
 defaultLeases:
   - "repo:main-tools"
 defaultWeightClass: standard
@@ -441,11 +500,14 @@ phases:
     #     the closed day vocabulary as ONE exported constant,
     #     `PROVIDER_PEAK_DAYS`, a tuple in the canonical `mon`..`sun` order.
     #     Its token type adds no exported name (RR1-03): both inventory
-    #     collectors count exported type aliases, and TC-WDAY-033 step 6
-    #     allows exactly three additions and nothing else, so the union is
-    #     derived from the tuple, `(typeof PROVIDER_PEAK_DAYS)[number]`, by
-    #     a module-private alias or inline, and other modules reach it
-    #     through the exported types or the tuple. Spec section 16 places the
+    #     collectors count exported type aliases, and the two contract
+    #     inventories pin `packages/core/src/contracts/*.ts` only, so this
+    #     constant is the ONE name they gain (RR2-03): TC-WDAY-033 step 6
+    #     allows exactly that one addition and nothing else. The union is
+    #     therefore derived from the tuple, `(typeof
+    #     PROVIDER_PEAK_DAYS)[number]`, by a module-private alias or inline,
+    #     and other modules reach it through the exported types or the
+    #     tuple. Spec section 16 places the
     #     vocabulary in the contracts module; the predicate and both parsers
     #     import it from `#contracts` (TC-PROV-006: a provider module imports
     #     only `#contracts`, `#provider/*` or an intra-provider relative
@@ -466,7 +528,12 @@ phases:
     #     tests/structure/content-inventory.test.ts (the per-file executable
     #     allowance of `core/src/contracts/provider.ts`, line 2936: every
     #     exported declaration name of an allowanced module must be in its
-    #     row, constants included).
+    #     row, constants included). Both inventories pin
+    #     `packages/core/src/contracts/*.ts` only (RR2-03):
+    #     `tests/structure/port-contract-inventory.test.ts` reads
+    #     `CONTRACTS_DIR` and `tests/structure/provider-contract.test.ts` reads
+    #     `contracts/provider.ts`, so they list the constant and never the
+    #     two `provider/peak.ts` functions, which phase 2 registers elsewhere.
     #   - doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
     #     is UNTRACKED while its two index rows (doc/decisions/00-index.md,
     #     lines 117 and 262) are already committed: a fresh clone of this
@@ -503,9 +570,11 @@ phases:
     #   - the export inventories equal the source exactly and the allowance
     #     row names `PROVIDER_PEAK_DAYS` (NFR-6): ONE new exported name in
     #     this commit, the first of exactly THREE runtime exports the change
-    #     sanctions (the PM ruling on RR1-03). `peakDayGoverns` and
-    #     `parsePeakDays`, both in `provider/peak.ts`, land in phase 2. No
-    #     token type is exported as a fourth name;
+    #     sanctions (the PM ruling on RR1-03), and the only one of the three
+    #     that the two contract inventories list (RR2-03). `peakDayGoverns`
+    #     and `parsePeakDays`, both in `provider/peak.ts`, land in phase 2 in
+    #     the `peak.ts` allowance row and the provider barrel, not in these
+    #     inventories. No token type is exported as a fourth name;
     #   - no behaviour moved: `pnpm typecheck` is green with the new member
     #     read by nothing, and every delivered suite this phase does not name
     #     is untouched.
@@ -597,7 +666,11 @@ phases:
     #   - tests/structure/content-inventory.test.ts: the allowance row of
     #     `core/src/provider/peak.ts` (line 3041) names `peakDayGoverns` and
     #     `parsePeakDays`, the second and third of the three sanctioned
-    #     exports; a module-private helper needs no row.
+    #     exports; a module-private helper needs no row. That row and the
+    #     provider barrel are these two names' pins (RR2-03): the two
+    #     contract inventories read `packages/core/src/contracts/*.ts` only,
+    #     so this phase leaves both untouched and no name is written into
+    #     them.
     #   - tests/behaviour/provider-peak-days.test.ts (NEW): the verdict cases
     #     named above, over fixed instants and the injected counting zone port.
     #   - tests/behaviour/daemon-peak-window-park.test.ts: TC-WDAY-024.
@@ -689,7 +762,8 @@ phases:
     #   - this commit's export diff is exactly two names, `peakDayGoverns`
     #     and `parsePeakDays`, both in the `peak.ts` allowance row and the
     #     provider barrel: the second and third of the three sanctioned
-    #     exports, with no fourth name;
+    #     exports, with no fourth name. Neither appears in the two contract
+    #     inventories, which stay as phase 1 left them (RR2-03);
     #   - TC-WDAY-035 is green: the single-home scan and the calendar-read ban
     #     hold with a planted control, and the canaries record nothing;
     #   - TC-WDAY-036 is green: the second fixture violates by name, the clean
@@ -777,11 +851,13 @@ phases:
     #     shared day-list validator is not exported from `validate.ts` or
     #     `peak-rules.ts`: it is `parsePeakDays`, declared once in
     #     `provider/peak.ts`, landed and registered in phase 2, and imported
-    #     here from `./peak.js`. Their allowance rows (lines 3127 and 3053)
-    #     stay as delivered, and the change's runtime exports stay three:
-    #     `PROVIDER_PEAK_DAYS`, `peakDayGoverns`, `parsePeakDays`. Two
-    #     private copies are rejected: the parsers live in different
-    #     modules, and a copy would make parity a hope rather than a fact.
+    #     here from `./peak.js`. The vocabulary constant is a different
+    #     import, from `#contracts`, as phase 1 declares. Their allowance
+    #     rows (lines 3127 and 3053) stay as delivered, and the change's
+    #     runtime exports stay three: `PROVIDER_PEAK_DAYS`, `peakDayGoverns`,
+    #     `parsePeakDays`. Two private copies are rejected: the parsers live
+    #     in different modules, and a copy would make parity a hope rather
+    #     than a fact.
     #     CONDITIONAL: tests/structure/content-inventory.test.ts, edited
     #     only for a need the ruling does not sanction; an edit here is the
     #     export-count escalation, never a convenience.
@@ -842,9 +918,11 @@ phases:
     #   - the catalog declares `days` on both shapes with no default and no
     #     `required` entry, and the regenerated schema carries the same
     #     (TC-WDAY-033 arm 4);
-    #   - both parsers import the one vocabulary constant (TC-WDAY-033 arm
-    #     5b) and the one validator, `parsePeakDays`, from `./peak.js`;
-    #     neither parser carries a second copy of the day-list rule;
+    #   - both parsers import the one vocabulary constant from `#contracts`,
+    #     as phase 1 declares (TC-WDAY-033 arm 5b), and the one validator,
+    #     `parsePeakDays`, from `./peak.js`; each parser reads the constant
+    #     in its refusal detail, so the import is used; neither parser
+    #     carries a second copy of the day-list rule;
     #   - the packed config artifacts agree with their sources after the
     #     explicit build.
     # Commit boundary: ONE commit through the commit primitive after the
@@ -1189,8 +1267,12 @@ phases:
     #     tests/structure/provider-contract.test.ts (the closed-set half):
     #     TC-WDAY-034.
     #   - tests/behaviour/provider-profile-selection.test.ts: TC-WDAY-037,
-    #     including its source assertion that `packages/core/src/provider/
-    #     profile.ts` gained no `days`, weekday or peak reference.
+    #     including its source assertion, on code identifiers only (prose
+    #     and comments excluded), that `packages/core/src/provider/profile.ts`
+    #     contains no `days` or `weekday` token and imports nothing from
+    #     `./peak.js`. The word `peak` is not asserted: the file already
+    #     carries it in comments (lines 127 and 433), and a "gained no" diff
+    #     assertion is excluded (RR2-05; test plan 1.4 step 4).
     # PLACEMENT NOTES.
     #   - N3 applies to the probe fixture as well as the suite: it joins
     #     `WATCHED_FILES`, so it carries none of the forbidden markers. The
@@ -1203,14 +1285,18 @@ phases:
     #     .ts` is the delivered precedent for a `TZ=Pacific/Kiritimati` child.
     #   - N14 (RR1-03, the PM ruling; it re-rules T-6): the change exports
     #     exactly THREE runtime symbols and no fourth, and TC-WDAY-034 step 4
-    #     asserts them as the export diff against the delivered set:
+    #     asserts them as a per-module export diff against the delivered set:
     #     `PROVIDER_PEAK_DAYS` (phase 1), `peakDayGoverns` and
-    #     `parsePeakDays` (phase 2). Each is registered where the pins read
-    #     it (TC-WDAY-033 step 6). No token type is exported as a fourth
-    #     name: the union is derived from the tuple (phase 1). Two private
-    #     copies of the day-list rule are rejected: the parsers live in
-    #     different modules, and a copy would make parity a hope rather than
-    #     a fact.
+    #     `parsePeakDays` (phase 2). Each is registered where its module is
+    #     pinned (TC-WDAY-033 step 6; RR2-03). The constant is in both
+    #     contract inventories, in the `contracts/provider.ts` allowance row
+    #     and in the contracts barrel. The two functions are in the `peak.ts`
+    #     allowance row and the provider barrel, and in neither contract
+    #     inventory, which reads `packages/core/src/contracts/*.ts` only. No
+    #     token type is exported as a fourth name: the union is derived from
+    #     the tuple (phase 1). Two private copies of the day-list rule are
+    #     rejected: the parsers live in different modules, and a copy would
+    #     make parity a hope rather than a fact.
     # Verify:
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-days.test.ts tests/behaviour/provider-profile-selection.test.ts
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/peak-pause-hermetic.test.ts tests/checks/provider-hermetic.test.ts tests/checks/forbidden-literals.test.ts
@@ -1227,9 +1313,10 @@ phases:
     #   - TC-WDAY-034 is green: every closed set is unchanged, no new error
     #     identity or announcement code appears, no identifier newly coined
     #     by the change contains the retired noun, and the export delta is
-    #     exactly the three registered names, `PROVIDER_PEAK_DAYS`,
-    #     `peakDayGoverns` and `parsePeakDays`, with no fourth and no private
-    #     copy of the day-list rule (NFR-6);
+    #     exactly the three sanctioned names, `PROVIDER_PEAK_DAYS`,
+    #     `peakDayGoverns` and `parsePeakDays`, each registered on the pin
+    #     that reads its module (N14), with no fourth and no private copy of
+    #     the day-list rule (NFR-6);
     #   - TC-WDAY-037 is green: a weekday peak park still makes the profile
     #     that declares the parked provider ineligible with the delivered
     #     identity and wording, a weekend clear of the same provider makes it
@@ -1445,7 +1532,7 @@ phases:
   - id: 8
     title: "Documentation-phase residual reconciliation: the pages the truth table does not pin"
     kind: delivery
-    summary: "declares the documentation phase's residual scope for the doc-syncer after phase complete: the glossary's peak-window terms, the dispatch-engine park descriptions and the nonfunctional Provider row if it gains the day-test clause, with the conformance suite and every pinning suite verified green without further edits and no test path declared"
+    summary: "declares the documentation phase's residual scope for the doc-syncer after phase complete: the glossary's peak-window terms, the dispatch-engine park descriptions, the resident-daemon open-window rule and the nonfunctional Provider row if it gains the day-test clause, with the conformance suite and every pinning suite verified green without further edits and no test path declared"
     # No AC completes here and no TC is owned here: TC-WDAY-039 is plan
     # phase 7's, and this phase edits no page the truth table pins.
     # DECLARATION ONLY, the form plan phase 7 had at plan revision 1.1. This
@@ -1470,6 +1557,13 @@ phases:
     # THE RESIDUAL PAGES, one obligation per path (spec section 22).
     #   - doc/spec/features/feature-dispatch-engine.md: the park
     #     descriptions that quote window facts gain the day scope.
+    #   - doc/spec/features/feature-resident-daemon.md (lines 389-393, the
+    #     peak-window watch paragraph): the open rule gains the day gate and
+    #     the skip-to-next-window rule (RR2-07; spec 1.5). A window whose
+    #     day set does not govern the instant is skipped and the scan
+    #     continues to the next declared window; a lane is stopped only when
+    #     a governing window is open on the declared zone's clock, buffer
+    #     included.
     #   - doc/overview/glossary.md (lines 205 and 219, the Peak window and
     #     Peak-window rules definitions): both gain the day dimension and
     #     define the four terms the spec's glossary uses (day scope,
@@ -1482,14 +1576,17 @@ phases:
     # WHAT MUST STAY. The write is additive: no row of the conformance suite
     # and no assertion of the pinning suites states a day-less window on
     # these pages, so they are green without an edit. Every phrase a suite
-    # pins on these pages stays verbatim.
+    # pins on these pages stays verbatim. On the resident-daemon page that
+    # is `status.laneParks` and `peak-window`, which
+    # `tests/checks/engine-first-doc-reconciliation.test.ts` requires of the
+    # composing features.
     # INVOCATION NOTE (read from .opencode/commands/sync-docs.md). `/sync-docs`
     # requires every plan phase complete and the spec `Accepted`, and aborts
     # without the `force` directive. Plan phase 8 is complete only when this
     # phase's own commit exists, so that precondition cannot precede its
     # work, and the spec's status is `Proposed`: the invocation needs
     # `force`. The entry that follows the commit is this phase's completion
-    # evidence. All three residual pages are tracked; an untracked file is
+    # evidence. All four residual pages are tracked; an untracked file is
     # never staged outside the declared scope.
     # Verify (the doc-syncer's; run and report, never edit to make green):
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts
@@ -1498,8 +1595,9 @@ phases:
     #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
     #   TMPDIR=$PWD/tmp/tmpdir git diff --check
     # Exit criteria:
-    #   - every residual page states the day dimension, and no page the
-    #     table pins changed after plan phase 7's commit;
+    #   - every residual page states the day dimension (the resident-daemon
+    #     page's open rule included), and no page the table pins changed
+    #     after plan phase 7's commit;
     #   - the conformance suite and every pinning suite is green with no
     #     further edit: no row, phrase or control moved, and no test file is
     #     in the commit;
@@ -1509,10 +1607,11 @@ phases:
     # Commit boundary (the documentation lifecycle phase's): ONE standalone
     # commit through the commit primitive after `@doc-syncer` returns, made
     # by the orchestrator. Intended subject:
-    #   docs(spec): state the day scope in the glossary and the dispatch park descriptions
+    #   docs(spec): state the day scope in the glossary and the lane-watch pages
     scope:
       files:
         - doc/overview/glossary.md
         - doc/spec/features/feature-dispatch-engine.md
+        - doc/spec/features/feature-resident-daemon.md
         - doc/spec/nonfunctional.md
     dependsOn: [1, 2, 3, 4, 5, 6, 7]
