@@ -17,7 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
@@ -25,7 +25,9 @@ import { parseProviderMigrateSource } from "../../packages/core/src/provider/mig
 import {
   ADMITTED_CANARY,
   admittedCredentialSource,
+  admittedUnmappedSource,
   CONSTRUCT_MARKER,
+  canaries,
   SKIPPED_CANARY,
   skippedCredentialSource,
 } from "../fixtures/provider/migrate/credentials";
@@ -191,5 +193,252 @@ describe("TC-MIG-005 no credential value reaches any surface", () => {
     const planted = `proposal: ${CANARIES[0]}`;
     expect(canaryHits(planted, CANARIES)).toEqual([CANARIES[0]]);
     expect(canaryHits("clean", CANARIES)).toEqual([]);
+  });
+});
+
+/* ------------------------- TC-MIG-030 composed arms ---------------------- */
+
+type SecretsTree = {
+  readonly root: string;
+  readonly repo: string;
+  readonly home: string;
+  readonly profilesDir: string;
+  readonly hookPath: string;
+  readonly target: string;
+  write(path: string, text: string): void;
+  dispose(): void;
+};
+
+const secretsTree = (label: string): SecretsTree => {
+  mkdirSync(TMP_ROOT, { recursive: true });
+  const root = mkdtempSync(join(TMP_ROOT, `gh375-migrate-composed-${label}-`));
+  const repo = join(root, "repo");
+  const home = join(root, "home");
+  mkdirSync(join(repo, ".git"), { recursive: true });
+  const profilesDir = join(home, PRIOR_DIR, "config", "profiles");
+  return {
+    root,
+    repo,
+    home,
+    profilesDir,
+    hookPath: join(home, PRIOR_DIR, "hooks", "pre-opencode-iteration"),
+    target: join(repo, ".jaiship", "config.yaml"),
+    write: (path, text) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    },
+    dispose: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+type SecretsRun = {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly envelope?: Record<string, unknown>;
+  readonly data?: Record<string, unknown>;
+  readonly error?: { readonly code?: string; readonly summary?: string };
+  readonly reads: readonly string[];
+  readonly lists: readonly string[];
+};
+
+const composedMigrate = async (
+  scratch: SecretsTree,
+  argv: readonly string[],
+): Promise<SecretsRun> => {
+  const reads: string[] = [];
+  const lists: string[] = [];
+  const storeRoot = makeTempRoot("gh375-migrate-composed-state");
+  try {
+    const { store } = openStore(makeIdentity(storeRoot));
+    const provider: ProviderComposition = {
+      clock: { nowMs: () => 0 },
+      credentialPort: { resolve: () => ({ ok: true, material: { value: "" } }) },
+      transport: { send: async () => ({ status: 200, bodyText: "{}" }) },
+      sleep: { sleep: async () => undefined },
+      stateStore: store,
+      newFenceToken: () => "fence-gh375-composed",
+      migrateFs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => {
+          reads.push(path);
+          return readFileSync(path, "utf8");
+        },
+        readDirectory: (path) => {
+          lists.push(path);
+          return readdirSync(path);
+        },
+      },
+    };
+    const program = createConfigProgram({
+      workingName: "jaiship",
+      environment: { HOME: scratch.home },
+      cwd: scratch.repo,
+      homeDirectory: scratch.home,
+      platform: "linux",
+      priorConfigurationDirectoryName: PRIOR_DIR,
+      fs: {
+        exists: (path) => path === scratch.target,
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+      repositoryIo: {
+        exists: (path) => path === join(scratch.repo, ".git"),
+        isFile: () => false,
+        readText: () => "",
+      },
+      provider,
+    });
+    if (!program.ok) throw new Error("compose");
+    let stdout = "";
+    let stderr = "";
+    const deps: CliDependencies = {
+      brand: program.brand,
+      clock: { now: () => 0 },
+      newRunId: () => "run-gh375-migrate-composed",
+      secrets: program.secrets,
+      program: program.program,
+    };
+    const exitCode = await runCli(
+      ["provider", ...argv],
+      {
+        stdout: { write: (chunk: string) => (stdout += chunk) },
+        stderr: { write: (chunk: string) => (stderr += chunk) },
+      },
+      deps,
+    );
+    const envelope = stdout.trim().startsWith("{")
+      ? (JSON.parse(stdout) as Record<string, unknown>)
+      : undefined;
+    return {
+      exitCode,
+      stdout,
+      stderr,
+      ...(envelope === undefined ? {} : { envelope }),
+      ...(envelope?.data === undefined ? {} : { data: envelope.data as Record<string, unknown> }),
+      ...(envelope?.error === undefined ? {} : { error: envelope.error as SecretsRun["error"] }),
+      reads,
+      lists,
+    };
+  } finally {
+    removeRoot(storeRoot);
+  }
+};
+
+const assertNoCanary = (surfaces: readonly (readonly [string, string])[]): void => {
+  for (const [label, text] of surfaces) {
+    expect(canaryHits(text, canaries), label).toEqual([]);
+    expect(text, label).not.toContain(CONSTRUCT_MARKER);
+  }
+};
+
+describe("TC-MIG-030 credential canaries never reach any verdict surface (composed)", () => {
+  test("clean, partial (with --write) and total refusal scan every surface for both canaries", async () => {
+    const clean = secretsTree("clean");
+    const partial = secretsTree("partial");
+    const refusal = secretsTree("refusal");
+    try {
+      // Clean arm: an admitted source with a credential-shaped name.
+      clean.write(join(clean.profilesDir, "admitted-creds.sh"), admittedCredentialSource());
+      const cleanMachine = await composedMigrate(clean, ["migrate", "legacy", "--json"]);
+      const cleanHuman = await composedMigrate(clean, ["migrate", "legacy"]);
+      expect(cleanMachine.exitCode).toBe(0);
+      expect(cleanHuman.exitCode).toBe(0);
+      const cleanData = cleanMachine.data as {
+        proposal: string;
+        report: { mapped: { name: string; target: string }[] };
+      };
+      expect(cleanData.report.mapped).toContainEqual({
+        name: "GITHUB_ACCESS_TOKEN",
+        target: "provider.credentials.github.sourceKey",
+      });
+      expect(cleanData.proposal).toContain('name: "GITHUB_ACCESS_TOKEN"');
+      assertNoCanary([
+        ["clean.stdout", cleanMachine.stdout],
+        ["clean.stderr", cleanMachine.stderr],
+        ["clean.envelope", JSON.stringify(cleanMachine.envelope)],
+        ["clean.report", JSON.stringify(cleanData.report)],
+        ["clean.proposal", cleanData.proposal],
+        ["clean.human.stdout", cleanHuman.stdout],
+        ["clean.human.stderr", cleanHuman.stderr],
+      ]);
+
+      // Partial arm: a skipped credential source beside an admitted one, with --write.
+      partial.write(join(partial.profilesDir, "skipped-creds.sh"), skippedCredentialSource());
+      partial.write(join(partial.profilesDir, "admitted-creds.sh"), admittedCredentialSource());
+      const partialMachine = await composedMigrate(partial, ["migrate", "legacy", "--json"]);
+      const partialHuman = await composedMigrate(partial, ["migrate", "legacy"]);
+      expect(partialMachine.exitCode).toBe(1);
+      expect(partialMachine.error).toBeUndefined();
+      const partialData = partialMachine.data as {
+        proposal: string;
+        report: { sources: { path: string; state: string; reason?: string; line?: number }[] };
+      };
+      const skippedRow = partialData.report.sources.find((row) => row.state === "skipped");
+      expect(skippedRow?.path.endsWith("skipped-creds.sh")).toBe(true);
+      expect(skippedRow?.reason).toBe("shell-construct");
+      expect(skippedRow?.line).toBe(3);
+      expect(partialHuman.stderr).toContain("shell-construct at line 3");
+      expect(partialData.proposal).toContain("# sources skipped:");
+      expect(partialData.proposal).toContain('name: "GITHUB_ACCESS_TOKEN"');
+      const partialWrite = await composedMigrate(partial, [
+        "migrate",
+        "legacy",
+        "--write",
+        "--json",
+      ]);
+      expect(partialWrite.exitCode).toBe(1);
+      const written = readFileSync(partial.target, "utf8");
+      assertNoCanary([
+        ["partial.stdout", partialMachine.stdout],
+        ["partial.stderr", partialMachine.stderr],
+        ["partial.envelope", JSON.stringify(partialMachine.envelope)],
+        ["partial.report", JSON.stringify(partialData.report)],
+        ["partial.proposal", partialData.proposal],
+        ["partial.human.stdout", partialHuman.stdout],
+        ["partial.human.stderr", partialHuman.stderr],
+        ["partial.write.stdout", partialWrite.stdout],
+        ["partial.write.stderr", partialWrite.stderr],
+        ["partial.written", written],
+      ]);
+
+      // Total-refusal arm: the skipped credential source plus an admitted all-unmapped one.
+      refusal.write(join(refusal.profilesDir, "skipped-creds.sh"), skippedCredentialSource());
+      refusal.write(join(refusal.profilesDir, "unmapped.sh"), admittedUnmappedSource());
+      const absentHook = join(refusal.root, "no-hook");
+      const refusalMachine = await composedMigrate(refusal, [
+        "migrate",
+        "legacy",
+        "--hook",
+        absentHook,
+        "--json",
+      ]);
+      const refusalHuman = await composedMigrate(refusal, [
+        "migrate",
+        "legacy",
+        "--hook",
+        absentHook,
+      ]);
+      expect(refusalMachine.exitCode).toBe(1);
+      expect(refusalMachine.data).toBeUndefined();
+      expect(refusalMachine.error?.code).toBe("provider.migrate.refused");
+      const refusalSummary = String(refusalMachine.error?.summary);
+      expect(refusalSummary).toContain("no-mappable-source");
+      expect(refusalSummary).toContain(join(refusal.profilesDir, "skipped-creds.sh"));
+      expect(refusalSummary).toContain("shell-construct at line 3");
+      expect(refusalSummary).toContain(join(refusal.profilesDir, "unmapped.sh"));
+      expect(refusalSummary).toContain("ADOS_HOOK_AGENT");
+      expect(existsSync(refusal.target)).toBe(false);
+      assertNoCanary([
+        ["refusal.stdout", refusalMachine.stdout],
+        ["refusal.stderr", refusalMachine.stderr],
+        ["refusal.envelope", JSON.stringify(refusalMachine.envelope)],
+        ["refusal.human.stdout", refusalHuman.stdout],
+        ["refusal.human.stderr", refusalHuman.stderr],
+      ]);
+    } finally {
+      clean.dispose();
+      partial.dispose();
+      refusal.dispose();
+    }
   });
 });

@@ -12,8 +12,4 @@ export const duplicateFiles = (): Readonly<Record<string, string>> => ({
   "b.sh": `${DUPLICATE_NAME}=${LATER_LITERAL}\nADOS_ZAI_MAX_SLEEP_LOOPS=12\n`,
 });
 
-export const duplicateWithHook = (): Readonly<Record<string, string>> => ({
-  ...duplicateFiles(),
-});
-
 export const duplicateHook = (): string => `${DUPLICATE_NAME}=${LATER_LITERAL}\n`;

@@ -9,6 +9,13 @@
     },
     {
       "kind": "profiles",
+      "path": "<home>/.delivery-os/config/profiles/bytes.sh",
+      "state": "skipped",
+      "reason": "oversized-source",
+      "summary": "is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144"
+    },
+    {
+      "kind": "profiles",
       "path": "<home>/.delivery-os/config/profiles/zai.sh",
       "state": "read",
       "bytes": 135

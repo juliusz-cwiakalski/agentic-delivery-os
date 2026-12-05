@@ -1,7 +1,7 @@
 # provider migrate legacy — proposal; review and complete before committing
 # sources read: <home>/.delivery-os/config/profiles/zai.sh
 # sources absent: <home>/.delivery-os/hooks/pre-opencode-iteration
-# sources skipped: <home>/.delivery-os/config/profiles/a-dynamic.sh (dynamic-value at line 11)
+# sources skipped: <home>/.delivery-os/config/profiles/a-dynamic.sh (dynamic-value at line 11); <home>/.delivery-os/config/profiles/bytes.sh (oversized-source: is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144)
 # unmapped names: ADOS_HOOK_AGENT
 $schema: "delivery.config.v1"
 provider:

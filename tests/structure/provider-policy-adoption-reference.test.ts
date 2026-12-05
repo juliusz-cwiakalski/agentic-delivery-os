@@ -1715,6 +1715,107 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
   });
 });
 
+/* -------------------------------- MIG-037 -------------------------------- */
+
+describe("GH-375 TC-MIG-037 grammar, help and reference pages move together", () => {
+  const usage =
+    "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]";
+  const fileRow = "Select one legacy profile file by bare basename; repeatable (migrate legacy)";
+  const reasons = [
+    "no-source",
+    "unreadable-source",
+    "oversized-source",
+    "shell-construct",
+    "dynamic-value",
+    "target-exists",
+    "proposal-invalid",
+    "no-checkout",
+    "no-mappable-source",
+  ] as const;
+
+  test("help and the reference pages pin the same usage line and file option", () => {
+    const help = readFileSync(join(ROOT, "packages/cli/src/help.ts"), "utf8");
+    const providerPage = readFileSync(
+      join(ROOT, "doc/planning/oss-tooling/milestones/m1/commands/provider.md"),
+      "utf8",
+    );
+    const registry = readFileSync(
+      join(ROOT, "doc/planning/oss-tooling/cli-command-registry.md"),
+      "utf8",
+    );
+    // The family and provider pages in help.ts each carry the usage line and row.
+    expect(help.split(usage).length - 1).toBeGreaterThanOrEqual(2);
+    expect(help.split(fileRow).length - 1).toBeGreaterThanOrEqual(2);
+    // The M1 page carries the usage line, the option row, the exit status and the reasons.
+    expect(providerPage).toContain(usage);
+    expect(providerPage).toContain("--file <name>");
+    expect(providerPage).toContain("a clean run produced a proposal");
+    expect(providerPage).toContain("proposal and report as data");
+    expect(providerPage).toContain("a platform failure prevented the read");
+    for (const reason of reasons) expect(providerPage).toContain(reason);
+    expect(providerPage).toContain(
+      "The provider family is the thirtieth prompt-required command family",
+    );
+    // The registry carries the migrate member and the nine closed reasons.
+    expect(registry).toContain(
+      "migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
+    );
+    for (const reason of reasons) expect(registry).toContain(reason);
+    // Stale arms: the three-flag usage and the GH-350-era ordinal pin are gone.
+    const threeFlag = "migrate legacy [--profiles-dir <dir>] [--hook <path>] [--write]";
+    expect(providerPage).not.toContain(threeFlag);
+    expect(help).not.toContain(threeFlag);
+    expect(registry).not.toContain(threeFlag);
+    expect(providerPage).not.toContain("the twenty-eighth prompt-required command family");
+  });
+
+  test("a missing --file value and a file flag on a sibling subcommand each refuse", async () => {
+    const composed = composedCheckout("mig037", { withProvider: true });
+    try {
+      const missing = await composed.run(["provider", "migrate", "legacy", "--file", "--json"]);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.error?.code).toBe("fallback.invocation");
+      expect(missing.stderr).toContain('missing value for "--file"');
+
+      const siblings = [
+        {
+          argv: ["provider", "resolve", "--file", "x.sh", "--json"],
+          message: "resolve accepts only --chain and --profile",
+        },
+        {
+          argv: ["provider", "quota", "--file", "x.sh", "--json"],
+          message: "quota accepts only --provider",
+        },
+        {
+          argv: ["provider", "parks", "list", "--file", "x.sh", "--json"],
+          message: "parks list accepts only --all and --provider",
+        },
+        {
+          argv: ["provider", "profile", "resolve", "--file", "x.sh", "--json"],
+          message: "profile resolve accepts only --agent and --for-spawn",
+        },
+        {
+          argv: ["provider", "simulate", "--file", "x.sh", "--json"],
+          message:
+            "simulate accepts only --fixture; chain and profile selection live inside the fixture",
+        },
+        {
+          argv: ["provider", "watch", "status", "--file", "x.sh", "--json"],
+          message: "watch status accepts only --provider",
+        },
+      ] as const;
+      for (const { argv, message } of siblings) {
+        const result = await composed.run(argv);
+        expect(result.exitCode, argv.join(" ")).toBe(1);
+        expect(result.error?.code, argv.join(" ")).toBe("input.value.rejected");
+        expect(String(result.error?.summary), argv.join(" ")).toContain(message);
+      }
+    } finally {
+      composed.cleanup();
+    }
+  });
+});
+
 /* -------------------------------- MIG-003 -------------------------------- */
 
 describe("GH-374 TC-POL-MIG-003 no suite re-runs the migration against an operator home", () => {

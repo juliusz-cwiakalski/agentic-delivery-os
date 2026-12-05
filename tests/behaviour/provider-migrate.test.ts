@@ -1,8 +1,9 @@
 /**
  * GH-350 TC-MIG-001..TC-MIG-013, TC-MIG-015 — `provider migrate legacy` reads
  * the legacy profile directory and hook as DATA, maps literals under the closed
- * table, refuses the whole run on any construct, keeps credential values out of
- * every surface, and writes only a new project-committed document.
+ * table, skips the source that carries a construct while the other sources still
+ * map, keeps credential values out of every surface, and writes only a new
+ * project-committed document.
  *
  * Every case materialises a scratch home, checkout, and legacy tree under
  * `tmp/tmpdir`; the migration's file facts are injected over the real node facts
@@ -275,6 +276,7 @@ type SourceRow = {
   readonly bytes?: number;
   readonly reason?: string;
   readonly line?: number;
+  readonly summary?: string;
 };
 
 const sourcesOf = (result: Run): readonly SourceRow[] =>
@@ -282,6 +284,9 @@ const sourcesOf = (result: Run): readonly SourceRow[] =>
 
 const mappedOf = (result: Run): readonly { readonly name: string; readonly target: string }[] =>
   (reportOf(result).mapped as readonly { readonly name: string; readonly target: string }[]) ?? [];
+
+const unmappedOf = (result: Run): readonly string[] =>
+  (reportOf(result).unmapped as readonly string[]) ?? [];
 
 const materialize = (
   scratch: Tree,
@@ -1150,7 +1155,12 @@ describe("GH-375 TC-MIG-016 the mixed directory maps every static file", () => {
           variant,
         );
         surfaces.push(proposal);
-        expect(result.stderr, variant).toContain(
+        const human = await run(scratch, ["migrate", "legacy"]);
+        const skipLines = human.stderr
+          .split("\n")
+          .filter((line) => line.startsWith("migrate skipped:"));
+        expect(skipLines, variant).toHaveLength(1);
+        expect(skipLines[0], variant).toBe(
           `migrate skipped: ${join(scratch.profilesDir, variant)}: dynamic-value at line 11`,
         );
       } finally {
@@ -1208,13 +1218,24 @@ describe("GH-375 TC-MIG-018 exactly one verdict row per selected source", () => 
       hookTree.write(hookTree.hookPath, staticHook());
       const mixed = await run(mixedTree, ["migrate", "legacy", "--json"]);
       const withHook = await run(hookTree, ["migrate", "legacy", "--json"]);
-      for (const result of [mixed, withHook]) {
+      const expectations = [
+        { result: mixed, read: 3, skipped: 1, absent: 1 },
+        { result: withHook, read: 2, skipped: 0, absent: 0 },
+      ];
+      for (const { result, read, skipped, absent } of expectations) {
         const rows = sourcesOf(result);
+        // Row count is the selected present sources plus the absent-kind rows,
+        // and the three disjoint counts sum to it (not a tautology of state).
+        expect(rows).toHaveLength(read + skipped + absent);
+        expect(rows.filter((row) => row.state === "read")).toHaveLength(read);
+        expect(rows.filter((row) => row.state === "skipped")).toHaveLength(skipped);
+        expect(rows.filter((row) => row.state === "absent")).toHaveLength(absent);
         expect(new Set(rows.map((row) => row.path)).size).toBe(rows.length);
-        expect(rows.every((row) => ["read", "absent", "skipped"].includes(row.state))).toBe(true);
-        expect(rows.filter((row) => row.state !== "absent")).toHaveLength(
-          rows.filter((row) => row.state === "read" || row.state === "skipped").length,
-        );
+        for (const row of rows) {
+          if (row.state === "skipped") expect(row.reason).toBeDefined();
+          else expect(row.reason).toBeUndefined();
+          if (row.state === "read") expect(typeof row.bytes).toBe("number");
+        }
         const report = reportOf(result);
         expect(Object.keys(report).sort()).toEqual(["mapped", "sources", "unmapped"]);
         expect(report.skipped).toBeUndefined();
@@ -1323,9 +1344,10 @@ describe("GH-375 TC-MIG-021 a total refusal with nothing admitted is no-mappable
 });
 
 describe("GH-375 TC-MIG-022 the all-unmapped refusal names every admitted source and name", () => {
-  test("one admitted all-unmapped source, then two admitted plus a skip", async () => {
+  test("one admitted all-unmapped source, then two admitted plus a skip, then a zero-assignment source", async () => {
     const armA = tree("gh375-unmapped-a");
     const armB = tree("gh375-unmapped-b");
+    const armC = tree("gh375-unmapped-c");
     try {
       materialize(armA, { "a.sh": "ADOS_HOOK_AGENT=pm\n" });
       const resultA = await run(armA, ["migrate", "legacy", "--json"]);
@@ -1352,9 +1374,28 @@ describe("GH-375 TC-MIG-022 the all-unmapped refusal names every admitted source
       expect(summaryB).toContain("OC_ADOS_AGENT_X_MODEL");
       expect(summaryB).toContain("dynamic-value at line 11");
       expect(resultB.stdout).not.toContain("some/model");
+
+      // Arm C: an admitted source that declares no assignment is named, not
+      // silently omitted, and the detail carries no dangling or empty separator.
+      materialize(armC, {
+        "empty.sh": "# only comments\n\n",
+        "unmapped.sh": "ADOS_HOOK_AGENT=pm\n",
+      });
+      const resultC = await run(armC, ["migrate", "legacy", "--json"]);
+      expect(resultC.exitCode).toBe(1);
+      const summaryC = String(resultC.error?.summary);
+      expect(summaryC).toContain("no-mappable-source");
+      expect(summaryC).toContain(join(armC.profilesDir, "empty.sh"));
+      expect(summaryC).toContain("declares no mappable name");
+      expect(summaryC).not.toMatch(/;\s*;/u);
+      expect(summaryC).not.toMatch(/;\s*$/u);
+      expect(summaryC).not.toContain(";;");
+      const humanC = await run(armC, ["migrate", "legacy"]);
+      expect(humanC.stderr).toContain("declares no mappable name");
     } finally {
       armA.dispose();
       armB.dispose();
+      armC.dispose();
     }
   });
 });
@@ -1591,6 +1632,28 @@ describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () 
       scratch.dispose();
     }
   });
+
+  test("no prior identity with an admitted hook keeps the notice on a partial verdict", async () => {
+    const scratch = tree("gh375-named-noprior-partial");
+    try {
+      const hook = join(scratch.root, "static-hook.sh");
+      scratch.write(hook, "ADOS_ZAI_BUFFER_SECONDS=7200\n");
+      const result = await run(
+        scratch,
+        ["migrate", "legacy", "--file", "a.sh", "--hook", hook, "--json"],
+        { withoutPrior: true },
+      );
+      expect(result.exitCode).toBe(1);
+      expect(result.error).toBeUndefined();
+      expect(result.data).toBeDefined();
+      const rows = sourcesOf(result);
+      expect(rows.find((row) => row.path.endsWith("a.sh"))?.state).toBe("skipped");
+      expect(rows.find((row) => row.kind === "hook")?.state).toBe("read");
+      expect(result.stderr).toContain("the legacy profiles directory is not declared");
+    } finally {
+      scratch.dispose();
+    }
+  });
 });
 
 describe("GH-375 TC-MIG-026 the shipped hook's shape is refused as a construct", () => {
@@ -1755,10 +1818,93 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
       for (const flag of ["--max-bytes", "--hook-max-bytes", "--source-max-bytes", "--file-size"]) {
         const result = await run(scratch, ["migrate", "legacy", flag, "999", "--json"]);
         expect(result.exitCode, flag).toBe(1);
-        expect(result.error, flag).toBeDefined();
+        expect(result.error?.code, flag).toBe("fallback.invocation");
+        expect(result.stderr, flag).toContain(`unknown flag "${flag}"`);
+        expect(result.counts.reads, flag).toEqual([]);
+        expect(result.counts.lists, flag).toEqual([]);
+        expect(result.data, flag).toBeUndefined();
       }
     } finally {
       scratch.dispose();
+    }
+  });
+
+  test("a partial over-cap skip names its bound on every surface", async () => {
+    const bytesTree = tree("gh375-overcap-bytes");
+    const linesTree = tree("gh375-overcap-lines");
+    const countTree = tree("gh375-overcap-count");
+    const assertOverCapPartial = async (
+      scratch: Tree,
+      skippedSuffix: string,
+      summary: string,
+    ): Promise<string> => {
+      const machine = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(machine.exitCode).toBe(1);
+      expect(machine.error).toBeUndefined();
+      const skipped = sourcesOf(machine).filter((row) => row.state === "skipped");
+      expect(skipped).toHaveLength(1);
+      const row = skipped[0] as SourceRow;
+      expect(row.path.endsWith(skippedSuffix)).toBe(true);
+      expect(row.reason).toBe("oversized-source");
+      expect(row.summary).toBe(summary);
+      const human = await run(scratch, ["migrate", "legacy"]);
+      const humanLines = human.stderr.split("\n");
+      const skipLines = humanLines.filter((line) => line.startsWith("migrate skipped:"));
+      expect(skipLines).toHaveLength(1);
+      expect(skipLines[0]).toContain(summary);
+      const partialLine = humanLines.find((line) => line.startsWith("migrate legacy partial:"));
+      expect(partialLine).toContain(summary);
+      const proposal = proposalOf(machine);
+      const header = proposal.split("\n").find((line) => line.startsWith("# sources skipped:"));
+      expect(header).toContain(summary);
+      return proposal;
+    };
+    try {
+      // E1: 262,145 bytes beside a mapped source.
+      materialize(bytesTree, {
+        "map.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n",
+        "bytes.sh": paddedBytes(262145),
+      });
+      const e1Proposal = await assertOverCapPartial(
+        bytesTree,
+        "bytes.sh",
+        "is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
+      );
+      const written = await run(bytesTree, ["migrate", "legacy", "--write", "--json"]);
+      expect(written.exitCode).toBe(1);
+      expect(readFileSync(bytesTree.target, "utf8")).toBe(e1Proposal);
+      expect(readFileSync(bytesTree.target, "utf8")).toContain(
+        "is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
+      );
+
+      // E2: 2,001 lines beside a mapped source.
+      materialize(linesTree, {
+        "map.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n",
+        "lines.sh": paddedLines(2001),
+      });
+      await assertOverCapPartial(
+        linesTree,
+        "lines.sh",
+        "is 2001 lines; PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000",
+      );
+
+      // E3: the 65th selected source (a static hook) beside 64 mapped sources.
+      materialize(countTree, countFixtureA());
+      countTree.write(countTree.hookPath, staticHook());
+      await assertOverCapPartial(
+        countTree,
+        "pre-opencode-iteration",
+        "declares more than PROVIDER_MIGRATE_MAX_SOURCES = 64",
+      );
+      expect(
+        sourcesOf(await run(countTree, ["migrate", "legacy", "--json"])).filter(
+          (row) => row.state === "read",
+        ),
+      ).toHaveLength(64);
+    } finally {
+      bytesTree.dispose();
+      linesTree.dispose();
+      countTree.dispose();
     }
   });
 });
@@ -1824,6 +1970,146 @@ describe("GH-375 TC-MIG-031 --write on a partial verdict carries the skip in its
     } finally {
       scratch.dispose();
       none.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-032 the verdict in the human stream and in --json", () => {
+  const humanLines = (stderr: string): string[] =>
+    stderr.split("\n").filter((line) => line.startsWith("migrate "));
+
+  test("clean, partial and total refusal agree across modes", async () => {
+    const cleanTree = tree("gh375-verdict-clean");
+    const partialTree = tree("gh375-verdict-partial");
+    const refusalTree = tree("gh375-verdict-refusal");
+    const allUnmappedTree = tree("gh375-verdict-all-unmapped");
+    try {
+      // Clean: every present source is a `migrate sources:` entry; no skip line.
+      materialize(cleanTree, {
+        "a.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n",
+        "b.sh": "ADOS_ZAI_BUFFER_SECONDS=7200\n",
+      });
+      const cleanHuman = await run(cleanTree, ["migrate", "legacy"]);
+      const cleanJson = await run(cleanTree, ["migrate", "legacy", "--json"]);
+      expect(cleanHuman.exitCode).toBe(0);
+      expect(cleanJson.exitCode).toBe(0);
+      const cleanRows = sourcesOf(cleanJson);
+      const cleanLines = humanLines(cleanHuman.stderr);
+      const sourcesLine = cleanLines.find((line) => line.startsWith("migrate sources:"));
+      expect(sourcesLine).toBeDefined();
+      const entries = (sourcesLine as string).slice("migrate sources: ".length).split("; ");
+      expect(entries).toHaveLength(cleanRows.length);
+      for (const row of cleanRows) {
+        expect(entries.some((entry) => entry.includes(row.path))).toBe(true);
+      }
+      expect(cleanLines.filter((line) => line.startsWith("migrate skipped:"))).toHaveLength(0);
+      const cleanMappedLine = cleanLines.find((line) => line.startsWith("migrate mapped:"));
+      expect(cleanMappedLine).toBeDefined();
+      for (const entry of mappedOf(cleanJson)) {
+        expect(cleanMappedLine).toContain(`${entry.name} -> ${entry.target}`);
+      }
+      expect(cleanLines.find((line) => line.startsWith("migrate unmapped:"))).toBeUndefined();
+      expect(cleanLines.find((line) => line.startsWith("migrate wrote:"))).toBeUndefined();
+
+      // Partial: mapped, skipped, a zero-assignment admitted source and a cap skip.
+      materialize(partialTree, {
+        "a.sh": "ADOS_ZAI_PEAK_START_UTC=21600\nOC_ADOS_AGENT_X_MODEL=some/model\n",
+        "dyn.sh": reasonVariant("dynamic-value"),
+        "empty.sh": "# only comments\n\n",
+      });
+      partialTree.write(join(partialTree.profilesDir, "bytes.sh"), paddedBytes(262145));
+      const partialHuman = await run(partialTree, ["migrate", "legacy"]);
+      const partialJson = await run(partialTree, ["migrate", "legacy", "--json"]);
+      expect(partialHuman.exitCode).toBe(1);
+      expect(partialJson.exitCode).toBe(1);
+      const partialLines = humanLines(partialHuman.stderr);
+      const partialRows = sourcesOf(partialJson);
+      const skippedRows = partialRows.filter((row) => row.state === "skipped");
+      const skippedLines = partialLines.filter((line) => line.startsWith("migrate skipped:"));
+      expect(skippedLines).toHaveLength(skippedRows.length);
+      for (const row of skippedRows) {
+        expect(
+          skippedLines.some(
+            (line) => line.includes(row.path) && line.includes(row.reason as string),
+          ),
+        ).toBe(true);
+      }
+      const partialLine = partialLines.find((line) =>
+        line.startsWith("migrate legacy partial:"),
+      ) as string;
+      expect(partialLine).toBeDefined();
+      expect(partialLine).not.toMatch(/;\s*;/u);
+      expect(partialLine).not.toMatch(/;\s*$/u);
+      const capSummary = "is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144";
+      const capRow = skippedRows.find((row) => row.path.endsWith("bytes.sh")) as SourceRow;
+      expect(capRow.summary).toBe(capSummary);
+      const capSkipLine = skippedLines.find((line) => line.includes("bytes.sh")) as string;
+      expect(capSkipLine).toContain(capSummary);
+      expect(partialLine).toContain(capSummary);
+      const partialHeader = proposalOf(partialJson)
+        .split("\n")
+        .find((line) => line.startsWith("# sources skipped:"));
+      expect(partialHeader).toContain(capSummary);
+      const partialMappedLine = partialLines.find((line) => line.startsWith("migrate mapped:"));
+      expect(partialMappedLine).toBeDefined();
+      for (const entry of mappedOf(partialJson)) expect(partialMappedLine).toContain(entry.name);
+      const partialUnmappedLine = partialLines.find((line) => line.startsWith("migrate unmapped:"));
+      expect(partialUnmappedLine).toBeDefined();
+      for (const name of unmappedOf(partialJson)) expect(partialUnmappedLine).toContain(name);
+
+      const partialWrite = await run(partialTree, ["migrate", "legacy", "--write", "--json"]);
+      expect(partialWrite.exitCode).toBe(1);
+      const wroteLine = humanLines(partialWrite.stderr).find((line) =>
+        line.startsWith("migrate wrote:"),
+      );
+      expect(wroteLine).toContain(partialTree.target);
+      const writtenHeader = proposalOf(partialWrite)
+        .split("\n")
+        .find((line) => line.startsWith("# sources skipped:"));
+      expect(writtenHeader).toContain(capSummary);
+
+      // Total refusal: the identity line and exactly one summary line, no family.
+      materialize(refusalTree, {
+        "a.sh": reasonVariant("dynamic-value"),
+        "b.sh": reasonVariant("shell-construct"),
+      });
+      const refusalHuman = await run(refusalTree, ["migrate", "legacy"]);
+      const refusalJson = await run(refusalTree, ["migrate", "legacy", "--json"]);
+      expect(refusalHuman.exitCode).toBe(1);
+      const refusalLines = refusalHuman.stderr.split("\n").filter((line) => line.length > 0);
+      expect(refusalLines[0].endsWith(": provider.migrate.refused")).toBe(true);
+      expect(refusalLines.filter((line) => line.startsWith("summary:"))).toHaveLength(1);
+      expect(refusalLines.filter((line) => line.startsWith("migrate "))).toHaveLength(0);
+      expect(refusalJson.data).toBeUndefined();
+      expect(refusalJson.error?.code).toBe("provider.migrate.refused");
+      expect(
+        refusalJson.stderr.split("\n").filter((line) => line.startsWith("migrate ")),
+      ).toHaveLength(0);
+      const refusalSummary = String(refusalJson.error?.summary);
+      for (const name of ["a.sh", "b.sh"]) {
+        expect(refusalSummary).toContain(join(refusalTree.profilesDir, name));
+      }
+      expect(refusalSummary).toContain("dynamic-value at line 11");
+      expect(refusalSummary).toContain("shell-construct at line 11");
+
+      // All-unmapped refusal: every admitted source and unmapped name is named.
+      materialize(allUnmappedTree, {
+        "u.sh": "ADOS_HOOK_AGENT=pm\n",
+        "s.sh": reasonVariant("dynamic-value"),
+      });
+      const allUnmapped = await run(allUnmappedTree, ["migrate", "legacy", "--json"]);
+      expect(allUnmapped.exitCode).toBe(1);
+      expect(allUnmapped.data).toBeUndefined();
+      const allUnmappedSummary = String(allUnmapped.error?.summary);
+      expect(allUnmappedSummary).toContain(join(allUnmappedTree.profilesDir, "u.sh"));
+      expect(allUnmappedSummary).toContain("ADOS_HOOK_AGENT");
+      expect(allUnmappedSummary).toContain(join(allUnmappedTree.profilesDir, "s.sh"));
+      expect(allUnmappedSummary).toContain("dynamic-value at line 11");
+    } finally {
+      cleanTree.dispose();
+      partialTree.dispose();
+      refusalTree.dispose();
+      allUnmappedTree.dispose();
     }
   });
 });
@@ -2055,6 +2341,53 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       }
     } finally {
       scratch.dispose();
+    }
+  });
+
+  test("a grammar-admitted Object.prototype name is disclosed unmapped, never fallback.internal", async () => {
+    const scratch = tree("gh375-prototype");
+    const only = tree("gh375-prototype-only");
+    try {
+      scratch.write(
+        join(scratch.profilesDir, "proto.sh"),
+        `${[
+          "ADOS_ZAI_PEAK_START_UTC=21600",
+          "toString=x",
+          "hasOwnProperty=x",
+          "valueOf=x",
+          "isPrototypeOf=x",
+          "__proto__=x",
+          "constructor=x",
+        ].join("\n")}\n`,
+      );
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.error).toBeUndefined();
+      const report = reportOf(result) as { unmapped: string[] };
+      for (const name of [
+        "toString",
+        "hasOwnProperty",
+        "valueOf",
+        "isPrototypeOf",
+        "__proto__",
+        "constructor",
+      ]) {
+        expect(report.unmapped).toContain(name);
+      }
+      expect(proposalOf(result)).not.toContain("toString:");
+      expect(result.stderr).not.toContain("fallback.internal");
+
+      only.write(join(only.profilesDir, "only.sh"), "toString=x\n");
+      const onlyRun = await run(only, ["migrate", "legacy", "--json"]);
+      expect(onlyRun.exitCode).toBe(1);
+      expect(onlyRun.error?.code).toBe("provider.migrate.refused");
+      expect(onlyRun.error?.code).not.toBe("fallback.internal");
+      const summary = String(onlyRun.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain("toString");
+    } finally {
+      scratch.dispose();
+      only.dispose();
     }
   });
 

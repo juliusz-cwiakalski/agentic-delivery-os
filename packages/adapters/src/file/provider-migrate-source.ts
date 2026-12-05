@@ -46,14 +46,31 @@ export type ProviderMigrateSourceFile = {
   readonly lines: number;
 };
 
-export type ProviderMigrateSourceState = {
-  readonly kind: ProviderMigrateSourceKind;
-  readonly path: string;
-  readonly state: "read" | "absent" | "skipped";
-  readonly bytes?: number;
-  readonly reason?: ProviderMigrateSourceRefusalReason;
-  readonly line?: number;
-};
+/**
+ * One verdict row per selected source. The states are a discriminated union so a
+ * skipped row always carries its closed reason and a read row always carries its
+ * byte count. The reader's declared-bound message is carried on the skip detail
+ * (`ProviderMigrateSourceSkip`), never on the report row.
+ */
+export type ProviderMigrateSourceState =
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "read";
+      readonly bytes: number;
+    }
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "absent";
+    }
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "skipped";
+      readonly reason: ProviderMigrateSourceRefusalReason;
+      readonly line?: number;
+    };
 
 /**
  * One skipped source with the bound/condition detail the refusal summary needs.
@@ -234,7 +251,7 @@ export const readProviderMigrateSources = (
         kind,
         path,
         "oversized-source",
-        `is beyond PROVIDER_MIGRATE_MAX_SOURCES = ${PROVIDER_MIGRATE_MAX_SOURCES}`,
+        `declares more than PROVIDER_MIGRATE_MAX_SOURCES = ${PROVIDER_MIGRATE_MAX_SOURCES}`,
       );
       return;
     }

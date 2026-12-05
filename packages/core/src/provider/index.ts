@@ -56,7 +56,6 @@ export {
   PROVIDER_MIGRATE_TARGET_NAME,
   type ProviderMigrateAgentModelRule,
   type ProviderMigrateAssignment,
-  type ProviderMigrateBuild,
   type ProviderMigrateFlagRule,
   type ProviderMigrateMappedName,
   type ProviderMigrateParse,

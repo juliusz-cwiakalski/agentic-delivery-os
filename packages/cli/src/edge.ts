@@ -39,6 +39,7 @@ import {
   nodeFileSystemFacts,
   type PmNotesFileSystemFacts,
   type ProviderMigrateFileSystem,
+  type ProviderMigrateSourceSkip,
   parseCeremonyNoteText,
   parseConfigYaml,
   type RuntimePlatform,
@@ -5777,16 +5778,29 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
 
         // Per-source verdict (TDR-0087 C-1): a source the grammar skips becomes a
         // skipped row and contributes no assignment; the other sources still map.
-        const states: ProviderMigrateSourceState[] = read.states.map((state) => ({ ...state }));
-        const parsedAssignments: ProviderMigrateAssignment[] = [];
-        const assignmentsByPath = new Map<string, readonly ProviderMigrateAssignment[]>();
-        const skipDetails: {
+        type MigrateSkipDetail = {
           readonly kind: ProviderMigrateSourceState["kind"];
           readonly path: string;
           readonly reason: ProviderMigrateRefusalReason;
           readonly summary: string;
           readonly line?: number;
-        }[] = read.skips.map((skip) => ({ ...skip }));
+        };
+        const readerSkips: readonly ProviderMigrateSourceSkip[] = read.skips;
+        // Carry the reader's content-free declared-bound summary onto a cap-skip
+        // report row (DM-2); other reader skips keep only path, reason and line.
+        const states: ProviderMigrateSourceState[] = read.states.map((state) => {
+          if (state.state !== "skipped") return { ...state };
+          const detail = readerSkips.find((skip) => skip.path === state.path);
+          return {
+            ...state,
+            ...(detail !== undefined && detail.reason === "oversized-source"
+              ? { summary: detail.summary }
+              : {}),
+          };
+        });
+        const parsedAssignments: ProviderMigrateAssignment[] = [];
+        const assignmentsByPath = new Map<string, readonly ProviderMigrateAssignment[]>();
+        const skipDetails: MigrateSkipDetail[] = readerSkips.map((skip) => ({ ...skip }));
 
         for (const source of read.sources) {
           const parsedSource = parseProviderMigrateSource(source);
@@ -5805,7 +5819,6 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
                 : { line: parsedSource.refusal.line }),
             };
             if (index >= 0) states[index] = skipped;
-            else states.push(skipped);
             skipDetails.push({
               kind: source.kind,
               path: source.path,
@@ -5826,18 +5839,10 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           assignments: parsedAssignments,
           table: PROVIDER_LEGACY_MIGRATION_TABLE,
         });
-        if (!built.ok) {
-          return {
-            ok: false,
-            code: "provider.migrate.refused",
-            summary: providerMigrateRefusalSummary(built.refusal),
-          };
-        }
 
         const skipped = states.filter((state) => state.state === "skipped");
         const admitted = states.filter((state) => state.state === "read");
-        const mappedNames = new Set(built.proposal.report.mapped.map((entry) => entry.name));
-        if (built.proposal.report.mapped.length === 0) {
+        if (built.report.mapped.length === 0) {
           // A non-empty selected set with nothing mappable is a total refusal
           // (DEC-3): no proposal, no data, no write, no target directory.
           const selected = admitted.length + skipped.length;
@@ -5848,12 +5853,12 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           const admittedEntries = admitted.flatMap((state) => {
             const names = [
               ...new Set(
-                (assignmentsByPath.get(state.path) ?? [])
-                  .filter((assignment) => !mappedNames.has(assignment.name))
-                  .map((assignment) => assignment.name),
+                (assignmentsByPath.get(state.path) ?? []).map((assignment) => assignment.name),
               ),
             ];
-            return names.length === 0 ? [] : [`${state.path}: ${names.join(", ")} unmapped`];
+            return names.length === 0
+              ? [`${state.path}: declares no mappable name`]
+              : [`${state.path}: ${names.join(", ")} unmapped`];
           });
           const skipEntries = skipDetails.map(
             (skip) =>
@@ -5863,15 +5868,16 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           );
           const detail = [...admittedEntries, ...skipEntries].join("; ");
           const notice = read.notice === undefined ? "" : `; ${read.notice}`;
+          const body = detail.length === 0 ? headline : `${headline}; ${detail}`;
           return {
             ok: false,
             code: "provider.migrate.refused",
-            summary: `provider migrate legacy refused (no-mappable-source): ${headline}; ${detail}${notice}`,
+            summary: `provider migrate legacy refused (no-mappable-source): ${body}${notice}`,
           };
         }
 
         const validation = validateProviderMigrateProposal(
-          built.proposal.yaml,
+          built.yaml,
           options.catalog ?? PRODUCTION_CATALOG,
         );
         if (!validation.ok) {
@@ -5881,7 +5887,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             summary: `provider migrate legacy refused (proposal-invalid): ${validation.detail}`,
           };
         }
-        let report = built.proposal.report;
+        let report = built.report;
         if (input.write) {
           // The project-committed document lives at the effective checkout root,
           // the same root the configuration resolver reads. The root is resolved
@@ -5906,10 +5912,14 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             };
           }
           mkdirSync(`${checkoutRoot}/${brand.configDirectoryName}`, { recursive: true });
-          writeFileSync(target, built.proposal.yaml);
+          writeFileSync(target, built.yaml);
           report = { ...report, writtenPath: target };
         }
-        return { ok: true, data: { proposal: built.proposal.yaml, report } };
+        return {
+          ok: true,
+          data: { proposal: built.yaml, report },
+          ...(read.notice === undefined ? {} : { notice: read.notice }),
+        };
       },
       simulate: async (input) => {
         const snapshot = resolve({});

@@ -28,7 +28,7 @@ announcements. Model hosts only (tracker, VCS, and CI providers are adapters,
 not this family). Credentials resolve through the credential port, never direct
 environment reads.
 
-The provider family is the thirtieth prompt-required command family; the prompt-required inventory is exactly 34 - `supervise` 25th, `products` 26th, `clones` 27th, `install` is the twenty-eighth prompt-required command family, `loop` 29th, `push` 31st, `state` 32nd, `decisions` 33rd, and `sync` 34th and last. It
+The provider family is the thirtieth prompt-required command family; the prompt-required inventory is exactly 34 - `supervise` 25th, `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `push` 31st, `state` 32nd, `decisions` 33rd, and `sync` 34th and last. It
 answers `--help` from the static help inventory and `--version` as the
 identity-only read, and every member below is reachable through the installed
 product binary.

@@ -3,8 +3,9 @@
  *
  * The legacy files are parsed as DATA under one assignment-only grammar. Nothing
  * is executed, sourced, word-split, glob-expanded, evaluated, or shelled out; no
- * environment is read. A construct outside the grammar refuses the WHOLE run with
- * one identity, one closed reason, the source path and line, and no content.
+ * environment is read. A construct outside the grammar skips its source with one
+ * closed reason, the source path and, where the grammar located it, the line; the
+ * other sources still map and no content is emitted.
  *
  * The credential firewall is name-first: a credential-shaped name is recognised
  * before its value is examined, the remainder of the line is discarded at the
@@ -103,28 +104,52 @@ export type ProviderMigrateSourceFile = {
   readonly lines: number;
 };
 
-export type ProviderMigrateSourceState = {
-  readonly kind: ProviderMigrateSourceKind;
-  readonly path: string;
-  readonly state: "read" | "absent" | "skipped";
-  readonly bytes?: number;
-  /** Present only on a skipped row. */
-  readonly reason?: ProviderMigrateRefusalReason;
-  /** Present only when the grammar located the skipped construct. */
-  readonly line?: number;
-};
+/**
+ * One verdict row per selected source (DM-2, NFR-5). The states are a
+ * discriminated union: an admitted source carries its byte count, an absent kind
+ * is its kind-level statement, and a skipped source carries one closed reason
+ * with a line only where the grammar located the construct and the reader's
+ * content-free declared-bound summary only for a cap skip.
+ */
+export type ProviderMigrateSourceState =
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "read";
+      readonly bytes: number;
+    }
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "absent";
+    }
+  | {
+      readonly kind: ProviderMigrateSourceKind;
+      readonly path: string;
+      readonly state: "skipped";
+      readonly reason: ProviderMigrateRefusalReason;
+      readonly line?: number;
+      /** The reader's content-free declared-bound message for a cap skip. */
+      readonly summary?: string;
+    };
+
+/** The skipped member of the source-state union. */
+type ProviderMigrateSkippedState = Extract<ProviderMigrateSourceState, { state: "skipped" }>;
 
 /** The one pinned invocation rule for a `--file` value (DEC-4, NFR-8). */
 export const isProviderMigrateFileBasename = (value: string): boolean =>
-  value.endsWith(".sh") &&
-  !value.includes("/") &&
-  !value.includes("\\") &&
-  !value.includes("..") &&
-  !value.startsWith("/");
+  value.endsWith(".sh") && !value.includes("/") && !value.includes("\\") && !value.includes("..");
 
-/** Render one skipped source as `<path>: <reason>[ at line <n>]` (content-free). */
-export const providerMigrateSkippedEntry = (state: ProviderMigrateSourceState): string =>
-  `${state.path}: ${state.reason ?? ""}${state.line === undefined ? "" : ` at line ${state.line}`}`;
+/**
+ * Render one skipped source as `<path>: <reason>[ at line <n>][: <summary>]`
+ * (content-free; the summary is the declared bound for a cap skip).
+ */
+export const providerMigrateSkippedEntry = (state: ProviderMigrateSourceState): string => {
+  if (state.state !== "skipped") return `${state.path}: ${state.state}`;
+  const at = state.line === undefined ? "" : ` at line ${state.line}`;
+  const bound = state.summary === undefined ? "" : `: ${state.summary}`;
+  return `${state.path}: ${state.reason}${at}${bound}`;
+};
 
 export type ProviderMigrateAssignment = {
   readonly name: string;
@@ -193,8 +218,9 @@ const unquote = (raw: string): string | { readonly construct: true } => {
 /**
  * Parse one source under the declared grammar.
  *
- * A construct outside the grammar refuses the whole run. A credential-shaped
- * name is accepted after its `=` and its value is never inspected.
+ * A construct outside the grammar skips this source; the caller records the
+ * outcome and the other sources still map. A credential-shaped name is accepted
+ * after its `=` and its value is never inspected.
  */
 export const parseProviderMigrateSource = (
   source: ProviderMigrateSourceFile,
@@ -320,10 +346,6 @@ export type ProviderMigrateProposal = {
   readonly report: ProviderMigrateReport;
 };
 
-export type ProviderMigrateBuild =
-  | { readonly ok: true; readonly proposal: ProviderMigrateProposal }
-  | { readonly ok: false; readonly refusal: ProviderMigrateRefusal };
-
 type Writable = { [key: string]: unknown };
 
 const setPath = (root: Writable, path: readonly string[], value: unknown): void => {
@@ -387,11 +409,12 @@ export const renderProviderMigrateProposal = (input: {
     .filter((source) => source.state === "absent")
     .map((source) => source.path);
   const skipped = input.sources
-    .filter((source) => source.state === "skipped")
-    .map(
-      (source) =>
-        `${source.path} (${source.reason ?? ""}${source.line === undefined ? "" : ` at line ${source.line}`})`,
-    );
+    .filter((source): source is ProviderMigrateSkippedState => source.state === "skipped")
+    .map((source) => {
+      const at = source.line === undefined ? "" : ` at line ${source.line}`;
+      const bound = source.summary === undefined ? "" : `: ${source.summary}`;
+      return `${source.path} (${source.reason}${at}${bound})`;
+    });
   const lines = [
     "# provider migrate legacy — proposal; review and complete before committing",
     `# sources read: ${read.length === 0 ? "none" : read.join(", ")}`,
@@ -416,7 +439,7 @@ export const buildProviderMigrationProposal = (input: {
   readonly sources: readonly ProviderMigrateSourceState[];
   readonly assignments: readonly ProviderMigrateAssignment[];
   readonly table: ProviderMigrateTable;
-}): ProviderMigrateBuild => {
+}): ProviderMigrateProposal => {
   const profile = input.assignments.find(
     (entry) => entry.name === (input.table.agentModel?.profileVariable ?? ""),
   )?.value;
@@ -444,8 +467,10 @@ export const buildProviderMigrationProposal = (input: {
       continue;
     }
 
-    const flag = input.table.flags[assignment.name];
-    if (flag !== undefined) {
+    // Own-property lookups: a grammar-admitted name such as `toString` or
+    // `__proto__` must never resolve an inherited `Object.prototype` member.
+    if (Object.hasOwn(input.table.flags, assignment.name)) {
+      const flag = input.table.flags[assignment.name] as ProviderMigrateFlagRule;
       const value = assignment.value as string;
       if (Object.hasOwn(flag.values, value)) {
         setPath(branch, flag.path, flag.values[value]);
@@ -458,15 +483,15 @@ export const buildProviderMigrationProposal = (input: {
       continue;
     }
 
-    const directString = input.table.strings[assignment.name];
-    if (directString !== undefined) {
+    if (Object.hasOwn(input.table.strings, assignment.name)) {
+      const directString = input.table.strings[assignment.name] as readonly string[];
       setPath(branch, directString, assignment.value as string);
       mapped.push({ name: assignment.name, target: dotted(directString) });
       continue;
     }
 
-    const directInteger = input.table.integers[assignment.name];
-    if (directInteger !== undefined) {
+    if (Object.hasOwn(input.table.integers, assignment.name)) {
+      const directInteger = input.table.integers[assignment.name] as readonly string[];
       setPath(branch, directInteger, integerLiteral(assignment.value as string));
       mapped.push({ name: assignment.name, target: dotted(directInteger) });
       continue;
@@ -483,12 +508,9 @@ export const buildProviderMigrationProposal = (input: {
   }
 
   return {
-    ok: true,
-    proposal: {
-      yaml: renderProviderMigrateProposal({ sources: input.sources, unmapped, branch }),
-      branch,
-      report: { sources: input.sources, mapped, unmapped },
-    },
+    yaml: renderProviderMigrateProposal({ sources: input.sources, unmapped, branch }),
+    branch,
+    report: { sources: input.sources, mapped, unmapped },
   };
 };
 

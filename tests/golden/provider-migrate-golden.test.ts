@@ -24,6 +24,7 @@ import { dirname, join } from "node:path";
 import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import { paddedBytes } from "../fixtures/provider/migrate/bounds";
 import { dynamicAt } from "../fixtures/provider/migrate/cases";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
@@ -70,16 +71,21 @@ const migrate = async (
   mkdirSync(profiles, { recursive: true });
   writeFileSync(
     join(profiles, "zai.sh"),
-    [
+    `${[
       "OC_ADOS_MODEL_PROFILE=balanced",
       "ADOS_ZAI_PEAK_START_UTC=21600",
       "ADOS_ZAI_PEAK_END_UTC=36000",
       "ADOS_HOOK_AGENT=pm",
       "ZAI_API_KEY=sk-live-canary",
-    ].join("\n") + "\n",
+    ].join("\n")}\n`,
   );
   if (scenario === "partial" || scenario === "refusal") {
     writeFileSync(join(profiles, "a-dynamic.sh"), dynamicAt(11, "MARKER-GOLDEN"));
+  }
+  if (scenario === "partial") {
+    // A cap skip beside the mapped source: the partial goldens pin the
+    // declared-bound `summary` on the skip row and the header.
+    writeFileSync(join(profiles, "bytes.sh"), paddedBytes(262145));
   }
   if (scenario === "refusal") rmSync(join(profiles, "zai.sh"));
   const storeRoot = makeTempRoot("gh375-migrate-golden-state");
@@ -203,6 +209,14 @@ describe("GH-375 TC-MIG-035 delivered parity and the per-source goldens", () => 
     expect(result.proposal).toContain("# sources read: <home>/.delivery-os/config/profiles/zai.sh");
     expect(result.proposal).not.toContain("sk-live-canary");
     expect(result.humanStderr).not.toContain("migrate skipped:");
+    // The human stream names every mapped entry and the unmapped line (restored).
+    const report = JSON.parse(result.report as string) as {
+      mapped: readonly { readonly name: string }[];
+      unmapped: readonly string[];
+    };
+    expect(result.humanStderr).toContain("migrate mapped:");
+    for (const entry of report.mapped) expect(result.humanStderr).toContain(entry.name);
+    expect(result.humanStderr).toContain(`migrate unmapped: ${report.unmapped.join(", ")}`);
   });
 
   test("the partial goldens carry the skipped header and the partial summary", async () => {
@@ -218,6 +232,13 @@ describe("GH-375 TC-MIG-035 delivered parity and the per-source goldens", () => 
     expect(result.proposal).toContain("a-dynamic.sh (dynamic-value at line 11)");
     expect(result.humanStderr).toContain("migrate skipped:");
     expect(result.humanStderr).toContain("migrate legacy partial:");
+    const report = JSON.parse(result.report as string) as {
+      mapped: readonly { readonly name: string }[];
+      unmapped: readonly string[];
+    };
+    expect(result.humanStderr).toContain("migrate mapped:");
+    for (const entry of report.mapped) expect(result.humanStderr).toContain(entry.name);
+    expect(result.humanStderr).toContain(`migrate unmapped: ${report.unmapped.join(", ")}`);
   });
 
   test("the refusal golden is the single content-free summary", async () => {

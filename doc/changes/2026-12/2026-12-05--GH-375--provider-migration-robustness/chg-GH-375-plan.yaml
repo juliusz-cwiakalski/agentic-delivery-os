@@ -132,3 +132,51 @@ phases:
         - doc/spec/features/feature-provider-engine.md
         - doc/spec/features/feature-result-contract.md
         - doc/spec/nonfunctional.md
+  - id: 6
+    title: Code review remediation iteration 1
+    kind: delivery
+    summary: close the missing and vacuous proofs found by the review; add the composed credential arms that scan every surface and verdict for both canaries, the human-stream and json parity case with its per-source, mapped, unmapped, wrote and skipped lines, and row-count, skip-line and bound-flag oracles that fail by name; let a cap skip carry its content-free bound summary from the report row into the skipped diagnostic line, the partial summary and the proposal and written headers, on a partial verdict as on a refusal, and re-pin the partial and refusal goldens; guard the three mapping-table lookups with own-property checks so an inherited member name is disclosed unmapped at a typed verdict; surface the missing-directory notice on a partial verdict, name a zero-assignment admitted source without a dangling separator, pluralize the partial line, refuse the file flag on sibling subcommands, and clear the dead branches, unused fixture code and stale comments behind a union-typed skip row; re-pin the provider family ordinal and strengthen the guide pins in the doc-conformance suite; and record the per-plan-phase evidence notes, the test execution log and the spec and test plan amendments
+    # TC ownership: completes or re-pins TC-MIG-016, TC-MIG-018, TC-MIG-022, TC-MIG-025, TC-MIG-027, TC-MIG-030, TC-MIG-031, TC-MIG-032, TC-MIG-033, TC-MIG-037, TC-MIG-042
+    # Goldens re-pinned: tests/fixtures/provider/golden/migrate-partial-proposal.txt, migrate-partial-report.txt and
+    # migrate-refusal.txt (the refusal golden only if its fixture carries a cap skip). The clean goldens and the
+    # delivered control pair are untouched.
+    # The nine remediation steps of the review record (code-review/review-iter-1.yaml) run here in order; this phase
+    # carries their files, not a task list.
+    # Decisions taken before this phase: the bound summary is fixed, not deferred (spec v1.3 amends DM-2, DM-5 and
+    # section 16.1); the prototype-key lookup is fixed here, not deferred to a follow-up; the provider ordinal is
+    # re-pinned to the thirtieth family; the per-phase evidence is closed by pm-notes entries.
+    # The review's fixture directory entry is expanded to the six modules its finding names or the new arms use:
+    # bounds, cases, credentials, duplicate-name, facts and mapping-disclosure. facts.ts is in scope for either
+    # outcome the review allows, deletion or use.
+    # Read but not edited, so not declared here: the help text and the command registry already agree with the
+    # reference page, and the guides already carry the sentences the strengthened pins name; they stay in phases 2,
+    # 4 and 5.
+    # No red window: tests, goldens and the page move in this one phase, and the pages behind the earlier page-pinned
+    # arms were reconciled in phase 5.
+    scope:
+      files:
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-spec.md
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md
+        - doc/planning/oss-tooling/milestones/m1/commands/provider.md
+        - packages/adapters/src/file/index.ts
+        - packages/adapters/src/file/provider-migrate-source.ts
+        - packages/cli/src/commands/provider.ts
+        - packages/cli/src/edge.ts
+        - packages/core/src/provider/migrate.ts
+        - tests/behaviour/provider-migrate.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - tests/checks/provider-migrate-cli.test.ts
+        - tests/checks/provider-migrate-secrets.test.ts
+        - tests/fixtures/provider/golden/migrate-partial-proposal.txt
+        - tests/fixtures/provider/golden/migrate-partial-report.txt
+        - tests/fixtures/provider/golden/migrate-refusal.txt
+        - tests/fixtures/provider/migrate/bounds.ts
+        - tests/fixtures/provider/migrate/cases.ts
+        - tests/fixtures/provider/migrate/credentials.ts
+        - tests/fixtures/provider/migrate/duplicate-name.ts
+        - tests/fixtures/provider/migrate/facts.ts
+        - tests/fixtures/provider/migrate/mapping-disclosure.ts
+        - tests/golden/provider-migrate-golden.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/provider-policy-adoption-reference.test.ts

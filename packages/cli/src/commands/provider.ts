@@ -63,6 +63,8 @@ export type ProviderMigrateOutcome =
   | {
       readonly ok: true;
       readonly data: { readonly proposal: string; readonly report: ProviderMigrateReport };
+      /** A content-free diagnostic for a selection that resolved no directory. */
+      readonly notice?: string;
     }
   | ProviderRuntimeFailure;
 
@@ -145,7 +147,11 @@ const grammarOf = (
   if (subcommand === "resolve") {
     if (second !== undefined || rest.length > 0)
       return invocationError("resolve takes no positional");
-    if (flags["--provider"] !== undefined || flags["--all"] !== undefined) {
+    if (
+      flags["--provider"] !== undefined ||
+      flags["--all"] !== undefined ||
+      flags["--file"] !== undefined
+    ) {
       return invocationError("resolve accepts only --chain and --profile");
     }
     if (flags["--agent"] !== undefined || flags["--for-spawn"] !== undefined) {
@@ -162,7 +168,11 @@ const grammarOf = (
   if (subcommand === "quota") {
     if (second !== undefined || rest.length > 0)
       return invocationError("quota takes no positional");
-    if (flags["--chain"] !== undefined || flags["--all"] !== undefined) {
+    if (
+      flags["--chain"] !== undefined ||
+      flags["--all"] !== undefined ||
+      flags["--file"] !== undefined
+    ) {
       return invocationError("quota accepts only --provider");
     }
     if (flags["--profile"] !== undefined || flags["--agent"] !== undefined) {
@@ -175,7 +185,11 @@ const grammarOf = (
     if (second !== "list" || rest.length > 0) {
       return invocationError('provider parks requires the "list" subcommand');
     }
-    if (flags["--chain"] !== undefined || flags["--profile"] !== undefined) {
+    if (
+      flags["--chain"] !== undefined ||
+      flags["--profile"] !== undefined ||
+      flags["--file"] !== undefined
+    ) {
       return invocationError("parks list accepts only --all and --provider");
     }
     const providerName = stringFlag(flags, "--provider");
@@ -193,7 +207,8 @@ const grammarOf = (
     if (
       flags["--chain"] !== undefined ||
       flags["--provider"] !== undefined ||
-      flags["--all"] !== undefined
+      flags["--all"] !== undefined ||
+      flags["--file"] !== undefined
     ) {
       return invocationError("profile resolve accepts only --agent and --for-spawn");
     }
@@ -217,7 +232,8 @@ const grammarOf = (
       flags["--all"] !== undefined ||
       flags["--provider"] !== undefined ||
       flags["--agent"] !== undefined ||
-      flags["--for-spawn"] !== undefined
+      flags["--for-spawn"] !== undefined ||
+      flags["--file"] !== undefined
     ) {
       return invocationError(
         "simulate accepts only --fixture; chain and profile selection live inside the fixture",
@@ -262,7 +278,8 @@ const grammarOf = (
       flags["--chain"] !== undefined ||
       flags["--all"] !== undefined ||
       flags["--agent"] !== undefined ||
-      flags["--for-spawn"] !== undefined
+      flags["--for-spawn"] !== undefined ||
+      flags["--file"] !== undefined
     ) {
       return invocationError("watch status accepts only --provider");
     }
@@ -354,8 +371,11 @@ const migrateReportLines = (report: ProviderMigrateReport): string[] => {
       lines.push(`migrate skipped: ${providerMigrateSkippedEntry(source)}`);
     }
     const admitted = report.sources.filter((source) => source.state === "read").length;
+    const names = `${report.mapped.length} name${report.mapped.length === 1 ? "" : "s"}`;
+    const sources = `${admitted} admitted source${admitted === 1 ? "" : "s"}`;
+    const skips = `${skipped.length} skipped`;
     lines.push(
-      `migrate legacy partial: ${report.mapped.length} names mapped from ${admitted} admitted sources; ${skipped.length} skipped: ${skipped
+      `migrate legacy partial: ${names} mapped from ${sources}; ${skips}: ${skipped
         .map((source) => providerMigrateSkippedEntry(source))
         .join("; ")}`,
     );
@@ -579,7 +599,9 @@ export const createProviderCommandDefinition = (
         ...(files.length === 0 ? {} : { files }),
       });
       if (!migrated.ok) return providerError(migrated.code, migrated.summary);
-      return { data: migrated.data, warnings: migrateReportLines(migrated.data.report) };
+      const lines = migrateReportLines(migrated.data.report);
+      if (migrated.notice !== undefined) lines.unshift(migrated.notice);
+      return { data: migrated.data, warnings: lines };
     }
 
     if (grammar.kind === "simulate") {

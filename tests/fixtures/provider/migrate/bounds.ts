@@ -47,9 +47,3 @@ export const countFixtureB = (): Record<string, string> => {
 };
 
 export const staticHook = (): string => "ADOS_ZAI_BUFFER_SECONDS=7200\n";
-
-/** Count fixture C: A plus a static hook (the hook is the 65th selected source). */
-export const countFixtureC = (): Record<string, string> => countFixtureA();
-
-/** Count fixture D: B plus a static hook (the hook is the 66th selected source). */
-export const countFixtureD = (): Record<string, string> => countFixtureB();
