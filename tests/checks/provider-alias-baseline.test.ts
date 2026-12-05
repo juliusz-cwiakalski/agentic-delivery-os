@@ -50,6 +50,9 @@ const GH435_PREFLIGHT_CLAUSE =
 /** The GH-434 clause: the typed working-state and decisions families. */
 const GH434_CLAUSE =
   " Regenerated deliberately for GH-434: the help cell's Commands list gained the `state` and `decisions` lines immediately before `sync` (the thirty-four-family set; `state` 32nd, `decisions` 33rd), and every other cell is byte-unchanged.";
+/** The GH-415 clause: the `install` help line's definitions wording. */
+const GH415_CLAUSE =
+  " The help cell's `install` line also carries GH-415's definitions wording alongside the two GH-435 lines, and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -263,9 +266,9 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     expect(after.rows).toHaveLength(36);
   });
 
-  test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434 and GH-435 clauses", () => {
+  test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435 and GH-415 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}`,
     );
   });
 
