@@ -2371,3 +2371,62 @@ notes:
       ledger is unchanged.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Plan phase 18 complete (delivery; the single bounded round CEO-D-186 authorized after
+      review iteration 4). Commits: 9c4a4d2b (the round — Q-2, Q-3, Q-1, Q-14, the F-38/Q-4
+      record restatements, the Q-5 pages, Q-7's required port, Q-10's comment, plan v1.11 and
+      the disposition notes), d56d2a49 (biome formatting of the four flagged files plus the
+      Q-1 `contract ids` assertion), 606e61eb (the two aggregate failures: the
+      state-repair-trailers `{ data }` adaptation and the pm-notes lifecycle-name wording),
+      and this evidence note. Findings closed by group: Q-2, the high — the state family's
+      `migrate` and `repair` success records are `{ data }` and its refusals `{ error }`, so
+      `outcomeFromResult` classifies a landed conversion as success; proved through `runCli`
+      for `state migrate --dry-run` (mapping printed, nothing written), `state migrate`
+      (success data before and after the commit) and `state repair`, and through the
+      production composition over a milestone-carrying earlier-shape ledger. Q-3, medium — the
+      production migrate runtime composes `resolveMilestoneExpectation` and passes it in;
+      `change-migrate.ts` no longer substitutes `{ required: false }`, and an unknown
+      expectation places the ledger's milestone verbatim (the domain case), while a
+      pm-notes-milestone ledger converts through the production composition. Q-1, medium —
+      a parent's used step groups are the stored groups plus the groups of its historic step
+      ids, and the step allocation receives the historic set, on the `set` path and on the
+      `revise` path; a dropped `PH-01-S02` is never re-minted (S03 is allocated), and
+      `contract ids` reports S03 at its minting revision and no S02. Q-14 — a `set` form item
+      naming an identifier that is historic but no longer stored is refused
+      `change.ref.unresolved` with the existing identifiers and the next allowed command, and
+      lands no new content under the old id. F-38 and Q-4 — recorded through @spec-writer in
+      v1.11 cells in place: DM-4 states the derivation is deterministic per miss and not
+      guaranteed unique even within one report (re-run evidence: one report carries 30 misses
+      under 25 distinct RFIND- identifiers, five shared by two misses); AC-F10-3, DEC-16 and
+      RSK-3 state the migration reads the working tree and the parent is the backup when the
+      tree is clean over the earlier files. Dispositions: Q-5 carrier rewritten with one
+      installed owner per row (AC-F4-2 and the tracker-exception rows -> @spec-writer, the
+      prompt sentence -> @toolsmith), AC-F5-7 and the DEC-21/DM-1/AC-F1-1 unknown-expectation
+      rows added, and the two current-truth pages corrected through @doc-syncer; Q-6's four
+      paths declared in plan v1.11; Q-7 split (required port landed; capsule-versus-committed-
+      blob deferred with a named @pm follow-up); Q-8, Q-9 and Q-13's help half deferred with
+      named @pm follow-ups; Q-10's comment corrected; Q-11's phase-17 preflight clause
+      corrected in a note; Q-12 accepted; Q-13's page half corrected. Verify lines: (1) state
+      migrate/repair/entrypoint 15 pass/0 fail; (2) contract cli set/revise + idempotency +
+      write idempotency 22 pass/0 fail (the final seven-file re-run after the ids assertion is
+      37 pass/0 fail); (3) contract entrypoint + production composition 7 pass/0 fail; (4)
+      tests/structure 2195 pass/0 fail over 227 files; (5) contract-schema-examples 2 valid /
+      1 negative refused; (6) forbidden-literals 7/7 classes 0 violations; (7) typecheck exit
+      0; (8) check:boundaries exit 0 (585 modules); (9) git diff --check clean; (10) plan
+      validate valid; (11) lint plan exit 0; (12) the aggregate TMPDIR=$PWD/tmp/tmpdir
+      GIT_CONFIG_GLOBAL=/dev/null pnpm check exit 0 with all 19 stages and 14920 pass / 4 skip
+      / 0 fail over 14924 tests and 1772 files (log tmp/tmpdir/pnpm-check-phase18c.log). Scope
+      note: tests/behaviour/state-repair-trailers.test.ts is an out-of-scope adaptation the
+      Q-2 shape requires (the plan named state-repair.test.ts only), and
+      tests/fixtures/contract/migrate/ledger.ts lands under the declared
+      tests/fixtures/contract folder (the plan's grammar.ts name pointed at an identifier
+      grammar, which was left untouched). Admission note: `preflight GH-435` exits 1 with
+      change.ref.unresolved/RFIND-68 because this change is on the earlier shape and has no
+      contract; the phase's declared verify set uses plan validate and lint plan instead. The
+      round landed as successive whole-tree commits because the delivered `commit` primitive
+      stages the whole tree and composes the message; it exposes no per-path staging and
+      manual staging is forbidden. No requirement moved: the 78-AC/82-TC ledger is unchanged
+      and phase 18 owns none. Next: review iteration 5; a new high or medium finding, or
+      another FAIL, stops the lane for the CEO with no phase 19 appended by an agent.
+    type: info
+    date: "2026-12-05"
