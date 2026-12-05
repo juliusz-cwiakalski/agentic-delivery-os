@@ -1931,3 +1931,90 @@ notes:
       documents, and phase 13's verify lines name no preflight."
     type: info
     date: "2026-12-04"
+  - text: >-
+      Phase 15 (code-review iteration-1 remediation, review-iter-1.yaml, 38
+      findings) executed in the declared dependency order. Commits: 4227d4592
+      (group 1, the envelope shape: every `contract` success wrapped in `data`,
+      the entrypoint's projected `field`/`finding`/`report`/`gateOutcome`
+      disclosures, one runCli-level case per verb; F-1, F-25); 0123b844d (group
+      2, the write transaction's receipt and replay: capsule snapshot/restore
+      rollback so a refused commit leaves no event, latest-applied-write
+      receipt, separate creation ordinal, canonical replay comparison,
+      in-document reference resolution, the corrected refusal assertion; F-2,
+      F-6, F-9, F-10, F-16, F-17); f2f42f4a1 (group 3, allocation and flags:
+      `set` allocates id-less items, validates id-carrying ones and never
+      writes `flags`, alias/scope/step allocation reaches the allocator, the
+      owner-answer source is real; F-7, F-8, F-15, F-27); a3942a429 (groups
+      4-6, the production composition and the remainder, with the plan-scope
+      declarations in b69570125: repository-relative commit scope and the
+      pm-notes/legacy-detection fix, the lint's merge-base allowlist, diff, CI
+      mirrors, gate names and writing-commit trailer, the tracker/pm-notes
+      milestone expectation for the write, lint and preflight, the write's
+      command policy, the classified revision, the shape-based anchor resolver,
+      duplicate-key reason and field, the typed-block read, changed-line
+      literals, search-cap and read-error disclosure, the bounded machine
+      render, `generatedBy` per verb, the neutral stored-document refusal,
+      `set --section`, true homes and minting revisions, compact rules 2 and 3
+      as stored-form rules, the path step's scope semantics, the verb-list
+      title rule, the register-row width with no module constant, the example's
+      first fact, the removed `|| true` and the collision-free RFIND-; F-3, F-4,
+      F-5, F-11, F-12, F-13, F-14, F-18, F-19, F-20, F-21, F-22, F-23, F-24,
+      F-28, F-29, F-30, F-31, F-32, F-33, F-34, F-35, F-36, F-37, F-38);
+      b952eba (the payload-key fixture formatting the aggregate gate caught).
+      Evidence per group: line 1 (contract-cli-entrypoint, set, add, revise,
+      classify, show, ids, refusals) 15 pass / 0 fail; line 2 (write
+      transaction, refusals, idempotency, events, budget, contract events,
+      identifiers, alias, width) 25 pass / 0 fail; line 3 (compact form, schema,
+      show, show defaults, lint-change, proof join, preflight citations,
+      literals, typed block, state migrate) 60 pass / 0 fail; line 4
+      (contract-atomicity, idempotency, examples, bounds, lint-path-map,
+      register-seam) 10 pass / 0 fail; line 5 (the new contract production
+      composition plus the four existing composition suites) 22 pass / 0 fail;
+      line 6 (the seven change-write suites) 31 pass / 0 fail; line 7
+      (config/cross-repository/supervision/inventory/gate/milestone/id-prefix
+      mutants/prompt surfaces) 117 pass / 0 fail after the one undeclared-export
+      fix; `contract-schema-examples` OK (2 valid, 1 negative refused by field);
+      `forbidden-literals` 7/7 classes, 0 violations; `pnpm typecheck` exit 0
+      after the closed-detail type probe moved with F-25; `pnpm
+      check:boundaries` exit 0. The F-1..F-38 closure table: F-1 wrapped/entrypoint
+      case; F-2 capsule rollback; F-3 relative scope + composition first write;
+      F-4 real lint inputs; F-5 milestone in write/lint/preflight/read; F-6
+      latest-applied receipt + confirm/remove/reconfirm; F-7 flags excluded
+      from set; F-8 set allocation + duplicate refusal; F-9 creation ordinal
+      both orders; F-10 canonical replay; F-11 command policy in the write;
+      F-12 set --section honored and flags refused; F-13 revision in the
+      classified payload; F-14 true home and minting revision; F-15 alias and
+      step allocation; F-16 references resolved on write; F-17 residue
+      assertion corrected to zero bytes and no event; F-18 compact rules 2/3
+      stored-form; F-19 shape-based anchor; F-20 glob/folder/folder-relative
+      path step; F-21 verb-list title; F-22 tracker typed-block read; F-23
+      changed-line literals; F-24 bounded machine render with truncation; F-25
+      envelope `detail` disclosures; F-26 all seventeen paths declared (plus
+      result.ts, capsule.ts, the adapter yaml-parser, the write/preflight test
+      fixtures and the closed-detail type probe, each with its reason); F-27
+      owner-signature event source; F-28 verb provenance; F-29 duplicate-key
+      field; F-30 neutral stored-document refusal; F-31 every applied flag in
+      the classified payload and no tripwire claim; F-32 skipped gate append
+      disclosed; F-33 5,000-file/256 KiB caps and read errors disclosed; F-34
+      the backup commit is the commit already carrying the earlier-shape files
+      (backupSha, asserted to contain the spec and plan) and the conversion
+      commit follows it; F-35 width from the register row alone, no module
+      constant; F-36 the example cites
+      `provider.profiles.profiles.delivery.seats`; F-37 `|| true` removed; F-38
+      two misses cannot share an RFIND-. Aggregate: `TMPDIR=$PWD/tmp/tmpdir
+      GIT_CONFIG_GLOBAL=/dev/null pnpm check` exit 0 with all twenty stages
+      green and 14,488 pass / 0 fail / 4 skip over 1,751 files; the earlier
+      standalone `pnpm test` run recorded the same totals with one failure that
+      was the battery reading a source file while this session formatted it,
+      and that suite passes in isolation and in the final gate. Range gate
+      `./scripts/lint-commit-range.sh --base main-tools` PASS (61 commits at
+      a3942a429; re-run after this note). `git diff --check` clean; `jaiship
+      plan validate GH-435` verdict=valid. Open observations: `jaiship plan
+      diff GH-435` still cannot read the repository diff in production (the
+      pre-existing tooling gap the review observed; the F-26 check was made by
+      `git diff --name-only main-tools...HEAD` against the union of the fifteen
+      phases' declared scope, with 0 undeclared non-change-folder paths), and
+      F-34 is closed under the delivered reading stated above rather than by an
+      extra empty backup commit.
+    type: info
+    date: "2026-12-05"
