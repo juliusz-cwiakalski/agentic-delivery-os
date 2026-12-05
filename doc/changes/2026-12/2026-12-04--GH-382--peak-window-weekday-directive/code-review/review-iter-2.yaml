@@ -1,0 +1,466 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-382
+branch: feat/GH-382/peak-window-weekday-directive
+base: origin/main-tools@5a9ef2a3d
+head: caf59705c
+reviewed_range: 5a9ef2a3d..caf59705c
+remediation_range: 22c32ebfc..caf59705c
+previous_iteration: code-review/review-iter-1.yaml
+reviewed_at: '2026-12-05T04:22:00Z'
+status: PASS
+severity_vocabulary: >-
+  Severity classes are the caller's (blocking | major | minor | nit). The
+  record keeps the repository schema's severity field, mapped one to one:
+  blocking = critical, major = high, minor = medium, nit = low, info = info.
+summary: >-
+  Iteration 1's major finding is closed by route (a) and the closure is proven,
+  not reported. The shipped default in packages/core/src/config/defaults.ts is
+  byte-identical to main-tools (day-less), the shipped-default equality is an
+  exact four-field toEqual again, the layered adopter arm calls the production
+  resolveConfig with PRODUCTION_DEFAULTS as its base layer and is killed by
+  re-adding the weekday set, and the same defect is reproduced and excluded in
+  the production composition (createConfigProgram over a real document in a
+  temporary checkout and a real store). The re-attack on F-1 found no other
+  layer that can inject a day set: the catalog declares no default and no
+  environment or flag mapping for days, the defaults layer carries none, the
+  repository-committed slot holds exactly one document (the prior-identity file
+  is read only when the current one is absent), and the one inheritance that
+  remains is the committed policy into a repository-local overlay, which is the
+  directive's design and has two documented escapes (all seven declared, or a
+  reset of the path). The four minor findings are closed with arms that each
+  have a killing mutation (M-33, M-34 for each of the four phrases, two
+  reviewer mutations on the park evidence). TDR-0086's corrected DEC-5 now
+  states why the default stays day-less and agrees with its own C-1
+  attestation. One fresh adversarial pass found no red suite, no tautology
+  arm, no loosened tripwire and no unreachable branch: between the two heads
+  exactly two lines were deleted in tests and packages, both the superseded
+  default `days`. The aggregate pnpm check was run by the reviewer in a
+  complete clone of the head with a fresh build and exited 0 (14,664 pass, 0
+  fail, 4 skip over 1,708 files). What remains is one minor wording residue in
+  the change artifacts and four nits; none touches shipped code or a shipped
+  page, so the change is mergeable.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 3
+  info: 1
+severity_breakdown_scope: >-
+  Counts the findings raised in this iteration (F-17 to F-21). Carried
+  unchanged from iteration 1: 8 nits (F-6 to F-13) and 3 info (F-14 to F-16).
+severity_class_counts:
+  blocking: 0
+  major: 0
+  minor: 1
+  nit: 3
+  info: 1
+carried_from_iteration_1:
+  closed: [F-1, F-2, F-3, F-4, F-5]
+  carried_nits: [F-6, F-7, F-8, F-9, F-10, F-11, F-12, F-13]
+  carried_info: [F-14, F-15, F-16]
+spec_compliance: PASS
+plan_compliance: PASS
+blocking: []
+
+facets:
+  - id: closure-by-evidence
+    verdict: PASS
+    detail: >-
+      Each of F-1 to F-5 was re-derived from the code and tests at HEAD, then
+      attacked with a mutation or a production-shaped probe. No closure rests
+      on the coder's report. The three mutations the coder named (M-32, M-33,
+      M-34) were re-run and redden exactly the arms the remediation added.
+  - id: f1-reattack
+    verdict: PASS
+    detail: >-
+      See f1_reattack. The defaults layer is the only layer below an adopter's
+      document and it carries no day set; the only inheritance left is the
+      committed policy into a local overlay, which is the directive by design.
+  - id: fresh-adversarial-pass
+    verdict: PASS
+    detail: >-
+      Red suite: none. The full battery is green in a complete clone and the
+      755 tests of the touched, pinning and boundary suites are green in the
+      real tree. Tautology arms: none of the five new arms passes without its
+      subject (each has a mutation that reddens only it or it plus its
+      siblings). Tripwires: see tripwires_verified_re_pinned. Doc and table:
+      the guide, the GH-374 table, the two pinned pages, the changeset and
+      TDR-0086 DEC-5 all state the same truth; the residues are wording inside
+      change artifacts (F-17 to F-19). Unreachable branch: none introduced;
+      the remediation removed one product line and added none.
+  - id: arithmetic-and-consumers
+    verdict: PASS
+    detail: >-
+      Unchanged since iteration 1 and not re-derived: peakDayGoverns,
+      peak-rules.ts, validate.ts, daemon-peak-pause.ts and the committed
+      policy file carry no edit between 22c32ebfc and caf59705c. The dates the
+      new arms rely on were checked against an independent calendar: 2026-06-01
+      is a Monday, 2026-06-06 a Saturday, 2026-11-20 a Friday.
+  - id: test-honesty
+    verdict: PASS
+    detail: >-
+      The three survivors that mattered in iteration 1 (F-2, F-3, F-4) are now
+      killed. The remaining survivors are the carried nits F-6, F-8 and F-9,
+      each verdict-neutral or unreachable in production.
+  - id: plan-audit
+    verdict: PASS
+    detail: >-
+      Plan phases 1 to 9 each carry a pm-notes entry naming the plan phase,
+      the commit hash and the verification result (phase 8's entry now names
+      7b1f66ee38856bda2615b3f647ebfe1126c8f99f; phase 9's names
+      827f97156a95c26734b16c1378ed37a35e53ce43). No OPEN_PHASES, no
+      EVIDENCE_MISSING, no SCOPE_DEVIATION. The remediation commit touched 14
+      paths, all declared in phase 9 or inside the change folder.
+  - id: boundary-of-the-waiver
+    verdict: PASS
+    detail: >-
+      The PM's waiver covers one correction to TDR-0086. Commit 827f97156
+      changes exactly one line of the record (the DEC-5 paragraph); the front
+      matter is untouched. Two other sentences and one contracts link still
+      describe the coder as delivering the shipped default (F-18).
+  - id: owner-scope
+    verdict: PASS
+    detail: >-
+      The remediation wrote no file under packages/core/src/domain/change*,
+      .opencode/**, .ados-claude/**, packages/cli/**, packages/adapters/**,
+      packages/mcp/** or packages/opencode/**; .jaiship/config.yaml is
+      unchanged since dc0c85afa; no operator-local overlay is in the tree.
+
+closure:
+  - id: F-1
+    class: major
+    verdict: CLOSED
+    route: 'a: the shipped default stays day-less; the directive lives only in the committed document'
+    evidence:
+      - 'code: defaults.ts:15-20 is the four-field window; `git diff main-tools...HEAD -- packages/core/src/config/defaults.ts` is empty, so the file equals its delivered content'
+      - 'pin: TC-PROV-003 (provider-chain-resolution.test.ts:40-49) is an exact four-field toEqual plus Object.hasOwn(peak, "days") false; TC-WDAY-017 (52-70) parks on all seven civil weekdays and reads zero `days` origin paths of 99'
+      - 'layered arm: TC-WDAY-031 (provider-peak-days.test.ts:467-541) resolves a repository-committed hours-only overlay through the production resolveConfig, which always prepends defaultsFor(PRODUCTION_CATALOG); the resolved peak equals the overlay, carries no `days`, and parks on Saturday 02:00Z; a declared-weekday control reads Saturday clear'
+      - 'mutation M-32 re-run: re-adding the weekday set to the default reddens exactly TC-PROV-003, TC-WDAY-017 and the layered hours-only arm (3 fail, 51 pass); the origins assertion reads 0 day paths at HEAD and 6 under the mutant'
+      - 'production composition probe: createConfigProgram plus a real .jaiship/config.yaml in a temporary checkout plus a real store; an hours-only adopter override parks on Saturday with evidence.days of all seven; with no peak declared the pure default parks Saturday 07:00Z and selects at 02:00Z and 03:30Z; the same probe under M-32 reads selected on Saturday, so the probe is not vacuous'
+      - 'artifacts: spec 1.6 (F-5, DM-6, section 8.5, AC-F5-5, AC-F6-1, the KPI row), test plan 1.5 (TC-WDAY-017, TC-WDAY-031 steps 5 and 6, M-32), plan 1.5 phase 9, TDR-0086 DEC-5, feature-config-layer.md:126, feature-provider-engine.md:92, the changeset body'
+    residues: [F-17, F-18, F-19]
+  - id: F-2
+    class: minor
+    verdict: CLOSED
+    evidence:
+      - 'provider-policy-adoption.test.ts:1587 restores the weekday 07:00Z (Friday 2026-11-20) arm beside the corrected 02:00Z and 05:00Z arms: exit 2, provider.profile.unavailable, eligibility ["delivery:ineligible:condition+condition", "paid:ineligible:condition"], two and one peak-window condition blockers, with credential, transport and spend set to throw'
+      - 'mutation M-33 re-run: engine.ts join "+" to "|" reddens exactly that arm (1 fail, 36 pass)'
+  - id: F-3
+    class: minor
+    verdict: CLOSED
+    evidence:
+      - 'doc-conformance.test.ts:2670-2673 adds the four superseded sentences to the guide row stale list; 2894-2905 pins each in the table and out of required; 2947-2956 injects one and asserts "stale phrase present" by name'
+      - 'the four strings are the guide''s former sentences on main-tools, matched over flattened whitespace (the guide wrapped three of them across lines)'
+      - 'mutation M-34 re-run four times: deleting any one of the four from the table row reddens TC-WDAY-039 (1 fail, 68 pass, each time)'
+      - 'reviewer probe: each of the four, injected wrapped as the guide used to wrap it, yields exactly one violation naming it'
+  - id: F-4
+    class: minor
+    verdict: CLOSED
+    evidence:
+      - 'provider-parks.test.ts:778 produces the park with createProviderEngine over a real temporary store, reads it with readProviderParkViews (provider and chain views carry ["mon","wed","fri"] for a window declared ["fri","mon","wed"]) and runs parks list --json through createConfigProgram and runCli against that store'
+      - 'reviewer mutation R-1 (days dropped from PARK_EVIDENCE_FIELDS): 5 fail including the new arm; reviewer mutation R-3 (the parks list --json envelope drops evidence.days at cli provider.ts:570): exactly 1 fail, the new arm, so its rendered half is not redundant with its view half'
+  - id: F-5
+    class: minor
+    verdict: CLOSED
+    evidence:
+      - 'the pm-notes system_spec_update entry now names plan phase 8, commit 7b1f66ee38856bda2615b3f647ebfe1126c8f99f and the verification result; that commit carries the four residual pages and the pm-notes file, no test and no pinned page'
+      - 'phase 9 carries its own entry (caf59705c) naming the phase, 827f97156a95c26734b16c1378ed37a35e53ce43 and the result'
+
+f1_reattack:
+  question: >-
+    Is there any other layer where a day set could inherit into a partial
+    override, and does the new arm resolve through the layered configuration
+    rather than a reimplementation?
+  verdict: no other layer; the arm is the production resolver
+  layers:
+    - layer: defaults (PRODUCTION_DEFAULTS)
+      finding: 'no `days`; pinned by TC-PROV-003 and TC-WDAY-017; M-32 reddens three tests'
+    - layer: catalog field defaults (defaultsFor collect)
+      finding: 'PROVIDER_PEAK.days and PROVIDER_PROFILE_PEAK_WINDOW.days declare { type: array, items: { type: string } } with no default (catalog.ts:134, 202); pinned by TC-WDAY-033 arm 4 since iteration 1'
+    - layer: environment and cli (mappedSource)
+      finding: 'the days fields declare no env and no flag, so neither source can set the path'
+    - layer: system and user-global
+      finding: 'operator host layers above defaults and below the committed document; nothing this change ships writes them; a day set there is the operator declaration, not an inheritance'
+    - layer: repository-committed
+      finding: >-
+        exactly one document occupies the slot (config-source.ts:172-200): the
+        current .jaiship/config.yaml wins whenever it exists and the
+        prior-identity file is read only when the current file is absent, so a
+        stale prior copy cannot inject under a partial override. For an
+        adopter this document is their own; for this repository it is the
+        directive by design (DEC-5).
+    - layer: repository-local
+      finding: >-
+        above the committed document, so a local overlay that overrides only the
+        hours inherits the committed weekday set with origin
+        repository-committed (probe L1). That is the one inheritance left and
+        it is the committed policy the task names as intended. Lists replace
+        whole (probe L4: [sat] replaces the weekday set, no concatenation, no
+        repetition refusal), and two escapes restore a daily window: declaring
+        all seven (probe L2) or reset: [provider.entries.<name>.peak.days]
+        (probe L3), both as feature-config-layer.md:142 and :162 document.
+    - layer: other producers
+      finding: >-
+        no template, scaffold or installer path ships a policy document with
+        days (scripts/install.sh ships no config.yaml; the only non-test file
+        outside core that builds a peak window, the legacy migrate table, is
+        unchanged). parsePeak and parseProfilePeakWindow read days only when
+        the value is present.
+  arm_assessment:
+    - 'calls resolveConfig from packages/core/src/index with one repository-committed source and the production catalog; resolveConfig refuses a caller-supplied defaults source and always builds its own from defaultsFor (resolver.ts:327, 367-372, 392), so the defaults layer cannot be absent from the arm'
+    - 'parses the resolved values with parseAndValidateProviderConfiguration, the production parser; nothing is reimplemented'
+    - 'cannot pass by ignoring the overlay: the first assertion is an exact toEqual on the overlay hours, and Saturday 02:00Z is outside the default 04:00-10:00 pause, so an ignored overlay fails twice'
+    - 'cannot pass by dropping days wholesale: the declared-weekday control reads Saturday clear and Monday parked'
+    - 'level: the arm pins the merge, which is the defect mechanism. The file-acquisition step (createConfigProgram reading a document from disk) adds no value transformation and was verified by the reviewer probe only; recorded under test_coverage_gaps as optional'
+
+tripwires_verified_re_pinned:
+  - name: shipped-default equality (TC-PROV-003)
+    verdict: re-pinned, exact
+    evidence: >-
+      toEqual on the four-field window (provider-chain-resolution.test.ts:40-45),
+      hasOwn days false (46); never widened to a partial match. M-32 red.
+  - name: TC-WDAY-017
+    verdict: flipped to the ruled truth, not loosened
+    evidence: >-
+      Seven civil weekdays park (2026-06-01 to 06-07 at 07:00Z) and the resolved
+      origins carry no days path (0 of 99 at HEAD, 6 of 105 under M-32). The
+      entry-set and credential-set assertions of TC-PROV-003 are untouched.
+  - name: layered adopter arm (AC-F6-1, section 8.5)
+    verdict: new and non-vacuous
+    evidence: M-32 red; declared-days control; production composition probe S1 against S4.
+  - name: committed-policy pin
+    verdict: untouched
+    evidence: >-
+      tests/structure/provider-policy-adoption-reference.test.ts is not in the
+      remediation commit and .jaiship/config.yaml is unchanged since dc0c85afa;
+      the deepseek start stays 21600 and both provider windows and all four
+      profile windows keep their weekday sets.
+  - name: TC-POL-NOM-002
+    verdict: corrected arms kept, dropped half restored
+    evidence: >-
+      02:00Z and 05:00Z arms unchanged; the 07:00Z multi-blocker refusal is
+      added beside them. M-33 red.
+  - name: GH-374 truth table
+    verdict: tightened, not loosened
+    evidence: >-
+      Closed page set exactly 8; retired claims exactly 10 by toEqual and toBe(10);
+      both direction controls and the delta carve-out intact; the four superseded
+      phrases are stale as well as un-required; M-34 red for each of the four.
+  - name: park evidence allowlist (15 and 18)
+    verdict: untouched
+    evidence: >-
+      provider-parks.test.ts:774-775 still reads toHaveLength(15) and indexOf("days") 14;
+      no fixture moved between the two heads.
+  - name: deletion audit
+    verdict: no assertion deleted
+    evidence: >-
+      git diff 22c32ebfc..HEAD over tests and packages deletes exactly two lines,
+      both the superseded default days (defaults.ts and the TC-PROV-003
+      equality); everything else is additive (24, 122, 79, 60 and 26 lines).
+  - name: documentation distribution marker
+    verdict: intact
+    evidence: 'bash scripts/.tests/test-doc-distribution.sh: no drift over 96 in-scope docs'
+  - name: packed defaults artifact
+    verdict: in step
+    evidence: >-
+      packages/core/dist/config/defaults-positions.json in the lane worktree
+      carries the sha256 of the day-less defaults.ts (rebuild verified by the
+      reviewer build in a fresh clone).
+
+findings:
+  - id: F-17
+    severity: medium
+    severity_class: minor
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-04--GH-382--peak-window-weekday-directive/chg-GH-382-test-plan.md:34
+    blocking: false
+    message: >-
+      The test plan's revision 1.5 body carries the ruling, but its front matter
+      does not. The summary still reads "the committed policy and shipped
+      default corrected to the owner directive (... with a weekday set, and a
+      fresh install inheriting it)", the opposite of the day-less default the
+      same file asserts in TC-WDAY-017 and TC-WDAY-031. Two references (the
+      change_spec link comment at line 45 and the section 2 row at line 107)
+      still call the spec "revision 1.5 on disk, with revision 1.6 in
+      revision", and last_updated is 2026-12-05T20:10:00Z (line 5 and the
+      revision row at 1876), about sixteen hours in the future. No suite reads
+      this file, so nothing is red; the verification map of record nonetheless
+      states the defect F-1 closed.
+    suggestion: >-
+      Rewrite the one summary clause to "the committed policy corrected to the
+      owner directive; the shipped default stays day-less", point the two
+      references at revision 1.6, and correct the two timestamps. Change-folder
+      edit only.
+    refs:
+      - 'test plan sections 1, 5.1 (TC-WDAY-017), 7.1, 8.3; PM ruling in the pm-notes'
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: F-18
+    severity: low
+    severity_class: nit
+    confidence: high
+    category: documentation
+    location: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md:245
+    blocking: false
+    message: >-
+      The corrected DEC-5 (line 217) and the C-1 attestation now agree, but
+      three other places still describe the superseded decision. Execution
+      step 2 (line 245) and the performers row (line 38) list "the committed
+      policy and shipped default" among what the coder delivers, and
+      links.contracts (line 71) still lists packages/core/src/config/defaults.ts,
+      a file the change no longer touches. A reader of the record can still
+      conclude that the shipped default carries the directive.
+    suggestion: >-
+      Drop "and shipped default" from lines 38 and 245 and the defaults.ts link
+      from line 71 before the owner accepts the record at the pull-request
+      review. The edit belongs to the PM under the recorded waiver.
+    refs:
+      - 'TDR-0086 DEC-5, C-1; pm-notes PM ruling (waiver); plan phase 9 placement note'
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: F-19
+    severity: low
+    severity_class: nit
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-04--GH-382--peak-window-weekday-directive/chg-GH-382-spec.md:439
+    blocking: false
+    message: >-
+      Spec section 18 (lines 439-440) still lists the shipped default among what
+      the pull request carries and in the delivery order, and the plan repeats
+      that sentence in its PHASE ORDER comment (line 79). Plan phase 5's
+      machine summary (line 1210) still reads "states the weekday set in the
+      shipped default"; its comment marks that line SUPERSEDED, so plan validate
+      and a reader of the comment get the truth, a reader of the summary does
+      not. Sections 1, 5, 7.1, 16, 22, 25 and the KPI table are already correct.
+    suggestion: >-
+      Optional. In section 18 write "the shipped default, left day-less" and in
+      the phase 5 summary "states the weekday set in the shipped default
+      (removed again in phase 9)". Change-folder edit only.
+    refs:
+      - 'spec 1.6 F-5, DM-6, section 25; plan 1.5 header and phase 5'
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: F-20
+    severity: low
+    severity_class: nit
+    confidence: high
+    category: convention
+    location: 'git log 827f97156'
+    blocking: false
+    message: >-
+      F-12 restated for the remediation commit. 827f97156 is typed docs with the
+      subject "update .changeset/gh-382-peak-window-day-scope-minor.md" while it
+      changes packages/core/src/config/defaults.ts and five test files. The
+      form satisfies the range gate (30 commits, 0 offending, verdict PASS) and
+      the pm-notes records that the commit primitive exposes no subject option,
+      so the history still does not describe the change.
+    suggestion: >-
+      None for this commit. Carry; describe the remediation in the pull request
+      body.
+    refs:
+      - 'review checklist "Conventional Commit format"; plan phase 9 "Intended subject"; pm-notes phase 9 entry'
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: F-21
+    severity: info
+    severity_class: info
+    confidence: high
+    category: operations
+    location: doc/changes/2026-12/2026-12-04--GH-382--peak-window-weekday-directive/chg-GH-382-spec.md:417
+    blocking: false
+    message: >-
+      For the operator half of AC-F5-7. Spec F-5 and DM-6 keep the committed
+      zai-coding-plan buffer at 7200 seconds, so once the operator-local
+      overlay is retired the weekday admission pause opens at 04:00Z, two hours
+      before the directive's 06:00Z (the guide says so: "opens its pause at
+      04:00 on a weekday"). That is stricter than the directive, exactly as
+      the kept 01:00-04:00Z profile window is, and the plan already flags that
+      one for the owner at review. Whether the overlay's local buffer override
+      survives its retirement is the operator's merge-step decision, not this
+      change's.
+    suggestion: >-
+      No change action. Flag the buffer beside the 01:00-04:00Z profile window
+      in the pull-request description.
+    refs:
+      - 'AC-F5-7; spec F-5, DM-6, section 18 merge-step obligation; doc/guides/provider-conditions-and-parks.md:245'
+    suppressed: false
+    published_url: null
+    published_at: null
+
+carried_nits:
+  note: >-
+    Unchanged by the remediation, each verified still present at HEAD, none
+    blocking; acceptable to carry or fix in a follow-up.
+  items:
+    - { id: F-6, at: 'tests/behaviour/provider-peak-days.test.ts:323', note: 'ordering pinned only before the expiry derivation; verdict-neutral; line numbers moved by the remediation insert' }
+    - { id: F-7, at: 'tests/behaviour/provider-peak-days.test.ts:600', note: 'three conditional assertions (392, 600, 602) pass vacuously on a clear; TC-WDAY-010 covers the verdicts' }
+    - { id: F-8, at: 'tests/behaviour/provider-peak-days.test.ts:358', note: 'the pre-epoch row does not exercise the negative index; unreachable in production' }
+    - { id: F-9, at: 'tests/behaviour/provider-chain-resolution.test.ts:690', note: 'TC-WDAY-015 plan step 5 not delivered; schema refuses first' }
+    - { id: F-10, at: 'tests/behaviour/provider-announcements.test.ts:76', note: 'title still reads seventeen-field allowlist' }
+    - { id: F-11, at: 'doc/guides/provider-conditions-and-parks.md:246', note: 'public-holiday sentence overstates; no holiday calendar exists' }
+    - { id: F-12, at: 'git log 5a9ef2a3d..caf59705c (30 commits)', note: 'file-derived subjects; see F-20' }
+    - { id: F-13, at: 'packages/core/src/provider/peak.ts:231', note: 're-test through an optional chain; duplicate message does not name the day set' }
+    - { id: F-14, note: 'human parks list prints park names only; info, no action' }
+    - { id: F-15, note: 'plan diff answers input.value.rejected in this worktree; reproduced in this iteration against origin/main-tools and the merge base; scope audited by script' }
+    - { id: F-16, note: 'lane rail proven at the function boundary; info, no action' }
+
+mutation_map:
+  method: >-
+    Each mutation was applied to a scratch clone of caf59705c (a complete
+    clone with its own .git, the lane's node_modules copied in, and pnpm build
+    run first). Where the mutated module is reached through the #contracts
+    alias or the composed program, core was rebuilt before the run. The clones
+    were deleted afterwards; the probe scripts and a summary of outputs stay
+    untracked under tmp/tmpdir/opencode/review-iter2/.
+  killed:
+    - 'M-32 days re-added to PRODUCTION_DEFAULTS: 3 red (TC-PROV-003, TC-WDAY-017, TC-WDAY-031 layered hours-only arm), 51 pass; origins probe 0 of 99 against 6 of 105; production composition probe flips Saturday from parked to selected'
+    - 'M-33 engine.ts multi-blocker join + to |: 1 red (the weekday 07:00Z arm), 36 pass'
+    - 'M-34 each of the four stale phrases deleted from the guide row: 1 red each (TC-WDAY-039), 68 pass, four runs'
+    - 'reviewer R-1 days dropped from PARK_EVIDENCE_FIELDS: 5 red in provider-parks including the new persisted and rendered arm'
+    - 'reviewer R-3 parks list --json drops evidence.days: exactly 1 red, the new arm (its rendered half bites on its own)'
+  verified_by_probe:
+    - 'each of the four superseded sentences trips the stale arm by name when injected wrapped'
+    - 'layered inheritance over the committed policy: L1 hours-only local overlay inherits the weekday set (origin repository-committed); L2 all seven and L3 reset restore a daily window; L4 a list replaces whole'
+    - 'production composition at HEAD: S1 hours-only adopter override parks Saturday 02:00Z and 07:00Z with all seven days; S2 declared weekdays read Saturday clear; S4 pure default parks Saturday 07:00Z and selects at 02:00Z and 03:30Z; S5 weekday days on default hours read Saturday clear'
+  survived:
+    - 'the carried nits F-6, F-8, F-9 (verdict-neutral or unreachable); no new survivor'
+
+verified_independently:
+  - 'Full aggregate in a complete clone of caf59705c with a fresh pnpm build: pnpm check exit 0; 14,664 pass, 0 fail, 4 skip over 1,708 files in 1,218.92 s; lint, format:check, typecheck (six packages plus the tests types), changeset-precheck satisfied (one changeset, 61 changed paths)'
+  - 'Static gates in that run: depcruise no violation over 566 modules; ambient-globals 287 files clean; workspace-entrypoints and secret-read-boundary (531 files) clean; allowlist-tripwire, forbidden-literals, new-code-naming (2,771 files), vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage and exports-parity (5 publishables) all OK'
+  - 'Real tree at HEAD, read-only: 185 pass across the five remediation suites (provider-chain-resolution, provider-peak-days, provider-policy-adoption, provider-parks, doc-conformance); 570 pass across 34 pinning, structure, boundary, golden and adjacent behaviour files; biome lint and format clean on the six files the remediation touched'
+  - 'bash scripts/.tests/test-doc-distribution.sh: no drift over 96 docs; git diff --check main-tools...HEAD clean; scripts/lint-commit-range.sh --base origin/main-tools: PASS, 30 commits, 0 offending'
+  - 'jaiship plan validate GH-382: valid, readyForDevelopment true; jaiship lint GH-382: pm-notes conforms; jaiship blockers list GH-382: revision 0'
+  - 'Scope audit by script over phases[].scope.files and folders: 61 changed paths, 54 outside the change folder, 0 undeclared (adopter-dayless.yaml sits in the phase 3 folder); declared and legitimately unchanged: defaults.ts, provider-hermetic, provider-announcements, provider-credentials, doc/00-index.md'
+  - 'Dist artifact in the lane worktree: defaults-positions.json sourceHash equals the sha256 of the day-less defaults.ts'
+  - 'The coder in-tree mutation left no trace: tmp/tmpdir/dc.ts.bak is byte-identical to the committed doc-conformance test and the tracked tree is clean'
+  - 'Repository state after the review: HEAD caf59705c on the lane branch, git status --porcelain empty apart from this record''s folder; no branch, worktree or stash created (the two stashes and the fourth worktree predate this review)'
+
+plan_gaps: []
+plan_validate: 'valid, readyForDevelopment true'
+plan_diff: 'input.value.rejected ("repository diff for GH-382 could not be read") in this worktree, against origin/main-tools and against the merge base; scope audited by script instead (F-15 carried)'
+lint: 'pm-notes conforms; plan valid'
+commit_range_gate: 'PASS (30 commits, 0 offending)'
+
+test_coverage_gaps:
+  - 'Optional: the layered arm pins the defaults merge through resolveConfig; no committed test drives the composed file-acquisition path (createConfigProgram reading an adopter document from disk) for the same shape. Verified here by probe only; the acquisition step performs no value transformation.'
+
+next_step: >-
+  PROCEED to quality_gates. F-1 to F-5 are closed on evidence and nothing
+  blocking or major remains. F-17 and F-19 are change-folder wording edits the
+  PM can make before or with the pull request; F-18 belongs to the PM under
+  the recorded waiver and is best closed before the owner accepts TDR-0086 at
+  the pull-request review; F-20, F-21 and the carried nits need no change.
+  No re-review is required for F-17 to F-19.
