@@ -5,8 +5,8 @@ delivery_mode: autonomous
 milestone: "M4: Jaiship-native delivery"
 phases:
   clarify_scope: { started: null, completed: 2026-12-05T05:49:26.895Z }
-  specification: { started: null, completed: 2026-12-05T07:56:01.365Z }
-  test_planning: { started: null, completed: 2026-12-05T08:03:34.338Z }
+  specification: { started: null, completed: 2026-12-05T09:05:29.386Z }
+  test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: 2026-12-05T08:24:43.343Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -101,5 +101,35 @@ notes:
       which files the plan declared unmoved. Improvement: every re-pin row must
       cite the spec decision it now expresses, and a 'regenerate' instruction
       must name the exact files and prove they are not controls."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 2 = NOT_READY (Pause Required: no). Iteration-1 findings: 9
+      CLOSED, 4 PARTIAL, 0 OPEN; both iteration-1 blockers closed. Facets:
+      ac_quality and cross_artifact_consistency FAIL. Two new blocking findings,
+      both wording/arm mismatches, not design: (1) AC-F8-1 still says 'each of
+      the three verdicts' requires the report lines and data.report, but the
+      v1.1 total refusal emits a single summary and no data; owning phase
+      specification. (2) TC-MIG-027's 64-source arm needs a fixture that maps a
+      name (exit 0), but the delivered fixture is all-unmapped, which DEC-3
+      makes a total refusal; the 65-source arm needs the map-nothing fixture;
+      owning phase test_planning. Minors: AC-F2-2 Given missing 'at least one
+      name is mapped'; AC-NFR7-1/§8.5 do not record the exit-0 to
+      no-mappable-source reversal; F-2 omits the every-named-absent
+      classification; Appendix D still says byte-identical stdout; TC-MIG-030
+      scans the partial verdict only; no symlink arm; TC-MIG-025 arm 3 and
+      TC-MIG-026 expect a report a total refusal cannot emit; §7's P-1..P-6
+      sentence contradicts the plan order. Decided to fix all in the iteration-3
+      remediation, adding the symlink assertion to an existing case so the plan
+      needs no reopen. Reopened specification and test_planning."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 2): the second gate found two more places where the
+      v1.1 restatement fixed the flow/table text but not the owning AC or the
+      count-arm fixture's mapping content. Root cause: remediation edited the
+      normative prose and left the acceptance criterion and the fixture's
+      mapping assumption untouched; a wording sweep must start from the ACs and
+      walk down, not from the prose and stop at the ACs it notices. Improvement:
+      after any contract change, enumerate every AC and every arm that mentions
+      the changed verdict class and re-derive its Given/Then explicitly."
     type: retro
     date: "2026-12-05"
