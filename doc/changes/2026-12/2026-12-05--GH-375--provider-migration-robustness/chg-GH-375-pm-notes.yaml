@@ -14,7 +14,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-05T14:40:08.139Z }
   quality_gates: { started: null, completed: 2026-12-05T15:05:32.918Z }
   dod_check: { started: null, completed: 2026-12-05T15:41:23.238Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-05T15:44:35.481Z }
 notes:
   - text: "State detection at intake: detached HEAD at main-tools tip cb7bea322; no
       local or remote branch containing GH-375; phase ledger empty; no change
@@ -404,5 +404,18 @@ notes:
       current-truth docs are reconciled with no residual gap and doc-conformance
       72/0; quality gates pass (14713/4/0). No phase reopened. Proceeding to
       pr_creation."
+    type: info
+    date: "2026-12-05"
+  - text: "PR CREATED:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/462 —
+      feat/GH-375/provider-migration-robustness → main-tools, head
+      8973546aaea96ede076083e8b86c23c15f2197ae, open, ready for review, not
+      draft, not merged; merge authority with the owner. sync GH-375 answered
+      up-to-date with consumed=false (behind=false, baseHead cb7bea322), so the
+      evidence tail (range gate, synced-head push, CI read) did not run; the
+      phase-9 range gate PASS at 81e0d4cdc (24 commits, 0 offending) stands, and
+      the reviewer re-ran it over 25 commits at the tip. The branch was pushed
+      by the PR manager as the pre-PR push (origin tracking set). Ticket #375 is
+      marked ready for review with the PR link."
     type: info
     date: "2026-12-05"
