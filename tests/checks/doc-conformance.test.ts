@@ -1528,6 +1528,115 @@ describe("GH-350 phase 4 the configuration page states the budgets branch and th
 });
 
 /**
+ * GH-375 TC-MIG-033 — the operator guides carry the per-source verdict, the
+ * dynamic-profile conversion and the executable hook procedure. The required
+ * set is the acceptance criterion's; the stale arms fail a page that still
+ * presents the whole-run refusal or the old bound as current.
+ */
+const GH375_ROWS: readonly GH350Row[] = [
+  {
+    page: "doc/guides/zai-peak-hours-hook.md",
+    stale: ["PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536", "refuses the whole run"],
+    required: [
+      "PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
+      "PROVIDER_MIGRATE_MAX_SOURCES = 64",
+      "provider simulate --fixture <path>",
+      "zero state writes",
+      "zero credential reads",
+      "zero network calls",
+      "never truncated",
+      "read the skipped reason",
+      "declare the hook's intent in the provider branch",
+      "retire the hook from the iteration path",
+      "provider.profiles",
+      "seats",
+      "chains",
+      "peak windows",
+      "budgets",
+    ],
+  },
+  {
+    page: "doc/guides/provider-conditions-and-parks.md",
+    stale: ["refuses the whole run", "bounded at 64 sources of 65536 bytes"],
+    required: [
+      "no-mappable-source",
+      "`skipped`",
+      "mapped",
+      "provider simulate --fixture <path>",
+      "zero state writes",
+      "zero credential reads",
+      "zero network calls",
+      "never truncated",
+      "seats",
+      "chains",
+      "peak windows",
+      "budgets",
+    ],
+  },
+];
+
+export const gh375Violations = (
+  rows: readonly GH350Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-375 TC-MIG-033 the guides carry the conversion and proof procedure", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the real pages declare every required phrase and no stale phrase", () => {
+    expect(gh375Violations(GH375_ROWS, pageText)).toEqual([]);
+  });
+
+  test("each required phrase fails by name when removed from an in-memory copy", () => {
+    for (const row of GH375_ROWS) {
+      const text = pageText(row.page) as string;
+      for (const phrase of row.required) {
+        const mutated = text.replaceAll(phrase, "");
+        expect(gh375Violations([row], () => mutated).join("\n")).toContain(
+          `missing required phrase: ${phrase}`,
+        );
+      }
+    }
+  });
+
+  test("each stale phrase fails by name when left in place", () => {
+    for (const row of GH375_ROWS) {
+      const text = pageText(row.page) as string;
+      for (const phrase of row.stale) {
+        const mutated = `${text}\n${phrase}\n`;
+        expect(gh375Violations([row], () => mutated).join("\n")).toContain(
+          `stale phrase present: ${phrase}`,
+        );
+      }
+    }
+  });
+});
+
+/**
  * GH-350 phase 6 — the hook guide states the delivered posture: the hook is off
  * the delivery path, the window/quota/budget are declared in configuration, and
  * `provider migrate legacy` is the guided bridge with its refusal posture. The
@@ -1547,7 +1656,7 @@ const GH350_PHASE6_ROWS: readonly GH350Row[] = [
       "parameters file only",
       "target-exists",
       "unmapped",
-      "PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536",
+      "PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
       "PROVIDER_MIGRATE_MAX_SOURCES = 64",
       "provider-policy",
       "M4-S2 namespace migration",
@@ -2082,7 +2191,7 @@ const GH350_PHASE9_ROWS: readonly GH350Row[] = [
       "exactly one verified ref-scoped spend-totals read at any budget count",
       "Simulation is pure: one bounded fixture read, zero state writes",
       "Legacy migration executes nothing",
-      "bounded at 64 sources of 65536 bytes and 2000 lines each",
+      "bounded at 64 sources of 262144 bytes and 2000 lines each",
     ],
   },
   {
