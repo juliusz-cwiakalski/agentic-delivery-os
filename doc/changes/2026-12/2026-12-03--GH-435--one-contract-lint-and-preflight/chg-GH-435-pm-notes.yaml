@@ -1014,6 +1014,51 @@ notes:
       over 88 commits, so nothing is lost by stopping."
     type: blocker
     date: "2026-12-05"
+  - text: "Review iteration 6 verdict: FAIL, with the CEO-D-187 hard rule triggered
+      (code-review/review-iter-6.yaml). S-1 is closed with a residual the reviewer
+      judged true and acceptable: the conversion writes the compact form, and the
+      documented flow's first failure is now the true change.coverage.missing rather
+      than canonical.diverges, exiting 0 once the author supplies the obligations the
+      earlier shape cannot carry — the plan's literal 'exits 0 immediately' is
+      unreachable without inventing values, which AC-F10-3 forbids. S-2 is closed
+      (a none ledger converts with the tracker unreadable at 500, 404 and 401, with
+      the disclosure and no rule applied, while a known expectation still refuses a
+      wrong milestone with a fact that was read). S-3 is closed as a rule but its
+      mechanism introduced T-3, the new medium that triggers the hard rule: every
+      contract.written payload now lists every stored identifier (storedIds) against
+      a 4 KiB capsule cap the round did not touch, so a one-pass contract set lands
+      at 95 identifiers and is refused at 101 where the same two writes landed
+      before; over this repository's 141 earlier-shape changes a one-pass set is
+      refused for 62 rather than 36, and a 78-criterion change's proofs write is
+      refused; nothing above roughly 430 stored identifiers lands, and the refusal is
+      an uninformative fallback.internal with consequence unknown while the prompt
+      and the command both say 'in one pass'. The reviewer rated it medium, not high,
+      because it is fail-closed, small and medium contracts land, and a workaround
+      exists, and it noted that the allocations-only payload already refused a
+      one-pass set above about 120 identifiers before the round — no earlier
+      iteration or suite reached it. The lows are T-1 (the migrate-then-lint suite
+      title claims exit 0 while its body proves exit 1), T-2 (a dry-run slot naming a
+      citation), T-4 (no suite for the shipped history reader), T-5 and T-6 (two
+      disposition gaps), T-7 (two hand-named steps under one identifier) and T-8 (a
+      false 'byte-unchanged' claim). No passed facet regressed: the bridge, the
+      roster, the phase family, NFR-9/15/16 and the merged base's install, GitLab and
+      peak-day behaviour all hold; the range gate passes over 99 commits."
+    type: blocker
+    date: "2026-12-05"
+  - text: "Escalation to the CEO and the human owner under CEO-D-187. No phase 20 was
+      appended and the lane stops. The reviewer proposes two paths. (A) One bounded
+      round inside phase 19's declared paths: record only the identifiers new to the
+      history per event rather than the whole set, map the capsule refusal to a
+      declared code with guidance to split the write, add one composition case above
+      the old ceiling, and take T-1, T-4 and T-7 with it; then review iteration 7.
+      (B) Accept T-3 as an owner-accepted residual with a follow-up minted before the
+      DoD check; the seven lows then take their dispositions and the lane resumes at
+      quality_gates. (A) is the smaller risk to the product and (B) the smaller risk
+      to the lane. The branch is clean at c44bc6438 with the aggregate green (14,984
+      pass / 4 skip / 0 fail) and the range gate PASS over 99 commits, level with
+      main-tools cf545753f, so nothing is lost either way."
+    type: blocker
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
