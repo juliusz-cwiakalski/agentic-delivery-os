@@ -13,7 +13,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-05T10:50:43.616Z }
   review_fix: { started: null, completed: 2026-12-05T14:40:08.139Z }
   quality_gates: { started: null, completed: 2026-12-05T15:05:32.918Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-05T15:41:23.238Z }
   pr_creation: { started: null, completed: null }
 notes:
   - text: "State detection at intake: detached HEAD at main-tools tip cb7bea322; no
@@ -380,5 +380,29 @@ notes:
       node_modules/.bin/commitlint (repository-local, ref
       refs/remotes/origin/main-tools). Logs: tmp/gates/gh375-pnpm-check.log,
       tmp/gates/gh375-range-lint.log."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 5 (lifecycle delta) = PASS at b24cf0f51
+      (code-review/review-iter-5.yaml). The delta a246fbdc3..b24cf0f51 is seven
+      files, all under doc/: pm-notes, test plan v1.8, the four review records
+      and one engine-page sentence; packages/ and tests/ are byte-identical,
+      spec v1.5 and the plan are untouched, so the iteration-4 PASS covers the
+      tip. The reviewer re-ran pm-notes-corpus at the tip (50/50) and the range
+      gate passes on all 25 commits. Residual non-blocking: F-43/F-44/F-45 are
+      test-plan prose nits whose behaviour the reviewer verified by probe; F-46
+      is the F-22 residual wording. Accepted as advisories; no re-review.
+      Working tree clean, the only addition is review-iter-5.yaml."
+    type: info
+    date: "2026-12-05"
+  - text: "DoD CHECK = PASS. Ledger 9/11 phases complete through quality_gates (the
+      remaining two are this dod_check and pr_creation); phase list reports nine
+      completed; plan validate is valid with seven plan phases; jaiship lint
+      reports conforms; all seven plan phases carry a pm-notes evidence note
+      naming the phase, commit and test result; all 18 ACs are covered by
+      spec-compliance PASS at review-iter-4 and the doc-only tip at
+      review-iter-5; TDR-0087 is tracked, Proposed and indexed; the
+      current-truth docs are reconciled with no residual gap and doc-conformance
+      72/0; quality gates pass (14713/4/0). No phase reopened. Proceeding to
+      pr_creation."
     type: info
     date: "2026-12-05"
