@@ -39,6 +39,7 @@ import {
   type StateCommandRuntime,
 } from "../../packages/cli/src/commands/state";
 import { createCapsuleProducerPort } from "../../packages/cli/src/edge";
+import { LEDGER, LEDGER_MILESTONE } from "../fixtures/contract/migrate/ledger";
 
 const CHANGE_REF = "GH-901";
 const NOW = "2026-12-04T10:00:00Z";
@@ -94,7 +95,7 @@ const PLAN = [
   "",
 ].join("\n");
 
-const NOTES = 'variant: "full"\n';
+const NOTES = LEDGER;
 
 const yaml: ContractYamlPort = {
   parse: (text) => {
@@ -263,7 +264,9 @@ const createFixture = (files: Record<string, string> = {}): Fixture => {
         argv: ["state", ...argv],
         brand: { binaryName: "jaiship" },
       } as never);
-      return outcome as Record<string, unknown>;
+      const record = outcome as Record<string, unknown>;
+      // Q-2: a success answers the envelope's `{ data }`; a refusal `{ error }`.
+      return "data" in record ? (record.data as Record<string, unknown>) : record;
     },
     head: () => git(root, ["rev-parse", "HEAD"]),
     commitCount: () => Number.parseInt(git(root, ["rev-list", "--count", "HEAD"]), 10),
@@ -338,6 +341,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
 
     // 2. A real run converts in one commit after the backup commit.
     const applied = await migrate(fixture);
+    if (!applied.ok) console.log("MIGRATE-REFUSED", applied);
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     expect(applied.report.backupSha).toBe(fixture.backupSha);
@@ -402,6 +406,27 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(written).toHaveLength(1);
     expect(written[0]?.writer).toBe("contract");
     expect(written[0]?.payload.throughCommand).toBe("state migrate");
+  });
+
+  test("a milestone-carrying ledger converts and places its milestone verbatim when the expectation is unknown (Q-3)", async () => {
+    // The runtime supplies no milestone expectation (undefined), which is the
+    // production shape when neither the tracker nor the ledger resolves one.
+    // The ledger's milestone must be placed verbatim, never refused by a
+    // synthetic "no milestone" rule.
+    fixture = createFixture({
+      [`${FOLDER}/chg-${CHANGE_REF}-pm-notes.yaml`]: LEDGER_MILESTONE,
+    });
+    const applied = await migrate(fixture);
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(applied.report.commitSha).toBe(fixture.head());
+    const parsed = parseContractDocument(fixture.contractBytes() ?? "", yaml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.milestone).toBe("M4: test milestone");
+    const entry = applied.report.mapping.find((mapping) => mapping.to === "milestone");
+    expect(entry?.form).toBe("verbatim");
+    expect(entry?.value).toBe("M4: test milestone");
   });
 
   test("a fact with no home refuses change.migrate.loss with zero bytes and no commit", async () => {

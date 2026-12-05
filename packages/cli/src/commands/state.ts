@@ -121,24 +121,29 @@ const migrateHandler = async (
     };
   }
   const report = outcome.report;
+  // Q-2: the entrypoint classifies a bare record as `fallback.internal`, so a
+  // success always carries the envelope's `data` member and a refusal its
+  // `error` (the shape the contract family returns).
   return {
-    arm: "change",
-    ref,
-    verb: "migrate",
-    dryRun,
-    mapping: report.mapping,
-    ...(dryRun
-      ? { wouldWrite: [report.contractFile, report.openItemsFile], writtenBytes: 0 }
-      : {
-          contract: report.contractFile,
-          openItems: report.openItemsFile,
-          openItemsOutcome: report.openItemsOutcome,
-          revision: report.revision,
-          writtenBytes: report.writtenBytes,
-          alreadyMigrated: report.alreadyMigrated,
-          ...(report.backupSha === undefined ? {} : { backupSha: report.backupSha }),
-          ...(report.commitSha === undefined ? {} : { commitSha: report.commitSha }),
-        }),
+    data: {
+      arm: "change",
+      ref,
+      verb: "migrate",
+      dryRun,
+      mapping: report.mapping,
+      ...(dryRun
+        ? { wouldWrite: [report.contractFile, report.openItemsFile], writtenBytes: 0 }
+        : {
+            contract: report.contractFile,
+            openItems: report.openItemsFile,
+            openItemsOutcome: report.openItemsOutcome,
+            revision: report.revision,
+            writtenBytes: report.writtenBytes,
+            alreadyMigrated: report.alreadyMigrated,
+            ...(report.backupSha === undefined ? {} : { backupSha: report.backupSha }),
+            ...(report.commitSha === undefined ? {} : { commitSha: report.commitSha }),
+          }),
+    },
   };
 };
 
@@ -203,12 +208,14 @@ const repairHandler = async (
       return repairFailure(committedResult.code, committedResult.detail);
     }
     return {
-      arm: "change",
-      ref,
-      file,
-      outcome: decision.outcome,
-      valuesPreserved: true,
-      commitSha: committedResult.sha,
+      data: {
+        arm: "change",
+        ref,
+        file,
+        outcome: decision.outcome,
+        valuesPreserved: true,
+        commitSha: committedResult.sha,
+      },
     };
   } finally {
     if (runtime.lock !== undefined) releaseChangeLock(runtime.lock.port, runtime.lock.path(ref));

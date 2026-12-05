@@ -215,8 +215,8 @@ The earlier-shape read model is a derived value, never a stored one: it lists th
 - **`jaiship contract ids <ref>`** — prints every identifier with its kind, status, home and revision; a projection, never a file.
 - **`jaiship state migrate <ref> [--dry-run]`** — the one conversion of an earlier-shape change.
 - **The lint's path step (step 4) and its warnings.** The six warning kinds are `change.paths.undeclared`, `change.paths.not-started`, `change.paths.capped`, `ci-mirror-missing`, `flag-escalation` and `measure`; a warning is non-gating and never changes the exit code. `change.paths.unmodified` applies only once delivery has started — at least one declared write path is in the diff; before then the run reports `change.paths.not-started` and passes. A capped path walk is `change.paths.capped`, and an exact-scope but unnamed diff path is `change.paths.undeclared`. An unreadable milestone source applies no milestone rule and is disclosed as `the milestone source is unreadable; the milestone rule was not applied`.
-- **Events.** Every write appends one capsule event: `contract.written` for `set`, `add` and `revise`, with `revision`, `sections`, `reason` and `throughCommand`; `change.classified` for `classify`, with `flag`, `reason` and the optional `reference` and `changeRef`. The writer identity is `contract` for both, and `change.classified` has exactly one other declared producer (the owner-signature path of the write transaction) ([Change Capsule](feature-capsule.md)).
-- **No model, provider or network call.** The writes, the parse, the emission and the compatibility read are deterministic and offline.
+- **Events.** Every write appends one capsule event: `contract.written` for `set`, `add` and `revise`, and `change.classified` for `classify`, each carrying the payload key set the capsule page declares for it. The writer identity is `contract` for both, and `change.classified` has exactly one other declared producer (the owner-signature path of the write transaction) ([Change Capsule](feature-capsule.md)).
+- **No model call.** Each write composes the milestone expectation, which resolves a credential and reads the tracker (once); an unknown expectation applies no milestone rule and is disclosed as `the milestone source is unreadable; the milestone rule was not applied`. The parse, the emission and the compatibility read remain deterministic.
 
 ## 5. Non-Functional Requirements
 
@@ -226,7 +226,7 @@ The earlier-shape read model is a derived value, never a stored one: it lists th
 - **Atomicity and attribution.** The write runs the delivered lock, expected revision, expected generation, idempotency, committed-blob comparison, canonical rename and stage-only-written rules; the commit trailer proves attribution by convention, not identity.
 - **Secret scan.** Every persisted string is scanned by the write; a hit refuses with `change.secret.detected`, names the field and never echoes the value. No absolute host path is written.
 - **The register is the only grammar.** The contract module and the lint hold no catalog constant, width, scope value or exemption; a second parse is a defect.
-- **No ambient access.** The parse, the write and the compatibility read resolve no credential, read no network and call no model.
+- **Ambient access is bounded to the milestone read.** The write's milestone expectation resolves a credential and reads the tracker; the parse, the emission and the compatibility read resolve no credential and read no network; no path calls a model.
 
 ### 5.2 Performance & Scalability
 

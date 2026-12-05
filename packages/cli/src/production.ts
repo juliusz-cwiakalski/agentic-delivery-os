@@ -8850,8 +8850,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // GH-435 F-10: the earlier-shape migration through the same contract
         // store, host-local lock, generation facts, capsule runtime and
         // delivered commit primitive as the typed write path.
-        migrate: (request) =>
-          runChangeMigrate(
+        migrate: async (request) => {
+          // Q-3: the production migrate runtime composes the same expectation
+          // the write, the lint and the preflight use. An unknown expectation
+          // (`undefined`) places the ledger's milestone verbatim instead of the
+          // synthetic `{ required: false }` rule that refused every
+          // milestone-carrying ledger.
+          const milestone = await resolveMilestoneExpectation(request.changeRef);
+          return runChangeMigrate(
             {
               store: contractStore,
               repository: { commit: commitTypedWrite },
@@ -8900,9 +8906,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 };
               },
               role: "pm",
+              ...(milestone === undefined ? {} : { milestone }),
             },
             request,
-          ),
+          );
+        },
       },
       dispatch,
       verify: {

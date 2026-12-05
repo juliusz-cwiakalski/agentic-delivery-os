@@ -145,3 +145,103 @@ describe("TC-CLI-003 contract revise records a reason and supersedes without ren
     expect(storedContract(target).criteria[0]?.statement).toBe("the first criterion, revised");
   });
 });
+
+describe("TC-CLI-003 a revise that appends a step after a dropped one allocates above history (Q-1)", () => {
+  test("a revise of a phase allocates the next step group over the whole history", async () => {
+    const target = createHarness();
+    harness = target;
+
+    // 1. The first write stores PH-01 with two tool-minted steps.
+    const firstForm = writeForm(
+      target,
+      "q1-first.yaml",
+      [
+        'title: "the revise probe"',
+        'kind: "feature"',
+        'goal: {statement: "the revise probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+        "criteria:",
+        '  - {type: "example", statement: "the criterion"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+        '       steps: [{action: "the first action", verify: []}, {action: "the SECOND action, first content", verify: []}],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", firstForm], {
+      "--from-file": firstForm,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+
+    // 2. A set storing S01 alone drops S02.
+    const dropForm = writeForm(
+      target,
+      "q1-drop.yaml",
+      [
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+        '       steps: [{id: "PH-01-S01", action: "the first action", verify: []}],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    await invoke(target, ["set", CHANGE_REF, "--section", "work", "--from-file", dropForm], {
+      "--section": "work",
+      "--from-file": dropForm,
+      "--role": "contract-author",
+    });
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+
+    // 3. A revise of PH-01 appends an id-less step: S03, never the dropped S02.
+    const reviseForm = writeForm(
+      target,
+      "q1-revise.yaml",
+      [
+        "section: work",
+        "item:",
+        "  id: PH-01",
+        "  title: deliver the probe",
+        "  goal: the probe lands",
+        "  criteria: [AC-01]",
+        "  paths: [packages/core/src/index.ts]",
+        "  dependsOn: []",
+        "  verify: []",
+        "  steps:",
+        '    - {id: "PH-01-S01", action: "the first action", verify: []}',
+        '    - {action: "a NEW action, never stored before", verify: []}',
+        "  handover: {required: false, nextInputs: []}",
+        "",
+      ].join("\n"),
+    );
+    const revised = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "append a step", "--from-file", reviseForm],
+      {
+        "--reason": "append a step",
+        "--from-file": reviseForm,
+        "--role": "contract-author",
+        "--id": "PH-01",
+      },
+    );
+    expect(revised.arm).toBe("contract");
+    expect(revised.allocations).toContainEqual({ prefix: "PH", id: "PH-01-S03" });
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S03",
+    ]);
+  });
+});

@@ -2284,3 +2284,90 @@ notes:
       ledger still names every criterion once; phase 17 owns none.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Q-5 carrier correction (the authoritative routing; supersedes the phase-17 R-10
+      carrier's owner for AC-F4-2 and completes its list). One existing, installed owner
+      per row: AC-F4-2's first-word wording -> @spec-writer (v1.11 was written by
+      @spec-writer; @contract-author is not installed on this harness until this change
+      lands); the contract-author prompt sentence -> @toolsmith; the tracker exception in
+      NFR-4, NFR-5 and NFR-7 -> @spec-writer; the EVT rows and step 4's condition ->
+      @spec-writer; DM-4 -> @spec-writer (see the Q-4/F-38 note). Rows the phase-17
+      carrier omitted are added here: AC-F5-7 ("given any run, then it makes no model,
+      provider or network call"), DEC-21, DM-1 and AC-F1-1, each now a routed obligation
+      stating that an unknown milestone expectation applies no rule and is disclosed (the
+      write, the lint and the preflight each read the tracker through
+      resolveMilestoneExpectation). Two current-truth pages that denied the read are
+      routed to @doc-syncer and corrected in this phase:
+      doc/spec/features/feature-preflight.md:28 and :55, and
+      doc/spec/features/feature-contract.md:219 and :229. The prompt sentence is the only
+      row that stays with @toolsmith.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Phase 17 exit criterion 5 corrected by declaration (Q-11): its clause "a `?` glob
+      that matches nothing fails the lint and the preflight" is corrected here, not by
+      rewriting phase 17. R-5's delivered check is the lint's path step: declared
+      `pr1be.ts` with `pr12be.ts` present -> `change.ref.unresolved` at the path field,
+      and `?` is never zero characters. The preflight holds no phase-path check by
+      specification (its citations check reads only `facts` whose check.kind is `read`,
+      scoped to VFACT- targets), so its pass for the same paths is correct; the criterion
+      named a check the specification does not give the preflight. R-5 is closed on the
+      check that exists.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Q-12 accepted (merge-sequencing observation): merge f70eb2f4a is red on TC-SHOW-002
+      by itself because .gitattributes declares four patterns while the test at that tree
+      still pins three; the adaptation lands in its child 2ee40515a and HEAD is green.
+      Nothing to do on this branch; a merge is sequenced after the phase that is
+      committing, as the pm-notes retro already records.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Q-6 closed by declaration: plan v1.11 phase 18 declares the four paths the
+      iteration-3 range touched outside phase 17's scope, each with its reason:
+      packages/core/src/contracts/change.ts (the second `contract.written` key-set
+      declaration R-7 changed), packages/core/src/index.ts (the MAX_PATH_LITERALS export
+      R-3 added), tests/structure/contract-gitattributes.test.ts and
+      tests/checks/provider-alias-baseline.test.ts (the two merge adaptations). The
+      whole-branch scope check still reports 0 undeclared paths.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Q-7 split and named. The required-port half lands in this phase: `eventPayload` is
+      required on the write runtime's capsule (contract-write.ts), the history reader no
+      longer skips it with `?.`, and both the production migrate/write composition and the
+      write harness provide it, so a composition cannot silently omit the history read.
+      The damage-integrity half is DEFERRED with a named follow-up: a
+      capsule-versus-committed-blob refusal in `change-write-transaction.ts` (the contract
+      file already compares its committed blob; the capsule has no equivalent), owner @pm
+      to mint the follow-up. Deferred, not silently ignored.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Q-8, Q-9 and Q-13's help half are DEFERRED with named follow-ups (owner @pm to mint
+      each). Q-8: `packageCovers`/`scopeCoversPath` in plan-paths.ts treat a `?`-only
+      pattern as no glob although the lint resolves it as one character; the fix lets the
+      bridge use the regex when the pattern contains `?` and adds one bridge case. Q-9:
+      the preflight's human output (preflight-text.ts:33) prints no milestone disclosure
+      (the `--json` report carries it) and the preflight page states it nowhere; the fix
+      prints the report's disclosures one line each and states it on the page. Q-13's help
+      half: `state --help` prints the `repair` usage and `--file` alone, with no `migrate`
+      usage line and no `--dry-run`, though state(1) documents both; the fix adds them to
+      the help surface.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Q-4 and F-38 close as record restatements through @spec-writer (v1.11 cells amended
+      in place, no version bump, as plan v1.11 declares). DM-4 now states the RFIND-
+      derivation is deterministic per miss and not guaranteed unique, even within one
+      report; the run-order/display-identity collision stays possible and is not refused.
+      AC-F10-3, DEC-16 and RSK-3 now state the migration reads the working tree and the
+      parent is the backup when the tree is clean over the earlier files. F-38's
+      thirty-miss report was re-run: one `runPreflight` report over a contract with thirty
+      criteria and no obligations carries 30 misses under 25 distinct RFIND- identifiers,
+      with five identifiers carried by more than one miss of the same report (RFIND-45,
+      RFIND-56, RFIND-54, RFIND-51, RFIND-21). No requirement moved; the 78-AC/82-TC
+      ledger is unchanged.
+    type: info
+    date: "2026-12-05"

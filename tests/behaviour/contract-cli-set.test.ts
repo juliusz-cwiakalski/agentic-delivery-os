@@ -15,6 +15,26 @@ import {
   writeForm,
 } from "../fixtures/contract/write/harness";
 
+/** One full-document set form carrying the given criteria and step rows. */
+const documentForm = (criteriaRows: readonly string[], stepRows: readonly string[]): string =>
+  [
+    'title: "the drop-then-add probe"',
+    'kind: "feature"',
+    'goal: {statement: "the probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+    "criteria:",
+    ...criteriaRows.map((row) => `  - ${row}`),
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs: {obligations: [], tests: []}",
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+    `       steps: [${stepRows.join(", ")}],`,
+    "       handover: {required: false, nextInputs: []}}",
+    "",
+  ].join("\n");
+
 let harness: Harness | undefined;
 afterEach(() => {
   harness?.dispose();
@@ -357,6 +377,150 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     }[];
     // The minting revision follows the content that now carries AC-04.
     expect(rows.find((row) => row.id === "AC-04")?.revision).toBe(4);
+  });
+
+  test("a step a set dropped is never re-minted for other content (Q-1)", async () => {
+    const target = createHarness();
+    harness = target;
+
+    // 1. The first write stores PH-01 with two tool-minted steps.
+    const firstForm = writeForm(
+      target,
+      "q1-first.yaml",
+      documentForm(
+        ['{type: "example", statement: "the criterion"}'],
+        [
+          '{action: "the first action", verify: []}',
+          '{action: "the SECOND action, first content", verify: []}',
+        ],
+      ),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", firstForm], {
+      "--from-file": firstForm,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+
+    // 2. A set storing S01 alone drops S02.
+    const dropForm = writeForm(
+      target,
+      "q1-drop.yaml",
+      [
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+        '       steps: [{id: "PH-01-S01", action: "the first action", verify: []}],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    const dropped = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", dropForm],
+      { "--section": "work", "--from-file": dropForm, "--role": "contract-author" },
+    );
+    expect(dropped.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
+
+    // 3. A later set appends an id-less step: it is allocated above the whole
+    //    history (S03), never re-minted as the dropped S02.
+    const addForm = writeForm(
+      target,
+      "q1-add.yaml",
+      [
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
+        '       steps: [{id: "PH-01-S01", action: "the first action", verify: []},',
+        '               {action: "a NEW action, never stored before", verify: []}],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    const added = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", addForm],
+      { "--section": "work", "--from-file": addForm, "--role": "contract-author" },
+    );
+    expect(added.arm).toBe("contract");
+    expect(
+      (added.allocations as readonly { readonly id: string }[]).map((allocation) => allocation.id),
+    ).toContain("PH-01-S03");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S03",
+    ]);
+  });
+
+  test("a set form naming a dropped identifier is refused and lands no new content (Q-14)", async () => {
+    const target = createHarness();
+    harness = target;
+
+    // 1. The first write mints AC-01 and AC-02 through the tool, so both are
+    //    historic.
+    const firstForm = writeForm(
+      target,
+      "q14-first.yaml",
+      documentForm(
+        [
+          '{type: "example", statement: "the first criterion"}',
+          '{type: "example", statement: "the second criterion"}',
+        ],
+        [],
+      ),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", firstForm], {
+      "--from-file": firstForm,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual([
+      "AC-01",
+      "AC-02",
+    ]);
+
+    // 2. A set storing AC-01 alone drops AC-02.
+    const dropForm = writeForm(
+      target,
+      "q14-drop.yaml",
+      documentForm(['{id: "AC-01", type: "example", statement: "the first criterion"}'], []),
+    );
+    const dropped = await invoke(target, ["set", CHANGE_REF, "--from-file", dropForm], {
+      "--from-file": dropForm,
+      "--role": "contract-author",
+    });
+    expect(dropped.arm).toBe("contract");
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual(["AC-01"]);
+
+    // 3. A set form that names the dropped AC-02 for new content is refused, and
+    //    nothing lands under the old identifier.
+    const before = target.treeHash();
+    const revivingForm = writeForm(
+      target,
+      "q14-revive.yaml",
+      'criteria: [{id: "AC-02", type: "example", statement: "NEW content under a dropped id"}]\n',
+    );
+    const refused = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "criteria", "--from-file", revivingForm],
+      { "--section": "criteria", "--from-file": revivingForm, "--role": "contract-author" },
+    );
+    const error = refused.error as { readonly code?: unknown; readonly summary?: unknown } | undefined;
+    expect(error?.code).toBe("change.ref.unresolved");
+    expect(String(error?.summary)).toContain("historic but no longer stored");
+    expect(target.treeHash()).toBe(before);
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual(["AC-01"]);
+    const ids = await invoke(target, ["ids", CHANGE_REF], {});
+    const rows = ids.identifiers as readonly { readonly id: string }[];
+    expect(rows.find((row) => row.id === "AC-02")).toBeUndefined();
   });
 
   test("an offline write without a milestone expectation lands a milestone-carrying contract (N-14)", async () => {

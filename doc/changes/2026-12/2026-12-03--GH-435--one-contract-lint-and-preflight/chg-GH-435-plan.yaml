@@ -2,14 +2,64 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.10 (2026-12-05). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.9 (78 ACs: 77 in-change and the post-merge AC-G1-2;
+# Plan revision: v1.11 (2026-12-05). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.11 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
-# `chg-GH-435-test-plan.md` v1.7 as amended against spec v1.9 (82 TCs in 17
-# groups, each with its file, case name, command, expected exit and CI job). The
-# spec is the truth where the two differ; this plan declares phases and scope
-# only.
+# `chg-GH-435-test-plan.md` v1.7 (82 TCs in 17 groups, each with its file, case
+# name, command, expected exit and CI job). The spec is the truth where the two
+# differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.11 (review iteration 4, `code-review/review-iter-4.yaml`:
+# 15 findings, Q-2 high; Q-1 and Q-3 medium; Q-4..Q-14 low and informational
+# (seven low and four info, with F-38 the eighth low); F-38 and R-10 persistent
+# record items; no critical, and no facet an earlier iteration passed regresses),
+# and nothing else. PHASE 18 IS NEW: the SINGLE BOUNDED ROUND the CEO authorized
+# (CEO-D-186), appended after phase 17. Phase 17 stopped the lane for the owner
+# as its last-round rule provided; the CEO's authorization is the owner act that
+# rule required, and phase 18 is that authorized round, not an agent's unilateral
+# append. The plan then holds 18 phases; the ledger is still 78 ACs and 82 TCs,
+# each named once, because phase 18 owns none and every criterion it repairs
+# stays with the phase that declared it. No requirement moves: the spec and the
+# test plan are read as the truth, and the record restatements Q-4, Q-5 and F-38
+# move through their owners (`@spec-writer`, `@doc-syncer`, `@toolsmith`), never
+# through the coder.
+#   - The order is the record's: the one high first (Q-2, the state family's
+#     success through the real entrypoint, for `migrate` and for `repair`), then
+#     the two mediums (Q-3, the production migrate runtime's milestone
+#     expectation; Q-1, the step allocation above the whole history), then
+#     Q-14's `set`-form refusal, then the record items and the lows.
+#   - Q-2's shape is the contract family's: a success record is `{ data }` and a
+#     refusal is `{ error }`, so `outcomeFromResult` classifies a landed
+#     conversion as success and `--dry-run` prints its mapping. The composition
+#     proof is one `runCli` case for each verb, the class the handler-level
+#     suites cannot see.
+#   - Q-3 is the fourth site of the class N-14 closed: the migration composes
+#     `resolveMilestoneExpectation` and passes it in, and an unknown expectation
+#     places the ledger's milestone verbatim instead of applying a synthetic
+#     `{ required: false }`.
+#   - Q-1 extends N-8's allocation to steps: a parent's historic step groups and
+#     the historic identifier set are consulted on both the `set` and the
+#     `revise` path, so `PH-<nn>-S<nn>` is never re-minted for other content.
+#   - Q-14 refuses a `set` form item whose identifier is historic but no longer
+#     stored, as `revise` and `add` already refuse it.
+#   - Q-6's four paths join phase 18's scope with their reasons, as phases 16
+#     and 17 declared earlier ranges, so the DoD scope check sees the iteration-4
+#     range. Q-5's carrier is corrected in a pm-notes note and its two
+#     current-truth pages (`feature-preflight.md`, `feature-contract.md`) are
+#     phase 18's; Q-4's, Q-5's and F-38's record restatements move through
+#     `@spec-writer` and `@doc-syncer`.
+#   - Q-8, Q-9 and Q-13's help half are DEFERRED with named follow-ups; Q-7's
+#     damage-integrity half is deferred with a named follow-up while its
+#     required-port half lands; Q-10, Q-11, Q-12 and Q-13's page half are fixed
+#     or accepted. No finding is silently ignored.
+#   - The aggregate `pnpm check` is phase 18's exit as the FOURTH declared
+#     battery exception, after phase 14's first, phase 16's second and phase
+#     17's third.
+#   - THIS IS THE SINGLE BOUNDED ROUND THE CEO AUTHORIZED (CEO-D-186). If review
+#     iteration 5 returns a new high or medium finding, or another FAIL, the lane
+#     stops for the CEO: no phase 19 is appended by an agent and @pm hands both
+#     records to the CEO with the criteria still unmet and the option set.
 #
 # WHAT MOVED AT v1.10 (review iteration 3, `code-review/review-iter-3.yaml`:
 # 15 findings, N-8, N-14, R-1 and R-3 medium; R-2, R-4, R-5, R-6, R-7, R-8,
@@ -470,9 +520,10 @@
 # the review remediation, re-runs that same aggregate after its selected lines,
 # because the review's own verdict is what the aggregate must answer next; that
 # is a declared exception beside phase 14's and a re-run, never a substitute for
-# phase 14's. Phase 16 re-runs it for review iteration 2 and phase 17 for review
-# iteration 3: phase 17's is the third and last declared battery exception, and
-# after it no later remediation claims the aggregate.
+# phase 14's. Phase 16 re-runs it for review iteration 2, phase 17 for review
+# iteration 3 and phase 18 for the single bounded round the CEO authorized after
+# review iteration 4: phase 18's is the fourth and last declared battery
+# exception, and after it no later remediation claims the aggregate.
 #
 # @TOOLSMITH OWNS THE PROMPT WORK. AGENTS.md requires every agent and command
 # definition under `.opencode/**` to be authored through `@toolsmith`, never
@@ -692,8 +743,13 @@
 #             and F-38, and changes no requirement, so every criterion it
 #             repairs stays with the phase that declared it and the ledger
 #             keeps its 78 ACs and 82 TCs)
-#   Arithmetic: AC 0+13+6+14+2+2+7+3+14+4+7+0+6+0+0+0+0 = 78;
-#               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0+0+0+0 = 82.
+#   phase 18: AC  0  TC  0 (the single bounded round the CEO authorized after
+#             review iteration 4: it repairs the behaviour behind Q-1, Q-2, Q-3
+#             and Q-14, dispositions F-38 and Q-4..Q-13, and changes no
+#             requirement, so every criterion it repairs stays with the phase
+#             that declared it and the ledger keeps its 78 ACs and 82 TCs)
+#   Arithmetic: AC 0+13+6+14+2+2+7+3+14+4+7+0+6+0+0+0+0+0 = 78;
+#               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0+0+0+0+0 = 82.
 #   78 = 77 in-change criteria plus AC-G1-2, the post-merge observation the
 #   spec excludes from the definition of done. AC-G1-3 through AC-G1-11 and
 #   AC-G1-13 are the spec's traceability roll-ups; this ledger still places
@@ -780,7 +836,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-435
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
   escalationTriggers:
     - "A second parser or a second register read appears: a second YAML or compact-form parser, a second read of the identifier register beside the single composition-time read T1 established in `packages/cli/src/production.ts`, a copy of `scripts/checks/id-prefix/register-loader.ts`, or a catalog rule, width, scope value or exemption held as a constant (NG-9, NFR-9, AC-F3-5): stop and report."
     - "The delivered `phase` family or any of the eleven lifecycle phase names changes by a byte, or a document in this change claims or implies a rename or supersession (G-10, NG-6, AC-G1-12, ODR-0003 C-6): stop and report."
@@ -3496,4 +3552,172 @@ phases:
       - "no requirement changes: `chg-GH-435-spec.md` and `chg-GH-435-test-plan.md` are byte-unchanged through the coder, the ledger still names 78 ACs and 82 TCs with phase 17 owning none, and no AC or TC is minted, moved or retired"
       - "the aggregate `pnpm check` is this phase's third and last declared battery exception, after phase 14's first and phase 16's second: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
       - "this is the last automated remediation round: if review iteration 4 still returns FAIL, the lane stops for the owner — no phase 18 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records to the owner with the criteria still unmet and the option set"
+      - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
+  - id: 18
+    title: "Close the iteration-4 blockers in the state and migrate paths, extend the allocation rule to steps, and disposition every low before the lane stops for the CEO at review iteration 5"
+    kind: delivery
+    summary: "return the state family's success as data through the real entrypoint for migrate and repair, pass the milestone expectation into the production migrate runtime, allocate steps above the whole history, refuse a set form that revives a dropped identifier, and disposition every low with a named owner"
+    # AC ownership: none. Every criterion this remediation repairs stays with the
+    # phase that declared it, and this phase re-declares none: the 78-AC ledger
+    # is unchanged and this phase sits outside its totals. TC ownership: none.
+    # The 82-TC ledger is unchanged: the cases this phase adds are extra
+    # assertions inside a declared TC's own suite or an entrypoint-level proof of
+    # the same behaviour, and no case id is minted, moved or retired.
+    #
+    # WHY. Review iteration 4 (`code-review/review-iter-4.yaml`, 2026-12-05)
+    # returned FAIL with 15 findings and no critical: Q-2 high; Q-1 and Q-3
+    # medium; eight low and four informational, with F-38 and R-10 persistent
+    # record items. Thirteen of the fifteen iteration-3 identifiers closed and
+    # no facet an earlier iteration passed regresses. The three blocking defects
+    # predate this round and no earlier iteration reached them because the
+    # suites call the handlers directly where the review ran the real
+    # entrypoint. Phase 17 stopped the lane for the owner; the CEO's
+    # authorization CEO-D-186 is the owner act that rule required, and THIS PHASE
+    # IS THE SINGLE BOUNDED ROUND IT AUTHORIZES. On review iteration 5 a new high
+    # or medium finding, or another FAIL, stops the lane for the CEO: no phase 19
+    # is appended by an agent and @pm hands both records to the CEO with the
+    # criteria still unmet and the option set.
+    #
+    # ORDER, AS THE RECORD ROUTES IT:
+    #   1. Q-2, THE HIGH, FIRST. The state family returns its success record as
+    #      `{ data }` and its refusal as `{ error }`, the shape the contract
+    #      family already returns, so `outcomeFromResult` classifies a landed
+    #      conversion as success and `--dry-run` prints its mapping. The proof is
+    #      one `runCli` case for `state migrate` (dry run and real) and one for
+    #      `state repair`, the same file and the same rejection class.
+    #   2. Q-3, MEDIUM. The production migrate runtime composes
+    #      `resolveMilestoneExpectation` and passes it to `runChangeMigrate`, and
+    #      `change-migrate.ts` stops substituting the synthetic
+    #      `{ required: false }`: an unknown expectation places the ledger's
+    #      milestone verbatim and applies no rule, so a milestone-carrying ledger
+    #      converts instead of being refused with a fact nobody read.
+    #   3. Q-1, MEDIUM. N-8's allocation rule reaches steps: a parent's used
+    #      groups are the stored groups plus the groups of its historic step ids,
+    #      and the step allocation receives the historic identifier set, on both
+    #      the `set` path and the `revise` path. A dropped `PH-<nn>-S<nn>` is
+    #      never re-minted for other content.
+    #   4. Q-14 AND F-38, THE IDENTIFIER AND REPORT RESIDUE. Q-14: a `set` form
+    #      item whose identifier is historic but no longer stored is refused
+    #      `change.ref.unresolved` with the existing identifiers and the next
+    #      allowed command, as `revise` and `add` already refuse it, so a set can
+    #      no longer bring a dropped identifier back for new content. F-38: the
+    #      delivered derivation is deterministic per miss and not guaranteed
+    #      unique even within one report; DM-4's sentence is reconciled through
+    #      `@spec-writer` to state what holds, and a thirty-miss report is re-run
+    #      as the evidence. Report-scoped renumbering would need
+    #      `packages/core/src/domain/preflight.ts`, outside this round's
+    #      authorized paths, so it is recorded as the alternative, not written.
+    #   5. THE LOWS AND INFOS, EACH WITH ITS DISPOSITION. Q-4 moves through
+    #      `@spec-writer` as a routed obligation: AC-F10-3, DEC-16 and RSK-3 say
+    #      the migration reads the parent commit's tree while it reads the
+    #      working tree; the wording is corrected, never the code by the coder.
+    #      Q-5's carrier is corrected in a pm-notes note with one existing owner
+    #      per row, AC-F5-7 and the DEC-21, DM-1 and AC-F1-1 unknown-expectation
+    #      sentence added, and the two current-truth pages routed to
+    #      `@doc-syncer`. Q-6's four paths are declared in this phase's scope.
+    #      Q-7's required-port half lands and its damage-integrity half is
+    #      deferred with a named follow-up. Q-10 and Q-13's page half are fixed;
+    #      Q-11 and Q-12 are corrected or accepted by declaration; Q-8, Q-9 and
+    #      Q-13's help half are deferred with named follow-ups. No finding is
+    #      silently ignored.
+    #
+    # READ-AND-CLASSIFY (access: read; run in the verify lines, never edited):
+    #   R1 `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are the
+    #      truth: no criterion, no case and no requirement is rewritten by the
+    #      coder. Q-4, Q-5 and F-38 move through their owners.
+    #   R2 `code-review/review-iter-4.yaml` is the finding record each evidence
+    #      line is written against; iterations 1 to 3 are read for the carried
+    #      identifiers and the closure table.
+    #   R3 `.jaiship/config.yaml` and `.github/workflows/ci.yml` are read for the
+    #      allowlist, the mirrors and the gate names the entrypoint proof uses.
+    #   R4 The delivered T1 suites (`tests/behaviour/change-write-*.test.ts`,
+    #      `tests/checks/change-write-determinism.test.ts`) are re-run UNCHANGED;
+    #      an assertion edit to any is a regression to review.
+    #   R5 `packages/cli/src/index.ts`'s `outcomeFromResult` is the data-or-error
+    #      contract the new shape meets; `tests/behaviour/contract-cli-entrypoint
+    #      .test.ts` is the class-F-1 control, run whole and edited only if a
+    #      production-shaped case breaks a surface it pins.
+    #   R6 `packages/core/src/domain/preflight.ts`,
+    #      `packages/core/src/domain/plan-paths.ts`,
+    #      `packages/cli/src/output/preflight-text.ts` and
+    #      `packages/cli/src/help.ts` are read for the deferred findings and are
+    #      NOT edited: each deferred half has its named follow-up.
+    #   R7 `doc/planning/oss-tooling/milestones/m1/commands/lint.md` is the
+    #      `lint(1)` page Q-11 reads; `doc/spec/features/feature-preflight.md` and
+    #      `doc/spec/features/feature-contract.md` are the two current-truth
+    #      pages Q-5, Q-9 and Q-13 read and `@doc-syncer` edits.
+    dependsOn: [17]
+    scope:
+      files:
+        # 1. Q-2, the high: the state family's success through the entrypoint.
+        - packages/cli/src/commands/state.ts  # access: write, edit: modify (Q-2: the migrate and repair success records are `{ data: ... }`, so `outcomeFromResult` classifies a landed conversion as success and `--dry-run` prints its mapping; no bare record remains)
+        - packages/cli/src/index.ts  # access: write, edit: modify (Q-2: `outcomeFromResult` is the data-or-error contract the state family now meets; the regression comment/guard is stated beside it and no behaviour changes; Q-6: the delivered branch's `MAX_PATH_LITERALS` export is also declared here with its reason)
+        # 2. Q-3, medium: the production migrate runtime's milestone expectation.
+        - packages/cli/src/production.ts  # access: write, edit: modify (Q-3: the migrate runtime composes `resolveMilestoneExpectation(request.changeRef)` and passes it to `runChangeMigrate`, so an unknown expectation is `undefined` and no synthetic rule runs)
+        - packages/core/src/domain/change-migrate.ts  # access: write, edit: modify (Q-3: the synthetic `{ required: false }` is removed at 321; `resolveMilestone` accepts `undefined` and places the ledger's milestone verbatim; the projection and parse inputs carry the expectation through)
+        # 3. Q-1, medium; Q-14; Q-10; Q-7's required-port half.
+        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (Q-1: the step allocation reads the historic step groups and the historic identifier set on the `set` path at 290/322 and the `revise` path at 1268/1286; Q-14: an id-carrying `set` item whose identifier is historic but no longer stored is refused `change.ref.unresolved` at 252; Q-10: the replay-fallback comment at 1426 is corrected; Q-7: `eventPayload` is required on the capsule port at 414 and the history read is never silently skipped)
+        # 4. The state and contract suites the closures re-pin.
+        - tests/behaviour/state-migrate.test.ts  # access: write, edit: modify (Q-2: the handler case reads `{ data }`; Q-3: a milestone-carrying ledger converts and commits with the expectation unknown, and the production-shaped runtime receives the expectation)
+        - tests/behaviour/state-repair.test.ts  # access: write, edit: modify (Q-2: the handler case reads `{ data }`)
+        - tests/behaviour/state-entrypoint.test.ts  # access: write, edit: add (Q-2: `state migrate --dry-run`, `state migrate` and `state repair` through `runCli`, the class the handler-level suites cannot see)
+        - tests/behaviour/contract-cli-set.test.ts  # access: write, edit: modify (Q-1: the drop-then-add step case through `set`; Q-14: a `set` form naming a dropped identifier is refused and lands no content under the old id)
+        - tests/behaviour/contract-cli-revise.test.ts  # access: write, edit: modify (Q-1: a `revise` that appends an id-less step after a `set` dropped the previous step allocates a new group and never re-mints the dropped one)
+        - tests/checks/contract-idempotency.test.ts  # access: write, edit: modify (Q-1 and Q-7: the drop-then-add replay returns the first run's allocation; a capsule with no payload reader refuses rather than re-mints)
+        - tests/behaviour/contract-write-idempotency.test.ts  # access: write, edit: modify (Q-7: a capsule whose history is not readable is refused, not treated as empty)
+        - tests/structure/contract-production-composition.test.ts  # access: write, edit: modify (Q-2 and Q-3: one production-composition `runCli` case drives `state migrate --dry-run` and `state migrate` over a milestone-carrying earlier-shape ledger)
+        # 5. The fixtures the cases read.
+        - tests/fixtures/contract/migrate/grammar.ts  # access: write, edit: modify (Q-3: the ledger fixture gains a milestone-carrying variant)
+        - tests/fixtures/contract/write/harness.ts  # access: write, edit: modify (Q-1 and Q-14: the historic-step and dropped-identifier cases read a fixture the harness builds; Q-7: the harness provides the now-required `eventPayload`)
+        # 6. The two current-truth pages a low requires; authored by `@doc-syncer`.
+        - doc/spec/features/feature-preflight.md  # access: write, edit: modify (Q-5: the no-network and no-credential sentences are corrected to disclose the tracker read; authored by `@doc-syncer`)
+        - doc/spec/features/feature-contract.md  # access: write, edit: modify (Q-5: the no-network and no-credential sentences are corrected; Q-13: the Events bullet points to the capsule page's key sets; authored by `@doc-syncer`)
+        # 7. The plan itself, because the Q-6 declaration is what moves.
+        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml  # access: write, edit: modify (v1.11 appends this phase and declares the Q-6 paths with their reasons; authored by `@plan-writer`)
+        # 8. Q-6's four paths, declared so the DoD scope check sees the iteration-4 range. Each was changed by the delivered branch outside phase 17's scope; the reason is Q-6's, and phase 18 re-verifies the surface.
+        - packages/core/src/contracts/change.ts  # access: write, edit: modify (Q-6: declared here, changed in the delivered branch outside phase 17's scope; the second declaration of the `contract.written` key set, which R-7 changed while phase 17's scope named only capsule.ts)
+        - tests/structure/contract-gitattributes.test.ts  # access: write, edit: modify (Q-6: declared here, changed in the delivered branch outside phase 17's scope; the merge-required adaptation)
+        - tests/checks/provider-alias-baseline.test.ts  # access: write, edit: modify (Q-6: declared here, changed in the delivered branch outside phase 17's scope; the merge-required adaptation)
+      folders:
+        - tests/fixtures/contract  # access: write, edit: add; the new case fixtures this phase's cases read (a milestone-carrying ledger, a historic-step write form, a dropped identifier), never a guessed file name; the two named files above are modified individually
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/contract-write.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/change-migrate.ts
+        role: producer
+      - kind: contract-file
+        target: doc/spec/features/feature-contract.md
+        role: producer
+    verify:
+      - "bun test tests/behaviour/state-migrate.test.ts tests/behaviour/state-repair.test.ts tests/behaviour/state-entrypoint.test.ts"
+      - "bun test tests/behaviour/contract-cli-set.test.ts tests/behaviour/contract-cli-revise.test.ts tests/checks/contract-idempotency.test.ts tests/behaviour/contract-write-idempotency.test.ts"
+      - "bun test tests/behaviour/contract-cli-entrypoint.test.ts tests/structure/contract-production-composition.test.ts"
+      - "bun test tests/structure"
+      - "bun run scripts/checks/contract-schema-examples.ts"
+      - "bun run scripts/checks/forbidden-literals.ts"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
+      - "pnpm check:boundaries"
+      - "./scripts/lint-commit-range.sh --base main-tools"
+      - "git diff --check"
+      - "./node_modules/.bin/jaiship plan validate GH-435"
+      - "./node_modules/.bin/jaiship lint plan GH-435"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
+    exitCriteria:
+      - "every verify line exits 0, including the state entrypoint cases, the milestone-carrying ledger case, the drop-then-add step cases and the production-composition case; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass"
+      - "Q-2 closes: through the real entrypoint `state migrate --dry-run` prints its mapping and exits 0, `state migrate` reports its success data before and after the conversion commit lands, and `state repair` reports its success data; no landed conversion answers `fallback.internal` with consequence `unknown`, and the same rejection class is proven for both verbs through `runCli`"
+      - "Q-3 closes: the production migrate runtime composes `resolveMilestoneExpectation`; a ledger that carries a milestone converts and commits with the milestone placed verbatim when the expectation is unknown; no synthetic `{ required: false }` remains on the migrate path, and 62 of this repository's 142 earlier-shape ledgers are no longer refused with a fact nobody read"
+      - "Q-1 closes: a `set` and a `revise` that append a new id-less step after a `set` dropped the previous step allocate a new `PH-<nn>-S<nn>` above the whole history; `PH-01-S02` is never allocated twice for different content, `contract ids` reports the true minting revision, and the drop-then-add case lands in both suites"
+      - "Q-14 closes: a `set` form naming an identifier that is historic but no longer stored is refused `change.ref.unresolved` with the existing identifiers and the next allowed command; it lands no new content under the old id, and `contract ids` still reports the old revision for the old content"
+      - "F-38 closes as a record restatement through `@spec-writer`: DM-4 states what holds (deterministic per miss, not guaranteed unique even within one report), and one report of thirty misses is re-run as evidence; if the owner chooses the report-scoped renumbering alternative it needs `packages/core/src/domain/preflight.ts`, outside this round's authorized paths, and is recorded as the alternative rather than written"
+      - "Q-4 closes as a routed obligation through `@spec-writer`: AC-F10-3, DEC-16 and RSK-3 state that the migration reads the working tree and that the parent is the backup when the tree is clean over the earlier files, or the code reads the parent blobs or refuses a dirty tree; the spec row is not edited by the coder"
+      - "Q-5 closes: the pm-notes carrier names one existing owner per row (AC-F4-2 through `@spec-writer`, the prompt sentence through `@toolsmith`), adds AC-F5-7 and the DEC-21, DM-1 and AC-F1-1 unknown-expectation sentence, and routes `feature-preflight.md` and `feature-contract.md` to `@doc-syncer`; the two pages state the tracker read and the credential and network disclosure"
+      - "Q-6 closes by declaration: the four paths are declared in this phase's scope with their reasons, the phase's own range shows no undeclared path to the scope check, and the whole-branch scope check still holds"
+      - "Q-7's disposition is split and named: the `eventPayload` port is required on the write runtime's capsule and the harness and production compositions provide it, so a composition cannot silently omit the history read; the emptied-capsule and divergence half is deferred with a named follow-up (a capsule-versus-committed-blob refusal in `change-write-transaction.ts`, owner `@pm` to mint the follow-up)"
+      - "Q-8, Q-9 and Q-13's help half are DEFERRED with named follow-ups: Q-8's `?`-only bridge covers in `plan-paths.ts` with one bridge case; Q-9's preflight human disclosure in `preflight-text.ts` and the preflight page; Q-13's `state --help` migrate usage and `--dry-run` in the help surface; each owner `@pm` to mint the follow-up, and each is recorded, not silently ignored"
+      - "Q-10, Q-11, Q-12 and Q-13's page half are fixed or accepted by declaration: Q-10's replay-fallback comment states the minting revise relies on the applied event's payload; Q-11's phase-17 criterion-5 preflight clause is corrected in a pm-notes note because the specification gives the preflight no phase-path check; Q-12 is accepted as a merge-sequencing observation with nothing to do on this branch; Q-13's Events bullet points to the capsule page's key sets"
+      - "no requirement changes: `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are byte-unchanged through the coder, except the Q-4, Q-5 and F-38 restatements authored by `@spec-writer` and `@doc-syncer`, and the ledger still names 78 ACs and 82 TCs with phase 18 owning none"
+      - "the aggregate `pnpm check` is this phase's fourth and last declared battery exception, after phase 14's first, phase 16's second and phase 17's third: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
+      - "this is the single bounded round the CEO authorized (CEO-D-186): on review iteration 5 a new high or medium finding, or another FAIL, stops the lane for the CEO — no phase 19 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records to the CEO with the criteria still unmet and the option set"
       - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"

@@ -616,3 +616,110 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
     expect(String(error?.summary)).toContain("owner's answer");
   });
 });
+
+/**
+ * Q-2 and Q-3 through the production composition: a milestone-carrying
+ * earlier-shape ledger converts, and both the dry run and the real run answer
+ * their declared success through `runCli` (never `fallback.internal`).
+ */
+const EARLIER_REF = "GH-902";
+const EARLIER_FOLDER = `doc/changes/2026-12/2026-12-04--${EARLIER_REF}--earlier-shape`;
+
+const EARLIER_SPEC = [
+  "# CHANGE SPECIFICATION",
+  "",
+  "## 1. SUMMARY",
+  "",
+  "One change converts its earlier files into one contract.",
+  "",
+  "## 17. ACCEPTANCE CRITERIA",
+  "",
+  "| ID | Criterion | Linked |",
+  "|----|-----------|--------|",
+  "| AC-01 | the first criterion | F-1 |",
+  "",
+].join("\n");
+
+const EARLIER_TEST_PLAN = [
+  "# CHANGE TEST PLAN",
+  "",
+  "#### TC-01 - the conversion is one commit",
+  "",
+  "**Test file**: `tests/behaviour/probe.test.ts`",
+  '**Case**: `"the probe converts"`',
+  "",
+].join("\n");
+
+const EARLIER_PLAN = [
+  "schemaVersion: delivery.plan.v1",
+  `workItemRef: "${EARLIER_REF}"`,
+  "tier:",
+  '  name: "full"',
+  "phases:",
+  "  - id: 1",
+  '    title: "Write the contract"',
+  "    kind: delivery",
+  '    summary: "the earlier phase lands"',
+  "    scope:",
+  "      files:",
+  '        - "packages/core/src/domain/probe.ts"',
+  "      folders: []",
+  "    criteria:",
+  '      - "AC-01"',
+  "    verify:",
+  '      - "bun test tests/behaviour/probe.test.ts"',
+  "    dependsOn: []",
+  "",
+].join("\n");
+
+const EARLIER_NOTES = `variant: "full"\nmilestone: "${MILESTONE}"\n`;
+
+describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, Q-3)", () => {
+  test("a milestone-carrying ledger converts and both runs answer success through runCli", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, EARLIER_FOLDER), { recursive: true });
+    writeFileSync(join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-spec.md`), EARLIER_SPEC, "utf8");
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-test-plan.md`),
+      EARLIER_TEST_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-plan.yaml`),
+      EARLIER_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-pm-notes.yaml`),
+      EARLIER_NOTES,
+      "utf8",
+    );
+    git(composition.root, ["add", "-A"]);
+    git(composition.root, ["commit", "-m", `docs(${EARLIER_REF}): seed the earlier shape`]);
+    const before = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    // Q-2: the dry run is success data and prints its mapping; it writes nothing.
+    const dry = await run(composition, ["state", "migrate", EARLIER_REF, "--dry-run"]);
+    expect(dry.exitCode).toBe(0);
+    const dryData = dataOf(dry);
+    expect(dryData.arm).toBe("change");
+    expect(dryData.dryRun).toBe(true);
+    expect(dryData.writtenBytes).toBe(0);
+    expect((dryData.mapping as readonly unknown[]).length).toBeGreaterThan(0);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(before);
+
+    // Q-2 and Q-3: the real run reports its success data, commits, and places the
+    // ledger's milestone verbatim (no synthetic "the ticket carries no milestone").
+    const applied = await run(composition, ["state", "migrate", EARLIER_REF]);
+    expect(applied.exitCode).toBe(0);
+    const appliedData = dataOf(applied);
+    expect(appliedData.arm).toBe("change");
+    expect(typeof appliedData.commitSha).toBe("string");
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(String(appliedData.commitSha));
+    const stored = readFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-contract.yaml`),
+      "utf8",
+    );
+    expect(stored).toContain(`milestone: "${MILESTONE}"`);
+  });
+});

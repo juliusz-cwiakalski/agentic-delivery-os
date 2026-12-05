@@ -560,6 +560,14 @@ const internalFailure = (summary?: string): Outcome =>
     ? failureOutcome(entryFor(FALLBACK_INTERNAL_CODE))
     : { type: "failure", entry: entryFor(FALLBACK_INTERNAL_CODE), summary };
 
+/**
+ * The success/refusal contract every command handler answers (F-1, Q-2).
+ *
+ * A handler returns exactly one of `{ data }` (success) or `{ error }`
+ * (refusal); a bare record has neither and is contained as `fallback.internal`.
+ * The `state` family's `migrate` and `repair` success records meet this shape,
+ * so a landed conversion is success data and `--dry-run` prints its mapping.
+ */
 const outcomeFromResult = (result: unknown): Outcome => {
   if (!isRecord(result)) return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE));
   const hasData = Object.hasOwn(result, "data");

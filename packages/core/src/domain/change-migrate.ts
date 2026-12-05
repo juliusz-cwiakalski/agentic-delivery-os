@@ -318,7 +318,9 @@ type ProjectionAccumulator = {
  */
 export const mapLegacyChange = (input: ChangeMigrateProjectionInput): ChangeMigrateProjection => {
   const acc: ProjectionAccumulator = { mapping: [], unplaced: [] };
-  const milestone = input.milestone ?? { required: false };
+  // Q-3: an unknown expectation places the ledger's milestone verbatim and
+  // applies no rule; only a known expectation (`required` true or false) rules.
+  const milestone = input.milestone;
   const ref = input.changeRef;
   const specName = `chg-${ref}-spec.md`;
   const testPlanName = `chg-${ref}-test-plan.md`;
@@ -449,7 +451,9 @@ export const mapLegacyChange = (input: ChangeMigrateProjectionInput): ChangeMigr
     flags: { active: [], removed: [], risks: [] },
   };
 
-  const parsed = parseContractValue(value, { milestone });
+  const parsed = parseContractValue(value, {
+    ...(milestone === undefined ? {} : { milestone }),
+  });
   if (!parsed.ok) {
     const first = parsed.failures[0];
     return {
@@ -558,11 +562,19 @@ const readNotes = (
 /** The milestone the header may carry, or the fact that has no home. */
 const resolveMilestone = (
   declared: string | undefined,
-  expectation: ContractMilestoneExpectation,
+  expectation: ContractMilestoneExpectation | undefined,
   notesName: string,
   acc: ProjectionAccumulator,
 ): string | undefined => {
   const source = `${notesName}#milestone`;
+  // Q-3: an unknown expectation is not the synthetic "no milestone" rule. It
+  // places the ledger's milestone verbatim and applies nothing; the parser
+  // accepts the declared value when no expectation is supplied.
+  if (expectation === undefined) {
+    if (declared === undefined) return undefined;
+    acc.mapping.push({ from: source, to: "milestone", value: declared, form: "verbatim" });
+    return declared;
+  }
   if (expectation.required) {
     if (declared === undefined) {
       acc.unplaced.push({

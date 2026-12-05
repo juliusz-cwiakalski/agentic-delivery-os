@@ -145,6 +145,38 @@ const storedStepGroups = (phases: unknown): Map<string, number[]> => {
   return groups;
 };
 
+/**
+ * The step groups a parent's historic step identifiers have used, by phase id
+ * (Q-1): an identifier an earlier revision stored is never re-minted, so a
+ * dropped `PH-<nn>-S<nn>` counts as used even when the current document no
+ * longer carries it.
+ */
+const historicStepGroups = (historic: readonly string[]): Map<string, number[]> => {
+  const groups = new Map<string, number[]>();
+  for (const id of historic) {
+    const parsed = parseStepIdentifierValue(id);
+    if (parsed === undefined) continue;
+    const used = groups.get(parsed.parent) ?? [];
+    if (!used.includes(parsed.group)) used.push(parsed.group);
+    groups.set(parsed.parent, used);
+  }
+  return groups;
+};
+
+/** Merge one parent's historic step groups into the stored groups (Q-1). */
+const mergeStepGroups = (
+  groups: Map<string, number[]>,
+  extra: Map<string, number[]>,
+): void => {
+  for (const [parent, values] of extra) {
+    const used = groups.get(parent) ?? [];
+    for (const value of values) {
+      if (!used.includes(value)) used.push(value);
+    }
+    groups.set(parent, used);
+  }
+};
+
 /** One step awaiting an allocated identifier, with the object it belongs to. */
 type PendingStep = {
   readonly parent: string;
@@ -250,6 +282,19 @@ const prepareSetSections = (input: {
       const field = `${spec.path.join(".")}[${String(index)}]`;
       const id = knownId(item);
       if (id !== undefined) {
+        // Q-14: a `set` form may carry a stored identifier forward, but it may
+        // not revive one that is historic and no longer stored: that would make
+        // one identifier name two different contents across revisions.
+        if (!baseIds.includes(id) && input.historic.includes(id)) {
+          failures.push(
+            failure(
+              "change.ref.unresolved",
+              `${field}.id`,
+              `the identifier ${id} is historic but no longer stored; existing identifiers: ${baseIds.join(", ")}`,
+            ),
+          );
+          continue;
+        }
         for (const issue of identifierViolations(id, input.grammar, `${field}.id`)) {
           failures.push(failure(issue.code, issue.field, issue.detail));
         }
@@ -288,6 +333,7 @@ const prepareSetSections = (input: {
   const aliases = { ...allocated.mapping.aliases };
   const pendingSteps: PendingStep[] = [];
   const groups = storedStepGroups(readPath(input.stored ?? {}, ["work", "phases"]));
+  mergeStepGroups(groups, historicStepGroups(input.historic));
   let creationIndex = 0;
 
   for (const spec of SET_LIST_SPECS) {
@@ -319,7 +365,13 @@ const prepareSetSections = (input: {
   if (pendingSteps.length > 0) {
     const steps = allocateIdentifiers({
       grammar: input.grammar,
-      existing: [...existing, ...allocations.map((allocation) => allocation.id)],
+      existing: [
+        ...new Set([
+          ...allocationExisting,
+          ...existing,
+          ...allocations.map((allocation) => allocation.id),
+        ]),
+      ],
       creations: [],
       steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
       idempotencyKey: input.idempotencyKey,
@@ -407,11 +459,13 @@ export type ContractWriteRuntime = {
      */
     readonly lastAppliedEventKey: (folder: string, kind: CapsuleEventKind) => string | undefined;
     /**
-     * The payload of one applied event (F-10): a replay returns the allocations
-     * the applied event carries instead of re-deriving them from a compacted
-     * document.
+     * The payload of one applied event (F-10, Q-7): a replay returns the
+     * allocations the applied event carries instead of re-deriving them from a
+     * compacted document, and the history is read above the current document.
+     * Required: a composition can no longer silently omit the read and fall back
+     * to the current document alone.
      */
-    readonly eventPayload?: (
+    readonly eventPayload: (
       folder: string,
       eventKey: string,
     ) => Readonly<Record<string, unknown>> | undefined;
@@ -1266,6 +1320,7 @@ const mergeContractValue = (
     const pendingSteps: PendingStep[] = [];
     const stepFailures: ContractFailure[] = [];
     const groups = storedStepGroups(list);
+    mergeStepGroups(groups, historicStepGroups(historic));
     for (const [index, phase] of list.entries()) {
       if (!isRecord(phase)) continue;
       const parent = knownId(phase);
@@ -1283,7 +1338,13 @@ const mergeContractValue = (
     if (pendingSteps.length > 0) {
       const steps = allocateIdentifiers({
         grammar,
-        existing: [...existingIds, ...allocations.map((allocation) => allocation.id)],
+        existing: [
+          ...new Set([
+            ...allocationHighWater,
+            ...existingIds,
+            ...allocations.map((allocation) => allocation.id),
+          ]),
+        ],
         creations: [],
         steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
         idempotencyKey: request.idempotencyKey,
@@ -1401,7 +1462,7 @@ const historicAllocationIds = (
   const ids: string[] = [];
   const seen = new Set<string>();
   for (const key of capsule.eventKeys(folder)) {
-    const payload = capsule.eventPayload?.(folder, key);
+    const payload = capsule.eventPayload(folder, key);
     if (payload === undefined) continue;
     for (const allocation of allocationsOfEventPayload(payload) ?? []) {
       if (seen.has(allocation.id)) continue;
@@ -1423,9 +1484,12 @@ const recoverAllocations = (
   document: ContractDocument,
   request: ContractWriteRequest,
 ): readonly { readonly prefix: string; readonly id: string }[] => {
-  // N-8, R-1: a `set` re-mints never, a `classify` mints never, and a `revise`
-  // keeps every identifier, so a replayed write of those verbs returns no
-  // allocation (its first run made none).
+  // N-8, R-1, Q-10: this recovery is the FALLBACK, and it answers [] for these
+  // verbs. A `set` re-mints never and a `classify` mints never, so their replay
+  // legitimately returns no allocation. A `revise` may mint a step or a
+  // supersede successor, and its replay returns that allocation only because the
+  // applied event's payload carries it; on a capsule with no payload reader the
+  // fallback would answer [] for a minting revise. The comment states what holds.
   if (request.verb === "set" || request.verb === "classify" || request.verb === "revise") {
     return [];
   }
@@ -1804,14 +1868,14 @@ export const runContractWrite = async (
             }))
           : outcome.report.replayed
             ? (allocationsOfEventPayload(
-                runtime.capsule.eventPayload?.(located.folder, eventKey),
+                runtime.capsule.eventPayload(located.folder, eventKey),
               ) ?? recoverAllocations(outcome.document, request))
             : [],
       aliases:
         mutation?.ok === true
           ? mutation.mapping.aliases
           : outcome.report.replayed
-            ? aliasesOfEventPayload(runtime.capsule.eventPayload?.(located.folder, eventKey))
+            ? aliasesOfEventPayload(runtime.capsule.eventPayload(located.folder, eventKey))
             : {},
     },
   };
