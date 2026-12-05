@@ -5,9 +5,9 @@ delivery_mode: autonomous
 milestone: "M4: Jaiship-native delivery"
 phases:
   clarify_scope: { started: null, completed: 2026-12-05T05:49:26.895Z }
-  specification: { started: null, completed: 2026-12-05T06:42:31.122Z }
-  test_planning: { started: null, completed: 2026-12-05T07:22:17.370Z }
-  delivery_planning: { started: null, completed: 2026-12-05T07:23:24.469Z }
+  specification: { started: null, completed: 2026-12-05T07:56:01.365Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -65,5 +65,41 @@ notes:
       the tree. Improvement: resolve every relative link in an artifact against
       the repository before declaring the artifact complete; a plan-writer
       cross-check catches it, but the test-plan author should catch it first."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 1 = NOT_READY (Pause Required: no). Facets:
+      cross_artifact_consistency and ac_quality FAIL; eight PASS. Blocking
+      findings: (1) test-plan row P-11 / TC-MIG-039 makes the non-mappable flag
+      literal ADOS_ZAI_QUOTA_DISABLED=yes a skip dynamic-value total refusal,
+      while spec DEC-11 / TC-MIG-022 arm C make it an admitted source disclosed
+      unmapped at exit 0; TDR-0087 open question 5 recommends the disclosure, so
+      the spec stands and the test plan moves. (2) test-plan row P-15 says
+      regenerate the delivered golden pair, which would overwrite the unmoved
+      control the parity oracle compares against. Minors: TC-MIG-013 absent from
+      the re-pin inventory; AC-F1-1 demands literal byte identity across a
+      renamed file; 'stdout empty' is false under --json; DEC-11 removed a
+      delivered refusal without an AC; the all-unmapped refusal discloses a
+      count where feature-provider-engine.md promises every unmapped name;
+      P-1..P-6 ordering leaves the constant/grammar/reason pins red until phase
+      3; RSK-10's first-declaration proof uses disjoint names;
+      feature-result-contract.md missing from the spec sweep set. Reopened
+      specification (blocking), test_planning (blocking), delivery_planning
+      (minor). Remediation: spec adds the DEC-11 AC and fixes the wording/sweep;
+      test plan aligns P-11/TC-MIG-039, keeps the delivered goldens as the
+      control, adds TC-MIG-013 and the absent-all-named and first-declaration
+      arms; plan declares the intermediate-red pins and adds the adapter index
+      re-export surface."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 1): the gate caught two genuine contradictions that
+      a coder would have had to resolve silently in delivery: a mapping-stage
+      flag literal that two artifacts classified differently, and a regeneration
+      instruction that would have destroyed the parity control it was meant to
+      prove. Root cause: the test plan was authored after the spec but its
+      re-pin rows inherited the delivered behaviour instead of re-deriving it
+      from the spec, and the golden-update mechanism was copied without checking
+      which files the plan declared unmoved. Improvement: every re-pin row must
+      cite the spec decision it now expresses, and a 'regenerate' instruction
+      must name the exact files and prove they are not controls."
     type: retro
     date: "2026-12-05"
