@@ -13,6 +13,7 @@ import type { ConfigValue } from "../../packages/core/src/contracts/config";
 import { PARK_CAUSES, PROVIDER_SKIP_REASONS } from "../../packages/core/src/contracts/provider";
 import { resolveConfig } from "../../packages/core/src/index";
 import { createProviderFactsProbe, selectProfile } from "../../packages/core/src/provider/index";
+import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import {
   parseAndValidateProviderConfiguration,
   parseProviderConfiguration,
@@ -42,10 +43,32 @@ describe("TC-PROV-003 shipped defaults", () => {
       startSecondsOfDay: 21600,
       endSecondsOfDay: 36000,
       bufferSeconds: 7200,
-      days: ["mon", "tue", "wed", "thu", "fri"],
     });
+    expect(Object.hasOwn(parsed.config.entries["zai-coding-plan"]?.peak ?? {}, "days")).toBe(false);
     expect(parsed.config.defaultChain).toBeUndefined();
     expect(parsed.config.chains).toEqual({});
+  });
+
+  test("TC-WDAY-017 the shipped default stays day-less and parks on all seven civil weekdays", () => {
+    const resolved = resolveConfig();
+    if (!resolved.ok) throw new Error(`defaults failed: ${JSON.stringify(resolved.error)}`);
+    // No defaults-layer origin exists for a `days` path: the shipped window is
+    // day-less and the defaults layer never rewrites an absent declaration.
+    const dayOrigins = Object.keys(resolved.value.origins).filter(
+      (path) => path.endsWith(".days") || path.includes(".days["),
+    );
+    expect(dayOrigins).toEqual([]);
+    const parsed = shipped();
+    if (!parsed.ok) throw new Error("defaults did not parse");
+    const peak = parsed.config.entries["zai-coding-plan"]?.peak;
+    if (peak === undefined) throw new Error("the shipped peak window is missing");
+    for (let offset = 0; offset < 7; offset += 1) {
+      const nowMs = Date.UTC(2026, 5, 1 + offset, 7, 0, 0);
+      expect([offset, evaluatePeakWindow(peak, nowMs, UTC_ZONE_FACTS).status]).toEqual([
+        offset,
+        "parked",
+      ]);
+    }
   });
 
   test("optional defaults materialize exactly as Appendix B documents", () => {

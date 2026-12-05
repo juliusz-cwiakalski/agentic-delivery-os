@@ -2667,6 +2667,10 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
       "pauses only 04:00–10:00",
       "the hook decides when delivery waits",
       "a ticket ceiling parks",
+      "closes admission **every day** from 01:00 to 10:00 UTC",
+      "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
+      "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
+      "Because the window model is daily, weekends and the Chinese public holidays are paused as well.",
     ],
   },
   {
@@ -2887,6 +2891,18 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
     expect(guide.stale).not.toContain("weekday-only peak");
     expect(guide.stale).toContain("pauses only 04:00–10:00");
 
+    // F-3: the four superseded policy phrases are stale as well as un-required.
+    const superseded = [
+      "closes admission **every day** from 01:00 to 10:00 UTC",
+      "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
+      "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
+      "Because the window model is daily, weekends and the Chinese public holidays are paused as well.",
+    ] as const;
+    for (const phrase of superseded) {
+      expect(guide.stale).toContain(phrase);
+      expect(guide.required).not.toContain(phrase);
+    }
+
     expect([...GH374_RETIRED_CLAIMS]).toEqual([
       "not declared yet",
       "provider policy is undeclared",
@@ -2928,6 +2944,16 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
           )
         : gh374PageText(page);
     expect(gh374Violations(requiredRemoved).join("\n")).toContain("missing required phrase:");
+    // A page that states the weekday-only truth and then a superseded sentence
+    // fails by name: the stale arm is live for the old policy, not just the
+    // retired-claim list.
+    const supersededInjected = (page: string): string | undefined =>
+      page === "doc/guides/provider-conditions-and-parks.md"
+        ? `${gh374PageText(page) ?? ""}\nIt closes admission **every day** from 01:00 to 10:00 UTC\n`
+        : gh374PageText(page);
+    expect(gh374Violations(supersededInjected).join("\n")).toContain(
+      "stale phrase present: closes admission **every day** from 01:00 to 10:00 UTC",
+    );
   });
 });
 

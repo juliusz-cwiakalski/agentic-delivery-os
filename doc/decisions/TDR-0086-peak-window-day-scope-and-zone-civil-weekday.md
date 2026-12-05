@@ -214,7 +214,7 @@ The provider-entry `peak` (admission and chain resolution) and the per-profile `
 
 ### DEC-5: The committed policy states the directive
 
-`.jaiship/config.yaml` declares weekday day sets on both shapes, corrects the deepseek window's start to 06:00Z so both committed provider windows match the directive's bounds, and keeps the existing zone, buffer, quota, budget and seat declarations. The shipped default in `packages/core/src/config/defaults.ts` states the same weekday day set, so a fresh installation inherits the directive rather than a daily window. The operator-local overlay's standalone correction is then retired by the operator on merge.
+`.jaiship/config.yaml` declares weekday day sets on both shapes, corrects the deepseek window's start to 06:00Z so both committed provider windows match the directive's bounds, and keeps the existing zone, buffer, quota, budget and seat declarations. The **shipped default stays day-less**: the defaults layer is the base of every resolution, so a weekday set there would inherit into any document that overrides only the hours and would silently turn an adopter's day-less declaration into a weekday-only window — the one behaviour C-1 forbids outright. The directive is stated where this repository's policy lives, in the committed document, and a fresh installation keeps the delivered daily window until its operator declares days. The operator-local overlay's standalone correction is then retired by the operator on merge.
 
 ### DEC-6: The park evidence carries the governing days
 

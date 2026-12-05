@@ -189,6 +189,7 @@ import type {
   ProviderConfiguration,
   ProviderSleep,
   QuotaTransport,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { createProviderEngine } from "../../packages/core/src/provider/engine";
 import {
@@ -197,6 +198,8 @@ import {
   readProviderLedger,
   readProviderParkViews,
 } from "../../packages/core/src/provider/parks";
+import { createConfigProgram } from "../../packages/cli/src/edge";
+import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const engineClock: ProviderClock = { nowMs: () => NOW };
@@ -244,6 +247,63 @@ const clearBody: QuotaTransport = {
     status: 200,
     bodyText: JSON.stringify({ code: 200, success: true, data: { limits: [] } }),
   }),
+};
+
+/** The rendered `parks list --json` read through the production config program. */
+const runParksList = async (
+  store: StateStorePort,
+  nowMs: number,
+): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+  let counter = 0;
+  const program = createConfigProgram({
+    workingName: "synthetic",
+    environment: {},
+    cwd: "/repo",
+    homeDirectory: "/home/synthetic",
+    platform: "linux",
+    fs: {
+      exists: () => false,
+      readText: () => {
+        throw new Error("parks list reads no configuration file");
+      },
+    },
+    repositoryIo: { exists: () => false, isFile: () => false, readText: () => "" },
+    provider: {
+      clock: { nowMs: () => nowMs },
+      credentialPort: engineCredential,
+      transport: clearBody,
+      sleep: engineSleep,
+      stateStore: store,
+      newFenceToken: () => `fence-${counter++}`,
+    },
+  });
+  if (!program.ok) throw new Error("program composition failed");
+  let stdout = "";
+  let stderr = "";
+  const deps: CliDependencies = {
+    brand: program.brand,
+    clock: { now: () => nowMs },
+    newRunId: () => "run-wday011-parks",
+    secrets: program.secrets,
+    program: program.program,
+  };
+  const exitCode = await runCli(
+    ["provider", "parks", "list", "--json"],
+    {
+      stdout: {
+        write: (chunk: string) => {
+          stdout += chunk;
+        },
+      },
+      stderr: {
+        write: (chunk: string) => {
+          stderr += chunk;
+        },
+      },
+    },
+    deps,
+  );
+  return { exitCode, stdout, stderr };
 };
 
 const withStore = (transport: QuotaTransport) => {
@@ -713,6 +773,68 @@ describe("TC-WDAY-011 a weekday park carries the zone and the canonical day set"
     expect(new TextEncoder().encode(serialized).length).toBeLessThanOrEqual(1024);
     expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(15);
     expect([...PARK_EVIDENCE_FIELDS].indexOf("days")).toBe(14);
+  });
+
+  test("the engine persists the park and the rendered parks list reads the canonical days", async () => {
+    const monday = Date.UTC(2026, 5, 1, 7, 0, 0);
+    const root = makeTempRoot("provider-wday011-persist");
+    const { store } = openStore(makeIdentity(root));
+    try {
+      const base = stateConfig();
+      const entry = base.entries.p0;
+      if (entry === undefined) throw new Error("expected the p0 entry");
+      let counter = 0;
+      const engine = createProviderEngine({
+        clock: { nowMs: () => monday },
+        sleep: engineSleep,
+        credentialPort: engineCredential,
+        transport: clearBody,
+        stateStore: store,
+        newFenceToken: () => `fence-${counter++}`,
+      });
+      const resolved = await engine.resolve({
+        config: {
+          ...base,
+          entries: {
+            ...base.entries,
+            p0: {
+              ...entry,
+              peak: {
+                timezone: "UTC",
+                startSecondsOfDay: 21600,
+                endSecondsOfDay: 36000,
+                bufferSeconds: 0,
+                days: ["fri", "mon", "wed"],
+              },
+            },
+          },
+        },
+        persist: true,
+      });
+      expect(resolved.ok).toBe(true);
+      if (!resolved.ok) return;
+
+      const views = readProviderParkViews(store, monday);
+      expect(views.ok).toBe(true);
+      if (!views.ok) return;
+      const providerView = views.value.find((view) => view.name === "provider:p0");
+      const chainView = views.value.find((view) => view.name === "chain:default");
+      expect(providerView?.evidence.timezone).toBe("UTC");
+      expect(providerView?.evidence.days).toEqual(["mon", "wed", "fri"]);
+      expect(chainView?.evidence.days).toEqual(["mon", "wed", "fri"]);
+
+      const rendered = await runParksList(store, monday);
+      expect(rendered.exitCode).toBe(0);
+      const envelope = JSON.parse(rendered.stdout) as {
+        data: { parks: Array<{ name: string; evidence: { days?: string[] } }> };
+      };
+      const renderedProvider = envelope.data.parks.find((park) => park.name === "provider:p0");
+      const renderedChain = envelope.data.parks.find((park) => park.name === "chain:default");
+      expect(renderedProvider?.evidence.days).toEqual(["mon", "wed", "fri"]);
+      expect(renderedChain?.evidence.days).toEqual(["mon", "wed", "fri"]);
+    } finally {
+      removeRoot(root);
+    }
   });
 });
 

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ProviderProfilePeakRules } from "../../packages/core/src/contracts/index";
 import { peakWindowOpenAt } from "../../packages/core/src/domain/daemon-peak-pause";
+import { resolveConfig } from "../../packages/core/src/index";
 import { combineProviderConditions } from "../../packages/core/src/provider/conditions";
 import {
   parseAndValidateProfileConfiguration,
@@ -460,6 +461,84 @@ describe("TC-WDAY-031 a day-less adopter configuration validates and parks every
       }
       expect([offset, peakWindowOpenAt(rules, nowMs).open]).toEqual([offset, true]);
     }
+  });
+});
+
+describe("TC-WDAY-031 layered resolution over the shipped defaults (F-1)", () => {
+  // The defaults layer is the base of every resolution. A shipped day set
+  // would be inherited by an adopter document that overrides only the shipped
+  // window's hours, silently turning a day-less declaration weekday-only.
+  const origin = { layer: "repository-committed" as const, file: ".jaiship/config.yaml", line: 1 };
+  const originsOf = (
+    value: unknown,
+    prefix = "",
+    out: Record<string, typeof origin> = {},
+  ): Record<string, typeof origin> => {
+    if (prefix) out[prefix] = origin;
+    if (Array.isArray(value))
+      value.forEach((child, index) => {
+        originsOf(child, `${prefix}[${index}]`, out);
+      });
+    else if (value !== null && typeof value === "object")
+      for (const [key, child] of Object.entries(value))
+        originsOf(child, prefix ? `${prefix}.${key}` : key, out);
+    return out;
+  };
+  const resolveOverlay = (peak: Record<string, unknown>) => {
+    const values = { provider: { entries: { "zai-coding-plan": { peak } } } };
+    const resolved = resolveConfig({
+      sources: [
+        {
+          layer: "repository-committed",
+          values: values as never,
+          origins: originsOf(values) as never,
+        },
+      ],
+    });
+    if (!resolved.ok)
+      throw new Error(`overlay resolution failed: ${JSON.stringify(resolved.error)}`);
+    const parsed = parseAndValidateProviderConfiguration(resolved.value.values);
+    if (!parsed.ok) throw new Error(`overlay did not parse: ${parsed.error.detail}`);
+    const resolvedPeak = parsed.config.entries["zai-coding-plan"]?.peak;
+    if (resolvedPeak === undefined) throw new Error("the resolved peak window is missing");
+    return { resolved: resolved.value, peak: resolvedPeak };
+  };
+  const saturdayAt2 = Date.UTC(2026, 5, 6, 2, 0, 0);
+  const mondayAt7 = Date.UTC(2026, 5, 1, 7, 0, 0);
+
+  test("an hours-only overlay resolves day-less and parks on a Saturday", () => {
+    const { resolved, peak } = resolveOverlay({
+      timezone: "UTC",
+      startSecondsOfDay: 0,
+      endSecondsOfDay: 86399,
+      bufferSeconds: 0,
+    });
+    expect(peak).toEqual({
+      timezone: "UTC",
+      startSecondsOfDay: 0,
+      endSecondsOfDay: 86399,
+      bufferSeconds: 0,
+    });
+    expect(Object.hasOwn(peak, "days")).toBe(false);
+    expect(
+      Object.keys(resolved.origins).filter(
+        (path) => path.endsWith(".days") || path.includes(".days["),
+      ),
+    ).toEqual([]);
+    expect(evaluatePeakWindow(peak, saturdayAt2).status).toBe("parked");
+  });
+
+  test("the declared-days control resolves weekday-only, so the overlay is not ignored", () => {
+    const { peak } = resolveOverlay({
+      timezone: "UTC",
+      startSecondsOfDay: 0,
+      endSecondsOfDay: 86399,
+      bufferSeconds: 0,
+      days: ["mon", "tue", "wed", "thu", "fri"],
+    });
+    expect(peak.days).toEqual(["mon", "tue", "wed", "thu", "fri"]);
+    expect(evaluatePeakWindow(peak, saturdayAt2).status).toBe("clear");
+    expect(evaluatePeakWindow(peak, mondayAt7).status).toBe("parked");
   });
 });
 

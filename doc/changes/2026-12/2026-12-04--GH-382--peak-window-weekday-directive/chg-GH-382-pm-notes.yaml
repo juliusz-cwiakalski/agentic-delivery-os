@@ -589,15 +589,43 @@ notes:
     date: "2026-12-05"
   - text: >-
       system_spec_update executed by @doc-syncer on the four residual pages the
-      delivery phase does not own: the glossary (day scope, governing day set,
-      civil weekday, normalised day set), the dispatch-engine park descriptions,
-      the resident-daemon watch paragraph, and the nonfunctional Provider row
-      (which did need the NFR-7 day-test clause, attributing the three-probe
-      budget to peakWindowEndInstantMs). The pinned pages and the truth table
-      were verified, not rewritten. Verification: doc-conformance 69 pass, the
-      nine pinning suites 116 pass unedited, vocabulary-prose clean over 82
-      files, the doc-distribution guard reports no drift over 96 docs, and git
-      diff --check is clean. No escalation, no residual documentation gap, no
-      new feature spec needed.
+      delivery phase does not own (plan phase 8; commit
+      7b1f66ee38856bda2615b3f647ebfe1126c8f99f): the glossary (day scope,
+      governing day set, civil weekday, normalised day set), the dispatch-engine
+      park descriptions, the resident-daemon watch paragraph, and the
+      nonfunctional Provider row (which did need the NFR-7 day-test clause,
+      attributing the three-probe budget to peakWindowEndInstantMs). The pinned
+      pages and the truth table were verified, not rewritten. Result:
+      doc-conformance 69 pass, the nine pinning suites 116 pass unedited,
+      vocabulary-prose clean over 82 files, the doc-distribution guard reports no
+      drift over 96 docs, and git diff --check is clean. No escalation, no
+      residual documentation gap, no new feature spec needed.
     type: info
+    date: "2026-12-05"
+  - text: >-
+      Review iteration 1: FAIL - 0 blocking, 1 major, 4 minor, 8 nits
+      (code-review/review-iter-1.yaml). The major finding is real and it is mine:
+      the shipped default in packages/core/src/config/defaults.ts was given the
+      weekday set, and because the defaults layer is the base of every resolution,
+      an adopter document that overrides only the hours silently inherits
+      weekday-only. The reviewer proved it in the production resolution world, and
+      it is exactly what TDR-0086 C-1 (negotiable: no), NFR-3, section 8.5 and
+      AC-F6-1 forbid. The adopter arm never saw it because TC-WDAY-031 parses a
+      standalone document and never resolves through the layered configuration.
+    type: retro
+    date: "2026-12-05"
+  - text: >-
+      PM ruling on the review's major finding. The shipped default stays DAY-LESS;
+      the directive is stated only in the committed document, where this
+      repository's policy lives. A fresh installation therefore keeps the delivered
+      daily window until its operator declares days, and no adopter's day-less
+      declaration changes meaning. TDR-0086 DEC-5 is corrected in the worktree
+      rather than left to mandate the behaviour the review proved unsafe, and the
+      plan's "the record is not edited in delivery" trigger is knowingly waived
+      with this reason recorded: a record whose own constraint (C-1) it contradicts
+      must be corrected, not preserved. The specification, the test plan and the
+      plan move to the same truth, a layered-resolution arm is added so no future
+      edit can hide the inheritance again, and the coder executes a remediation
+      phase.
+    type: decision
     date: "2026-12-05"

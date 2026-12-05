@@ -1579,6 +1579,66 @@ describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refu
       }
     }
   });
+
+  // TC-WDAY-028 step 6 (F-2): inside the directive's own window every declared
+  // provider parks, so the nomination refuses with the delivered `+`-joined
+  // multi-blocker eligibility string. This is the tree's only assertion of the
+  // `engine.ts` blocker join; losing it lets the join change to `|` unnoticed.
+  test("a weekday 07:00Z inside the window refuses every profile with the multi-blocker strings", async () => {
+    const providers = declaredProviderConfig();
+    const profiles = declaredProfileConfig();
+    const nowMs = Date.UTC(2026, 10, 20, 7, 0, 0);
+
+    const nomination = nominateProviderProfile({
+      profiles,
+      probe: createResolvedProviderProbe(providers.entries, nowMs),
+      nowMs,
+    });
+    expect(nomination.ok).toBe(false);
+    if (nomination.ok) return;
+    expect(nomination.refusal.code).toBe("provider.profile.unavailable");
+    expect(nomination.refusal.eligibility).toEqual([
+      "delivery:ineligible:condition+condition",
+      "paid:ineligible:condition",
+    ]);
+
+    const composed = harness({
+      label: "nom002-0700",
+      clockMs: nowMs,
+      throwCredential: true,
+      throwTransport: true,
+      throwSpend: true,
+    });
+    try {
+      const result = await composed.run(["provider", "profile", "resolve", "--json"]);
+      expect(result.exitCode).toBe(2);
+      const data = asRecord(result.data);
+      expect(data.outcome).toBe("refused");
+      expect(data.code).toBe("provider.profile.unavailable");
+      const eligibility = data.eligibility;
+      if (!Array.isArray(eligibility)) throw new Error("expected the eligibility list");
+      const delivery = asRecord(
+        eligibility.find((entry) => asRecord(entry).profile === "delivery"),
+      );
+      expect(delivery.verdict).toBe("ineligible");
+      const deliveryBlockers = delivery.blockers;
+      if (!Array.isArray(deliveryBlockers)) throw new Error("expected the delivery blockers");
+      expect(deliveryBlockers).toHaveLength(2);
+      for (const blocker of deliveryBlockers) {
+        expect(asRecord(blocker).kind).toBe("condition");
+        expect(asRecord(blocker).value).toBe("peak-window");
+      }
+      const paid = asRecord(eligibility.find((entry) => asRecord(entry).profile === "paid"));
+      expect(paid.verdict).toBe("ineligible");
+      const paidBlockers = paid.blockers;
+      if (!Array.isArray(paidBlockers)) throw new Error("expected the paid blockers");
+      expect(paidBlockers).toHaveLength(1);
+      expect(asRecord(paidBlockers[0]).kind).toBe("condition");
+      expect(asRecord(paidBlockers[0]).value).toBe("peak-window");
+    } finally {
+      composed.cleanup();
+    }
+  });
 });
 
 /* -------------------------------- NOM-003 -------------------------------- */

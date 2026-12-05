@@ -89,7 +89,7 @@ Provider dynamic-name maps (`credentials`, `entries`, `chains`, `budgets`) use t
 
 The shipped defaults provide one concrete subscription descriptor and its credential reference, both overridable:
 
-- `provider.entries.zai-coding-plan`: class `subscription`, enabled, peak window `06:00–10:00` declared in `UTC` with a `7200`-second buffer (pausing from `04:00` UTC) on the weekday day set `mon`..`fri`, and an enabled quota policy against `https://api.z.ai/api/monitor/usage/quota/limit` with credential reference `zai`.
+- `provider.entries.zai-coding-plan`: class `subscription`, enabled, peak window `06:00–10:00` declared in `UTC` with a `7200`-second buffer (pausing from `04:00` UTC) and no day set, so a fresh installation keeps the delivered daily window and the weekday-only directive is declared only in the committed configuration document; it carries an enabled quota policy against `https://api.z.ai/api/monitor/usage/quota/limit` with credential reference `zai`.
 - `provider.credentials.zai`: `sourceKey` `{ style: literal, name: ZAI_API_KEY }`, a reference only and never a secret value.
 - `provider.chains`: empty, and `provider.defaultChain` is absent. A fresh installation therefore fails closed with `provider.chain.empty` until an operator declares a chain.
 
