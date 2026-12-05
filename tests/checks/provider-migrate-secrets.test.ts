@@ -22,6 +22,13 @@ import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { parseProviderMigrateSource } from "../../packages/core/src/provider/migrate";
+import {
+  ADMITTED_CANARY,
+  CONSTRUCT_MARKER,
+  SKIPPED_CANARY,
+  admittedCredentialSource,
+  skippedCredentialSource,
+} from "../fixtures/provider/migrate/credentials";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const TMP_ROOT = join(process.cwd(), "tmp/tmpdir");
@@ -145,6 +152,38 @@ describe("TC-MIG-005 no credential value reaches any surface", () => {
     } finally {
       removeRoot(storeRoot);
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("the skipped-source surface carries only path, reason and line, never a value", () => {
+    const skipped = skippedCredentialSource();
+    const parsed = parseProviderMigrateSource({
+      kind: "profiles",
+      path: "/scratch/skipped-creds.sh",
+      text: skipped,
+      bytes: Buffer.byteLength(skipped, "utf8"),
+      lines: skipped.split("\n").length - 1,
+    });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.refusal.reason).toBe("shell-construct");
+      expect(parsed.refusal.line).toBe(3);
+      expect(parsed.refusal.source).toBe("/scratch/skipped-creds.sh");
+      expect(JSON.stringify(parsed.refusal)).not.toContain(SKIPPED_CANARY);
+      expect(JSON.stringify(parsed.refusal)).not.toContain(CONSTRUCT_MARKER);
+    }
+    const admitted = admittedCredentialSource();
+    const admittedParse = parseProviderMigrateSource({
+      kind: "profiles",
+      path: "/scratch/admitted-creds.sh",
+      text: admitted,
+      bytes: Buffer.byteLength(admitted, "utf8"),
+      lines: admitted.split("\n").length - 1,
+    });
+    expect(admittedParse.ok).toBe(true);
+    if (admittedParse.ok) {
+      expect(JSON.stringify(admittedParse.assignments)).not.toContain(ADMITTED_CANARY);
+      expect(admittedParse.assignments.some((entry) => entry.credentialShaped)).toBe(true);
     }
   });
 

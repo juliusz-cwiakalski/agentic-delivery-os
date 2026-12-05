@@ -206,3 +206,39 @@ describe("TC-SUP-072 (structure half) the reuse outcomes contribute no supervise
     ).toEqual(["supervise.duplicate-supervision", "supervise.evidence-absent"]);
   });
 });
+
+/* ------------------------- GH-375 TC-MIG-036 ------------------------------ */
+
+describe("GH-375 TC-MIG-036 the migration identity and exit carrier are closed", () => {
+  const migrationRow = (ERROR_TABLE as readonly ErrorTableEntry[]).find(
+    (entry) => entry.code === "provider.migrate.refused",
+  );
+
+  test("the identity row keeps its category, retryability, consequence, projection, summary and hint", () => {
+    expect(migrationRow).toMatchObject({
+      domainKind: "provider",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      projectionClass: "user-validation",
+    });
+    expect(migrationRow?.summary?.length ?? 0).toBeGreaterThan(0);
+    expect(migrationRow?.remediationHint).toContain("Read the named reason, file, and line");
+  });
+
+  test("the projection classes are the delivered carrier and no exit literal enters the migrate path", () => {
+    expect(projectExitCode("user-validation")).toBe(1);
+    expect(projectExitCode("success")).toBe(0);
+    const command = readFileSync(
+      join(ROOT, "packages/cli/src/commands/provider.ts"),
+      "utf8",
+    );
+    expect(command).not.toMatch(/return\s+[012]\b/u);
+    const edge = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
+    const start = edge.indexOf("migrate: async");
+    const end = edge.indexOf("simulate: async", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    expect(edge.slice(start, end)).not.toMatch(/return\s+[012]\b/u);
+  });
+});

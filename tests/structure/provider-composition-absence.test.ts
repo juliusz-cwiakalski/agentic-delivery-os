@@ -98,6 +98,7 @@ describe("TC-SIM-011 the simulate path holds no side-effecting capability", () =
  */
 const MIGRATE = "packages/core/src/provider/migrate.ts";
 const MIGRATE_READER = "packages/adapters/src/file/provider-migrate-source.ts";
+const MIGRATE_COMMAND = "packages/cli/src/commands/provider.ts";
 
 const MIGRATE_FORBIDDEN = [
   "child_process",
@@ -110,6 +111,8 @@ const MIGRATE_FORBIDDEN = [
   "node:vm",
   "node:fs",
   "node:http",
+  "node:net",
+  "fetch(",
   "process.env",
   "pre-opencode-iteration",
 ] as const;
@@ -139,6 +142,14 @@ describe("TC-MIG-004 the migration module holds no execution capability", () => 
     expect(source).toContain("PROVIDER_MIGRATE_MAX_SOURCES");
   });
 
+  test("the command module joins the scan with no execution capability", () => {
+    const source = sourceOf(MIGRATE_COMMAND);
+    expect(capabilityHits(source, MIGRATE_FORBIDDEN)).toEqual([]);
+    // The declared allowance: the pinned invocation messages only.
+    expect(source).toContain("migrate legacy accepts only --profiles-dir, --hook, --file and --write");
+    expect(source).toContain("migrate legacy --file takes a bare .sh basename");
+  });
+
   test("the scan is non-vacuous: every planted execution form is detected", () => {
     const planted = [
       'import { spawn } from "node:child_process";',
@@ -146,6 +157,8 @@ describe("TC-MIG-004 the migration module holds no execution capability", () => 
       "eval(payload);",
       "const fn = new Function(payload);",
       'import vm from "node:vm";',
+      "const response = fetch(url);",
+      'import net from "node:net";',
     ].join("\n");
     expect(capabilityHits(planted, MIGRATE_FORBIDDEN)).toEqual([
       "child_process",
@@ -153,6 +166,8 @@ describe("TC-MIG-004 the migration module holds no execution capability", () => 
       "new Function",
       "eval(",
       "node:vm",
+      "node:net",
+      "fetch(",
     ]);
   });
 });

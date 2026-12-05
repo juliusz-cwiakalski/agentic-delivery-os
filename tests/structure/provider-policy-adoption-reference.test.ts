@@ -1624,8 +1624,8 @@ describe("GH-374 TC-POL-MIG-001 the evidence artifact records both refusals and 
 /* -------------------------------- MIG-002 -------------------------------- */
 
 describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tree invariant", () => {
-  test("three caps, eight closed reasons and its declared files are unchanged", () => {
-    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(65536);
+  test("three caps, nine closed reasons and its declared files are unchanged", () => {
+    expect(PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(262144);
     expect(PROVIDER_MIGRATE_SOURCE_MAX_LINES).toBe(2000);
     expect(PROVIDER_MIGRATE_MAX_SOURCES).toBe(64);
     const migrateSource = readFileSync(join(ROOT, "packages/core/src/provider/migrate.ts"), "utf8");
@@ -1639,6 +1639,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
     expect(declaredReasons.sort()).toEqual([
       "dynamic-value",
       "no-checkout",
+      "no-mappable-source",
       "no-source",
       "oversized-source",
       "proposal-invalid",
@@ -1646,7 +1647,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
       "target-exists",
       "unreadable-source",
     ]);
-    expect(declaredReasons).toHaveLength(8);
+    expect(declaredReasons).toHaveLength(9);
     const files = [
       "packages/core/src/provider/migrate.ts",
       "tests/behaviour/provider-migrate.test.ts",
@@ -1660,11 +1661,11 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
     }
   });
 
-  test("the grammar accepts exactly --profiles-dir, --hook, --write (plus --json)", async () => {
+  test("the grammar accepts exactly --profiles-dir, --hook, --file, --write (plus --json)", async () => {
     const composed = composedCheckout("mig002", { withProvider: true });
     try {
       // A flag belonging to another provider subcommand is refused by the
-      // delivered grammar, naming the three accepted flags.
+      // delivered grammar, naming the four accepted flags.
       const foreignFlag = await composed.run([
         "provider",
         "migrate",
@@ -1676,7 +1677,7 @@ describe("GH-374 TC-POL-MIG-002 the migrator's owned contract is pinned as a tre
       expect(foreignFlag.exitCode).toBe(1);
       expect(foreignFlag.error?.code).toBe("input.value.rejected");
       expect(String(foreignFlag.error?.summary)).toContain(
-        "migrate legacy accepts only --profiles-dir, --hook and --write",
+        "migrate legacy accepts only --profiles-dir, --hook, --file and --write",
       );
 
       // `--write` and the global `--json` are accepted; with no source the

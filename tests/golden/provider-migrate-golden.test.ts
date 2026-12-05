@@ -1,11 +1,12 @@
 /**
- * GH-350 TC-MIG-014 (golden arm) — the migration's proposal and report are
- * stable, complete disclosures: every source with its byte count, every mapped
- * name, every unmapped name, every absent source, and the written path under
- * `--write`.
+ * GH-375 TC-MIG-035 — the delivered clean-run parity control and the new
+ * per-source goldens.
  *
- * The scratch root is normalised to `<root>` so the golden is host-independent.
- * Regenerate explicitly:
+ * The delivered pair `migrate-proposal.txt` / `migrate-report.txt` is the
+ * unmoved control: it is never a regeneration target and its bytes stay as
+ * delivered. The new per-source clean, partial and refusal goldens are new
+ * files beside it, produced once against the new implementation. Regenerate
+ * explicitly and only the new files:
  *   MIGRATE_GOLDEN_UPDATE=1 bun test tests/golden/provider-migrate-golden.test.ts
  */
 
@@ -24,34 +25,47 @@ import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import { dynamicAt } from "../fixtures/provider/migrate/cases";
 
 const ROOT = process.cwd();
 const GOLDEN = "tests/fixtures/provider/golden";
-const PROPOSAL = "migrate-proposal.txt";
-const REPORT = "migrate-report.txt";
+const DELIVERED_PROPOSAL = "migrate-proposal.txt";
+const DELIVERED_REPORT = "migrate-report.txt";
+const CLEAN_PROPOSAL = "migrate-clean-per-source-proposal.txt";
+const CLEAN_REPORT = "migrate-clean-per-source-report.txt";
+const PARTIAL_PROPOSAL = "migrate-partial-proposal.txt";
+const PARTIAL_REPORT = "migrate-partial-report.txt";
+const REFUSAL = "migrate-refusal.txt";
 const PRIOR_DIR = ".delivery-os";
 const TMP_ROOT = join(ROOT, "tmp/tmpdir");
 
 const goldenPath = (name: string): string => join(ROOT, GOLDEN, name);
 const readGolden = (name: string): string => readFileSync(goldenPath(name), "utf8");
+const updating = (): boolean => process.env.MIGRATE_GOLDEN_UPDATE === "1";
+
+const DELIVERED = new Set([DELIVERED_PROPOSAL, DELIVERED_REPORT]);
 const writeGolden = (name: string, text: string): void => {
+  if (DELIVERED.has(name)) throw new Error(`refusing to regenerate the delivered control ${name}`);
   mkdirSync(dirname(goldenPath(name)), { recursive: true });
   writeFileSync(goldenPath(name), text);
 };
-const updating = (): boolean => process.env.MIGRATE_GOLDEN_UPDATE === "1";
 
-const migrate = async (): Promise<{
-  readonly proposal: string;
-  readonly report: string;
+type Scenario = "clean" | "partial" | "refusal";
+
+const migrate = async (
+  scenario: Scenario,
+): Promise<{
+  readonly exitCode: number;
+  readonly proposal?: string;
+  readonly report?: string;
+  readonly summary?: string;
   readonly humanStderr: string;
-  readonly written: string;
 }> => {
   mkdirSync(TMP_ROOT, { recursive: true });
-  const root = mkdtempSync(join(TMP_ROOT, "gh350-migrate-golden-"));
+  const root = mkdtempSync(join(TMP_ROOT, "gh375-migrate-golden-"));
   const repo = join(root, "repo");
   const home = join(root, "home");
   const profiles = join(home, PRIOR_DIR, "config", "profiles");
-  const target = join(repo, ".jaiship", "config.yaml");
   mkdirSync(join(repo, ".git"), { recursive: true });
   mkdirSync(profiles, { recursive: true });
   writeFileSync(
@@ -64,7 +78,11 @@ const migrate = async (): Promise<{
       "ZAI_API_KEY=sk-live-canary",
     ].join("\n") + "\n",
   );
-  const storeRoot = makeTempRoot("gh350-migrate-golden-state");
+  if (scenario === "partial" || scenario === "refusal") {
+    writeFileSync(join(profiles, "a-dynamic.sh"), dynamicAt(11, "MARKER-GOLDEN"));
+  }
+  if (scenario === "refusal") rmSync(join(profiles, "zai.sh"));
+  const storeRoot = makeTempRoot("gh375-migrate-golden-state");
   try {
     const { store } = openStore(makeIdentity(storeRoot));
     const provider: ProviderComposition = {
@@ -88,7 +106,7 @@ const migrate = async (): Promise<{
       platform: "linux",
       priorConfigurationDirectoryName: PRIOR_DIR,
       fs: {
-        exists: (path) => path === target,
+        exists: (path) => path === join(repo, ".jaiship", "config.yaml"),
         readText: (path) => readFileSync(path, "utf8"),
       },
       repositoryIo: {
@@ -102,11 +120,13 @@ const migrate = async (): Promise<{
     const deps: CliDependencies = {
       brand: program.brand,
       clock: { now: () => 0 },
-      newRunId: () => "run-gh350-migrate-golden",
+      newRunId: () => "run-gh375-migrate-golden",
       secrets: program.secrets,
       program: program.program,
     };
-    const call = async (argv: readonly string[]): Promise<{ stdout: string; stderr: string }> => {
+    const call = async (
+      argv: readonly string[],
+    ): Promise<{ exitCode: number; stdout: string; stderr: string }> => {
       let stdout = "";
       let stderr = "";
       const exitCode = await runCli(
@@ -117,23 +137,26 @@ const migrate = async (): Promise<{
         },
         deps,
       );
-      expect(exitCode).toBe(0);
-      return { stdout, stderr };
-    };
-    const human = await call(["migrate", "legacy"]);
-    const machine = await call(["migrate", "legacy", "--json"]);
-    const envelope = JSON.parse(machine.stdout) as { data: { report: unknown } };
-    const written = await call(["migrate", "legacy", "--write", "--json"]);
-    const writtenReport = JSON.parse(written.stdout) as {
-      data: { report: { writtenPath: string } };
+      return { exitCode, stdout, stderr };
     };
     const normalize = (text: string): string =>
       text.replaceAll(home, "<home>").replaceAll(root, "<root>");
+    const machine = await call(["migrate", "legacy", "--json"]);
+    const human = await call(["migrate", "legacy"]);
+    const envelope = JSON.parse(machine.stdout) as {
+      data?: { proposal: string; report: unknown };
+      error?: { summary: string };
+    };
     return {
-      proposal: normalize(human.stdout),
-      report: normalize(`${JSON.stringify(envelope.data.report, null, 2)}\n`),
+      exitCode: machine.exitCode,
+      ...(envelope.data === undefined
+        ? {}
+        : {
+            proposal: normalize(envelope.data.proposal),
+            report: normalize(`${JSON.stringify(envelope.data.report, null, 2)}\n`),
+          }),
+      ...(envelope.error === undefined ? {} : { summary: normalize(envelope.error.summary) }),
       humanStderr: normalize(human.stderr),
-      written: normalize(readFileSync(writtenReport.data.report.writtenPath, "utf8")),
     };
   } finally {
     removeRoot(storeRoot);
@@ -141,46 +164,76 @@ const migrate = async (): Promise<{
   }
 };
 
-describe("TC-MIG-014 the migration's proposal and report goldens", () => {
-  test("the proposal is byte-stable and complete", async () => {
-    const result = await migrate();
-    if (updating()) writeGolden(PROPOSAL, result.proposal);
-    expect(result.proposal).toBe(readGolden(PROPOSAL));
-    expect(result.proposal).toContain("# sources read: <home>/.delivery-os/config/profiles");
-    expect(result.proposal).toContain("# sources absent: <home>/.delivery-os/hooks/");
-    expect(result.proposal).toContain("# unmapped names: ADOS_HOOK_AGENT");
-    expect(result.proposal).not.toContain("sk-live-canary");
+const proposalBody = (text: string): string =>
+  text
+    .split("\n")
+    .filter((line) => !line.startsWith("#"))
+    .join("\n");
+
+describe("GH-375 TC-MIG-035 delivered parity and the per-source goldens", () => {
+  test("the clean run keeps the delivered provider branch and mapped/unmapped entries", async () => {
+    const result = await migrate("clean");
+    expect(result.exitCode).toBe(0);
+    expect(result.proposal).toBeDefined();
+    expect(result.report).toBeDefined();
+    const deliveredProposal = readGolden(DELIVERED_PROPOSAL);
+    expect(proposalBody(result.proposal as string)).toBe(proposalBody(deliveredProposal));
+    const deliveredReport = JSON.parse(readGolden(DELIVERED_REPORT)) as {
+      mapped: readonly unknown[];
+      unmapped: readonly string[];
+    };
+    const report = JSON.parse(result.report as string) as {
+      mapped: readonly unknown[];
+      unmapped: readonly string[];
+      sources: readonly { readonly path: string; readonly state: string }[];
+    };
+    expect(report.mapped).toEqual(deliveredReport.mapped);
+    expect(report.unmapped).toEqual(deliveredReport.unmapped);
+    expect(report.sources.filter((row) => row.state === "read")).toHaveLength(1);
   });
 
-  test("the machine report names every source, mapped and unmapped name", async () => {
-    const result = await migrate();
-    if (updating()) writeGolden(REPORT, result.report);
-    expect(result.report).toBe(readGolden(REPORT));
-    const report = JSON.parse(result.report) as {
-      sources: Array<{ kind: string; state: string; bytes?: number }>;
-      mapped: Array<{ name: string; target: string }>;
-      unmapped: string[];
-    };
-    expect(report.sources.map((source) => `${source.kind}:${source.state}`)).toEqual([
-      "profiles:read",
-      "hook:absent",
-    ]);
-    expect(report.mapped.map((entry) => entry.name)).toEqual([
-      "OC_ADOS_MODEL_PROFILE",
-      "ADOS_ZAI_PEAK_START_UTC",
-      "ADOS_ZAI_PEAK_END_UTC",
-      "ZAI_API_KEY",
-    ]);
-    expect(report.unmapped).toEqual(["ADOS_HOOK_AGENT"]);
-    // The human diagnostic stream carries the same facts as the machine report.
-    for (const source of report.sources) {
-      expect(result.humanStderr).toContain(source.kind);
+  test("the new per-source clean goldens match byte for byte", async () => {
+    const result = await migrate("clean");
+    if (updating()) {
+      writeGolden(CLEAN_PROPOSAL, result.proposal as string);
+      writeGolden(CLEAN_REPORT, result.report as string);
     }
-    for (const entry of report.mapped) {
-      expect(result.humanStderr).toContain(`${entry.name} -> ${entry.target}`);
+    expect(result.proposal).toBe(readGolden(CLEAN_PROPOSAL));
+    expect(result.report).toBe(readGolden(CLEAN_REPORT));
+    expect(result.proposal).toContain("# sources read: <home>/.delivery-os/config/profiles/zai.sh");
+    expect(result.proposal).not.toContain("sk-live-canary");
+    expect(result.humanStderr).not.toContain("migrate skipped:");
+  });
+
+  test("the partial goldens carry the skipped header and the partial summary", async () => {
+    const result = await migrate("partial");
+    expect(result.exitCode).toBe(1);
+    if (updating()) {
+      writeGolden(PARTIAL_PROPOSAL, result.proposal as string);
+      writeGolden(PARTIAL_REPORT, result.report as string);
     }
-    expect(result.humanStderr).toContain("migrate unmapped: ADOS_HOOK_AGENT");
-    // `--write` writes exactly the proposal bytes.
-    expect(result.written).toBe(result.proposal);
+    expect(result.proposal).toBe(readGolden(PARTIAL_PROPOSAL));
+    expect(result.report).toBe(readGolden(PARTIAL_REPORT));
+    expect(result.proposal).toContain("# sources skipped:");
+    expect(result.proposal).toContain("a-dynamic.sh (dynamic-value at line 11)");
+    expect(result.humanStderr).toContain("migrate skipped:");
+    expect(result.humanStderr).toContain("migrate legacy partial:");
+  });
+
+  test("the refusal golden is the single content-free summary", async () => {
+    const result = await migrate("refusal");
+    expect(result.exitCode).toBe(1);
+    expect(result.proposal).toBeUndefined();
+    expect(result.report).toBeUndefined();
+    if (updating()) writeGolden(REFUSAL, `${result.summary ?? ""}\n`);
+    expect(`${result.summary ?? ""}\n`).toBe(readGolden(REFUSAL));
+    expect(result.summary).toContain("no-mappable-source");
+    expect(result.summary).toContain("a-dynamic.sh: dynamic-value at line 11");
+    expect(result.summary).not.toContain("MARKER-GOLDEN");
+  });
+
+  test("the delivered pair is never a regeneration target", () => {
+    expect(() => writeGolden(DELIVERED_PROPOSAL, "mutated")).toThrow("delivered control");
+    expect(() => writeGolden(DELIVERED_REPORT, "mutated")).toThrow("delivered control");
   });
 });

@@ -197,7 +197,7 @@
   "bounds": {
     "zoneNameMaxLength": 64,
     "simulateFixtureMaxBytes": 65536,
-    "migrateSourceMaxBytes": 65536,
+    "migrateSourceMaxBytes": 262144,
     "migrateSourceMaxLines": 2000,
     "migrateMaxSources": 64
   }

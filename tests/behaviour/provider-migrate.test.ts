@@ -22,6 +22,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -29,6 +30,56 @@ import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import {
+  BOUND_MARKER,
+  countFixtureA,
+  countFixtureB,
+  staticHook,
+  paddedBytes,
+  paddedLines,
+} from "../fixtures/provider/migrate/bounds";
+import {
+  hostileSource,
+  canarySuffixes,
+  recordingSource,
+} from "../fixtures/provider/migrate/canary-execution";
+import {
+  MIXED_MARKER,
+  mixedControl,
+  mixedDirectory,
+  mixedVariants,
+  reasonVariant,
+} from "../fixtures/provider/migrate/mixed-directory";
+import {
+  hookDeclarativeTwin,
+  hookShape,
+  largeStaticFixture,
+  HOOK_BYTES,
+  HOOK_FIRST_OFFENDING_LINE,
+  HOOK_LINES,
+  HOOK_MARKER,
+} from "../fixtures/provider/migrate/hook-shape";
+import {
+  DISCLOSURE_MARKER,
+  acceptedOne,
+  acceptedZero,
+  flagAbsent,
+  flagBesideMapping,
+  flagOnly,
+} from "../fixtures/provider/migrate/mapping-disclosure";
+import {
+  duplicateFiles,
+  duplicateHook,
+  DUPLICATE_NAME,
+  FIRST_LITERAL,
+  LATER_LITERAL,
+} from "../fixtures/provider/migrate/duplicate-name";
+import {
+  referenceHook,
+  referenceProfiles,
+  REFERENCE_HOST_LINES,
+} from "../fixtures/provider/migrate/reference-host";
+import { SELECTION_CONTROL, SELECTION_FILES } from "../fixtures/provider/migrate/selection";
 
 const TMP_ROOT = join(process.cwd(), "tmp/tmpdir");
 const PRIOR_DIR = ".delivery-os";
@@ -114,6 +165,9 @@ const run = async (
   options: {
     readonly cwd?: string;
     readonly failRead?: string;
+    readonly failList?: string;
+    readonly sizes?: Readonly<Record<string, number>>;
+    readonly withoutPrior?: boolean;
     readonly environment?: Readonly<Record<string, string | undefined>>;
   } = {},
 ): Promise<Run> => {
@@ -137,7 +191,15 @@ const run = async (
           }
           return recorder.facts.readText(path);
         },
-        readDirectory: recorder.facts.readDirectory,
+        readDirectory: (path) => {
+          if (options.failList !== undefined && path === options.failList) {
+            throw new Error("unlistable");
+          }
+          return recorder.facts.readDirectory(path);
+        },
+        ...(options.sizes === undefined
+          ? {}
+          : { size: (path: string) => options.sizes?.[path] }),
       },
     };
     const program = createConfigProgram({
@@ -146,7 +208,9 @@ const run = async (
       cwd,
       homeDirectory: scratch.home,
       platform: "linux",
-      priorConfigurationDirectoryName: PRIOR_DIR,
+      ...(options.withoutPrior === true
+        ? {}
+        : { priorConfigurationDirectoryName: PRIOR_DIR }),
       fs: {
         exists: (path) => path === join(cwd, CONFIG_DIR, "config.yaml"),
         readText: (path) => readFileSync(path, "utf8"),
@@ -206,6 +270,35 @@ const reportOf = (result: Run): Record<string, unknown> => {
   const data = result.data;
   if (data === undefined) throw new Error(`no report: ${result.stdout}${result.stderr}`);
   return data.report as Record<string, unknown>;
+};
+
+type SourceRow = {
+  readonly kind: string;
+  readonly path: string;
+  readonly state: string;
+  readonly bytes?: number;
+  readonly reason?: string;
+  readonly line?: number;
+};
+
+const sourcesOf = (result: Run): readonly SourceRow[] =>
+  (reportOf(result).sources as readonly SourceRow[]) ?? [];
+
+const mappedOf = (result: Run): readonly { readonly name: string; readonly target: string }[] =>
+  (reportOf(result).mapped as readonly { readonly name: string; readonly target: string }[]) ?? [];
+
+const materialize = (
+  scratch: Tree,
+  files: Readonly<Record<string, string>>,
+  directory = scratch.profilesDir,
+): void => {
+  for (const [name, text] of Object.entries(files)) scratch.write(join(directory, name), text);
+};
+
+const normalized = (result: Run, scratch: Tree, dynamic?: string): string => {
+  let text = result.stdout.replaceAll(scratch.root, "<root>");
+  if (dynamic !== undefined) text = text.replaceAll(dynamic, "<dynamic>");
+  return text;
 };
 
 const VALID = "ADOS_ZAI_PEAK_START_UTC=21600\nADOS_ZAI_PEAK_END_UTC=36000\n";
@@ -408,8 +501,8 @@ const CONSTRUCTS: readonly {
   },
 ];
 
-describe("TC-MIG-003 anything outside the subset refuses the whole run", () => {
-  test("16/16 constructs refuse with one identity, the declared reason, path and line, empty stdout", async () => {
+describe("TC-MIG-003 anything outside the subset skips its source; a lone source is no-mappable-source", () => {
+  test("16/16 constructs skip with the declared reason, path and line, and no proposal", async () => {
     for (const entry of CONSTRUCTS) {
       const scratch = tree(`construct-${entry.label.replaceAll(" ", "-")}`);
       try {
@@ -419,10 +512,11 @@ describe("TC-MIG-003 anything outside the subset refuses the whole run", () => {
         const result = await run(scratch, ["migrate", "legacy", "--json"]);
         expect(result.exitCode, entry.label).toBe(1);
         expect(result.error?.code, entry.label).toBe("provider.migrate.refused");
+        expect(result.error?.summary, entry.label).toContain("no-mappable-source");
         expect(result.error?.summary, entry.label).toContain(entry.reason);
         expect(result.error?.summary, entry.label).toContain(file);
         const line = entry.line ?? 3;
-        expect(result.error?.summary, entry.label).toContain(`:${line}`);
+        expect(result.error?.summary, entry.label).toContain(`at line ${line}`);
         expect(result.stdout, entry.label).not.toContain("provider:");
         expect(treeSnapshot(scratch.root), entry.label).toEqual(before);
       } finally {
@@ -564,7 +658,7 @@ describe("TC-MIG-006 the mapping table is literal-to-literal and closed", () => 
     }
   });
 
-  test("ADOS_ZAI_QUOTA_DISABLED translates only 1 and 0; absent is no mapping; anything else refuses", async () => {
+  test("ADOS_ZAI_QUOTA_DISABLED translates only 1 and 0; absent is no mapping; another literal is a disclosure", async () => {
     const translate = async (line: string) => {
       const scratch = tree("quota-disabled");
       try {
@@ -584,40 +678,48 @@ describe("TC-MIG-006 the mapping table is literal-to-literal and closed", () => 
     const absent = await translate("");
     expect(proposalOf(absent.result)).not.toContain("enabled:");
     const yes = await translate("ADOS_ZAI_QUOTA_DISABLED=yes");
-    expect(yes.result.exitCode).toBe(1);
-    expect(yes.result.error?.summary).toContain("dynamic-value");
+    expect(yes.result.exitCode).toBe(0);
+    expect((reportOf(yes.result) as { unmapped: string[] }).unmapped).toContain(
+      "ADOS_ZAI_QUOTA_DISABLED",
+    );
+    expect(proposalOf(yes.result)).not.toContain("enabled:");
   });
 });
 
 /* -------------------------------- TC-MIG-007 ----------------------------- */
 
 describe("TC-MIG-007 unaddressable and unrecognised names are disclosed and omitted", () => {
-  test("five names appear in declared order, by name only, in no target", async () => {
+  test("an all-unmapped run refuses by name; beside a mapped name the list is disclosed", async () => {
+    const names = [
+      "SOMETHING_UNKNOWN",
+      "ADOS_ZAI_CONDITIONS",
+      "ADOS_HOOK_AGENT",
+      "ADOS_HOOK_ENV_V1",
+      "OC_ADOS_AGENT_X_MODEL",
+    ];
     const scratch = tree("unmapped");
     try {
       scratch.write(
         join(scratch.profilesDir, "zai.sh"),
-        `${[
-          "SOMETHING_UNKNOWN=1",
-          "ADOS_ZAI_CONDITIONS=busy",
-          "ADOS_HOOK_AGENT=pm",
-          "ADOS_HOOK_ENV_V1=1",
-          "OC_ADOS_AGENT_X_MODEL=some/model",
-        ].join("\n")}\n`,
+        `${names.map((name) => `${name}=1`).join("\n")}\n`,
       );
-      const result = await run(scratch, ["migrate", "legacy", "--json"]);
-      expect(result.exitCode).toBe(0);
-      const report = reportOf(result) as { unmapped: string[]; mapped: unknown[] };
-      expect(report.unmapped).toEqual([
-        "SOMETHING_UNKNOWN",
-        "ADOS_ZAI_CONDITIONS",
-        "ADOS_HOOK_AGENT",
-        "ADOS_HOOK_ENV_V1",
-        "OC_ADOS_AGENT_X_MODEL",
-      ]);
-      expect(report.mapped).toEqual([]);
-      const proposal = proposalOf(result);
-      expect(proposal).toContain("provider: {}");
+      const refused = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(refused.exitCode).toBe(1);
+      const summary = String(refused.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      for (const name of names) expect(summary).toContain(name);
+      expect(refused.stdout).not.toContain("provider:");
+
+      scratch.write(
+        join(scratch.profilesDir, "peak.sh"),
+        "ADOS_ZAI_PEAK_START_UTC=21600\n",
+      );
+      const disclosed = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(disclosed.exitCode).toBe(0);
+      const report = reportOf(disclosed) as { unmapped: string[]; mapped: unknown[] };
+      expect(report.unmapped).toEqual(names);
+      expect(report.mapped).toHaveLength(1);
+      const proposal = proposalOf(disclosed);
       expect(proposal).not.toContain("some/model");
       expect(proposal).not.toContain("busy");
     } finally {
@@ -764,27 +866,28 @@ describe("TC-MIG-010 --write creates at most one document and never merges", () 
 /* -------------------------------- TC-MIG-011 ----------------------------- */
 
 describe("TC-MIG-011 every read is bounded, read once, and refuses rather than degrades", () => {
-  const padded = (bytes: number): string => {
-    const base = `${VALID}#`;
-    const newline = 1;
-    const padding = bytes - Buffer.byteLength(base, "utf8") - newline;
-    return `${base}${"a".repeat(padding)}\n`;
-  };
+  const padded = (bytes: number): string => paddedBytes(bytes);
 
   test("bytes: cap-1 and cap are accepted, cap+1 refuses naming the constant", async () => {
-    for (const bytes of [65535, 65536, 65537]) {
+    for (const bytes of [262143, 262144, 262145]) {
       const scratch = tree(`bytes-${bytes}`);
       try {
         const text = padded(bytes);
         expect(Buffer.byteLength(text, "utf8")).toBe(bytes);
         scratch.write(join(scratch.profilesDir, "zai.sh"), text);
         const result = await run(scratch, ["migrate", "legacy", "--json"]);
-        if (bytes <= 65536) {
+        if (bytes <= 262144) {
           expect(result.exitCode, String(bytes)).toBe(0);
+          expect(
+            mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS"),
+            String(bytes),
+          ).toBe(true);
         } else {
           expect(result.exitCode).toBe(1);
           expect(result.error?.summary).toContain("oversized-source");
-          expect(result.error?.summary).toContain("PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536");
+          expect(result.error?.summary).toContain(
+            "PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
+          );
           expect(result.counts.reads.filter((path) => path.endsWith("zai.sh"))).toHaveLength(1);
         }
       } finally {
@@ -797,8 +900,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
     for (const lines of [1999, 2000, 2001]) {
       const scratch = tree(`lines-${lines}`);
       try {
-        const text = `${Array.from({ length: lines }, () => "ADOS_HOOK_AGENT=pm").join("\n")}\n`;
-        scratch.write(join(scratch.profilesDir, "zai.sh"), text);
+        scratch.write(join(scratch.profilesDir, "zai.sh"), paddedLines(lines));
         const result = await run(scratch, ["migrate", "legacy", "--json"]);
         if (lines <= 2000) {
           expect(result.exitCode, String(lines)).toBe(0);
@@ -812,15 +914,14 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
     }
   });
 
-  test("sources: 64 are read, the 65th refuses naming the constant", async () => {
+  test("sources: 64 read and map cleanly, the 65th is skipped naming the constant without being read", async () => {
     for (const count of [64, 65]) {
       const scratch = tree(`sources-${count}`);
       try {
-        for (let index = 0; index < count; index += 1) {
-          scratch.write(
-            join(scratch.profilesDir, `p${String(index).padStart(3, "0")}.sh`),
-            "ADOS_HOOK_AGENT=pm\n",
-          );
+        if (count === 64) {
+          materialize(scratch, countFixtureA());
+        } else {
+          materialize(scratch, countFixtureB());
         }
         const result = await run(scratch, ["migrate", "legacy", "--json"]);
         if (count === 64) {
@@ -828,6 +929,9 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         } else {
           expect(result.exitCode).toBe(1);
           expect(result.error?.summary).toContain("PROVIDER_MIGRATE_MAX_SOURCES = 64");
+          expect(result.counts.reads).not.toContain(
+            join(scratch.profilesDir, "p064.sh"),
+          );
         }
       } finally {
         scratch.dispose();
@@ -926,7 +1030,7 @@ describe("TC-MIG-013 the shipped hook refuses as a construct with the documented
           if (trimmed.length === 0 || trimmed.startsWith("#")) return false;
           return !/^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=[^\s$`;&|()<>[\]{}~\\*?]*$/u.test(trimmed);
         });
-      expect(result.error?.summary).toContain(`:${offending + 1}`);
+      expect(result.error?.summary).toContain(`at line ${offending + 1}`);
       expect(digest()).toBe(before);
 
       const twin = join(scratch.root, "declarative-twin.sh");
@@ -981,8 +1085,8 @@ describe("TC-MIG-015 no legacy file is written, moved, or deleted", () => {
  * `no-checkout` reason, and the write-path helper builds it through the same
  * `refusal` shape as every other reason.
  */
-describe("GH-350 NB2 the migration refusal set is closed and eight-strong", () => {
-  test("the declared reasons are exactly the eight the specification carries", async () => {
+describe("GH-350 NB2 the migration refusal set is closed and nine-strong", () => {
+  test("the declared reasons are exactly the nine the specification carries", async () => {
     const { PROVIDER_MIGRATE_REFUSAL_REASONS } = await import(
       "../../packages/core/src/provider/migrate"
     );
@@ -995,8 +1099,9 @@ describe("GH-350 NB2 the migration refusal set is closed and eight-strong", () =
       "target-exists",
       "proposal-invalid",
       "no-checkout",
+      "no-mappable-source",
     ]);
-    expect(new Set(PROVIDER_MIGRATE_REFUSAL_REASONS).size).toBe(8);
+    expect(new Set(PROVIDER_MIGRATE_REFUSAL_REASONS).size).toBe(9);
   });
 
   test("the write-path helper names the reason, the cwd, and the remedy", async () => {
@@ -1011,5 +1116,1000 @@ describe("GH-350 NB2 the migration refusal set is closed and eight-strong", () =
     expect(summary).toContain("/scratch/outside");
     expect(summary).toContain("run the write inside a checkout");
     expect(summary).not.toContain("--project-root");
+  });
+});
+
+/* --------------------------- GH-375 per-source verdict -------------------- */
+
+const proposalBody = (text: string): string =>
+  text
+    .split("\n")
+    .filter((line) => !line.startsWith("#") && !line.startsWith("$schema"))
+    .join("\n");
+
+const exitRows = (result: Run): readonly SourceRow[] =>
+  sourcesOf(result).filter((row) => row.state === "skipped");
+
+describe("GH-375 TC-MIG-016 the mixed directory maps every static file", () => {
+  test("one dynamic file costs no static one; the skip is identical at first, middle and last", async () => {
+    const surfaces: string[] = [];
+    const mappedSets: string[] = [];
+    for (const variant of mixedVariants) {
+      const scratch = tree(`gh375-mixed-${variant}`);
+      try {
+        materialize(scratch, mixedDirectory(variant));
+        const result = await run(scratch, ["migrate", "legacy", "--json"]);
+        expect(result.exitCode, variant).toBe(1);
+        expect(result.error, variant).toBeUndefined();
+        const rows = sourcesOf(result);
+        const skipped = exitRows(result);
+        expect(skipped, variant).toHaveLength(1);
+        expect(skipped[0]?.path, variant).toBe(join(scratch.profilesDir, variant));
+        expect(skipped[0]?.reason, variant).toBe("dynamic-value");
+        expect(skipped[0]?.line, variant).toBe(11);
+        expect(rows.find((row) => row.kind === "hook")?.state, variant).toBe("absent");
+        expect(rows.filter((row) => row.state === "read"), variant).toHaveLength(3);
+        expect(result.stdout, variant).not.toContain(MIXED_MARKER);
+        expect(result.stderr, variant).not.toContain(MIXED_MARKER);
+        mappedSets.push(JSON.stringify(mappedOf(result)));
+        const proposal = normalized(
+          { ...result, stdout: proposalOf(result) } as Run,
+          scratch,
+          variant,
+        );
+        surfaces.push(proposal);
+        expect(result.stderr, variant).toContain(
+          `migrate skipped: ${join(scratch.profilesDir, variant)}: dynamic-value at line 11`,
+        );
+      } finally {
+        scratch.dispose();
+      }
+    }
+    expect(new Set(mappedSets).size).toBe(1);
+    expect(new Set(surfaces).size).toBe(1);
+  });
+});
+
+describe("GH-375 TC-MIG-017 removing the skip changes nothing else", () => {
+  test("the mapped entries and provider branch are identical across mixed, control and both reasons", async () => {
+    const bodies: string[] = [];
+    const mappedSets: string[] = [];
+    const runTree = async (label: string, files: Readonly<Record<string, string>>) => {
+      const scratch = tree(`gh375-control-${label}`);
+      try {
+        materialize(scratch, files);
+        const result = await run(scratch, ["migrate", "legacy", "--json"]);
+        bodies.push(proposalBody(proposalOf(result)));
+        mappedSets.push(JSON.stringify(mappedOf(result)));
+        return result;
+      } finally {
+        scratch.dispose();
+      }
+    };
+    const mixed = await runTree("mixed", mixedDirectory("m-dynamic.sh"));
+    expect(mixed.exitCode).toBe(1);
+    const control = await runTree("control", mixedControl());
+    expect(control.exitCode).toBe(0);
+    const dynamic = await runTree("dynamic", {
+      ...mixedControl(),
+      "m-dynamic.sh": reasonVariant("dynamic-value"),
+    });
+    const shell = await runTree("shell", {
+      ...mixedControl(),
+      "m-dynamic.sh": reasonVariant("shell-construct"),
+    });
+    expect(new Set(mappedSets).size).toBe(1);
+    expect(new Set(bodies).size).toBe(1);
+    expect(exitRows(dynamic)[0]?.reason).toBe("dynamic-value");
+    expect(exitRows(shell)[0]?.reason).toBe("shell-construct");
+  });
+});
+
+describe("GH-375 TC-MIG-018 exactly one verdict row per selected source", () => {
+  test("rows partition into read and absent, are unique and ordered, and counts agree", async () => {
+    const mixedTree = tree("gh375-rows-mixed");
+    const hookTree = tree("gh375-rows-hook");
+    const emptyTree = tree("gh375-rows-empty");
+    try {
+      materialize(mixedTree, mixedDirectory("a-dynamic.sh"));
+      materialize(hookTree, { "a.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n" });
+      hookTree.write(hookTree.hookPath, staticHook());
+      const mixed = await run(mixedTree, ["migrate", "legacy", "--json"]);
+      const withHook = await run(hookTree, ["migrate", "legacy", "--json"]);
+      for (const result of [mixed, withHook]) {
+        const rows = sourcesOf(result);
+        expect(new Set(rows.map((row) => row.path)).size).toBe(rows.length);
+        expect(rows.every((row) => ["read", "absent", "skipped"].includes(row.state))).toBe(true);
+        expect(rows.filter((row) => row.state !== "absent")).toHaveLength(
+          rows.filter((row) => row.state === "read" || row.state === "skipped").length,
+        );
+        const report = reportOf(result);
+        expect(Object.keys(report).sort()).toEqual(["mapped", "sources", "unmapped"]);
+        expect(report.skipped).toBeUndefined();
+      }
+      const ordered = sourcesOf(withHook).map((row) => row.path);
+      expect(ordered[ordered.length - 1]).toBe(hookTree.hookPath);
+      const empty = await run(emptyTree, ["migrate", "legacy", "--json"]);
+      expect(empty.exitCode).toBe(1);
+      expect(empty.error?.code).toBe("provider.migrate.refused");
+      expect(empty.error?.summary).toContain("no-source");
+      expect(empty.data).toBeUndefined();
+    } finally {
+      mixedTree.dispose();
+      hookTree.dispose();
+      emptyTree.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-019 a clean verdict exits 0 and names every source", () => {
+  test("two static files and no hook; then a static hook arm", async () => {
+    const scratch = tree("gh375-clean");
+    const withHook = tree("gh375-clean-hook");
+    try {
+      materialize(scratch, {
+        "a.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n",
+        "b.sh": "ADOS_ZAI_BUFFER_SECONDS=7200\n",
+      });
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.error).toBeUndefined();
+      expect(exitRows(result)).toHaveLength(0);
+      expect(result.stderr).not.toContain("migrate skipped:");
+      expect(sourcesOf(result).filter((row) => row.state === "read")).toHaveLength(2);
+      expect(sourcesOf(result).find((row) => row.kind === "hook")?.state).toBe("absent");
+      const proposal = proposalOf(result);
+      expect(proposal).toContain(join(scratch.profilesDir, "a.sh"));
+      expect(proposal).toContain(join(scratch.profilesDir, "b.sh"));
+      expect(proposal).not.toContain(`# sources read: ${scratch.profilesDir}\n`);
+
+      materialize(withHook, { "a.sh": "ADOS_ZAI_PEAK_START_UTC=21600\n" });
+      withHook.write(withHook.hookPath, staticHook());
+      const hooked = await run(withHook, ["migrate", "legacy", "--json"]);
+      expect(hooked.exitCode).toBe(0);
+      expect(sourcesOf(hooked).find((row) => row.kind === "hook")?.state).toBe("read");
+    } finally {
+      scratch.dispose();
+      withHook.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-020 a partial verdict is data at exit 1 with no error identity", () => {
+  test("the mixed tree exits 1 with data; the control exits 0; the summary names the counts and skip", async () => {
+    const scratch = tree("gh375-partial");
+    const control = tree("gh375-partial-control");
+    try {
+      materialize(scratch, mixedDirectory("a-dynamic.sh"));
+      materialize(control, mixedControl());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(1);
+      expect(result.error).toBeUndefined();
+      expect(result.data?.proposal).toBeDefined();
+      expect(result.data?.report).toBeDefined();
+      const human = await run(scratch, ["migrate", "legacy"]);
+      expect(human.exitCode).toBe(1);
+      expect(human.stderr).toContain("migrate legacy partial:");
+      expect(human.stderr).toContain("migrate skipped:");
+      expect(human.stderr).toContain("dynamic-value at line 11");
+      const clean = await run(control, ["migrate", "legacy", "--json"]);
+      expect(clean.exitCode).toBe(0);
+    } finally {
+      scratch.dispose();
+      control.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-021 a total refusal with nothing admitted is no-mappable-source", () => {
+  test("names every skipped source, emits no proposal, writes nothing", async () => {
+    const scratch = tree("gh375-refusal-none");
+    try {
+      materialize(scratch, {
+        "a.sh": reasonVariant("dynamic-value"),
+        "b.sh": reasonVariant("shell-construct"),
+      });
+      const before = treeSnapshot(scratch.root);
+      const result = await run(scratch, ["migrate", "legacy", "--write", "--json"]);
+      expect(result.exitCode).toBe(1);
+      expect(result.error?.code).toBe("provider.migrate.refused");
+      const summary = String(result.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain("2 selected sources");
+      expect(summary).toContain(join(scratch.profilesDir, "a.sh"));
+      expect(summary).toContain(join(scratch.profilesDir, "b.sh"));
+      expect(summary).toContain("dynamic-value at line 11");
+      expect(summary).toContain("shell-construct at line 11");
+      expect(result.data).toBeUndefined();
+      expect(result.stdout).not.toContain("provider:");
+      expect(treeSnapshot(scratch.root)).toEqual(before);
+      expect(existsSync(join(scratch.repo, CONFIG_DIR))).toBe(false);
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-022 the all-unmapped refusal names every admitted source and name", () => {
+  test("one admitted all-unmapped source, then two admitted plus a skip", async () => {
+    const armA = tree("gh375-unmapped-a");
+    const armB = tree("gh375-unmapped-b");
+    try {
+      materialize(armA, { "a.sh": "ADOS_HOOK_AGENT=pm\n" });
+      const resultA = await run(armA, ["migrate", "legacy", "--json"]);
+      expect(resultA.exitCode).toBe(1);
+      const summaryA = String(resultA.error?.summary);
+      expect(summaryA).toContain("no-mappable-source");
+      expect(summaryA).toContain("1 admitted source, none mappable");
+      expect(summaryA).toContain(join(armA.profilesDir, "a.sh"));
+      expect(summaryA).toContain("ADOS_HOOK_AGENT");
+      expect(resultA.data).toBeUndefined();
+
+      materialize(armB, {
+        "a.sh": "ADOS_HOOK_AGENT=pm\n",
+        "b.sh": "OC_ADOS_AGENT_X_MODEL=some/model\n",
+        "c.sh": reasonVariant("dynamic-value"),
+      });
+      const resultB = await run(armB, ["migrate", "legacy", "--json"]);
+      const summaryB = String(resultB.error?.summary);
+      expect(summaryB).toContain("2 admitted sources, none mappable");
+      for (const name of ["a.sh", "b.sh", "c.sh"]) {
+        expect(summaryB).toContain(join(armB.profilesDir, name));
+      }
+      expect(summaryB).toContain("ADOS_HOOK_AGENT");
+      expect(summaryB).toContain("OC_ADOS_AGENT_X_MODEL");
+      expect(summaryB).toContain("dynamic-value at line 11");
+      expect(resultB.stdout).not.toContain("some/model");
+    } finally {
+      armA.dispose();
+      armB.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-023 --file reads two of four and never lists the directory", () => {
+  test("only named files are read, and reordered/repeated flags are byte-identical", async () => {
+    const scratch = tree("gh375-selection");
+    const control = tree("gh375-selection-control");
+    try {
+      materialize(scratch, SELECTION_FILES);
+      materialize(control, SELECTION_CONTROL);
+      const named = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "b.sh",
+        "--file",
+        "d.sh",
+        "--json",
+      ]);
+      expect(named.exitCode).toBe(0);
+      expect(named.counts.lists).toEqual([]);
+      const readProfiles = named.counts.reads.filter((path) => path.includes(scratch.profilesDir));
+      expect(readProfiles.sort()).toEqual([
+        join(scratch.profilesDir, "b.sh"),
+        join(scratch.profilesDir, "d.sh"),
+      ]);
+      expect(sourcesOf(named).filter((row) => row.kind === "profiles")).toHaveLength(2);
+      const controlRun = await run(control, ["migrate", "legacy", "--json"]);
+      expect(JSON.stringify(mappedOf(named))).toBe(JSON.stringify(mappedOf(controlRun)));
+      const repeated = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "d.sh",
+        "--file",
+        "b.sh",
+        "--file",
+        "d.sh",
+        "--json",
+      ]);
+      expect(repeated.stdout).toBe(named.stdout);
+      expect(repeated.stderr).toBe(named.stderr);
+      expect(repeated.counts.reads.filter((path) => path.endsWith("b.sh"))).toHaveLength(1);
+    } finally {
+      scratch.dispose();
+      control.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-024 selection containment refuses non-basenames before the filesystem", () => {
+  test("separator, .., absolute and non-.sh values are refused with zero operations", async () => {
+    const scratch = tree("gh375-containment");
+    try {
+      materialize(scratch, SELECTION_FILES);
+      for (const value of ["../x.sh", "a/b.sh", "/tmp/x.sh", "foo"]) {
+        const result = await run(scratch, [
+          "migrate",
+          "legacy",
+          "--profiles-dir",
+          scratch.profilesDir,
+          "--file",
+          value,
+          "--json",
+        ]);
+        expect(result.exitCode, value).toBe(1);
+        expect(result.error?.code, value).toBe("input.value.rejected");
+        expect(String(result.error?.summary), value).toContain(
+          'migrate legacy --file takes a bare .sh basename; a separator, ".." or an absolute path is refused',
+        );
+        expect(result.counts.reads, value).toEqual([]);
+        expect(result.counts.lists, value).toEqual([]);
+        expect(result.counts.exists, value).toEqual([]);
+      }
+    } finally {
+      scratch.dispose();
+    }
+  });
+
+  test("a symlink inside the directory is followed as placed, and never selects the hook", async () => {
+    const scratch = tree("gh375-symlink");
+    try {
+      const elsewhere = join(scratch.root, "elsewhere");
+      scratch.write(join(elsewhere, "linked.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      mkdirSync(scratch.profilesDir, { recursive: true });
+      symlinkSync(join(elsewhere, "linked.sh"), join(scratch.profilesDir, "linked.sh"));
+      const discovered = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(discovered.exitCode).toBe(0);
+      expect(discovered.counts.reads).toContain(join(scratch.profilesDir, "linked.sh"));
+      expect(proposalOf(discovered)).toContain("startSecondsOfDay: 21600");
+      const named = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "linked.sh",
+        "--json",
+      ]);
+      expect(named.exitCode).toBe(0);
+      expect(named.counts.lists).toEqual([]);
+      expect(named.counts.reads).toContain(join(scratch.profilesDir, "linked.sh"));
+      const escape = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--file",
+        "../elsewhere/linked.sh",
+        "--json",
+      ]);
+      expect(escape.error?.code).toBe("input.value.rejected");
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () => {
+  test("a present, an absent and an unreadable name are classified independently", async () => {
+    const scratch = tree("gh375-named");
+    try {
+      scratch.write(join(scratch.profilesDir, "present.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      scratch.write(scratch.hookPath, "ADOS_ZAI_BUFFER_SECONDS=7200\n");
+      mkdirSync(join(scratch.profilesDir, "unreadable.sh"), { recursive: true });
+      const result = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "present.sh",
+        "--file",
+        "absent.sh",
+        "--file",
+        "unreadable.sh",
+        "--json",
+      ]);
+      expect(result.exitCode).toBe(1);
+      const rows = sourcesOf(result);
+      expect(rows.find((row) => row.path.endsWith("present.sh"))?.state).toBe("read");
+      const absent = rows.find((row) => row.path.endsWith("absent.sh"));
+      expect(absent?.state).toBe("skipped");
+      expect(absent?.reason).toBe("no-source");
+      expect(absent?.line).toBeUndefined();
+      const unreadable = rows.find((row) => row.path.endsWith("unreadable.sh"));
+      expect(unreadable?.reason).toBe("unreadable-source");
+      expect(rows.find((row) => row.kind === "hook")?.state).toBe("read");
+      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_PEAK_START_UTC")).toBe(true);
+
+      const absentHook = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "present.sh",
+        "--hook",
+        join(scratch.root, "no-hook"),
+        "--json",
+      ]);
+      expect(sourcesOf(absentHook).find((row) => row.kind === "hook")?.state).toBe("absent");
+    } finally {
+      scratch.dispose();
+    }
+  });
+
+  test("a declared but missing directory and the all-named-absent set are no-mappable-source", async () => {
+    const scratch = tree("gh375-named-refusal");
+    try {
+      const missing = join(scratch.root, "missing-profiles");
+      const result = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        missing,
+        "--file",
+        "a.sh",
+        "--file",
+        "b.sh",
+        "--hook",
+        join(scratch.root, "no-hook"),
+        "--json",
+      ]);
+      expect(result.exitCode).toBe(1);
+      const summary = String(result.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain(join(missing, "a.sh"));
+      expect(summary).toContain(join(missing, "b.sh"));
+      expect(result.data).toBeUndefined();
+
+      scratch.write(join(scratch.profilesDir, "present.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      const everyAbsent = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "absent.sh",
+        "--file",
+        "missing.sh",
+        "--hook",
+        join(scratch.root, "no-hook"),
+        "--json",
+      ]);
+      const absentSummary = String(everyAbsent.error?.summary);
+      expect(absentSummary).toContain("no-mappable-source");
+      expect(absentSummary).not.toContain("refused (no-source)");
+      expect(absentSummary).toContain("absent.sh");
+      expect(absentSummary).toContain("missing.sh");
+    } finally {
+      scratch.dispose();
+    }
+  });
+
+  test("no prior identity names each file under its bare basename inside the summary", async () => {
+    const scratch = tree("gh375-named-noprior");
+    try {
+      const result = await run(
+        scratch,
+        ["migrate", "legacy", "--file", "a.sh", "--file", "b.sh", "--json"],
+        { withoutPrior: true },
+      );
+      const summary = String(result.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain("a.sh");
+      expect(summary).toContain("b.sh");
+      expect(summary).toContain("profiles directory is not declared");
+      expect(summary).not.toContain(scratch.profilesDir);
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-026 the shipped hook's shape is refused as a construct", () => {
+  test("75,217 bytes / 1,672 lines / line 133 is shell-construct and never size", async () => {
+    const scratch = tree("gh375-hook-shape");
+    try {
+      const shape = hookShape();
+      expect(Buffer.byteLength(shape, "utf8")).toBe(HOOK_BYTES);
+      expect(shape.split("\n").length - 1).toBe(HOOK_LINES);
+      const hookPath = join(scratch.root, "hook-shape.sh");
+      writeFileSync(hookPath, shape);
+      const result = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        join(scratch.root, "absent-profiles"),
+        "--hook",
+        hookPath,
+        "--json",
+      ]);
+      expect(result.exitCode).toBe(1);
+      const summary = String(result.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain(hookPath);
+      expect(summary).toContain("shell-construct");
+      expect(summary).toContain(`at line ${HOOK_FIRST_OFFENDING_LINE}`);
+      expect(summary).not.toContain("oversized-source");
+      expect(summary).not.toContain("262144");
+      expect(result.stdout).not.toContain(HOOK_MARKER);
+      expect(result.stderr).not.toContain(HOOK_MARKER);
+      expect(result.data).toBeUndefined();
+      expect(result.counts.reads.filter((path) => path === hookPath)).toHaveLength(1);
+
+      const twin = join(scratch.root, "twin.sh");
+      writeFileSync(twin, hookDeclarativeTwin());
+      const accepted = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        join(scratch.root, "absent-profiles"),
+        "--hook",
+        twin,
+        "--json",
+      ]);
+      expect(accepted.exitCode).toBe(0);
+
+      const large = join(scratch.root, "large-static.sh");
+      writeFileSync(large, largeStaticFixture());
+      const largeRun = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        join(scratch.root, "absent-profiles"),
+        "--hook",
+        large,
+        "--json",
+      ]);
+      expect(largeRun.exitCode).toBe(0);
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () => {
+  test("byte and line edges are admitted or skipped naming the bound", async () => {
+    for (const bytes of [262143, 262144, 262145]) {
+      const scratch = tree(`gh375-bytes-${bytes}`);
+      try {
+        scratch.write(join(scratch.profilesDir, "zai.sh"), paddedBytes(bytes));
+        const result = await run(scratch, ["migrate", "legacy", "--json"]);
+        if (bytes <= 262144) {
+          expect(result.exitCode, String(bytes)).toBe(0);
+          expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toBe(
+            true,
+          );
+        } else {
+          expect(result.exitCode).toBe(1);
+          expect(String(result.error?.summary)).toContain(
+            `is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144`,
+          );
+          expect(result.stdout).not.toContain(BOUND_MARKER);
+        }
+      } finally {
+        scratch.dispose();
+      }
+    }
+    for (const lines of [1999, 2000, 2001]) {
+      const scratch = tree(`gh375-lines-${lines}`);
+      try {
+        scratch.write(join(scratch.profilesDir, "zai.sh"), paddedLines(lines));
+        const result = await run(scratch, ["migrate", "legacy", "--json"]);
+        if (lines <= 2000) expect(result.exitCode, String(lines)).toBe(0);
+        else expect(String(result.error?.summary)).toContain("PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000");
+      } finally {
+        scratch.dispose();
+      }
+    }
+  });
+
+  test("fixture A is clean at 64, fixture B refuses at 65, and the count skips are not read", async () => {
+    const clean = tree("gh375-count-a");
+    const refuse = tree("gh375-count-b");
+    try {
+      materialize(clean, countFixtureA());
+      const cleanRun = await run(clean, ["migrate", "legacy", "--json"]);
+      expect(cleanRun.exitCode).toBe(0);
+      expect(sourcesOf(cleanRun).filter((row) => row.state === "read")).toHaveLength(64);
+      expect(mappedOf(cleanRun).filter((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toHaveLength(1);
+
+      materialize(refuse, countFixtureB());
+      const sixtyFive = join(refuse.profilesDir, "p064.sh");
+      const refuseRun = await run(refuse, ["migrate", "legacy", "--json"]);
+      expect(refuseRun.exitCode).toBe(1);
+      const summary = String(refuseRun.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain(sixtyFive);
+      expect(summary).toContain("PROVIDER_MIGRATE_MAX_SOURCES = 64");
+      expect(refuseRun.counts.reads).not.toContain(sixtyFive);
+      expect(refuseRun.data).toBeUndefined();
+    } finally {
+      clean.dispose();
+      refuse.dispose();
+    }
+  });
+
+  test("a 64-plus-hook run is partial and the 65-plus-hook refusal names both count skips", async () => {
+    const plusHook = tree("gh375-count-c");
+    const refusePlusHook = tree("gh375-count-d");
+    try {
+      materialize(plusHook, countFixtureA());
+      plusHook.write(plusHook.hookPath, staticHook());
+      const partial = await run(plusHook, ["migrate", "legacy", "--json"]);
+      expect(partial.exitCode).toBe(1);
+      const hookRow = sourcesOf(partial).find((row) => row.kind === "hook");
+      expect(hookRow?.state).toBe("skipped");
+      expect(hookRow?.reason).toBe("oversized-source");
+      expect(partial.counts.reads).not.toContain(plusHook.hookPath);
+
+      materialize(refusePlusHook, countFixtureB());
+      refusePlusHook.write(refusePlusHook.hookPath, staticHook());
+      const refused = await run(refusePlusHook, ["migrate", "legacy", "--json"]);
+      const summary = String(refused.error?.summary);
+      expect(summary).toContain(join(refusePlusHook.profilesDir, "p064.sh"));
+      expect(summary).toContain(refusePlusHook.hookPath);
+      expect(refused.counts.reads).not.toContain(join(refusePlusHook.profilesDir, "p064.sh"));
+      expect(refused.counts.reads).not.toContain(refusePlusHook.hookPath);
+    } finally {
+      plusHook.dispose();
+      refusePlusHook.dispose();
+    }
+  });
+
+  test("every bound-shaped flag is an invocation refusal", async () => {
+    const scratch = tree("gh375-bound-flags");
+    try {
+      for (const flag of ["--max-bytes", "--hook-max-bytes", "--source-max-bytes", "--file-size"]) {
+        const result = await run(scratch, ["migrate", "legacy", flag, "999", "--json"]);
+        expect(result.exitCode, flag).toBe(1);
+        expect(result.error, flag).toBeDefined();
+      }
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-028 execution canaries across all three verdicts", () => {
+  test("no canary is created and the recording file is never read", async () => {
+    const scratch = tree("gh375-canary");
+    try {
+      const canaryBase = join(scratch.root, "canary");
+      const recording = join(scratch.root, "recording.sh");
+      scratch.write(recording, recordingSource());
+      scratch.write(join(scratch.profilesDir, "hostile.sh"), hostileSource(canaryBase, recording));
+      const skippedOnly = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(skippedOnly.exitCode).toBe(1);
+      scratch.write(join(scratch.profilesDir, "static.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      const partial = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(partial.exitCode).toBe(1);
+      expect(partial.data?.proposal).toBeDefined();
+      rmSync(join(scratch.profilesDir, "hostile.sh"));
+      const clean = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(clean.exitCode).toBe(0);
+      for (const suffix of canarySuffixes) expect(existsSync(`${canaryBase}${suffix}`), suffix).toBe(false);
+      expect(partial.counts.reads).not.toContain(recording);
+      expect(skippedOnly.counts.reads).not.toContain(recording);
+      const control = `${canaryBase}-control`;
+      Bun.spawnSync(["bash", "-c", `touch ${control}`]);
+      expect(existsSync(control)).toBe(true);
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-031 --write on a partial verdict carries the skip in its header", () => {
+  test("creates the document with the skipped header and exits 1; create-only stays", async () => {
+    const scratch = tree("gh375-write-partial");
+    const none = tree("gh375-write-none");
+    try {
+      materialize(scratch, mixedDirectory("a-dynamic.sh"));
+      const result = await run(scratch, ["migrate", "legacy", "--write", "--json"]);
+      expect(result.exitCode).toBe(1);
+      expect(result.error).toBeUndefined();
+      const data = result.data as { proposal: string; report: { writtenPath: string } };
+      expect(readFileSync(scratch.target, "utf8")).toBe(data.proposal);
+      expect(data.report.writtenPath).toBe(scratch.target);
+      const header = data.proposal.split("\n").filter((line) => line.startsWith("#"));
+      expect(header.some((line) => line.startsWith("# sources read:"))).toBe(true);
+      expect(header.some((line) => line.startsWith("# sources skipped:"))).toBe(true);
+      expect(header.some((line) => line.includes("dynamic-value at line 11"))).toBe(true);
+      expect(header.some((line) => line.startsWith("# sources absent:"))).toBe(true);
+      expect(header.some((line) => line.startsWith("# unmapped names:"))).toBe(true);
+      const before = readFileSync(scratch.target, "utf8");
+      const again = await run(scratch, ["migrate", "legacy", "--write", "--json"]);
+      expect(again.exitCode).toBe(1);
+      expect(String(again.error?.summary)).toContain("target-exists");
+      expect(readFileSync(scratch.target, "utf8")).toBe(before);
+
+      materialize(none, { "a.sh": "ADOS_HOOK_AGENT=pm\n" });
+      const refused = await run(none, ["migrate", "legacy", "--write", "--json"]);
+      expect(String(refused.error?.summary)).toContain("no-mappable-source");
+      expect(existsSync(join(none.repo, CONFIG_DIR))).toBe(false);
+    } finally {
+      scratch.dispose();
+      none.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-034 determinism across repeats, compositions and flag permutations", () => {
+  test("three repeats, two write orders and three --file permutations agree byte for byte", async () => {
+    const first = tree("gh375-det-a");
+    const second = tree("gh375-det-b");
+    try {
+      materialize(first, SELECTION_FILES);
+      const reversed = Object.entries(SELECTION_FILES).reverse();
+      for (const [name, text] of reversed) second.write(join(second.profilesDir, name), text);
+      const outputs: string[] = [];
+      for (let index = 0; index < 3; index += 1) {
+        const result = await run(first, ["migrate", "legacy", "--json"]);
+        expect(result.exitCode).toBe(0);
+        outputs.push(
+          `${result.stdout.replaceAll(first.root, "<root>")}${result.stderr.replaceAll(first.root, "<root>")}`,
+        );
+      }
+      const secondRun = await run(second, ["migrate", "legacy", "--json"]);
+      outputs.push(
+        `${secondRun.stdout.replaceAll(second.root, "<root>")}${secondRun.stderr.replaceAll(second.root, "<root>")}`,
+      );
+      expect(new Set(outputs).size).toBe(1);
+      const permutations = [
+        ["b.sh", "d.sh"],
+        ["d.sh", "b.sh"],
+        ["d.sh", "b.sh", "d.sh"],
+      ] as const;
+      const selected: string[] = [];
+      for (const files of permutations) {
+        const args = ["migrate", "legacy", "--profiles-dir", first.profilesDir];
+        for (const file of files) args.push("--file", file);
+        const result = await run(first, [...args, "--json"]);
+        expect(result.exitCode).toBe(0);
+        expect(result.counts.lists).toEqual([]);
+        expect(result.counts.reads.filter((path) => path.endsWith("b.sh"))).toHaveLength(1);
+        selected.push(result.stdout);
+      }
+      expect(new Set(selected).size).toBe(1);
+    } finally {
+      first.dispose();
+      second.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-039 the skip-reason precedence is fixed", () => {
+  test("size, readability, byte length, line count, then the grammar decides", async () => {
+    const runProbe = async (
+      label: string,
+      probe: string,
+      options: Parameters<typeof run>[2] = {},
+    ): Promise<SourceRow | undefined> => {
+      const scratch = tree(`gh375-precedence-${label}`);
+      try {
+        scratch.write(join(scratch.profilesDir, "static.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+        scratch.write(join(scratch.profilesDir, "probe.sh"), probe);
+        const result = await run(scratch, ["migrate", "legacy", "--json"], options);
+        return sourcesOf(result).find((row) => row.path.endsWith("probe.sh"));
+      } finally {
+        scratch.dispose();
+      }
+    };
+    const a1Tree = tree("gh375-precedence-a1-exact");
+    try {
+      a1Tree.write(join(a1Tree.profilesDir, "static.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      const probePath = join(a1Tree.profilesDir, "probe.sh");
+      a1Tree.write(probePath, reasonVariant("dynamic-value"));
+      const result = await run(a1Tree, ["migrate", "legacy", "--json"], {
+        sizes: { [probePath]: 262145 },
+        failRead: probePath,
+      });
+      const row = sourcesOf(result).find((entry) => entry.path === probePath);
+      expect(row?.reason).toBe("oversized-source");
+      expect(row?.line).toBeUndefined();
+      expect(result.counts.reads).not.toContain(probePath);
+    } finally {
+      a1Tree.dispose();
+    }
+
+    const a2Tree = tree("gh375-precedence-a2");
+    try {
+      a2Tree.write(join(a2Tree.profilesDir, "static.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      const probePath = join(a2Tree.profilesDir, "probe.sh");
+      a2Tree.write(probePath, paddedBytes(262145, "ADOS_HOOK_AGENT=$HOME"));
+      const result = await run(a2Tree, ["migrate", "legacy", "--json"], {
+        sizes: { [probePath]: 10 },
+      });
+      const row = sourcesOf(result).find((entry) => entry.path === probePath);
+      expect(row?.reason).toBe("oversized-source");
+      expect(row?.line).toBeUndefined();
+    } finally {
+      a2Tree.dispose();
+    }
+
+    const a3 = await runProbe("a3", paddedBytes(262145, "ADOS_HOOK_AGENT=$HOME"));
+    expect(a3?.reason).toBe("oversized-source");
+
+    const a4 = await runProbe("a4", `${reasonVariant("dynamic-value")}\nsource ./later.sh`);
+    expect(a4?.reason).toBe("dynamic-value");
+    expect(a4?.line).toBe(11);
+
+    const shellFirst = (() => {
+      const lines = Array.from({ length: 2 }, (_, index) => `# filler ${index + 1}`);
+      lines.push("source ./shared.sh");
+      while (lines.length < 12) lines.push(`# filler ${lines.length + 1}`);
+      lines.push("ADOS_HOOK_AGENT=$HOME");
+      return `${lines.join("\n")}\n`;
+    })();
+    const a5 = await runProbe("a5", shellFirst);
+    expect(a5?.reason).toBe("shell-construct");
+    expect(a5?.line).toBe(3);
+
+    const scratch = tree("gh375-precedence-a6");
+    try {
+      scratch.write(join(scratch.profilesDir, "static.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
+      const result = await run(scratch, [
+        "migrate",
+        "legacy",
+        "--profiles-dir",
+        scratch.profilesDir,
+        "--file",
+        "static.sh",
+        "--file",
+        "absent.sh",
+        "--json",
+      ]);
+      const row = sourcesOf(result).find((entry) => entry.path.endsWith("absent.sh"));
+      expect(row?.reason).toBe("no-source");
+      expect(row?.line).toBeUndefined();
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-040 selection failure and the empty set stay whole-run", () => {
+  test("an unlistable directory is unreadable-source; empty sets are no-source", async () => {
+    const unlistable = tree("gh375-selection-fail");
+    const empty = tree("gh375-empty");
+    const noScripts = tree("gh375-no-scripts");
+    try {
+      mkdirSync(unlistable.profilesDir, { recursive: true });
+      const result = await run(unlistable, ["migrate", "legacy", "--json"], {
+        failList: unlistable.profilesDir,
+      });
+      expect(result.exitCode).toBe(1);
+      expect(String(result.error?.summary)).toContain("unreadable-source");
+      expect(String(result.error?.summary)).toContain(unlistable.profilesDir);
+      expect(String(result.error?.summary)).not.toContain("no-mappable-source");
+
+      const emptyRun = await run(empty, ["migrate", "legacy", "--json"]);
+      expect(String(emptyRun.error?.summary)).toContain("no-source");
+      expect(String(emptyRun.error?.summary)).not.toContain("no-mappable-source");
+
+      mkdirSync(noScripts.profilesDir, { recursive: true });
+      noScripts.write(join(noScripts.profilesDir, "notes.txt"), "not a profile\n");
+      const noScriptsRun = await run(noScripts, ["migrate", "legacy", "--json"]);
+      expect(String(noScriptsRun.error?.summary)).toContain("no-source");
+      expect(String(noScriptsRun.error?.summary)).not.toContain("no-mappable-source");
+    } finally {
+      unlistable.dispose();
+      empty.dispose();
+      noScripts.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-041 the reference-host evidence reproduces nine skips", () => {
+  test("eight dynamic profiles and the measured hook refuse with nine named skips", async () => {
+    const scratch = tree("gh375-reference-host");
+    try {
+      materialize(scratch, referenceProfiles());
+      scratch.write(scratch.hookPath, referenceHook());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(1);
+      const summary = String(result.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain("9 selected sources");
+      REFERENCE_HOST_LINES.forEach((line, index) => {
+        expect(summary).toContain(join(scratch.profilesDir, `profile-${index + 1}.sh`));
+        expect(summary).toContain(`dynamic-value at line ${line}`);
+      });
+      expect(summary).toContain(scratch.hookPath);
+      expect(summary).toContain("shell-construct at line 133");
+      expect(result.data).toBeUndefined();
+      for (const path of result.counts.reads) expect(path.startsWith(scratch.root)).toBe(true);
+      expect(existsSync(join(scratch.repo, CONFIG_DIR))).toBe(false);
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => {
+  test("the source stays admitted, the name is unmapped, no literal reaches a surface", async () => {
+    const scratch = tree("gh375-disclosure");
+    try {
+      scratch.write(join(scratch.profilesDir, "a.sh"), flagBesideMapping());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.error).toBeUndefined();
+      const rows = sourcesOf(result);
+      expect(rows.find((row) => row.path.endsWith("a.sh"))?.state).toBe("read");
+      expect(exitRows(result)).toHaveLength(0);
+      const report = reportOf(result) as { unmapped: string[] };
+      expect(report.unmapped).toContain("ADOS_ZAI_QUOTA_DISABLED");
+      const proposal = proposalOf(result);
+      expect(proposal).toContain("startSecondsOfDay: 21600");
+      expect(proposal).not.toContain("enabled:");
+      for (const surface of [result.stdout, result.stderr, JSON.stringify(report), proposal]) {
+        expect(surface).not.toContain(DISCLOSURE_MARKER);
+        expect(surface).not.toContain("yes");
+      }
+
+      const flagOnlyTree = tree("gh375-disclosure-only");
+      try {
+        flagOnlyTree.write(join(flagOnlyTree.profilesDir, "a.sh"), flagOnly());
+        const only = await run(flagOnlyTree, ["migrate", "legacy", "--json"]);
+        const summary = String(only.error?.summary);
+        expect(summary).toContain("no-mappable-source");
+        expect(summary).toContain(join(flagOnlyTree.profilesDir, "a.sh"));
+        expect(summary).toContain("ADOS_ZAI_QUOTA_DISABLED");
+        expect(summary).not.toContain("yes");
+      } finally {
+        flagOnlyTree.dispose();
+      }
+    } finally {
+      scratch.dispose();
+    }
+  });
+
+  test("the accepted literals keep their delivered mapping", async () => {
+    const scratch = tree("gh375-disclosure-accepted");
+    try {
+      materialize(scratch, {
+        "a.sh": acceptedOne(),
+        "b.sh": acceptedZero(),
+        "c.sh": flagAbsent(),
+      });
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(proposalOf(result)).toContain("enabled: false");
+      expect(mappedOf(result).filter((entry) => entry.name === "ADOS_ZAI_QUOTA_DISABLED")).toHaveLength(1);
+      const absentSource = sourcesOf(result).find((row) => row.path.endsWith("c.sh"));
+      expect(absentSource?.state).toBe("read");
+    } finally {
+      scratch.dispose();
+    }
+  });
+});
+
+describe("GH-375 TC-MIG-043 a name declared twice is carried once, from the first source", () => {
+  test("the first source wins, the later source keeps its other names, and flag order is not an input", async () => {
+    const scratch = tree("gh375-duplicate");
+    const reversed = tree("gh375-duplicate-reversed");
+    try {
+      materialize(scratch, duplicateFiles());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const duplicates = mappedOf(result).filter((entry) => entry.name === DUPLICATE_NAME);
+      expect(duplicates).toHaveLength(1);
+      expect(proposalOf(result)).toContain(`bufferSeconds: ${FIRST_LITERAL}`);
+      expect(proposalOf(result)).not.toContain(`bufferSeconds: ${LATER_LITERAL}`);
+      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toBe(true);
+      expect(sourcesOf(result).find((row) => row.path.endsWith("b.sh"))?.state).toBe("read");
+
+      scratch.write(scratch.hookPath, duplicateHook());
+      const withHook = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(mappedOf(withHook).filter((entry) => entry.name === DUPLICATE_NAME)).toHaveLength(1);
+      expect(proposalOf(withHook)).toContain(`bufferSeconds: ${FIRST_LITERAL}`);
+
+      const entries = Object.entries(duplicateFiles()).reverse();
+      for (const [name, text] of entries) reversed.write(join(reversed.profilesDir, name), text);
+      const reversedRun = await run(reversed, ["migrate", "legacy", "--json"]);
+      expect(
+        mappedOf(reversedRun).filter((entry) => entry.name === DUPLICATE_NAME),
+      ).toHaveLength(1);
+      expect(proposalOf(reversedRun)).toContain(`bufferSeconds: ${FIRST_LITERAL}`);
+    } finally {
+      scratch.dispose();
+      reversed.dispose();
+    }
   });
 });

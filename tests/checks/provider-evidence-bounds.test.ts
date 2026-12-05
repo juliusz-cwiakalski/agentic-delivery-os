@@ -323,7 +323,7 @@ describe("GH-350 m4 the bounded readers size-check before reading", () => {
     expect(reads).toBe(0);
   });
 
-  test("an oversized migration source is refused without a read, and the post-read check still guards", async () => {
+  test("an oversized migration source is a skip without a read, and the post-read check still guards", async () => {
     const { readProviderMigrateSources } = await import(
       "../../packages/adapters/src/file/provider-migrate-source"
     );
@@ -344,8 +344,24 @@ describe("GH-350 m4 the bounded readers size-check before reading", () => {
         },
       },
     });
-    expect(sized.ok).toBe(false);
-    if (!sized.ok) expect(sized.reason).toBe("oversized-source");
+    expect(sized.ok).toBe(true);
+    if (sized.ok) {
+      expect(sized.states).toEqual([
+        {
+          kind: "profiles",
+          path: "/bounded/profiles/zai.sh",
+          state: "skipped",
+          reason: "oversized-source",
+        },
+        {
+          kind: "hook",
+          path: "(no prior identity declared)",
+          state: "absent",
+        },
+      ]);
+      expect(sized.skips[0]?.reason).toBe("oversized-source");
+      expect(sized.skips[0]?.summary).toContain(String(PROVIDER_MIGRATE_SOURCE_MAX_BYTES));
+    }
     expect(reads).toBe(0);
 
     const unsized = readProviderMigrateSources({
@@ -357,7 +373,7 @@ describe("GH-350 m4 the bounded readers size-check before reading", () => {
         readText: () => "A".repeat(PROVIDER_MIGRATE_SOURCE_MAX_BYTES + 1),
       },
     });
-    expect(unsized.ok).toBe(false);
-    if (!unsized.ok) expect(unsized.reason).toBe("oversized-source");
+    expect(unsized.ok).toBe(true);
+    if (unsized.ok) expect(unsized.skips[0]?.reason).toBe("oversized-source");
   });
 });
