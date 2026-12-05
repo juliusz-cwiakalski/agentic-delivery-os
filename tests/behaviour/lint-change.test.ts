@@ -425,8 +425,8 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
     if (readNone.ok) expect(readNone.report.findings).toEqual([]);
 
     harness.dispose();
-    harness = createHarness({ milestoneUnreadable: true });
-    const unread = lintChange(harness.runtime, CHANGE_REF);
+    harness = createHarness();
+    const unread = lintChange({ ...harness.runtime, milestoneUnreadable: true }, CHANGE_REF);
     expect(unread.ok).toBe(true);
     if (!unread.ok) return;
     expect(unread.report.findings).toEqual([]);

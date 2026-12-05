@@ -175,8 +175,6 @@ export type HarnessOptions = {
   readonly gateNames?: readonly string[];
   readonly literals?: readonly string[];
   readonly literalCaps?: () => readonly string[];
-  /** The milestone expectation the read enforces (S-2): a provider returning undefined is unread. */
-  readonly milestone?: PreflightRuntime["milestone"];
   readonly pathCaps?: () => readonly string[];
   readonly searchLiteral?: (literal: string) => PreflightLiteralSearch;
   readonly typedBlock?: PreflightTypedBlockFacts;
@@ -284,7 +282,6 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
         unreadable: [],
       })),
     gateNames: options.gateNames ?? [KNOWN_GATE, "TS aggregate check"],
-    ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
     ...(options.typedBlock === undefined ? {} : { typedBlock: options.typedBlock }),
   };
 
