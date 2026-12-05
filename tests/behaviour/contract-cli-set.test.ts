@@ -196,7 +196,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     const formM5 = writeForm(
       target,
       "milestone-m5.yaml",
-      CONTRACT_V1.replace('kind: "feature"', 'kind: "feature"\nmilestone: "M5: the moved milestone"'),
+      CONTRACT_V1.replace(
+        'kind: "feature"',
+        'kind: "feature"\nmilestone: "M5: the moved milestone"',
+      ),
     );
     const moved = await invoke(target, ["set", CHANGE_REF, "--from-file", formM5], {
       "--from-file": formM5,

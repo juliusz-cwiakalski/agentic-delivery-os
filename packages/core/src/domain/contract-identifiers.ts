@@ -190,7 +190,9 @@ export const allocateIdentifiers = (input: ContractAllocationInput): ContractAll
   // whole-reference substitution can never be ambiguous.
   const aliasNames = Object.keys(aliases);
   for (const [index, alias] of aliasNames.entries()) {
-    const nested = aliasNames.find((other, otherIndex) => otherIndex !== index && other.includes(alias));
+    const nested = aliasNames.find(
+      (other, otherIndex) => otherIndex !== index && other.includes(alias),
+    );
     if (nested === undefined) continue;
     failures.push(
       invalid(

@@ -446,7 +446,11 @@ describe("TC-PREFLIGHT-009d a provider-supplied comment set is carried with its 
         {
           ...baseIssue,
           comments: [
-            { id: 1, body: "```typed-block\n- {id: TB-1, statement: one}\n```", user: { login: "owner" } },
+            {
+              id: 1,
+              body: "```typed-block\n- {id: TB-1, statement: one}\n```",
+              user: { login: "owner" },
+            },
             { id: 2, body: "a second comment" },
           ],
         },

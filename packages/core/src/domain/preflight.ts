@@ -175,12 +175,7 @@ export type PreflightCommandRun = {
 };
 
 /** A ticket's typed block, read through the tracker primitive and injected here. */
-export const PREFLIGHT_TYPED_BLOCK_STATES = [
-  "read",
-  "absent",
-  "malformed",
-  "unreadable",
-] as const;
+export const PREFLIGHT_TYPED_BLOCK_STATES = ["read", "absent", "malformed", "unreadable"] as const;
 
 /** One typed-block state. */
 export type PreflightTypedBlockState = (typeof PREFLIGHT_TYPED_BLOCK_STATES)[number];
@@ -703,7 +698,9 @@ const literalCheck = (input: {
     `${String(all.length)} occurrences found, ${String(occurrences.length)} reported with their path and surface`,
     ...(omittedOccurrences === 0
       ? []
-      : [`the ${String(MAX_PREFLIGHT_LITERAL_OCCURRENCES)}-occurrence cap omitted ${String(omittedOccurrences)}`]),
+      : [
+          `the ${String(MAX_PREFLIGHT_LITERAL_OCCURRENCES)}-occurrence cap omitted ${String(omittedOccurrences)}`,
+        ]),
     `${String(filesRead)} files read`,
     ...(input.runtime.literalCaps?.() ?? []),
     ...(truncated ? ["the 5,000-file cap truncated the walk"] : []),

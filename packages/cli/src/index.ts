@@ -359,11 +359,7 @@ const explicitHarnessDetail = (value: unknown): CommandFailureHarnessDetail | un
  * is capped and the nesting depth is capped, and the projection names what it
  * omitted. The source report is never mutated.
  */
-const boundedReportValue = (
-  value: unknown,
-  depth: number,
-  omitted: { count: number },
-): unknown => {
+const boundedReportValue = (value: unknown, depth: number, omitted: { count: number }): unknown => {
   if (typeof value === "string") {
     return value.length <= COMMAND_FAILURE_REPORT_MAX_STRING_CHARS
       ? value

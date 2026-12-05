@@ -3687,7 +3687,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /** A changed path whose lines can carry a code literal; docs/generated are excluded. */
     const CODE_PATH = /\.[cm]?[jt]sx?$|\.[a-z]{1,4}$/u;
     const isChangedCodePath = (path: string): boolean =>
-      CODE_PATH.test(path) && !path.startsWith("doc/") && !path.endsWith(".md") && !path.startsWith(".github/");
+      CODE_PATH.test(path) &&
+      !path.startsWith("doc/") &&
+      !path.endsWith(".md") &&
+      !path.startsWith(".github/");
     /** The changed-literal caps the preflight discloses beside the result (N-15). */
     const changedLiteralDisclosure: string[] = [];
     /** The offline literal search: a bounded worktree walk, no git, no network. */

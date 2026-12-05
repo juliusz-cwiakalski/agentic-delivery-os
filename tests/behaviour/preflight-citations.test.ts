@@ -217,7 +217,11 @@ describe("TC-PREFLIGHT-001c a test-case id, a heading and a list index resolve a
     expect(resolveAnchorInContent("config.json", config, "commandPolicy.allow.0")).toBe(true);
     // A prose substring is still not a resolved anchor.
     expect(
-      resolveAnchorInContent("probe.md", "the probe mentions the TC-LAYER-001 token", "TC-LAYER-001"),
+      resolveAnchorInContent(
+        "probe.md",
+        "the probe mentions the TC-LAYER-001 token",
+        "TC-LAYER-001",
+      ),
     ).toBe(false);
   });
 });

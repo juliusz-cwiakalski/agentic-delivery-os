@@ -167,7 +167,16 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
     );
     const phased = await run(
       target,
-      ["add", CHANGE_REF, "--section", "work", "--from-file", phasePath, "--role", "contract-author"],
+      [
+        "add",
+        CHANGE_REF,
+        "--section",
+        "work",
+        "--from-file",
+        phasePath,
+        "--role",
+        "contract-author",
+      ],
       true,
     );
     const phasedData = dataOf(phased);

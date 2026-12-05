@@ -81,7 +81,15 @@ describe("TC-EXAMPLES-001/002 every identifier survives the re-emission", () => 
     const text = read(EXAMPLES.small);
     const file = join(ROOT, EXAMPLES.small);
     const runtime = {
-      read: () => ({ ok: true as const, folder: join(ROOT, "doc/planning/concepts/structured-change-artifacts/examples/small-GH-389"), file, bytes: text }),
+      read: () => ({
+        ok: true as const,
+        folder: join(
+          ROOT,
+          "doc/planning/concepts/structured-change-artifacts/examples/small-GH-389",
+        ),
+        file,
+        bytes: text,
+      }),
       yaml: {
         parse: (value: string) => {
           const parsed = parseConfigYaml(value, "repository-committed", "contract");
@@ -95,8 +103,7 @@ describe("TC-EXAMPLES-001/002 every identifier survives the re-emission", () => 
       anchorResolves: (path: string, anchor: string) => {
         const target = join(ROOT, path);
         return (
-          existsSync(target) &&
-          resolveAnchorInContent(path, readFileSync(target, "utf8"), anchor)
+          existsSync(target) && resolveAnchorInContent(path, readFileSync(target, "utf8"), anchor)
         );
       },
       versionResolves: () => true,
