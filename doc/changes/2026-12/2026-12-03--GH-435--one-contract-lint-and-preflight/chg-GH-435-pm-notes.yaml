@@ -2061,3 +2061,67 @@ notes:
       extra empty backup commit.
     type: info
     date: "2026-12-05"
+  - text: "Plan phase 16 complete (delivery, iteration-2 remediation): commits
+      b4f952518 (the three highs N-1/N-2/N-3), 084974c37 (the nine persistent
+      findings plus the mediums and lows), 0f00bf608 (the stored example's
+      production-preflight case, N-6), 3d549cf93 (biome formatting) and
+      77f2e373d (the inventory membership pins, the event-taxonomy string split
+      and the deterministic composition clock in the seat-binding test). N-1:
+      the lint's step 4 applies the unmodified rule only once at least one
+      declared write path is in the diff and otherwise discloses
+      change.paths.not-started; the pre-delivery state is linted through the
+      real composition. N-2: the trailer is read from the last commit that
+      touched the contract file (git log -1 --format=%B HEAD -- <path> on the
+      existing seam); a later trailer-less commit passes and a trailer-less
+      writing commit fails. N-3: set/add/revise replay on applied-key
+      membership, classify keeps the latest-applied rule with a state-carrying
+      event key. F-3 keeps the primitive's own kind and code; F-10 reads the
+      applied event's allocations; F-12 projects --section and binds it into the
+      key; F-18 refuses a disagreeing inline duplicate in compactContract;
+      F-22 fetches comment bodies on demand, parses a list-shaped block through
+      parseYamlValue and gives an unreadable tracker its own state; F-23 derives
+      code-file changed lines under an 8 MiB bound with the literal and diff
+      caps disclosed; F-24 measures the pretty envelope; F-34 reads the backup's
+      tree with git ls-tree; F-38 drops the in-run renumbering and states the
+      collision behaviour. N-4 records a re-confirm and replays a no-change
+      classification; N-5 substitutes whole-reference aliases and refuses a
+      nested alias; N-6 resolves test ids, headings and list indexes and runs
+      the small example's production preflight over its facts; N-7 parses the
+      stored document under its own milestone and applies the tracker rule to
+      the next document; N-8 allocates above every stored identifier; N-9 keeps
+      the declared optional payload members, restores the exact key-set
+      assertion and reconciles feature-capsule.md; N-10 bounds detail.report and
+      the occurrence list; N-11 declares the verb list in the refusal and states
+      the first-word filter; N-12 declares the nine paths and corrects the
+      phase-15 note's 25-pass count to 24 for those nine files; N-13 prints
+      step identifiers; N-14 returns an unknown milestone expectation when the
+      tracker is unreadable and pm-notes carries none; N-15 discloses the three
+      caps and treats ? as a glob; N-16 refuses a matched receipt with no
+      stored document; N-17 adds the pre-delivery lint, a non-allowlisted-command
+      refusal, the zero-bytes refused-commit assertions and removes the
+      tautology. Verify lines: (1) contract-write transaction/idempotency/events,
+      contract events, compact form, cli set/add/classify 46 pass/0 fail; (2)
+      contract show/cli-show/entrypoint/compatibility 11 pass/0 fail; (3) lint
+      change/proof join, preflight citations/literals/typed-block/pass 17
+      pass/0 fail; (4) contract idempotency/bounds/light-card/examples/
+      determinism/performance/lint-path-map 12 pass/0 fail; (5) the five
+      composition suites 23 pass/0 fail; (6) state migrate 3 pass/0 fail; (7)
+      contract-schema-examples OK (2 valid, 1 negative refused by field);
+      forbidden-literals 7/7 classes 0 violations; pnpm typecheck exit 0;
+      pnpm check:boundaries exit 0 (581 modules); the range gate PASS over 69
+      commits; git diff --check clean; plan validate valid; lint plan exit 0;
+      the aggregate TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null pnpm check
+      exit 0 with every suite executed and none skipped (14,504 pass / 4 skip
+      in the log at tmp/tmpdir/pnpm-check-2.log). One test-only
+      determinism fix is disclosed outside the 53 declared paths:
+      tests/behaviour/seat-binding-admission.test.ts now injects the
+      composition clock (2026-12-01T00:00Z); without it the provider peak
+      windows are read from the wall clock and the case fails in the 04:00-10:00
+      UTC buffer. tests/behaviour/providers/github-collection.test.ts is the
+      second added path (the comment-body carrier case); tests/fixtures/ports/
+      v1-contract-inventory.json and tests/structure/content-inventory.test.ts
+      are the membership pins the new exports move. No requirement moved:
+      chg-GH-435-spec.md and chg-GH-435-test-plan.md are byte-unchanged and the
+      78-AC/82-TC ledger is unchanged; phase 16 owns none."
+    type: info
+    date: "2026-12-05"
