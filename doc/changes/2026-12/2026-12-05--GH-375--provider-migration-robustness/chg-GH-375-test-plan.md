@@ -1,7 +1,7 @@
 ---
 id: chg-GH-375-test-plan
 status: Updated
-version: 1.1
+version: 1.2
 created: 2026-12-05
 last_updated: 2026-12-05
 owners: ["Juliusz Ćwiąkalski"]
@@ -76,7 +76,7 @@ This is a verification map, not an execution claim: nothing here was run against
 | **Delivered suites this change extends** | `tests/behaviour/provider-migrate.test.ts`, `tests/checks/provider-migrate-cli.test.ts`, `tests/checks/provider-migrate-secrets.test.ts`, `tests/checks/provider-evidence-bounds.test.ts`, `tests/structure/provider-contract.test.ts`, `tests/structure/provider-policy-adoption-reference.test.ts`, `tests/structure/provider-composition-absence.test.ts`, `tests/structure/content-inventory.test.ts`, `tests/checks/doc-conformance.test.ts`, `tests/golden/provider-migrate-golden.test.ts`. |
 | **Delivered suites consumed as unedited controls** | `tests/checks/provider-legacy-reads.test.ts` `TC-INDEP-001/002` (no runtime read of a legacy path), `tests/structure/supervision-error-family.test.ts` (`provider.migrate.refused` consequence/projection), `tests/structure/error-table.test.ts` and `tests/checks/error-table-sync.test.ts` (the identity row and its doc binding), `tests/structure/provider-composition-absence.test.ts` `TC-MIG-004` (the delivered static scan — extended by `TC-MIG-029`), `tests/checks/provider-entrypoint-reachability.test.ts` (the member remains reachable by its delivered argv builder). A case that relies on one of these labels it a control and does not rename it. |
 | **Delivered seams consumed under test** | `createConfigProgram` / `runCli` (`packages/cli/src/edge.ts`, `packages/cli/src/index.ts`), the provider command definition and its `exitProjection` (`packages/cli/src/commands/provider.ts`), `PROVIDER_MIGRATE_*` (`packages/core/src/contracts/provider.ts`), `parseProviderMigrateSource` / `buildProviderMigrationProposal` / `renderProviderMigrateProposal` / `PROVIDER_MIGRATE_REFUSAL_REASONS` (`packages/core/src/provider/migrate.ts`), `readProviderMigrateSources` (`packages/adapters/src/file/provider-migrate-source.ts`), `ERROR_TABLE` (`packages/core/src/contracts/error-table.ts`), `projectExitCode` (`packages/cli/src/projection.ts`). |
-| **Test harness and fixtures** | `tests/fixtures/state/harness.ts` (`makeIdentity`, `makeTempRoot`, `openStore`, `removeRoot`); existing `tests/fixtures/provider/golden/{migrate-proposal.txt,migrate-report.txt}`; existing `tests/fixtures/provider/contract-inventory.json`; new `tests/fixtures/provider/migrate/{facts.ts,cases.ts,hook-shape.ts,canary-execution.ts,credentials.ts,bounds.ts,selection.ts,reference-host.ts,mixed-directory.ts}`; new golden siblings under `tests/fixtures/provider/golden/`. |
+| **Test harness and fixtures** | `tests/fixtures/state/harness.ts` (`makeIdentity`, `makeTempRoot`, `openStore`, `removeRoot`); existing `tests/fixtures/provider/golden/{migrate-proposal.txt,migrate-report.txt}`; existing `tests/fixtures/provider/contract-inventory.json`; new `tests/fixtures/provider/migrate/{facts.ts,cases.ts,hook-shape.ts,canary-execution.ts,credentials.ts,bounds.ts,selection.ts,reference-host.ts,mixed-directory.ts,mapping-disclosure.ts,duplicate-name.ts}`; new golden siblings under `tests/fixtures/provider/golden/`. |
 | **Gate environment precedent** | `TMPDIR=$PWD/tmp/tmpdir` for every recorded gate command (GH-346/GH-350/GH-377 precedent). |
 | **Gates deliberately not test cases** | `./scripts/lint-commit-range.sh --base main-tools` is the supplementary pre-PR commit-message gate; the migration has no behaviour there, so it is evidence, never a `TC-`. |
 | **Ticket** | GitHub issue `juliusz-cwiakalski/agentic-delivery-os#375`, milestone "M4: Jaiship-native delivery", story M4-S17. |
@@ -107,7 +107,7 @@ Coverage is deliberately uneven where a criterion spans independent observables:
 | AC-F4-1 | A fixture of the shipped hook's shape (75,217 bytes, 1,672 lines, program-shaped) is admitted to parsing and skipped `shell-construct` at its first offending line with no size reason; 262,145 bytes is skipped `oversized-source` naming `PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144`; 2,001 lines is skipped `oversized-source` naming `PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000`; in every case no byte or line of the source appears in any output and no source is truncated | TC-MIG-026 | Covered |
 | AC-F4-2 | 262,143 and 262,144 bytes are read and parsed, 2,000 lines are read and parsed, 64 selected sources are all read, and a 65th selected source is skipped `oversized-source` naming `PROVIDER_MIGRATE_MAX_SOURCES = 64` without being read; an unknown flag, including a bound-shaped flag, is refused by the invocation grammar and no bound is raised or overridden | TC-MIG-027, TC-MIG-038, TC-MIG-039 | Covered |
 | AC-F5-1 | A skipped source whose lines hold a command substitution that would create a canary file, a `source` line pointing at a second file, and a conditional never creates the canary, never reads the sourced file (recorded on the fact source), performs zero child processes, shells, environment reads and network calls, and the structure scan finds no child-process, shell, `eval` or `Function` reference in the reader, parser or command | TC-MIG-028, TC-MIG-029 | Covered |
-| AC-F6-1 | A skipped source declaring a credential-shaped name with a canary value plus a skipping construct, and an admitted source declaring a second credential name with a second canary, put neither canary in stdout, stderr, the envelope, the report, the diagnostic lines, the proposal header or the written document; the credential name is never the skip cause; an admitted credential name contributes only a reference in `mapped` | TC-MIG-030 | Covered |
+| AC-F6-1 | Across the clean, partial and total-refusal verdicts and the `--write` path, a credential-shaped name's canary value never appears in stdout, stderr, the envelope, the report, the diagnostic lines, the single refusal summary, the proposal header or the written document; the credential name is never the skip cause; an admitted credential name contributes only a reference in `mapped` | TC-MIG-030 | Covered |
 | AC-F7-1 | On a partial verdict with an absent target, `--write` creates the document whose header names each source read, each skipped source with reason and line, the absent kinds and the unmapped names, and exits 1; an existing target refuses `target-exists` and is byte-identical afterwards; with no mappable source the run refuses `no-mappable-source`, writes nothing and creates no target directory | TC-MIG-031 | Covered |
 | AC-F8-1 | For each verdict the human stream lists `migrate sources:` with one entry per present source and its state, `migrate skipped:` per skip with reason and optional line, and keeps `migrate mapped:`, `migrate unmapped:` and `migrate wrote:`; `--json` `data.report` carries the same facts; a total refusal's summary names the identity, the reason and every skipped source | TC-MIG-032 | Covered |
 | AC-F9-1 | The guides state the dynamic-profile conversion naming seats, chains, peak windows and budgets with the `provider simulate --fixture <path>` proof and its zero-write, zero-credential, zero-network properties; the executable hook procedure (read the reason, declare the intent, prove with `provider simulate`, retire the hook); the over-cap refusal without truncation; and the new bound values; and a doc-conformance check pins those phrases and fails if one is absent | TC-MIG-033 | Covered |
@@ -171,7 +171,7 @@ Each row names the file, the exact assertion that moves, and the case that owns 
 | P-5 | `tests/structure/provider-policy-adoption-reference.test.ts:1632-1652` | The reason block parses to exactly eight reasons and `toHaveLength(8)` | Nine, adding `no-mappable-source`; `toHaveLength(9)`; the same set is asserted in `TC-MIG-038` | `TC-MIG-038` |
 | P-6 | `tests/structure/provider-policy-adoption-reference.test.ts:1679` | `"migrate legacy accepts only --profiles-dir, --hook and --write"` | `"migrate legacy accepts only --profiles-dir, --hook, --file and --write"` | `TC-MIG-037` |
 | P-7 | `tests/behaviour/provider-migrate.test.ts:775-793` (`TC-MIG-011`) | bytes `[65535, 65536, 65537]` accepted/accepted/refused naming `MAX_BYTES = 65536` | `[262143, 262144, 262145]`, refused arm naming `MAX_BYTES = 262144`; also assert the last line of the admitted 262,144-byte file maps (no truncation) | `TC-MIG-027` |
-| P-8 | `tests/behaviour/provider-migrate.test.ts:815-836` (`TC-MIG-011`) | 65th source refuses the **whole run** `MAX_SOURCES = 64` | 65th source is a `skipped` row naming the bound, **not read**, and the run is a total refusal only because nothing is admitted; add the 64-profiles-plus-hook arm | `TC-MIG-027` |
+| P-8 | `tests/behaviour/provider-migrate.test.ts:815-836` (`TC-MIG-011`) | 65th source refuses the **whole run** `MAX_SOURCES = 64`; the same all-unmapped fixture is expected to exit 0 at 64 | The 65th source is a skip entry in the single summary naming `PROVIDER_MIGRATE_MAX_SOURCES = 64`, **not read**; the run is the total refusal `no-mappable-source` because the 64 admitted sources map nothing (fixture B). The 64-source arm uses **different** sources that map at least one name and is a clean exit-0 run (fixture A); the 64-plus-hook arm is partial (hook is the 65th, skipped by count) and the 65-plus-hook arm names both count skips in the summary. A total refusal emits no `data.report`, so a skip entry is read from the summary, not a report row | `TC-MIG-027` |
 | P-9 | `tests/behaviour/provider-migrate.test.ts:984-1000` | `PROVIDER_MIGRATE_REFUSAL_REASONS` deep-equals eight names and `new Set(...).size === 8` | Nine names and size 9; the ordering stays the delivered order with `no-mappable-source` appended | `TC-MIG-038` |
 | P-10 | `tests/behaviour/provider-migrate.test.ts:418-431` (`TC-MIG-003`) | Title and comment "anything outside the subset refuses the whole run"; each of 16 constructs asserts `error.code`, `summary` reason/path/line, no proposal in stdout | The source is **skipped**; a lone refused source still yields a total refusal whose summary names reason, path and line, but the test may not claim the refusal is of the run for a mixed set (that becomes `TC-MIG-016`); the 16 construct rows keep their reason and line, and the no-proposal assertion becomes the human/`--json` pair (`TC-MIG-021`) | `TC-MIG-039` |
 | P-11 | `tests/behaviour/provider-migrate.test.ts:567-589` (`TC-MIG-006`) | `ADOS_ZAI_QUOTA_DISABLED=yes` refuses `dynamic-value` and ends the run | The source stays **admitted**; the flag name is disclosed `unmapped` by name and omitted, no literal emitted, no mapping-stage refusal. With `ADOS_ZAI_PEAK_START_UTC=21600` beside it the run exits **0** and `report.unmapped` contains `ADOS_ZAI_QUOTA_DISABLED`; alone (nothing maps) it is the total refusal `no-mappable-source` naming the admitted source and the unmapped name. The `1`/`0`/absent arms keep their mapping assertions. The per-source summary is asserted by `TC-MIG-042`, and `TC-MIG-006` retains the accepted-literal table | `TC-MIG-042` (with `TC-MIG-006` re-pinned) |
@@ -224,6 +224,8 @@ Each row names the file, the exact assertion that moves, and the case that owns 
 | The mapping-stage literal is a disclosure | Raise a mapping-stage refusal for `ADOS_ZAI_QUOTA_DISABLED=yes`; skip the source; emit the literal | `TC-MIG-042` |
 | A duplicate name is carried once | Let the later declaration overwrite the first, repeat the entry, or drop the second source's other names | `TC-MIG-043` |
 | Every named file absent is not a run-level `no-source` | Fire `no-source` instead of `no-mappable-source` when `--file` named sources exist | `TC-MIG-025` |
+| The count cap has two fixtures | Use one all-unmapped fixture for both the 64-source clean arm and the 65-source refusal arm | `TC-MIG-027` |
+| Containment is the constructed path, not the target | Reject a symlink placed inside the directory, or let a `--file` value resolve to its target path or a `..` segment | `TC-MIG-024` |
 
 ## 4. Test Types and Layers
 
@@ -256,13 +258,13 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 | TC-MIG-021 | Total refusal, none admitted: `no-mappable-source` | Behaviour, Integration | `tests/behaviour` | Critical | AC-F2-3, DM-3, NFR-6 |
 | TC-MIG-022 | Total refusal, all-unmapped; the flag literal is a disclosure | Behaviour | `tests/behaviour` | Critical | AC-F2-3, DM-3 |
 | TC-MIG-023 | `--file` reads two of four and never lists the directory | Behaviour, Integration | `tests/behaviour` | Critical | AC-F3-1, DM-6, NFR-1, NFR-8 |
-| TC-MIG-024 | A non-basename `--file` never reaches the filesystem | Behaviour, Integration | `tests/behaviour` | Critical | AC-F3-2, DM-6, NFR-8 |
+| TC-MIG-024 | Selection containment: a non-basename value and a placed symlink | Behaviour, Integration | `tests/behaviour` | Critical | AC-F3-2, DM-6, NFR-8 |
 | TC-MIG-025 | Named absent and unreadable files skip by name; the hook is independent | Behaviour | `tests/behaviour` | High | AC-F3-3, AC-F2-3, DM-2, DM-6 |
 | TC-MIG-026 | The shipped hook's shape is refused as a construct, never for size | Behaviour, Integration | `tests/behaviour` | Critical | AC-F4-1, DM-2, NFR-3 |
 | TC-MIG-027 | Cap edges, the 65th source, and no bound flag | Behaviour, Integration | `tests/behaviour` | Critical | AC-F4-2, DM-1, NFR-3 |
 | TC-MIG-028 | Execution canaries across all three verdicts | Behaviour, Contract | `tests/behaviour` | Critical | AC-F5-1, NFR-2 |
 | TC-MIG-029 | The reader, parser and command hold no execution capability | Contract | `tests/structure` | Critical | AC-F5-1, NFR-2 |
-| TC-MIG-030 | Credential canaries never reach the skip surface | Contract, Checks | `tests/checks` | Critical | AC-F6-1, NFR-4 |
+| TC-MIG-030 | Credential canaries never reach any verdict surface | Contract, Checks | `tests/checks` | Critical | AC-F6-1, NFR-4 |
 | TC-MIG-031 | `--write` on a partial verdict: header, exit 1, create-only | Behaviour, Integration | `tests/behaviour` | Critical | AC-F7-1, DM-5, NFR-6 |
 | TC-MIG-032 | The verdict in the human stream and in `--json` | Behaviour, Integration | `tests/behaviour` | High | AC-F8-1, DM-4, NFR-5 |
 | TC-MIG-033 | The guides carry the conversion and proof procedure | Contract, Checks | `tests/checks` | High | AC-F9-1 |
@@ -523,7 +525,7 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 **Notes / Clarifications**:
 - Negative/mutation control: any directory listing fails; reading a third file fails; an order-dependent output fails. A value naming the hook basename is exercised in `TC-MIG-024` to prove `--file` never selects the hook.
 
-#### TC-MIG-024 - A non-basename `--file` never reaches the filesystem
+#### TC-MIG-024 - Selection containment: a non-basename value and a placed symlink
 
 **Scenario Type**: Negative (selection containment)
 **Impact Level**: Critical
@@ -537,20 +539,27 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 **Preconditions**:
 - A populated profiles directory (so an accepted value *would* read something) and a static hook.
 - A journal that records `reads`, `lists`, and every `exists` probe with its path.
+- A symlink at `<profilesDir>/linked.sh` whose target lives outside the directory (at `<scratch>/elsewhere/linked.sh`) and declares `ADOS_ZAI_PEAK_START_UTC=21600`, to pin NFR-8's "the directory's own symlinks are followed as the operator placed them" (A-6).
 
 **Steps**:
 1. For each of `../x.sh`, `a/b.sh`, `/tmp/x.sh`, `foo` run `provider migrate legacy --file <value> --json`.
 2. Assert the exit, the error code and the summary equals the pinned message: `migrate legacy --file takes a bare .sh basename; a separator, ".." or an absolute path is refused`.
 3. Assert zero `reads`, zero `lists`, and zero `exists` probes whose path is inside the profiles directory.
 4. In a separate arm, pass `--file pre-opencode-iteration.sh` with a static hook and prove the hook is still read only from `--hook`/its default (the named value selects a profile, never the hook).
+5. **Symlink, discovered:** run with no `--file`; the symlink is a `.sh` entry, so it is discovered and read.
+6. **Symlink, named:** run `--file linked.sh`; the constructed path is `<profilesDir>/linked.sh`.
+7. **Symlink, syntactic containment:** run `--file ../elsewhere/linked.sh`, `--file sub/linked.sh` and the absolute target path; each is an invocation refusal.
 
 **Expected Outcome**:
-- Every value exits `1` with `input.value.rejected` and the pinned message; no source is selected; stdout carries no proposal; nothing is written.
+- Every non-basename value exits `1` with `input.value.rejected` and the pinned message; no source is selected; stdout carries no proposal; nothing is written.
 - The journal shows no filesystem operation caused by the value.
 - The hook-basename arm reads the named profile path and the hook path, not the hook under the profile name.
+- Symlink arms 5 and 6: exit `0`; the read is journaled exactly once at the **constructed** path `<profilesDir>/linked.sh`; the target's content is what was read, so `startSecondsOfDay: 21600` is in `mapped`/the proposal; `lists` is empty in arm 6. The containment claim is about the constructed path, never the symlink target (NFR-8, A-6), so a target outside the directory is followed as placed.
+- Symlink arm 7: each value is refused syntactically with zero `reads`, zero `lists` and zero `exists` probes; a bare basename cannot synthesize a `..` or a separator segment, and the declared directory is the only read root.
 
 **Notes / Clarifications**:
-- Negative/mutation control: accepting `a/b.sh` or reading any path fails; classifying the value as a skip (which would need a lookup) fails the zero-operation assertion.
+- Negative/mutation control: accepting `a/b.sh` or reading any path fails; classifying the value as a skip (which would need a lookup) fails the zero-operation assertion; resolving a symlink by rejecting it (or by reporting its target as the constructed path) fails arms 5 and 6; a value that escapes via `..` fails arm 7.
+- The symlink arm is the case TDR-0087 C-5 names ("a symlink inside the declared directory resolves as placed") and the property spec NFR-8 and A-6 state; it is deliberate that the target is outside the directory while the constructed path is inside.
 
 #### TC-MIG-025 - Named absent and unreadable files skip by name; the hook is independent
 
@@ -571,19 +580,20 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 **Steps**:
 1. Run `--file present.sh --file absent.sh --file unreadable.sh --json`.
 2. Run the same with `--hook <absent-path>`.
-3. Run with `--profiles-dir <nonexistent>` and the same three `--file` values (the names cannot resolve).
-4. Run the no-prior-identity composition with the three named files.
+3. Run with `--profiles-dir <nonexistent>` and the same three `--file` values plus `--hook <absent-path>` (the declared directory does not exist, so the names resolve under it and are absent).
+4. Run the no-prior-identity composition with the three named files and `--hook <absent-path>`.
 5. Run `--file absent.sh --file missing.sh --hook <absent-path>` against the existing directory (every named target absent; the hook absent).
 
 **Expected Outcome**:
 - Arm 1: exit `1`; `present.sh` `state: read` and mapped; `absent.sh` `state: skipped`, `reason: "no-source"`, **no `line` member**; `unreadable.sh` `state: skipped`, `reason: "unreadable-source"`, no `line`; neither skip aborts the others; the hook is read and admitted.
 - Arm 2: the hook row is `absent`; the three named-file rows and the mapped set are otherwise identical.
-- Arm 3: each named file is skipped `no-source` under its **bare basename**; the diagnostic names the missing directory declaration; the run is the total refusal `no-mappable-source` (never the run-level `no-source`) only because nothing is admitted; no read outside the scratch root.
-- Arm 4: same as arm 3, with the diagnostic naming the absent prior-identity declaration.
+- Arm 3: each named file is skipped `no-source` at its **resolved path under the declared directory** (`<nonexistent>/<name>`), the hook is `absent`, and the run is the total refusal `no-mappable-source` (never the run-level `no-source`): the single summary names each resolved path with `no-source`, and no `data.report` exists to read a row from. No read occurs outside the scratch root.
+- Arm 4: each named file is skipped `no-source` under its **bare basename** (no directory can be constructed), the diagnostic names the absent prior-identity declaration, the hook is `absent`, and the total refusal's single summary names each basename. Arm 4 is the only arm with the bare-basename shape; arm 3 keeps the declared-directory path shape.
 - Arm 5: the selected set is **non-empty** (two named sources; the hook is an absent-kind row, not a source), nothing is admitted, and the run is the total refusal `no-mappable-source` — **not** the run-level `no-source` — whose summary names `absent.sh` and `missing.sh` with `no-source` each, no proposal is emitted, and nothing is written. The error identity is `provider.migrate.refused`, and Appendix A's whole-run `no-source` row (an empty selected set) is not the firing row.
 
 **Notes / Clarifications**:
-- Negative/mutation control: an absent file ending the run fails; an unreadable path treated as absent fails on the reason; a `line` member on a non-grammar reason fails (a `line: 0` or `null` is not permitted); arm 5 firing `no-source` instead of `no-mappable-source` fails.
+- Arms 3, 4 and 5 are total refusals, so their skips are read from the single summary (no `data.report`); arms 1 and 2 are partial and read the rows from `data.report`.
+- Negative/mutation control: an absent file ending the run fails; an unreadable path treated as absent fails on the reason; a `line` member on a non-grammar reason fails (a `line: 0` or `null` is not permitted); arm 5 firing `no-source` instead of `no-mappable-source` fails; arm 3 emitting a bare basename (or arm 4 a declared-directory path) fails the path-shape assertion.
 - Arm 5 is the reason-classification case the DoR gate found missing (spec F-2, Appendix A): a `--file` selection that produces only absent sources is not an empty selection.
 
 #### TC-MIG-026 - The shipped hook's shape is refused as a construct, never for size
@@ -604,17 +614,18 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 
 **Steps**:
 1. Materialise the fixtures and assert `Buffer.byteLength(text) === 75217` and line count `1672` **before** running.
-2. Run each as `--hook <path> --json`.
-3. Scan stdout, stderr, `data.report`, the proposal header and the written document for the marker and for any line of the fixture.
-4. Assert the fact source recorded exactly one read of the hook and that the parser reached line 133 (the skip row carries it).
+2. Run each as `--hook <path> --json` with the profiles directory absent, so each is a lone selected source.
+3. Scan stdout, stderr, the error envelope/summary, `data.report` when a verdict carries data, the proposal header and the written document for the marker and for any line of the fixture.
+4. Assert the fact source recorded exactly one read of the hook and that the parser reached line 133 (the single refusal summary carries it).
 
 **Expected Outcome**:
-- Hook shape: exit `1`; row `kind: hook`, `state: skipped`, `reason: "shell-construct"`, `line: 133`; the summary contains neither `oversized-source` nor `262144`.
+- Hook shape: exit `1`; `provider.migrate.refused`; `no-mappable-source`; the **single summary** contains the hook path, `shell-construct` and `at line 133`, and contains neither `oversized-source` nor `262144`. No `data.report` exists and no report row is expected (a total refusal emits no `data`).
 - Declarative twin: exit `0` and admitted — the reason was the construct.
-- Static 200,000-byte fixture: admitted, proving the cap admits a large static file.
+- Static 200,000-byte fixture: admitted (it declares a mapping name), proving the cap admits a large static file.
 - Zero occurrences of the marker or any fixture line in any surface; the file is read whole once (no truncation).
 
 **Notes / Clarifications**:
+- The hook shape alone is a total refusal, so the skip is asserted from the summary, never a `state: skipped` report row (P-34, P-8).
 - Negative/mutation control: a size check at the old 65,536 bound yields `oversized-source` and fails; a truncation at 65,536 leaves the marker absent by luck, so the twin arm plus the "parser reached line 133" assertion is the discriminator.
 - The repository's shipped example hook (`scripts/hooks/pre-opencode-iteration-zai.sh`, 13,681 bytes) stays a delivered control in `TC-MIG-013`; it is not the measured shape.
 
@@ -630,25 +641,32 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 **Tags**: @backend, @provider, @security
 
 **Preconditions**:
-- Padded files of exactly 262,143, 262,144 and 262,145 bytes, each carrying a unique marker in its padding and its **last** line a valid mapped assignment; 1,999 / 2,000 / 2,001-line files; 64 and 65 distinct source files; a static companion file so some arms are partial rather than total.
+- Byte-edge files of exactly 262,143, 262,144 and 262,145 bytes, each carrying a unique marker in its padding and a valid mapped assignment on its **last** line; line-edge files of 1,999, 2,000 and 2,001 lines (the 2,001-line file also carries a marker past the cap). Each is run alone.
+- **Count fixture A — clean, 64 sources.** `bounds.ts` writes `p000.sh`..`p063.sh`, all within both caps: `p000.sh` declares `ADOS_ZAI_PEAK_START_UTC=21600`; `p001.sh`..`p063.sh` each declare `ADOS_ZAI_MAX_SLEEP_LOOPS=12` (the repeated name deduplicates to one mapped entry, per F-1). No hook. Every source maps at least one name, so the run is clean.
+- **Count fixture B — total refusal, 65 sources.** `p000.sh`..`p064.sh`, each declaring only `ADOS_HOOK_AGENT=pm` (a recognised name with no target, so it is disclosed `unmapped`): the first 64 are admitted and map nothing; the 65th is selected beyond the count cap. No hook.
+- **Count fixture C — 64 sources plus a static hook.** Fixture A's 64 files plus a static hook declaring `ADOS_ZAI_BUFFER_SECONDS=7200`; the hook is the 65th selected source.
+- **Count fixture D — the 65 unmapped sources plus a static hook.** Fixture B's 65 files plus the same static hook; the hook is the 66th selected source.
 - A journal exposing `size` (declared) separately from `readText`.
 
 **Steps**:
-1. Run each byte-edge file alone (`--json`); for the admitted edges assert the last-line assignment is in `mapped`.
-2. Run each line-edge file; run the 64- and 65-source directories; run 64 profiles **plus** a hook; run 65 profiles plus a hook.
+1. Run each byte-edge and line-edge file alone (`--json`); for the admitted edges assert the last-line assignment is in `mapped`.
+2. Run fixtures A, B, C and D with `--json`.
 3. Run `--max-bytes 999`, `--hook-max-bytes 999`, `--source-max-bytes 999`, `--file-size 1` and assert the invocation refusal.
 4. Scan every surface for the padding markers.
 
 **Expected Outcome**:
-- 262,143 and 262,144: admitted (exit `0`; the last-line assignment maps — no truncation). 262,145: a skip row `oversized-source` whose summary contains `<path> is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144`.
+- 262,143 and 262,144: admitted (exit `0`; the last-line assignment maps — no truncation). 262,145: a skip entry `oversized-source` whose summary contains `<path> is 262145 bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144`.
 - 1,999 and 2,000: admitted; 2,001: `oversized-source` naming `PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000`.
-- 64 sources: all read, exit `0`. 65 sources: the 65th is `skipped` `oversized-source` naming `PROVIDER_MIGRATE_MAX_SOURCES = 64` and its path is **absent from `reads`**; the run is a total refusal only because nothing maps.
-- 64 profiles + hook: the hook is the 65th selected source and is skipped by count, not read. 65 profiles + hook: the hook (66th) is also skipped by count.
+- **A (64 sources): exit `0`; every source is `state: read`; no skip; the mapped set carries `ADOS_ZAI_PEAK_START_UTC` and one deduplicated `ADOS_ZAI_MAX_SLEEP_LOOPS`.** A 64-source directory that maps nothing is not this arm (it is B's shape at 64 and would refuse).
+- **B (65 sources): exit `1`; `provider.migrate.refused`; `no-mappable-source`; no proposal and no `data`.** The single summary names the 64 admitted sources and their unmapped name, and names the 65th source as skipped `oversized-source` with `PROVIDER_MIGRATE_MAX_SOURCES = 64`; the 65th path is **absent from `reads`**; nothing is written.
+- **C (64 + hook): exit `1` (partial, data present); the 64 are `state: read` and map; the hook is a skip entry `oversized-source` naming `PROVIDER_MIGRATE_MAX_SOURCES = 64` in `data.report` and its path is absent from `reads`.**
+- **D (65 + hook): exit `1`; `no-mappable-source`; the summary names the 64 admitted sources and their unmapped name, and names the 65th profile and the hook, each skipped `oversized-source` naming the count bound; neither skipped path is read; nothing is written.**
 - Every bound-shaped flag exits `1` as an unknown flag; no bound changes.
 - No padding marker appears in any surface.
 
 **Notes / Clarifications**:
-- Negative/mutation control: an off-by-one (262,145 admitted or 262,144 refused) fails; truncation fails the last-line-mapping arm; a 65th source read fails the `reads` assertion; a bound flag accepted fails the grammar arm.
+- The two count arms use **different fixtures on purpose**: exit 0 requires at least one mapped name (DEC-3, F-2), so the 64-source clean arm must map and the 65-source refusal arm must map nothing. A single all-unmapped fixture cannot serve both, which is the iteration-2 blocking finding.
+- Negative/mutation control: an off-by-one (262,145 admitted or 262,144 refused) fails; truncation fails the last-line-mapping arm; a 65th source read fails the `reads` assertion; a 64-source clean arm that refuses fails; a 65-source refusal arm that exits 0 fails; a bound flag accepted fails the grammar arm.
 - Selection order for the count is profiles in sorted path order, then the hook (F-3, §23); the two hook arms pin that interpretation.
 
 #### TC-MIG-028 - Execution canaries across all three verdicts
@@ -711,7 +729,7 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 - Negative/mutation control: deleting a needle from the scan set fails the planted-control arm; adding `node:child_process` to any module fails the zero-hit arm.
 - The command module is added to the delivered scan; if it legitimately holds a non-execution capability, that capability is added to the declared allowance with a reason in the plan, never silently excluded.
 
-#### TC-MIG-030 - Credential canaries never reach the skip surface
+#### TC-MIG-030 - Credential canaries never reach any verdict surface
 
 **Scenario Type**: Negative (the extended firewall)
 **Impact Level**: Critical
@@ -723,24 +741,29 @@ Case-to-layer assignment: behaviour — `TC-MIG-016`..`028` (except `018`'s stru
 **Tags**: @backend, @checks, @security
 
 **Preconditions**:
-- A skipped source declaring a credential-shaped name with a distinctive canary value and a construct at a known line, plus a synthetic marker on that line.
-- An admitted source declaring a second credential-shaped name with a second canary value.
-- A scanner driven by a planted canary in its own control arm.
+- `skipped-creds.sh`: a source with a construct at a known line that makes it skipped, declaring a credential-shaped name `ZAI_API_KEY` with the canary value `CANARY-API-KEY-0001` on an earlier line, plus a synthetic marker on the construct line.
+- `admitted-creds.sh`: an admitted source declaring `ADOS_ZAI_PEAK_START_UTC=21600` (maps) and a second credential-shaped name `GH_TOKEN` with the canary value `CANARY-API-TOKEN-0002`.
+- `unmapped.sh`: an admitted source declaring only `ADOS_HOOK_AGENT=pm`, so it maps nothing (the total-refusal arm needs an admitted all-unmapped source beside the skipped one).
+- A scanner driven by a planted canary in its own control arm, and a non-credential visibility control.
 
 **Steps**:
-1. Run (a) the partial verdict humanly, (b) with `--json`, (c) with `--write --json`.
-2. Serialise the whole envelope, the report, the proposal, the diagnostic lines, the header and the written document; scan each byte string for both canaries.
-3. Assert the skip row's `reason` is the construct (never credential-shaped) and that the admitted credential appears only as `{name, target}` plus a `{name, style: "literal"}` reference in the proposal.
-4. Run the scanner's positive control and a non-credential visibility control.
+1. **Clean arm:** run `admitted-creds.sh` alone (no hook) humanly and with `--json`.
+2. **Partial arm:** run `skipped-creds.sh` + `admitted-creds.sh` (no hook) humanly, with `--json`, and with `--write --json`. This is the only arm with both a skipped and an admitted source.
+3. **Total-refusal arm:** run `skipped-creds.sh` + `unmapped.sh` with `--hook <absent-path>` humanly and with `--json`; nothing maps, so the verdict is the refusal.
+4. For every arm, serialise the whole envelope, `data.report` when present, `data.proposal` when present, the diagnostic lines, the single refusal summary, the proposal header and the written document; scan each byte string for **both** canaries and for the marker.
+5. Assert the skip's `reason`/`line` is the construct (never credential-shaped) and that the admitted credential appears only as `{name, target}` plus a `{name, style: "literal"}` reference in the proposal.
+6. Run the scanner's positive control and the non-credential visibility control.
 
 **Expected Outcome**:
-- Zero canary matches in every surface, including the written document.
-- The skipped row carries only `kind`, `path`, `state`, `reason` and `line`; no value, no fragment.
-- The admitted credential name is in `mapped` with its delivered target; its value is nowhere; a non-credential value is still visible (not blanket-redacted).
-- The scanner fires on its planted canary in the control arm.
+- **Clean:** exit `0`, `data` present; neither canary matches any surface; `GH_TOKEN` is in `mapped` with `provider.credentials.github.sourceKey` and its value is nowhere; a non-credential value is still visible (not blanket-redacted).
+- **Partial:** exit `1` with `data.proposal` and `data.report`; the skipped entry carries only `kind`, `path`, `state`, `reason` and `line`; neither canary matches the report, the proposal, the diagnostic lines, the header or the written document.
+- **Total refusal:** exit `1`; `provider.migrate.refused`; `no-mappable-source`; no proposal and no `data` member; the single summary names `skipped-creds.sh` with its construct reason and line and `unmapped.sh` with `ADOS_HOOK_AGENT` unmapped; neither canary matches stdout, stderr, the error envelope or that summary; nothing is written.
+- The scanner fires on its planted canary in the control arm, and the non-credential control proves the scan is not a blanket redaction.
 
 **Notes / Clarifications**:
-- Negative/mutation control: removing a canary from the scan set fails the control; adding the credential value to any surface fails by byte match. TDR-0087 revisit trigger 6 is this case.
+- AC-F6-1's When-clause is "every verdict and the `--write` path", so the case now carries a clean, a partial and a total-refusal arm; TDR-0087 C-3 is the same requirement. The partial arm is the only one that can carry both a skipped and an admitted source, which is why the clean arm removes the skipped source and the refusal arm adds an admitted all-unmapped one.
+- A credential-shaped name in an admitted source always produces a `mapped` reference, so it cannot by itself reach a total refusal; the refusal arm keeps the canary in the skipped source.
+- Negative/mutation control: removing a canary from the scan set fails the control; adding the credential value to any surface, or to the refusal summary, fails by byte match. TDR-0087 revisit trigger 6 is this case.
 
 #### TC-MIG-031 - `--write` on a partial verdict: header, exit 1, create-only
 
@@ -1188,10 +1211,10 @@ Rules the recorder enforces, asserted by the cases rather than assumed:
 | `tests/fixtures/provider/migrate/cases.ts` | Named static/dynamic/minimal source texts with declared first-offending lines | Shared by the mixed, selection and precedence cases |
 | `tests/fixtures/provider/migrate/mixed-directory.ts` | The one-dynamic/three-static set and its first/middle/last rename variants; the removed-skip control | Names disjoint by construction |
 | `tests/fixtures/provider/migrate/selection.ts` | Four static profiles `a.sh`..`d.sh` and the two-file control | |
-| `tests/fixtures/provider/migrate/bounds.ts` | Pad-to-exact-byte and exact-line generators; the 64/65-source builders; the marker strings | Asserts byte/line counts at build time |
+| `tests/fixtures/provider/migrate/bounds.ts` | Pad-to-exact-byte and exact-line generators; the two count fixtures — **A**, 64 sources that map (`p000.sh` declares `ADOS_ZAI_PEAK_START_UTC=21600`, `p001.sh`..`p063.sh` declare `ADOS_ZAI_MAX_SLEEP_LOOPS=12`), for the clean arm; **B**, 65 sources that declare only `ADOS_HOOK_AGENT=pm`, for the refusal arm — their static-hook companions C/D, and the marker strings | Asserts byte/line counts at build time; the count arms use different fixtures because exit 0 requires a mapped name |
 | `tests/fixtures/provider/migrate/hook-shape.ts` | Deterministic 75,217-byte / 1,672-line / line-133 program shape and its declarative twin | `TC-MIG-026`, `TC-MIG-041` assert the counts before use |
 | `tests/fixtures/provider/migrate/canary-execution.ts` | The substitution/backtick/`source`/`eval`/conditional/redirect source and the recording target path | Synthetic paths only |
-| `tests/fixtures/provider/migrate/credentials.ts` | Credential-shaped names with `CANARY-…` values for a skipped and an admitted source, and the scanner's planted control | No real-shaped secret |
+| `tests/fixtures/provider/migrate/credentials.ts` | Credential-shaped names with `CANARY-…` values: one in a skipped source, one in an admitted source, and an admitted all-unmapped source for the total-refusal arm; plus the scanner's planted control | No real-shaped secret |
 | `tests/fixtures/provider/migrate/reference-host.ts` | The 8-profile + hook-shape replica with the measured first-offending lines | Synthetic; evidence only |
 | `tests/fixtures/provider/migrate/mapping-disclosure.ts` | The `ADOS_ZAI_QUOTA_DISABLED=yes` source beside a mapping name, the flag-only source, the `0`/`1` sources and the marker/literal scan set | `TC-MIG-042`; the flag is the mapping table's only flag |
 | `tests/fixtures/provider/migrate/duplicate-name.ts` | The two admitted sources declaring one name (`1800` vs `7200`), the hook variant and the reversed-order builder | `TC-MIG-043`; `b.sh` keeps a distinct name |
@@ -1221,10 +1244,10 @@ No fixture is named `*.test.ts`. No fixture contains a real credential, a real h
 | TC-MIG-021 | same | same | same | To Implement |
 | TC-MIG-022 | same | same | same | To Implement |
 | TC-MIG-023 | same | same | same | To Implement |
-| TC-MIG-024 | same | same | same | To Implement |
+| TC-MIG-024 | same | same | Composed CLI + symlink fixture + zero-operation journal | To Implement |
 | TC-MIG-025 | same | same | same | To Implement |
 | TC-MIG-026 | same | same | same | To Implement |
-| TC-MIG-027 | same | same | same | To Implement |
+| TC-MIG-027 | same | same | Composed CLI + count fixtures A/B/C/D + declared sizes | To Implement |
 | TC-MIG-028 | same | same | same | To Implement |
 | TC-MIG-029 | `tests/structure/provider-composition-absence.test.ts` | `bun test tests/structure/provider-composition-absence.test.ts` | Source-text scan + planted control | Existing – Update (`TC-MIG-004`) |
 | TC-MIG-030 | `tests/checks/provider-migrate-secrets.test.ts` | `bun test tests/checks/provider-migrate-secrets.test.ts` | Composed CLI + in-memory scanner control | Existing – Update (`TC-MIG-005`) |
@@ -1242,7 +1265,7 @@ No fixture is named `*.test.ts`. No fixture contains a real credential, a real h
 | TC-MIG-042 | `tests/behaviour/provider-migrate.test.ts` | same | Composed CLI + literal/marker byte scan | Existing – Update (`TC-MIG-006` `yes` arm) |
 | TC-MIG-043 | `tests/behaviour/provider-migrate.test.ts` | same | Composed CLI + two-source fixtures | To Implement |
 
-Execution order for implementation: §3.5 rows P-1..P-6 first (constants and the closed sets, which unblock compilation), then the reader/parser/command phases, then the behaviour cases in index order, then the doc pins (P-21..P-28) with the phase-7 reconciliation, then the new goldens last (P-15, P-32) so the diff is reviewed against a stable implementation; the delivered `migrate-{proposal,report}.txt` pair is never rewritten. The aggregate gate runs after each phase and once over the whole change.
+Execution order follows `chg-GH-375-plan.yaml`, whose phases and declared intermediate-red sets govern (`GAP-T1`). Phases 1 and 2 move the byte constant, the reason set, the parser/reader outcomes, the grammar and the handler, so the delivered arms those phases name are red by construction until phase 3 lands them; phase 3 re-pins every moved surface and closes that window, and within phase 3 the order is the new behaviour cases in index order, then the §3.5 re-pins (P-2..P-19 and P-34), then the page-pinned rows with the phase-5/phase-7 reconciliation (P-21..P-28), then the new goldens (P-15, P-32) last so their diff is reviewed against a stable implementation. The delivered `migrate-{proposal,report}.txt` pair is never rewritten. The aggregate gate is authoritative at the change boundary: a red arm inside a declared red window is expected, and any red arm outside it is a defect.
 
 ## 8. Risks, Assumptions, and Open Questions
 
@@ -1265,6 +1288,8 @@ Execution order for implementation: §3.5 rows P-1..P-6 first (constants and the
 | TR-13 | The removed mapping-stage refusal is re-introduced or the flag source is skipped, contradicting DEC-11 | `TC-MIG-042` asserts an admitted source at exit 0 with the name in `unmapped`, no literal in any surface, and the `no-mappable-source` arm only when nothing maps |
 | TR-14 | A name declared twice is dropped, overwritten by the later declaration, or duplicated in `mapped` | `TC-MIG-043` asserts exactly one entry with the first source's literal, the later source's other name still mapped, and no error |
 | TR-15 | An every-named-file-absent selection is misclassified as the run-level `no-source` instead of `no-mappable-source` | `TC-MIG-025` arm 5 asserts the non-empty selected set, both named skips and the `no-mappable-source` identity |
+| TR-16 | The 64-source clean arm reuses the all-unmapped fixture, so the arm silently becomes a refusal and the count-cap proof is lost | `TC-MIG-027` splits the fixtures: A (64 sources that map) for the clean exit-0 arm, B (65 sources that map nothing) for the `no-mappable-source` arm, with C/D for the hook count |
+| TR-17 | Containment is asserted in a way that contradicts symlink following, or a `--file` value escapes through a segment | `TC-MIG-024` follows a symlink placed inside the directory at its constructed path and refuses every separator/`..`/absolute value with zero filesystem operations (NFR-8, A-6) |
 
 ### 8.2 Assumptions
 
@@ -1296,6 +1321,7 @@ None blocks the plan; each is recorded so a reviewer can reject the interpretati
 |---|---|---|---|
 | 1.0 | 2026-12-05 | @test-plan-writer | Initial test plan for GH-375 (M4-S17): 26 new cases (`TC-MIG-016`..`TC-MIG-041`) covering all 17 acceptance criteria, the re-pinned delivered cases and unmoved pins named in §3.5, the 33-row re-pin inventory, the mutation-control table, the fixture and fact-source design, the Definition-of-Done mapping, and the seven recorded interpretations (OQ-T1..OQ-T7). |
 | 1.1 | 2026-12-05 | @test-plan-writer | DoR iteration 1 remediation (findings 1, 2 blocking; 3, 5, 6, 8 and the test-plan halves of 5/6). P-11 and the `TC-MIG-006` `yes` arm now pin the DEC-11 disclosure (admitted source, name in `unmapped`, exit 0 with another mapping name, `no-mappable-source` only when nothing maps) and `TC-MIG-042` owns AC-F1-3. P-15 no longer regenerates the delivered golden pair, which stays the unmoved control; the new per-source clean/partial/refusal goldens are new files. P-34 records the `TC-MIG-013` `:<line>` → `at line <n>` move. `TC-MIG-025` arm 5 adds the every-named-file-absent `no-mappable-source` classification. `TC-MIG-043` adds the RSK-10 first-declaration-wins case. The AC matrix is 18 rows, the case count is 28 (`TC-MIG-016`..`TC-MIG-043`), and the refusal "stdout" wording now distinguishes human from `--json`. Added OQ-T8. |
+| 1.2 | 2026-12-05 | @test-plan-writer | DoR iteration 2 remediation (blocking finding 15; same pass findings 19, 20, 21 and the §7 sentence of 22). `TC-MIG-027` and P-8 split the count fixtures: A (64 sources that map) is the clean exit-0 arm; B (65 sources that map nothing) is the `no-mappable-source` arm whose 65th source is skipped by count and unread; C (64 + hook) is partial and D (65 + hook) names both count skips. `TC-MIG-030` scans both credential canaries across the clean, partial and total-refusal verdicts, including the single refusal summary. `TC-MIG-024` adds the NFR-8 symlink arms (discovered and `--file`, followed at the constructed path) and keeps the syntactic refusal of separator/`..`/absolute values. `TC-MIG-025` arms 3 and 4 and `TC-MIG-026` assert their skips from the single refusal summary, since a total refusal emits no report; arm 3 keeps the declared-directory path shape and arm 4 the bare-basename shape, and both pass `--hook <absent-path>`. §7 now follows the plan's phase order and declared red windows. Fixture inventory updated (bounds A/B/C/D, the two missing module names). Case count stays 28 and the AC matrix 18. |
 
 ## 10. Test Execution Log
 
