@@ -442,6 +442,8 @@ import {
   PROVIDER_MIGRATE_TARGET_NAME,
   PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
   type ProviderMigrateAssignment,
+  type ProviderMigrateRefusalReason,
+  type ProviderMigrateSourceState,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProviderMigrateSource,
@@ -5761,6 +5763,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             : { priorDirectoryName: options.priorConfigurationDirectoryName }),
           ...(input.profilesDir === undefined ? {} : { profilesDir: input.profilesDir }),
           ...(input.hookPath === undefined ? {} : { hookPath: input.hookPath }),
+          ...(input.files === undefined ? {} : { files: input.files }),
           fs,
         });
         if (!read.ok) {
@@ -5771,20 +5774,55 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             summary: `provider migrate legacy refused (${read.reason})${location}: ${read.summary}`,
           };
         }
+
+        // Per-source verdict (TDR-0087 C-1): a source the grammar skips becomes a
+        // skipped row and contributes no assignment; the other sources still map.
+        const states: ProviderMigrateSourceState[] = read.states.map((state) => ({ ...state }));
         const parsedAssignments: ProviderMigrateAssignment[] = [];
+        const assignmentsByPath = new Map<string, readonly ProviderMigrateAssignment[]>();
+        const skipDetails: {
+          readonly kind: ProviderMigrateSourceState["kind"];
+          readonly path: string;
+          readonly reason: ProviderMigrateRefusalReason;
+          readonly summary: string;
+          readonly line?: number;
+        }[] = read.skips.map((skip) => ({ ...skip }));
+
         for (const source of read.sources) {
           const parsedSource = parseProviderMigrateSource(source);
           if (!parsedSource.ok) {
-            return {
-              ok: false,
-              code: "provider.migrate.refused",
-              summary: providerMigrateRefusalSummary(parsedSource.refusal),
+            const index = states.findIndex(
+              (state) =>
+                state.kind === source.kind && state.path === source.path && state.state === "read",
+            );
+            const skipped: ProviderMigrateSourceState = {
+              kind: source.kind,
+              path: source.path,
+              state: "skipped",
+              reason: parsedSource.refusal.reason,
+              ...(parsedSource.refusal.line === undefined
+                ? {}
+                : { line: parsedSource.refusal.line }),
             };
+            if (index >= 0) states[index] = skipped;
+            else states.push(skipped);
+            skipDetails.push({
+              kind: source.kind,
+              path: source.path,
+              reason: parsedSource.refusal.reason,
+              summary: parsedSource.refusal.summary,
+              ...(parsedSource.refusal.line === undefined
+                ? {}
+                : { line: parsedSource.refusal.line }),
+            });
+            continue;
           }
           parsedAssignments.push(...parsedSource.assignments);
+          assignmentsByPath.set(source.path, parsedSource.assignments);
         }
+
         const built = buildProviderMigrationProposal({
-          sources: read.states,
+          sources: states,
           assignments: parsedAssignments,
           table: PROVIDER_LEGACY_MIGRATION_TABLE,
         });
@@ -5795,6 +5833,43 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             summary: providerMigrateRefusalSummary(built.refusal),
           };
         }
+
+        const skipped = states.filter((state) => state.state === "skipped");
+        const admitted = states.filter((state) => state.state === "read");
+        const mappedNames = new Set(built.proposal.report.mapped.map((entry) => entry.name));
+        if (built.proposal.report.mapped.length === 0) {
+          // A non-empty selected set with nothing mappable is a total refusal
+          // (DEC-3): no proposal, no data, no write, no target directory.
+          const selected = admitted.length + skipped.length;
+          const headline =
+            admitted.length > 0
+              ? `${admitted.length} admitted source${admitted.length === 1 ? "" : "s"}, none mappable`
+              : `${selected} selected source${selected === 1 ? "" : "s"}, none mappable`;
+          const admittedEntries = admitted.flatMap((state) => {
+            const names = [
+              ...new Set(
+                (assignmentsByPath.get(state.path) ?? [])
+                  .filter((assignment) => !mappedNames.has(assignment.name))
+                  .map((assignment) => assignment.name),
+              ),
+            ];
+            return names.length === 0 ? [] : [`${state.path}: ${names.join(", ")} unmapped`];
+          });
+          const skipEntries = skipDetails.map(
+            (skip) =>
+              `${skip.path}: ${skip.reason}${skip.line === undefined ? "" : ` at line ${skip.line}`}${
+                skip.line === undefined ? ` (${skip.summary})` : ""
+              }`,
+          );
+          const detail = [...admittedEntries, ...skipEntries].join("; ");
+          const notice = read.notice === undefined ? "" : `; ${read.notice}`;
+          return {
+            ok: false,
+            code: "provider.migrate.refused",
+            summary: `provider migrate legacy refused (no-mappable-source): ${headline}; ${detail}${notice}`,
+          };
+        }
+
         const validation = validateProviderMigrateProposal(
           built.proposal.yaml,
           options.catalog ?? PRODUCTION_CATALOG,

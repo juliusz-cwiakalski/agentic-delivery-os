@@ -18,7 +18,11 @@ import type {
   StateResult,
 } from "@delivery-os/core/contracts";
 import type { ProviderMigrateReport, ProviderSimulateData } from "@delivery-os/core/provider";
-import { formatUtcIso } from "@delivery-os/core/provider";
+import {
+  formatUtcIso,
+  isProviderMigrateFileBasename,
+  providerMigrateSkippedEntry,
+} from "@delivery-os/core/provider";
 import type { CommandDefinition } from "../index.js";
 
 export type ProviderRuntimeFailure = {
@@ -51,6 +55,7 @@ export type ProviderSimulateOutcome =
 export type ProviderMigrateInput = {
   readonly profilesDir?: string;
   readonly hookPath?: string;
+  readonly files?: readonly string[];
   readonly write: boolean;
 };
 
@@ -113,6 +118,23 @@ const stringFlag = (flags: Readonly<Record<string, string | true>>, name: string
   const value = flags[name];
   return typeof value === "string" ? value : undefined;
 };
+
+/** The repeatable `--file` occurrences in argv order (the flags map keeps only one). */
+const repeatableFlagValues = (argv: readonly string[], name: string): readonly string[] => {
+  const values: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] !== name) continue;
+    const value = argv[index + 1];
+    if (value !== undefined) {
+      values.push(value);
+      index += 1;
+    }
+  }
+  return values;
+};
+
+const MIGRATE_FILE_VALUE_MESSAGE =
+  'migrate legacy --file takes a bare .sh basename; a separator, ".." or an absolute path is refused';
 
 const grammarOf = (
   positionals: readonly string[],
@@ -218,7 +240,7 @@ const grammarOf = (
       flags["--agent"] !== undefined ||
       flags["--for-spawn"] !== undefined
     ) {
-      return invocationError("migrate legacy accepts only --profiles-dir, --hook and --write");
+      return invocationError("migrate legacy accepts only --profiles-dir, --hook, --file and --write");
     }
     const profilesDir = stringFlag(flags, "--profiles-dir");
     const hookPath = stringFlag(flags, "--hook");
@@ -317,13 +339,25 @@ const isMigrateData = (
 
 const migrateReportLines = (report: ProviderMigrateReport): string[] => {
   const sources = report.sources
-    .map((source) =>
-      source.state === "absent"
-        ? `${source.kind} ${source.path}: absent`
-        : `${source.kind} ${source.path}: read ${source.bytes ?? 0} bytes`,
-    )
+    .map((source) => {
+      if (source.state === "absent") return `${source.kind} ${source.path}: absent`;
+      if (source.state === "skipped") return `${source.kind} ${source.path}: skipped`;
+      return `${source.kind} ${source.path}: read ${source.bytes ?? 0} bytes`;
+    })
     .join("; ");
   const lines = [`migrate sources: ${sources}`];
+  const skipped = report.sources.filter((source) => source.state === "skipped");
+  if (skipped.length > 0) {
+    for (const source of skipped) {
+      lines.push(`migrate skipped: ${providerMigrateSkippedEntry(source)}`);
+    }
+    const admitted = report.sources.filter((source) => source.state === "read").length;
+    lines.push(
+      `migrate legacy partial: ${report.mapped.length} names mapped from ${admitted} admitted sources; ${skipped.length} skipped: ${skipped
+        .map((source) => providerMigrateSkippedEntry(source))
+        .join("; ")}`,
+    );
+  }
   if (report.mapped.length > 0) {
     lines.push(
       `migrate mapped: ${report.mapped.map((entry) => `${entry.name} -> ${entry.target}`).join("; ")}`,
@@ -357,6 +391,7 @@ export const createProviderCommandDefinition = (
   requiresValue: [
     "--chain",
     "--fixture",
+    "--file",
     "--hook",
     "--profiles-dir",
     "--provider",
@@ -365,8 +400,13 @@ export const createProviderCommandDefinition = (
   ],
   positionals: { max: 3 },
   humanSuccess: true,
-  exitProjection: (data) =>
-    isProfileResolveData(data) && data.outcome === "refused" ? "platform-provider" : "success",
+  exitProjection: (data) => {
+    if (isProfileResolveData(data) && data.outcome === "refused") return "platform-provider";
+    if (isMigrateData(data) && data.report.sources.some((source) => source.state === "skipped")) {
+      return "user-validation";
+    }
+    return "success";
+  },
   humanText: (data) => {
     if (isMigrateData(data)) return data.proposal;
     if (isSimulateData(data)) {
@@ -526,10 +566,15 @@ export const createProviderCommandDefinition = (
           "provider migrate legacy is not wired on this surface",
         );
       }
+      const files = repeatableFlagValues(argv, "--file");
+      if (files.some((value) => !isProviderMigrateFileBasename(value))) {
+        return invocationError(MIGRATE_FILE_VALUE_MESSAGE);
+      }
       const migrated = await runtime.migrate({
         write: grammar.write,
         ...(grammar.profilesDir === undefined ? {} : { profilesDir: grammar.profilesDir }),
         ...(grammar.hookPath === undefined ? {} : { hookPath: grammar.hookPath }),
+        ...(files.length === 0 ? {} : { files }),
       });
       if (!migrated.ok) return providerError(migrated.code, migrated.summary);
       return { data: migrated.data, warnings: migrateReportLines(migrated.data.report) };
