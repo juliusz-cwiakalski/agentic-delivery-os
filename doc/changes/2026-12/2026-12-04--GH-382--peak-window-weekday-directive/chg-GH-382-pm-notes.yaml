@@ -16,7 +16,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-05T00:52:45.580Z }
   dor_check: { started: null, completed: 2026-12-05T01:11:29.305Z }
   delivery: { started: null, completed: 2026-12-05T01:40:10.752Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-05T02:26:49.594Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -592,12 +592,12 @@ notes:
       delivery phase does not own: the glossary (day scope, governing day set,
       civil weekday, normalised day set), the dispatch-engine park descriptions,
       the resident-daemon watch paragraph, and the nonfunctional Provider row
-      (which did need the NFR-7 day-test clause, attributing the three-probe budget
-      to peakWindowEndInstantMs). The pinned pages and the truth table were
-      verified, not rewritten. Verification: doc-conformance 69 pass, the nine
-      pinning suites 116 pass unedited, vocabulary-prose clean over 82 files, the
-      doc-distribution guard reports no drift over 96 docs, and git diff --check is
-      clean. No escalation, no residual documentation gap, no new feature spec
-      needed.
+      (which did need the NFR-7 day-test clause, attributing the three-probe
+      budget to peakWindowEndInstantMs). The pinned pages and the truth table
+      were verified, not rewritten. Verification: doc-conformance 69 pass, the
+      nine pinning suites 116 pass unedited, vocabulary-prose clean over 82
+      files, the doc-distribution guard reports no drift over 96 docs, and git
+      diff --check is clean. No escalation, no residual documentation gap, no
+      new feature spec needed.
     type: info
     date: "2026-12-05"
