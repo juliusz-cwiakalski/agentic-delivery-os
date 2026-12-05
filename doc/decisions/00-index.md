@@ -115,6 +115,7 @@ All decision records for this repository, ordered by type and number.
 | [TDR-0084](TDR-0084-definitions-ownership-and-build-boundary.md) | TDR | The Lifecycle Owns the Installed Agent and Command Definitions and the Build Carries None: One Command Installs the Artifact and the OpenCode Definitions From the Running Build's Verified, Clean Checkout, the Shell Installer Seeds Only Before a Product Exists, and a Definitions Condition Is Reported Data (TDR-0048 C-8 and Its Agreement-Run Write Statements Amended; OQ-1 and OQ-4 Resolved) | Proposed | 2026-12-03 | Juliusz Ćwiąkalski |
 | [TDR-0085](TDR-0085-gitlab-adapter-cli-first-provider-transport.md) | TDR | GitLab Adapter CLI-First Transport — One `ProviderTransport` over `glab api` with a Probe-Gated API Fallback | Proposed | 2026-12-04 | Juliusz Ćwiąkalski |
 | [TDR-0086](TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md) | TDR | Peak Windows Carry the Days They Govern, Tested on the Declared Zone's Civil Weekday; the All-Providers Eligibility Rule Is Pinned as Correct | Proposed | 2026-12-04 | Juliusz Ćwiąkalski |
+| [TDR-0087](TDR-0087-legacy-provider-migration-amends-tdr-0061-c-3.md) | TDR | Legacy Provider Migration Isolates Each Source and Returns a Disclosed Partial Verdict: `--file` Selection, a 256 KiB Byte Cap, and a Typed Total Refusal (TDR-0061 C-3 Amended) | Proposed | 2026-12-05 | Juliusz Ćwiąkalski |
 
 Decisions TDR-0044 … TDR-0048 are the binding design of change GH-346; their owner
 acceptance is that change's pull-request review, and their status moves from
@@ -260,3 +261,31 @@ Decision TDR-0084 is the binding design of change GH-415's DEC-11 (the ownership
 Decision TDR-0085 is the binding design of change GH-337's DEC-2 (exactly one record for the CLI-first transport); its owner acceptance is that change's pull-request review, and its status moves from `Proposed` there rather than in the delivery commits. It records the GitLab code-host adapter as CLI-first through one bounded `ProviderTransport` over `glab api`, selected once at composition by a probe with the delivered three adapter-local refusal codes and the native-`fetch` transport as the declared fallback, with no per-request failover, an isolated child environment built from injected data (`GLAB_CONFIG_DIR`, `GITLAB_HOST`, `GITLAB_TOKEN`, and the binary's usage-event hook disabled with `GLAB_SEND_TELEMETRY=false`; `HOME` never forwarded), status recovery from the first `--include` status block, and the three GitLab-specific mapping rules the vendor's own surface forces (an API-root-relative endpoint, a declared host with a placeholder-free path, and the token variable carried together with its host). It adds no confinement entry and no secret-read entry, and it states the one outstanding obligation it does not discharge: ADR-0005's editorial pointer for `packages/adapters/src/gitlab/` is owed by a later act because this change's record set is one new record and its index row.
 
 Decision TDR-0086 is the binding design of change GH-382's DEC-1 to DEC-6, which pin the day scope of a declared peak window, the calendar its day test reads, and the profile-eligibility rule the owner ordered decided on the ticket; its owner acceptance is that change's pull-request review, and its status moves from `Proposed` there rather than in the delivery commits. It records that a window declares its days as an optional `days` list over the closed tokens `mon..sun`, absent meaning every day, so every existing configuration keeps its delivered daily behaviour while the committed policy can state the owner directive "no model delivery on weekdays 06:00–10:00Z, weekends not restricted"; that a present list must be non-empty and repetition-free, with every violation a field-named refusal under the delivered config-invalid identity rather than a silently empty window; that the day test reads the declared zone's civil weekday, derived as arithmetic over the injected zone offset with no `Intl`, clock or host zone data; that the governing day set rides the `peak-window` park's evidence beside the declared zone so a park read explains itself; and that the day dimension lands on both declared window shapes — the provider-entry `peak` that gates admission and chain resolution, and the per-profile `peakWindows` that drives lane pausing under TDR-0077 — because a daily profile window would still pause a weekend lane and contradict the directive on the more expensive surface. It also pins the eligibility rule unchanged: a profile is eligible if and only if every provider it declares is available, because the delivered seat re-check consumes recorded unavailability only, so the owner's named relaxations would let a seat bound to a peak-parked provider run inside that provider's window; the operational remedy for a rail that must stay available inside a declared window is the already-delivered provider-narrowed profile in the preference chain, and the revisit trigger is the extension of seat substitution to declared peak conditions. It adds no error identity, no park cause, no event code, no exit-code change and no identifier coined with "project", and it corrects the committed deepseek start to the directive's 06:00Z bound in the same change.
+
+Decision TDR-0087 is the record change GH-375 (milestone story M4-S17) requires
+before its specification cites a narrowing of a delivered record; its owner
+acceptance is that change's pull-request review, and its status moves from
+`Proposed` there rather than in the delivery commits. It supersedes, by scoped
+supersession, TDR-0061 C-3 and its restatements: a legacy source outside the
+assignment-only grammar is skipped with a closed reason and its location
+instead of ending the run, and the verdict is three-way, a clean run at exit 0,
+a partial run returning the validated proposal and a report that names every
+mapped and every skipped source as data at exit 1 through the delivered
+data-dependent exit projection, and a run with sources but none admitted
+refusing the whole run as `provider.migrate.refused` with one new closed
+reason, the proposed token `no-mappable-source`, and writing nothing.
+`--file` selects profile files by bare `.sh` basename, sorted and
+deduplicated, under the declared or the derived profiles directory, while the
+hook stays governed by `--hook`; the declared byte cap rises from 65536 to
+262144 so the installed reference-host hook (75,217 bytes, 1,672 lines) is
+refused for its construct and not for size; the line and source caps, the
+static grammar, the name-first credential firewall and create-only `--write`
+stand. Every other clause of TDR-0061 stands. TDR-0061 itself is not edited:
+it stays `Proposed` with an empty `superseded_by`, in the register's
+scoped-supersession form (ODR-0004 DC-5, ODR-0007), and it has no row in the
+binding register. The record states its durable limit plainly: measured with
+the delivered parser, every profile file and the hook in the reference host's
+legacy directory is outside the grammar at file granularity, so the verdict
+there is the total refusal naming nine skipped sources; the record makes that
+refusal complete, per source and honest about each reason, and it does not make
+a dynamic profile mappable.
