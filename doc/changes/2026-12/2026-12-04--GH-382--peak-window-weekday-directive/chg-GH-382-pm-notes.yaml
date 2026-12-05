@@ -629,3 +629,33 @@ notes:
       phase.
     type: decision
     date: "2026-12-05"
+  - text: >-
+      Plan phase 9 complete (review remediation, code-review iteration 1).
+      Commit 827f97156a95c26734b16c1378ed37a35e53ce43 keeps the shipped
+      `zai-coding-plan` peak window day-less (no `days`; timezone `UTC`, the
+      21600/36000 bounds and the 7200-second buffer unchanged), re-pins the
+      shipped-default equality to the four-field window plus a seven-weekday
+      park, adds the layered-resolution adopter arm and its declared-days
+      positive control in `provider-peak-days`, restores the weekday 07:00Z
+      multi-blocker refusal (`delivery:ineligible:condition+condition`,
+      `paid:ineligible:condition`) beside the corrected 02:00Z/05:00Z arms,
+      adds the persisted engine/store round-trip and rendered `parks list --json`
+      read of `evidence.days`, retires the four superseded guide phrases as
+      stale with an injected control, and states the day-less default on the
+      engine and configuration-layer pages and the changeset. TDR-0086 landed
+      exactly as the PM corrected it. Result: every Verify line exited 0 (four
+      behaviour suites 116 pass; doc-conformance 69 pass; the nine pinning
+      suites 116 pass; evidence/budgets/reference 75 pass; config artifacts 10
+      pass; profile/simulate/seat/golden 72 pass; changeset-precheck satisfied;
+      typecheck/lint/format/vocabulary-prose/doc-distribution/git-diff-check
+      clean) and the aggregate `pnpm check` exited 0 over 14664 pass, 0 fail, 4
+      skip. Mutations: M-32 (re-adding `days` to `defaults.ts`) reddens
+      TC-PROV-003 and the layered arm; M-33 (`+` -> `|` in the engine join)
+      reddens the 07:00Z arm; M-34 (dropping one of the four stale phrases)
+      reddens TC-WDAY-039. The commit primitive exposes no subject option, so
+      its template subject was used instead of the plan's intended
+      `fix(config): keep the shipped peak default day-less and close the review
+      gaps`. This entry is appended after the commit it names, so it rides the
+      next change-folder commit.
+    type: info
+    date: "2026-12-05"
