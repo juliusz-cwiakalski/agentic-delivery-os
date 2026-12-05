@@ -277,6 +277,120 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(target.readContractFile()).toBeUndefined();
     expect(target.commits).toHaveLength(0);
   });
+
+  test("an identifier an earlier revision stored is never re-minted after a set drops it (N-8)", async () => {
+    // Start with AC-01 alone, then mint AC-02 and AC-03 through the tool so the
+    // history carries them.
+    const onlyFirst = CONTRACT_V1.replace(
+      '  - {id: "AC-02", type: "example", statement: "the second criterion"}\n',
+      "",
+    );
+    const target = createHarness({ contract: onlyFirst });
+    harness = target;
+    const minted = writeForm(
+      target,
+      "mint-two.yaml",
+      `{items: [
+  {type: "example", statement: "a second criterion"},
+  {type: "example", statement: "a third criterion"}
+]}
+`,
+    );
+    const added = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "criteria", "--from-file", minted],
+      { "--section": "criteria", "--from-file": minted, "--role": "contract-author" },
+    );
+    expect(added.allocations).toEqual([
+      { prefix: "AC", id: "AC-02" },
+      { prefix: "AC", id: "AC-03" },
+    ]);
+
+    // The set stores AC-01 alone and drops both minted identifiers.
+    const dropped = writeForm(
+      target,
+      "drop-two.yaml",
+      [
+        'title: "the drop"',
+        'kind: "feature"',
+        'goal: {statement: "the drop", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+        "criteria:",
+        '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    const set = await invoke(target, ["set", CHANGE_REF, "--from-file", dropped], {
+      "--from-file": dropped,
+      "--role": "contract-author",
+    });
+    expect(set.arm).toBe("contract");
+    expect(storedContract(target).criteria.map((criterion) => criterion.id)).toEqual(["AC-01"]);
+
+    // The new content is minted above the whole history: AC-04, never AC-02.
+    const fresh = writeForm(
+      target,
+      "new-after-drop.yaml",
+      '{item: {type: "example", statement: "NEW content after AC-02 and AC-03 were dropped"}}\n',
+    );
+    const created = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "criteria", "--from-file", fresh],
+      { "--section": "criteria", "--from-file": fresh, "--role": "contract-author" },
+    );
+    expect(created.allocations).toEqual([{ prefix: "AC", id: "AC-04" }]);
+    expect(storedContract(target).criteria.map((criterion) => criterion.statement)).toEqual([
+      "the first criterion",
+      "NEW content after AC-02 and AC-03 were dropped",
+    ]);
+    const ids = await invoke(target, ["ids", CHANGE_REF], {});
+    const rows = ids.identifiers as readonly {
+      readonly id: string;
+      readonly revision: number;
+    }[];
+    // The minting revision follows the content that now carries AC-04.
+    expect(rows.find((row) => row.id === "AC-04")?.revision).toBe(4);
+  });
+
+  test("an offline write without a milestone expectation lands a milestone-carrying contract (N-14)", async () => {
+    // No tracker credential and no pm-notes milestone: the expectation is
+    // unknown, so no milestone rule applies (never the synthetic "no milestone").
+    const target = createHarness();
+    harness = target;
+    const form = writeForm(
+      target,
+      "offline-milestone.yaml",
+      [
+        'title: "the offline milestone"',
+        'kind: "feature"',
+        'milestone: "M4: test milestone"',
+        'goal: {statement: "the offline milestone", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+        "criteria:",
+        '  - {type: "example", statement: "the criterion"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+        "    handover: {required: false, nextInputs: []}}]",
+        "",
+      ].join("\n"),
+    );
+    const written = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect(written.arm).toBe("contract");
+    expect(storedContract(target).milestone).toBe("M4: test milestone");
+  });
 });
 
 describe("TC-CLI-001b set --section projects one section and never writes flags (F-7, F-12)", () => {

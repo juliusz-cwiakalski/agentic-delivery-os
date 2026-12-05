@@ -9,6 +9,11 @@ import { describe, expect, test } from "bun:test";
 import { PREFLIGHT_GATE_SET, payloadFieldViolations, runPreflight } from "@delivery-os/core";
 import { CAPSULE_EVENT_KINDS, CAPSULE_PAYLOAD_FIELDS } from "@delivery-os/core/contracts";
 import {
+  compactContract,
+  emitContractDocument,
+  parseContractValue,
+} from "@delivery-os/core";
+import {
   baseValue,
   CHANGE_REF,
   canonical,
@@ -114,6 +119,36 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
       expect(harness.runs.every((run) => run.argv[0] === "bun")).toBe(true);
       // No artifact byte is written by the domain run either.
       expect(harness.contractBytes()).toBe(canonical(baseValue()));
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+describe("TC-PREFLIGHT-007 an unreadable milestone source is disclosed and applies no rule (N-14)", () => {
+  test("the preflight passes a milestone-carrying contract offline and discloses that the rule was not applied", async () => {
+    const value = baseValue();
+    value.milestone = "M4: test milestone";
+    const parsed = parseContractValue(value);
+    if (!parsed.ok) throw new Error("the milestone fixture does not parse");
+    const compacted = compactContract(parsed.document, {
+      gateNames: ["pnpm check", "git diff --check"],
+    });
+    if (!compacted.ok) throw new Error("the milestone fixture does not compact");
+    const harness = createPreflightHarness({
+      contract: emitContractDocument(compacted.document),
+    });
+    try {
+      // The production provider resolves the milestone and answers `undefined`
+      // when the source cannot be read (no tracker, no pm-notes milestone).
+      const runtime = { ...harness.runtime, milestone: async () => undefined };
+      const outcome = await runPreflight(runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.report.disclosures).toEqual([
+        "the milestone source is unreadable; the milestone rule was not applied",
+      ]);
+      expect(outcome.report.counts.misses).toBe(0);
     } finally {
       harness.dispose();
     }

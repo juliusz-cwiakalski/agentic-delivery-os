@@ -13,6 +13,11 @@ import {
   type LintChangeOutcome,
 } from "@delivery-os/core";
 import {
+  compactContract,
+  emitContractDocument,
+  parseContractValue,
+} from "@delivery-os/core";
+import {
   baseValue,
   canonical,
   CHANGE_REF,
@@ -381,5 +386,34 @@ describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form ru
     if (outcome.ok) {
       expect(outcome.report.diff.paths).toEqual(["packages/core/src/domain/probe.ts"]);
     }
+  });
+});
+
+describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no rule (N-14)", () => {
+  /** The base contract carrying a real tracker milestone. */
+  const milestoneContract = (): string => {
+    const value = baseValue();
+    value.milestone = "M4: test milestone";
+    const parsed = parseContractValue(value);
+    if (!parsed.ok) throw new Error("the milestone fixture does not parse");
+    const compacted = compactContract(parsed.document, {
+      gateNames: ["pnpm check", "git diff --check"],
+    });
+    if (!compacted.ok) throw new Error("the milestone fixture does not compact");
+    return emitContractDocument(compacted.document);
+  };
+
+  test("the lint passes a milestone-carrying contract offline and discloses that the rule was not applied", () => {
+    harness = createHarness({ contract: milestoneContract() });
+    const runtime = { ...harness.runtime, milestoneUnreadable: true };
+    const outcome = lintChange(runtime, CHANGE_REF);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    // No synthetic `{ required: false }` refused the valid milestone; the run
+    // discloses that the source was unreadable and the rule was not applied.
+    expect(outcome.report.disclosures).toEqual([
+      "the milestone source is unreadable; the milestone rule was not applied",
+    ]);
+    expect(outcome.report.findings).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import {
   deriveChangedLiterals,
   deriveChangedLiteralsReport,
   MAX_CHANGED_LITERALS,
+  MAX_PATH_LITERALS,
   MAX_PREFLIGHT_LITERAL_OCCURRENCES,
   parseContractValue,
   runPreflight,
@@ -245,6 +246,46 @@ describe("TC-PREFLIGHT-004 the literal search discloses its caps and reads liter
       expect(outcome.report.checks[3]?.detail).toContain("200-occurrence cap omitted 60");
     } finally {
       manyOccurrences.dispose();
+    }
+  });
+});
+
+describe("TC-PREFLIGHT-004 the path-derived literal set is capped and the walk count is pinned (R-3, NFR-7)", () => {
+  test("the path-derived cap bounds the set and every literal is one walk", async () => {
+    // A change touching more files than the path-derived cap: the set is bounded
+    // and the truncation is reported rather than silently spending NFR-7.
+    const manyPaths = Array.from(
+      { length: MAX_PATH_LITERALS + 40 },
+      (_, index) => `packages/core/src/domain/probe-${String(index)}.ts`,
+    );
+    const derived = deriveChangedLiteralsReport({ declaredPaths: manyPaths, diff: [] });
+    expect(MAX_PATH_LITERALS).toBe(40);
+    expect(derived.pathTruncated).toBe(true);
+    expect(derived.literals).toHaveLength(MAX_PATH_LITERALS);
+
+    // One search per literal is one worktree walk: the count is exact.
+    let walks = 0;
+    const harness = createPreflightHarness({
+      literals: derived.literals,
+      searchLiteral: () => {
+        walks += 1;
+        return {
+          occurrences: [],
+          filesRead: 1,
+          truncated: false,
+          skippedOversized: 0,
+          unreadable: [],
+        };
+      },
+    });
+    try {
+      const outcome = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(walks).toBe(derived.literals.length);
+      expect(outcome.report.checks[3]?.checked).toBe(derived.literals.length);
+    } finally {
+      harness.dispose();
     }
   });
 });

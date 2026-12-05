@@ -622,13 +622,14 @@ const idsHandler = (
     if (document.goal.scope.interfaces.some((item) => item.id === id)) return "goal";
     return "criteria";
   };
-  // The minting revision is the write that first recorded the identifier; a
-  // write whose payload carries allocations names it outright.
+  // The minting revision is the write that recorded the identifier's current
+  // content (N-8): a reused number follows the content across the whole history,
+  // not the first record of a number that was later re-minted.
   const history = runtime.history(ref);
   const mintedAt = new Map<string, number>();
   for (const record of history) {
     for (const allocation of record.allocations ?? []) {
-      if (!mintedAt.has(allocation.id)) mintedAt.set(allocation.id, record.revision);
+      mintedAt.set(allocation.id, record.revision);
     }
   }
   const mintingRevisionOf = (id: string): number => {

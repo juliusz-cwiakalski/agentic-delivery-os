@@ -103,4 +103,45 @@ describe("TC-CLI-003 contract revise records a reason and supersedes without ren
     expect(target.treeHash()).toBe(hashBefore);
     expect(target.commits).toHaveLength(1);
   });
+
+  test("a replayed revise returns no allocation (R-1)", async () => {
+    const target = createHarness({ contract: WITH_DECISION });
+    harness = target;
+    const form = writeForm(
+      target,
+      "revise-update.yaml",
+      '{section: "criteria", item: {type: "example", statement: "the first criterion, revised"}}\n',
+    );
+    const flags = {
+      "--reason": "tighten the first criterion",
+      "--from-file": form,
+      "--role": "contract-author",
+      "--id": "AC-01",
+    };
+    const argv = [
+      "revise",
+      CHANGE_REF,
+      "--reason",
+      "tighten the first criterion",
+      "--from-file",
+      form,
+    ] as const;
+    // The first run updates AC-01 in place and mints nothing.
+    const first = await invoke(target, argv, flags);
+    expect(first.arm).toBe("contract");
+    expect(first.replayed).toBe(false);
+    expect(first.allocations).toEqual([]);
+    const revision = first.revision;
+    const events = target.events().filter((event) => event.kind === "contract.written").length;
+
+    // The same command replays: no allocation, one revision and one event.
+    const replay = await invoke(target, argv, flags);
+    expect(replay.replayed).toBe(true);
+    expect(replay.allocations).toEqual([]);
+    expect(replay.revision).toBe(revision);
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(
+      events,
+    );
+    expect(storedContract(target).criteria[0]?.statement).toBe("the first criterion, revised");
+  });
 });

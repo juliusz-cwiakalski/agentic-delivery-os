@@ -27,18 +27,25 @@ const percentile = (samples: readonly number[], fraction: number): number => {
 
 describe("TC-NFR-006 the observed p95 is recorded with its environment and the structural halves are exact", () => {
   test("the observed p95 is recorded with its environment and the structural halves are exact", async () => {
+    const literals = deriveChangedLiterals({
+      declaredPaths: ["packages/core/src/domain/preflight.ts"],
+      diff: ["tests/behaviour/preflight-pass.test.ts", "doc/spec/features/feature-capsule.md"],
+    });
+    // R-3: the literal search reads one file per literal, and the walk count is
+    // exact: one search per literal, never a no-op placeholder.
+    let walks = 0;
     const harness = createPreflightHarness({
-      literals: deriveChangedLiterals({
-        declaredPaths: ["packages/core/src/domain/preflight.ts"],
-        diff: ["tests/behaviour/preflight-pass.test.ts", "doc/spec/features/feature-capsule.md"],
-      }),
-      searchLiteral: () => ({
-        occurrences: [],
-        filesRead: 0,
-        truncated: false,
-        skippedOversized: 0,
-        unreadable: [],
-      }),
+      literals,
+      searchLiteral: () => {
+        walks += 1;
+        return {
+          occurrences: [],
+          filesRead: 1,
+          truncated: false,
+          skippedOversized: 0,
+          unreadable: [],
+        };
+      },
     });
     try {
       // A warm-up run precedes the measurement.
@@ -61,6 +68,7 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
       expect(samples).toHaveLength(SAMPLES);
 
       // 2. The structural halves are exact, and they pass whatever the host time.
+      walks = 0;
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
       const checks = outcome.report.checks;
@@ -78,8 +86,10 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
       expect(checks[0]?.checked).toBe(1);
       expect(checks[1]?.checked).toBe(1);
       expect(checks[2]?.checked).toBe(3);
-      // The literal count is the derived set's size, whatever it derives.
-      expect(checks[3]?.checked).toBeGreaterThan(0);
+      // The literal count is the derived set's size, whatever it derives, and
+      // one literal is exactly one injected file read (R-3).
+      expect(checks[3]?.checked).toBe(literals.length);
+      expect(walks).toBe(literals.length);
       expect(checks[4]?.checked).toBe(1);
       expect(checks[5]?.checked).toBe(2);
       expect(checks[6]?.status).toBe("skipped");

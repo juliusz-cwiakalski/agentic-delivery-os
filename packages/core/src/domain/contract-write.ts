@@ -203,6 +203,8 @@ const prepareSetSections = (input: {
   readonly grammar: ChangeRegisterGrammar;
   readonly idempotencyKey: string;
   readonly sections: readonly ContractSection[];
+  /** Every identifier the change has ever minted (N-8). */
+  readonly historic: readonly string[];
 }):
   | { readonly value: Record<string, unknown>; readonly mapping: ContractIdentifierMapping }
   | { readonly failures: readonly ContractFailure[] } => {
@@ -224,9 +226,15 @@ const prepareSetSections = (input: {
   // N-8: allocation is above every identifier the contract has ever stored, so
   // a reordering `set` mints a new identifier and never renumbers a stored one.
   // Duplicate detection still ignores the replaced lists' own identifiers, so a
-  // form may carry an existing id forward.
+  // form may carry an existing id forward. The high-water set also carries the
+  // change's whole `contract.written` history (N-8): an identifier a `set`
+  // dropped is never re-minted for other content.
   const existing = [...baseIds];
   const seen = new Set<string>(baseIds.filter((id) => !replacedBaseIds.has(id)));
+  const allocationExisting = [...baseIds];
+  for (const id of input.historic) {
+    if (!allocationExisting.includes(id)) allocationExisting.push(id);
+  }
   const creations: {
     readonly prefix: string;
     readonly alias?: string;
@@ -252,6 +260,7 @@ const prepareSetSections = (input: {
         }
         seen.add(id);
         if (!existing.includes(id)) existing.push(id);
+        if (!allocationExisting.includes(id)) allocationExisting.push(id);
         continue;
       }
       const alias = aliasOf(item);
@@ -270,7 +279,7 @@ const prepareSetSections = (input: {
   if (failures.length > 0) return { failures };
   const allocated = allocateIdentifiers({
     grammar: input.grammar,
-    existing,
+    existing: allocationExisting,
     creations,
     idempotencyKey: input.idempotencyKey,
   });
@@ -884,8 +893,9 @@ const mergeContractValue = (
   stored: Record<string, unknown> | undefined,
   request: ContractWriteRequest,
   grammar: ChangeRegisterGrammar,
-  milestone: ContractMilestoneExpectation,
+  milestone: ContractMilestoneExpectation | undefined,
   evidence: ContractClassifyEvidence | undefined,
+  historic: readonly string[],
 ): MutationResult => {
   const failures: ContractFailure[] = [];
   let value: Record<string, unknown>;
@@ -935,10 +945,13 @@ const mergeContractValue = (
       grammar,
       idempotencyKey: request.idempotencyKey,
       sections: writtenSections,
+      historic,
     });
     if ("failures" in prepared) return { ok: false, failures: prepared.failures };
     value = prepared.value;
-    const parsed = parseContractValue(value, { milestone });
+    const parsed = parseContractValue(value, {
+      ...(milestone === undefined ? {} : { milestone }),
+    });
     if (!parsed.ok) return { ok: false, failures: parsed.failures };
     return {
       ok: true,
@@ -1058,7 +1071,9 @@ const mergeContractValue = (
     if (failures.length > 0) return { ok: false, failures };
     flags.active = active;
     flags.removed = removed;
-    const parsed = parseContractValue(value, { milestone });
+    const parsed = parseContractValue(value, {
+      ...(milestone === undefined ? {} : { milestone }),
+    });
     if (!parsed.ok) return { ok: false, failures: parsed.failures };
     return {
       ok: true,
@@ -1127,9 +1142,13 @@ const mergeContractValue = (
     }
   }
   const replacements = itemsOf(form);
+  const allocationHighWater = [...existingIds];
+  for (const id of historic) {
+    if (!allocationHighWater.includes(id)) allocationHighWater.push(id);
+  }
   const mapping = allocateIdentifiers({
     grammar,
-    existing: existingIds,
+    existing: allocationHighWater,
     creations:
       updateId === undefined
         ? incoming.filter((item) => knownId(item) === undefined).map(creationRequestOf)
@@ -1276,7 +1295,9 @@ const mergeContractValue = (
   writePath(value, path, list);
   value.revision = current.revision + 1;
   const substituted = substituteAliases(value, aliases) as Record<string, unknown>;
-  const parsed = parseContractValue(substituted, { milestone });
+  const parsed = parseContractValue(substituted, {
+    ...(milestone === undefined ? {} : { milestone }),
+  });
   if (!parsed.ok) return { ok: false, failures: parsed.failures };
   return {
     ok: true,
@@ -1341,6 +1362,33 @@ const allocationsOfEventPayload = (
 };
 
 /**
+ * Every identifier the change has ever minted, read from the applied
+ * `contract.written` payloads (N-8).
+ *
+ * Allocation is above every identifier the document has ever stored, not only
+ * the ones it stores now: a `set` that drops an identifier must never re-mint it
+ * for other content. The payloads already carry each write's allocations, so the
+ * capsule is the history and no second store is introduced.
+ */
+const historicAllocationIds = (
+  capsule: ContractWriteRuntime["capsule"],
+  folder: string,
+): readonly string[] => {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const key of capsule.eventKeys(folder)) {
+    const payload = capsule.eventPayload?.(folder, key);
+    if (payload === undefined) continue;
+    for (const allocation of allocationsOfEventPayload(payload) ?? []) {
+      if (seen.has(allocation.id)) continue;
+      seen.add(allocation.id);
+      ids.push(allocation.id);
+    }
+  }
+  return ids;
+};
+
+/**
  * Recover the allocation a replayed write recorded.
  *
  * The contract schema declares no receipt and the event payload is closed, so
@@ -1351,7 +1399,12 @@ const recoverAllocations = (
   document: ContractDocument,
   request: ContractWriteRequest,
 ): readonly { readonly prefix: string; readonly id: string }[] => {
-  if (request.verb === "set" || request.verb === "classify") return [];
+  // N-8, R-1: a `set` re-mints never, a `classify` mints never, and a `revise`
+  // keeps every identifier, so a replayed write of those verbs returns no
+  // allocation (its first run made none).
+  if (request.verb === "set" || request.verb === "classify" || request.verb === "revise") {
+    return [];
+  }
   const section = request.section;
   if (section === undefined || !(CONTRACT_SECTIONS as readonly string[]).includes(section)) {
     return [];
@@ -1640,13 +1693,18 @@ export const runContractWrite = async (
       mutate: (current) => {
         const storedText = runtime.store.read(located.file);
         const decoded = storedText === undefined ? undefined : hooks.decode(storedText);
+        // N-8: the high-water mark is the change's whole `contract.written`
+        // history, read under the lock so a concurrent write cannot slip an
+        // identifier in after the read.
+        const historic = historicAllocationIds(runtime.capsule, located.folder);
         mutation = mergeContractValue(
           current,
           isRecord(decoded) ? decoded : undefined,
           request,
           runtime.grammar,
-          runtime.milestone ?? { required: false },
+          runtime.milestone,
           runtime.evidence,
+          historic,
         );
         if (!mutation.ok) return current;
         // F-18: the stored bytes are the compact form, so compact rules 2 and

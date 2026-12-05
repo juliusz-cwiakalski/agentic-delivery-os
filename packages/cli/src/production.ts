@@ -219,6 +219,7 @@ import {
   type LaneSettings,
   type LaneWorktreeEnvironment,
   MAX_CHANGED_LITERALS,
+  MAX_PATH_LITERALS,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -3450,7 +3451,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(writingCommit === undefined ? {} : { writingCommit }),
           mirrors: ciMirrors(),
           gateNames: ciGateNames(),
-          ...(milestone === undefined ? {} : { milestone }),
+          // N-14: an undefined expectation is the unknown source, not "no
+          // milestone"; the lint applies no rule and discloses it.
+          ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
         };
       },
       readHeadSha: () => commitRuntime.currentHead(),
@@ -3941,6 +3944,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (derived.truncated) {
           changedLiteralDisclosure.push(
             `the ${String(MAX_CHANGED_LITERALS)}-literal cap truncated the changed-line set`,
+          );
+        }
+        // R-3: the path-derived set is capped too, so the literal phase stays
+        // linear in a constant instead of growing with the changed files.
+        if (derived.pathTruncated) {
+          changedLiteralDisclosure.push(
+            `the ${String(MAX_PATH_LITERALS)}-literal cap truncated the path-derived set`,
           );
         }
         return derived.literals;

@@ -1,11 +1,17 @@
 /**
- * TC-SHOW-002 — the root `.gitattributes` marks the contract and the two stored
- * examples only (AC-F8-2, AC-G1-9, DM-1, DM-8, F-8).
+ * TC-SHOW-002 — the root `.gitattributes` collapses exactly the contract and the
+ * two stored examples, and only those (AC-F8-2, AC-G1-9, DM-1, DM-8, F-8).
  *
  * The assertions read git's own verdict through `git check-attr`, so a pattern
  * that matches something it should not is caught here rather than in review. The
  * three non-tool controls — the capsule event log, the open-items file and a
  * memory candidate — must stay diffable, and so must a hand-written file.
+ *
+ * One unrelated declaration is permitted beside the collapse patterns: the
+ * byte-exact GitLab log-trace fixtures carry `-text` so their checked-out bytes
+ * (including a CRLF reference) survive untouched. That is an end-of-line rule,
+ * never a diff collapse, so it is asserted separately and cannot hide a fourth
+ * `-diff`/`linguist-generated` shape.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -50,18 +56,27 @@ const checkAttr = (attributes: readonly string[], path: string): AttrReport => {
   return report;
 };
 
-describe("TC-SHOW-002 the root .gitattributes marks the contract and the two stored examples only", () => {
-  test("the root .gitattributes marks the contract and the two stored examples only", () => {
+describe("TC-SHOW-002 the root .gitattributes collapses the contract and the two stored examples only", () => {
+  test("the root .gitattributes collapses the contract and the two stored examples only", () => {
     // 1. The file declares both attributes for exactly the three shapes.
     const declared = readFileSync(`${ROOT}/${ATTRIBUTES}`, "utf8");
     for (const path of MARKED) {
       const pattern = path.includes("/examples/") ? path : "doc/changes/**/chg-*-contract.yaml";
       expect(declared).toContain(`${pattern} -diff linguist-generated`);
     }
-    const markedPatterns = declared
+    const declaredPatterns = declared
       .split("\n")
       .filter((line) => line.trim().length > 0 && !line.trim().startsWith("#"));
+    const markedPatterns = declaredPatterns.filter((line) => line.includes("-diff"));
     expect(markedPatterns).toHaveLength(3);
+    // The only other attribute line controls end-of-line conversion for the
+    // byte-exact trace fixtures; it is never a diff collapse.
+    const eolPatterns = declaredPatterns.filter((line) => line.trim().endsWith("-text"));
+    expect(eolPatterns).toEqual(["tests/fixtures/providers/gitlab/log-traces/*.txt -text"]);
+    expect(declaredPatterns).toHaveLength(markedPatterns.length + eolPatterns.length);
+    expect(checkAttr(["text"], "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt")).toEqual({
+      text: "unset",
+    });
 
     // 2. Git reports both values for the contract and for both stored examples.
     for (const path of MARKED) {

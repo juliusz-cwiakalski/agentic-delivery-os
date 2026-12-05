@@ -143,6 +143,11 @@ export type PreflightReport = {
   };
   /** Every changed literal with every occurrence it was found at. */
   readonly literals: readonly PreflightLiteralOccurrence[];
+  /**
+   * Non-gating disclosures (N-14): the milestone source was unreadable, so the
+   * milestone rule was not applied. A disclosure never changes the verdict.
+   */
+  readonly disclosures?: readonly string[];
   /** The `docs:` candidates the run proposes; the author writes the value. */
   readonly docProposals: readonly string[];
   /** The tree the run read, so an admission run names its base. */
@@ -305,6 +310,17 @@ const GENERIC_LITERALS = new Set([
 /** A search set larger than this is the change's own contract prose, not a literal. */
 export const MAX_CHANGED_LITERALS = 40;
 
+/**
+ * The path-derived literal set is capped too (R-3, NFR-7): each literal costs
+ * one worktree walk, so an uncapped set grows the preflight linearly with the
+ * number of changed files. The cap is disclosed beside the changed-line cap.
+ */
+export const MAX_PATH_LITERALS = 40;
+
+/** The disclosure an unreadable milestone source reports (N-14, DEC-21). */
+export const MILESTONE_UNREADABLE_DISCLOSURE =
+  "the milestone source is unreadable; the milestone rule was not applied";
+
 /** The envelope's reported literal occurrences are capped and the cap named (N-10). */
 export const MAX_PREFLIGHT_LITERAL_OCCURRENCES = 200;
 
@@ -321,6 +337,8 @@ export type DerivedChangedLiterals = {
   readonly literals: readonly string[];
   /** True when the changed-line cap stopped the derivation early (N-15). */
   readonly truncated: boolean;
+  /** True when the path-derived cap stopped the derivation early (R-3). */
+  readonly pathTruncated: boolean;
 };
 
 /** Derive the changed-literal set and report whether the line cap truncated it. */
@@ -332,6 +350,7 @@ export const deriveChangedLiteralsReport = (input: {
 }): DerivedChangedLiterals => {
   const literals = new Set<string>();
   let truncated = false;
+  let pathTruncated = false;
   const add = (value: string): boolean => {
     const token = value.trim();
     if (token.length < MIN_LITERAL_LENGTH) return false;
@@ -341,6 +360,7 @@ export const deriveChangedLiteralsReport = (input: {
     literals.add(token);
     return true;
   };
+  let pathLiterals = 0;
   for (const path of [...input.declaredPaths, ...input.diff]) {
     const segments = path.split("/").filter((segment) => segment.length > 0);
     const base = segments[segments.length - 1] ?? "";
@@ -348,7 +368,13 @@ export const deriveChangedLiteralsReport = (input: {
     // directory names are shared across the repository and would only report
     // noise, so they are never a literal.
     const dot = base.indexOf(".");
-    add(dot > 0 ? base.slice(0, dot) : base);
+    // R-3: the path-derived set is capped so one worktree walk per literal
+    // cannot grow the preflight linearly with the number of changed files.
+    if (pathLiterals >= MAX_PATH_LITERALS) {
+      pathTruncated = true;
+      break;
+    }
+    if (add(dot > 0 ? base.slice(0, dot) : base)) pathLiterals += 1;
   }
   // F-23: a literal changed inside a file is searched too, not only a changed
   // file name. The line's identifiers are the candidates; the generic and
@@ -372,6 +398,7 @@ export const deriveChangedLiteralsReport = (input: {
   return {
     literals: [...literals].sort((left, right) => left.localeCompare(right, "en")),
     truncated,
+    pathTruncated,
   };
 };
 
@@ -931,6 +958,10 @@ export const runPreflight = async (
     typeof runtime.milestone === "function"
       ? await runtime.milestone(changeRef)
       : runtime.milestone;
+  // N-14: a provider that answers `undefined` means the milestone source could
+  // not be read. No rule is applied, and the run discloses that it was not.
+  const milestoneUnreadable =
+    runtime.milestone !== undefined && milestoneExpectation === undefined;
 
   const skipped = (id: PreflightCheckId, detail: string): PreflightCheckReport => ({
     id,
@@ -996,6 +1027,7 @@ export const runPreflight = async (
       commands: [],
       commandCounts: { ran: 0, failed: 0, refused: 0 },
       literals: [],
+      ...(milestoneUnreadable ? { disclosures: [MILESTONE_UNREADABLE_DISCLOSURE] } : {}),
       docProposals: [],
       tree: { worktree: runtime.worktreeRoot },
       counts: { checked: 1, misses: 1, byCategory: { fact: 1 } },
@@ -1050,6 +1082,7 @@ export const runPreflight = async (
     commands: bundle.commands,
     commandCounts: { ran: bundle.ran, failed: bundle.failed, refused: bundle.refused },
     literals: literals.occurrences,
+    ...(milestoneUnreadable ? { disclosures: [MILESTONE_UNREADABLE_DISCLOSURE] } : {}),
     docProposals: citations.proposals,
     tree: {
       worktree: runtime.worktreeRoot,

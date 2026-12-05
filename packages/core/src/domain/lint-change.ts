@@ -73,6 +73,10 @@ export const LINT_CHANGE_WARNING_KINDS = [
 /** One warning kind. */
 export type LintChangeWarningKind = (typeof LINT_CHANGE_WARNING_KINDS)[number];
 
+/** The disclosure an unreadable milestone source reports (N-14, DEC-21). */
+export const MILESTONE_UNREADABLE_DISCLOSURE =
+  "the milestone source is unreadable; the milestone rule was not applied";
+
 /** The two surface-map codes the path step declares and reports verified-empty until T4. */
 export const LINT_CHANGE_SURFACE_MAP_CODES = [
   "change.map.protected",
@@ -131,6 +135,12 @@ export type LintChangeReport = {
   readonly steps: readonly LintChangeStepReport[];
   readonly findings: readonly LintChangeFinding[];
   readonly warnings: readonly LintChangeWarning[];
+  /**
+   * Non-gating disclosures a warning kind does not cover (N-14): the milestone
+   * source was unreadable, so the milestone rule was not applied. A disclosure
+   * never changes the verdict.
+   */
+  readonly disclosures?: readonly string[];
   readonly counts: Readonly<Record<string, number>>;
   readonly finding?: string;
   readonly mirrors: { readonly mirrored: readonly string[]; readonly missing: readonly string[] };
@@ -172,6 +182,11 @@ export type LintChangeRuntime = {
   readonly mirrors: readonly { readonly argv: readonly string[]; readonly job: string }[];
   readonly gateNames: readonly string[];
   readonly milestone?: ContractMilestoneExpectation;
+  /**
+   * True when the milestone expectation could not be read (N-14, DEC-21): the
+   * parse applies no milestone rule and the report discloses that it did not.
+   */
+  readonly milestoneUnreadable?: boolean;
   readonly measures?: LintChangeMeasures;
 };
 
@@ -572,7 +587,9 @@ const parseStep = (
     };
   }
   const parsed = parseContractValue(port.value, {
-    milestone: runtime.milestone ?? { required: false },
+    // N-14: an unknown milestone expectation is `undefined` (no rule applies),
+    // never the synthetic known fact `{ required: false }`.
+    ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
   });
   if (!parsed.ok) {
     return {
@@ -1125,6 +1142,9 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
     steps,
     findings,
     warnings,
+    ...(runtime.milestoneUnreadable === true
+      ? { disclosures: [MILESTONE_UNREADABLE_DISCLOSURE] }
+      : {}),
     counts,
     ...(finding === undefined ? {} : { finding }),
     mirrors: { mirrored, missing: missingMirrors },
