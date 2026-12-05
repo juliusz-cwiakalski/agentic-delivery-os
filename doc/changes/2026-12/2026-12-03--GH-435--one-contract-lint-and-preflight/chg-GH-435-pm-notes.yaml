@@ -2285,8 +2285,8 @@ notes:
     type: info
     date: "2026-12-05"
   - text: >-
-      Q-5 carrier correction (the authoritative routing; supersedes the phase-17 R-10
-      carrier's owner for AC-F4-2 and completes its list). One existing, installed owner
+      Q-5 carrier correction (the authoritative routing; it replaces the owner the
+      phase-17 R-10 note names for AC-F4-2 and completes its list). One existing, installed owner
       per row: AC-F4-2's first-word wording -> @spec-writer (v1.11 was written by
       @spec-writer; @contract-author is not installed on this harness until this change
       lands); the contract-author prompt sentence -> @toolsmith; the tracker exception in

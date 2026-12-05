@@ -42,8 +42,10 @@ describe("TC-STATE-021 the repair commit shape", () => {
     const result = (await definition.handler?.({
       positionals: ["repair", "GH-434"],
       flags: { "--file": FILE },
-    } as never)) as { commitSha?: string };
-    expect(result.commitSha).toBe("sha-1");
+    } as never)) as { data?: { commitSha?: string } };
+    // Q-2: the handler answers the envelope's `{ data }`; the repair commit's
+    // SHA is the success payload's member.
+    expect(result.data?.commitSha).toBe("sha-1");
     expect(commits).toHaveLength(1);
     const body = commits[0]?.body ?? "";
     expect(body).toContain("Repaired-By: pm");
