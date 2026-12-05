@@ -872,6 +872,37 @@ notes:
       3 through the real entrypoint."
     type: info
     date: "2026-12-05"
+  - text: "Review iteration 3 verdict: FAIL with no high or critical left
+      (code-review/review-iter-3.yaml; 15 findings: 0 critical, 0 high, 4 medium,
+      9 low, 2 info; 21 of the 26 iteration-2 identifiers closed and the three
+      former highs verified through the real entrypoint). Convergence is real:
+      iteration 1 had 1 critical and 7 high, iteration 2 had 3 high, this one has
+      none. The four mediums are N-8 (an allocation rule reading 'above every
+      identifier ever stored' rather than every identifier the document stores, so
+      a dropped AC-02 is re-minted), N-14 (the unknown milestone expectation
+      replaced by required:false at the write and the lint while only the preflight
+      honours the unknown), R-1 (a replayed revise returning allocations its first
+      run did not), and R-3 (the path-derived literal bound removed, so this
+      change's preflight walks the worktree once per literal, 38.7 s against 5.1 s).
+      The lows are R-2, R-4, R-5, R-6, R-7, R-8, R-9 and the two record items; the
+      infos are R-10 and N-17's residual. The reviewer also judged the one scope
+      addition (the GitHub adapter case), the clock injection in the seat-binding
+      admission test, and the two disclosed extras, and found the scope addition
+      justified in substance but a procedural deviation, the clock injection a
+      legitimate determinism fix, and the extras correct narrowings."
+    type: decision
+    date: "2026-12-05"
+  - text: "Record items landed through their owners before the DoD: spec v1.11
+      reconciles F-34 (the backup is the conversion commit's parent, which already
+      carries the earlier-shape files, and no extra empty commit is created) across
+      AC-F10-3, DEC-16 and RSK-3, and F-38 (the envelope-only RFIND- is deterministic
+      per miss, issued in run order, unique within one envelope and not across a
+      change's history) across DM-4 and NFR-12, so no AC now reads as unmet at the
+      DoD for either. Plan v1.10 appends phase 17 as the last automated remediation
+      round: if review iteration 4 still fails, no phase 18 is appended by an agent
+      and the lane stops for the owner with both records."
+    type: decision
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
