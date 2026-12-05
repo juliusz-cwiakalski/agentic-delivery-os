@@ -2202,3 +2202,39 @@ notes:
       v1.11). No requirement moved and the 78-AC/82-TC ledger is unchanged.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Plan phase 17 complete (the final automated remediation round). Findings closed by
+      group: N-8, N-14, R-1 and R-3 in 2ee40515a (allocation above the whole
+      contract.written history and the content-following minting revision; an unknown
+      milestone passes as undefined at the write, the lint and the preflight with a
+      disclosure; a replayed revise returns no allocation; the path-derived literal set
+      is capped at 40 with a named truncation and the walk count pinned). R-2, R-4, R-5,
+      R-6, R-7, R-8 and R-9 in 3b5fdccaa (classify answers the stored-document refusal and
+      names contract set; the comment read follows the provider's pages to a declared
+      bound; '?' is exactly one character and both ?-to-* replacements are gone; the eight
+      paths are declared and the phase-16 count corrected; the alias mapping is a declared
+      optional contract.written member returned on replay and stated on the capsule page;
+      the adapter and composition cases drive a present typed block, a failed comments
+      request, a non-array body and the hundred-and-first comment; the two new warning
+      kinds and the start-of-delivery condition are stated in feature-contract.md and
+      lint(1)). F-38's code comment and the record-item ledger note in 4fbffc88f (F-34 and
+      F-38 reconciled in spec v1.11; R-10's moves routed with owners). Format remediation
+      in 29e26b852. A merge-reconciliation gap outside the 15 findings (the merge added a
+      GH-415 provenance sentence without its clause constant) is closed in 853a05b3.
+      N-17's refused-commit, owner-answer and present-block cases are in the composition
+      suite. Verify lines: (1) cli set/add/revise/classify/refusals + write events +
+      write idempotency + contract events 35 pass/0 fail; (2) lint change, preflight
+      pass/literals/typed-block, lint path map 17 pass/0 fail; (3) contract
+      idempotency/light-card/performance 3 pass/0 fail; (4) github collection 30 pass/0
+      fail; (5) the five composition suites 26 pass/0 fail; (6) tests/structure covered by
+      the aggregate (14912 pass/0 fail); (7) contract-schema-examples OK (2 valid, 1
+      negative refused); (8) forbidden-literals 7/7 classes 0 violations; (9) typecheck
+      exit 0; (10) boundaries clean (585 modules); (11) range gate PASS over 80 commits at
+      853a05b3, re-run after this note; (12) git diff --check clean; (13) plan validate
+      valid; (14) lint plan valid; (15) the aggregate TMPDIR=$PWD/tmp/tmpdir
+      GIT_CONFIG_GLOBAL=/dev/null pnpm check exit 0 with all 19 stages and 14912 pass / 4
+      skip / 0 fail (log tmp/tmpdir/pnpm-check-phase17c.log). No requirement moved:
+      chg-GH-435-spec.md and chg-GH-435-test-plan.md are byte-unchanged and the 78-AC/82-TC
+      ledger still names every criterion once; phase 17 owns none.
+    type: info
+    date: "2026-12-05"
