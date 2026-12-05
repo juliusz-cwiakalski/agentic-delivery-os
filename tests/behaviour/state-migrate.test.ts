@@ -39,7 +39,7 @@ import {
   type StateCommandRuntime,
 } from "../../packages/cli/src/commands/state";
 import { createCapsuleProducerPort } from "../../packages/cli/src/edge";
-import { LEDGER, LEDGER_MILESTONE } from "../fixtures/contract/migrate/ledger";
+import { LEDGER, LEDGER_MILESTONE, LEDGER_NONE } from "../fixtures/contract/migrate/ledger";
 
 const CHANGE_REF = "GH-901";
 const NOW = "2026-12-04T10:00:00Z";
@@ -379,10 +379,20 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(document.work.phases[0]?.criteria).toEqual(["AC-01", "AC-02"]);
     expect(document.work.phases[0]?.paths[0]?.path).toBe("packages/core/src/domain/probe.ts");
     expect(document.work.phases[0]?.paths[1]?.path).toBe("docs/");
-    expect(document.work.phases[0]?.verify[0]).toEqual({
-      kind: "spec",
-      spec: { argv: ["bun", "test", "tests/behaviour/probe.test.ts"], cwd: ".", origin: "author" },
-    });
+    // S-1 (DM-1, AC-F1-8): the conversion stores the compact form, so an inline
+    // verify command becomes a citation of one definition rather than the
+    // intermediate spec the tool's own lint would refuse.
+    expect(document.work.phases[0]?.verify[0]).toEqual({ kind: "cite", name: "cmd-01" });
+    expect(document.work.commands).toEqual([
+      {
+        name: "cmd-01",
+        spec: {
+          argv: ["bun", "test", "tests/behaviour/probe.test.ts"],
+          cwd: ".",
+          origin: "author",
+        },
+      },
+    ]);
     // A `verbatim` mapping entry's value survives byte for byte in the stored file.
     for (const entry of applied.report.mapping) {
       if (entry.form !== "verbatim") continue;
@@ -427,6 +437,27 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     const entry = applied.report.mapping.find((mapping) => mapping.to === "milestone");
     expect(entry?.form).toBe("verbatim");
     expect(entry?.value).toBe("M4: test milestone");
+  });
+
+  test("a ledger whose milestone is the literal none converts when the expectation is unknown (S-2)", async () => {
+    // S-2 (DEC-21, AC-F1-1): `none` is the exemption's literal, never a
+    // milestone title. With an unknown expectation (the unread tracker) no rule
+    // applies and the literal is placed verbatim; no fact nobody read is claimed.
+    fixture = createFixture({
+      [`${FOLDER}/chg-${CHANGE_REF}-pm-notes.yaml`]: LEDGER_NONE,
+    });
+    const applied = await migrate(fixture);
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    const parsed = parseContractDocument(fixture.contractBytes() ?? "", yaml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.milestone).toBe("none");
+    const entry = applied.report.mapping.find((mapping) => mapping.to === "milestone");
+    expect(entry?.form).toBe("verbatim");
+    expect(entry?.value).toBe("none");
+    // The committed header is the exemption, not a milestone title.
+    expect(fixture.contractBytes()).toContain("milestone: none");
   });
 
   test("a fact with no home refuses change.migrate.loss with zero bytes and no commit", async () => {

@@ -33,6 +33,7 @@ import type {
   ChangeRegisterGrammar,
   ContractDocument,
   ContractFileStore,
+  ContractMilestoneExpectation,
   ContractYamlPort,
 } from "@delivery-os/core/contracts";
 import { createContractFileStore } from "../../../../packages/adapters/src/file/contract";
@@ -146,6 +147,8 @@ export const createHarness = (
   options: {
     readonly contract?: string;
     readonly hasOwnerAnswer?: (ref: string, flag: string) => boolean;
+    /** The milestone expectation the parser enforces (S-2): absent is unread. */
+    readonly milestone?: ContractMilestoneExpectation;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
@@ -263,6 +266,7 @@ export const createHarness = (
       hasOwnerAnswer: options.hasOwnerAnswer ?? (() => false),
     },
     secretScan: (value) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/u.test(value),
+    ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
   };
 
   const locate = (): { readonly folder: string; readonly file: string } => ({

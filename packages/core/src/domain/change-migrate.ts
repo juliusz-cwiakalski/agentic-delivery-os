@@ -42,13 +42,13 @@ import {
   type CapsuleEventKind,
   type CapsulePayload,
   CHANGE_OPEN_ITEMS_FILE_SUFFIX,
+  type ChangeLockPort,
+  type ChangeRepositoryPort,
+  type ChangeWriterRole,
   CONTRACT_FILE_SUFFIX,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   CONTRACT_SECTIONS,
-  type ChangeLockPort,
-  type ChangeRepositoryPort,
-  type ChangeWriterRole,
   type ContractDocument,
   type ContractFileStore,
   type ContractMilestoneExpectation,
@@ -61,6 +61,7 @@ import {
   type ChangeWriteHooks,
   runTypedChangeWrite,
 } from "./change-write-transaction.js";
+import { compactContract } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
   emitContractDocument,
@@ -105,6 +106,12 @@ export type ChangeMigrateProjectionInput = {
   readonly yaml: ContractYamlPort;
   readonly sources: LegacySourceFiles;
   readonly milestone?: ContractMilestoneExpectation;
+  /**
+   * The gate names the compact stored form cites (DM-1, S-1): a verify command
+   * whose argv is exactly a declared gate becomes a citation of the definition,
+   * so the converted contract is the form `lint change` emits and reads.
+   */
+  readonly gateNames?: readonly string[];
 };
 
 /** The conversion outcome: the contract document and its mapping, or its refusals. */
@@ -154,6 +161,12 @@ export type ChangeMigrateRuntime = {
   /** The role the conversion runs under: the PM's, at the chosen state boundary. */
   readonly role?: ChangeWriterRole;
   readonly milestone?: ContractMilestoneExpectation;
+  /**
+   * The gate names the compact stored form cites (S-1). The production
+   * composition supplies the same `ciGateNames()` the contract write and the
+   * lint compose, so a conversion writes the form the lint accepts.
+   */
+  readonly gateNames?: readonly string[];
 };
 
 /** The successful conversion's report. */
@@ -463,11 +476,27 @@ export const mapLegacyChange = (input: ChangeMigrateProjectionInput): ChangeMigr
       detail: first?.detail ?? "the conversion does not validate",
     };
   }
+  // S-1 (DM-1, AC-F1-8): the contract is stored in the compact form. The
+  // conversion compacts the projected document with the gate names the contract
+  // write and the lint compose, so a verify slot lands as a citation of a
+  // definition instead of an inline command the tool's own lint would refuse
+  // with `change.canonical.diverges`. The compacted bytes are the idempotence
+  // key and the written bytes.
+  const compacted = compactContract(parsed.document, { gateNames: input.gateNames ?? [] });
+  if (!compacted.ok) {
+    const first = compacted.failures[0];
+    return {
+      ok: false,
+      code: first?.code ?? "change.schema.invalid",
+      field: first?.field ?? "<document>",
+      detail: first?.detail ?? "the conversion does not compact",
+    };
+  }
   return {
     ok: true,
     contractFile: `chg-${ref}${CONTRACT_FILE_SUFFIX}`,
-    bytes: emitContractDocument(parsed.document),
-    document: parsed.document,
+    bytes: emitContractDocument(compacted.document),
+    document: compacted.document,
     mapping: acc.mapping,
   };
 };
@@ -864,6 +893,7 @@ export const runChangeMigrate = async (
     yaml: runtime.yaml,
     sources,
     ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
+    ...(runtime.gateNames === undefined ? {} : { gateNames: runtime.gateNames }),
   });
   if (!projection.ok) {
     if ("unplaced" in projection) {

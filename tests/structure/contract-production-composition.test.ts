@@ -22,12 +22,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { BrandIdentity } from "@delivery-os/core/contracts";
+import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
-import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const REF = "GH-900";
 const BRANCH = "feat/GH-900/contract-probe";
@@ -725,5 +725,89 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
       "utf8",
     );
     expect(stored).toContain(`milestone: "${MILESTONE}"`);
+
+    // S-1 (DM-1, AC-F1-8): the conversion writes the compact form, so the lint
+    // the documented flow runs next accepts the stored form. It reaches the
+    // proof join and reports the earlier shape's own missing obligation, never
+    // `change.canonical.diverges`; the verify slot is a citation, not an inline
+    // command.
+    expect(stored).not.toContain("origin: author");
+    expect(stored).toContain("cmd-01");
+    const linted = await run(composition, ["lint", "change", EARLIER_REF]);
+    const lintError = linted.envelope?.error as { readonly code?: unknown } | undefined;
+    expect(lintError?.code).toBe("change.coverage.missing");
+    const lintDetail = linted.envelope?.detail as
+      | {
+          readonly report?: {
+            readonly reachedStep?: unknown;
+            readonly findings?: readonly { readonly code?: unknown }[];
+          };
+        }
+      | undefined;
+    expect(lintDetail?.report?.reachedStep).toBe("proof-join");
+    expect(lintDetail?.report?.findings?.map((finding) => finding.code)).toEqual([
+      "change.coverage.missing",
+    ]);
+  });
+
+  test("a none ledger converts when the tracker is unreadable through the composition (S-2)", async () => {
+    // S-2 (DEC-21, AC-F1-1): a pm-notes `none` is the exemption's meaning, not a
+    // milestone title. An unreadable tracker yields no expectation, so the
+    // conversion applies no rule and no refusal states a fact nobody read.
+    const transport = {
+      send: async (request: { readonly url: string }) => {
+        if (/\/issues\/[0-9]+\/comments/u.test(request.url)) return { status: 200, body: [] };
+        if (/\/issues\/[0-9]+/u.test(request.url)) {
+          return { status: 500, body: { message: "the tracker is unavailable" } };
+        }
+        throw new Error(`unfixtured provider request ${request.url}`);
+      },
+    };
+    const composition = await buildComposition({
+      transport: transport as ProviderTransport,
+    });
+    mkdirSync(join(composition.root, EARLIER_FOLDER), { recursive: true });
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-spec.md`),
+      EARLIER_SPEC,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-test-plan.md`),
+      EARLIER_TEST_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-plan.yaml`),
+      EARLIER_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-pm-notes.yaml`),
+      'variant: "full"\nmilestone: "none"\n',
+      "utf8",
+    );
+    git(composition.root, ["add", "-A"]);
+    git(composition.root, ["commit", "-m", `docs(${EARLIER_REF}): seed the none ledger`]);
+
+    const applied = await run(composition, ["state", "migrate", EARLIER_REF]);
+    expect(applied.exitCode).toBe(0);
+    const stored = readFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-contract.yaml`),
+      "utf8",
+    );
+    expect(stored).toContain("milestone: none");
+
+    // The lint the flow runs next reads the same unread source: no milestone
+    // rule is applied and the exemption is accepted, disclosed as unread.
+    const linted = await run(composition, ["lint", "change", EARLIER_REF]);
+    const lintError = linted.envelope?.error as { readonly code?: unknown } | undefined;
+    expect(lintError?.code).toBe("change.coverage.missing");
+    const lintDetail = linted.envelope?.detail as
+      | { readonly report?: { readonly disclosures?: readonly string[] } }
+      | undefined;
+    expect(lintDetail?.report?.disclosures).toEqual([
+      "the milestone source is unreadable; the milestone rule was not applied",
+    ]);
   });
 });

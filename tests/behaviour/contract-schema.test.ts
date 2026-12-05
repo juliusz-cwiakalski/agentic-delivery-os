@@ -146,6 +146,26 @@ describe("TC-CONTRACT-001 the milestone rule", () => {
     if (result.ok) return;
     expect(result.failures.map((failure) => failure.field)).toContain("milestone");
   });
+
+  test("the none literal is the exemption, never a milestone title (S-2)", () => {
+    // An unread source carries no expectation: the literal is accepted and no
+    // rule runs on a fact nobody read (DEC-21, AC-F1-1).
+    expect(parseContractDocument(minimal(), port).ok).toBe(true);
+    // A source that was read and carries no milestone accepts the exemption.
+    expect(parseContractDocument(minimal(), port, { milestone: { required: false } }).ok).toBe(
+      true,
+    );
+    // A source that names a milestone disagrees with the literal; the refusal
+    // states the fact that was read, and the literal is never placed as the
+    // expected title (the resolver never supplies this shape).
+    const literalExpectation = parseContractDocument(minimal(), port, {
+      milestone: { required: true, expected: "none" },
+    });
+    expect(literalExpectation.ok).toBe(false);
+    if (literalExpectation.ok) return;
+    const refusal = literalExpectation.failures.find((failure) => failure.field === "milestone");
+    expect(refusal?.detail).toBe("the `none` exemption applies only when the ticket carries none");
+  });
 });
 
 describe("TC-CONTRACT-003 the 256 KiB cap", () => {

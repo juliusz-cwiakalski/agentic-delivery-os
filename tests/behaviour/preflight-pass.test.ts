@@ -6,9 +6,15 @@
  * EVT-GATE-OUTCOME, NFR-4, NFR-5).
  */
 import { describe, expect, test } from "bun:test";
-import { PREFLIGHT_GATE_SET, payloadFieldViolations, runPreflight } from "@delivery-os/core";
+import {
+  compactContract,
+  emitContractDocument,
+  PREFLIGHT_GATE_SET,
+  parseContractValue,
+  payloadFieldViolations,
+  runPreflight,
+} from "@delivery-os/core";
 import { CAPSULE_EVENT_KINDS, CAPSULE_PAYLOAD_FIELDS } from "@delivery-os/core/contracts";
-import { compactContract, emitContractDocument, parseContractValue } from "@delivery-os/core";
 import {
   baseValue,
   CHANGE_REF,
@@ -147,6 +153,40 @@ describe("TC-PREFLIGHT-007 an unreadable milestone source is disclosed and appli
       expect(outcome.report.counts.misses).toBe(0);
     } finally {
       harness.dispose();
+    }
+  });
+
+  test("a none header passes when the source is unreadable and when it was read as no milestone (S-2)", async () => {
+    // The base contract carries `milestone: none`; the exemption's literal is
+    // never read as a milestone title, and no rule runs on an unread fact.
+    const unreadHarness = createPreflightHarness();
+    try {
+      const unread = await runPreflight(
+        { ...unreadHarness.runtime, milestone: async () => undefined },
+        CHANGE_REF,
+      );
+      expect(unread.ok).toBe(true);
+      if (!unread.ok) return;
+      expect(unread.report.counts.misses).toBe(0);
+      expect(unread.report.disclosures).toEqual([
+        "the milestone source is unreadable; the milestone rule was not applied",
+      ]);
+    } finally {
+      unreadHarness.dispose();
+    }
+
+    const readNoneHarness = createPreflightHarness();
+    try {
+      const readNone = await runPreflight(
+        { ...readNoneHarness.runtime, milestone: { required: false } },
+        CHANGE_REF,
+      );
+      expect(readNone.ok).toBe(true);
+      if (!readNone.ok) return;
+      expect(readNone.report.counts.misses).toBe(0);
+      expect(readNone.report.disclosures).toBeUndefined();
+    } finally {
+      readNoneHarness.dispose();
     }
   });
 });

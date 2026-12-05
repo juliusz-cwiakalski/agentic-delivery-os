@@ -563,6 +563,68 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(written.arm).toBe("contract");
     expect(storedContract(target).milestone).toBe("M4: test milestone");
   });
+
+  test("a none header is the exemption when the tracker read carries no milestone (S-2)", async () => {
+    // S-2 (DEC-21, AC-F1-1): a tracker that was read and carries no milestone
+    // makes `none` the exemption, never a milestone title.
+    const noneForm = (target: Harness): string =>
+      writeForm(
+        target,
+        "none-milestone.yaml",
+        [
+          'title: "the none milestone"',
+          'kind: "feature"',
+          'milestone: "none"',
+          'goal: {statement: "the none milestone", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+          "criteria:",
+          '  - {type: "example", statement: "the criterion"}',
+          "facts: []",
+          "decisions: {taken: [], openQuestions: []}",
+          "proofs: {obligations: [], tests: []}",
+          "work:",
+          '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+          '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+          "    handover: {required: false, nextInputs: []}}]",
+          "",
+        ].join("\n"),
+      );
+
+    const readNoMilestone = createHarness({ milestone: { required: false } });
+    try {
+      const form = noneForm(readNoMilestone);
+      const written = await invoke(readNoMilestone, ["set", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "contract-author",
+      });
+      expect(written.arm).toBe("contract");
+      expect(storedContract(readNoMilestone).milestone).toBe("none");
+    } finally {
+      readNoMilestone.dispose();
+    }
+
+    // A tracker that was read and names a milestone refuses the literal with the
+    // true fact it read; no refusal claims a fact nobody read.
+    const readMilestone = createHarness({
+      milestone: { required: true, expected: "M6: Efficient change delivery" },
+    });
+    try {
+      const form = noneForm(readMilestone);
+      const refused = await invoke(readMilestone, ["set", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "contract-author",
+      });
+      const error = refused.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(error?.code).toBe("change.schema.invalid");
+      expect(String(error?.summary)).toContain(
+        "the `none` exemption applies only when the ticket carries none",
+      );
+      expect(readMilestone.readContractFile()).toBeUndefined();
+    } finally {
+      readMilestone.dispose();
+    }
+  });
 });
 
 describe("TC-CLI-001b set --section projects one section and never writes flags (F-7, F-12)", () => {

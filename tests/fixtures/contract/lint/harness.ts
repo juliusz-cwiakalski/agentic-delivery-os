@@ -20,24 +20,25 @@ import { join } from "node:path";
 import { parseConfigYaml } from "@delivery-os/adapters/file";
 import {
   CHANGE_SECRET_PATTERNS,
+  type ContractYamlPort,
   compactContract,
   emitContractDocument,
+  type LintChangeRuntime,
   parseCapsuleEvents,
   parseContractValue,
-  type ContractYamlPort,
-  type LintChangeRuntime,
 } from "@delivery-os/core";
 import type {
   CapsuleEvent,
   CapsuleProducerPort,
   ChangeRegisterGrammar,
   ContractDocument,
+  ContractMilestoneExpectation,
 } from "@delivery-os/core/contracts";
-import { createCapsuleProducerPort } from "../../../../packages/cli/src/edge";
 import {
   createLintCommandDefinition,
   type LintCommandRuntime,
 } from "../../../../packages/cli/src/commands/lint";
+import { createCapsuleProducerPort } from "../../../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../../../packages/cli/src/index";
 import { bufferSink, SYNTHETIC_BRAND } from "../../../golden/helpers";
 
@@ -178,6 +179,10 @@ export const documentOf = (value: unknown): ContractDocument => {
 
 export type HarnessOptions = {
   readonly contract?: string;
+  /** The milestone expectation the parser enforces (S-2). */
+  readonly milestone?: ContractMilestoneExpectation;
+  /** True when the milestone source could not be read (N-14, S-2). */
+  readonly milestoneUnreadable?: boolean;
   readonly diff?: readonly string[];
   readonly allowlist?: readonly (readonly string[])[];
   readonly mirrors?: typeof MIRRORS;
@@ -245,6 +250,8 @@ export const createHarness = (options: HarnessOptions = {}): LintHarness => {
     ...(options.writingCommit === undefined ? {} : { writingCommit: options.writingCommit }),
     mirrors: options.mirrors ?? MIRRORS,
     gateNames: ["pnpm check", "git diff --check"],
+    ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
+    ...(options.milestoneUnreadable === true ? { milestoneUnreadable: true } : {}),
     ...(options.measures === undefined ? {} : { measures: options.measures }),
   };
 

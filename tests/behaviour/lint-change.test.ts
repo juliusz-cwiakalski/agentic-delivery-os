@@ -5,21 +5,23 @@
  * (AC-F4-1, AC-F4-5, AC-F4-6, AC-G1-7, DM-2, DM-3, EVT-GATE-OUTCOME, NFR-1).
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { CONTRACT_LINT_STEP_IDS } from "@delivery-os/core/contracts";
 import {
+  compactContract,
+  emitContractDocument,
   LINT_CHANGE_FAILURE_CODES,
   LINT_CHANGE_GATE_SET,
-  lintChange,
   type LintChangeOutcome,
+  lintChange,
+  parseContractValue,
 } from "@delivery-os/core";
-import { compactContract, emitContractDocument, parseContractValue } from "@delivery-os/core";
+import { CONTRACT_LINT_STEP_IDS } from "@delivery-os/core/contracts";
 import {
   baseValue,
-  canonical,
   CHANGE_REF,
+  canonical,
   createHarness,
-  probeSlot,
   type LintHarness,
+  probeSlot,
 } from "../fixtures/contract/lint/harness";
 
 let harness: LintHarness | undefined;
@@ -411,5 +413,25 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
     expect(outcome.report.findings).toEqual([]);
+  });
+
+  test("a none header passes when the source was read as no milestone and when it is unreadable (S-2)", () => {
+    // The base contract carries `milestone: none`. A source that was read and
+    // carries no milestone accepts the exemption; an unreadable source applies
+    // no rule and discloses that it did not.
+    harness = createHarness();
+    const readNone = lintChange({ ...harness.runtime, milestone: { required: false } }, CHANGE_REF);
+    expect(readNone.ok).toBe(true);
+    if (readNone.ok) expect(readNone.report.findings).toEqual([]);
+
+    harness.dispose();
+    harness = createHarness({ milestoneUnreadable: true });
+    const unread = lintChange(harness.runtime, CHANGE_REF);
+    expect(unread.ok).toBe(true);
+    if (!unread.ok) return;
+    expect(unread.report.findings).toEqual([]);
+    expect(unread.report.disclosures).toEqual([
+      "the milestone source is unreadable; the milestone rule was not applied",
+    ]);
   });
 });

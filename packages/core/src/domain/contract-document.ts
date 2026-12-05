@@ -327,7 +327,17 @@ const parsePath = (record: Record<string, unknown>): ContractPath => ({
   edit: record.edit as ContractEdit,
 });
 
-/** Validate the milestone header against the injected tracker/pm-notes expectation. */
+/**
+ * Validate the milestone header against the injected tracker/pm-notes expectation.
+ *
+ * S-2 (DEC-21, AC-F1-1): the expectation is a fact the write, the lint and the
+ * conversion resolve from a source that was read. `undefined` is the unread
+ * source and applies no rule; `{required: false}` is a source that was read and
+ * carries no milestone, so the header's `none` is its exemption; a `none`
+ * header under `{required: true}` is therefore a real disagreement with a
+ * milestone the source named, and the refusal states the fact that was read.
+ * The literal is never read here as a milestone title.
+ */
 const validateMilestone = (
   record: Record<string, unknown>,
   expectation: ContractMilestoneExpectation | undefined,

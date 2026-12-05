@@ -104,6 +104,13 @@ import {
   resolveTransportSelection,
 } from "@delivery-os/adapters/github";
 import {
+  type GitlabChildRunner,
+  type GitlabTransportPolicy,
+  type GitlabTransportSelection,
+  probeGitlabCli,
+  resolveGitlabTransportSelection,
+} from "@delivery-os/adapters/gitlab";
+import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
   createClaudeInstance,
@@ -123,13 +130,6 @@ import {
   createHostSpawnStarter,
   readCommandPolicyDeclaration,
 } from "@delivery-os/adapters/host";
-import {
-  type GitlabChildRunner,
-  type GitlabTransportPolicy,
-  type GitlabTransportSelection,
-  probeGitlabCli,
-  resolveGitlabTransportSelection,
-} from "@delivery-os/adapters/gitlab";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -202,6 +202,7 @@ import {
   evaluateSeatBindingCoverage,
   executeDispatchStop,
   foldDispatchHandover,
+  globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
   type HostIndexRootProbe,
@@ -218,14 +219,14 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
-  MAX_CHANGED_LITERALS,
-  MAX_PATH_LITERALS,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
   latestDispatchLaneFor,
   legacyStoreWarning,
   logByteLength,
+  MAX_CHANGED_LITERALS,
+  MAX_PATH_LITERALS,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
   maintainHostIndex,
@@ -244,7 +245,6 @@ import {
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
   type PreflightRuntime,
-  typedBlockFactsOf,
   type ProjectsScopeFailure,
   parseCapsuleEvents,
   parseContractDocument,
@@ -319,6 +319,7 @@ import {
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
+  typedBlockFactsOf,
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
@@ -338,12 +339,13 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  CONTRACT_MILESTONE_NONE,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
-  type ContractMilestoneExpectation,
   type ConfigValue,
+  type ContractMilestoneExpectation,
   type CoordinatorProgressState,
   type CredentialFailureProjection,
   type CredentialFailureReason,
@@ -477,7 +479,6 @@ import {
   readSpendLedger,
   STATE_SCHEMA_VERSION,
 } from "@delivery-os/core/state";
-import { globToRegExp } from "@delivery-os/core";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -3537,6 +3538,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? (notes.value as { readonly milestone?: unknown }).milestone
         : undefined;
       if (typeof milestone === "string" && milestone.length > 0) {
+        // S-2 (DEC-21, AC-F1-1): the literal `none` is the exemption's meaning,
+        // never a milestone title. A tracker that was read and carries none
+        // keeps the known "no milestone" fact; an unreadable tracker supplies no
+        // expectation, so no milestone rule is applied on a fact nobody read.
+        if (milestone === CONTRACT_MILESTONE_NONE) {
+          return trackerUnreadable ? undefined : { required: false };
+        }
         return { required: true, expected: milestone };
       }
       return trackerUnreadable ? undefined : { required: false };
@@ -8907,6 +8915,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               },
               role: "pm",
               ...(milestone === undefined ? {} : { milestone }),
+              // S-1: the conversion compacts with the same gate names the
+              // contract write and the lint compose, so a verify slot becomes a
+              // citation of the definition rather than an inline command.
+              gateNames: ciGateNames(),
             },
             request,
           );
