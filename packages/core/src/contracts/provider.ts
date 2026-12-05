@@ -183,7 +183,7 @@ export const PROVIDER_EVIDENCE_MAX_FIELDS = 20 as const;
 /** The declared provider-policy bound constants (GH-350, DM-1/DM-5/DM-7). */
 export const PROVIDER_ZONE_NAME_MAX_LENGTH = 64 as const;
 export const PROVIDER_SIMULATE_FIXTURE_MAX_BYTES = 65536 as const;
-export const PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536 as const;
+export const PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144 as const;
 export const PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000 as const;
 export const PROVIDER_MIGRATE_MAX_SOURCES = 64 as const;
 

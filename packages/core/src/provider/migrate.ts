@@ -12,6 +12,12 @@
  * (a literal source-key name). No value of such a name is retained, compared,
  * logged, or emitted.
  *
+ * The unit of refusal is the source, not the run (GH-375, TDR-0087): the parser
+ * returns one per-source outcome, and the caller records a skipped source with
+ * its path, one closed reason and, where the grammar located it, its line. The
+ * mapping stage never ends a run: a recognised flag name whose literal is not
+ * mappable is disclosed `unmapped` by name and omitted (DEC-11).
+ *
  * The mapper is literal-to-literal under Appendix E's closed table, with two
  * named derivations: the per-agent model address (the declared profile literal
  * plus the lowercased agent token) and the credential reference name (the
@@ -20,7 +26,7 @@
  */
 import { PROVIDER_MIGRATE_SOURCE_MAX_BYTES, PROVIDER_MIGRATE_SOURCE_MAX_LINES } from "#contracts";
 
-/** The closed refusal reasons (DM-7, Appendix E). */
+/** The closed refusal reasons (DM-7, Appendix E; GH-375 appends one). */
 export const PROVIDER_MIGRATE_REFUSAL_REASONS = [
   "no-source",
   "unreadable-source",
@@ -30,6 +36,7 @@ export const PROVIDER_MIGRATE_REFUSAL_REASONS = [
   "target-exists",
   "proposal-invalid",
   "no-checkout",
+  "no-mappable-source",
 ] as const;
 export type ProviderMigrateRefusalReason = (typeof PROVIDER_MIGRATE_REFUSAL_REASONS)[number];
 
@@ -99,9 +106,25 @@ export type ProviderMigrateSourceFile = {
 export type ProviderMigrateSourceState = {
   readonly kind: ProviderMigrateSourceKind;
   readonly path: string;
-  readonly state: "read" | "absent";
+  readonly state: "read" | "absent" | "skipped";
   readonly bytes?: number;
+  /** Present only on a skipped row. */
+  readonly reason?: ProviderMigrateRefusalReason;
+  /** Present only when the grammar located the skipped construct. */
+  readonly line?: number;
 };
+
+/** The one pinned invocation rule for a `--file` value (DEC-4, NFR-8). */
+export const isProviderMigrateFileBasename = (value: string): boolean =>
+  value.endsWith(".sh") &&
+  !value.includes("/") &&
+  !value.includes("\\") &&
+  !value.includes("..") &&
+  !value.startsWith("/");
+
+/** Render one skipped source as `<path>: <reason>[ at line <n>]` (content-free). */
+export const providerMigrateSkippedEntry = (state: ProviderMigrateSourceState): string =>
+  `${state.path}: ${state.reason ?? ""}${state.line === undefined ? "" : ` at line ${state.line}`}`;
 
 export type ProviderMigrateAssignment = {
   readonly name: string;
@@ -363,10 +386,17 @@ export const renderProviderMigrateProposal = (input: {
   const absent = input.sources
     .filter((source) => source.state === "absent")
     .map((source) => source.path);
+  const skipped = input.sources
+    .filter((source) => source.state === "skipped")
+    .map(
+      (source) =>
+        `${source.path} (${source.reason ?? ""}${source.line === undefined ? "" : ` at line ${source.line}`})`,
+    );
   const lines = [
     "# provider migrate legacy — proposal; review and complete before committing",
     `# sources read: ${read.length === 0 ? "none" : read.join(", ")}`,
     `# sources absent: ${absent.length === 0 ? "none" : absent.join(", ")}`,
+    ...(skipped.length === 0 ? [] : [`# sources skipped: ${skipped.join("; ")}`]),
     `# unmapped names: ${input.unmapped.length === 0 ? "none" : input.unmapped.join(", ")}`,
     `$schema: ${JSON.stringify(PROVIDER_MIGRATE_PROPOSAL_SCHEMA)}`,
   ];
@@ -422,17 +452,10 @@ export const buildProviderMigrationProposal = (input: {
         mapped.push({ name: assignment.name, target: dotted(flag.path) });
         continue;
       }
-      return {
-        ok: false,
-        refusal: refusal(
-          "dynamic-value",
-          `declares ${assignment.name}; only the literals ${Object.keys(flag.values)
-            .sort()
-            .join(" and ")} are mappable`,
-          assignment.source,
-          assignment.line,
-        ),
-      };
+      // DEC-11: a recognised flag name whose literal is not mappable is
+      // disclosed `unmapped` by name and omitted; the literal is never emitted.
+      unmapped.push(assignment.name);
+      continue;
     }
 
     const directString = input.table.strings[assignment.name];

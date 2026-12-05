@@ -49,6 +49,7 @@ export {
   buildProviderMigrationProposal,
   credentialReferenceName,
   isCredentialShapedName,
+  isProviderMigrateFileBasename,
   PROVIDER_MIGRATE_CREDENTIAL_SUFFIXES,
   PROVIDER_MIGRATE_PROPOSAL_SCHEMA,
   PROVIDER_MIGRATE_REFUSAL_REASONS,
@@ -70,6 +71,7 @@ export {
   parseProviderMigrateSource,
   providerMigrateNoCheckoutRefusal,
   providerMigrateRefusalSummary,
+  providerMigrateSkippedEntry,
   renderProviderMigrateProposal,
 } from "./migrate.js";
 export {

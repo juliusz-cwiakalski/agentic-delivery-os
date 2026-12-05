@@ -1,13 +1,16 @@
 /**
  * Bounded discovery and one-shot reads of the legacy provider-policy sources
- * (GH-350 F-6, DM-7; TDR-0061 D1/D2).
+ * (GH-350 F-6, DM-7; GH-375, TDR-0087).
  *
  * Sources are the legacy profile directory (`<home>/<priorDirectoryName>/config/
  * profiles/*.sh`) and the pre-iteration hook
  * (`<home>/<priorDirectoryName>/hooks/pre-opencode-iteration`); the command's
- * flags override either path. Each present source is opened exactly once and
- * bounded by the three declared caps. Nothing here parses the content: the pure
- * migration grammar does that, so no value ever reaches this edge.
+ * flags override either path, and `--file` names profile files by bare
+ * basename. Each selected present source is opened at most once and bounded by
+ * the three declared caps, and the unit of refusal is the source: a source that
+ * is absent by name, unreadable, or over a cap is recorded as skipped while the
+ * others are read. Nothing here parses content: the pure migration grammar does
+ * that, so no value ever reaches this edge.
  */
 import {
   PROVIDER_MIGRATE_MAX_SOURCES,
@@ -46,8 +49,23 @@ export type ProviderMigrateSourceFile = {
 export type ProviderMigrateSourceState = {
   readonly kind: ProviderMigrateSourceKind;
   readonly path: string;
-  readonly state: "read" | "absent";
+  readonly state: "read" | "absent" | "skipped";
   readonly bytes?: number;
+  readonly reason?: ProviderMigrateSourceRefusalReason;
+  readonly line?: number;
+};
+
+/**
+ * One skipped source with the bound/condition detail the refusal summary needs.
+ * The detail is a declared message about the source's classification, never
+ * content from it; the report row (DM-2) carries only path, reason and line.
+ */
+export type ProviderMigrateSourceSkip = {
+  readonly kind: ProviderMigrateSourceKind;
+  readonly path: string;
+  readonly reason: ProviderMigrateSourceRefusalReason;
+  readonly summary: string;
+  readonly line?: number;
 };
 
 export type ProviderMigrateSourcesRead =
@@ -55,6 +73,9 @@ export type ProviderMigrateSourcesRead =
       readonly ok: true;
       readonly sources: readonly ProviderMigrateSourceFile[];
       readonly states: readonly ProviderMigrateSourceState[];
+      readonly skips: readonly ProviderMigrateSourceSkip[];
+      /** A content-free diagnostic for a selection that resolved no directory. */
+      readonly notice?: string;
     }
   | ProviderMigrateSourcesFailure;
 
@@ -69,6 +90,13 @@ export type ProviderMigrateSourcesInput = {
   readonly priorDirectoryName?: string;
   readonly profilesDir?: string;
   readonly hookPath?: string;
+  /**
+   * The explicit profile-file selection (GH-375 F-3, DEC-4): bare `.sh`
+   * basenames already validated at invocation, sorted and deduplicated here so
+   * flag order and repetition are not inputs. The directory is never listed
+   * when this set is present.
+   */
+  readonly files?: readonly string[];
   readonly fs: ProviderMigrateFileSystem;
 };
 
@@ -94,46 +122,52 @@ const refuse = (
 const unreadable = (path: string): ProviderMigrateSourcesFailure =>
   refuse("unreadable-source", "cannot be read as one regular file", path);
 
-const oversized = (path: string, detail: string): ProviderMigrateSourcesFailure =>
-  refuse("oversized-source", detail, path);
+type SourceReadOutcome =
+  | { readonly ok: true; readonly source: ProviderMigrateSourceFile }
+  | {
+      readonly ok: false;
+      readonly reason: ProviderMigrateSourceRefusalReason;
+      readonly summary: string;
+    };
 
 /** Read one source once and enforce the byte and line caps. */
 const readSource = (
   input: ProviderMigrateSourcesInput,
   kind: ProviderMigrateSourceKind,
   path: string,
-):
-  | { readonly ok: true; readonly source: ProviderMigrateSourceFile }
-  | ProviderMigrateSourcesFailure => {
+): SourceReadOutcome => {
   // Size first: an oversized path is refused from its stat entry and its text is
   // never allocated. The post-read byte/line checks below stay as defence in
   // depth for injected facts that cannot supply a size.
   const declaredSize = input.fs.size?.(path);
   if (declaredSize !== undefined && declaredSize > PROVIDER_MIGRATE_SOURCE_MAX_BYTES) {
-    return oversized(
-      path,
-      `is ${declaredSize} bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = ${PROVIDER_MIGRATE_SOURCE_MAX_BYTES}`,
-    );
+    return {
+      ok: false,
+      reason: "oversized-source",
+      summary: `is ${declaredSize} bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = ${PROVIDER_MIGRATE_SOURCE_MAX_BYTES}`,
+    };
   }
   let text: string;
   try {
     text = input.fs.readText(path);
   } catch {
-    return unreadable(path);
+    return { ok: false, reason: "unreadable-source", summary: "cannot be read as one regular file" };
   }
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > PROVIDER_MIGRATE_SOURCE_MAX_BYTES) {
-    return oversized(
-      path,
-      `is ${bytes} bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = ${PROVIDER_MIGRATE_SOURCE_MAX_BYTES}`,
-    );
+    return {
+      ok: false,
+      reason: "oversized-source",
+      summary: `is ${bytes} bytes; PROVIDER_MIGRATE_SOURCE_MAX_BYTES = ${PROVIDER_MIGRATE_SOURCE_MAX_BYTES}`,
+    };
   }
   const lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
   if (lines > PROVIDER_MIGRATE_SOURCE_MAX_LINES) {
-    return oversized(
-      path,
-      `is ${lines} lines; PROVIDER_MIGRATE_SOURCE_MAX_LINES = ${PROVIDER_MIGRATE_SOURCE_MAX_LINES}`,
-    );
+    return {
+      ok: false,
+      reason: "oversized-source",
+      summary: `is ${lines} lines; PROVIDER_MIGRATE_SOURCE_MAX_LINES = ${PROVIDER_MIGRATE_SOURCE_MAX_LINES}`,
+    };
   }
   return { ok: true, source: { kind, path, text, bytes, lines } };
 };
@@ -141,10 +175,12 @@ const readSource = (
 /**
  * Discover and read the legacy sources.
  *
- * An absent source is reported `absent`, never an error; a directory that exists
- * but cannot be listed, a path that is not a readable regular file, and any
- * declared cap violation are classified refusals. When nothing is present the
- * read refuses `no-source`.
+ * An absent source kind is reported `absent`, never an error. A selected
+ * present source that is unreadable or over a declared cap is a skip entry, and
+ * a named `--file` target that is absent is skipped `no-source`; neither aborts
+ * another source. Two whole-run failures remain: an empty selected set
+ * (`no-source`) and a profiles directory that cannot be listed when no
+ * `--file` is given (`unreadable-source`), because selection itself failed.
  */
 export const readProviderMigrateSources = (
   input: ProviderMigrateSourcesInput,
@@ -161,63 +197,119 @@ export const readProviderMigrateSources = (
 
   const sources: ProviderMigrateSourceFile[] = [];
   const states: ProviderMigrateSourceState[] = [];
+  const skips: ProviderMigrateSourceSkip[] = [];
+  let selectedCount = 0;
 
-  // Profiles: the directory's `.sh` files, sorted so directory order is never an
-  // input.
-  const profilesPath = profilesDirectory ?? NO_PRIOR_IDENTITY;
-  if (profilesDirectory === undefined || !input.fs.exists(profilesDirectory)) {
-    states.push({ kind: "profiles", path: profilesPath, state: "absent" });
-  } else {
-    const list = input.fs.readDirectory;
-    if (list === undefined) return unreadable(profilesDirectory);
-    let entries: readonly string[];
-    try {
-      entries = [...list(profilesDirectory)];
-    } catch {
-      return unreadable(profilesDirectory);
-    }
-    const files = entries.filter((entry) => entry.endsWith(".sh")).sort();
-    for (const file of files) {
-      if (sources.length + 1 > PROVIDER_MIGRATE_MAX_SOURCES) {
-        return oversized(
-          profilesDirectory,
-          `declares more than PROVIDER_MIGRATE_MAX_SOURCES = ${PROVIDER_MIGRATE_MAX_SOURCES} sources`,
-        );
-      }
-      const read = readSource(input, "profiles", join(profilesDirectory, file));
-      if (!read.ok) return read;
-      sources.push(read.source);
-    }
+  const pushSkip = (
+    kind: ProviderMigrateSourceKind,
+    path: string,
+    reason: ProviderMigrateSourceRefusalReason,
+    summary: string,
+    line?: number,
+  ): void => {
     states.push({
-      kind: "profiles",
-      path: profilesDirectory,
-      state: files.length === 0 ? "absent" : "read",
-      ...(files.length === 0 ? {} : { bytes: sources.reduce((sum, item) => sum + item.bytes, 0) }),
+      kind,
+      path,
+      state: "skipped",
+      reason,
+      ...(line === undefined ? {} : { line }),
     });
+    skips.push({
+      kind,
+      path,
+      reason,
+      summary,
+      ...(line === undefined ? {} : { line }),
+    });
+  };
+
+  const readOne = (kind: ProviderMigrateSourceKind, path: string): void => {
+    selectedCount += 1;
+    if (selectedCount > PROVIDER_MIGRATE_MAX_SOURCES) {
+      pushSkip(
+        kind,
+        path,
+        "oversized-source",
+        `is beyond PROVIDER_MIGRATE_MAX_SOURCES = ${PROVIDER_MIGRATE_MAX_SOURCES}`,
+      );
+      return;
+    }
+    const read = readSource(input, kind, path);
+    if (!read.ok) {
+      pushSkip(kind, path, read.reason, read.summary);
+      return;
+    }
+    sources.push(read.source);
+    states.push({ kind, path, state: "read", bytes: read.source.bytes });
+  };
+
+  const named = input.files === undefined ? undefined : [...new Set(input.files)].sort();
+  const hasNamedSelection = named !== undefined && named.length > 0;
+  let notice: string | undefined;
+
+  if (hasNamedSelection) {
+    // `--file` present: the directory is never listed. Each named file is
+    // resolved under the declared directory (or its bare basename when no
+    // directory can be constructed).
+    if (profilesDirectory === undefined) {
+      notice =
+        "the legacy profiles directory is not declared; pass --profiles-dir or declare a prior identity";
+      for (const name of named as readonly string[]) {
+        pushSkip("profiles", name, "no-source", "the declared profiles directory is not resolvable");
+      }
+    } else {
+      for (const name of named as readonly string[]) {
+        const path = join(profilesDirectory, name);
+        if (!input.fs.exists(path)) {
+          pushSkip("profiles", path, "no-source", "does not exist");
+          continue;
+        }
+        readOne("profiles", path);
+      }
+    }
+  } else {
+    // Profiles: the directory's `.sh` files, sorted so directory order is never
+    // an input, each source read and classified on its own.
+    const profilesPath = profilesDirectory ?? NO_PRIOR_IDENTITY;
+    if (profilesDirectory === undefined || !input.fs.exists(profilesDirectory)) {
+      states.push({ kind: "profiles", path: profilesPath, state: "absent" });
+    } else {
+      const list = input.fs.readDirectory;
+      if (list === undefined) return unreadable(profilesDirectory);
+      let entries: readonly string[];
+      try {
+        entries = [...list(profilesDirectory)];
+      } catch {
+        return unreadable(profilesDirectory);
+      }
+      const files = entries.filter((entry) => entry.endsWith(".sh")).sort();
+      if (files.length === 0) {
+        states.push({ kind: "profiles", path: profilesDirectory, state: "absent" });
+      } else {
+        for (const file of files) readOne("profiles", join(profilesDirectory, file));
+      }
+    }
   }
 
-  // Hook: one file, read once.
+  // Hook: one file, read once; its governance is independent of `--file`.
   const hookLabel = hookPath ?? NO_PRIOR_IDENTITY;
   if (hookPath !== undefined && input.fs.exists(hookPath)) {
-    if (sources.length + 1 > PROVIDER_MIGRATE_MAX_SOURCES) {
-      return oversized(
-        hookPath,
-        `declares more than PROVIDER_MIGRATE_MAX_SOURCES = ${PROVIDER_MIGRATE_MAX_SOURCES} sources`,
-      );
-    }
-    const read = readSource(input, "hook", hookPath);
-    if (!read.ok) return read;
-    sources.push(read.source);
-    states.push({ kind: "hook", path: hookPath, state: "read", bytes: read.source.bytes });
+    readOne("hook", hookPath);
   } else {
     states.push({ kind: "hook", path: hookLabel, state: "absent" });
   }
 
-  if (sources.length === 0) {
+  if (!hasNamedSelection && selectedCount === 0) {
     return refuse(
       "no-source",
       "neither the legacy profile directory nor the hook exists; declare provider policy in configuration, or pass --profiles-dir/--hook",
     );
   }
-  return { ok: true, sources, states };
+  return {
+    ok: true,
+    sources,
+    states,
+    skips,
+    ...(notice === undefined ? {} : { notice }),
+  };
 };

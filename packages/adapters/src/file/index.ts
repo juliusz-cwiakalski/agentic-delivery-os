@@ -211,6 +211,7 @@ export {
   type ProviderMigrateFileSystem,
   type ProviderMigrateSourceFile,
   type ProviderMigrateSourceKind,
+  type ProviderMigrateSourceSkip,
   type ProviderMigrateSourceState,
   type ProviderMigrateSourcesFailure,
   type ProviderMigrateSourcesInput,
