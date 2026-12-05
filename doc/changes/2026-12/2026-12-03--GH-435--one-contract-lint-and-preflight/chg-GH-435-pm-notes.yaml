@@ -2066,7 +2066,9 @@ notes:
       findings plus the mediums and lows), 0f00bf608 (the stored example's
       production-preflight case, N-6), 3d549cf93 (biome formatting) and
       77f2e373d (the inventory membership pins, the event-taxonomy string split
-      and the deterministic composition clock in the seat-binding test). N-1:
+      and the deterministic composition clock in the seat-binding test),
+      4f8541c8f (this evidence note) and 5eb912f07 (the F-38 stability case).
+      N-1:
       the lint's step 4 applies the unmodified rule only once at least one
       declared write path is in the diff and otherwise discloses
       change.paths.not-started; the pre-delivery state is linted through the
@@ -2112,7 +2114,7 @@ notes:
       commits; git diff --check clean; plan validate valid; lint plan exit 0;
       the aggregate TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null pnpm check
       exit 0 with every suite executed and none skipped (14,504 pass / 4 skip
-      in the log at tmp/tmpdir/pnpm-check-2.log). One test-only
+      in the log at tmp/tmpdir/pnpm-check-4.log). One test-only
       determinism fix is disclosed outside the 53 declared paths:
       tests/behaviour/seat-binding-admission.test.ts now injects the
       composition clock (2026-12-01T00:00Z); without it the provider peak
