@@ -387,7 +387,9 @@ action handling, when the composition supplies the peak-pause ports; a
 composition without them keeps the delivered cycle unchanged. The watch reads
 each in-flight lane's recorded provider profile nomination and only that
 profile's declared `peakWindows` rules ([Provider Peak Pausing](feature-peak-pausing.md)):
-when a profile's window is open on its declared zone's clock (buffer included), every
+a window whose day set does not govern the instant's declared-zone civil weekday is
+skipped and the scan continues to the next declared window, and when a governing
+window is open on its declared zone's clock (buffer included), every
 in-flight lane nominated to it receives a bounded-grace stop — the deadline is
 recorded and can never outlast the window buffer — and the lane lands parked
 with cause `peak-window`, the profile named, and `until` at the effective

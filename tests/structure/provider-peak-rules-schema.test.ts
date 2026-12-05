@@ -17,6 +17,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { parseProfilePeakWindows as parseProfilePeakWindowsForTest } from "../../packages/core/src/provider/peak-rules";
+import { resolveConfig } from "../../packages/core/src/index";
+import {
+  ANNOUNCEMENT_CODES,
+  PARK_CAUSES,
+  PROVIDER_ANNOUNCEMENT_SCHEMA_ID,
+  PROVIDER_CONDITION_KINDS,
+  PROVIDER_PARK_SCHEMA_ID,
+  PROVIDER_PEAK_DAYS,
+  PROVIDER_RECORD_KINDS,
+  PROVIDER_SKIP_REASONS,
+} from "../../packages/core/src/contracts/provider";
 import {
   type ProviderConfiguration,
   parseAndValidateProfileConfiguration,
@@ -408,5 +419,260 @@ describe("TC-PAUSE-011 fail-closed validation refuses malformed rule declaration
     // configuration at all for a malformed rule declaration.
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.error.field).toBe("peakWindows.windows");
+  });
+});
+
+/* ------------------------------ GH-382 day list ------------------------------ */
+
+const origin = { layer: "repository-committed" as const, file: "config.yaml", line: 1 };
+const originsOf = (value: unknown, prefix = "", out: Record<string, typeof origin> = {}) => {
+  if (prefix) out[prefix] = origin;
+  if (Array.isArray(value))
+    value.forEach((child, index) => {
+      originsOf(child, `${prefix}[${index}]`, out);
+    });
+  else if (value && typeof value === "object")
+    for (const [key, child] of Object.entries(value))
+      originsOf(child, prefix ? `${prefix}.${key}` : key, out);
+  return out;
+};
+
+const refusalOfProfile = (branch: unknown) => {
+  const parsed = parseProfileConfiguration(branch);
+  if (parsed.ok) throw new Error("expected the profile branch to refuse");
+  return parsed.error;
+};
+
+const acceptedWindows = (branch: unknown) => {
+  const parsed = parseProfileConfiguration(branch);
+  if (!parsed.ok) throw new Error(`expected the branch to parse: ${parsed.error.detail}`);
+  const profile = parsed.config.profiles["profile-a"];
+  if (profile === undefined) throw new Error("fixture profile missing");
+  return profile.peakWindows?.windows ?? [];
+};
+
+describe("TC-WDAY-018 a per-profile days: [] is refused naming the unprefixed window path", () => {
+  test("the declared index appears and the profile name never does", () => {
+    const branch = branchWithProfile({
+      graceSeconds: 120,
+      windows: [window(), window({ startSecondsOfDay: 3000, endSecondsOfDay: 4000, days: [] })],
+    });
+    const error = refusalOfProfile(branch);
+    expect(error.code).toBe("provider.profile.invalid");
+    expect(error.field).toBe("peakWindows.windows[1].days");
+    expect(JSON.stringify(error)).not.toContain("profile-a");
+  });
+
+  test("a window-0 empty list reports index 0", () => {
+    const branch = branchWithProfile({ graceSeconds: 120, windows: [window({ days: [] })] });
+    expect(refusalOfProfile(branch).field).toBe("peakWindows.windows[0].days");
+  });
+});
+
+describe("TC-WDAY-019 per-profile unknown and repeated tokens are refused naming the field", () => {
+  test("unknown and repeated tokens refuse; weekend-only and single-token sets validate", () => {
+    for (const days of [["monday"], ["sun", "sun"], ["mon", "mon", "tue"]]) {
+      const branch = branchWithProfile({ graceSeconds: 120, windows: [window({ days })] });
+      expect(refusalOfProfile(branch).field).toBe("peakWindows.windows[0].days");
+    }
+    const weekend = acceptedWindows(
+      branchWithProfile({ graceSeconds: 120, windows: [window({ days: ["sat", "sun"] })] }),
+    );
+    expect(weekend?.[0]?.days).toEqual(["sat", "sun"]);
+    const single = acceptedWindows(
+      branchWithProfile({ graceSeconds: 120, windows: [window({ days: ["wed"] })] }),
+    );
+    expect(single?.[0]?.days).toEqual(["wed"]);
+  });
+});
+
+describe("TC-WDAY-020 a non-list profile days is refused at the schema layer", () => {
+  test("a non-list value refuses under config.value.invalid; a non-string element is named by the parser", () => {
+    for (const days of ["mon", { mon: true }]) {
+      const values = branchWithProfile({ graceSeconds: 120, windows: [window({ days })] });
+      const resolved = resolveConfig({
+        sources: [
+          { layer: "repository-committed", values: values as never, origins: originsOf(values) },
+        ],
+      });
+      expect([days, resolved.ok]).toEqual([days, false]);
+      if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
+    }
+    const nonString = parseProfilePeakWindowsForTest({
+      graceSeconds: 120,
+      windows: [window({ days: ["mon", 7] })],
+    });
+    expect(nonString.ok).toBe(false);
+    if (!nonString.ok) expect(nonString.failure.field).toBe("peakWindows.windows[0].days");
+  });
+
+  test("weekdaysOnly is refused as an unknown key with no inferred day set", () => {
+    const values = branchWithProfile({
+      graceSeconds: 120,
+      windows: [window({ weekdaysOnly: true })],
+    });
+    const resolved = resolveConfig({
+      sources: [
+        { layer: "repository-committed", values: values as never, origins: originsOf(values) },
+      ],
+    });
+    expect(resolved.ok).toBe(false);
+    if (!resolved.ok) expect(resolved.error.code).toBe("config.key.unknown");
+  });
+});
+
+describe("TC-WDAY-021 same span with different day sets validates", () => {
+  test("disjoint, overlapping-unequal and different-span pairs are accepted", () => {
+    const disjoint = acceptedWindows(
+      branchWithProfile({
+        graceSeconds: 120,
+        windows: [
+          window({ days: ["mon", "tue", "wed", "thu", "fri"] }),
+          window({ days: ["sat", "sun"] }),
+        ],
+      }),
+    );
+    expect(disjoint).toHaveLength(2);
+    const overlapping = acceptedWindows(
+      branchWithProfile({
+        graceSeconds: 120,
+        windows: [window({ days: ["mon", "wed", "fri"] }), window({ days: ["mon", "tue"] })],
+      }),
+    );
+    expect(overlapping).toHaveLength(2);
+    const differentSpan = acceptedWindows(
+      branchWithProfile({
+        graceSeconds: 120,
+        windows: [
+          window({ days: ["mon", "tue", "wed", "thu", "fri"] }),
+          window({
+            startSecondsOfDay: 1000,
+            endSecondsOfDay: 3600,
+            days: ["mon", "tue", "wed", "thu", "fri"],
+          }),
+        ],
+      }),
+    );
+    expect(differentSpan).toHaveLength(2);
+  });
+});
+
+describe("TC-WDAY-022 same span with the same normalised set is refused", () => {
+  test("a differing buffer does not evade the refusal", () => {
+    const branch = branchWithProfile({
+      graceSeconds: 120,
+      windows: [
+        window({ days: ["mon", "tue", "wed", "thu", "fri"] }),
+        window({
+          multiplier: 3,
+          bufferBeforeSeconds: 200,
+          bufferAfterSeconds: 200,
+          days: ["mon", "tue", "wed", "thu", "fri"],
+        }),
+      ],
+    });
+    const error = refusalOfProfile(branch);
+    expect(error.code).toBe("provider.profile.invalid");
+    expect(error.field).toBe("peakWindows.windows[1]");
+    expect(error.detail).toContain("duplicates an already-declared window span");
+  });
+});
+
+describe("TC-WDAY-023 absent versus explicit all-seven, and order-insensitive comparison", () => {
+  test("absent versus all-seven is refused, and a reordering is refused", () => {
+    const allSeven = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    expect(
+      refusalOfProfile(
+        branchWithProfile({ graceSeconds: 120, windows: [window(), window({ days: allSeven })] }),
+      ).field,
+    ).toBe("peakWindows.windows[1]");
+    expect(
+      refusalOfProfile(
+        branchWithProfile({
+          graceSeconds: 120,
+          windows: [window({ days: ["mon", "fri"] }), window({ days: ["fri", "mon"] })],
+        }),
+      ).field,
+    ).toBe("peakWindows.windows[1]");
+  });
+
+  test("absent versus six-of-seven is accepted, and a declared list is canonicalised", () => {
+    const six = ["mon", "tue", "wed", "thu", "fri", "sat"];
+    const accepted = acceptedWindows(
+      branchWithProfile({ graceSeconds: 120, windows: [window(), window({ days: six })] }),
+    );
+    expect(accepted).toHaveLength(2);
+    expect(Object.hasOwn(accepted?.[0] ?? {}, "days")).toBe(false);
+    expect(accepted?.[1]?.days).toEqual(six);
+
+    const reordered = acceptedWindows(
+      branchWithProfile({ graceSeconds: 120, windows: [window({ days: ["fri", "mon"] })] }),
+    );
+    expect(reordered?.[0]?.days).toEqual(["mon", "fri"]);
+    expect(Object.hasOwn(reordered?.[0] ?? {}, "days")).toBe(true);
+  });
+});
+
+/* ------------------------------ GH-382 vocabulary ------------------------------ */
+
+const exportedNamesOf = (file: string): string[] => {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(join(process.cwd(), file), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const names: string[] = [];
+  source.forEachChild((node) => {
+    const exported = ((node as { modifiers?: readonly ts.Modifier[] }).modifiers ?? []).some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    );
+    if (!exported) return;
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined) names.push(node.name.text);
+    if (ts.isVariableStatement(node)) {
+      for (const declaration of node.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
+      }
+    }
+  });
+  return names;
+};
+
+describe("TC-WDAY-034 vocabulary economy and exactly three sanctioned exports", () => {
+  test("every closed set is unchanged and days is in none of them", () => {
+    expect([...PARK_CAUSES]).toHaveLength(8);
+    expect([...PROVIDER_CONDITION_KINDS]).toHaveLength(6);
+    expect([...PROVIDER_SKIP_REASONS]).toHaveLength(9);
+    expect(ANNOUNCEMENT_CODES).toContain("provider.peak.parked");
+    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
+    expect(PROVIDER_PARK_SCHEMA_ID).toBe("delivery.provider.park.v1");
+    expect(PROVIDER_ANNOUNCEMENT_SCHEMA_ID).toBe("delivery.provider.announcement.v1");
+    for (const set of [
+      PARK_CAUSES,
+      PROVIDER_CONDITION_KINDS,
+      PROVIDER_SKIP_REASONS,
+      ANNOUNCEMENT_CODES,
+      PROVIDER_RECORD_KINDS,
+    ]) {
+      expect([...set]).not.toContain("days");
+    }
+    expect([...PROVIDER_PEAK_DAYS]).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+  });
+
+  test("no identifier coined by the change contains project", () => {
+    for (const name of ["PROVIDER_PEAK_DAYS", "peakDayGoverns", "parsePeakDays"]) {
+      expect(name.toLowerCase()).not.toContain("project");
+    }
+  });
+
+  test("exactly three runtime day exports, each on the module that owns it", () => {
+    expect(exportedNamesOf("packages/core/src/contracts/provider.ts")).toContain(
+      "PROVIDER_PEAK_DAYS",
+    );
+    const dayExports = exportedNamesOf("packages/core/src/provider/peak.ts")
+      .filter((name) => name.startsWith("parsePeak") || name.startsWith("peakDay"))
+      .sort();
+    expect(dayExports).toEqual(["parsePeakDays", "peakDayGoverns"]);
   });
 });

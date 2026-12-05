@@ -3,6 +3,8 @@
  * capability gate, eligibility order, selection events, and 100-run replay.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import type {
   ProviderDescriptor,
@@ -23,6 +25,7 @@ import {
   descriptorChain,
   exhausted,
   mixedChain,
+  peak,
   noSupplierChain,
   profile,
   seat,
@@ -796,5 +799,58 @@ describe("GH-377 TC-PROFILE-094 the seat gate is not widened", () => {
         arm.name,
       ).toEqual([]);
     }
+  });
+});
+
+/* ------------------------------ GH-382 eligibility ------------------------------ */
+
+describe("GH-382 TC-WDAY-037 a peak park still gates eligibility; no day branch entered it", () => {
+  test("a weekday peak park makes the two-provider profile ineligible and the narrow one selected", () => {
+    const result = selectProfile({
+      profiles: mixedChain(),
+      probe: createProviderFactsProbe({
+        "coding-plan": peak("coding-plan"),
+        deepseek: available(),
+      }),
+      nowMs: NOW,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.decision.profile).toBe("deepseek");
+    const mixed = result.decision.eligibility.find((entry) => entry.profile === "mixed");
+    expect(mixed?.verdict).toBe("ineligible");
+    expect(mixed?.blockers).toHaveLength(1);
+    expect(mixed?.blockers[0]?.kind).toBe("condition");
+    expect(mixed?.blockers[0]?.value).toBe("peak-window");
+    expect(mixed?.blockers[0]?.detail).toContain("peak window active");
+  });
+
+  test("a clear weekend of the same provider makes the profile eligible", () => {
+    const result = selectProfile({
+      profiles: mixedChain(),
+      probe: createProviderFactsProbe({
+        "coding-plan": available(),
+        deepseek: available(),
+      }),
+      nowMs: NOW,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.decision.profile).toBe("mixed");
+  });
+
+  test("profile.ts gained no day identifier and imports nothing from ./peak.js", () => {
+    const source = readFileSync(
+      join(process.cwd(), "packages/core/src/provider/profile.ts"),
+      "utf8",
+    );
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/\/\/[^\n]*/g, " ")
+      .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+      .replace(/'(?:[^'\\]|\\.)*'/g, "''")
+      .replace(/`(?:[^`\\]|\\.)*`/g, "``");
+    expect(code).not.toMatch(/\bdays\b/u);
+    expect(code).not.toMatch(/\bweekday\b/u);
+    expect(code).not.toContain("peak.js");
   });
 });

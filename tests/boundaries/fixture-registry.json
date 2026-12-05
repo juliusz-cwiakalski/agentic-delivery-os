@@ -107,6 +107,11 @@
       "id": "tier-domain-provider",
       "tc": "TC-SCAFFOLD-011",
       "path": "packages/core/src/domain/probe.ts"
+    },
+    {
+      "id": "tier-domain-provider-peak-rules",
+      "tc": "TC-SCAFFOLD-011",
+      "path": "packages/core/src/domain/probe.ts"
     }
   ],
   "tier-domain-only-contracts": [

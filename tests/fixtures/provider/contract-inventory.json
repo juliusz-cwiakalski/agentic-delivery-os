@@ -28,6 +28,7 @@
     "PROVIDER_PARK_RECORD_KEY",
     "PROVIDER_PARK_SCHEMA_ID",
     "PROVIDER_PARK_STATES",
+    "PROVIDER_PEAK_DAYS",
     "PROVIDER_QUOTA_DEFAULTS",
     "PROVIDER_RECORD_KINDS",
     "PROVIDER_SIMULATE_FIXTURE_MAX_BYTES",
@@ -161,7 +162,8 @@
       "budgetScope",
       "budgetBasis",
       "budgetMeasured",
-      "budgetCeiling"
+      "budgetCeiling",
+      "days"
     ],
     "announcement": [
       "providerName",
@@ -178,6 +180,7 @@
       "budgetBasis",
       "budgetMeasured",
       "budgetCeiling",
+      "days",
       "parkName",
       "parkExpiresAt",
       "announcementCode"

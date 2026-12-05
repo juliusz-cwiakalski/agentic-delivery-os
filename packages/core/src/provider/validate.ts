@@ -41,7 +41,7 @@ import {
   type ProviderWatchMappingKind,
   type ProviderWatchTarget,
 } from "#contracts";
-import { isZoneNameGrammar, normaliseZoneName } from "./peak.js";
+import { isZoneNameGrammar, normaliseZoneName, parsePeakDays } from "./peak.js";
 import { parseProfilePeakWindows } from "./peak-rules.js";
 
 export type ProviderValidationError = {
@@ -105,7 +105,15 @@ const parsePeak = (value: unknown): ProviderPeakWindow | string => {
   if (end === undefined || end < 1 || end > 86399) return "peak.endSecondsOfDay";
   if (end <= start) return "peak.endSecondsOfDay";
   if (buffer === undefined || buffer < 0) return "peak.bufferSeconds";
-  return { timezone, startSecondsOfDay: start, endSecondsOfDay: end, bufferSeconds: buffer };
+  const days = value.days === undefined ? undefined : parsePeakDays(value.days);
+  if (value.days !== undefined && days === undefined) return "peak.days";
+  return {
+    timezone,
+    startSecondsOfDay: start,
+    endSecondsOfDay: end,
+    bufferSeconds: buffer,
+    ...(days === undefined ? {} : { days }),
+  };
 };
 
 const parseQuota = (value: unknown): ProviderQuotaPolicy | string => {

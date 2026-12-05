@@ -1,0 +1,1943 @@
+# ---------------------------------------------------------------------------
+# GH-382: M4-S21: Peak windows must express the weekday-only directive (M4).
+# Milestone "M4: Jaiship-native delivery".
+# Branch feat/GH-382/peak-window-weekday-directive.
+#
+# Plan revision v1.5 (2026-12-05), after the code review's iteration 1
+# (code-review/review-iter-1.yaml, FAIL) and the PM's ruling on its major
+# finding. Derived from chg-GH-382-spec.md revision 1.6 (F-1..F-7,
+# G-1..G-7, DEC-1..DEC-11, NFR-1..NFR-10, DM-1..DM-8, RSK-1..RSK-10, the
+# 28 ACs AC-F1-1..AC-F7-3, section 18 delivery order, the delivery-phase
+# write and documentation-phase split, the day-less shipped default, and
+# the merge-step obligations), chg-GH-382-test-plan.md revision 1.5 (39
+# cases TC-WDAY-001..039, the section 7.1 case-to-file map, the section
+# 7.3 gate commands, mutations M-32..M-35), TDR-0086 DEC-1..DEC-6 as the
+# PM corrected DEC-5, the pm-notes rulings and the declared tripwires,
+# doc/spec/features/feature-plan-schema.md, .ai/rules/testing-strategy.md
+# and .ai/rules/typescript.md, and the delivered tree each of them cites.
+# Nine phases, ids 1 to 9, every phase `kind: delivery`: the coder executed
+# and committed phases 1 to 7, phase 8 only declares the documentation
+# phase's residual scope, and phase 9 is the review remediation the coder
+# executes after review iteration 1. The tier is `full`.
+# `tier.phases` is left undeclared so that no reader mistakes a plan phase id
+# for one of the eleven lifecycle phases.
+#
+# FORM. The machine keys are the plan schema's, plus `dependsOn` as the one
+# ordering key the delivered plans already carry (inert to `plan validate`,
+# which tolerates a phase-level key it does not declare). Everything else a
+# reviewer or the coder needs lives in each phase's comment: the AC and TC
+# ownership, what lands, the tripwires re-pinned, the `Verify:` lines, the
+# exit criteria and the commit boundary. The plan declares phases and scope
+# only. Progress is one pm-notes `notes:` entry per plan phase naming the
+# phase id, the commit hash and the test result.
+#
+# COMMIT MECHANICS, read from the delivered commit primitive
+# (packages/core/src/domain/commit-staging.ts and
+# packages/cli/src/commands/commit.ts), because the obligations below depend
+# on them:
+#   - a tracked edit is always staged, and one outside every declared scope
+#     is disclosed as drift; an UNTRACKED file is staged only inside the
+#     declared scope. A new file therefore needs an exact `files` entry, or a
+#     declared folder, in the phase that creates it. That is why TDR-0086 and
+#     the changeset are phase 1 `files` entries and not folder entries.
+#   - every phase is `kind: delivery`. A commit made with `--phase delivery`
+#     takes the union of the delivery-kind phases as its staging scope, so a
+#     record declared only in a planning-kind phase would be a stray there.
+#     The coder's per-phase commit is standalone (`commit <ref>`) and takes
+#     the union of all phases; declaring the record in phase 1 makes the
+#     first commit's content equal its declaration.
+#   - the documentation phase's commit is the standalone `commit <ref>` that
+#     `/sync-docs` triggers after `@doc-syncer` returns (`@doc-syncer` makes
+#     no git operation). It takes the same union of all phases, so the four
+#     residual pages are inside the declared scope because phase 8 declares
+#     them. Only `delivery` and `delivery_planning` map to plan phases: a
+#     commit made with `--phase system_spec_update` would resolve none,
+#     degrade to the change folder, still stage every tracked edit and never
+#     stage an untracked file outside the change folder. Phase 8 therefore
+#     edits tracked files only.
+#   - phase 8 declares no `tests/**` path. `@doc-syncer` does not modify
+#     source code, so the paths its declaration adds to every plan-scoped
+#     staging set are four doc pages, and a test edit is never the
+#     documentation phase's.
+#   - phase 9's commit is the coder's standalone `commit <ref>` under the
+#     `review_fix` lifecycle phase: the same union of all phases, so every
+#     path it declares is in scope. Two of its paths need the declaration
+#     for that reason alone, the decision record the PM has already
+#     corrected in the worktree and the pm-notes file that carries the PM's
+#     ruling entries: a tracked edit is staged whether declared or not, and
+#     declaring each keeps the commit's content equal to its declaration.
+#   - the lane's `jaiship` on PATH is the worktree-local wrapper over this
+#     branch's source, so the lane's own commands read the catalog this
+#     change lands in phase 3. An INSTALLED build that predates it refuses
+#     `days` as an unknown key (escalation trigger 17).
+#
+# PHASE ORDER, the spec's own. Section 18 declares: the contract members,
+# the closed day vocabulary, the decision record and the changeset; then the
+# shared predicate with both consumers and, in the same step, the dependency
+# boundary matrix with its firing negative fixture; then both parsers and
+# the catalog shapes; then the park evidence projection and its allowlist;
+# then the committed policy, the shipped default and the pins that state
+# them; then the remaining cross-cutting tests; then the delivery-phase
+# documentation write that re-pins the documentation truth table and changes
+# the pages it pins in one commit; the lifecycle's documentation phase
+# (`system_spec_update`, `@doc-syncer`) then reconciles only the pages the
+# table does not pin and verifies the conformance suite and every pinning
+# suite stay green without further edits. This plan follows that order with
+# no deviation: phases 1 to 7 are the seven delivery steps in sequence, and
+# phase 8 declares the documentation phase. The two placements the same
+# sentence fixes by its own citations are visible in the phases: the
+# changeset rides with phase 1, the first `packages/**` edit (TDR-0083), and
+# the boundary exception's comment and second firing fixture ride with
+# phase 2, the predicate they cover (RSK-7).
+# Each case is authored by the phase whose commit makes every arm of it
+# green, so each commit is verified at its own boundary. Phase 6 is what
+# remains after the settled policy: the three controls whose subject is the
+# change as a whole. No intermediate commit is unsafe. After phase 2 the day
+# gate is live in both sites, but nothing reaches a governing day set except
+# a hand-built window: the validated path refuses the undeclared key as
+# unknown, and the standalone parser reads only the four delivered fields.
+# Phase 9 is outside section 18's order by design: it is the `review_fix`
+# remediation, opened by review iteration 1 (FAIL) and closed before review
+# iteration 2. It states one truth section 18's sentence did not: the
+# shipped default stays day-less and the directive lives only in the
+# committed document (the PM ruling on review F-1; spec 1.6 F-5, DM-6).
+#
+# OWNERSHIP LEDGER (28 ACs, 39 TCs). A TC is owned by the plan phase whose
+# commit makes all of its arms green. An AC is owned by the phase that
+# completes the last of its covering cases.
+#   phase 1  no AC. TC-WDAY-038; TC-WDAY-033 arms 1 and 5a.
+#   phase 2  AC-F1-2, AC-F2-1, AC-F2-2, AC-F2-3, AC-F6-2.
+#            TC-WDAY-002, 005, 006, 007, 009, 010, 024, 032, 035, 036.
+#   phase 3  AC-F4-1, AC-F4-2, AC-F4-3, AC-F4-4, AC-F7-1, AC-F7-2, AC-F7-3.
+#            TC-WDAY-014, 015, 016, 018, 019, 020, 021, 022, 023; TC-WDAY-031
+#            steps 1 to 4 (steps 5 and 6 and the case complete in phase 9);
+#            TC-WDAY-033 arms 4 and 5b.
+#   phase 4  AC-F1-1, AC-F1-3, AC-F1-4, AC-F3-2, AC-F3-3.
+#            TC-WDAY-001, 003, 004, 012, 013, 033 (the case completes);
+#            TC-WDAY-011 steps 2 and 4 to 6 (steps 1 and 3 and the case
+#            complete in phase 9).
+#   phase 5  AC-F5-1, AC-F5-3, AC-F5-4, AC-F5-6, AC-F5-7 (its operator half
+#            stays a declared boundary), AC-F6-3. TC-WDAY-025, 026, 027,
+#            029, 030; TC-WDAY-017 as spec 1.5 had it (re-authored and
+#            completed in phase 9); TC-WDAY-028 steps 1 to 5 (step 6 and the
+#            case complete in phase 9).
+#   phase 6  AC-F2-4. TC-WDAY-008, 034, 037; TC-WDAY-035's watched-list arm
+#            gains the probe fixture.
+#   phase 7  no AC. TC-WDAY-039 steps 1 to 8 (it proves NFR-10 and has no AC
+#            by design; step 9 and the case complete in phase 9).
+#            The delivery-phase documentation write (`@coder`): the pages the
+#            truth table pins and the re-pinned table, in one commit.
+#   phase 8  no AC and no TC. The documentation phase's residual
+#            reconciliation (`@doc-syncer`): declaration only.
+#   phase 9  REMEDIATION (`@coder`, after review iteration 1). AC-F3-1,
+#            AC-F5-2, AC-F5-5, AC-F6-1: each one's last covering arm lands
+#            here under the ruling. It re-authors TC-WDAY-017 (the shipped
+#            default stays day-less) and completes TC-WDAY-011 (steps 1 and
+#            3), TC-WDAY-028 (step 6), TC-WDAY-031 (steps 5 and 6) and
+#            TC-WDAY-039 (step 9).
+#   total    AC 28, TC 39, across seven delivery phases, one
+#            declaration-only phase and one remediation phase. No case is a
+#            TODO and no AC is left uncovered.
+#
+# TRIPWIRES, RE-PINNED AND NEVER SILENCED (the pm-notes list plus every
+# reader the delivered tree pins; each is explicit work in the phase named):
+#   - the shipped-default equality, tests/behaviour/
+#     provider-chain-resolution.test.ts lines 40-46 (`TC-PROV-003`, an exact
+#     four-field window). Phase 5 re-pinned it to the weekday set with
+#     TC-WDAY-017; phase 9 re-pins it back to the day-less four-field
+#     window under the PM's ruling on review F-1, with
+#     `Object.hasOwn(peak, "days")` false (TC-WDAY-017 step 2). The
+#     equality stays an exact `toEqual`; it is never deleted or loosened.
+#   - the fourteen-field and seventeen-field allowlist. Phase 4, whole:
+#     the fixtures park-allowlist.json (read by provider-parks,
+#     provider-credentials and provider-evidence-bounds) and
+#     announcement-allowlist.json (read by provider-credentials,
+#     provider-announcements and provider-evidence-bounds); the maximal
+#     evidence fixture max-evidence.json; the `evidence` lists of
+#     tests/fixtures/provider/contract-inventory.json; and the hardcoded
+#     counts in tests/checks/provider-simulate-cli.test.ts line 328,
+#     tests/structure/provider-budgets-contract.test.ts lines 80-81,
+#     tests/structure/provider-contract.test.ts lines 148-152,
+#     tests/behaviour/provider-budget-ref.test.ts line 539,
+#     tests/behaviour/provider-parks.test.ts lines 61-65 and 524-526,
+#     tests/checks/provider-evidence-bounds.test.ts lines 56-57, 78-79, 196
+#     and the PAIR at 286-287: line 286 asserts fourteen and line 287
+#     asserts NOT fifteen, so at fifteen fields both go red; both are
+#     re-pinned, to fifteen and to not sixteen (T-1, closed: the test plan
+#     names every reader; RR1-07, M-29);
+#   - the hand-copied allowlist, tests/structure/
+#     credential-vocabulary-invariants.test.ts lines 18-33: a local
+#     fourteen-field `PARK_EVIDENCE_FIELDS` that reads no live list. It stays
+#     green at fifteen while stating fourteen, and plan revision 1.2 declared
+#     its path in no phase (RR1-07). Phase 4 declares the path and replaces
+#     the copy with an import of the contracts constant.
+#   - the committed-policy pin, tests/structure/
+#     provider-policy-adoption-reference.test.ts: `EXPECTED_ENTRIES`
+#     (line 159), `DELIVERY_WINDOWS` (226), `PAID_WINDOWS` (248) and their
+#     `RULES`; the `peak:deepseek` finding (493) and its `peak-narrowed`
+#     mutant (1374), which rewrites the paid peak to exactly the bound this
+#     change makes the committed truth; `TC-POL-CFG-009` (1036, "evaluated
+#     daily": the nine instants including `saturday 05:00` closed, the
+#     `[01:00,04:00)` union, the 04:00-06:00 newly-closed interval) and its
+#     local `isClosed` helper (1022-1034), which rebuilds a window from
+#     `timezone`, `startSecondsOfDay`, `endSecondsOfDay` and `bufferSeconds`
+#     alone and so drops `days`: it forwards `days`, or the weekend
+#     assertions pass or fail for the wrong reason (RR1-07, M-28);
+#     `TC-POL-DRIFT-003` (1231) and `TC-POL-DRIFT-005` (1332). Phase 5.
+#   - tests/behaviour/provider-policy-adoption.test.ts `TC-POL-NOM-002`
+#     (line 1527, "inside the pause no profile is eligible"): it encodes the
+#     defect this change corrects (at a weekday 02:00Z and 05:00Z every
+#     profile refuses) and goes red at the corrected policy. Phase 5. The
+#     peak arm of `TC-POL-SIM-005` (line 1163) stays green through the
+#     no-paid-escalation rule; only its comment is stale. Phase 5's re-pin
+#     moved the arm to 02:00Z and 05:00Z and with it dropped the
+#     inside-the-window refusal, the tree's only assertion of the
+#     `+`-joined multi-blocker eligibility string (engine.ts line 199);
+#     phase 9 restores that arm at weekday 07:00Z beside the corrected ones
+#     (review F-2; TC-WDAY-028 step 6; M-33).
+#   - the forbidden-literal source pin on peak.ts,
+#     tests/behaviour/provider-peak-window.test.ts lines 87-89. Never
+#     edited; named so phase 2 does not trip it.
+#   - the doc-conformance phrase rows, tests/checks/doc-conformance.test.ts:
+#     the GH-350 engine row's fourteen and seventeen phrases (1222-1226),
+#     and the GH-374 block, the truth rows (2644-2712), the closed page set
+#     (2715-2724), the retired claims (2727-2740), the delta markers
+#     (2743-2749) and the count assertion (2826). Phase 7, by `@coder`.
+#     Phase 7 replaced four guide phrases in `required` and moved none to
+#     `stale`; phase 9 adds the four superseded phrases to the guide row's
+#     `stale` list (review F-3; TC-WDAY-039 step 9; M-34): the daily
+#     01:00-10:00 pause, the buffered-plus-paid union window, the
+#     04:00-06:00 newly-closed interval and the paused weekends.
+#
+# NOT DECLARED, AND NEVER EDITED (read, run, or out of scope):
+#   - the lifecycle core (`packages/core/src/domain/change*`, the phase,
+#     commit, lint and verify command families) and every `.opencode/**`
+#     prompt and `.ados-claude/**` file: the sibling lane GH-435 owns them
+#     (NG-6, RSK-9). Also `packages/cli/**`, `packages/adapters/**`,
+#     `packages/mcp/**`, `packages/opencode/**`: `parks list` returns a data
+#     envelope with no dedicated renderer, so the day set rides it unchanged.
+#   - packages/core/src/provider/profile.ts: the eligibility rule is pinned
+#     unchanged (DEC-4); TC-WDAY-037 asserts the file gained no reference.
+#   - packages/core/src/config/schema.ts and packages/core/src/provider/
+#     chain.ts: the catalog grammar already has an optional array of strings,
+#     and the chain merge is already first-contributor-wins per key.
+#   - the operator-local `.jaiship/config.local.yaml`: never created, edited,
+#     staged or committed in this lane (NG-5).
+#   - the two pages of the GH-374 closed set that no spec obligation names,
+#     doc/guides/opencode-model-configuration.md and
+#     doc/guides/zai-peak-hours-hook.md: pinned by the table, edited by no
+#     phase, their rows unmoved.
+#   - the change-folder artifacts (spec, test plan, this plan): the
+#     phase-completion commits add the change folder. The pm-notes file is
+#     the exception: plan phase 9 declares it, because its commit stages
+#     the PM's tracked edits already in the worktree.
+#
+# PACKED CONFIG ARTIFACTS (the generated-schema question). The repository
+# commits no JSON schema and no catalog snapshot. `config.schema.json`,
+# `schema-sources.json` and `defaults-positions.json` are generated into
+# `packages/core/dist/config/` (git-ignored) by `pnpm build`, whose core step
+# is `tsc` plus `exports-parity.ts --generate-config-artifacts`; `pretest`
+# runs it under `pnpm test` only. Three readers compare the artifacts with
+# the source and fail on drift: tests/checks/config-default-positions.test.ts,
+# tests/checks/packed-config.test.ts and `scripts/checks/exports-parity.ts`.
+# A targeted `bun test` runs no lifecycle hook, so phase 3 (the catalog),
+# phase 5 (the shipped defaults) and phase 9 (the shipped default again)
+# run `pnpm build` explicitly (T-9, closed: TC-WDAY-033 requires the
+# build).
+# The artifacts are rebuilt, never hand-edited.
+#
+# DOC-UPDATE DECLARATION (the DoR facet), by the phase that lands the truth.
+# The documentation surface is split as the spec splits it (sections 18 and
+# 22). The delivery phase writes the pages the truth table pins and re-pins
+# the table in one commit, because `@doc-syncer` cannot modify source code
+# and its allowed write set is documentation-only (the PM ruling, spec
+# revision 1.3). The documentation phase reconciles only the pages the table
+# does not pin.
+#   phase 1: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-
+#     weekday.md, landed as authored, and doc/decisions/00-index.md, whose
+#     two rows are already committed on the branch.
+#   phase 7, the delivery-phase documentation write (`@coder`, ONE commit):
+#     - doc/guides/provider-conditions-and-parks.md: the adopted-policy
+#       paragraph (241-244) restated as weekday day sets with the corrected
+#       paid start; the allowlist counts (209-212); the declared-cost bullet
+#       (256-258);
+#     - doc/spec/features/feature-provider-engine.md: the `peak` config rows
+#       (lines 67-68), the shipped-default sentence (92; phase 7 gave it
+#       the weekday set as spec 1.5 required, and phase 9 states it
+#       day-less), the evaluation paragraph, and the fourteen-field and
+#       seventeen-field phrases (173, 189, 325);
+#     - doc/spec/features/feature-provider-profiles.md: the per-profile window
+#       rule data and the duplicate identity;
+#     - doc/spec/features/feature-peak-pausing.md: the `windows[]` rule data
+#       (line 50) and the day gate before the open test;
+#     - doc/spec/features/feature-config-layer.md (line 100, the `peak`
+#       window shape; line 126, the shipped-default statement, given the
+#       weekday set in phase 7 and stated day-less in phase 9), and
+#       doc/00-index.md (rows 46 and 91: conditional, a row that summarises
+#       a reconciled page);
+#     - tests/checks/doc-conformance.test.ts: the phrase rows move in the SAME
+#       commit as the pages (NFR-10).
+#   phase 8, the documentation phase (`@doc-syncer`), declaration only:
+#     - doc/spec/features/feature-dispatch-engine.md: the park descriptions
+#       that quote window facts;
+#     - doc/spec/features/feature-resident-daemon.md (lines 389-393, the
+#       peak-window watch paragraph): the open rule gains the day gate and
+#       the skip-to-next-window rule (RR2-07; spec 1.5);
+#     - doc/overview/glossary.md (lines 205 and 219, the Peak window and
+#       Peak-window rules definitions);
+#     - doc/spec/nonfunctional.md (line 184, the Provider row): edited only
+#       if the row gains the day-test probe-budget clause of NFR-7;
+#     - no test path, and verification only: the conformance suite and every
+#       pinning suite green without further edits.
+#   phase 9, the review remediation (`@coder`, ONE commit): the engine
+#     page's shipped-default sentence (line 92) and the configuration-layer
+#     page's shipped-default statement (line 126) state the day-less
+#     default; the GH-374 guide row gains the four superseded phrases as
+#     `stale`; the changeset body says the committed policy, not the shipped
+#     default, states the directive. Both pages are pinned pages, so the
+#     delivery role writes them with the table in this commit, as in
+#     phase 7. The decision record lands as the PM corrected it.
+#   DECLARED TRANSIENT, three. Between phase 4 and phase 7 the engine page and
+#   the guide still state fourteen and seventeen and the daily windows, while
+#   the code states fifteen and eighteen and weekday sets; the phrase rows
+#   pin the old wording, so `doc-conformance` stays green on both sides of
+#   the gap and the pages and the rows close it together in phase 7. Between
+#   phase 7 and phase 8 the glossary, the dispatch-engine page and the
+#   resident-daemon page's open rule still state the day-less window; no row
+#   of the conformance suite and no assertion of the pinning suites states a
+#   day-less window on those pages, so nothing is red in the gap and phase 8
+#   closes it. Between phase 5 and phase 9 the shipped default carries the
+#   weekday set, as spec 1.5 required when phase 5 delivered it, while spec
+#   1.6 requires it day-less; the equality pin states the weekday truth for
+#   that span and no suite is red in the gap, and phase 9 closes it.
+#
+# SIBLING LANE GH-435 (as read on its branch at plan revision time). The
+# delivered overlap function, run over this plan and GH-435's, answers
+# `run-in-sequence` on sixteen shared paths: .jaiship/config.yaml,
+# packages/core/src/config/catalog.ts, packages/core/src/contracts/index.ts,
+# tests/fixtures/ports/v1-contract-inventory.json,
+# tests/structure/content-inventory.test.ts,
+# tests/structure/provider-policy-adoption-reference.test.ts,
+# tests/behaviour/provider-policy-adoption.test.ts,
+# tests/checks/doc-conformance.test.ts, six spec pages (the resident-daemon
+# page joined when phase 8 gained it), doc/00-index.md and the glossary.
+# The order it prints is its lexicographic fallback, not a ruling; the PM
+# sequences the lanes. GH-435's hunks in the committed policy are seats and
+# a `commandPolicy` branch, not peaks, and its hunks in the pin are seat
+# counts, not the peak constants. Its draft `commandPolicy.allow` admits
+# `bun test`, `bun run scripts/checks`, `pnpm typecheck`, `pnpm test`,
+# `pnpm check:boundaries` and `git diff`; this plan's `pnpm lint`, `pnpm
+# format:check`, `pnpm build`, `pnpm check:vocabulary-prose`, the
+# doc-distribution guard and `git ls-files` lines are outside that set as
+# drafted. Whichever lane lands first, the other re-reads the shared files
+# before the phase that edits them (escalation trigger 19).
+#
+# GATE CONVENTION: narrow `bun test` over the named suites, `pnpm typecheck`,
+# `pnpm lint`, `pnpm format:check`, the named static checks and
+# `git diff --check` while working and at every phase boundary; every test
+# command carries `TMPDIR=$PWD/tmp/tmpdir` and injects its instants and zone
+# facts (no live network, no credential read, no real sleep, no host `TZ`
+# read). `pnpm test` and `pnpm check` contain the whole battery and never
+# run inside a plan phase, with one declared exception: `pnpm check` runs
+# once at lifecycle phase 9 and once more as plan phase 9's last Verify
+# line, by the PM's instruction, because a remediation that re-opens
+# delivered truth proves the whole battery before it closes.
+# `tests/fixtures/**` and `.jaiship/config.yaml` have no entry in
+# scripts/gate/affected-tests.yaml, so the affected declaration fails open to
+# the whole battery for this change. A run that executes nothing is never
+# reported as a pass.
+#
+# FINDINGS NOTE (the spec's section 14 cites it). S-1..S-3 and T-1..T-11 were
+# raised by this plan's author at revisions 1.0 and 1.1 and are CLOSED by
+# spec revision 1.2 and test plan revision 1.2. No finding is open. Each is
+# kept with the ruling that closed it and the reading the delivery applies,
+# because the reading is what the phases declare:
+#   S-1  RAISED: spec section 22 named neither feature-config-layer.md nor
+#        the glossary. CLOSED (spec 1.2 sections 7.1, 16, 22): both are
+#        named, with what changes in each.
+#   S-2  RAISED: spec section 22 named neither the conditions-and-parks
+#        guide nor a route to the conformance phrase rows, while the GH-374
+#        block REQUIRES the guide to say "closes admission every day from
+#        01:00 to 10:00 UTC" and lists "weekday-only peak" and "weekdays
+#        only" as RETIRED claims on eight closed pages. CLOSED (spec 1.2
+#        G-7, NFR-10, DEC-11, sections 7.1, 16, 22): the table is re-pinned
+#        to the new truth as a current-truth update, never a loosening.
+#   S-3  RAISED: spec section 18's order sentence placed the changeset and
+#        the boundary fixture after the tests. CLOSED (spec 1.2 section 18):
+#        the changeset is the first step's (TDR-0083) and the fixture is
+#        the predicate step's (RSK-7); see PHASE ORDER.
+#   T-1  RAISED: the allowlist growth flips more suites than the three
+#        fixture readers first named. CLOSED (test plan 1.2 TC-WDAY-011
+#        step 5): every reader and counter is enumerated (TRIPWIRES).
+#   T-2  RAISED: the committed-policy pin's `TC-POL-CFG-009` and
+#        `TC-POL-NOM-002` encode the daily truth and TC-WDAY-025 did not
+#        name them. CLOSED (TC-WDAY-025 step 7, TC-WDAY-028 step 5, mutation
+#        M-25): both arms are re-pinned, never deleted.
+#   T-3  RAISED: export-surface pins were absent from the section 7.1 map.
+#        CLOSED (TC-WDAY-033 step 6): the two inventories, the executable
+#        allowance and both barrels are declared (phases 1 and 2).
+#   T-4  RAISED: TC-WDAY-036 steps 1 and 5 were assertions with no declared
+#        home. CLOSED: both execute in tests/boundaries/boundaries.test.ts
+#        (phase 2).
+#   T-5  RAISED: TC-WDAY-035 step 2 placed the token-order array in
+#        provider/peak.ts while spec section 16 places the vocabulary's one
+#        declaration in contracts. CLOSED (TC-WDAY-035 step 2). Reading
+#        applied: the array literal is declared once in contracts, the
+#        arithmetic lives only in peak.ts, and no third module carries
+#        either.
+#   T-6  RAISED: TC-WDAY-034 step 4 said "the four new ... names" and listed
+#        two. CLOSED, then re-ruled: test plan 1.2 said exactly two exported
+#        runtime symbols, and the readiness gate's RR1-03 showed that two
+#        forbids the shared validator the parsers need. The count is three
+#        (below).
+#   T-7  RAISED: TC-WDAY-023 step 4 ("normalised sets ... in the parsed
+#        value") read against TC-WDAY-031 step 2. CLOSED: a DECLARED list is
+#        canonicalised in the parsed window; an ABSENT list is never
+#        materialised.
+#   T-8  RAISED: TC-WDAY-008 lives in a suite that
+#        tests/checks/provider-hermetic.test.ts discovers by its
+#        `provider-*` glob and whose source rule forbids `child_process`,
+#        `globalThis.fetch` and `fetch(`. CLOSED (test plan 1.2 TC-WDAY-008):
+#        the child is a `Bun.spawnSync` with a literal environment and the
+#        canary is a spy on `globalThis.fetch`.
+#   T-9  RAISED: TC-WDAY-033 step 4 reads a build artifact that a targeted
+#        run does not regenerate. CLOSED (TC-WDAY-033): an explicit
+#        `pnpm build`, which phases 3 and 5 run.
+#   T-10 RAISED: TC-WDAY-031's adopter fixture had no committed path.
+#        CLOSED (test plan 1.2 section 6):
+#        tests/fixtures/provider/config/adopter-dayless.yaml, inside the
+#        folder phase 3 declares.
+#   T-11 RAISED: TC-WDAY-035 step 3 puts the new suite under a watched-file
+#        rule that forbids the `process.env` marker. CLOSED with T-8: the
+#        child environment is a literal and is never read from `process.env`.
+#   THE RE-PIN AUTHOR. RAISED at plan revision 1.1: the table re-pin was
+#        given to `@doc-syncer`, which cannot modify source code and whose
+#        allowed write set is documentation-only, so it cannot author the
+#        re-pinned test file. CLOSED (the PM ruling; spec 1.3 sections 7.1,
+#        16, 18, 22 and Appendix E items 11-12): the delivery phase writes
+#        the pages the table pins and re-pins the table in one commit (plan
+#        phase 7), and the documentation phase reconciles only the residual
+#        pages (plan phase 8). NFR-10's one-commit clause is unchanged.
+#
+# READINESS ITERATION 1 (readiness-review/readiness-iter-1.md). The plan's
+# four findings, each closed in plan revision v1.3:
+#   RR1-01 (blocking) The profile-branch refusal path was stated as
+#          `profiles.<name>.peakWindows.windows[<index>].days`. The delivered
+#          path is `peakWindows.windows[<index>].days`: the parser's field
+#          defaults to `peakWindows`, and the composed path hands the
+#          failure's field to `profileInvalid` unprefixed (validate.ts lines
+#          895-899), so the profile name is in neither `detail` nor `field`.
+#          Phase 3 states it once and its exit criteria agree. Spec 1.4 and
+#          test plan 1.3 carry the same form.
+#   RR1-03 (material, PM ruling) "Exactly two exported symbols" forbade the
+#          shared day-list validator while phase 3 expected one. Exactly
+#          THREE runtime exports are sanctioned: `PROVIDER_PEAK_DAYS` (the
+#          closed token tuple, in contracts/provider.ts and re-exported
+#          through the contracts barrel), `peakDayGoverns` (the pure
+#          predicate) and `parsePeakDays` (the shared day-list validator),
+#          the latter two in provider/peak.ts. Two private copies are
+#          rejected: the two parsers live in different modules, and a copy
+#          would make parity a hope rather than a fact. Phases 1, 2, 3 and
+#          6 and the export trigger carry the count; where each name is
+#          registered is iteration 2's RR2-03 (below).
+#   RR1-07 (minor) Three hazards the TRIPWIRES list did not name are named
+#          in it and in the phase that handles each: the paired length pins
+#          at provider-evidence-bounds 286-287 (phase 4), the hand-copied
+#          allowlist at credential-vocabulary-invariants 18-33 (phase 4),
+#          and `isClosed` dropping `days` at the policy pin 1022-1034 (phase
+#          5). tests/checks/provider-hermetic.test.ts joins the second Verify
+#          line of phases 7 and 8: it pins phrases on the rewritten guide.
+#   RR1-09 (minor) The GH-435 shared-path count matches the overlap
+#          function in the header and in the sync trigger: fifteen at
+#          iteration 1, sixteen once phase 8 gained the resident-daemon page
+#          (below). The index page is declared conditionally in phase 7, as
+#          spec 1.4 lists it.
+#   RR1-02, RR1-05, RR1-06 and RR1-08 are the spec's and the test plan's.
+#   The plan already stated the continue rule (phase 2), and it now names
+#   the arms test plan 1.3 gives it and NFR-7's attribution to
+#   `peakWindowEndInstantMs` as spec 1.4 states it.
+#
+# READINESS ITERATION 2 (readiness-review/readiness-iter-2.md). The plan's
+# findings, each closed in this revision, v1.4:
+#   RR2-03 (material) The plan said the inventory pins register all three
+#          names. They do not: both contract inventories pin
+#          packages/core/src/contracts/*.ts only (port-contract-inventory
+#          reads CONTRACTS_DIR; provider-contract reads contracts/provider.ts),
+#          so `PROVIDER_PEAK_DAYS` is the one name they gain. The two
+#          functions are pinned by the `peak.ts` executable-export allowance
+#          row and the provider barrel. Phases 1, 2 and 6, this note and the
+#          export trigger now state one name in the inventories and two in
+#          the allowance row and the barrel, so a correct tree is not a stop.
+#   RR2-07 (minor) doc/spec/features/feature-resident-daemon.md, whose
+#          peak-window watch paragraph states the open rule with no day
+#          dimension, is declared in phase 8: the open rule gains the day
+#          gate and the skip-to-next-window rule (spec 1.5 names it). The
+#          page is also a GH-435 shared path, so the overlap count is
+#          sixteen and the header and the sync trigger say so.
+#   Finding 13 (nit) Phase 3 said the parsers import the vocabulary
+#          constant from `./peak.js`; phase 1 declares it in `#contracts`.
+#          Phase 3 now says the constant from `#contracts` and the validator
+#          from `./peak.js`, and names where each parser reads the constant.
+#   RR2-05 (minor, the plan's half) Phase 6 quoted TC-WDAY-037 step 4 as
+#          "gained no days, weekday or peak reference", a diff-shaped
+#          assertion that is false for "peak". It now quotes the test plan's
+#          form: on code identifiers only, no `days` or `weekday` token and
+#          no import from `./peak.js`.
+#   RR2-01, RR2-02, RR2-04, RR2-06, RR2-08 and the other nits are the
+#   spec's and the test plan's. They move no phase boundary: the new arms
+#   (TC-WDAY-010 step 4, TC-WDAY-013 step 2) sit in suites phases 2 and 4
+#   already own. A third iteration returned READY; phases 1 to 8 were then
+#   delivered and are complete.
+#
+# CODE REVIEW ITERATION 1 (code-review/review-iter-1.yaml): FAIL on one
+# major finding, with four minor findings and eight nits. Phases 1 to 8
+# were complete and within scope; the day dimension, the arithmetic, both
+# rails, the refusal paths, the boundary matrix, the vocabularies and the
+# changeset passed. Phase 9 answers it.
+#   F-1 (major; the one finding that blocks merge; the PM ruled) The
+#          shipped default carried the
+#          weekday set, and because the defaults layer is the base of every
+#          layered resolution, an adopter's day-less declaration of the
+#          shipped entry silently became weekday-only. That contradicts
+#          TDR-0086 C-1 (`negotiable: no`), NFR-3, spec section 8.5 and
+#          AC-F6-1, and the adopter arm could not see it because it parsed a
+#          standalone document. RULING: the shipped default stays DAY-LESS;
+#          the directive lives only in the committed document. Spec 1.6 and
+#          test plan 1.5 state it. Phase 9 reverts `defaults.ts`, re-authors
+#          TC-WDAY-017, adds the layered-resolution arm (TC-WDAY-031 steps 5
+#          and 6) and corrects the two shipped-default sentences.
+#   THE RECORD TRIGGER IS WAIVED ONCE. TDR-0086 DEC-5 is corrected in the
+#          worktree by the PM, not by delivery, for the PM's recorded
+#          reason: a record whose own constraint (C-1) it contradicts must
+#          be corrected, not preserved. The coder commits the record as
+#          found and does not edit it; trigger 10 carries the waiver.
+#   F-2 (minor) The TC-POL-NOM-002 re-pin dropped the tree's only assertion
+#          of the `+`-joined multi-blocker eligibility string. Phase 9
+#          restores the weekday 07:00Z refusal arm (TC-WDAY-028 step 6).
+#   F-3 (minor) The four superseded guide phrases left `required` and were
+#          retired to nothing. Phase 9 adds them to `stale` (TC-WDAY-039
+#          step 9).
+#   F-4 (minor) No committed test persisted a `days` park and read it back,
+#          and none ran `parks list --json`. Phase 9 adds both
+#          (TC-WDAY-011 steps 1 and 3).
+#   F-5 (minor; the PM's) Plan phase 8's completion entry lacked the phase
+#          id and the commit hash. The PM amended it in the worktree
+#          (commit 7b1f66ee3); it rides phase 9's commit with the pm-notes
+#          file.
+#   F-12 (nit) The delivered commits carry file-derived subjects. Phase 9
+#          passes its intended subject to the commit primitive.
+#   NOT PLACED. F-10 (the title at provider-announcements.test.ts line 76),
+#   F-11 (the guide's "Chinese public holidays" sentence, which the table
+#   pins as required) and F-13 (the peak.ts narrowing and the peak-rules.ts
+#   duplicate message) each need a path phase 9 does not declare. The nits
+#   F-6 to F-9 sit in files phase 9 declares and need no scope change, but
+#   the review marks them optional and the PM has not asked for them.
+#   F-14 to F-16 are information and need no action.
+#
+# ESCALATION TRIGGERS ARE NUMBERED BY POSITION below (a `# n` comment stands
+# above each), and every reference in this header uses that number.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-382
+tier:
+  name: full
+  escalationTriggers:
+    # 1
+    - "A SECOND DAY TEST APPEARS: weekday arithmetic (`% 7`, `86400`, a token-order array literal) outside its two declared homes (the vocabulary in packages/core/src/contracts/provider.ts, the arithmetic in packages/core/src/provider/peak.ts), or daemon-peak-pause.ts computes a weekday instead of importing the shared predicate (F-2, NFR-8; TC-WDAY-006, TC-WDAY-035, TC-WDAY-036): stop and report."
+    # 2
+    - "THE BOUNDARY EXCEPTION IS WIDENED OR THE PREDICATE MOVES: the day predicate leaves provider/peak.ts, the tier-domain-not-provider rule gains a pathNot entry, a directory-level pattern or a lower severity, or the domain site imports any provider module other than ../provider/peak.js (RSK-7; TC-WDAY-036): stop and report. The matrix changes by comment only; the negative fixture set grows."
+    # 3
+    - "THE DAY TEST READS ANYTHING BUT THE INJECTED ZONE FACTS: an Intl use, Date.now, a new Date(...).getUTCDay()-class calendar read, process, Bun, host zone data, a filesystem or network read, or a real clock (F-2, NFR-1; TC-WDAY-008, TC-WDAY-035): stop and report."
+    # 4
+    - "THE DAY GATE LANDS IN ONE SITE ONLY, OR AFTER THE OPEN TEST: evaluatePeakWindow or peakWindowOpenAt keeps a time-of-day-only path, or a non-governed instant performs a transition lookup or an expiry derivation (RSK-6; TC-WDAY-007, TC-WDAY-009, TC-WDAY-024): stop and report. Both consumers move in one commit."
+    # 5
+    - "A DAY DECLARATION IS COERCED: an empty, unknown-token, repeated or non-string list is read as every day, no day or an ignored token; a non-list value is coerced to a one-element list or to an absent declaration; days gains a catalog default or becomes required; absence is materialised at parse time; or a weekdaysOnly key is honoured (F-4, NFR-3, NFR-4; TC-WDAY-014 to TC-WDAY-020, TC-WDAY-031, TC-WDAY-033): stop and report."
+    # 6
+    - "A DELIVERED SEMANTIC MOVES: profile eligibility, seat substitution or packages/core/src/provider/profile.ts is edited; a new error identity, park cause, condition kind, skip reason, announcement code, exit code, record kind or schema identifier appears; or the MAX and tie rule, peakWindowEndInstantMs, the peak-window cause, the provider.peak.parked code, the effective interval or the rule-source split changes (DEC-4, NG-1, NG-3, NG-8, NFR-6; TC-WDAY-032, TC-WDAY-034, TC-WDAY-037): stop and report."
+    # 7
+    - "THE EVIDENCE BOUND MOVES: the park allowlist grows by more than one field, the announcement allowlist by more than one, days becomes required on the evidence type, the 20-field or 1024-byte bound is edited, or a merged chain park unions or recomputes the contributing day sets instead of taking the first contributing peak-window condition (DM-4, DEC-10, NFR-5; TC-WDAY-012, TC-WDAY-013, TC-WDAY-033): stop and report."
+    # 8
+    - "A TRIPWIRE IS DELETED, LOOSENED, SKIPPED OR MADE CONDITIONAL INSTEAD OF RE-PINNED to the delivered truth, or a fixture or golden is regenerated by blanket rewrite: the shipped-default equality (day-less since plan phase 9), every fourteen and seventeen count (the paired length pins at provider-evidence-bounds 286-287 included), the three evidence fixtures, the hand-copied allowlist of tests/structure/credential-vocabulary-invariants.test.ts, the committed-policy pin and its peak-narrowed drift mutant, the isClosed helper's forwarding of days, TC-POL-CFG-009, TC-POL-NOM-002 with its restored weekday 07:00Z refusal arm, the four superseded guide phrases in the stale list, the peak.ts forbidden-literal source pin, the export inventories and the doc-conformance phrase rows (RSK-4, RSK-8; the TRIPWIRES list): stop and report."
+    # 9
+    - "THE RELEASE OBLIGATION IS NOT MET: the changeset is not exactly .changeset/gh-382-peak-window-day-scope-minor.md, is not minor for the five fixed packages, names @delivery-os/testkit, a second changeset is added, a pre-existing changeset, .changeset/config.json, a package.json version or the lockfile is edited, or a packages/** edit is committed before the changeset exists (TDR-0083; TC-WDAY-038): stop and report."
+    # 10
+    - "THE DECISION RECORD IS NOT LANDED AS AUTHORED: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md is edited in delivery, is staged without its tracked index rows, leaves status Proposed, or a merge brought a newer record under the same identifier (the pm-notes resume instruction): stop and report. ONE WAIVER, recorded by the PM: the DEC-5 correction that states the day-less shipped default was made in the worktree by the PM before plan phase 9, because a record whose own constraint C-1 it contradicted had to be corrected rather than preserved; the coder commits that correction as found and makes no edit of its own."
+    # 11
+    - "THE CHANGE LEAVES ITS DECLARED SURFACE: any edit to the lifecycle core (packages/core/src/domain/change* and the phase, commit, lint and verify command families), to any .opencode/** prompt or .ados-claude/** file, to packages/cli/**, packages/adapters/**, packages/mcp/** or packages/opencode/**, or to packages/core/src/config/schema.ts (NG-6, RSK-9; the sibling lane GH-435 owns the lifecycle core): stop and report."
+    # 12
+    - "THE OPERATOR OVERLAY ENTERS THE COMMITTED TREE: .jaiship/config.local.yaml is created, edited, staged or committed in this lane, or its retirement is claimed as delivered (NG-5; it is the operator merge act of spec section 18): stop and report."
+    # 13
+    - "THE COMMITTED POLICY MOVES BEYOND THE DIRECTIVE, OR THE SHIPPED DEFAULT GAINS A DAY SCOPE: the 01:00-04:00Z profile window is removed or re-bounded, a committed window zone, end, buffer, multiplier or grace changes, the zai-coding-plan buffer leaves 7200, any quota, budget, chain, seat or suite-map declaration changes (F-5, DM-6; TC-WDAY-025, TC-WDAY-027), or a days member appears on the zai-coding-plan window of packages/core/src/config/defaults.ts, which is the inverse of the PM ruling on review F-1 (mutation M-32; TC-WDAY-017 step 2, TC-WDAY-031 step 5): stop and report."
+    # 14
+    - "A PATH LANDS OUTSIDE THE DECLARED SCOPE: a file this change creates or edits is declared by no phase, a phase writes outside its own scope, a new fixture needs a path outside the declared files and folders, a commit is made by hand, or .ai/local/**, tmp/** or a scratch artifact is staged: stop and declare it through the PM before committing, never after."
+    # 15
+    - "A GATE IS MISREPORTED: pnpm test, pnpm check or any whole-battery run is started inside a plan phase (plan phase 9's declared closing pnpm check excepted), a verify command is recorded without its TMPDIR=$PWD/tmp/tmpdir prefix, a run that executes nothing is reported as a pass, a targeted run is reported as the whole suite, or a packed config artifact is hand-edited instead of rebuilt: stop and report."
+    # 16
+    - "THE DOCUMENTATION WRITE EXCEEDS ITS DECLARED PAGES, THE ONE-COMMIT RULE IS BROKEN, OR THE GH-374 TRUTH TABLE IS LOOSENED INSTEAD OF RE-PINNED. The sanctioned action is the re-pin: the GH-374 block of tests/checks/doc-conformance.test.ts states the delivered truth, and its delivered retired-claim count assertion (line 2826, `toBeGreaterThanOrEqual(12)`) is re-pinned to the new count, exactly 10 of the delivered 12, asserted as an exact value (NFR-10, DEC-11; TC-WDAY-039). The tripwire is a count assertion RELAXED to a bare bound or DELETED, as are a page leaving the closed eight-page set, a retired claim removed other than the two now-true ones, a non-vacuity arm or a stale-phrase or required-phrase control deleted or no longer firing by name, a delta marker that masks a claim the scan must still see, the table landing in a commit apart from the pages it pins, a doc-conformance phrase row that cannot state the delivered truth inside those limits, another suite pinning a phrase the reconciliation must move, a test file edited from the documentation lifecycle phase, a residual page (the glossary, the dispatch-engine page, the resident-daemon page, the nonfunctional row) edited from a coder commit, or a page other than the six plan phase 7 declares edited from a coder commit: stop and report."
+    # 17
+    - "A PRODUCT BUILD WHOSE CATALOG PREDATES THIS CHANGE READS THE CORRECTED COMMITTED POLICY and refuses days as an unknown key: the remedy is a build at or past this change (the workspace upgrade rule), never a days-less committed policy and never an overlay: stop and report."
+    # 18
+    - "AN IDENTIFIER COINED BY THIS CHANGE CONTAINS project, THE EXPORT COUNT LEAVES THREE, or a new TypeScript file trips the new-code naming fence. Exactly three runtime exports are sanctioned (the PM ruling on RR1-03), each registered where its module is pinned (RR2-03): PROVIDER_PEAK_DAYS, the closed token tuple in packages/core/src/contracts/provider.ts, listed by the two contract inventories, which read packages/core/src/contracts/*.ts only, and re-exported through the contracts barrel; peakDayGoverns, the pure predicate, and parsePeakDays, the shared day-list validator, both in packages/core/src/provider/peak.ts, listed by that file's executable-export allowance row in tests/structure/content-inventory.test.ts and re-exported by the provider barrel. A correct tree is therefore not a stop: the two function names never appear in the contract inventories. The tripwire is a fourth name (a separately exported token type included, because both inventory collectors count exported type aliases), PROVIDER_PEAK_DAYS missing from either contract inventory, peakDayGoverns or parsePeakDays missing from the peak.ts allowance row or the provider barrel, or a second copy of the day-list rule in a parser instead of parsePeakDays (NFR-6, ODR-0006, ODR-0007; TC-WDAY-033 step 6, TC-WDAY-034 step 4): stop and report."
+    # 19
+    - "A SYNC OR REBASE BRINGS THE SIBLING LANE GH-435 INTO THIS BRANCH: the overlap verdict is run-in-sequence on sixteen shared paths (.jaiship/config.yaml, packages/core/src/config/catalog.ts, packages/core/src/contracts/index.ts, tests/fixtures/ports/v1-contract-inventory.json, tests/structure/content-inventory.test.ts, tests/structure/provider-policy-adoption-reference.test.ts, tests/behaviour/provider-policy-adoption.test.ts, tests/checks/doc-conformance.test.ts, six spec pages including the resident-daemon page, doc/00-index.md and the glossary). Re-read each shared file before the phase that edits it and re-cut its pins against the merged truth; never resolve a conflict by dropping either lane's rows or names: stop and report."
+    # 20
+    - "A REMEDIATION WOULD HAVE TO DELETE A TRIPWIRE OR WEAKEN A COUNT: a fix in plan phase 9 removes, skips or relaxes an assertion instead of re-pinning it (the shipped-default equality, the committed-policy pin, TC-POL-CFG-009, TC-POL-NOM-002, the GH-374 table's closed page set, retired claims, count assertion and controls, and every fifteen and eighteen count), narrows a previously green suite so that it stays green, or leaves green a mutation that reddened before the remediation (M-16, M-21, M-25, M-28, M-29, M-32 to M-35): stop and report. The sanctioned action is always the re-pin to the ruled truth, never the deletion."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Contracts, closed day vocabulary, decision record and changeset"
+    kind: delivery
+    summary: "adds the optional days member to both peak-window shapes and the closed day vocabulary PROVIDER_PEAK_DAYS to the contracts, registers that first of the three sanctioned exports in the pins, and lands the untracked TDR-0086 record and the minor changeset in the same commit as the first packages edit"
+    # F-1 (DM-1, DM-2), DEC-1, DEC-8; NFR-3, NFR-6; TDR-0083; TC-WDAY-038.
+    # AC: none completes here. This phase adds no behaviour and no catalog
+    # key; the new member is read by nothing until phase 2.
+    # TC ownership: TC-WDAY-038 (complete); TC-WDAY-033 arm 1 and arm 5a.
+    #   - arm 1: `ProviderPeakWindow` is exactly `timezone`,
+    #     `startSecondsOfDay`, `endSecondsOfDay`, `bufferSeconds` and an
+    #     optional `days`; `ProviderProfilePeakWindow` gains only `days`.
+    #   - arm 5a: the vocabulary is exactly `mon`..`sun`, declared once as one
+    #     exported constant, with no second literal list.
+    #   TC-WDAY-033 arms 4 and 5b land in phase 3 and arms 2 and 3 in phase 4;
+    #   both declare its suite again. The case completes in phase 4.
+    # WHAT LANDS.
+    #   - packages/core/src/contracts/provider.ts: `days` on
+    #     `ProviderPeakWindow`, optional and absent rather than `undefined`
+    #     (exactOptionalPropertyTypes), typed over the closed token union; and
+    #     the closed day vocabulary as ONE exported constant,
+    #     `PROVIDER_PEAK_DAYS`, a tuple in the canonical `mon`..`sun` order.
+    #     Its token type adds no exported name (RR1-03): both inventory
+    #     collectors count exported type aliases, and the two contract
+    #     inventories pin `packages/core/src/contracts/*.ts` only, so this
+    #     constant is the ONE name they gain (RR2-03): TC-WDAY-033 step 6
+    #     allows exactly that one addition and nothing else. The union is
+    #     therefore derived from the tuple, `(typeof
+    #     PROVIDER_PEAK_DAYS)[number]`, by a module-private alias or inline,
+    #     and other modules reach it through the exported types or the
+    #     tuple. Spec section 16 places the
+    #     vocabulary in the contracts module; the predicate and both parsers
+    #     import it from `#contracts` (TC-PROV-006: a provider module imports
+    #     only `#contracts`, `#provider/*` or an intra-provider relative
+    #     module). The evidence member and the allowlists are phase 4's.
+    #   - packages/core/src/contracts/provider-profile.ts: the same optional
+    #     `days` on `ProviderProfilePeakWindow`. It adds no export, so
+    #     tests/fixtures/provider/profile/contract-inventory.json is not
+    #     declared and must stay untouched.
+    #   - packages/core/src/contracts/index.ts (the named re-export list that
+    #     ends at line 2540): re-exports `PROVIDER_PEAK_DAYS` and no other
+    #     name.
+    #   - THE EXPORT PINS (T-3, closed: the test plan's section 7.1 map and
+    #     TC-WDAY-033 step 6 now name them, and each goes red on an
+    #     unregistered export):
+    #     tests/fixtures/provider/contract-inventory.json (`exports`, 83 names
+    #     today); tests/fixtures/ports/v1-contract-inventory.json (the
+    #     `provider.ts` list and the `index.ts` list); and
+    #     tests/structure/content-inventory.test.ts (the per-file executable
+    #     allowance of `core/src/contracts/provider.ts`, line 2936: every
+    #     exported declaration name of an allowanced module must be in its
+    #     row, constants included). Both inventories pin
+    #     `packages/core/src/contracts/*.ts` only (RR2-03):
+    #     `tests/structure/port-contract-inventory.test.ts` reads
+    #     `CONTRACTS_DIR` and `tests/structure/provider-contract.test.ts` reads
+    #     `contracts/provider.ts`, so they list the constant and never the
+    #     two `provider/peak.ts` functions, which phase 2 registers elsewhere.
+    #   - doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+    #     is UNTRACKED while its two index rows (doc/decisions/00-index.md,
+    #     lines 117 and 262) are already committed: a fresh clone of this
+    #     branch has an index that points at a missing file. The record is
+    #     staged byte-for-byte as authored (`status: Proposed`,
+    #     `decision_date: null`) and never edited in delivery. The index file
+    #     is declared so the branch diff stays within declared scope; phase 1
+    #     edits nothing in it and verifies both rows.
+    #   - .changeset/gh-382-peak-window-day-scope-minor.md: the five fixed
+    #     packages at `minor`, `@delivery-os/testkit` absent, a non-empty body
+    #     (the shape of `.changeset/gh-337-gitlab-code-host-adapter-minor.md`).
+    #   - tests/structure/provider-peak-days-contract.test.ts (NEW): arms 1
+    #     and 5a, read through the TypeScript AST as the delivered
+    #     provider-peak-rules-schema suite does.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/changeset-additivity.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/port-contract-inventory.test.ts tests/structure/provider-contract.test.ts tests/structure/provider-profile-contract.test.ts tests/structure/provider-budgets-contract.test.ts tests/structure/provider-watch-shape-contract.test.ts tests/structure/dispatch-preflight-contract.test.ts tests/structure/supervision-imports.test.ts tests/structure/credential-vocabulary-invariants.test.ts tests/structure/content-inventory.test.ts tests/structure/provider-peak-days-contract.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Post-commit evidence (both new files resolve as tracked, and the index
+    # still links the record):
+    #   git ls-files --error-unmatch .changeset/gh-382-peak-window-day-scope-minor.md doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+    #   grep -c "TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md" doc/decisions/00-index.md
+    # Exit criteria:
+    #   - every Verify line exits 0 and the post-commit evidence resolves both
+    #     files (TC-WDAY-038: present and classified release-affecting);
+    #   - the pre-check answers `satisfied` with exit 0, because this commit
+    #     carries a `packages/**` edit and the changeset together;
+    #   - the export inventories equal the source exactly and the allowance
+    #     row names `PROVIDER_PEAK_DAYS` (NFR-6): ONE new exported name in
+    #     this commit, the first of exactly THREE runtime exports the change
+    #     sanctions (the PM ruling on RR1-03), and the only one of the three
+    #     that the two contract inventories list (RR2-03). `peakDayGoverns`
+    #     and `parsePeakDays`, both in `provider/peak.ts`, land in phase 2 in
+    #     the `peak.ts` allowance row and the provider barrel, not in these
+    #     inventories. No token type is exported as a fourth name;
+    #   - no behaviour moved: `pnpm typecheck` is green with the new member
+    #     read by nothing, and every delivered suite this phase does not name
+    #     is untouched.
+    # Commit boundary: ONE commit through the commit primitive (or the thin
+    # `@committer`), never by hand, after the Verify lines pass; then ONE
+    # pm-notes `notes:` entry naming plan phase 1, the commit hash and the
+    # test result. Intended subject:
+    #   feat(core): declare the days member on both peak-window shapes
+    scope:
+      files:
+        - .changeset/gh-382-peak-window-day-scope-minor.md
+        - doc/decisions/00-index.md
+        - doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+        - packages/core/src/contracts/index.ts
+        - packages/core/src/contracts/provider-profile.ts
+        - packages/core/src/contracts/provider.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/fixtures/provider/contract-inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/provider-peak-days-contract.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/provider.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/provider-profile.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/index.ts
+        role: consumer
+      - kind: contract-file
+        target: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+        role: producer
+
+  - id: 2
+    title: "Shared day predicate in both evaluation sites, and the boundary exception"
+    kind: delivery
+    summary: "lands the one pure declared-zone civil-weekday predicate in the provider peak module, consumed by evaluatePeakWindow and peakWindowOpenAt before the open test, with the boundary exception comment, its second firing fixture, the verdict suites and the purity scan"
+    # F-2 (DM-3), DEC-2, DEC-3; NFR-1, NFR-2, NFR-7, NFR-8, NFR-9; RSK-1,
+    # RSK-2, RSK-6, RSK-7; Appendix A and Appendix C; TDR-0077's rule source
+    # (unchanged).
+    # AC: AC-F1-2, AC-F2-1, AC-F2-2, AC-F2-3, AC-F6-2.
+    # TC ownership (10): TC-WDAY-002, 005, 006, 007, 009, 010, 032 (the new
+    # behaviour suite), TC-WDAY-024 (the lane watch), TC-WDAY-035 (the purity
+    # scan; its watched-list arm gains the probe fixture in phase 6) and
+    # TC-WDAY-036 (the boundary exception).
+    # TC-WDAY-001 and TC-WDAY-003 assert `evidence.days`, which
+    # `evaluatePeakWindow` does not carry until phase 4 lands the evidence
+    # member. Their verdict halves are proven here (TC-WDAY-002's positive
+    # control, TC-WDAY-032); both cases are owned by phase 4.
+    # WHAT LANDS.
+    #   - packages/core/src/provider/peak.ts: the one shared predicate,
+    #     `peakDayGoverns`, pure arithmetic over the injected
+    #     `ProviderZoneFacts` exactly as DM-3 states it (local epoch second,
+    #     civil day number, the weekday index `((D + 3) mod 7 + 7) mod 7` over
+    #     the `mon`..`sun` order, membership in the governing set, all seven
+    #     when `days` is absent). It is
+    #     exported and consumed by `evaluatePeakWindow` BEFORE the
+    #     buffer-inclusive open test: a non-governed instant returns exactly
+    #     `{ status: "clear" }` with no park, no expiry and no transition
+    #     lookup (NFR-7: at most one added offset probe and zero added
+    #     transition lookups on the expiry derivation's budget; the 3/3
+    #     figure is `peakWindowEndInstantMs`'s budget per call, which a
+    #     non-governed instant never reaches). The evidence object is
+    #     unchanged in this phase.
+    #   - packages/core/src/provider/peak.ts, again: `parsePeakDays`, the one
+    #     shared day-list validator (the PM ruling on RR1-03). It applies the
+    #     one rule both parsers enforce: a present list is non-empty, closed
+    #     over `PROVIDER_PEAK_DAYS` and free of repetition, and is returned
+    #     canonicalised; an absent list is never materialised (the T-7
+    #     reading, N5 in phase 3). It reads the tokens from the constant and
+    #     carries no literal list of its own (TC-WDAY-033 arm 5a). Both
+    #     parsers import it in phase 3 through
+    #     the seam they already use, `./peak.js` (validate.ts line 44 and
+    #     peak-rules.ts line 30 import `isZoneNameGrammar` from it), so it is
+    #     read by nothing in this commit. Two private copies are rejected:
+    #     the parsers live in different modules, and a copy would make
+    #     parity a hope rather than a fact.
+    #   - packages/core/src/domain/daemon-peak-pause.ts: `peakWindowOpenAt`
+    #     calls the predicate once per window, inside its loop, after the
+    #     zone facts resolve and before the open test. A non-governed window
+    #     CONTINUES to the next window and never returns early, so a weekday
+    #     window and a weekend window at the same hours are both honoured
+    #     (F-7). The unresolvable-zone arm (`unknownZone`) stays ahead of it
+    #     as delivered. No composition or mode change (NG-4).
+    #   - packages/core/src/provider/index.ts (lines 98-110): the barrel
+    #     re-exports `peakDayGoverns` and `parsePeakDays` beside the delivered
+    #     peak helpers (TC-WDAY-033 step 6).
+    #   - tests/structure/content-inventory.test.ts: the allowance row of
+    #     `core/src/provider/peak.ts` (line 3041) names `peakDayGoverns` and
+    #     `parsePeakDays`, the second and third of the three sanctioned
+    #     exports; a module-private helper needs no row. That row and the
+    #     provider barrel are these two names' pins (RR2-03): the two
+    #     contract inventories read `packages/core/src/contracts/*.ts` only,
+    #     so this phase leaves both untouched and no name is written into
+    #     them.
+    #   - tests/behaviour/provider-peak-days.test.ts (NEW): the verdict cases
+    #     named above, over fixed instants and the injected counting zone port.
+    #   - tests/behaviour/daemon-peak-window-park.test.ts: TC-WDAY-024.
+    #   - tests/checks/peak-pause-hermetic.test.ts (TC-WDAY-035: the source
+    #     bans on `peak.ts` and `daemon-peak-pause.ts`, the single-home scan,
+    #     the armed canaries and the mutation control; the watched-file list
+    #     gains the new suite) and tests/checks/provider-hermetic.test.ts
+    #     (which discovers the new suite by its `provider-*` glob).
+    #   - CONDITIONAL: tests/fixtures/provider/zone-port.ts, edited only if
+    #     the single-step `Pacific/Honolulu` table TC-WDAY-005 needs is added
+    #     beside `TOKYO_STEPS` rather than built inline in the suite.
+    # THE BOUNDARY EXCEPTION (spec section 7.1, RSK-7; TC-WDAY-036).
+    #   - .dependency-cruiser.cjs (lines 132-141): the `tier-domain-not-provider`
+    #     rule keeps severity `error` and the file-level `pathNot`; only its
+    #     comment changes, to enumerate the helpers the domain site imports
+    #     today plus the day predicate, `peakDayGoverns`. The predicate
+    #     therefore lives in `provider/peak.ts`; a new provider module
+    #     imported by the domain tier is a boundary violation by design.
+    #   - tests/boundaries/fixtures/cases.ts (beside `tier-domain-provider`
+    #     and its clean control `tier-domain-provider-peak-boundary`, lines
+    #     262-275): a SECOND firing `dep` case whose probe imports
+    #     `../provider/peak-rules.js`, proving the edge is closed except by
+    #     name for a second module.
+    #   - tests/boundaries/fixture-registry.json (line 105): registers the
+    #     new case under `tier-domain-not-provider` (an unregistered rule is
+    #     `unenforced`; a registry id without a fixture fails).
+    #   - tests/boundaries/boundaries.test.ts: the two source-read arms of
+    #     TC-WDAY-036 that have no other home (T-4, closed: this is their
+    #     declared home): the rule's
+    #     `pathNot` names only `peak.(ts|js)` at severity `error`, and the one
+    #     provider import specifier of `daemon-peak-pause.ts` is exactly
+    #     `../provider/peak.js`.
+    # PLACEMENT NOTES.
+    #   - N1 (never trip the source pin): tests/behaviour/
+    #     provider-peak-window.test.ts lines 87-89 refuse the literals
+    #     `21600`, `36000`, `7200`, `api.z.ai` and `zai` anywhere in
+    #     `peak.ts`. `peakDayGoverns` uses the module's `SECONDS_PER_DAY`
+    #     constant and the imported vocabulary, and `parsePeakDays` reads its
+    #     tokens from `PROVIDER_PEAK_DAYS`.
+    #   - N2 (the T-5 reading, closed in TC-WDAY-035 step 2): the token-order
+    #     array literal is declared once, in the contracts module; `peak.ts`
+    #     imports it and is
+    #     the only module holding the weekday arithmetic; no third module
+    #     carries either.
+    #   - N3 (two delivered source rules govern the new suite from the
+    #     moment it exists): `provider-hermetic.test.ts` forbids the text
+    #     `child_process`, `globalThis.fetch` and `fetch(` in every
+    #     `tests/behaviour/provider-*.test.ts`, and the `WATCHED_FILES` rule
+    #     of `peak-pause-hermetic.test.ts` forbids the markers `credentialRef`,
+    #     `node:credential`, `harnessStore`, `$HOME`, `process.env`,
+    #     `setTimeout(`, `setInterval(`, `Date.now(` and `Bun.sleep`. The
+    #     suite uses `spyOn(globalThis, "fetch")`, fixed `Date.UTC(...)`
+    #     instants and literal paths (T-11, closed).
+    #   - N4 (purity): the ambient-globals AST guard (`pnpm check:boundaries`)
+    #     scans the provider and domain tiers; it bans `Intl` and `Date.now`
+    #     but not a `new Date(ms).getUTCDay()` read, which is why TC-WDAY-005
+    #     and TC-WDAY-035's targeted ban exist.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-days.test.ts tests/behaviour/daemon-peak-window-park.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-window.test.ts tests/behaviour/provider-peak-zone.test.ts tests/behaviour/peak-window-utc-clock.test.ts tests/behaviour/provider-legacy-parity.test.ts tests/behaviour/provider-profile-park-switch-revert.test.ts tests/behaviour/provider-profile-legacy-decision-table.test.ts tests/behaviour/daemon-peak-window-isolation.test.ts tests/behaviour/daemon-peak-window-resume.test.ts tests/behaviour/dispatch-peak-watch.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/peak-pause-hermetic.test.ts tests/checks/provider-hermetic.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/boundaries
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/content-inventory.test.ts tests/structure/provider-contract.test.ts tests/structure/provider-composition-absence.test.ts tests/structure/subpaths.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # The second Verify line is the set of delivered direct callers of the
+    # peak module and the lane watch; they stay green WITHOUT an edit, which
+    # is the additive-compatibility proof at this boundary (NFR-3).
+    # Exit criteria:
+    #   - TC-WDAY-002, 005, 006, 007, 009, 010, 032 and 024 are green: a
+    #     governed weekday inside the interval parks with the delivered
+    #     interval, expiry, cause, kind and code; a non-governed weekday at
+    #     the same instant is exactly clear on the provider rail and
+    #     `open: false` with an empty window end on the lane rail; the lane
+    #     scan skips a non-governed window and continues, so a
+    #     weekday-then-weekend pair at the same hours opens on Saturday from
+    #     its second window and the reversed pair from its first
+    #     (TC-WDAY-007 steps 3-5 and TC-WDAY-024 arm 5, as test plan 1.3
+    #     states them; spec 1.4 F-2 and Appendix C; M-27); the
+    #     declared zone's civil weekday decides on both sides of its midnight
+    #     at Tokyo and Honolulu; both sites match the hand-declared oracle;
+    #     the 1970-01-01 anchor holds for all seven residues and a negative
+    #     day number; and a non-governed instant takes zero transition
+    #     lookups (AC-F1-2, AC-F2-1..AC-F2-3, AC-F6-2, NFR-1, NFR-7, NFR-8);
+    #   - this commit's export diff is exactly two names, `peakDayGoverns`
+    #     and `parsePeakDays`, both in the `peak.ts` allowance row and the
+    #     provider barrel: the second and third of the three sanctioned
+    #     exports, with no fourth name. Neither appears in the two contract
+    #     inventories, which stay as phase 1 left them (RR2-03);
+    #   - TC-WDAY-035 is green: the single-home scan and the calendar-read ban
+    #     hold with a planted control, and the canaries record nothing;
+    #   - TC-WDAY-036 is green: the second fixture violates by name, the clean
+    #     control stays clean, and the coverage meta-check reports a failing
+    #     fixture for the rule (RSK-7);
+    #   - every delivered direct-caller suite is green unedited.
+    # Commit boundary: ONE commit through the commit primitive after the
+    # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 2, the
+    # commit hash and the test result. Intended subject:
+    #   feat(core): gate both peak-window sites on the declared zone's civil weekday
+    scope:
+      files:
+        - .dependency-cruiser.cjs
+        - packages/core/src/domain/daemon-peak-pause.ts
+        - packages/core/src/provider/index.ts
+        - packages/core/src/provider/peak.ts
+        - tests/boundaries/boundaries.test.ts
+        - tests/boundaries/fixture-registry.json
+        - tests/boundaries/fixtures/cases.ts
+        - tests/behaviour/daemon-peak-window-park.test.ts
+        - tests/behaviour/provider-peak-days.test.ts
+        - tests/checks/peak-pause-hermetic.test.ts
+        - tests/checks/provider-hermetic.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/fixtures/provider/zone-port.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/provider/peak.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/daemon-peak-pause.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/core/src/provider/index.ts
+        role: consumer
+    dependsOn: [1]
+
+  - id: 3
+    title: "Both parsers, the catalog shapes and the day-set-aware duplicate identity"
+    kind: delivery
+    summary: "refuses an empty, non-string, unknown or repeated days list by field in both parsers under the delivered configuration-invalid identities, extends the profile duplicate identity to span plus normalised day set, and declares days on both catalog shapes as an optional array of strings with no default"
+    # F-1, F-4 (DM-5, DM-7), F-6, F-7 (DM-8); DEC-9; NFR-3, NFR-4; RSK-3,
+    # RSK-8; Appendix B.
+    # AC: AC-F4-1, AC-F4-2, AC-F4-3, AC-F4-4, AC-F6-1, AC-F7-1, AC-F7-2,
+    # AC-F7-3.
+    # TC ownership (10 complete, 2 arms): TC-WDAY-014, 015, 016 (the
+    # provider-entry parser, in provider-chain-resolution), TC-WDAY-018, 019,
+    # 020, 021, 022, 023 (the profile parser and the duplicate identity, in
+    # provider-peak-rules-schema), TC-WDAY-031 (the day-less adopter
+    # configuration, in provider-peak-days; its steps 5 and 6, the
+    # layered-resolution arm, are plan phase 9's); TC-WDAY-033 arm 4 (the
+    # catalog and the generated schema) and arm 5b (the vocabulary is
+    # imported by both parsers).
+    # WHAT LANDS.
+    #   - packages/core/src/provider/validate.ts: `parsePeak` accepts a
+    #     present `days` only through the shared validator `parsePeakDays`,
+    #     as a non-empty list of closed tokens without repetition, and
+    #     refuses anything else by the field token that `parseEntry` prefixes
+    #     with the entry name (the DM-7 path `entries.` + name + `.peak.days`),
+    #     under the delivered `provider.chain.invalid` path (DEC-9). A
+    #     non-list value never reaches it: the catalog types the member, so
+    #     the layered schema refuses it first under `config.value.invalid`
+    #     with no parser field path promised.
+    #   - packages/core/src/provider/peak-rules.ts: `parseProfilePeakWindow`
+    #     applies the same rule through `parsePeakDays` and refuses at
+    #     `${field}.days`. THE PATH IS THE DELIVERED ONE (RR1-01):
+    #     `peakWindows.windows[<index>].days` under `provider.profile.invalid`.
+    #     `parseProfilePeakWindows(value.peakWindows)` is called with its
+    #     default field `peakWindows`, and the composed path hands the
+    #     failure's field to `profileInvalid` unprefixed (validate.ts lines
+    #     895-899), so the profile name is in neither `detail` nor `field`.
+    #     The suite's delivered refusal-field assertions (lines 222 to 410)
+    #     and the `peakWindows.graceSeconds` pin (the policy pin, line 1446)
+    #     read that form; a `profiles.<name>.` prefix would be an
+    #     undeclared contract change with those re-pins, and no phase makes
+    #     it. `parseProfilePeakWindows` compares the span together with the
+    #     normalised day set (Appendix B) and keeps the delivered
+    #     "duplicates an already-declared window span" wording family.
+    #     `deriveGraceSecondsMax` does not change.
+    #   - packages/core/src/config/catalog.ts: `PROVIDER_PEAK.days` and
+    #     `PROVIDER_PROFILE_PEAK_WINDOW.days` are `{ type: "array", items:
+    #     { type: "string" } }`, with no `required` and no `default` (DM-5).
+    #     The catalog grammar already carries this shape (`providers` is one),
+    #     so no field kind is added and `schema.ts` is untouched.
+    #   - NO EXPORT IS ADDED TO EITHER PARSER (the PM ruling on RR1-03). The
+    #     shared day-list validator is not exported from `validate.ts` or
+    #     `peak-rules.ts`: it is `parsePeakDays`, declared once in
+    #     `provider/peak.ts`, landed and registered in phase 2, and imported
+    #     here from `./peak.js`. The vocabulary constant is a different
+    #     import, from `#contracts`, as phase 1 declares. Their allowance
+    #     rows (lines 3127 and 3053) stay as delivered, and the change's
+    #     runtime exports stay three: `PROVIDER_PEAK_DAYS`, `peakDayGoverns`,
+    #     `parsePeakDays`. Two private copies are rejected: the parsers live
+    #     in different modules, and a copy would make parity a hope rather
+    #     than a fact.
+    #     CONDITIONAL: tests/structure/content-inventory.test.ts, edited
+    #     only for a need the ruling does not sanction; an edit here is the
+    #     export-count escalation, never a convenience.
+    #   - tests/behaviour/provider-chain-resolution.test.ts,
+    #     tests/structure/provider-peak-rules-schema.test.ts and
+    #     tests/behaviour/provider-peak-days.test.ts: the cases named above.
+    #   - tests/structure/provider-peak-days-contract.test.ts: arms 4 and 5b.
+    #   - TC-WDAY-031's adopter fixture (T-10, closed: the test plan's
+    #     section 6 names tests/fixtures/provider/config/adopter-dayless.yaml,
+    #     and no committed fixture combines a provider entry with a
+    #     profile that declares `peakWindows`). It is created under the
+    #     declared folder `tests/fixtures/provider/config`, beside the
+    #     day-less fixtures it reproduces; nothing else in that folder is
+    #     edited. A fixture anywhere else is outside the declared scope.
+    # PLACEMENT NOTES.
+    #   - N5 (the T-7 reading, closed): a DECLARED list is canonicalised in the
+    #     parsed window, which is what makes the duplicate comparison and the
+    #     evidence order observable; an ABSENT list is never materialised
+    #     (TC-WDAY-031 step 2, NFR-3, mutation M-3). "Absent normalises to all
+    #     seven" is a comparison rule, not a parse output.
+    #   - N6 (the layer split is observable, not assumed): an empty list
+    #     passes the schema (no `minItems`) and is refused by the parser; a
+    #     non-string element is refused by the schema on the composed typed
+    #     path and by the standalone parser by field. TC-WDAY-016 and
+    #     TC-WDAY-020 assert refusal, the delivered identity and no partial
+    #     configuration on the schema arm, and never a field path there.
+    #   - N7 (packed artifacts, T-9 closed): a targeted `bun test` runs no
+    #     lifecycle hook. `pnpm build` regenerates `config.schema.json` and
+    #     `schema-sources.json` after the catalog edit; without it
+    #     `checkConfigArtifacts` reports source/artifact drift.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm build
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-chain-resolution.test.ts tests/behaviour/provider-peak-days.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-peak-rules-schema.test.ts tests/structure/provider-peak-days-contract.test.ts tests/structure/content-inventory.test.ts tests/structure/config-contract.test.ts tests/structure/provider-legacy-absence.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/config-default-positions.test.ts tests/checks/packed-config.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/credential-compatibility.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Exit criteria:
+    #   - TC-WDAY-014..016, 018..023 and 031 are green: an empty list is
+    #     refused naming `entries.<name>.peak.days` on the provider entry
+    #     and the delivered `peakWindows.windows[<index>].days` on the
+    #     profile window, with no `profiles.<name>.` prefix (RR1-01: the
+    #     WHAT LANDS path and this line state one form); an unknown token
+    #     (including `MON`), a repeated token and a non-string element are
+    #     refused; a non-list value is refused at the schema layer under the
+    #     delivered identity with nothing partial and no path asserted; a
+    #     `weekdaysOnly` key is refused as unknown; disjoint, overlapping-
+    #     unequal and different-span pairs validate while equal span plus
+    #     equal normalised set is refused, including absent versus all seven
+    #     and a reordered set; and a configuration with no `days` anywhere
+    #     validates unchanged and parks on all seven days (AC-F4-1..AC-F4-4,
+    #     AC-F6-1, AC-F7-1..AC-F7-3, NFR-3, NFR-4);
+    #   - the catalog declares `days` on both shapes with no default and no
+    #     `required` entry, and the regenerated schema carries the same
+    #     (TC-WDAY-033 arm 4);
+    #   - both parsers import the one vocabulary constant from `#contracts`,
+    #     as phase 1 declares (TC-WDAY-033 arm 5b), and the one validator,
+    #     `parsePeakDays`, from `./peak.js`; each parser reads the constant
+    #     in its refusal detail, so the import is used; neither parser
+    #     carries a second copy of the day-list rule;
+    #   - the packed config artifacts agree with their sources after the
+    #     explicit build.
+    # Commit boundary: ONE commit through the commit primitive after the
+    # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 3, the
+    # commit hash and the test result. Intended subject:
+    #   feat(core): validate the days list in both parsers and the catalog
+    scope:
+      files:
+        - packages/core/src/config/catalog.ts
+        - packages/core/src/provider/peak-rules.ts
+        - packages/core/src/provider/validate.ts
+        - tests/behaviour/provider-chain-resolution.test.ts
+        - tests/behaviour/provider-peak-days.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/provider-peak-days-contract.test.ts
+        - tests/structure/provider-peak-rules-schema.test.ts
+      folders:
+        - tests/fixtures/provider/config
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/config/catalog.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/provider/validate.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/core/src/provider/peak-rules.ts
+        role: consumer
+    dependsOn: [1, 2]
+
+  - id: 4
+    title: "Park evidence days member, allowlist growth and the count re-pins"
+    kind: delivery
+    summary: "adds the optional days member to the park and announcement evidence, grows the two allowlists by exactly one field inside the 20-field bound, emits the canonical governing day set from evaluatePeakWindow, and re-pins every count, fixture and suite that states fourteen and seventeen"
+    # F-1 (AC-F1-1, AC-F1-3, AC-F1-4), F-3 (DM-4), DEC-7, DEC-10; NFR-2,
+    # NFR-5; RSK-4.
+    # AC: AC-F1-1, AC-F1-3, AC-F1-4, AC-F3-1, AC-F3-2, AC-F3-3.
+    # TC ownership (7): TC-WDAY-001, 003, 004 (the behaviour suite, now that
+    # `evidence.days` exists), TC-WDAY-011, 012, 013 (the parks projection,
+    # the persisted pre-change record, and the merged chain evidence;
+    # TC-WDAY-011's steps 1 and 3, the persisted round-trip and the rendered
+    # `parks list --json` read, are plan phase 9's, review F-4),
+    # TC-WDAY-033 (arms 2 and 3; the case completes here).
+    # ONE COMMIT BY NECESSITY. Growing the allowlist flips every count below,
+    # and re-pinning the counts ahead of the growth would leave a pin that
+    # lies. The member, the emission and every re-pinned reader land together.
+    # WHAT LANDS.
+    #   - packages/core/src/contracts/provider.ts: `days` on
+    #     `ProviderParkEvidence`, optional and typed over the closed token
+    #     union so a persisted record without it stays valid; `days` appended
+    #     to `PARK_EVIDENCE_FIELDS` (fourteen to fifteen) and therefore to
+    #     `ANNOUNCEMENT_EVIDENCE_FIELDS` (seventeen to eighteen); the bound
+    #     constants 20 and 1024 unchanged (DM-4, DEC-10).
+    #   - packages/core/src/provider/peak.ts: `evaluatePeakWindow` emits the
+    #     effective governing day set in canonical `mon`..`sun` order beside
+    #     `timezone`, all seven for a window with no `days` member.
+    #   - packages/core/src/provider/parks.ts: COMMENT ONLY (lines 64 and 163
+    #     name the counts). The projection is allowlist-driven and needs no
+    #     logic change; the chain merge in `chain.ts` is already
+    #     first-contributor-wins per key, which is the DM-4 rule, and is not
+    #     edited.
+    #   - THE RE-PINS (the TRIPWIRES list; T-1, closed):
+    #     tests/fixtures/provider/evidence/park-allowlist.json,
+    #     announcement-allowlist.json and max-evidence.json (the maximal park
+    #     becomes 15 fields and the maximal announcement 18, updated
+    #     deliberately, never by blanket rewrite);
+    #     tests/fixtures/provider/contract-inventory.json (`evidence.park` and
+    #     `evidence.announcement`); tests/behaviour/provider-parks.test.ts,
+    #     provider-credentials.test.ts, provider-announcements.test.ts and
+    #     provider-budget-ref.test.ts; tests/checks/
+    #     provider-evidence-bounds.test.ts and provider-simulate-cli.test.ts;
+    #     tests/structure/provider-contract.test.ts and
+    #     provider-budgets-contract.test.ts.
+    #     In tests/checks/provider-evidence-bounds.test.ts the PAIR at lines
+    #     286-287 is re-pinned together (RR1-07): line 286 asserts fourteen
+    #     and line 287 asserts NOT fifteen, so at fifteen fields both go
+    #     red. They become fifteen and NOT sixteen (TC-WDAY-011 step 5,
+    #     M-29); re-pinning one and leaving the other asserts the old truth.
+    #   - tests/structure/credential-vocabulary-invariants.test.ts (lines
+    #     18-33; RR1-07): a hand-copied fourteen-field `PARK_EVIDENCE_FIELDS`
+    #     that no phase's scope declared at plan revision 1.2. It reads no
+    #     live list, so it stays green at fifteen while stating fourteen. The
+    #     copy is deleted and the constant is imported from the contracts
+    #     barrel, which already exports it; the closed-shape test and its
+    #     three `not.toContain` controls (`source`, `reason`, `remedy`) then
+    #     read the live allowlist. A fifteenth hand-written entry is not the
+    #     remedy.
+    #   - tests/behaviour/provider-peak-days.test.ts (001, 003, 004),
+    #     tests/behaviour/provider-parks.test.ts (011, 012, 013),
+    #     tests/structure/provider-peak-days-contract.test.ts (arms 2 and 3).
+    # PLACEMENT NOTES.
+    #   - N8 (the day set is data, never a kind): `days` joins no closed set
+    #     (park causes, condition kinds, skip reasons, announcement codes,
+    #     record kinds, schema identifiers). The `closedSets` of
+    #     tests/fixtures/provider/contract-inventory.json do not change; only
+    #     its two `evidence` lists do.
+    #   - N9 (the 17-field reader the test plan first left out; T-1, closed:
+    #     TC-WDAY-011 step 5 names it): tests/behaviour/
+    #     provider-announcements.test.ts reads `announcement-allowlist.json`
+    #     and must agree with the other two readers after the one fixture
+    #     edit.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-parks.test.ts tests/behaviour/provider-credentials.test.ts tests/behaviour/provider-announcements.test.ts tests/behaviour/provider-budget-ref.test.ts tests/behaviour/provider-peak-days.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/provider-evidence-bounds.test.ts tests/checks/provider-simulate-cli.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-contract.test.ts tests/structure/provider-budgets-contract.test.ts tests/structure/provider-peak-days-contract.test.ts tests/structure/credential-vocabulary-invariants.test.ts tests/structure/provider-profile-contract.test.ts tests/structure/provider-watch-shape-contract.test.ts tests/structure/port-contract-inventory.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-window.test.ts tests/behaviour/provider-peak-zone.test.ts tests/behaviour/provider-legacy-parity.test.ts tests/behaviour/peak-window-utc-clock.test.ts tests/behaviour/provider-policy-adoption.test.ts tests/behaviour/provider-profile-park-switch-revert.test.ts tests/golden/provider-profile-resolve.test.ts tests/golden/provider-simulate-golden.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # The fourth Verify line is the set of suites that read produced evidence
+    # or golden output and are NOT edited here; they stay green because the
+    # projection is allowlist-driven. In the third line one suite is
+    # refactored here, the hand copy above; the rest are authored or re-pinned
+    # here or stay green unedited.
+    # Exit criteria:
+    #   - TC-WDAY-001, 003 and 004 are green: a governed weekday parks with
+    #     `evidence.days` equal to the weekday set; a day-less window parks
+    #     on all seven civil weekdays with all seven rendered; and a
+    #     non-canonical declaration renders `["mon","wed","fri"]` (AC-F1-1,
+    #     AC-F1-3, AC-F1-4);
+    #   - TC-WDAY-011, 012 and 013 are green through the record, the view, the
+    #     projection and `parks list --json`: a pre-change record without the
+    #     member stays valid and gains nothing; a merged chain park carries
+    #     the first contributing `peak-window` condition's set, follows the
+    #     declared chain order, is byte-identical across repeated merges, and
+    #     stays inside 20 fields and 1024 bytes (AC-F3-1..AC-F3-3, NFR-2,
+    #     NFR-5);
+    #   - TC-WDAY-033 is green in all five arms: the allowlists are exactly 15
+    #     and 18, the bounds are still 20 and 1024, and the `days` member of
+    #     `ProviderParkEvidence` is optional;
+    #   - every re-pinned count and fixture states fifteen and eighteen (the
+    #     paired length pins at 286-287: fifteen, and not sixteen), the hand
+    #     copy is gone from the credential-vocabulary suite, and every suite
+    #     in the fourth Verify line is green unedited.
+    # Commit boundary: ONE commit through the commit primitive after the
+    # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 4, the
+    # commit hash and the test result. Intended subject:
+    #   feat(core): carry the governing day set in peak-window park evidence
+    scope:
+      files:
+        - packages/core/src/contracts/provider.ts
+        - packages/core/src/provider/parks.ts
+        - packages/core/src/provider/peak.ts
+        - tests/behaviour/provider-announcements.test.ts
+        - tests/behaviour/provider-budget-ref.test.ts
+        - tests/behaviour/provider-credentials.test.ts
+        - tests/behaviour/provider-parks.test.ts
+        - tests/behaviour/provider-peak-days.test.ts
+        - tests/checks/provider-evidence-bounds.test.ts
+        - tests/checks/provider-simulate-cli.test.ts
+        - tests/fixtures/provider/contract-inventory.json
+        - tests/fixtures/provider/evidence/announcement-allowlist.json
+        - tests/fixtures/provider/evidence/max-evidence.json
+        - tests/fixtures/provider/evidence/park-allowlist.json
+        - tests/structure/credential-vocabulary-invariants.test.ts
+        - tests/structure/provider-budgets-contract.test.ts
+        - tests/structure/provider-contract.test.ts
+        - tests/structure/provider-peak-days-contract.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/provider.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/provider/peak.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/core/src/provider/parks.ts
+        role: consumer
+    dependsOn: [1, 2, 3]
+
+  - id: 5
+    title: "Committed policy, shipped default and the committed-policy pins"
+    kind: delivery
+    summary: "declares weekday day sets on both committed provider windows and all four committed profile windows, corrects the deepseek start to 06:00 local, keeps the shipped default day-less, and re-pins every committed-policy and shipped-default assertion to the directive (phase 9 supersedes the shipped-default expectation this phase first set)"
+    # F-5 (DM-6), DEC-5, DEC-4 (the eligibility rule is NOT touched); NFR-3;
+    # RSK-5; spec sections 2.2, 5.2 and 18; the PM rulings on the committed
+    # profile windows and the operator overlay; TDR-0086 DEC-3 and DEC-5.
+    # AC: AC-F5-1, AC-F5-2, AC-F5-3, AC-F5-4, AC-F5-5, AC-F5-6, AC-F6-3, and
+    # AC-F5-7's testable half (its operator half stays a declared boundary:
+    # no case writes or asserts `.jaiship/config.local.yaml`).
+    # TC ownership (7): TC-WDAY-017 (the shipped default, in
+    # provider-chain-resolution; re-authored in plan phase 9 to the day-less
+    # truth), TC-WDAY-025, 026, 027 (the committed
+    # document, in provider-policy-adoption-reference), TC-WDAY-028, 029, 030
+    # (the composed edge, in provider-policy-adoption; TC-WDAY-028's step 6
+    # is plan phase 9's, review F-2).
+    # WHAT LANDS.
+    #   - .jaiship/config.yaml: `days: [mon, tue, wed, thu, fri]` on the
+    #     `zai-coding-plan` peak and the `deepseek` peak; the `deepseek` peak
+    #     `startSecondsOfDay` 3600 becomes 21600 (06:00 local; both windows
+    #     declare `UTC`, so 06:00Z); `days` on each of the four profile
+    #     windows. Bounds, zones, buffers, multipliers, grace, quotas,
+    #     budgets, chains and seats are unchanged, and so is the 01:00-04:00Z
+    #     profile window (PM ruling: kept, stricter than the directive,
+    #     flagged for the owner at review). The edit touches the `provider`
+    #     branch only; the `verify.suite-map` branch stays byte-identical.
+    #   - packages/core/src/config/defaults.ts: the same weekday set on the
+    #     shipped `zai-coding-plan` window. SUPERSEDED: plan phase 9 removes
+    #     that one line under the PM's ruling on review F-1; the shipped
+    #     default stays day-less (spec 1.6 F-5, DM-6, AC-F5-5).
+    #   - tests/behaviour/provider-chain-resolution.test.ts: the `TC-PROV-003`
+    #     shipped-default equality (lines 40-46) gains `days` (TC-WDAY-017).
+    #     Plan phase 9 re-pins it back to the day-less window.
+    #   - tests/fixtures/provider/directive/gh-382-directive.json (NEW): the
+    #     owner directive as data, with `boundsBasis` and its provenance
+    #     string, authored from the directive and never from the policy
+    #     (TC-WDAY-026).
+    #   - tests/structure/provider-policy-adoption-reference.test.ts: the
+    #     TRIPWIRES re-pins. `EXPECTED_ENTRIES`, `DELIVERY_WINDOWS` and
+    #     `PAID_WINDOWS` gain `days` and the corrected start, and so do
+    #     `DELIVERY_RULES` and `PAID_RULES` through `rulesOf`. The
+    #     `peak-narrowed` drift mutant is RE-CUT, not deleted: it must differ
+    #     from the new committed truth and still report `peak:deepseek`.
+    #     `TC-POL-CFG-009` is re-pinned to the weekday truth its title will
+    #     state: Saturday and Sunday are open for both windows, and the paid
+    #     window is closed only on a weekday 06:00-10:00Z. That arm's local
+    #     `isClosed` helper (lines 1022-1034) is re-cut to forward `days`
+    #     (TC-WDAY-025 step 8; RR1-07): it rebuilds a `ProviderPeakWindow`
+    #     from the committed document's `timezone`, `startSecondsOfDay`,
+    #     `endSecondsOfDay` and `bufferSeconds` alone, so left alone it
+    #     evaluates the corrected, weekday-qualified windows as day-less.
+    #     The re-pinned weekend assertions could then not go green, and the
+    #     delivered daily assertions would stay green on a weekday-qualified
+    #     policy, a pin that lies. One arm fails loudly if the helper drops
+    #     `days` again (M-28). `TC-POL-CFG-006`
+    #     and `TC-POL-DRIFT-006` keep their origin assertions, which now also
+    #     cover each `peak.days` array item at `layer=repository-committed`
+    #     (the resolver records per-item origins).
+    #   - tests/behaviour/provider-policy-adoption.test.ts: TC-WDAY-028,
+    #     029, 030, and the re-pin of `TC-POL-NOM-002` (line 1527). That arm
+    #     asserted the defect this change corrects: at a weekday 02:00Z and
+    #     05:00Z every profile refused. It is re-pinned so the refusal holds
+    #     inside the declared weekday window and the earlier instants resolve,
+    #     which is the fix the spec records for the observed 01:18Z refusal
+    #     (spec section 2.2). The peak arm of `TC-POL-SIM-005` (line 1163)
+    #     stays green by the no-paid-escalation rule; only its comment is
+    #     refreshed. This re-pin also dropped the inside-the-window refusal
+    #     arm; plan phase 9 restores it beside the corrected ones (review
+    #     F-2, TC-WDAY-028 step 6).
+    # PLACEMENT NOTES.
+    #   - N10 (order-sensitive pins): `driftFindings` compares the entry
+    #     bodies, the `deepseek` peak and both `peakWindows` branches by
+    #     `JSON.stringify`, which is key-order-sensitive. Declare `days` after
+    #     `bufferSeconds` in the two provider peaks and after
+    #     `bufferAfterSeconds` in the four profile windows, in the committed
+    #     document AND in the pin constants. Aligning the declaration is the
+    #     remedy; weakening the comparison never is.
+    #   - N11 (the date table): every committed instant is a fixed literal.
+    #     2026-06-01 is a Monday, 2026-06-06 a Saturday, 2026-06-07 a Sunday;
+    #     the delivered GH-374 instants sit on Friday 2026-11-20 and its
+    #     Saturday 2026-11-21.
+    #   - N12 (the other committed-policy readers stay green unedited, each at
+    #     a fixed instant the corrected policy answers the same way):
+    #     provider-profile-edge-wiring (Thursday), the simulate suite, CLI
+    #     suite and golden (Thursday noon), the credential canary (Friday
+    #     noon), the seat-binding suites (Tuesday midnight), and the watch and
+    #     migrate CLI suites (no peak outcome).
+    #   - N13 (packed artifacts): `pnpm build` regenerates
+    #     `defaults-positions.json` after the `defaults.ts` edit.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm build
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-policy-adoption-reference.test.ts tests/structure/provider-peak-rules-schema.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-policy-adoption.test.ts tests/behaviour/provider-chain-resolution.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-profile-edge-wiring.test.ts tests/behaviour/provider-simulate.test.ts tests/behaviour/seat-binding-admission.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/provider-simulate-cli.test.ts tests/checks/provider-watch-cli.test.ts tests/checks/provider-migrate-cli.test.ts tests/checks/harness-seat-binding-invariant.test.ts tests/structure/harness-seat-binding-config.test.ts tests/golden/provider-simulate-golden.test.ts tests/golden/provider-migrate-golden.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/config-default-positions.test.ts tests/checks/packed-config.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/harness-seat-binding.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Exit criteria:
+    #   - TC-WDAY-017 is green: the shipped default carries the weekday set
+    #     beside 06:00-10:00Z and the 7200-second buffer, and nothing else in
+    #     the shipped default moved (AC-F5-5). SUPERSEDED: spec 1.6 requires
+    #     the shipped default day-less, and plan phase 9 re-authors the case
+    #     to it under the PM's ruling on review F-1;
+    #   - TC-WDAY-025, 026 and 027 are green: both committed provider windows
+    #     are 21600 and 36000 in their own declared zone with a weekday set
+    #     and none starts earlier; the directive fixture pins both; every
+    #     committed profile window is weekday-qualified (AC-F5-1, AC-F5-4,
+    #     AC-F5-6);
+    #   - TC-WDAY-028, 029 and 030 are green: a weekday 07:00Z resolve parks
+    #     the chain with no provider selected; a weekday 02:00Z resolve
+    #     selects a provider; Saturday and Sunday 07:00Z select the
+    #     subscription rail with no park record; and a Sunday resolves from
+    #     the committed policy alone with the committed layer as the origin
+    #     (AC-F5-2, AC-F5-3, AC-F5-7, AC-F6-3);
+    #   - the re-pinned GH-374 arms state the weekday truth and still fail by
+    #     name on every one of their eight drift mutants, and the `isClosed`
+    #     helper forwards `days`, so each weekend result is attributable to
+    #     the day set (TC-WDAY-025 step 8);
+    #   - every other committed-policy reader is green unedited.
+    # Commit boundary: ONE commit through the commit primitive after the
+    # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 5, the
+    # commit hash and the test result. Intended subject:
+    #   feat(config): state the weekday directive in the committed policy and default
+    scope:
+      files:
+        - .jaiship/config.yaml
+        - packages/core/src/config/defaults.ts
+        - tests/behaviour/provider-chain-resolution.test.ts
+        - tests/behaviour/provider-policy-adoption.test.ts
+        - tests/fixtures/provider/directive/gh-382-directive.json
+        - tests/structure/provider-policy-adoption-reference.test.ts
+    interactions:
+      - kind: contract-file
+        target: .jaiship/config.yaml
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/config/defaults.ts
+        role: producer
+      - kind: contract-file
+        target: tests/structure/provider-policy-adoption-reference.test.ts
+        role: consumer
+      - kind: contract-file
+        target: tests/behaviour/provider-policy-adoption.test.ts
+        role: consumer
+      - kind: contract-file
+        target: tests/behaviour/provider-chain-resolution.test.ts
+        role: consumer
+    dependsOn: [1, 2, 3, 4]
+
+  - id: 6
+    title: "Cross-cutting controls: determinism, vocabulary economy, eligibility unchanged"
+    kind: delivery
+    summary: "proves the settled change as a whole: identical verdicts in separate processes under different host zones and locales, no new closed-set value and no identifier coined with the retired noun, and profile eligibility untouched by the day dimension"
+    # F-2 (AC-F2-4), NFR-1, NFR-2, NFR-6, NFR-9, DEC-4 and spec section 5.2.
+    # AC: AC-F2-4.
+    # TC ownership (3): TC-WDAY-008 (the cross-process probe),
+    # TC-WDAY-034 (vocabulary economy over the change's touched files),
+    # TC-WDAY-037 (the eligibility negative control); and the second half of
+    # TC-WDAY-035 step 3 (the watched-file list gains the probe fixture).
+    # These three are the cases whose subject is the change as a whole rather
+    # than one phase's truth, which is why they follow the settled policy.
+    # WHAT LANDS.
+    #   - tests/fixtures/provider/peak-days/host-zone-probe.ts (NEW, a
+    #     fixture and never `*.test.ts`): imports `evaluatePeakWindow` and
+    #     `peakWindowOpenAt`, evaluates one fixed instant with one fixed
+    #     declaration and fixed injected zone facts, and prints canonical
+    #     JSON of both verdicts and the evidence.
+    #   - tests/behaviour/provider-peak-days.test.ts: TC-WDAY-008 spawns the
+    #     probe twice, with `TZ=UTC LANG=C LC_ALL=C` and with
+    #     `TZ=Pacific/Kiritimati LANG=de_DE.UTF-8 LC_ALL=tr_TR.UTF-8`, and
+    #     asserts byte-identical output equal to the in-process evaluation.
+    #   - tests/checks/peak-pause-hermetic.test.ts: the probe fixture joins
+    #     `WATCHED_FILES`.
+    #   - tests/structure/provider-peak-rules-schema.test.ts (closed sets
+    #     unchanged; `days` in no vocabulary set) and
+    #     tests/structure/provider-contract.test.ts (the closed-set half):
+    #     TC-WDAY-034.
+    #   - tests/behaviour/provider-profile-selection.test.ts: TC-WDAY-037,
+    #     including its source assertion, on code identifiers only (prose
+    #     and comments excluded), that `packages/core/src/provider/profile.ts`
+    #     contains no `days` or `weekday` token and imports nothing from
+    #     `./peak.js`. The word `peak` is not asserted: the file already
+    #     carries it in comments (lines 127 and 433), and a "gained no" diff
+    #     assertion is excluded (RR2-05; test plan 1.4 step 4).
+    # PLACEMENT NOTES.
+    #   - N3 applies to the probe fixture as well as the suite: it joins
+    #     `WATCHED_FILES`, so it carries none of the forbidden markers. The
+    #     child environment is built from a literal `PATH`, the three varied
+    #     names and `process.execPath`; it is never read from `process.env`
+    #     (T-11, closed). The two children are spawned with `Bun.spawnSync`
+    #     (the `provider-migrate.test.ts` precedent), never through
+    #     `child_process`, and the fetch canary is `spyOn(globalThis,
+    #     "fetch")` (T-8, closed). `tests/checks/artifact-self-containment.test
+    #     .ts` is the delivered precedent for a `TZ=Pacific/Kiritimati` child.
+    #   - N14 (RR1-03, the PM ruling; it re-rules T-6): the change exports
+    #     exactly THREE runtime symbols and no fourth, and TC-WDAY-034 step 4
+    #     asserts them as a per-module export diff against the delivered set:
+    #     `PROVIDER_PEAK_DAYS` (phase 1), `peakDayGoverns` and
+    #     `parsePeakDays` (phase 2). Each is registered where its module is
+    #     pinned (TC-WDAY-033 step 6; RR2-03). The constant is in both
+    #     contract inventories, in the `contracts/provider.ts` allowance row
+    #     and in the contracts barrel. The two functions are in the `peak.ts`
+    #     allowance row and the provider barrel, and in neither contract
+    #     inventory, which reads `packages/core/src/contracts/*.ts` only. No
+    #     token type is exported as a fourth name: the union is derived from
+    #     the tuple (phase 1). Two private copies of the day-list rule are
+    #     rejected: the parsers live in different modules, and a copy would
+    #     make parity a hope rather than a fact.
+    # Verify:
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-days.test.ts tests/behaviour/provider-profile-selection.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/peak-pause-hermetic.test.ts tests/checks/provider-hermetic.test.ts tests/checks/forbidden-literals.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/provider-peak-rules-schema.test.ts tests/structure/provider-contract.test.ts tests/structure/provider-profile-contract.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Exit criteria:
+    #   - TC-WDAY-008 is green: both children exit 0 with byte-identical
+    #     stdout equal to the in-process verdict, and the armed guards record
+    #     zero network calls and zero credential reads (AC-F2-4, NFR-9);
+    #   - TC-WDAY-034 is green: every closed set is unchanged, no new error
+    #     identity or announcement code appears, no identifier newly coined
+    #     by the change contains the retired noun, and the export delta is
+    #     exactly the three sanctioned names, `PROVIDER_PEAK_DAYS`,
+    #     `peakDayGoverns` and `parsePeakDays`, each registered on the pin
+    #     that reads its module (N14), with no fourth and no private copy of
+    #     the day-list rule (NFR-6);
+    #   - TC-WDAY-037 is green: a weekday peak park still makes the profile
+    #     that declares the parked provider ineligible with the delivered
+    #     identity and wording, a weekend clear of the same provider makes it
+    #     eligible, and `profile.ts` is untouched (DEC-4);
+    #   - TC-WDAY-035's watched list covers every file the new suites drive.
+    # Commit boundary: ONE commit through the commit primitive after the
+    # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 6, the
+    # commit hash and the test result. Intended subject:
+    #   test(provider): prove day-scope determinism, vocabulary economy and eligibility
+    # The coder's last commit is plan phase 7's, so `phase complete GH-382
+    # delivery` follows that one, not this one.
+    scope:
+      files:
+        - tests/behaviour/provider-peak-days.test.ts
+        - tests/behaviour/provider-profile-selection.test.ts
+        - tests/checks/peak-pause-hermetic.test.ts
+        - tests/fixtures/provider/peak-days/host-zone-probe.ts
+        - tests/structure/provider-contract.test.ts
+        - tests/structure/provider-peak-rules-schema.test.ts
+    interactions:
+      - kind: contract-file
+        target: tests/structure/provider-contract.test.ts
+        role: consumer
+    dependsOn: [1, 2, 3, 4, 5]
+
+  - id: 7
+    title: "Delivery-phase documentation write and the re-pinned conformance truth table"
+    kind: delivery
+    summary: "writes the pages the GH-374 truth table pins and re-pins the table in one coder commit: the weekday-only adopted-policy paragraph, the day dimension on the engine, profiles, peak-pausing and configuration-layer pages, the index page conditionally, and the table's required phrases, retired claims, exact count and delta marker"
+    # No AC completes here. TC ownership (1): TC-WDAY-039, the GH-374
+    # truth-table re-pin in tests/checks/doc-conformance.test.ts. It proves
+    # NFR-10, which the spec holds with G-7, DEC-11 and section 22 and
+    # without an acceptance criterion, so it has no AC by design: the
+    # `AC-F5-1` of its index row is the committed policy the pages must
+    # state, not a covering case, and AC-F5-1 stays with phase 5.
+    # OWNERSHIP, stated once so it cannot be misread. This phase is
+    # `kind: delivery` and `@coder` executes it: the coder writes the pages
+    # the table pins AND re-pins the table, makes the ONE commit and records
+    # the pm-notes `notes:` entry naming plan phase 7. The ruling (PM; spec
+    # revision 1.3, sections 7.1, 16, 18 and 22): `@doc-syncer` cannot modify
+    # source code and its allowed write set is documentation-only, so it
+    # cannot author the re-pinned test file, while NFR-10 requires the table
+    # and the pages it pins to change in one commit. The write therefore
+    # belongs to delivery. The documentation phase owns only the residual
+    # pages, which plan phase 8 declares.
+    # ONE COMMIT BY NECESSITY. `gh374Violations` checks each row's phrases
+    # against the page text. A table that requires the corrected sentences
+    # while the guide still states the daily policy fails with `missing
+    # required phrase`, and a guide restated while the table still requires
+    # the daily ones fails the same way. The table edit and the page write
+    # land together or not at all (NFR-10; test plan section 7.3).
+    # WHAT LANDS, one obligation per path.
+    #   - doc/guides/provider-conditions-and-parks.md: the adopted-policy
+    #     paragraph (241-244) states weekday day sets with the corrected
+    #     paid start instead of the daily pause and the paused weekends; the
+    #     allowlist counts (209-212) state fifteen and eighteen; the
+    #     declared-cost bullet (256-258) is restated against the corrected
+    #     windows. The page stays `redistributable`.
+    #   - doc/spec/features/feature-provider-engine.md: a `peak.days` config
+    #     row (beside lines 67-68); the shipped-default sentence (92) gains
+    #     the weekday set (superseded: plan phase 9 states it day-less); the
+    #     evaluation paragraph states the declared-zone
+    #     civil weekday, the day gate before the open test and the clear
+    #     result on a non-governed day; the evidence paragraphs (173, 189,
+    #     325) state fifteen and eighteen and the `days` member.
+    #   - doc/spec/features/feature-provider-profiles.md: the per-profile
+    #     window carries `days`; the duplicate identity is span plus
+    #     normalised day set. The lane-watch sentence the GH-374 block
+    #     requires is kept verbatim.
+    #   - doc/spec/features/feature-peak-pausing.md: the `windows[]` rule data
+    #     (line 50) gains `days`; the day gate precedes the open test and a
+    #     non-governed window yields no stop decision.
+    #   - doc/spec/features/feature-config-layer.md (line 100, the `peak`
+    #     window shape; line 126, the shipped default): the day scope, absent
+    #     meaning all seven, no catalog default.
+    #   - doc/00-index.md (rows 46 and 91): CONDITIONAL. It is a page of the
+    #     closed set, so it belongs to the commit that carries the table. A
+    #     row that summarises a reconciled page may gain the day scope; the
+    #     GH-350 phrase the parks-guide row is required to state stays
+    #     verbatim, and the page states no retired claim.
+    #   - tests/checks/doc-conformance.test.ts: the phrase rows move in the
+    #     SAME commit as the pages, and TC-WDAY-039's eight assertions join
+    #     the GH-374 describe block. RULED: the table is re-pinned to the new
+    #     truth (spec sections 7.1, 16 and 22; G-7, DEC-11, NFR-10) as a
+    #     current-truth update, never a loosening.
+    #     - The GH-350 engine row (1208-1230) comes to require fifteen and
+    #       eighteen and to list the fourteen and seventeen forms as stale.
+    #     - The guide's three weekday phrases replace the three required
+    #       phrases that state the daily policy (2652, 2653, 2659; spec
+    #       E-15). Every phrase the row then requires is a verbatim
+    #       substring of the reconciled page, so a phrase the restated
+    #       paragraphs move is re-pinned with them (the declared-cost
+    #       bullet's, 2658).
+    #     - `weekday-only peak` leaves the row's stale list (2666), and with
+    #       `weekdays only` it leaves `GH374_RETIRED_CLAIMS` (2734-2735)
+    #       because both are now true statements. Every other retired claim
+    #       stays.
+    #     - The delivered retired-claim count assertion (2826,
+    #       `toBeGreaterThanOrEqual(12)`) is RE-PINNED to the new count,
+    #       exactly 10 of the delivered 12, asserted as an exact value. It is
+    #       not lowered to a bare bound and not dropped.
+    #     - No page leaves `GH374_CLOSED_PAGE_SET` (2715-2724): the same
+    #       eight pages.
+    #     - Every stale-phrase, required-phrase and non-vacuity control
+    #       stays, the delta carve-out included (`GH374_DELTA_MARKERS`,
+    #       2743-2749, and its test, 2863-2869). A delta marker is added if
+    #       the guide records the change as a delta line, and it masks no
+    #       claim the scan must still see. The pages are current-truth docs
+    #       and state what IS, so the default is no delta line and no new
+    #       marker.
+    #     - The check keeps firing in both directions (2836-2861): an
+    #       injected remaining retired claim, an injected remaining stale
+    #       phrase and a removed required phrase each fail by name.
+    #     TC-WDAY-039 asserts each of these, in steps 1 to 8. Its step 9 is
+    #     plan phase 9's: the four superseded guide phrases become `stale`
+    #     (review F-3). Every other row of the file is untouched.
+    # PLACEMENT NOTES.
+    #   - N15 (a retired claim the new truth approaches): the corrected
+    #     weekday union window is `[04:00, 10:00)` again, and `pauses only
+    #     04:00–10:00` is a retired claim that STAYS (NFR-10: exactly two
+    #     leave). The restated paragraph states the weekday scope in its own
+    #     words and never that literal.
+    #   - N16 (a phrase another row or suite pins on a phase 7 page stays
+    #     verbatim): the GH-350 zone rows and phase-9 rows, the phrases
+    #     `tests/checks/engine-first-doc-reconciliation.test.ts` pins, and
+    #     every assertion of the second Verify line. That line carries
+    #     `tests/checks/provider-hermetic.test.ts` (RR1-07): its TC-PROV-062
+    #     documentation contract (lines 126-163) requires the guide to state
+    #     `condition kinds`, `park causes`, `resume`, `expiry`, `fail-loud`,
+    #     `provider.peak.parked`, `provider.quota.reset_missing` and
+    #     `provider.resumed`, forbids `process.env`, `ZAI_API_KEY` and
+    #     `legacy hook contract` in it, keeps `ados_distribution:
+    #     redistributable`, and removes the text from `## Condition kinds`
+    #     to `## Configuration` for its control, so those two headings stay.
+    #     A phrase one of them would have to lose is escalation trigger 16.
+    #   - N17 (the front matter is part of the write): the four spec pages
+    #     and the guide carry `last_updated` and `links.related_changes`
+    #     today. The write keeps that traceability current (`GH-382` merged
+    #     into `links.related_changes`, `last_updated` set to the write's
+    #     date) so the documentation phase finds no gap on a page the table
+    #     pins. `ados_distribution` stays as delivered on every page.
+    # DECLARED TRANSIENT one closes here: the pages and the rows that pin
+    # them state the same truth again.
+    # RELEASE OBLIGATIONS DECLARED for the lifecycle phases that follow
+    # (9, 10 and 11); none is a plan-phase edit:
+    #   - the pull request body records the corrected `deepseek` bound and
+    #     its RSK-5 consequence (paid capacity is available on weekdays
+    #     01:00-06:00Z again), and flags the 01:00-04:00Z profile window as
+    #     stricter than the directive (PM ruling);
+    #   - it presents TDR-0086 for the owner's acceptance: the record is
+    #     `Proposed` and is not self-accepting;
+    #   - the operator retires `.jaiship/config.local.yaml` on merge (spec
+    #     section 18; an operator act, never a committed-tree change);
+    #   - the supplementary commit-range gate reports PASS or SKIP at
+    #     lifecycle phase 9, and an unresolved ERROR is never a pass.
+    # Verify (the coder's, before the commit; this phase edits a TypeScript
+    # suite, so the three static gates join the doc gates):
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/provider-hermetic.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/delivery-vocabulary.test.ts tests/checks/operation-count-pages.test.ts tests/checks/id-prefix-register.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # The second Verify line is the set of suites that pin phrases on the
+    # reconciled pages and are NOT edited; each must stay green. It carries
+    # tests/checks/provider-hermetic.test.ts (RR1-07), whose documentation
+    # contract reads the rewritten guide.
+    # Exit criteria:
+    #   - every pinned page states the delivered truth and no longer states
+    #     the day-less window, the daily committed policy or the fourteen
+    #     and seventeen counts;
+    #   - TC-WDAY-039 is green (NFR-10, G-7, DEC-11): the parks-guide row no
+    #     longer requires the daily admission sentence or the union window,
+    #     names `weekday-only peak` in neither its stale list nor the
+    #     retired claims, requires only phrases the reconciled guide states
+    #     verbatim, loses exactly `weekday-only peak` and `weekdays only`
+    #     from the retired set and no other claim, states exactly 10 in its
+    #     count assertion, keeps the same eight closed pages and every
+    #     stale-phrase, required-phrase and non-vacuity control, admits no
+    #     delta marker that masks a claim, and still fails by name in both
+    #     directions;
+    #   - `doc-conformance` is green with the moved rows, the guide still
+    #     passes the doc-distribution guard, and every pinning suite in the
+    #     second Verify line is green unedited;
+    #   - the pages, the re-pinned table and TC-WDAY-039's assertions
+    #     landed in ONE commit by the coder, with one pm-notes `notes:` entry
+    #     naming plan phase 7, the commit hash and the test result.
+    # Commit boundary: ONE commit through the commit primitive (or the thin
+    # `@committer`), never by hand, after the Verify lines pass; then ONE
+    # pm-notes `notes:` entry naming plan phase 7, the commit hash and the
+    # test result. Intended subject:
+    #   docs(spec): reconcile the peak-window day scope across the spec and guide
+    # After this commit the coder runs `phase complete GH-382 delivery`. Plan
+    # phase 8 is then the documentation phase's (`@doc-syncer`).
+    scope:
+      files:
+        - doc/00-index.md
+        - doc/guides/provider-conditions-and-parks.md
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/features/feature-peak-pausing.md
+        - doc/spec/features/feature-provider-engine.md
+        - doc/spec/features/feature-provider-profiles.md
+        - tests/checks/doc-conformance.test.ts
+    interactions:
+      - kind: contract-file
+        target: doc/guides/provider-conditions-and-parks.md
+        role: producer
+      - kind: contract-file
+        target: tests/checks/doc-conformance.test.ts
+        role: consumer
+    dependsOn: [1, 2, 3, 4, 5, 6]
+
+  - id: 8
+    title: "Documentation-phase residual reconciliation: the pages the truth table does not pin"
+    kind: delivery
+    summary: "declares the documentation phase's residual scope for the doc-syncer after phase complete: the glossary's peak-window terms, the dispatch-engine park descriptions, the resident-daemon open-window rule and the nonfunctional Provider row if it gains the day-test clause, with the conformance suite and every pinning suite verified green without further edits and no test path declared"
+    # No AC completes here and no TC is owned here: TC-WDAY-039 is plan
+    # phase 7's, and this phase edits no page the truth table pins.
+    # DECLARATION ONLY, the form plan phase 7 had at plan revision 1.1. This
+    # phase DECLARES the scope of the lifecycle's documentation phase
+    # (`system_spec_update`, `@doc-syncer`); it is the DOC-UPDATE
+    # DECLARATION's second half. OWNERSHIP, stated once so it cannot be
+    # misread: `@coder` executes this phase as declaration only. Delivery
+    # authors no page, makes no commit and records no completion evidence
+    # for it. The commit and the pm-notes `notes:` entry naming plan phase
+    # 8, the commit hash and the verification result belong to the
+    # documentation lifecycle phase, AFTER `phase complete GH-382 delivery`,
+    # which the coder runs at the end of plan phase 7. `@doc-syncer` is a
+    # pure writer with zero git operations and a documentation-only write
+    # set: it writes the residual pages and returns, and the orchestrator
+    # commits through the commit primitive and records the entry.
+    # NO TEST PATH IS DECLARED HERE, by the ruling. `@doc-syncer` does not
+    # modify source code, so `scope` lists the residual doc pages only: no
+    # plan-scoped staging set, the delivery-kind union included, names a
+    # test on this phase's behalf, and a test edit is never the
+    # documentation phase's. A suite that would have to change is escalation
+    # trigger 16, not an edit.
+    # THE RESIDUAL PAGES, one obligation per path (spec section 22).
+    #   - doc/spec/features/feature-dispatch-engine.md: the park
+    #     descriptions that quote window facts gain the day scope.
+    #   - doc/spec/features/feature-resident-daemon.md (lines 389-393, the
+    #     peak-window watch paragraph): the open rule gains the day gate and
+    #     the skip-to-next-window rule (RR2-07; spec 1.5). A window whose
+    #     day set does not govern the instant is skipped and the scan
+    #     continues to the next declared window; a lane is stopped only when
+    #     a governing window is open on the declared zone's clock, buffer
+    #     included.
+    #   - doc/overview/glossary.md (lines 205 and 219, the Peak window and
+    #     Peak-window rules definitions): both gain the day dimension and
+    #     define the four terms the spec's glossary uses (day scope,
+    #     governing day set, civil weekday, normalised day set), worded to
+    #     match spec section 23; no term is defined twice with two meanings.
+    #   - doc/spec/nonfunctional.md (line 184, the Provider row):
+    #     CONDITIONAL, edited only if the row gains the day-test
+    #     probe-budget clause of NFR-7 (at most one added offset probe,
+    #     zero added transition lookups).
+    # WHAT MUST STAY. The write is additive: no row of the conformance suite
+    # and no assertion of the pinning suites states a day-less window on
+    # these pages, so they are green without an edit. Every phrase a suite
+    # pins on these pages stays verbatim. On the resident-daemon page that
+    # is `status.laneParks` and `peak-window`, which
+    # `tests/checks/engine-first-doc-reconciliation.test.ts` requires of the
+    # composing features.
+    # INVOCATION NOTE (read from .opencode/commands/sync-docs.md). `/sync-docs`
+    # requires every plan phase complete and the spec `Accepted`, and aborts
+    # without the `force` directive. Plan phase 8 is complete only when this
+    # phase's own commit exists, so that precondition cannot precede its
+    # work, and the spec's status is `Proposed`: the invocation needs
+    # `force`. The entry that follows the commit is this phase's completion
+    # evidence. All four residual pages are tracked; an untracked file is
+    # never staged outside the declared scope.
+    # Verify (the doc-syncer's; run and report, never edit to make green):
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/provider-hermetic.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/delivery-vocabulary.test.ts tests/checks/operation-count-pages.test.ts tests/checks/id-prefix-register.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # Exit criteria:
+    #   - every residual page states the day dimension (the resident-daemon
+    #     page's open rule included), and no page the table pins changed
+    #     after plan phase 7's commit;
+    #   - the conformance suite and every pinning suite is green with no
+    #     further edit: no row, phrase or control moved, and no test file is
+    #     in the commit;
+    #   - ONE commit in the documentation lifecycle phase, carrying the
+    #     residual pages only, and one pm-notes `notes:` entry naming plan
+    #     phase 8, the commit hash and the verification result.
+    # Commit boundary (the documentation lifecycle phase's): ONE standalone
+    # commit through the commit primitive after `@doc-syncer` returns, made
+    # by the orchestrator. Intended subject:
+    #   docs(spec): state the day scope in the glossary and the lane-watch pages
+    scope:
+      files:
+        - doc/overview/glossary.md
+        - doc/spec/features/feature-dispatch-engine.md
+        - doc/spec/features/feature-resident-daemon.md
+        - doc/spec/nonfunctional.md
+    dependsOn: [1, 2, 3, 4, 5, 6, 7]
+
+  - id: 9
+    title: "Review remediation: the shipped default stays day-less, and the dropped tripwires return"
+    kind: delivery
+    summary: "remediates review iteration 1 under the PM's ruling: reverts the shipped zai-coding-plan window to day-less, re-authors the shipped-default equality and adds the layered-resolution adopter arm, restores the inside-the-window multi-blocker refusal, adds the persisted and rendered park evidence arms, retires the four superseded guide phrases as stale, and states the day-less default on the two pinned pages, the changeset and the PM-corrected decision record"
+    # A REMEDIATION phase (`kind: delivery`, executed by `@coder`), opened by
+    # review iteration 1 (code-review/review-iter-1.yaml, FAIL) and closed
+    # before review iteration 2. It follows `phase complete GH-382 delivery`
+    # and plan phase 8, and it runs no lifecycle `phase complete` of its own.
+    # THE RULING (PM, recorded in the pm-notes): the shipped default stays
+    # DAY-LESS; the directive lives only in the committed
+    # `.jaiship/config.yaml`. A fresh installation keeps the delivered daily
+    # window until its operator declares `days`, and no adopter's day-less
+    # declaration changes meaning. Spec 1.6 (F-5, DM-6, AC-F5-5, AC-F6-1,
+    # section 8.5) and test plan 1.5 state it.
+    # WHY IT WAS WRONG (review F-1). The defaults layer is the base of every
+    # layered resolution (resolver.ts lines 327 and 368). A weekday set there
+    # was inherited by any document that overrode only the shipped window's
+    # hours or zone, so a day-less declaration became weekday-only: the
+    # behaviour TDR-0086 C-1 (`negotiable: no`), NFR-3 and AC-F6-1 forbid.
+    # The adopter arm could not see it, because TC-WDAY-031 parsed a
+    # standalone document and never resolved through the layers.
+    # TC ownership. This phase re-authors TC-WDAY-017 and completes
+    # TC-WDAY-011 (steps 1 and 3), TC-WDAY-028 (step 6), TC-WDAY-031 (steps
+    # 5 and 6) and TC-WDAY-039 (step 9), as test plan 1.5 states them. Each
+    # case is fully green only at this commit, so this phase owns it. The
+    # ACs whose last covering arm lands here are AC-F3-1, AC-F5-2, AC-F5-5
+    # and AC-F6-1; the count stays 28.
+    # WHAT LANDS, one obligation per path.
+    #   - packages/core/src/config/defaults.ts: the `days` member leaves the
+    #     shipped `zai-coding-plan` window (line 20, the one line phase 5
+    #     added). The 21600 and 36000 bounds, the `UTC` zone and the
+    #     7200-second buffer stay, so the file returns to its delivered
+    #     content. Nothing else in the file is edited.
+    #   - tests/behaviour/provider-chain-resolution.test.ts: the
+    #     shipped-default equality (`TC-PROV-003`, lines 40-46) is RE-PINNED
+    #     to the day-less four-field window, never deleted or loosened
+    #     (review F-1; TC-WDAY-017 as test plan 1.5 states it): the peak
+    #     equals exactly `{ timezone, startSecondsOfDay, endSecondsOfDay,
+    #     bufferSeconds }`, `Object.hasOwn(peak, "days")` is false, the
+    #     window parks on each of the seven civil weekdays, and the resolved
+    #     values carry no `days` path (mutation M-32).
+    #   - tests/behaviour/provider-peak-days.test.ts: the layered-resolution
+    #     adopter arm, and this suite is its one home (review F-1;
+    #     TC-WDAY-031 steps 5 and 6). An adopter document that overrides only
+    #     the shipped window's hours, with no `days` anywhere, is resolved
+    #     through `resolveConfig` with the shipped defaults as the base
+    #     layer: the resolved window is day-less, its `origins` carry no
+    #     defaults-layer `days`, and Saturday 02:00Z inside those hours parks.
+    #     A positive control declares the weekday set on the same hours and
+    #     reads Saturday clear, so the arm cannot pass because the overlay
+    #     was ignored. `resolveConfig` is pure (it consumes acquired facts
+    #     and consults no process, filesystem or clock), which keeps the arm
+    #     inside the suite's hermetic rules.
+    #   - tests/behaviour/provider-policy-adoption.test.ts: the
+    #     inside-the-window refusal arm of `TC-POL-NOM-002` is RESTORED
+    #     beside the corrected 02:00Z and 05:00Z arms (review F-2;
+    #     TC-WDAY-028 step 6; M-33). At weekday 07:00Z, where every declared
+    #     provider parks, `provider profile resolve --json` exits 2 with
+    #     `provider.profile.unavailable` and the eligibility list reads
+    #     `["delivery:ineligible:condition+condition",
+    #     "paid:ineligible:condition"]`: two `condition` blockers on
+    #     `delivery` and one on `paid`, each naming `peak-window`. The `+` is
+    #     the delivered multi-blocker join (engine.ts line 199), and this is
+    #     the tree's only assertion of it.
+    #   - tests/behaviour/provider-parks.test.ts: the persisted round-trip
+    #     and the rendered read (review F-4; TC-WDAY-011 steps 1 and 3;
+    #     M-35). The park is produced by the production engine
+    #     (`createProviderEngine`, injected clock and parked transport) over
+    #     a real temporary store under `tmp/tmpdir` and read back with
+    #     `readProviderParkViews`; `parks list --json` runs through the
+    #     production config program (`createConfigProgram`) against that
+    #     store, not a test double. The provider park and the chain park
+    #     both carry `evidence.days` `["mon","wed","fri"]`, canonical, on the
+    #     record, the view and the rendered `data.parks`.
+    #   - tests/checks/doc-conformance.test.ts: the four superseded guide
+    #     phrases become `stale` in the GH-374 guide row, as well as having
+    #     left `required` (review F-3; TC-WDAY-039 step 9; M-34): the daily
+    #     01:00-10:00 pause, the buffered-plus-paid union window, the
+    #     "newly closed interval is exactly 04:00-06:00 UTC" claim and the
+    #     paused weekends. One injected superseded sentence must then fail
+    #     by name (`stale phrase present`). The retired-claim set, its exact
+    #     count of 10, the eight-page closed set and every control stay as
+    #     phase 7 left them.
+    #   - doc/spec/features/feature-provider-engine.md (line 92) and
+    #     doc/spec/features/feature-config-layer.md (line 126): each
+    #     shipped-default sentence states the day-less default, the UTC
+    #     06:00-10:00 window and its 7200-second buffer with no `days`
+    #     member. Both are pinned pages, so the delivery role writes them
+    #     with the table in this commit, as in phase 7 (spec 1.6 sections
+    #     7.1, 16 and 22). Nothing else on either page moves.
+    #   - .changeset/gh-382-peak-window-day-scope-minor.md: the body says the
+    #     committed provider policy states the weekday-only directive and
+    #     the shipped default stays day-less. Today it says both state it.
+    #     This change's own changeset may be edited; its five `minor` lines
+    #     do not move.
+    #   - doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md:
+    #     ALREADY CORRECTED IN THE WORKTREE BY THE PM. DEC-5 now states the
+    #     day-less default and why. The coder commits the file exactly as
+    #     found and makes no edit of its own, not a word and not the front
+    #     matter. Trigger 10, "the record is not edited in delivery", is
+    #     waived for this one correction, for the PM's recorded reason: a
+    #     record whose own constraint C-1 it contradicted had to be corrected
+    #     rather than preserved. Any other edit by the coder is that trigger.
+    #   - the change folder's chg-GH-382-pm-notes.yaml: the evidence entry of
+    #     this phase. The file is declared because the commit also stages the
+    #     tracked edits already in the worktree: the PM's ruling entries and
+    #     the amended plan phase 8 completion entry (commit 7b1f66ee3;
+    #     review F-5).
+    # NOT DECLARED, ON PURPOSE.
+    #   - packages/core/src/contracts/provider.ts and provider-profile.ts:
+    #     phases 1 to 8 need no contract change for this remediation.
+    #   - tests/structure/provider-policy-adoption-reference.test.ts: the
+    #     committed-policy pin is unchanged. The committed document restates
+    #     its own `days`, the pin's `layer=defaults` assertions cover four
+    #     quota leaves and not the peak, and its file is under
+    #     `tests/structure/`. The layered arm has exactly one home.
+    #   - doc/guides/provider-conditions-and-parks.md: it states the
+    #     committed policy, not the shipped default, so F-1 needs no edit.
+    #   - the review's nits F-6 to F-13: none is this phase's work (the
+    #     CODE REVIEW ITERATION 1 note in the header says where each sits).
+    # PLACEMENT NOTES.
+    #   - N18 (a stale phrase must not fire on the truth): the guide states
+    #     "Weekends and the Chinese public holidays are **not** restricted",
+    #     and the stale scan is a case-sensitive substring match. The fourth
+    #     stale phrase is the superseded sentence as the guide used to state
+    #     it, in lowercase, and the guide carries no lowercase occurrence of
+    #     any of the four today. The suite proves it at the commit.
+    #   - N19 (the equality is re-pinned, not inverted loosely): the
+    #     shipped-default equality stays an exact `toEqual`. Widening it to
+    #     a partial match, or asserting only the absence of `days`, is
+    #     trigger 20.
+    #   - N20 (the artifacts): editing `defaults.ts` changes the source hash
+    #     the generated `defaults-positions.json` carries, so `pnpm build`
+    #     runs before the artifact readers.
+    # Verify (the coder's). The last line is this phase's one declared
+    # exception to the gate convention, by the PM's instruction.
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm build
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-chain-resolution.test.ts tests/behaviour/provider-peak-days.test.ts tests/behaviour/provider-policy-adoption.test.ts tests/behaviour/provider-parks.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts tests/checks/decision-record.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/provider-hermetic.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/delivery-vocabulary.test.ts tests/checks/operation-count-pages.test.ts tests/checks/id-prefix-register.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/provider-evidence-bounds.test.ts tests/checks/provider-simulate-cli.test.ts tests/structure/provider-budgets-contract.test.ts tests/structure/provider-policy-adoption-reference.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/config-default-positions.test.ts tests/checks/packed-config.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-profile-edge-wiring.test.ts tests/behaviour/provider-simulate.test.ts tests/behaviour/seat-binding-admission.test.ts tests/checks/provider-watch-cli.test.ts tests/checks/provider-migrate-cli.test.ts tests/checks/provider-budget-ref-cli.test.ts tests/golden/provider-parks-list.test.ts tests/golden/provider-simulate-golden.test.ts tests/golden/provider-migrate-golden.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changeset-precheck.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check
+    # The edited suites are the four behaviour files, the table and nothing
+    # else. Every other suite on these lines is a reader of the shipped
+    # default, of the two pages, of the record or of the artifacts, and each
+    # must stay green WITHOUT an edit. An edit to any of them is trigger 14.
+    # Exit criteria:
+    #   - the shipped default carries no `days`: the equality is exact on
+    #     the four-field window, a park answers on all seven civil weekdays,
+    #     and `defaults.ts` equals its delivered content;
+    #   - the layered adopter resolution is day-less on a Saturday and proven
+    #     by a committed test: the hours-only overlay parks at Saturday
+    #     02:00Z and the declared-weekday control reads clear (AC-F6-1);
+    #   - TC-WDAY-017, TC-WDAY-011 (steps 1 and 3), TC-WDAY-028 (step 6),
+    #     TC-WDAY-031 (steps 5 and 6) and TC-WDAY-039 (step 9) are green,
+    #     and mutations M-32 to M-35 each redden by name;
+    #   - every previously green suite stays green: `pnpm check` exits 0
+    #     over its full battery, and no suite outside this phase's scope
+    #     was edited to get there;
+    #   - no tripwire is loosened: the shipped-default equality is re-pinned
+    #     to the new truth, the retired-claim count is still exactly 10, the
+    #     closed page set is still eight, and the committed-policy pin is
+    #     untouched;
+    #   - the two pinned pages and the table state the day-less default in
+    #     this one commit, and the decision record landed exactly as the PM
+    #     corrected it.
+    # Commit boundary: ONE commit through the commit primitive (or the thin
+    # `@committer`), never by hand, with this subject passed to the
+    # primitive (review F-12); then ONE pm-notes `notes:` entry naming plan
+    # phase 9, the commit hash and the test result. That entry is appended
+    # after the primitive answers, so it rides the next commit the
+    # orchestrator makes on the change folder. Intended subject:
+    #   fix(config): keep the shipped peak default day-less and close the review gaps
+    scope:
+      files:
+        - .changeset/gh-382-peak-window-day-scope-minor.md
+        - doc/changes/2026-12/2026-12-04--GH-382--peak-window-weekday-directive/chg-GH-382-pm-notes.yaml
+        - doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/features/feature-provider-engine.md
+        - packages/core/src/config/defaults.ts
+        - tests/behaviour/provider-chain-resolution.test.ts
+        - tests/behaviour/provider-parks.test.ts
+        - tests/behaviour/provider-peak-days.test.ts
+        - tests/behaviour/provider-policy-adoption.test.ts
+        - tests/checks/doc-conformance.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/config/defaults.ts
+        role: producer
+      - kind: contract-file
+        target: tests/behaviour/provider-chain-resolution.test.ts
+        role: consumer
+    dependsOn: [1, 2, 3, 4, 5, 6, 7, 8]

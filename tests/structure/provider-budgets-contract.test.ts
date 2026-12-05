@@ -77,8 +77,8 @@ describe("TC-CONFORM-003 the budget vocabulary is the declared one", () => {
   });
 
   test("the five budget evidence fields sit in their declared allowlist positions", () => {
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(17);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
     const base = [
       "providerName",
       "chainName",
@@ -97,10 +97,11 @@ describe("TC-CONFORM-003 the budget vocabulary is the declared one", () => {
       "budgetBasis",
       "budgetMeasured",
       "budgetCeiling",
+      "days",
     ]);
-    // The stated arithmetic: eight delivered base fields + timezone + five = 14.
-    expect(PARK_EVIDENCE_FIELDS.length).toBe(base.length + 1 + 5);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS.length).toBe(base.length + 1 + 5 + 3);
+    // The stated arithmetic: eight delivered base fields + timezone + five + days = 15.
+    expect(PARK_EVIDENCE_FIELDS.length).toBe(base.length + 1 + 5 + 1);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS.length).toBe(base.length + 1 + 5 + 1 + 3);
     expect(inventory.evidence.park).toEqual([...PARK_EVIDENCE_FIELDS]);
     expect(inventory.evidence.announcement).toEqual([...ANNOUNCEMENT_EVIDENCE_FIELDS]);
   });

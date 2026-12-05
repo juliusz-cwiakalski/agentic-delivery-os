@@ -13,6 +13,7 @@
     "budgetScope",
     "budgetBasis",
     "budgetMeasured",
-    "budgetCeiling"
+    "budgetCeiling",
+    "days"
   ]
 }

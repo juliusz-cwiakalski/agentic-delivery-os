@@ -5,9 +5,10 @@
  * vacuously, plus the source scan over every module the peak-pause suites
  * drive.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { decidePeakStops } from "../../packages/core/src/domain/index";
 
 const ROOT = process.cwd();
@@ -25,6 +26,9 @@ const WATCHED_FILES = [
   "tests/behaviour/daemon-peak-window-park.test.ts",
   "tests/behaviour/daemon-peak-window-isolation.test.ts",
   "tests/behaviour/daemon-peak-window-resume.test.ts",
+  // GH-382: the day-gate verdict suite joins the watched set.
+  "tests/behaviour/provider-peak-days.test.ts",
+  "tests/fixtures/provider/peak-days/host-zone-probe.ts",
   // GH-413: the dispatch-owned watch, the operator stop, and their suites are
   // under the same hermetic regime.
   "packages/core/src/app/dispatch-peak-pause.ts",
@@ -165,5 +169,125 @@ describe("TC-PAUSE-092 the canary guard is live", () => {
     });
     expect(decision).toHaveLength(1);
     expect(decision[0]?.providerProfile).toBe("profile-a");
+  });
+});
+
+/**
+ * GH-382 TC-WDAY-035 — purity of the day predicate (NFR-1, NFR-2, NFR-8): the
+ * day verdict reads only the injected zone facts, the weekday arithmetic has
+ * one home, and the calendar-read classes the ambient-globals gate does not
+ * ban are refused by name with a planted control.
+ */
+const dayVerdictBans = (label: string, text: string): string[] => {
+  const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const findings: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && ["Intl", "process", "Bun", "Deno"].includes(node.text)) {
+      findings.push(`${label}: ${node.text}`);
+    }
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      [
+        "getUTCDay",
+        "getUTCDate",
+        "getDay",
+        "getTimezoneOffset",
+        "toLocaleDateString",
+        "toLocaleString",
+        "toLocaleTimeString",
+        "toDateString",
+      ].includes(node.name.text)
+    ) {
+      findings.push(`${label}: ${node.name.text}`);
+    }
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "Date" &&
+      node.name.text === "now"
+    ) {
+      findings.push(`${label}: Date.now`);
+    }
+    if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "Date"
+    ) {
+      const parent = node.parent;
+      const rendered = ts.isPropertyAccessExpression(parent) && parent.name.text === "toISOString";
+      if (!rendered) findings.push(`${label}: new Date(...) in a verdict position`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return findings;
+};
+
+describe("GH-382 TC-WDAY-035 the day predicate is pure and has one home", () => {
+  const modules = [
+    "packages/core/src/provider/peak.ts",
+    "packages/core/src/domain/daemon-peak-pause.ts",
+  ];
+
+  test("neither module reads an ambient clock, host zone data, or calendar accessor", () => {
+    for (const file of modules) {
+      expect(dayVerdictBans(file, readFileSync(join(ROOT, file), "utf8"))).toEqual([]);
+    }
+  });
+
+  test("the weekday arithmetic lives only in provider/peak.ts", () => {
+    const daemon = readFileSync(join(ROOT, modules[1] ?? ""), "utf8");
+    for (const marker of ["86400", "86_400", "% 7"]) {
+      expect(daemon.includes(marker), marker).toBe(false);
+    }
+    expect(daemon).toContain("peakDayGoverns");
+    const peak = readFileSync(join(ROOT, modules[0] ?? ""), "utf8");
+    expect(peak).toContain("% 7");
+    expect(peak).toContain("PROVIDER_PEAK_DAYS");
+  });
+
+  test("the mutation control reports a planted calendar read", () => {
+    const planted = `${readFileSync(join(ROOT, modules[0] ?? ""), "utf8")}\nconst planted = (ms: number) => new Date(ms).getUTCDay();\n`;
+    expect(dayVerdictBans("planted", planted)).toContain("planted: getUTCDay");
+  });
+
+  test("an armed fetch guard observes zero calls across a day-gated evaluation", async () => {
+    const guard = spyOn(globalThis, "fetch");
+    try {
+      const { evaluatePeakWindow } = await import("../../packages/core/src/provider/peak");
+      const { peakWindowOpenAt } = await import("../../packages/core/src/domain/daemon-peak-pause");
+      const now = Date.parse("2026-06-06T07:00:00Z");
+      const window = {
+        timezone: "UTC",
+        startSecondsOfDay: 21600,
+        endSecondsOfDay: 36000,
+        bufferSeconds: 0,
+        days: ["mon", "tue", "wed", "thu", "fri"] as const,
+      };
+      expect(evaluatePeakWindow(window, now).status).toBe("clear");
+      expect(
+        peakWindowOpenAt(
+          {
+            windows: [
+              {
+                timezone: "UTC",
+                startSecondsOfDay: 21600,
+                endSecondsOfDay: 36000,
+                multiplier: 1,
+                bufferBeforeSeconds: 0,
+                bufferAfterSeconds: 0,
+                days: ["mon", "tue", "wed", "thu", "fri"],
+              },
+            ],
+            graceSecondsDefault: 120,
+            graceSecondsMax: 0,
+          },
+          now,
+        ).open,
+      ).toBe(false);
+      expect(guard).not.toHaveBeenCalled();
+    } finally {
+      guard.mockRestore();
+    }
   });
 });

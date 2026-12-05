@@ -20,6 +20,7 @@ type ForbiddenRule = {
   severity: string;
   comment?: string;
   from?: { pathNot?: string[] };
+  to?: { path?: string | RegExp; pathNot?: string | string[] };
 };
 const config = require("../../.dependency-cruiser.cjs") as { forbidden: ForbiddenRule[] };
 
@@ -194,4 +195,34 @@ describe("TC-BOUNDARY-001 confinement non-erosion", () => {
       cleanup(root);
     }
   }, 120_000);
+});
+
+/**
+ * GH-382 TC-WDAY-036 — the domain->provider exception stays enumerated by name.
+ * Steps 1 and 5 have their executing home here: this file already loads the
+ * production config, so the rule shape and the real import specifier are read
+ * from the same objects the fixtures cruise against, not a second copy.
+ */
+describe("GH-382 TC-WDAY-036 the domain->provider exception names only peak.(ts|js)", () => {
+  test("the rule keeps severity error and its file-level peak-only pathNot", () => {
+    const rule = config.forbidden.find((entry) => entry.name === "tier-domain-not-provider");
+    expect(rule).toBeDefined();
+    expect(rule?.severity).toBe("error");
+    expect(rule?.to?.pathNot).toBe("^packages/core/src/provider/peak\\.(ts|js)$");
+    expect(rule?.to?.path).toBe("^packages/core/src/provider/");
+  });
+
+  test("the domain site's one provider import is exactly ../provider/peak.js and includes the day predicate", () => {
+    const text = readFileSync(
+      join(process.cwd(), "packages/core/src/domain/daemon-peak-pause.ts"),
+      "utf8",
+    );
+    const specifiers = [...text.matchAll(/from\s+"([^"]*provider[^"]*)"/gu)].map(
+      (match) => match[1],
+    );
+    expect(specifiers).toEqual(["../provider/peak.js"]);
+    const importBlock = /import\s*\{([\s\S]*?)\}\s*from\s*"\.\.\/provider\/peak\.js"/u.exec(text);
+    expect(importBlock).not.toBeNull();
+    expect(importBlock?.[1]).toContain("peakDayGoverns");
+  });
 });

@@ -145,9 +145,9 @@ describe("TC-PROV-001 contract surface", () => {
     expect(PROVIDER_MIGRATE_MAX_SOURCES).toBe(64);
   });
 
-  test("evidence allowlists are exactly fourteen and seventeen fields", () => {
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(17);
+  test("evidence allowlists are exactly fifteen and eighteen fields", () => {
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
     expect([...PARK_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.park);
     expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.announcement);
   });
@@ -379,5 +379,16 @@ describe("GH-377 TC-PROFILE-080/083 the eight-cause table pins every cause and i
       "provider-outage": { ...PARK_CAUSE_TAXONOMY["provider-outage"], clearsProvider: true },
     };
     expect(taxonomyFailures(clearing)).toContain("taxonomy: provider-outage clears a provider");
+  });
+});
+
+/** GH-382 TC-WDAY-034 — the day set is data, never a closed-set kind. */
+describe("GH-382 TC-WDAY-034 days is evidence data and no closed vocabulary", () => {
+  test("days is in both evidence allowlists and in no closed set", () => {
+    expect(INVENTORY.evidence.park).toContain("days");
+    expect(INVENTORY.evidence.announcement).toContain("days");
+    for (const [name, values] of Object.entries(INVENTORY.closedSets)) {
+      expect([name, values.includes("days")]).toEqual([name, false]);
+    }
   });
 });

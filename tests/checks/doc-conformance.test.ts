@@ -1215,15 +1215,19 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "The provider kind carries five provider-engine error identities",
       "8 park fields; 8 base plus 3 announcement fields",
       "the 11-field allowlist",
+      "fourteen-field park allowlist",
+      "closed seventeen-field allowlist",
+      "14 park fields; 14 base plus 3 announcement fields",
+      "the 17-field allowlist",
     ],
     required: [
       "nine skip reasons",
       "the closed nine-value set",
-      "fourteen-field park allowlist",
-      "closed seventeen-field allowlist",
+      "fifteen-field park allowlist",
+      "closed eighteen-field allowlist",
       "carries sixteen rows while the engine family's own count stays five",
-      "14 park fields; 14 base plus 3 announcement fields",
-      "the 17-field allowlist",
+      "15 park fields; 15 base plus 3 announcement fields",
+      "the 18-field allowlist",
       "provider.budget.parked",
       "provider.budget.crossed",
       "`peak-window`, `quota-exhausted`, `budget-exhausted`, `provider-outage`, `credential-missing`, `credential-rejected`",
@@ -2649,21 +2653,24 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
       "mixed base profile `delivery` serves both providers",
       "`subscription-first` walks the subscription entry first and allows the declared paid fallback",
       "`subscription-only` is the never-pay chain",
-      "closes admission **every day** from 01:00 to 10:00 UTC",
-      "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
+      "closes admission on Monday through Friday from 06:00 to 10:00 UTC",
+      "evaluated on the declared zone's civil weekday",
       "trailing-day cost ceiling of 20 **parks**",
       "per-ticket cost ceiling of 30 **stops** the delivery with a classified refusal and cannot reopen",
       "The subscription quota windows and the DeepSeek balance floor",
       "The synchronous probe reads **no live quota or balance**; live verification belongs to the daemon path.",
-      "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
-      "weekends and the Chinese public holidays",
+      "The paid entry's declared weekday window is 06:00–10:00 UTC",
+      "Weekends and the Chinese public holidays are **not** restricted",
     ],
     stale: [
       "not declared yet",
       "pauses only 04:00–10:00",
       "the hook decides when delivery waits",
       "a ticket ceiling parks",
-      "weekday-only peak",
+      "closes admission **every day** from 01:00 to 10:00 UTC",
+      "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
+      "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
+      "Because the window model is daily, weekends and the Chinese public holidays are paused as well.",
     ],
   },
   {
@@ -2731,8 +2738,6 @@ const GH374_RETIRED_CLAIMS = [
   "the pre-iteration hook decides",
   "a ticket ceiling parks",
   "the ticket ceiling parks",
-  "weekday-only peak",
-  "weekdays only",
   "profile peakWindows drive the admission gating",
   "a model literal belongs in an agent prompt",
   "model choice is only an OpenCode-config concern",
@@ -2823,7 +2828,7 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
       "doc/spec/features/feature-provider-profiles.md",
     ]);
     expect(GH374_CLOSED_PAGE_SET).toHaveLength(8);
-    expect(GH374_RETIRED_CLAIMS.length).toBeGreaterThanOrEqual(12);
+    expect(GH374_RETIRED_CLAIMS.length).toBe(10);
   });
 
   test("the marker assertions: three guides redistributable, the spec page internal", () => {
@@ -2866,6 +2871,89 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
         ? `${gh374PageText(page) ?? ""}\n- admission window: 04:00–10:00 → 01:00–10:00 (the union window)\n- routing: hook → configuration\n- profiles page: admission gating → lane-watch rule data\n`
         : gh374PageText(page);
     expect(gh374Violations(withDelta)).toEqual([]);
+  });
+
+  test("GH-382 TC-WDAY-039 the table is re-pinned, not loosened", () => {
+    const guide = GH374_TRUTH_ROWS.find(
+      (row) => row.page === "doc/guides/provider-conditions-and-parks.md",
+    );
+    if (guide === undefined) throw new Error("the guide row is missing");
+    expect(guide.required).not.toContain("closes admission **every day** from 01:00 to 10:00 UTC");
+    expect(guide.required.join("\n")).not.toContain("01:00–10:00` union window");
+    expect(guide.required).toContain(
+      "closes admission on Monday through Friday from 06:00 to 10:00 UTC",
+    );
+    expect(guide.required).toContain("evaluated on the declared zone's civil weekday");
+    expect(guide.required).toContain(
+      "Weekends and the Chinese public holidays are **not** restricted",
+    );
+    expect(guide.required.length).toBeGreaterThan(0);
+    expect(guide.stale).not.toContain("weekday-only peak");
+    expect(guide.stale).toContain("pauses only 04:00–10:00");
+
+    // F-3: the four superseded policy phrases are stale as well as un-required.
+    const superseded = [
+      "closes admission **every day** from 01:00 to 10:00 UTC",
+      "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
+      "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
+      "Because the window model is daily, weekends and the Chinese public holidays are paused as well.",
+    ] as const;
+    for (const phrase of superseded) {
+      expect(guide.stale).toContain(phrase);
+      expect(guide.required).not.toContain(phrase);
+    }
+
+    expect([...GH374_RETIRED_CLAIMS]).toEqual([
+      "not declared yet",
+      "provider policy is undeclared",
+      "the hook decides when delivery waits",
+      "the pre-iteration hook decides",
+      "a ticket ceiling parks",
+      "the ticket ceiling parks",
+      "profile peakWindows drive the admission gating",
+      "a model literal belongs in an agent prompt",
+      "model choice is only an OpenCode-config concern",
+      "pauses only 04:00–10:00",
+    ]);
+    expect(GH374_RETIRED_CLAIMS.length).toBe(10);
+    expect([...GH374_CLOSED_PAGE_SET]).toHaveLength(8);
+    for (const marker of GH374_DELTA_MARKERS) {
+      expect(marker).not.toContain("weekdays only");
+      expect(marker).not.toContain("weekday-only");
+    }
+    for (const claim of [
+      "provider policy is undeclared",
+      "profile peakWindows drive the admission gating",
+      "the hook decides when delivery waits",
+    ]) {
+      expect(GH374_RETIRED_CLAIMS).toContain(claim);
+    }
+    // Required phrases are verbatim substrings of the reconciled page.
+    expect(gh374Violations(gh374PageText)).toEqual([]);
+    // The guard still fires by name in both directions.
+    const staleInjected = (page: string): string | undefined =>
+      page === "doc/guides/provider-conditions-and-parks.md"
+        ? `${gh374PageText(page) ?? ""}\nThis pauses only 04:00–10:00 every day\n`
+        : gh374PageText(page);
+    expect(gh374Violations(staleInjected).join("\n")).toContain("stale phrase present:");
+    const requiredRemoved = (page: string): string | undefined =>
+      page === "doc/guides/provider-conditions-and-parks.md"
+        ? (gh374PageText(page) ?? "").replace(
+            "Weekends and the Chinese public holidays are **not** restricted",
+            "Weekends are paused",
+          )
+        : gh374PageText(page);
+    expect(gh374Violations(requiredRemoved).join("\n")).toContain("missing required phrase:");
+    // A page that states the weekday-only truth and then a superseded sentence
+    // fails by name: the stale arm is live for the old policy, not just the
+    // retired-claim list.
+    const supersededInjected = (page: string): string | undefined =>
+      page === "doc/guides/provider-conditions-and-parks.md"
+        ? `${gh374PageText(page) ?? ""}\nIt closes admission **every day** from 01:00 to 10:00 UTC\n`
+        : gh374PageText(page);
+    expect(gh374Violations(supersededInjected).join("\n")).toContain(
+      "stale phrase present: closes admission **every day** from 01:00 to 10:00 UTC",
+    );
   });
 });
 

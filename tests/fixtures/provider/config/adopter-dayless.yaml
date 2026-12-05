@@ -1,0 +1,45 @@
+# GH-382 TC-WDAY-031 adopter-shaped configuration: no `days` on any window.
+# A provider entry plus a profile declaring `peakWindows`, reproducing the
+# delivered pre-change shape so absence is the property under test.
+provider:
+  defaultChain: default
+  credentials:
+    zai:
+      sourceKey:
+        style: literal
+        name: ZAI_API_KEY
+  entries:
+    zai-coding-plan:
+      class: subscription
+      enabled: true
+      peak:
+        timezone: UTC
+        startSecondsOfDay: 21600
+        endSecondsOfDay: 36000
+        bufferSeconds: 0
+  chains:
+    default:
+      entries: [zai-coding-plan]
+      allowPaidFallback: false
+  profiles:
+    tiers:
+      delivery:
+        description: delivery
+    profiles:
+      delivery:
+        tier: delivery
+        providers: [zai-coding-plan]
+        seats:
+          pm: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+        peakWindows:
+          graceSeconds: 300
+          windows:
+            - timezone: UTC
+              startSecondsOfDay: 21600
+              endSecondsOfDay: 36000
+              multiplier: 2
+              bufferBeforeSeconds: 300
+              bufferAfterSeconds: 300
+    preferenceChain:
+      base: delivery
+      fallbacks: []
