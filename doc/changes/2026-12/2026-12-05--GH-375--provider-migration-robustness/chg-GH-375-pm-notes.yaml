@@ -6,7 +6,7 @@ milestone: "M4: Jaiship-native delivery"
 phases:
   clarify_scope: { started: null, completed: 2026-12-05T05:49:26.895Z }
   specification: { started: null, completed: 2026-12-05T09:05:29.386Z }
-  test_planning: { started: null, completed: 2026-12-05T09:40:08.778Z }
+  test_planning: { started: null, completed: 2026-12-05T10:02:25.026Z }
   delivery_planning: { started: null, completed: 2026-12-05T08:24:43.343Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -152,5 +152,31 @@ notes:
       suffix set. Improvement: a credential fixture must name a suffix from
       PROVIDER_MIGRATE_CREDENTIAL_SUFFIXES and cite it; never invent a token
       shape."
+    type: retro
+    date: "2026-12-05"
+  - text: "DoR ITERATION 4 (focused) = NOT_READY (Pause Required: no). Finding 28
+      CLOSED: GITHUB_ACCESS_TOKEN is credential-shaped, derives github, and maps
+      to provider.credentials.github.sourceKey; no invented credential name
+      remains. New blocker finding 37: the v1.3 TC-MIG-032 asserts the total
+      refusal diagnostic stream is exactly one line, but the delivered CLI-wide
+      carrier writes two (the brand-prefixed identity line plus one summary
+      line) in human and --json modes, and that carrier lives in
+      packages/cli/src/index.ts, outside every plan phase. The reviewer supplies
+      exact replacement wording verified against the executed carrier; the fix
+      is three phrases in the test plan only, with no spec or plan change. This
+      is the second blocker in a row introduced by a remediation edit, but it is
+      a verified text correction, not a design gap; the PM takes one final
+      bounded pass and a focused re-check rather than escalate three phrases.
+      Reopened test_planning."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (DoR iteration 4): the gate's own iteration-3 suggestion ('assert
+      exactly one diagnostic line') was wrong against the delivered carrier; the
+      test-plan author implemented it faithfully and it became blocker 37. Root
+      cause: a remediation instruction asserted a line count without executing
+      the carrier that produces it. Improvement: a diagnostic-shape oracle must
+      be derived from the carrier's code or an executed run, never from the
+      absence of a report line; the spec's AC is satisfied by the delivered
+      two-line rendering."
     type: retro
     date: "2026-12-05"
