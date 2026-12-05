@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { parseConfigYaml } from "@delivery-os/adapters/file";
+import { runPreflight } from "@delivery-os/core";
 import { resolveAnchorInContent } from "../../packages/cli/src/production";
 
 const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
@@ -73,6 +75,58 @@ describe("TC-EXAMPLES-001/002 every identifier survives the re-emission", () => 
   test("the small example loses lines and keeps 19 ids; the large one keeps 62", () => {
     expect(ledger().small?.before.length).toBe(19);
     expect(ledger().large?.before.length).toBe(62);
+  });
+
+  test("the small example passes the production preflight over its own facts (N-6)", async () => {
+    const text = read(EXAMPLES.small);
+    const file = join(ROOT, EXAMPLES.small);
+    const runtime = {
+      read: () => ({ ok: true as const, folder: join(ROOT, "doc/planning/concepts/structured-change-artifacts/examples/small-GH-389"), file, bytes: text }),
+      yaml: {
+        parse: (value: string) => {
+          const parsed = parseConfigYaml(value, "repository-committed", "contract");
+          return parsed.ok
+            ? { ok: true as const, value: parsed.facts.values }
+            : { ok: false as const, reason: "parse" as const };
+        },
+      },
+      worktreeRoot: ROOT,
+      pathExists: (path: string) => existsSync(join(ROOT, path)),
+      anchorResolves: (path: string, anchor: string) => {
+        const target = join(ROOT, path);
+        return (
+          existsSync(target) &&
+          resolveAnchorInContent(path, readFileSync(target, "utf8"), anchor)
+        );
+      },
+      versionResolves: () => true,
+      runCommand: async () => ({
+        ran: true,
+        record: {
+          argv: [],
+          cwd: ".",
+          origin: "author",
+          outcome: "passed",
+          result: "ok",
+          decisionId: "preflight-example",
+        },
+      }),
+      literals: async () => [],
+      searchLiteral: () => ({
+        occurrences: [],
+        filesRead: 0,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
+      gateNames: ["pnpm check"],
+      typedBlock: { state: "absent" as const, checks: [] },
+    };
+    const outcome = await runPreflight(runtime as never, "GH-389");
+    if (!outcome.ok) {
+      throw new Error(`the example failed its preflight: ${JSON.stringify(outcome.report.misses)}`);
+    }
+    expect(outcome.report.verdict).toBe("pass");
   });
 
   test("every cited read anchor in the small example resolves through the production resolver (N-6)", () => {
