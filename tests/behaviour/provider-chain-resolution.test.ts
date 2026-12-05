@@ -42,6 +42,7 @@ describe("TC-PROV-003 shipped defaults", () => {
       startSecondsOfDay: 21600,
       endSecondsOfDay: 36000,
       bufferSeconds: 7200,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     });
     expect(parsed.config.defaultChain).toBeUndefined();
     expect(parsed.config.chains).toEqual({});

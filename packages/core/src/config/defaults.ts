@@ -17,6 +17,7 @@ export const PRODUCTION_DEFAULTS = {
           startSecondsOfDay: 21600,
           endSecondsOfDay: 36000,
           bufferSeconds: 7200,
+          days: ["mon", "tue", "wed", "thu", "fri"],
         },
         quota: {
           enabled: true,

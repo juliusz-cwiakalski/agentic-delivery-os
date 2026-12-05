@@ -1524,84 +1524,59 @@ describe("GH-374 TC-POL-NOM-001 nomination returns delivery and provider.profile
 
 /* -------------------------------- NOM-002 -------------------------------- */
 
-describe("GH-374 TC-POL-NOM-002 inside the pause no profile is eligible", () => {
-  test("the nomination refusal carries the exact eligibility strings, and the composed payload carries the blocker values", async () => {
+describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refuses only the mixed profile", () => {
+  test("02:00Z resolves delivery, 05:00Z refuses delivery while paid is eligible and selected", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const at = (hours: number) => Date.UTC(2026, 10, 20, hours, 0, 0);
-    const strings = (nowMs: number) => {
-      const probe = createResolvedProviderProbe(providers.entries, nowMs);
-      const nomination = nominateProviderProfile({ profiles, probe, nowMs });
-      expect(nomination.ok).toBe(false);
-      if (nomination.ok) return undefined;
-      expect(nomination.refusal.code).toBe("provider.profile.unavailable");
-      return nomination.refusal.eligibility;
-    };
-    expect(strings(at(5))).toEqual([
-      "delivery:ineligible:condition+condition",
-      "paid:ineligible:condition",
-    ]);
-    expect(strings(at(2))).toEqual(["delivery:ineligible:condition", "paid:ineligible:condition"]);
+
+    const early = selectProfile({
+      profiles,
+      probe: createResolvedProviderProbe(providers.entries, at(2)),
+      nowMs: at(2),
+    });
+    expect(early.ok).toBe(true);
+    if (early.ok) expect(early.decision.profile).toBe("delivery");
+
+    const mixed = selectProfile({
+      profiles,
+      probe: createResolvedProviderProbe(providers.entries, at(5)),
+      nowMs: at(5),
+    });
+    expect(mixed.ok).toBe(true);
+    if (mixed.ok) {
+      expect(mixed.decision.profile).toBe("paid");
+      const delivery = mixed.decision.eligibility.find((entry) => entry.profile === "delivery");
+      expect(delivery?.verdict).toBe("ineligible");
+      expect(delivery?.blockers).toHaveLength(1);
+      expect(delivery?.blockers[0]?.kind).toBe("condition");
+      expect(delivery?.blockers[0]?.value).toBe("peak-window");
+      const paid = mixed.decision.eligibility.find((entry) => entry.profile === "paid");
+      expect(paid?.verdict).toBe("eligible");
+    }
+
     const noonProbe = createResolvedProviderProbe(providers.entries, NOON_MS);
     const noon = nominateProviderProfile({ profiles, probe: noonProbe, nowMs: NOON_MS });
     expect(noon.ok).toBe(true);
 
-    const composed = harness({
-      label: "nom002-0500",
-      clockMs: at(5),
-      throwCredential: true,
-      throwTransport: true,
-      throwSpend: true,
-    });
-    try {
-      const result = await composed.run(["provider", "profile", "resolve", "--json"]);
-      expect(result.exitCode).toBe(2);
-      const data = asRecord(result.data);
-      expect(data.outcome).toBe("refused");
-      expect(data.code).toBe("provider.profile.unavailable");
-      const eligibility = data.eligibility;
-      if (!Array.isArray(eligibility)) throw new Error("expected the eligibility list");
-      const delivery = asRecord(
-        eligibility.find((entry) => asRecord(entry).profile === "delivery"),
-      );
-      expect(delivery.verdict).toBe("ineligible");
-      const blockers = delivery.blockers;
-      if (!Array.isArray(blockers)) throw new Error("expected the blocker list");
-      expect(blockers).toHaveLength(2);
-      for (const blocker of blockers) {
-        expect(asRecord(blocker).kind).toBe("condition");
-        expect(asRecord(blocker).value).toBe("peak-window");
+    for (const [hours, expected] of [
+      [2, "delivery"],
+      [5, "paid"],
+    ] as const) {
+      const composed = harness({
+        label: `nom002-${hours}`,
+        clockMs: at(hours),
+        throwCredential: true,
+        throwTransport: true,
+        throwSpend: true,
+      });
+      try {
+        const result = await composed.run(["provider", "profile", "resolve", "--json"]);
+        expect([hours, result.exitCode]).toEqual([hours, 0]);
+        expect([hours, asRecord(result.data).profile]).toEqual([hours, expected]);
+      } finally {
+        composed.cleanup();
       }
-      const paid = asRecord(eligibility.find((entry) => asRecord(entry).profile === "paid"));
-      const paidBlockers = paid.blockers;
-      if (!Array.isArray(paidBlockers)) throw new Error("expected the paid blocker list");
-      expect(paidBlockers).toHaveLength(1);
-      expect(asRecord(paidBlockers[0]).value).toBe("peak-window");
-    } finally {
-      composed.cleanup();
-    }
-
-    const early = harness({
-      label: "nom002-0200",
-      clockMs: at(2),
-      throwCredential: true,
-      throwTransport: true,
-      throwSpend: true,
-    });
-    try {
-      const result = await early.run(["provider", "profile", "resolve", "--json"]);
-      expect(result.exitCode).toBe(2);
-      const eligibility = asRecord(result.data).eligibility;
-      if (!Array.isArray(eligibility)) throw new Error("expected the eligibility list");
-      const delivery = asRecord(
-        eligibility.find((entry) => asRecord(entry).profile === "delivery"),
-      );
-      const blockers = delivery.blockers;
-      if (!Array.isArray(blockers)) throw new Error("expected the blocker list");
-      expect(blockers).toHaveLength(1);
-      expect(asRecord(blockers[0]).value).toBe("peak-window");
-    } finally {
-      early.cleanup();
     }
   });
 });
@@ -1696,6 +1671,115 @@ describe("GH-374 TC-POL-NOM-004 nomination, resolve and the env record agree for
         const expressible = evaluateModelExpressibility(binding.binding);
         expect([role, expressible.ok]).toEqual([role, true]);
       }
+    } finally {
+      composed.cleanup();
+    }
+  });
+});
+
+/* ------------------------------ GH-382 weekday ------------------------------ */
+
+const weekdayAt = (hours: number, day = 20) => Date.UTC(2026, 10, day, hours, 0, 0);
+
+describe("GH-382 TC-WDAY-028 a weekday 07:00Z parks the chain and 02:00Z resolves", () => {
+  test("07:00Z parks both committed provider windows; 02:00Z selects the first entry", async () => {
+    const peak = harness({ label: "wday028-peak", clockMs: weekdayAt(7) });
+    try {
+      const result = await peak.run(["provider", "resolve", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const data = asRecord(result.data);
+      const decision = asRecord(data.decision);
+      expect(decision.kind).toBe("parked");
+      expect(decision.providerName).toBeUndefined();
+      const parks = data.parks;
+      if (!Array.isArray(parks)) throw new Error("expected the park list");
+      expect(parks.filter((entry) => asRecord(entry).cause === "peak-window")).toHaveLength(2);
+      const codes = (data.announcements as unknown[]).map((entry) => String(asRecord(entry).code));
+      expect(codes).toContain("provider.peak.parked");
+      const first = JSON.stringify(await peak.run(["provider", "resolve", "--json"]));
+      const second = JSON.stringify(await peak.run(["provider", "resolve", "--json"]));
+      expect(second).toBe(first);
+    } finally {
+      peak.cleanup();
+    }
+
+    const early = harness({ label: "wday028-early", clockMs: weekdayAt(2) });
+    try {
+      const result = await early.run(["provider", "resolve", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const data = asRecord(result.data);
+      expect(asRecord(data.decision).kind).toBe("selected");
+      expect(asRecord(data.decision).providerName).toBe("zai-coding-plan");
+      expect(data.parks).toEqual([]);
+    } finally {
+      early.cleanup();
+    }
+  });
+});
+
+describe("GH-382 TC-WDAY-029 Saturday and Sunday 07:00Z resolve to the subscription rail", () => {
+  test("both weekend instants select the first chain entry with no park", async () => {
+    for (const [label, day] of [
+      ["saturday", 21],
+      ["sunday", 22],
+    ] as const) {
+      const weekend = harness({ label: `wday029-${label}`, clockMs: weekdayAt(7, day) });
+      try {
+        const result = await weekend.run(["provider", "resolve", "--json"]);
+        expect([label, result.exitCode]).toEqual([label, 0]);
+        const data = asRecord(result.data);
+        expect([label, asRecord(data.decision).kind]).toEqual([label, "selected"]);
+        expect([label, asRecord(data.decision).providerName]).toEqual([label, "zai-coding-plan"]);
+        // RR3-01: the unselected paid entry is reported as shadowed, not omitted.
+        expect([label, data.skipped]).toEqual([
+          label,
+          [{ providerName: "deepseek", reason: "shadowed" }],
+        ]);
+        expect([label, data.parks]).toEqual([label, []]);
+      } finally {
+        weekend.cleanup();
+      }
+    }
+  });
+});
+
+describe("GH-382 TC-WDAY-030 a Sunday resolves from the committed policy alone", () => {
+  test("no overlay is present, the committed layer answers, and a synthetic overlay would change it", async () => {
+    const composed = harness({ label: "wday030", clockMs: weekdayAt(7, 22) });
+    try {
+      expect(existsSync(join(composed.checkout, ".jaiship/config.local.yaml"))).toBe(false);
+      const committedPath = join(composed.checkout, ".delivery-os/config.yaml");
+      const before = readFileSync(committedPath, "utf8");
+
+      const result = await composed.run(["provider", "resolve", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const data = asRecord(result.data);
+      expect(asRecord(data.decision).kind).toBe("selected");
+      expect(asRecord(data.decision).providerName).toBe("zai-coding-plan");
+      expect(data.parks).toEqual([]);
+
+      // The synthetic overlay (scratch checkout only) makes the Sunday window
+      // govern and open, so the committed-alone answer is not vacuous.
+      mkdirSync(join(composed.checkout, ".jaiship"), { recursive: true });
+      writeFileSync(
+        join(composed.checkout, ".jaiship/config.local.yaml"),
+        [
+          "provider:",
+          "  entries:",
+          "    zai-coding-plan:",
+          "      peak:",
+          "        timezone: UTC",
+          "        startSecondsOfDay: 0",
+          "        endSecondsOfDay: 86399",
+          "        bufferSeconds: 0",
+          "        days: [sun]",
+          "",
+        ].join("\n"),
+      );
+      const overlaid = await composed.run(["provider", "resolve", "--json"]);
+      expect(overlaid.exitCode).toBe(0);
+      expect(asRecord(asRecord(overlaid.data).decision).kind).toBe("parked");
+      expect(readFileSync(committedPath, "utf8")).toBe(before);
     } finally {
       composed.cleanup();
     }

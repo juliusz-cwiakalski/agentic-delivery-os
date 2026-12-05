@@ -1,0 +1,9 @@
+{
+  "providerWindows": {
+    "startSecondsOfDay": 21600,
+    "endSecondsOfDay": 36000,
+    "days": ["mon", "tue", "wed", "thu", "fri"],
+    "boundsBasis": "local seconds of day in each window's own declared zone"
+  },
+  "source": "GH-382 owner directive, weekday 06:00-10:00 local"
+}
