@@ -40,6 +40,8 @@ type Stimulus = {
   readonly status?: number;
   readonly body?: unknown;
   readonly deliveryState?: string;
+  /** The one job-listing page a pipeline read fetches per pipeline. */
+  readonly jobs?: unknown;
 };
 
 const accounting = JSON.parse(readFileSync(join(ROOT, ACCOUNTING), "utf8")) as Accounting;
@@ -82,6 +84,9 @@ const replay = async (
     send: async (request: { method: string; url: string }) => {
       requests.push(`${request.method} ${request.url}`);
       if (stimulus.kind === "transport-failure") throw new Error("network down");
+      if (request.url.includes("/jobs")) {
+        return { status: 200, body: stimulus.jobs ?? [] };
+      }
       return { status: stimulus.status ?? 200, body: stimulus.body };
     },
   };
@@ -190,9 +195,9 @@ const gapBacked = Object.entries(accounting.providers).flatMap(([provider, cells
 );
 
 describe("TC-TAX-013 family replay classification", () => {
-  test("the accounting arms are 9 covered / 7 recorded / 2 gap-backed", () => {
-    expect(covered).toHaveLength(9);
-    expect(recorded).toHaveLength(7);
+  test("the accounting arms are 12 covered / 4 recorded / 2 gap-backed", () => {
+    expect(covered).toHaveLength(12);
+    expect(recorded).toHaveLength(4);
     expect(gapBacked).toHaveLength(2);
     expect(covered.length + recorded.length).toBe(16);
   });
@@ -233,11 +238,13 @@ describe("TC-TAX-013 family replay classification", () => {
       if (entry.family === "pagination-truncation") {
         expect(result.kind).toBe("pagination");
         if (result.kind !== "pagination") throw new Error("expected pagination");
-        expect(result.bound).toBe("none");
+        // GitLab declares a listing bound and fetches one job page; the count
+        // stays absent, which is what keeps the family recorded.
+        expect(result.bound).toBe("declared");
         expect(result.count).toBe("absent");
-        expect(result.requests).toBe(1);
+        expect(result.requests).toBe(2);
         const metadata = observation[entry.provider]?.[entry.cell.operation]?.["pagination-model"];
-        expect(metadata?.value).toBe("bound=none;count=absent");
+        expect(metadata?.value).toBe("bound=declared;count=absent");
         return;
       }
       expect(result.kind).toBe("failure");
@@ -258,16 +265,18 @@ describe("TC-TAX-013 family replay classification", () => {
     for (const entry of gapBacked) {
       expect(entry.cell.posture).toBe("gap-backed");
       expect(entry.cell.gapReason).toBe(
-        entry.provider === "jira" ? "provider-unsupported" : "adapter-not-implemented",
+        entry.provider === "jira" ? "provider-unsupported" : "plan-restriction",
       );
     }
   });
 
   test("both posture arms are non-deletable through independent mutations", async () => {
+    // Re-pointed to a cell that is still a recorded difference: the GitLab
+    // auth-shape cell is covered now, so the unreachable-class arm replays Jira.
     const unreachable = await replay(
-      "gitlab",
+      "jira",
       "auth-shape",
-      accounting.providers.gitlab?.["auth-shape"] as Cell,
+      accounting.providers.jira?.["auth-shape"] as Cell,
     );
     expect(unreachable.kind).toBe("failure");
     if (unreachable.kind !== "failure") throw new Error("expected failure");

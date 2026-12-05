@@ -1,0 +1,337 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04; every read and write body is the GitLab REST reference's documented shape (Merge requests, Pipelines, Jobs APIs) with example hosts and declared placeholders. The pipeline listing is the provider's bare array, each job page carries the provider's own `id` and no `trace`, and the text routes replay the bounded excerpt reader (not a client member) over the same bytes on both transports. Two fields in the read-delivery-request body are NOT documented by the merge-request entity and are carried as declared adapter input: `approvals` (the input of the merge-status table's promotion to `approved`) and `review_threads` (a position this client no longer reads). Their removal is owed work, not a claim that they are documented.",
+  "baseUrl": "https://gitlab.example.com",
+  "apiRoot": "https://gitlab.example.com/api/v4",
+  "addressing": {
+    "projectPath": "project-placeholder",
+    "mrIid": 42,
+    "commitSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+  },
+  "routes": [
+    {
+      "name": "read-delivery-request",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "iid": 42,
+            "id": 4200,
+            "title": "Transport parity request",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/transport-parity",
+            "target_branch": "main-tools",
+            "approvals": 1,
+            "detailed_merge_status": "mergeable",
+            "review_threads": [
+              {
+                "id": "thread-1",
+                "resolved": true,
+                "notes": [
+                  {
+                    "id": 1
+                  },
+                  {
+                    "id": 2
+                  }
+                ]
+              }
+            ],
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions?per_page=100",
+          "status": 200,
+          "body": [
+            {
+              "id": "thread-1",
+              "notes": [
+                {
+                  "id": 1,
+                  "resolvable": true,
+                  "resolved": true
+                },
+                {
+                  "id": 2,
+                  "resolvable": true,
+                  "resolved": true
+                }
+              ]
+            },
+            {
+              "id": "thread-2",
+              "notes": [
+                {
+                  "id": 3,
+                  "resolvable": true,
+                  "resolved": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read-pipeline-run",
+      "member": "readPipelineRun",
+      "argument": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678&per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 501,
+              "iid": 11,
+              "project_id": 7,
+              "status": "success",
+              "source": "push",
+              "ref": "main-tools",
+              "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "created_at": "2026-12-04T09:00:00.000Z",
+              "updated_at": "2026-12-04T09:20:00.000Z"
+            }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines/501/jobs?per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 9001,
+              "name": "typecheck",
+              "status": "success",
+              "stage": "test",
+              "created_at": "2026-12-04T09:00:01.000Z",
+              "started_at": "2026-12-04T09:00:02.000Z",
+              "finished_at": "2026-12-04T09:04:02.000Z",
+              "duration": 240.0,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "write-delivery-request-create",
+      "member": "writeDeliveryRequest",
+      "argument": {
+        "kind": "create",
+        "sourceRef": "feat/GH-337/transport-parity",
+        "targetRef": "main-tools",
+        "title": "Transport parity create",
+        "body": "Transport parity body"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/projects/project-placeholder/merge_requests",
+          "status": 201,
+          "body": {
+            "iid": 43,
+            "id": 4300,
+            "title": "Transport parity create",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/transport-parity",
+            "target_branch": "main-tools",
+            "approvals": 0,
+            "detailed_merge_status": "mergeable",
+            "sha": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ]
+    },
+    {
+      "name": "write-delivery-request-update",
+      "member": "writeDeliveryRequest",
+      "argument": {
+        "kind": "update",
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "title": "Transport parity update"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "iid": 42,
+            "id": 4200,
+            "title": "Transport parity update",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/transport-parity",
+            "target_branch": "main-tools",
+            "approvals": 1,
+            "detailed_merge_status": "mergeable",
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ]
+    },
+    {
+      "name": "resolve-delivery-thread",
+      "member": "resolveDeliveryThread",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "threadId": "discussion-1"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions/discussion-1?resolved=true",
+          "status": 200,
+          "body": {
+            "id": "discussion-1",
+            "notes": [
+              {
+                "id": 9001,
+                "resolvable": true,
+                "resolved": true,
+                "author": {
+                  "username": "reviewer-placeholder"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "merge-delivery-request",
+      "member": "mergeDeliveryRequest",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash",
+        "commitTitle": "chore: transport parity",
+        "commitMessage": "Transport parity body"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 200,
+          "body": {
+            "iid": 42,
+            "state": "merged",
+            "squash_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-not-found",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 404,
+          "body": {
+            "message": "not found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-other-non-2xx",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 500,
+          "body": {
+            "message": "server"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-malformed",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "unexpected": "shape"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-delivery-request-transport-failure",
+      "member": "readDeliveryRequest",
+      "argument": 42,
+      "requests": []
+    },
+    {
+      "name": "read-log-excerpt-text",
+      "reader": "readLogExcerpt",
+      "argument": "9002",
+      "provenance": "Jobs API 'Get a job trace' with a text/plain body: the 26-byte reference body is the committed loopback capture's `text-200` arm (tests/fixtures/providers/gitlab/glab-loopback-capture.json, served bytes: leading CRLF, indentation, two CRLF line endings and a trailing CRLF).",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt"
+        }
+      ]
+    },
+    {
+      "name": "read-log-excerpt-json-parsable-text",
+      "reader": "readLogExcerpt",
+      "argument": "9002",
+      "provenance": "Jobs API 'Get a job trace' with a text/plain body whose whole text parses as one JSON object: a trace is raw text under a text-declared request and is never JSON-parsed, so the bytes are the excerpt. The body is tests/fixtures/providers/gitlab/log-traces/json-object.txt.",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-object.txt"
+        }
+      ]
+    },
+    {
+      "name": "read-log-excerpt-cap-boundary",
+      "reader": "readLogExcerpt",
+      "argument": "9202",
+      "provenance": "Jobs API 'Get a job trace' with a body longer than the one fixed 8192-byte cap; the cap is adapter data and truncation is the only authority it reports.",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9202/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/over-cap.txt"
+        }
+      ]
+    }
+  ]
+}

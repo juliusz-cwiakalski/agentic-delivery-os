@@ -22,8 +22,8 @@
     },
     {
       "trapName": "GL339-AUTH-SHAPE",
-      "providerBehavior": "A GitLab non-2xx response is built without a structured status, so an authorization rejection is not distinguishable from a transport failure.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed and the failure owns no httpStatus property; the difference is recorded as failure-classification.",
+      "providerBehavior": "A GitLab authorization rejection is a non-2xx response that carries its own structured HTTP status (401), so it is distinguishable from a transport failure.",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 401; the failure owns its httpStatus, and the family's posture is covered rather than a recorded failure-classification difference.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/auth-shape.json#/stimulus"
     },
     {
@@ -34,21 +34,57 @@
     },
     {
       "trapName": "GL339-RATE-LIMIT",
-      "providerBehavior": "A GitLab throttled response is built without a structured status.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed because the status is structurally absent.",
+      "providerBehavior": "A GitLab throttled response is a non-2xx response that carries its own structured HTTP status (429).",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 429; the failure owns its httpStatus and is not mistaken for a status-less transport failure.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/rate-limit.json#/stimulus"
     },
     {
       "trapName": "GL339-PAYLOAD-SHAPE",
-      "providerBehavior": "A GitLab 2xx body that does not decode is a status-less payload failure.",
-      "expectedNormalizedOutcome": "read-delivery-request resolves to tracker.transport.failed and the difference is recorded as failure-classification.",
+      "providerBehavior": "A GitLab 2xx body that does not decode to the expected shape is a genuinely malformed provider payload, not a status-less failure.",
+      "expectedNormalizedOutcome": "read-delivery-request resolves to the payload failure carrying the structured status 200; the failure owns its httpStatus and the family's posture is covered.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/payload-shape.json#/stimulus"
     },
     {
       "trapName": "GL339-PAGINATION-TRUNCATION",
-      "providerBehavior": "A GitLab pipeline read declares no page bound and reports no page count.",
-      "expectedNormalizedOutcome": "read-pipeline-run returns a bare item list with no declared bound and no reported count, so the family is recorded through pagination-model.",
+      "providerBehavior": "A GitLab pipeline read declares a bounded listing page and reports no page count; a page whose returned length reaches the declared size is treated as possibly truncated.",
+      "expectedNormalizedOutcome": "read-pipeline-run sends the declared bound, reports no count, and fails the read when the listing page's returned length reaches the declared size instead of presenting a possibly partial pipeline set as complete; the family stays recorded through pagination-model.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/pagination-truncation.json#/stimulus"
+    },
+    {
+      "trapName": "GITLAB-DISCUSSION-THREADS",
+      "providerBehavior": "GitLab exposes review discussions on a separate bounded page, and only a discussion the provider marks resolvable is a review thread.",
+      "expectedNormalizedOutcome": "read-delivery-request issues one discussions page at the declared size, returns only resolvable discussions as threads with the provider's count and asserted author facts, and fails the read when the page's returned length reaches the declared size instead of presenting a short thread set.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/discussions.json#/read"
+    },
+    {
+      "trapName": "GITLAB-CONTENT-WRITE-DRAFT",
+      "providerBehavior": "GitLab expresses a draft merge request through a marker in the title, while the provider also reports a `draft` fact.",
+      "expectedNormalizedOutcome": "write-delivery-request transmits the declared marker in the title, the normalized view reads `reviewState: draft`, and the provider-asserted title carries no draft marker.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/merge-requests.json#/merge_requests/1"
+    },
+    {
+      "trapName": "GITLAB-SQUASH-LANDING",
+      "providerBehavior": "GitLab carries the squash commit metadata as one field with no separate subject and body.",
+      "expectedNormalizedOutcome": "merge-delivery-request composes the crafted title as the subject line and the crafted message as the body in that order into the one squash field, lands once with the expected-head guard, and reports the landing identity only when the provider supplies it.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/merge-requests.json#/merge_requests/2"
+    },
+    {
+      "trapName": "GITLAB-DISCUSSION-RESOLUTION",
+      "providerBehavior": "GitLab resolves a discussion through its own endpoint and answers with the discussion whose notes carry the resolution facts; a deleted discussion answers 404.",
+      "expectedNormalizedOutcome": "resolve-delivery-thread issues one write, reports success only when the returned thread is observed resolved, and classifies every non-2xx (404 included) as the payload failure carrying its structured status.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/discussions.json#/read"
+    },
+    {
+      "trapName": "GITLAB-PIPELINE-JOBS-1N",
+      "providerBehavior": "GitLab lists pipeline jobs on a separate endpoint per pipeline, and the listing carries no job details.",
+      "expectedNormalizedOutcome": "read-pipeline-run issues one bounded listing plus at most one job-listing request per pipeline, returns every pipeline with its own jobs and trace addresses, identifies a failed job, and copies the provider timestamps verbatim.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/pipelines-jobs.json#/jobs"
+    },
+    {
+      "trapName": "GITLAB-LOG-EXCERPT-BOUND",
+      "providerBehavior": "GitLab yields a job trace as text, and the trace can exceed any reasonable excerpt cap.",
+      "expectedNormalizedOutcome": "readLogExcerpt performs one request with no pagination, returns a faithful multi-byte-safe prefix under one fixed 8192-byte cap, reports truncation through the flag (not through a marker in the text), and never renders, logs or persists the text.",
+      "fixtureReference": "tests/fixtures/providers/gitlab/log-excerpt.json#/cases/overCap"
     }
   ]
 }

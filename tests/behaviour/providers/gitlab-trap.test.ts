@@ -6,12 +6,14 @@
  * before detailed) and must fail naming the trap entry.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { TRACKER_ERROR_CLASS_IDS, TRACKER_FAMILY_OUTCOMES } from "@delivery-os/testkit";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import {
   createGitLabClient,
   type GitLabClient,
 } from "../../../packages/adapters/src/gitlab/client";
+import { createGitLabLogExcerptReader } from "../../../packages/adapters/src/gitlab/log-excerpt";
 import {
   createGitLabReviewStateResolver,
   GITLAB_MERGE_STATUS_RULES,
@@ -49,6 +51,7 @@ import {
 const FIXTURES = "tests/fixtures/providers/gitlab";
 const TRAPS = "tests/fixtures/providers/traps";
 const MERGE_REQUESTS = `${FIXTURES}/merge-requests.json`;
+const DISCUSSIONS = `${FIXTURES}/discussions.json`;
 const PIPELINES = `${FIXTURES}/pipelines-per-commit.json`;
 const MERGE_ASYNC = `${FIXTURES}/merge-status-async.json`;
 const MERGE_MULTIVALUED = `${FIXTURES}/merge-status-multivalued.json`;
@@ -78,8 +81,16 @@ const context: GitLabNormalizationContext = { systemName: instance.instanceName 
 const mergeRequestUrl = (iid: number): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}`;
 
+const PROJECT_API_ROOT = `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}`;
+
 const pipelinesUrl = (sha: string): string =>
-  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}`;
+  `${PROJECT_API_ROOT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`;
+
+const jobsUrl = (pipelineId: string | number): string =>
+  `${PROJECT_API_ROOT}/pipelines/${encodeURIComponent(String(pipelineId))}/jobs?per_page=20`;
+
+const discussionsUrl = (iid: number): string =>
+  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}/discussions?per_page=100`;
 
 const clientFor = (routes: readonly FixtureRoute[]): GitLabClient =>
   createGitLabClient({
@@ -90,8 +101,13 @@ const clientFor = (routes: readonly FixtureRoute[]): GitLabClient =>
   });
 
 const mergeRequests = arrayField(readJson(MERGE_REQUESTS), "merge_requests");
+const discussions = arrayField(readJson(DISCUSSIONS), "read");
 const pipelineFixture = readJson(PIPELINES);
 const pipelines = arrayField(pipelineFixture, "pipelines");
+const pipelineJobPages = requireRecord(
+  requireRecord(pipelineFixture, "pipelines").jobs,
+  "job pages",
+);
 const pipelineSha = stringField(pipelineFixture, "sha");
 
 const itemAt = <T>(items: readonly T[], index: number): T => {
@@ -118,7 +134,10 @@ const mergeInput = (value: unknown): GitLabMergeStatusInput => {
 // --- TC-GITLAB-001: MR reads ------------------------------------------------
 
 const mergedRequestView = async (iid: number, body: unknown): Promise<DeliveryRequest> => {
-  const client = clientFor([{ url: mergeRequestUrl(iid), body }]);
+  const client = clientFor([
+    { url: mergeRequestUrl(iid), body },
+    { url: discussionsUrl(iid), body: discussions },
+  ]);
   return requireValue(await client.readDeliveryRequest(iid), `MR !${iid}`);
 };
 
@@ -129,18 +148,36 @@ describe("TC-GITLAB-001 MR reads normalize to DeliveryRequest", () => {
     expect(view.sourceRef).toBe("feat/GH-188/client-seeds-trap-catalogs");
     expect(view.targetRef).toBe("main-tools");
     expect(view.reviewState).toBe("approved");
+    // Threads come from the discussion surface; only resolvable discussions
+    // become threads, the count is the provider's, and the author facts are
+    // asserted where the provider asserts them.
     expect(view.threads).toEqual([
-      { threadId: "thread-1", resolved: true, commentCount: 2 },
-      { threadId: "thread-2", resolved: false, commentCount: 1 },
+      {
+        threadId: "thread-1",
+        resolved: true,
+        commentCount: 3,
+        authorLogin: "owner-placeholder",
+        authorKind: "human",
+      },
+      {
+        threadId: "thread-2",
+        resolved: false,
+        commentCount: 1,
+        authorLogin: "reviewer-placeholder",
+        authorKind: "human",
+      },
+      { threadId: "thread-4", resolved: true, commentCount: 1 },
     ]);
+    expect(view.title).toBe("Client seeds with trap catalogs");
   });
 
   test("a draft MR stays draft and no provider-native field leaks", async () => {
     const view = await mergedRequestView(43, itemAt(mergeRequests, 1));
     expect(view.reviewState).toBe("draft");
     expect(Object.keys(view).sort()).toEqual(
-      ["identity", "reviewState", "sourceRef", "targetRef", "threads"].sort(),
+      ["identity", "reviewState", "sourceRef", "targetRef", "threads", "title"].sort(),
     );
+    expect(view.title).toBe("follow-up seed");
     const serialized = JSON.stringify(view);
     for (const native of ["detailed_merge_status", "source_branch", "web_url", "iid"]) {
       expect(serialized).not.toContain(native);
@@ -173,27 +210,40 @@ const pipelineCheck = async (
     }
     expect(run.traceEvidence.length).toBeGreaterThan(0);
   }
-  // Order-insensitive: the same set from a reversed payload.
-  const reversed = normalizePipelines(
-    { pipelines: [...pipelines].reverse() },
-    context,
-    pipelineSha,
-  );
+  // Order-insensitive: the same set from a reversed payload, with the fetched
+  // job pages mapped by pipeline identity.
+  const jobsByPipeline = new Map<string, unknown>();
+  for (const pipeline of pipelines) {
+    const record = requireRecord(pipeline, "pipeline");
+    jobsByPipeline.set(String(record.id), pipelineJobPages[String(record.id)]);
+  }
+  const reversed = normalizePipelines([...pipelines].reverse(), context, pipelineSha, {
+    jobsByPipeline,
+    traceBaseUrl: PROJECT_API_ROOT,
+  });
   const reversedRuns = requireValue(reversed, "reversed pipelines");
   expect(reversedRuns.map((run) => run.identity.entityId).sort()).toEqual(identities);
 };
 
+const pipelineJobsRoute = (pipeline: unknown): FixtureRoute => {
+  const record = requireRecord(pipeline, "pipeline");
+  const id = record.id;
+  if (typeof id !== "number" && typeof id !== "string") throw new Error("pipeline has no id");
+  return { url: jobsUrl(id), body: pipelineJobPages[String(id)] };
+};
+
 const defaultPipelineReader = async (sha: string): Promise<readonly PipelineRun[]> => {
-  const client = clientFor([{ url: pipelinesUrl(sha), body: pipelineFixture }]);
+  const client = clientFor([
+    { url: pipelinesUrl(sha), body: pipelines },
+    ...pipelines.map((pipeline) => pipelineJobsRoute(pipeline)),
+  ]);
   return requireValue(await client.readPipelineRun(sha), PIPELINES);
 };
 
 const dropOnePipelineReader = async (sha: string): Promise<readonly PipelineRun[]> => {
   const client = clientFor([
-    {
-      url: pipelinesUrl(sha),
-      body: { provenance: "mutation-control", sha, pipelines: pipelines.slice(0, 1) },
-    },
+    { url: pipelinesUrl(sha), body: pipelines.slice(0, 1) },
+    ...pipelines.slice(0, 1).map((pipeline) => pipelineJobsRoute(pipeline)),
   ]);
   return requireValue(await client.readPipelineRun(sha), "dropped pipeline control");
 };
@@ -312,7 +362,180 @@ const familyFixture = (family: string): void => {
     throw new Error(`${family}: classification ${String(classification)} is not declared`);
 };
 
+const discussionPage = arrayField(readJson(DISCUSSIONS), "read");
+
+const writeClient = (routes: readonly FixtureRoute[]): GitLabClient =>
+  createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport: createFixtureTransport(routes),
+  });
+
+const draftCheck = async (): Promise<void> => {
+  const client = writeClient([
+    {
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests`,
+      method: "POST",
+      status: 201,
+      body: {
+        iid: 43,
+        id: 4300,
+        title: "Draft: Crafted follow-up",
+        state: "opened",
+        draft: true,
+        source_branch: "feat/x",
+        target_branch: "main-tools",
+        detailed_merge_status: "draft_status",
+      },
+    },
+  ]);
+  const created = requireValue(
+    await client.writeDeliveryRequest({
+      kind: "create",
+      sourceRef: "feat/x",
+      targetRef: "main-tools",
+      title: "Crafted follow-up",
+      body: "Body",
+      draft: true,
+    }),
+    "draft create",
+  );
+  expect(created.reviewState).toBe("draft");
+  expect(created.title).toBe("Crafted follow-up");
+};
+
+const landingCheck = async (): Promise<void> => {
+  const transport = createFixtureTransport([
+    {
+      url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/42/merge`,
+      method: "PUT",
+      body: { iid: 42, state: "merged", squash_commit_sha: "c".repeat(40) },
+    },
+  ]);
+  const client = createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport,
+  });
+  requireValue(
+    await client.mergeDeliveryRequest({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      strategy: "squash",
+      commitTitle: "Subject",
+      commitMessage: "Body",
+    }),
+    "landing",
+  );
+  const body = JSON.parse(String(transport.requests[0]?.body)) as Record<string, unknown>;
+  expect(body.squash_commit_message).toBe("Subject\n\nBody");
+  expect(body.squash).toBe(true);
+};
+
+const resolutionCheck = async (): Promise<void> => {
+  const url = `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/42/discussions/thread-1?resolved=true`;
+  const client = writeClient([
+    {
+      url,
+      method: "PUT",
+      body: {
+        id: "thread-1",
+        notes: [{ id: 1, resolvable: true, resolved: true }],
+      },
+    },
+  ]);
+  const thread = requireValue(
+    await client.resolveDeliveryThread({
+      deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+      threadId: "thread-1",
+    }),
+    "resolution",
+  );
+  expect(thread.resolved).toBe(true);
+  const notFound = await writeClient([
+    { url, method: "PUT", status: 404, body: { message: "gone" } },
+  ]).resolveDeliveryThread({
+    deliveryRequest: { systemName: instance.instanceName, entityId: "42" },
+    threadId: "thread-1",
+  });
+  expect(notFound.ok).toBe(false);
+  if (!notFound.ok) expect(notFound.httpStatus).toBe(404);
+};
+
+const jobsCompositionCheck = async (): Promise<void> => {
+  const depth = requireRecord(
+    readJson("tests/fixtures/providers/gitlab/pipelines-jobs.json"),
+    "depth",
+  );
+  const sha = String(depth.sha);
+  const listing = depth.listing;
+  if (!Array.isArray(listing)) throw new Error("the provider's pipeline listing is a bare array");
+  const jobPages = requireRecord(depth.jobs, "jobs");
+  const transport = createFixtureTransport([
+    {
+      url: pipelinesUrl(sha),
+      body: listing,
+    },
+    ...Object.entries(jobPages).map(([id, body]) => ({ url: jobsUrl(id), body })),
+  ]);
+  const client = createGitLabClient({
+    instance,
+    credentials,
+    projectPath: PROJECT_PATH,
+    transport,
+  });
+  const runs = requireValue(await client.readPipelineRun(sha), "pipelines");
+  expect(transport.requests).toHaveLength(4);
+  expect(runs.flatMap((run) => run.jobs).some((job) => job.jobState === "failed")).toBe(true);
+};
+
+const excerptBoundCheck = async (): Promise<void> => {
+  const trace = readFileSync("tests/fixtures/providers/gitlab/log-traces/over-cap.txt", "utf8");
+  const reader = createGitLabLogExcerptReader({
+    instance,
+    credentials,
+    repositoryPath: PROJECT_PATH,
+    transport: createFixtureTransport([
+      {
+        url: `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/jobs/9102/trace`,
+        body: trace,
+      },
+    ]),
+  });
+  const excerpt = requireValue(await reader.readLogExcerpt("9102"), "excerpt");
+  expect(excerpt.truncated).toBe(true);
+  expect(excerpt.byteLength).toBe(8192);
+};
+
 const defaultAssertions: TrapAssertions = {
+  "GITLAB-DISCUSSION-THREADS": async () => {
+    const client = clientFor([
+      { url: mergeRequestUrl(42), body: itemAt(mergeRequests, 0) },
+      { url: discussionsUrl(42), body: discussionPage },
+    ]);
+    const view = requireValue(await client.readDeliveryRequest(42), "threads");
+    expect(view.threads.map((thread) => thread.threadId)).toEqual([
+      "thread-1",
+      "thread-2",
+      "thread-4",
+    ]);
+    const full = clientFor([
+      { url: mergeRequestUrl(42), body: itemAt(mergeRequests, 0) },
+      {
+        url: discussionsUrl(42),
+        body: arrayField(readJson(DISCUSSIONS), "atBound"),
+      },
+    ]);
+    const failed = await full.readDeliveryRequest(42);
+    expect(failed.ok).toBe(false);
+  },
+  "GITLAB-CONTENT-WRITE-DRAFT": draftCheck,
+  "GITLAB-SQUASH-LANDING": landingCheck,
+  "GITLAB-DISCUSSION-RESOLUTION": resolutionCheck,
+  "GITLAB-PIPELINE-JOBS-1N": jobsCompositionCheck,
+  "GITLAB-LOG-EXCERPT-BOUND": excerptBoundCheck,
+
   "GL-PIPELINE-MULTIPLICITY": () => pipelineCheck(defaultPipelineReader),
   "GL-MERGE-STATUS-ASYNC": () => {
     mergeAsyncCheck(resolveGitLabReviewState);
@@ -351,6 +574,12 @@ describe("TC-TRAP-002 GitLab trap catalog replays offline", () => {
       "GL339-RATE-LIMIT",
       "GL339-PAYLOAD-SHAPE",
       "GL339-PAGINATION-TRUNCATION",
+      "GITLAB-DISCUSSION-THREADS",
+      "GITLAB-CONTENT-WRITE-DRAFT",
+      "GITLAB-SQUASH-LANDING",
+      "GITLAB-DISCUSSION-RESOLUTION",
+      "GITLAB-PIPELINE-JOBS-1N",
+      "GITLAB-LOG-EXCERPT-BOUND",
     ]);
   });
 

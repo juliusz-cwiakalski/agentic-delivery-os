@@ -13,6 +13,7 @@ import type { ConfigValue } from "../../packages/core/src/contracts/config";
 import { PARK_CAUSES, PROVIDER_SKIP_REASONS } from "../../packages/core/src/contracts/provider";
 import { resolveConfig } from "../../packages/core/src/index";
 import { createProviderFactsProbe, selectProfile } from "../../packages/core/src/provider/index";
+import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import {
   parseAndValidateProviderConfiguration,
   parseProviderConfiguration,
@@ -43,8 +44,31 @@ describe("TC-PROV-003 shipped defaults", () => {
       endSecondsOfDay: 36000,
       bufferSeconds: 7200,
     });
+    expect(Object.hasOwn(parsed.config.entries["zai-coding-plan"]?.peak ?? {}, "days")).toBe(false);
     expect(parsed.config.defaultChain).toBeUndefined();
     expect(parsed.config.chains).toEqual({});
+  });
+
+  test("TC-WDAY-017 the shipped default stays day-less and parks on all seven civil weekdays", () => {
+    const resolved = resolveConfig();
+    if (!resolved.ok) throw new Error(`defaults failed: ${JSON.stringify(resolved.error)}`);
+    // No defaults-layer origin exists for a `days` path: the shipped window is
+    // day-less and the defaults layer never rewrites an absent declaration.
+    const dayOrigins = Object.keys(resolved.value.origins).filter(
+      (path) => path.endsWith(".days") || path.includes(".days["),
+    );
+    expect(dayOrigins).toEqual([]);
+    const parsed = shipped();
+    if (!parsed.ok) throw new Error("defaults did not parse");
+    const peak = parsed.config.entries["zai-coding-plan"]?.peak;
+    if (peak === undefined) throw new Error("the shipped peak window is missing");
+    for (let offset = 0; offset < 7; offset += 1) {
+      const nowMs = Date.UTC(2026, 5, 1 + offset, 7, 0, 0);
+      expect([offset, evaluatePeakWindow(peak, nowMs, UTC_ZONE_FACTS).status]).toEqual([
+        offset,
+        "parked",
+      ]);
+    }
   });
 
   test("optional defaults materialize exactly as Appendix B documents", () => {
@@ -619,5 +643,120 @@ describe("GH-377 TC-PROFILE-085 chain resolution with no parks and the closed sk
       "chain-exhausted",
       "reevaluation-cap",
     ]);
+  });
+});
+
+/* ------------------------------ GH-382 day list ------------------------------ */
+
+const peakConfig = (peak: Record<string, unknown>): Record<string, unknown> => ({
+  provider: {
+    credentials: { zai: { sourceKey: { style: "literal", name: "ZAI_API_KEY" } } },
+    entries: { "provider-a": { class: "subscription", peak } },
+    chains: { main: { entries: ["provider-a"], allowPaidFallback: false } },
+  },
+});
+
+const origin = { layer: "repository-committed" as const, file: "config.yaml", line: 1 };
+const originsOf = (value: unknown, prefix = "", out: Record<string, typeof origin> = {}) => {
+  if (prefix) out[prefix] = origin;
+  if (Array.isArray(value))
+    value.forEach((child, index) => {
+      originsOf(child, `${prefix}[${index}]`, out);
+    });
+  else if (value && typeof value === "object")
+    for (const [key, child] of Object.entries(value))
+      originsOf(child, prefix ? `${prefix}.${key}` : key, out);
+  return out;
+};
+
+describe("TC-WDAY-014 a provider-entry days: [] is refused naming the field", () => {
+  test("both the standalone and the validated entry paths refuse entries.provider-a.peak.days", () => {
+    const values = peakConfig({
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      days: [],
+    });
+    for (const parse of [parseProviderConfiguration, parseAndValidateProviderConfiguration]) {
+      const parsed = parse(values as never);
+      expect(parsed.ok).toBe(false);
+      if (parsed.ok) continue;
+      expect(parsed.error.code).toBe("provider.chain.invalid");
+      expect(parsed.error.detail).toBe("entries.provider-a.peak.days");
+    }
+  });
+});
+
+describe("TC-WDAY-015 provider-entry unknown and repeated tokens are refused naming the field", () => {
+  test("unknown, upper-case, repeated and empty tokens refuse; a valid list parses", () => {
+    for (const days of [["monday"], ["MON"], ["mon", "mon"], [""]]) {
+      const parsed = parseProviderConfiguration(
+        peakConfig({
+          timezone: "UTC",
+          startSecondsOfDay: 21600,
+          endSecondsOfDay: 36000,
+          days,
+        }) as never,
+      );
+      expect([days, parsed.ok]).toEqual([days, false]);
+      if (!parsed.ok) expect(parsed.error.detail).toBe("entries.provider-a.peak.days");
+    }
+    const valid = parseProviderConfiguration(
+      peakConfig({
+        timezone: "UTC",
+        startSecondsOfDay: 21600,
+        endSecondsOfDay: 36000,
+        days: ["mon", "tue"],
+      }) as never,
+    );
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.config.entries["provider-a"]?.peak?.days).toEqual(["mon", "tue"]);
+  });
+});
+
+describe("TC-WDAY-016 a non-list provider days is refused at the schema layer", () => {
+  test("a non-list value refuses under config.value.invalid with no partial configuration", () => {
+    for (const days of ["mon", { mon: true }]) {
+      const values = peakConfig({
+        timezone: "UTC",
+        startSecondsOfDay: 21600,
+        endSecondsOfDay: 36000,
+        days,
+      });
+      const resolved = resolveConfig({
+        sources: [
+          { layer: "repository-committed", values: values as never, origins: originsOf(values) },
+        ],
+      });
+      expect([days, resolved.ok]).toEqual([days, false]);
+      if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
+    }
+  });
+
+  test("a non-string element is named by the parser, and weekdaysOnly is an unknown key", () => {
+    const nonString = parseProviderConfiguration(
+      peakConfig({
+        timezone: "UTC",
+        startSecondsOfDay: 21600,
+        endSecondsOfDay: 36000,
+        days: ["mon", 7],
+      }) as never,
+    );
+    expect(nonString.ok).toBe(false);
+    if (!nonString.ok) expect(nonString.error.detail).toBe("entries.provider-a.peak.days");
+
+    const values = peakConfig({
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      weekdaysOnly: true,
+    });
+    const resolved = resolveConfig({
+      sources: [
+        { layer: "repository-committed", values: values as never, origins: originsOf(values) },
+      ],
+    });
+    expect(resolved.ok).toBe(false);
+    if (!resolved.ok) expect(resolved.error.code).toBe("config.key.unknown");
   });
 });

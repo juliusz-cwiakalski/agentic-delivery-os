@@ -1,0 +1,11 @@
+{
+  "provenance": "captured 2026-12-04 on the TDR-0085 reference host from the installed package /snap/bin/glab (glab 1.135.0, build 7806b38); no live run is performed in CI and recapture is a documented manual step",
+  "command": "glab --version",
+  "package": "/snap/bin/glab",
+  "build": "7806b38",
+  "capturedAt": "2026-12-04",
+  "exitCode": 0,
+  "stdout": "glab 1.135.0 (7806b38)\n",
+  "stderr": "",
+  "expectedVersion": "1.135.0"
+}

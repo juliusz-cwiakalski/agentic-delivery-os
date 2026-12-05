@@ -81,3 +81,8 @@ export const SYDNEY_STEPS: readonly ZoneStep[] = [
 export const TOKYO_STEPS: readonly ZoneStep[] = [
   { fromMs: Date.parse("2026-01-01T00:00:00.000Z"), offsetSeconds: 32_400 },
 ];
+
+/** `Pacific/Honolulu` (`-10:00`, no DST) for the westward civil-weekday complement. */
+export const HONOLULU_STEPS: readonly ZoneStep[] = [
+  { fromMs: Date.parse("2026-01-01T00:00:00.000Z"), offsetSeconds: -36_000 },
+];

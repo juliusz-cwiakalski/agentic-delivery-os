@@ -3,6 +3,7 @@
  * the confirmation requirement, and the declared removal order (F-10; NFR-11).
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createNodeInstallFilePort } from "../../packages/adapters/src/file/index";
@@ -14,11 +15,18 @@ import {
   type FixtureArtifact,
   removeFixtureArtifact,
 } from "../fixtures/install/artifact";
+import { destinationNamesOf, plantSentinels } from "../fixtures/install/definitions/destination";
+import { createFakeGitPort, resolvedCheckout } from "../fixtures/install/definitions/git";
+import {
+  createDefinitionsSource,
+  createProductNamedDefinitionsSource,
+} from "../fixtures/install/definitions/source";
 import {
   createInstallRuntime,
   createInstallScratch,
   fixtureIdentity,
   type InstallScratch,
+  readRecordText,
   snapshotTree,
 } from "../fixtures/install/home";
 import { writeHeader } from "../fixtures/install/state-roots";
@@ -262,6 +270,101 @@ describe("TC-INST-056 the removal order leaves the recoverable members after a p
       expect(existsSync(target.slotPath)).toBe(true);
       expect(existsSync(target.recordPath)).toBe(true);
     } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-003 install uninstall removes no definition file", () => {
+  test("a populated definitions destination is untouched and the removal list names none of it", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "life003" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = (artifact: string) =>
+        createInstallRuntime({
+          scratch: target,
+          runningArtifactPath: artifact,
+          identity: fixtureIdentity(),
+          git: resolvedCheckout(source.checkout),
+          commitRead: fake.git.readCommit,
+          statusRead: fake.git.readStatus,
+          environment: { HOME: target.home, SHELL: "/bin/sh" },
+        });
+      await invoke(runtime(running.path), []);
+      const destinationRoot = join(target.home, ".config/opencode");
+      plantSentinels(destinationRoot);
+      const definitionsBefore = snapshotTree(destinationRoot);
+      const outcome = await invoke(runtime(target.destinationPath), ["uninstall"]);
+      expect(outcome.error).toBeUndefined();
+      expect(snapshotTree(destinationRoot)).toEqual(definitionsBefore);
+      const removed = (dataOf(outcome).removed as readonly string[]) ?? [];
+      expect(removed.filter((path) => path.startsWith(destinationRoot))).toEqual([]);
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-004 the shell uninstaller's removal is not durable on a managed host", () => {
+  test("the next install re-creates and records the set the shell uninstaller removed", async () => {
+    const target = fresh();
+    const source = createProductNamedDefinitionsSource("life004");
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = (artifact: string) =>
+        createInstallRuntime({
+          scratch: target,
+          runningArtifactPath: artifact,
+          identity: fixtureIdentity(),
+          git: resolvedCheckout(source.checkout),
+          commitRead: fake.git.readCommit,
+          statusRead: fake.git.readStatus,
+          environment: { HOME: target.home, SHELL: "/bin/sh" },
+        });
+      await invoke(runtime(running.path), []);
+      const destinationRoot = join(target.home, ".config/opencode");
+      const installed = snapshotTree(destinationRoot);
+      expect(installed.length).toBeGreaterThan(0);
+      expect(destinationNamesOf(destinationRoot, "agents")).toEqual(source.agents);
+      expect(destinationNamesOf(destinationRoot, "commands")).toEqual(source.commands);
+      // The shell uninstaller removes exactly the product's names by name.
+      const removed = spawnSync(
+        "bash",
+        [join(process.cwd(), "scripts/uninstall.sh"), "--global", "--force"],
+        {
+          encoding: "utf8",
+          env: {
+            HOME: target.home,
+            OPENCODE_GLOBAL_DIR: destinationRoot,
+            ADOS_HOME: join(target.home, ".ados"),
+            PATH: process.env.PATH ?? "",
+          },
+        },
+      );
+      expect(removed.status).toBe(0);
+      expect(destinationNamesOf(destinationRoot, "agents")).toEqual([]);
+      // The next install re-creates the set and records it: the removal is not durable.
+      const reinstall = await invoke(runtime(running.path), []);
+      expect((dataOf(reinstall).definitions as { readonly disposition?: string }).disposition).toBe(
+        "installed",
+      );
+      expect(destinationNamesOf(destinationRoot, "agents")).toEqual(source.agents);
+      const record = JSON.parse(readRecordText(target) ?? "{}") as {
+        readonly definitions?: { readonly revision?: { readonly commit?: string } };
+      };
+      expect(record.definitions?.revision?.commit).toBe(fixtureIdentity().commit);
+    } finally {
+      source.dispose();
       target.dispose();
     }
   });

@@ -206,11 +206,11 @@ reset (an absent or `null` reset) reports it, and both DeepSeek top-up refusals
 — `is_available: false` and a balance below the floor — reuse it under
 `provider.quota.exceeded` and the `quota-exhausted` condition with their own
 top-up failure class, never as an outage and never as a new code. Evidence is
-closed to the fourteen park fields (the delivered eight plus `timezone` and the
-five budget fields) plus `parkName`, `parkExpiresAt`, and `announcementCode`;
-announcement evidence is projected at runtime through that closed
-seventeen-field allowlist, so non-allowlisted keys are dropped. No raw body,
-authorization header, credential value, or endpoint userinfo is retained.
+closed to the fifteen park fields (the delivered eight plus `timezone`, the five
+budget fields, and the governing `days`) plus `parkName`, `parkExpiresAt`, and
+`announcementCode`; announcement evidence is projected at runtime through that
+closed eighteen-field allowlist, so non-allowlisted keys are dropped. No raw
+body, authorization header, credential value, or endpoint userinfo is retained.
 
 ## Configuration
 
@@ -238,10 +238,13 @@ are visible in review and to CI:
 - **Chains.** The default chain `subscription-first` walks the subscription entry
   first and allows the declared paid fallback; `subscription-only` is the
   never-pay chain — the subscription entry alone, with paid fallback disallowed.
-- **Admission pause.** Each entry's declared peak closes admission **every day**
-  from 01:00 to 10:00 UTC: the subscription's buffered peak `[04:00, 10:00)` plus
-  the paid rail's `01:00–10:00` union window. Because the window model is daily,
-  weekends and the Chinese public holidays are paused as well.
+- **Admission pause.** Each entry's declared peak is a weekday-only window that
+  closes admission on Monday through Friday from 06:00 to 10:00 UTC. Both
+  committed provider windows declare `days: [mon, tue, wed, thu, fri]` over the
+  `UTC` zone, and the day is evaluated on the declared zone's civil weekday; the
+  subscription's 7200-second buffer opens its pause at 04:00 on a weekday.
+  Weekends and the Chinese public holidays are **not** restricted: a Saturday or
+  Sunday resolves and dispatches normally.
 - **Ceilings.** A trailing-day cost ceiling of 20 **parks** every governed entry
   with a computed resume instant; a per-ticket cost ceiling of 30 **stops** the
   delivery with a classified refusal and cannot reopen.
@@ -252,11 +255,11 @@ are visible in review and to CI:
   spawn. The synchronous probe reads **no live quota or balance**; live verification belongs to the daemon path.
   Recorded parks are facts, not fetches: resolution performs no quota call, no
   watch transport call, no credential read, and no state write.
-- **Declared cost.** The paid entry's single union window is what keeps paid
-  capacity out of both DeepSeek price peaks and out of the subscription's buffered
-  pause. Its only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC
-  daily — the gap between the two DeepSeek price-peak windows — given up as a
-  stated cost.
+- **Declared cost.** The paid entry's declared weekday window is 06:00–10:00 UTC,
+  so paid capacity is available again on weekday mornings before 06:00 (the
+  earlier 01:00 start is retired, and the weekend is unrestricted). The weekday
+  window is the directive's cost interval; giving paid capacity back outside it
+  is the stated trade-off.
 - **Retired dependency.** The shell profile directory and the pre-iteration hook
   are not on this repository's delivery path: this repository installs no
   pre-iteration hook and does not source a legacy shell profile, so the typed

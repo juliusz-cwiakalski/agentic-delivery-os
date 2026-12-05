@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  PARK_EVIDENCE_FIELDS,
   PHASE_TRANSITION_KIND,
   PROVIDER_RECORD_KINDS,
   type ProviderParkEvidence,
@@ -18,8 +19,11 @@ import {
   foldParks,
   formatUtcIso,
   parkView,
+  projectParkEvidence,
   providerParkName,
 } from "../../packages/core/src/provider/parks";
+import { combineProviderConditions } from "../../packages/core/src/provider/conditions";
+import { evaluatePeakWindow } from "../../packages/core/src/provider/peak";
 
 const ROOT = process.cwd();
 const allowlist = JSON.parse(
@@ -58,11 +62,11 @@ describe("TC-PROV-028 park shape and closed allowlist", () => {
     expect(record.schemaVersion).toBe("delivery.provider.park.v1");
   });
 
-  test("every evidence key belongs to the fourteen-field allowlist", () => {
+  test("every evidence key belongs to the fifteen-field allowlist", () => {
     for (const key of Object.keys(park().evidence)) {
       expect(allowlist.fields).toContain(key);
     }
-    expect(allowlist.fields).toHaveLength(14);
+    expect(allowlist.fields).toHaveLength(15);
   });
 });
 
@@ -185,6 +189,7 @@ import type {
   ProviderConfiguration,
   ProviderSleep,
   QuotaTransport,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { createProviderEngine } from "../../packages/core/src/provider/engine";
 import {
@@ -193,6 +198,8 @@ import {
   readProviderLedger,
   readProviderParkViews,
 } from "../../packages/core/src/provider/parks";
+import { createConfigProgram } from "../../packages/cli/src/edge";
+import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const engineClock: ProviderClock = { nowMs: () => NOW };
@@ -240,6 +247,63 @@ const clearBody: QuotaTransport = {
     status: 200,
     bodyText: JSON.stringify({ code: 200, success: true, data: { limits: [] } }),
   }),
+};
+
+/** The rendered `parks list --json` read through the production config program. */
+const runParksList = async (
+  store: StateStorePort,
+  nowMs: number,
+): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+  let counter = 0;
+  const program = createConfigProgram({
+    workingName: "synthetic",
+    environment: {},
+    cwd: "/repo",
+    homeDirectory: "/home/synthetic",
+    platform: "linux",
+    fs: {
+      exists: () => false,
+      readText: () => {
+        throw new Error("parks list reads no configuration file");
+      },
+    },
+    repositoryIo: { exists: () => false, isFile: () => false, readText: () => "" },
+    provider: {
+      clock: { nowMs: () => nowMs },
+      credentialPort: engineCredential,
+      transport: clearBody,
+      sleep: engineSleep,
+      stateStore: store,
+      newFenceToken: () => `fence-${counter++}`,
+    },
+  });
+  if (!program.ok) throw new Error("program composition failed");
+  let stdout = "";
+  let stderr = "";
+  const deps: CliDependencies = {
+    brand: program.brand,
+    clock: { now: () => nowMs },
+    newRunId: () => "run-wday011-parks",
+    secrets: program.secrets,
+    program: program.program,
+  };
+  const exitCode = await runCli(
+    ["provider", "parks", "list", "--json"],
+    {
+      stdout: {
+        write: (chunk: string) => {
+          stdout += chunk;
+        },
+      },
+      stderr: {
+        write: (chunk: string) => {
+          stderr += chunk;
+        },
+      },
+    },
+    deps,
+  );
+  return { exitCode, stdout, stderr };
 };
 
 const withStore = (transport: QuotaTransport) => {
@@ -516,14 +580,15 @@ describe("GH-350 TC-ZONE-009 window parks carry the effective declared zone", ()
       expect(announcement.evidence.timezone).toBe(zone);
       expect(Object.keys(announcement.evidence)).toContain("timezone");
     }
-    // The allowlist constant is 14; a peak park carries the eight delivered
-    // base fields plus `timezone` (nine), never the five budget fields.
+    // The allowlist constant is 15; a peak park carries the eight delivered
+    // base fields plus `timezone` (nine) and the governing `days` (ten), never
+    // the five budget fields.
     const { PARK_EVIDENCE_FIELDS, ANNOUNCEMENT_EVIDENCE_FIELDS } = await import(
       "../../packages/core/src/contracts/index"
     );
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(17);
-    expect(allowlist.fields).toHaveLength(14);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
+    expect(allowlist.fields).toHaveLength(15);
   });
 });
 
@@ -664,5 +729,195 @@ describe("GH-377 TC-PROFILE-082 the ticket-scope crossing persists no readable p
     } finally {
       removeRoot(root);
     }
+  });
+});
+
+/* ------------------------------ GH-382 day evidence ------------------------------ */
+
+const peakPark = (days: readonly string[] | undefined, nowMs: number) => {
+  const condition = evaluatePeakWindow(
+    {
+      timezone: "UTC",
+      startSecondsOfDay: 21600,
+      endSecondsOfDay: 36000,
+      bufferSeconds: 0,
+      ...(days === undefined ? {} : { days }),
+    },
+    nowMs,
+  );
+  if (condition.status !== "parked") throw new Error("expected a peak park");
+  return createParkRecord({
+    subjectKind: "provider",
+    subjectName: "zai-coding-plan",
+    cause: "peak-window",
+    conditions: ["peak-window"],
+    createdAtMs: nowMs,
+    expiresAtMs: condition.expiresAtMs,
+    evidence: condition.evidence,
+  });
+};
+
+describe("TC-WDAY-011 a weekday park carries the zone and the canonical day set", () => {
+  const monday = Date.UTC(2026, 5, 1, 7, 0, 0);
+
+  test("the record, the view and the projection all carry the canonical days", () => {
+    const record = peakPark(["wed", "mon", "fri"], monday);
+    expect(record.evidence.timezone).toBe("UTC");
+    expect(record.evidence.days).toEqual(["mon", "wed", "fri"]);
+    expect(parkView(record, monday).evidence?.days).toEqual(["mon", "wed", "fri"]);
+    const projected = projectParkEvidence(record.evidence);
+    expect(projected.days).toEqual(["mon", "wed", "fri"]);
+    for (const key of Object.keys(projected)) expect(PARK_EVIDENCE_FIELDS).toContain(key);
+    const serialized = JSON.stringify(projected);
+    expect(Object.keys(projected).length).toBeLessThanOrEqual(20);
+    expect(new TextEncoder().encode(serialized).length).toBeLessThanOrEqual(1024);
+    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(15);
+    expect([...PARK_EVIDENCE_FIELDS].indexOf("days")).toBe(14);
+  });
+
+  test("the engine persists the park and the rendered parks list reads the canonical days", async () => {
+    const monday = Date.UTC(2026, 5, 1, 7, 0, 0);
+    const root = makeTempRoot("provider-wday011-persist");
+    const { store } = openStore(makeIdentity(root));
+    try {
+      const base = stateConfig();
+      const entry = base.entries.p0;
+      if (entry === undefined) throw new Error("expected the p0 entry");
+      let counter = 0;
+      const engine = createProviderEngine({
+        clock: { nowMs: () => monday },
+        sleep: engineSleep,
+        credentialPort: engineCredential,
+        transport: clearBody,
+        stateStore: store,
+        newFenceToken: () => `fence-${counter++}`,
+      });
+      const resolved = await engine.resolve({
+        config: {
+          ...base,
+          entries: {
+            ...base.entries,
+            p0: {
+              ...entry,
+              peak: {
+                timezone: "UTC",
+                startSecondsOfDay: 21600,
+                endSecondsOfDay: 36000,
+                bufferSeconds: 0,
+                days: ["fri", "mon", "wed"],
+              },
+            },
+          },
+        },
+        persist: true,
+      });
+      expect(resolved.ok).toBe(true);
+      if (!resolved.ok) return;
+
+      const views = readProviderParkViews(store, monday);
+      expect(views.ok).toBe(true);
+      if (!views.ok) return;
+      const providerView = views.value.find((view) => view.name === "provider:p0");
+      const chainView = views.value.find((view) => view.name === "chain:default");
+      expect(providerView?.evidence.timezone).toBe("UTC");
+      expect(providerView?.evidence.days).toEqual(["mon", "wed", "fri"]);
+      expect(chainView?.evidence.days).toEqual(["mon", "wed", "fri"]);
+
+      const rendered = await runParksList(store, monday);
+      expect(rendered.exitCode).toBe(0);
+      const envelope = JSON.parse(rendered.stdout) as {
+        data: { parks: Array<{ name: string; evidence: { days?: string[] } }> };
+      };
+      const renderedProvider = envelope.data.parks.find((park) => park.name === "provider:p0");
+      const renderedChain = envelope.data.parks.find((park) => park.name === "chain:default");
+      expect(renderedProvider?.evidence.days).toEqual(["mon", "wed", "fri"]);
+      expect(renderedChain?.evidence.days).toEqual(["mon", "wed", "fri"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("TC-WDAY-012 a day-less park renders all seven, and an old record stays valid", () => {
+  test("a day-less window renders all seven days in canonical order", () => {
+    const record = peakPark(undefined, Date.UTC(2026, 5, 1, 7, 0, 0));
+    expect(record.evidence.days).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+  });
+
+  test("a persisted record without days remains valid and gains no synthesised value", () => {
+    const now = Date.UTC(2026, 0, 1, 0, 0, 0);
+    const old = createParkRecord({
+      subjectKind: "provider",
+      subjectName: "zai-coding-plan",
+      cause: "peak-window",
+      conditions: ["peak-window"],
+      createdAtMs: now,
+      expiresAtMs: now + 60_000,
+      evidence: {
+        providerName: "zai-coding-plan",
+        conditionKinds: ["peak-window"],
+        waitSeconds: 60,
+        timezone: "UTC",
+      },
+    });
+    expect(Object.hasOwn(old.evidence, "days")).toBe(false);
+    expect(Object.hasOwn(projectParkEvidence(old.evidence), "days")).toBe(false);
+    expect(Object.hasOwn(parkView(old, now).evidence ?? {}, "days")).toBe(false);
+  });
+});
+
+describe("TC-WDAY-013 a chain park carries the first contributing peak-window day set", () => {
+  const wednesday = Date.UTC(2026, 5, 3, 7, 0, 0);
+
+  const stateOf = (name: string, days: readonly string[]) => ({
+    descriptor: { name, class: "pay-per-token" as const, enabled: true },
+    condition: evaluatePeakWindow(
+      { timezone: "UTC", startSecondsOfDay: 21600, endSecondsOfDay: 36000, bufferSeconds: 0, days },
+      wednesday,
+    ),
+  });
+
+  test("the merged evidence equals the first contributor, not the second, the union or the intersection", () => {
+    const chain = { name: "c", entries: ["a", "b"], allowPaidFallback: false };
+    const forward = resolveProviderChain({
+      chain,
+      states: { a: stateOf("a", ["mon", "tue", "wed"]), b: stateOf("b", ["wed", "thu", "fri"]) },
+      nowMs: wednesday,
+    });
+    expect(forward.ok).toBe(true);
+    if (!forward.ok || forward.decision.kind !== "parked") throw new Error("expected a chain park");
+    expect(forward.decision.park.evidence?.days).toEqual(["mon", "tue", "wed"]);
+    expect(forward.skipped).toHaveLength(2);
+
+    const reversed = resolveProviderChain({
+      chain: { ...chain, entries: ["b", "a"] },
+      states: { a: stateOf("a", ["mon", "tue", "wed"]), b: stateOf("b", ["wed", "thu", "fri"]) },
+      nowMs: wednesday,
+    });
+    if (!reversed.ok || reversed.decision.kind !== "parked")
+      throw new Error("expected a chain park");
+    expect(reversed.decision.park.evidence?.days).toEqual(["wed", "thu", "fri"]);
+  });
+
+  test("the peak day set survives a shorter quota condition, and the merged evidence is bounded and deterministic", () => {
+    const peak = stateOf("a", ["mon", "tue", "wed"]).condition;
+    if (peak.status !== "parked") throw new Error("expected a peak park");
+    const quota = {
+      status: "parked" as const,
+      kind: "quota-exhausted" as const,
+      waitSeconds: 300,
+      expiresAtMs: wednesday + 300_000,
+      announcementCode: "provider.quota.parked" as const,
+      evidence: { conditionKinds: ["quota-exhausted" as const], waitSeconds: 300 },
+    };
+    const combined = combineProviderConditions([peak, quota]);
+    expect(combined.status).toBe("parked");
+    if (combined.status === "parked") expect(combined.evidence.days).toEqual(["mon", "tue", "wed"]);
+
+    const first = peakPark(["mon", "tue", "wed"], wednesday);
+    const second = peakPark(["mon", "tue", "wed"], wednesday);
+    expect(JSON.stringify(first.evidence)).toBe(JSON.stringify(second.evidence));
+    expect(Object.keys(first.evidence).length).toBeLessThanOrEqual(20);
+    expect(JSON.stringify(first.evidence).length).toBeLessThanOrEqual(1024);
   });
 });

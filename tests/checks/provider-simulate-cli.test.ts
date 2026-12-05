@@ -325,7 +325,7 @@ describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
   });
 
   test("the five-field evidence allowlist and the resolve keys are unchanged", async () => {
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
     const h = harness({
       config: BUDGET_FREE_CONFIG,
       fixture: baseFixture({ workItemRef: "GH-350" }),

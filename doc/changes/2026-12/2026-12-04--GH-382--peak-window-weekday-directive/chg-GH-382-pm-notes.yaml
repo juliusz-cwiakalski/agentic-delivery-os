@@ -1,0 +1,701 @@
+# pm-notes for GH-382 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-382
+title: "M4-S21: Peak windows must express the weekday-only directive (M4)"
+milestone: "M4: Jaiship-native delivery"
+story_code: M4-S21
+branch: feat/GH-382/peak-window-weekday-directive
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-04T21:17:57.208Z }
+  specification: { started: null, completed: 2026-12-05T00:28:46.232Z }
+  test_planning: { started: null, completed: 2026-12-05T00:52:05.290Z }
+  delivery_planning: { started: null, completed: 2026-12-05T00:52:45.580Z }
+  dor_check: { started: null, completed: 2026-12-05T01:11:29.305Z }
+  delivery: { started: null, completed: 2026-12-05T01:40:10.752Z }
+  system_spec_update: { started: null, completed: 2026-12-05T02:26:49.594Z }
+  review_fix: { started: null, completed: 2026-12-05T04:45:59.666Z }
+  quality_gates: { started: null, completed: 2026-12-05T04:47:06.354Z }
+  dod_check: { started: null, completed: 2026-12-05T04:48:38.651Z }
+  pr_creation: { started: null, completed: 2026-12-05T05:14:55.038Z }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed. This worktree is the GH-382 dispatch
+      lane: `jaiship dispatch status GH-382` reports delivering=true,
+      probe=live, sessionId=ses_dbd191353ffe51B1Cp5gh4Od7s (this session),
+      attemptId=attempt-GH-382-1796418754399-db8112e2-893c-479c-88f2-d16eee471bdd,
+      worktreePath set to this lane's worktree, behind=false. HEAD was a
+      detached checkout at 5a9ef2a3d, equal to origin/main-tools, clean tree.
+      `jaiship phase list GH-382` returned `phases: {}`; no doc/changes/**/*382*
+      folder existed, no feat/GH-382 branch existed locally or on origin, no
+      pull request named the ref. This is a fresh lifecycle start inside an
+      already dispatched lane, not a resume of prior phases.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Milestone confirmed at intake: the ticket is attached to "M4:
+      Jaiship-native delivery" (milestone 5, state open), label `change`, state
+      open, no assignee. No milestone change proposed.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Branch declared and ensured before any artifact work:
+      feat/GH-382/peak-window-weekday-directive, created from the freshly
+      fetched origin/main-tools in this worktree. The `branch` key above is the
+      declaration the `merge` primitive reads at the delivery request's head.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Owner scope amendments read from the ticket's comments before analysis:
+      (a) 2026-11-23 CEO-D-117 extends the scope to the committed peak bounds
+      (deepseek's 01:00Z start corrected to the directive's 06:00Z) and to the
+      profile-eligibility rule, with an explicit order to decide and pin the
+      rule here; (b) 2026-11-27 vocabulary amendment — "project" reads as
+      "product"/"repository", no new identifier coined with "project" in it; (c)
+      2026-12-04 section-5 surface check — this is the line-B lane, its declared
+      surface is packages/core/src/contracts/provider.ts (ProviderPeakWindow),
+      packages/core/src/provider/peak.ts (window evaluation), the provider
+      config schema/defaults, park evidence, fixtures and tests, and the
+      committed provider policy; it must not touch the lifecycle core or any
+      prompt that A5 (GH-435) is rewriting.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      System-spec cross-check for clarify_scope (recording what exists, not what
+      the ticket assumes). (1) Contract: ProviderPeakWindow is {timezone,
+      startSecondsOfDay, endSecondsOfDay, bufferSeconds} with no day dimension
+      (packages/core/src/contracts/provider.ts); the per-profile shape at
+      packages/core/src/contracts/provider-profile.ts adds multiplier and the
+      two buffers, and is parsed by packages/core/src/provider/peak-rules.ts.
+      (2) Evaluation: evaluatePeakWindow (packages/core/src/provider/peak.ts)
+      tests the declared zone's local second-of-day only, parks with an absolute
+      expiry from peakWindowEndInstantMs, and emits evidence {conditionKinds,
+      waitSeconds, timezone} — that single site is the only producer of a
+      peak-window condition, so the day test and the evidence field both land
+      there. (3) Validation: parsePeak (packages/core/src/provider/validate.ts)
+      returns a field path that parseDescriptor prefixes as
+      entries.<name>.peak.<field>, and the catalog declares the same four fields
+      (packages/core/src/config/catalog.ts); the shipped default is a daily
+      zai-coding-plan window at the directive's bounds with a 7200s buffer
+      (packages/core/src/config/defaults.ts). (4) The committed
+      .jaiship/config.yaml declares a daily zai window 06:00-10:00Z, a daily
+      deepseek window 01:00-10:00Z, and two daily profile peakWindows
+      (01:00-04:00Z multiplier 2, 06:00-10:00Z multiplier 3), so the directive
+      is unstatable on both the admission rail and the lane-pausing rail. (5)
+      doc/spec impact set: feature-provider-engine.md (config table peak rows,
+      shipped default, "a peak window must be non-empty and must not cross
+      midnight", the evaluation paragraph), feature-provider-profiles.md
+      (consumed-window sentences), feature-peak-pausing.md (the window rule
+      data), and the dispatch-engine/resident-daemon park descriptions that
+      quote window facts. (6) TDR-0077 already names this change in its revisit
+      triggers and fixes the rule-source split this change must not disturb:
+      provider-entry peaks stay admission-only, profile peakWindows drive the
+      lane watch.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Scope ruling 1 (day representation). `days` list over the closed tokens
+      mon..sun, absent means every day; a present list must be non-empty,
+      closed-set and repetition-free, and any violation is a field-named refusal
+      under the delivered config-invalid identity. Rationale: the ticket's own
+      AC pins a `days: []` fixture, a weekdaysOnly boolean cannot express a
+      weekend-only window, and absence-means-all-seven is what keeps every
+      existing configuration's behaviour (constraint C-1 of TDR-0086).
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Scope ruling 2 (which shapes carry the day dimension). Both: the
+      provider-entry `peak` that gates admission and chain resolution, and the
+      per-profile `peakWindows` that drive lane pausing. Required behaviour 3
+      says the committed policy is corrected "so weekends resolve normally on
+      every rail"; a daily profile window still pauses a weekend lane, and a
+      paused lane is the more expensive failure. TDR-0077's rule-source split is
+      preserved — only the rule data gains a day dimension, which its own
+      revisit trigger anticipated.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Decision pinned:
+      doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md
+      (DEC-1 to DEC-6, status Proposed, index row added). It records the day
+      contract, the declared-zone civil weekday derivation as pure arithmetic
+      over the injected offset, the field-named refusal, the park evidence
+      field, both window shapes, the committed-policy correction (deepseek start
+      corrected from 01:00Z to 06:00Z with weekday day sets, plus the shipped
+      default), and the eligibility ruling. Authored directly by @pm because the
+      @decision-advisor seat was unavailable for the lane's whole window (see
+      the provider-quota note below); authoring directly is the fallback the PM
+      instructions permit, and the record follows doc/guides/decision-making.md
+      and the delivered TDR shape.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Eligibility ruling (the owner's "decide and pin it here"). A profile stays
+      eligible if and only if every provider it declares is available. Both
+      owner-named options were evaluated and are unsound under the delivered
+      seat re-check, which consumes recorded unavailability only: relaxing to
+      "at least one provider available" would let the 14 deepseek-bound seats
+      run inside deepseek's declared window (the directive would be silently
+      violated for those seats), and a "fallback providers outside the
+      eligibility list" key either produces the same unsoundness when a seat
+      binds the fallback or changes nothing when none does. The observed 01:18Z
+      Monday refusal is traced to the over-broad committed deepseek bound and
+      the missing day dimension, both corrected in this change; at the corrected
+      policy the same instant resolves. The operational remedy for a rail that
+      must stay available inside a declared window is a provider-narrowed
+      profile in the preference chain — already delivered, no schema change —
+      and the revisit trigger is the extension of seat substitution to declared
+      peak conditions.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Release-gate note: this change edits packages/** (contracts, provider,
+      config), so it is release-affecting under TDR-0083 and the plan must carry
+      a .changeset entry; a changeset is a delivery obligation of this change,
+      not a follow-up.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Operator-local overlay: the ticket's AC "the operator-local workaround is
+      removed on merge" is an operator act on .jaiship/config.local.yaml (its
+      zero-length deepseek window), not a committed-tree change; the committed
+      policy is corrected in this change and the overlay's retirement is
+      recorded for the merge step.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Provider-quota stop, observed not assumed: the z.ai subscription rail is
+      exhausted for the lane's window — the @decision-advisor seat refused twice
+      with "Usage limit reached for 5 hour. Your limit will reset at 2026-12-05
+      05:48:35" (2026-12-05 is a Saturday, so no weekday peak conflict). Four
+      lifecycle seats bind that rail: decision-advisor, plan-writer,
+      readiness-reviewer, reviewer. The deepseek seats (pm, spec-writer,
+      test-plan-writer, coder, doc-syncer, runner, pr-manager) remain available.
+      Consequence: artifact phases that the deepseek seats own can complete now;
+      delivery_planning onwards cannot, because no seat can author the plan,
+      gate the DoR, or review. This is an infrastructure limit, NOT a
+      peak-window park: the recorded peak windows are clear at this instant and
+      no provider park caused it.
+    type: blocker
+    date: "2026-12-04"
+  - text: >-
+      Retro: the lane was dispatched into a window where the subscription rail
+      had already spent its quota, so the first advisory delegation failed after
+      the branch and change record existed. The decision work still landed
+      because PM may author a record directly; the next dispatch of this lane
+      should read the provider rail's remaining quota before admission rather
+      than discovering it at the first judgment seat.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Specification authored and validated: chg-GH-382-spec.md, F-1..F-7,
+      DEC-1..DEC-10, NFR-1..NFR-9, RSK-1..RSK-10, DM-1..DM-8, 28 acceptance
+      criteria (AC-F1-1..AC-F7-3) each traced to a requirement, plus an
+      acceptance trace back to every ticket AC and to the CEO-D-117 addendum.
+      The spec cites TDR-0086 DEC-1..DEC-6 and keeps the eligibility ruling as a
+      recorded non-change (section 5.2). Validated against the ticket, the
+      record and the delivered code: the seams it names exist at the lines it
+      cites, and its closed sets match.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Three delivery constraints the specification had to absorb, found by
+      reading the code rather than the ticket: (1) the per-profile window rail
+      is evaluated at a SECOND site, peakWindowOpenAt in
+      packages/core/src/domain/daemon-peak-pause.ts, which does not call
+      evaluatePeakWindow — a day test in one site only would still pause weekend
+      lanes; (2) the profile-window duplicate check refuses equal start:end
+      spans regardless of days, so the duplicate identity must become span plus
+      normalised day set or the obvious weekday/weekend pair is unrepresentable;
+      (3) the domain-to-provider boundary exception in .dependency-cruiser.cjs
+      is file-level and carries a firing negative fixture in tests/boundaries,
+      so the matrix and the fixture are in the change's scope.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the specification's four flagged settlements (DEC-7..DEC-10),
+      all accepted: the evidence member is `days` rendering the effective
+      governing set in canonical order (all seven for a day-less window) and
+      optional on the type for persisted records; the `days` list is the sole
+      encoding and a `weekdaysOnly` key is refused by the delivered unknown-key
+      discipline; the refusal identities are the delivered
+      provider.chain.invalid and provider.profile.invalid with the field paths
+      named; and the bounded park-evidence allowlist gains exactly one member.
+      TDR-0086 DEC-6 was corrected in the same pass so it no longer reads "no
+      closed set changes" while the evidence allowlist must grow — the record
+      now says the allowlist gains one member within its bound and no other
+      closed vocabulary changes.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the committed profile windows: the 01:00-04:00Z profile
+      window keeps its bounds, multiplier and buffers and gains a weekday day
+      set; it is not removed. Rationale: it is the owner's declared cost window
+      (multiplier 2), the directive's operative clause is that weekends are not
+      restricted, and removing a declared window would be a scope change this
+      change may not make on the owner's behalf. It is stricter than the
+      directive on weekdays and is flagged for the owner at the pull-request
+      review.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Reopen-on-gap, applied as the process requires. The test-plan author
+      routed four findings back to the specification; `phase reopen GH-382
+      specification` was recorded at 2026-12-04T21:29:50Z with the reason naming
+      all four, @spec-writer revised the document to v1.1 in place (no id
+      renumbering, still 28 acceptance criteria), and the test plan was aligned
+      to v1.1 (still 38 cases, still 28/28 coverage). The four rulings: (F-1)
+      the refusal path is split by layer — a non-list `days` is refused by the
+      delivered layered schema under the delivered identity with no promised
+      field path, while a list that is semantically invalid reaches the parser
+      and names the field; (F-2) NFR-7 restated as a delta — at most one added
+      `offsetSecondsAt` probe and zero added transition lookups, so reusing an
+      existing reading is compliant; (F-3) AC-F5-1's comparison basis is each
+      window's own declared zone, with both committed windows declaring UTC
+      today; (F-4) merged chain evidence carries the first contributing
+      `peak-window` condition's day set in the delivered condition order — no
+      union, no recomputation.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Test plan authored and validated: chg-GH-382-test-plan.md v1.1, 38 cases
+      (TC-WDAY-001..038) across unit, behaviour, composed-edge, structure, check
+      and boundary levels, 28/28 acceptance criteria covered with no orphan case
+      and no TODO. Validated: the non-UTC fixtures are arithmetically correct
+      and DST-free (2026-06-01 is a Monday; Asia/Tokyo 14:59:59Z vs 15:00:00Z
+      and Pacific/Honolulu 09:59:59Z vs 10:00:00Z each straddle local midnight
+      one second apart while the UTC weekday does not change), every case names
+      the AC or declared derived requirement it proves, and each rule carries a
+      named falsifier. Two boundaries are declared rather than tested: AC-F5-7's
+      overlay retirement (an operator merge act, compensated by TC-WDAY-030's
+      committed-policy-alone reading) and AC-F2-4's "separate processes" reading
+      (two `bun` runs under different TZ/LANG instead of two hosts).
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Test-facing tripwires the plan declares as expected-to-change rather than
+      suites to loosen: the shipped-default assertion in
+      provider-chain-resolution.test.ts, the fourteen-field evidence allowlist
+      fixture read by three suites, and the committed-policy pin in
+      provider-policy-adoption-reference.test.ts including its deepseek drift
+      check. The coder must update them to the new truth, not silence them.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Host restart survived, state re-observed rather than assumed. HEAD was
+      61e1ecc33 with the test plan already committed inside the specification
+      completion (the completion's staging set is the whole change folder, so
+      the untracked test plan landed early); tracked tree clean, only TDR-0086
+      untracked. `phase complete GH-382 test_planning` then landed 64e9d0b8f at
+      2026-12-04T21:42:49Z. Phases 1-3 are complete; the branch is four commits
+      ahead of origin/main-tools plus the stop-note commit that follows this
+      entry.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Stop at the delivery_planning boundary, not a gate skip. Re-probed at
+      21:44Z: the @plan-writer seat still refuses with "Usage limit reached for
+      5 hour. Your limit will reset at 2026-12-05 05:48:35" (local +0100, so
+      2026-12-05T04:48:35Z, a Saturday — no weekday peak window applies). The
+      @readiness-reviewer and @reviewer seats bind the same rail, so phases 4, 5
+      and 8 cannot run before that instant. DoR is a hard gate before delivery,
+      so delivery (whose @coder seat is available) cannot start either, and no
+      phase may be skipped to work around an unavailable seat.
+    type: blocker
+    date: "2026-12-04"
+  - text: >-
+      Resume instruction for this lane. Next action is delivery_planning:
+      delegate @plan-writer with the completed spec (v1.1) and test plan (v1.1)
+      plus TDR-0086. The plan must declare
+      `.changeset/gh-382-peak-window-day-scope-minor.md` and
+      `doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md`
+      in a plan phase's scope, because TDR-0086 is still untracked: a
+      plan-absent lifetime stages only the change folder, so the decision record
+      lands with the first plan-scoped commit. Resume in THIS lane's worktree
+      until that commit exists, or the untracked record is lost to a fresh
+      clone. Then dor_check (@readiness-reviewer), delivery (@coder via
+      /run-plan execute all remaining phases), system_spec_update (@doc-syncer),
+      review_fix (@reviewer), quality_gates (@runner plus the commit-range
+      gate), dod_check, pr_creation.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Retro, and a product-relevant observation. The committed provider policy
+      declares `preferenceChain: { base: delivery, fallbacks: [paid] }` with
+      `allowPaidFallback: true`, and the `paid` profile binds every judgment
+      seat to a pay-per-token model. Yet a plan-quota exhaustion on the
+      subscription rail does not reach the eligibility probe, which reads
+      declaration, enablement, declared peak, recorded parks and watch freshness
+      only, so the chain keeps nominating `delivery` and the lane discovers the
+      exhaustion at the first judgment seat instead of falling back. The
+      fallback exists and is unreachable for this cause. This is adjacent to,
+      and not part of, this ticket's subject; it is recorded here rather than as
+      a new ticket because ticket creation is the owner's decision.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Delivery planning resumed 2026-12-04T22:17Z after the seat limit reset (a
+      direct probe of @plan-writer answered READY; the quota note and the
+      earlier refusal were both re-probed rather than trusted). The plan was
+      authored with `plan validate` = valid, `readyForDevelopment=true`, and
+      `lint plan` = valid: 7 delivery-kind phases, 55 files plus one folder, the
+      untracked TDR-0086 and the changeset both declared in phase 1 so the
+      record lands with the coder's first commit.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the doc-conformance blocker the plan surfaced (verified by
+      reading the check myself). tests/checks/doc-conformance.test.ts pins the
+      GH-374 truth table: doc/guides/provider-conditions-and-parks.md must state
+      "closes admission **every day** from 01:00 to 10:00 UTC" and must NOT
+      state "weekday-only peak" or "weekdays only", and the closed page set
+      includes the three provider spec pages, the config-layer page and the
+      index. This change makes both halves false, so the change must re-pin the
+      table to the new truth: the guide's policy paragraph is rewritten to
+      weekdays-only 06:00-10:00Z with the day dimension, the required phrases
+      become the new truth, "weekday-only peak" and "weekdays only" leave the
+      retired set because they are now true, and no page leaves the closed set
+      and no control is deleted. This is a current-truth update, not a
+      loosening: the guard keeps firing on every other retired claim. It belongs
+      in the change's scope and is reported to the owner at the pull-request
+      review.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Reopen-on-gap, second cycle. The plan's author routed S-1..S-3 (spec) and
+      T-1..T-11 (test plan) plus the doc-conformance blocker above. Both
+      `specification` and `test_planning` are reopened for one revision pass
+      each: the spec gains the config-layer page, the glossary, the parks guide
+      and the conformance table in its documentation obligations, and the §18
+      order is aligned to TDR-0083/RSK-7; the test plan absorbs the additional
+      suites that hardcode the 14/17 evidence counts, the two GH-374 arms that
+      encode the old daily policy (`TC-POL-CFG-009`, `TC-POL-NOM-002`), the
+      export-pin surfaces, the boundary assertions with no home, and its own
+      internal corrections (T-5..T-11).
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Cross-lane note for the owner and the CEO: running the delivered overlap
+      function over this plan and GH-435's returns `run-in-sequence` on 14
+      shared paths - the committed policy, its pin, the catalog, the contracts
+      barrel, both inventories and the conformance table. GH-435's hunks there
+      are seats and seat counts, not peaks, so the conflict is textual rather
+      than semantic, but the printed order is a lexicographic fallback and not a
+      ruling. GH-435's draft command allowlist would also reject six command
+      prefixes this plan's verify lines use; that needs reconciling if GH-435
+      lands first.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Specification v1.2 closes S-1..S-3 without adding or removing an
+      acceptance criterion (still 28). It adds E-14..E-16 (the documentation
+      guard's closed eight-page set, the guide's daily-policy phrases, the
+      config-layer page and glossary stating a day-less window), G-7, NFR-10
+      (documentation-truth integrity, with the retired-claim count re-pinned to
+      exactly ten of the delivered twelve rather than relaxed), DEC-11 (the
+      ruling), the page-by-page section 22 obligations, and the corrected
+      section 18 order.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Test plan v1.2 absorbs T-1..T-11 and now carries 39 cases: the allowlist
+      surface widens to every reader and both count-pin suite sets, the two
+      delivered GH-374 arms (TC-POL-CFG-009 and TC-POL-NOM-002) are re-pinned to
+      the weekday truth as intended change rather than deleted, the export pins
+      and the boundary assertions get a home in
+      tests/boundaries/boundaries.test.ts, the hermetic child-process case stops
+      reading the environment, the adopter fixture gets a declared path, and
+      TC-WDAY-039 covers the documentation truth-table re-pin against NFR-10.
+      Coverage stays 28/28; the one case with no AC is TC-WDAY-039, which proves
+      NFR-10 by design.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the documentation-truth authoring conflict the plan surfaced
+      (verified in .opencode/agents/doc-syncer.md: its non-goals are "do not
+      modify source code" and its allowed write set is doc-only). The
+      truth-table re-pin is a test file, so @doc-syncer cannot author it, while
+      NFR-10 requires the table and the pages it pins to land in one commit.
+      Ruling: plan phase 7 becomes a delivery-kind phase executed by @coder,
+      which rewrites the pinned pages' phrases and re-pins
+      tests/checks/doc-conformance.test.ts in ONE commit; a new declaration-only
+      phase 8 gives @doc-syncer the residual pages the table does not pin
+      (glossary, dispatch-engine park descriptions, nonfunctional) plus
+      verification that the conformance suite and every pinning suite stay
+      green. The specification's "phase 7 re-pins" wording is corrected to "the
+      delivery phase re-pins" so the two documents agree, and NFR-10's
+      one-commit clause keeps its meaning.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      DoR gate iteration 1: NOT_READY. Recorded at
+      readiness-review/readiness-iter-1.md with 1 blocking, 2 material and 6
+      minor findings. The blocking one is verified against the code: the profile
+      branch's refusal path is `peakWindows.windows[<index>].days` (the parser's
+      default field prefix, with the profile name carried separately by
+      profileInvalid), not `profiles.<name>.peakWindows.windows[<index>].days`,
+      so AC-F4-2, DM-7, DEC-9, F-4, Flow 3, section 16, TC-WDAY-018 and plan
+      phase 3 all state a red path. Reopened `specification`, `test_planning`
+      and `delivery_planning` for one remediation pass each rather than carrying
+      the defect into delivery.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on RR1-03 (the export cardinality the reviewer flagged as a
+      stop-the-lane ambiguity). One day-list rule must live in one place, so
+      three runtime exports are sanctioned and the inventory pins register
+      exactly three: `PROVIDER_PEAK_DAYS` (the closed token tuple, in
+      contracts/provider.ts and re-exported through the contracts barrel),
+      `peakDayGoverns` (the pure predicate) and `parsePeakDays` (the shared
+      day-list validator), the latter two in packages/core/src/provider/peak.ts.
+      Two private copies are rejected: the two parsers live in different modules
+      and a copy would make parity a hope rather than a fact.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      RR1-06 handled by the PM directly: TDR-0086 is edited before phase 1
+      commits it, because the record must land unedited once committed. Its
+      execution notes now give the truth-table pages to the delivery role and
+      the residual pages to @doc-syncer, its DEC list is corrected, and its
+      malformed-list promise is aligned to the layered split (the list layer
+      consolidates, the non-list arm is refused by the schema without a promised
+      field path).
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      DoR gate iteration 2: NOT_READY. 8 of the 9 iteration-1 findings closed, 1
+      partial, 2 new blocking and 1 new material. The two new blocking findings
+      are arithmetic defects in my own test plan, which is exactly why the gate
+      exists: TC-WDAY-005's pre-midnight instants were second-of-day 86399,
+      outside the half-open whole-day window [0, 86399), so they read clear
+      whatever the day verdict is; and TC-WDAY-013's two contributors had
+      disjoint day sets, so both could never park at one instant and the
+      first-contributor half of AC-F3-3 was unprovable. The material finding is
+      an export-home error: only the constant lands in the two contract
+      inventories, while the predicate and the validator land in the peak.ts
+      allowance row and the provider barrel. Remediated as spec v1.5, test plan
+      v1.4 and plan v1.4; iteration 3 re-runs.
+    type: retro
+    date: "2026-12-05"
+  - text: >-
+      DoR gate iteration 3: READY, 13 of 13 iteration-2 findings closed against
+      the text and, where a finding was about code truth, against the code (the
+      reviewer executed the parser at the remediated instants, re-derived the
+      weekday arithmetic and re-read both inventory collectors). No blocking
+      finding. One material non-blocking literal (RR3-01: TC-WDAY-029 expects an
+      empty `skipped` list where the delivered chain reports the unselected paid
+      entry as `shadowed`), three minor wording residues (RR3-02, RR3-03,
+      RR3-04) and four nits. Disposition: the coder applies RR3-01 at plan phase
+      5 as a recorded deviation, asserting the delivered `shadowed` entry rather
+      than moving the arm to a single-entry chain, and may fold the wording
+      fixes into the same pass; the gate's own note permits this without a
+      fourth iteration.
+    type: decision
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 1 complete. Commit a5f334bc63892676b48ba11888477e026cc5b190
+      adds the optional `days` member to both peak-window shapes, the closed
+      `PROVIDER_PEAK_DAYS` vocabulary, the one-name export registration, the
+      delivered-as-authored TDR-0086 and the minor changeset. Result: every
+      Verify line exited 0 (changeset pre-check `satisfied`, additivity 12 pass,
+      decision-record + doc-conformance 85 pass, the ten structure suites 100
+      pass, typecheck/lint/format/naming/ diff-check clean); both new files
+      resolve as tracked and both index rows still link the record.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 2 complete. Commit df59a97673bf2ad3ce118d48c97e1046aac81b93
+      lands the one shared `peakDayGoverns` predicate and `parsePeakDays`
+      validator, gates both `evaluatePeakWindow` and `peakWindowOpenAt` before
+      the open test, updates the boundary matrix comment and adds its second
+      firing fixture. Result: every Verify line exited 0 (new behaviour suite +
+      daemon 32 pass, the nine delivered caller suites 121 pass unedited,
+      hermetic 26 pass, boundaries 160 pass, `check:boundaries` clean, structure
+      37 pass, typecheck/lint/format/ naming/diff-check clean).
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 3 complete. Commit 28cb3f1cdd682fb981c1ca8a660343df715cdd96
+      validates the `days` list in both parsers through the shared validator,
+      extends the duplicate identity to span plus normalised day set, declares
+      `days` on both catalog shapes with no default, and adds the day-less
+      adopter fixture. Result: every Verify line exited 0 after the explicit
+      `pnpm build` (behaviour 47 pass, structure 36 pass, packed-config/defaults
+      16 pass, credential-compat pass, changeset `satisfied`,
+      typecheck/lint/format/naming/diff-check clean). Deviation applied: the
+      provider parser imports the shared day-list validator rather than the
+      vocabulary constant; the constant stays imported where the rule lives
+      (`peak.ts`, `peak-rules.ts`), so arm 5b asserts one home and no second
+      copy rather than an unused parser import.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 4 complete. Commit 9528d105dfba744333a96164cfd8e0cc2ea1708d
+      adds the optional `days` park evidence member, grows the two allowlists to
+      15/18 inside the 20/1024 bound, emits the canonical governing set, and
+      re-pins every count, fixture and pair of length assertions (15 and not
+      16). Result: every Verify line exited 0 after a rebuild (behaviour 69
+      pass, checks 18 pass, structure 79 pass, the eight evidence/golden readers
+      112 pass unedited, typecheck/lint/format/naming/diff-check clean). The
+      hand-copied allowlist in credential-vocabulary-invariants was replaced by
+      the contracts import.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 5 complete. Commit dc0c85afa68db63272787ee0771271f5b1420137
+      states the weekday directive in the committed policy (both provider
+      windows weekday `06:00–10:00` local, `deepseek` start corrected to 21600,
+      all four profile windows weekday qualified) and the shipped default,
+      re-pins the committed-policy pin, its `isClosed` helper (now forwards
+      `days`), the re-cut `peak-narrowed` mutant, `TC-POL-CFG-009` and
+      `TC-POL-NOM-002`, and adds the directive fixture. Result: every Verify
+      line exited 0 (structure pin 77 pass, composed edge and chain resolution
+      36 pass, the eleven other committed-policy readers 102 pass unedited,
+      defaults/packed 10 pass, seat binding clean, changeset `satisfied`,
+      typecheck/lint/format/naming/diff-check clean). Sanctioned deviations
+      RR3-01 (the shadowed paid skip entry), RR3-02 (absolute counts) and RR3-03
+      (a Sunday-changing synthetic overlay) applied.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 6 complete. Commit 6bebb4c593590d40c2ec661c2071644078185346
+      proves the change as a whole: two literal-environment `Bun.spawnSync`
+      children print byte-identical verdicts, the closed sets are unchanged with
+      `days` in no vocabulary, the export delta stays three names, and profile
+      eligibility gained no day branch. Result: every Verify line exited 0
+      (behaviour 56 pass, hermetic + forbidden-literals 56 pass, structure 56
+      pass, typecheck/lint/format/ naming/diff-check clean). The probe fixture
+      joined the watched-file list.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 7 complete. Commit db3f603cdd23a3dc33970ccbfa8a1f892fd25e20
+      reconciles the five pinned pages and re-pins the GH-374 truth table in one
+      commit: the guide's weekday-only policy and 15/18 counts, the engine's
+      `peak.days` row and day-gate evaluation, the
+      profiles/peak-pausing/config-layer day dimension, the retired set narrowed
+      by exactly `weekday-only peak` and `weekdays only`, and the retired-claim
+      count re-pinned to exactly 10. Result: every Verify line exited 0
+      (doc-conformance 69 pass, the nine pinning suites 116 pass unedited,
+      vocabulary-prose clean, doc-distribution guard no drift,
+      forbidden-literals 30 pass, typecheck/lint/format/diff-check clean). Plan
+      phase 8 is the documentation phase's declaration-only residual and is not
+      executed by delivery.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      system_spec_update executed by @doc-syncer on the four residual pages the
+      delivery phase does not own (plan phase 8; commit
+      7b1f66ee38856bda2615b3f647ebfe1126c8f99f): the glossary (day scope,
+      governing day set, civil weekday, normalised day set), the dispatch-engine
+      park descriptions, the resident-daemon watch paragraph, and the
+      nonfunctional Provider row (which did need the NFR-7 day-test clause,
+      attributing the three-probe budget to peakWindowEndInstantMs). The pinned
+      pages and the truth table were verified, not rewritten. Result:
+      doc-conformance 69 pass, the nine pinning suites 116 pass unedited,
+      vocabulary-prose clean over 82 files, the doc-distribution guard reports
+      no drift over 96 docs, and git diff --check is clean. No escalation, no
+      residual documentation gap, no new feature spec needed.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Review iteration 1: FAIL - 0 blocking, 1 major, 4 minor, 8 nits
+      (code-review/review-iter-1.yaml). The major finding is real and it is
+      mine: the shipped default in packages/core/src/config/defaults.ts was
+      given the weekday set, and because the defaults layer is the base of every
+      resolution, an adopter document that overrides only the hours silently
+      inherits weekday-only. The reviewer proved it in the production resolution
+      world, and it is exactly what TDR-0086 C-1 (negotiable: no), NFR-3,
+      section 8.5 and AC-F6-1 forbid. The adopter arm never saw it because
+      TC-WDAY-031 parses a standalone document and never resolves through the
+      layered configuration.
+    type: retro
+    date: "2026-12-05"
+  - text: >-
+      PM ruling on the review's major finding. The shipped default stays
+      DAY-LESS; the directive is stated only in the committed document, where
+      this repository's policy lives. A fresh installation therefore keeps the
+      delivered daily window until its operator declares days, and no adopter's
+      day-less declaration changes meaning. TDR-0086 DEC-5 is corrected in the
+      worktree rather than left to mandate the behaviour the review proved
+      unsafe, and the plan's "the record is not edited in delivery" trigger is
+      knowingly waived with this reason recorded: a record whose own constraint
+      (C-1) it contradicts must be corrected, not preserved. The specification,
+      the test plan and the plan move to the same truth, a layered-resolution
+      arm is added so no future edit can hide the inheritance again, and the
+      coder executes a remediation phase.
+    type: decision
+    date: "2026-12-05"
+  - text: >-
+      Plan phase 9 complete (review remediation, code-review iteration 1).
+      Commit 827f97156a95c26734b16c1378ed37a35e53ce43 keeps the shipped
+      `zai-coding-plan` peak window day-less (no `days`; timezone `UTC`, the
+      21600/36000 bounds and the 7200-second buffer unchanged), re-pins the
+      shipped-default equality to the four-field window plus a seven-weekday
+      park, adds the layered-resolution adopter arm and its declared-days
+      positive control in `provider-peak-days`, restores the weekday 07:00Z
+      multi-blocker refusal (`delivery:ineligible:condition+condition`,
+      `paid:ineligible:condition`) beside the corrected 02:00Z/05:00Z arms, adds
+      the persisted engine/store round-trip and rendered `parks list --json`
+      read of `evidence.days`, retires the four superseded guide phrases as
+      stale with an injected control, and states the day-less default on the
+      engine and configuration-layer pages and the changeset. TDR-0086 landed
+      exactly as the PM corrected it. Result: every Verify line exited 0 (four
+      behaviour suites 116 pass; doc-conformance 69 pass; the nine pinning
+      suites 116 pass; evidence/budgets/reference 75 pass; config artifacts 10
+      pass; profile/simulate/seat/golden 72 pass; changeset-precheck satisfied;
+      typecheck/lint/format/vocabulary-prose/doc-distribution/git-diff-check
+      clean) and the aggregate `pnpm check` exited 0 over 14664 pass, 0 fail, 4
+      skip. Mutations: M-32 (re-adding `days` to `defaults.ts`) reddens
+      TC-PROV-003 and the layered arm; M-33 (`+` -> `|` in the engine join)
+      reddens the 07:00Z arm; M-34 (dropping one of the four stale phrases)
+      reddens TC-WDAY-039. The commit primitive exposes no subject option, so
+      its template subject was used instead of the plan's intended `fix(config):
+      keep the shipped peak default day-less and close the review gaps`. This
+      entry is appended after the commit it names, so it rides the next
+      change-folder commit.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      Review iteration 2: PASS, 5 of 5 iteration-1 findings closed on evidence
+      (code-review/review-iter-2.yaml). The reviewer re-derived the closure at
+      caf59705c, re-ran the layered adopter arm and the restored multi-blocker
+      arm, proved the F-1 mutation in the production composition (an hours-only
+      override parks on Saturday at the head, and reads selected when `days` is
+      re-added), confirmed no other layer can inject a day set, and found no
+      blocking or major finding. Between the two heads exactly two lines were
+      deleted under tests/ and packages/, both the superseded default `days` -
+      the tripwires were re-pinned, not loosened. Carried: one minor (stale
+      test-plan metadata) and four nits, none touching shipped code or a shipped
+      page. The PM closed the stale claims the review named (the test plan's
+      front-matter summary, the TDR's delivery sentences, and the plan phase-5
+      summary) in the follow-up commit 8abf715fa.
+    type: decision
+    date: "2026-12-05"
+  - text: >-
+      Quality gates. Aggregate `pnpm check` exit 0: 14664 pass, 0 fail, 4 skip
+      over 1708 files (about 20 minutes). Commit-range gate VERDICT: PASS over
+      31 commits, 0 offending commits, 0 distinct rules hit, mode none, binary
+      node_modules/.bin/commitlint resolved from the repository-local install
+      (the lane's PATH hazard was avoided by prefixing the lane's own bin
+      directory). Head 8abf715fa. The one informational biome diagnostic (an
+      unsafe-fix suggestion in packages/cli/src/commands/verify.ts) did not fail
+      the chain and is pre-existing, not introduced here.
+    type: info
+    date: "2026-12-05"
+  - text: >-
+      pr_creation: pull request #461 opened against main-tools —
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/461 — base
+      main-tools, head 87906855b, recorded MERGEABLE, issue #382 left open and
+      assigned to the owner for review. CI on that head: verdict=pass,
+      reason=ci-green, 24 of 24 required check-runs green (48 total runs, none
+      failing). Merge authority is the CEO's; TDR-0086 stays Proposed and takes
+      the owner's acceptance at this review. Merge-step obligation carried by
+      the pull request body: the operator retires .jaiship/config.local.yaml,
+      leaving the committed policy as the sole source of the directive.
+    type: info
+    date: "2026-12-05"

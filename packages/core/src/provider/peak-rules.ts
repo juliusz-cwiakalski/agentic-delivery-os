@@ -24,10 +24,11 @@
  */
 import {
   PROVIDER_DEFAULT_ZONE,
+  PROVIDER_PEAK_DAYS,
   type ProviderProfilePeakRules,
   type ProviderProfilePeakWindow,
 } from "#contracts";
-import { isZoneNameGrammar, normaliseZoneName } from "./peak.js";
+import { isZoneNameGrammar, normaliseZoneName, parsePeakDays } from "./peak.js";
 
 /** The classified configuration identity the rule validation reuses. */
 export const PEAK_RULES_ERROR_CODE = "provider.profile.invalid" as const;
@@ -123,6 +124,13 @@ export const parseProfilePeakWindow = (
       `${field}.bufferAfterSeconds is required and must be a non-negative integer (the buffers bound the grace)`,
     );
   }
+  const days = value.days === undefined ? undefined : parsePeakDays(value.days);
+  if (value.days !== undefined && days === undefined) {
+    return failure(
+      `${field}.days`,
+      `${field}.days must be a non-empty list of closed ${PROVIDER_PEAK_DAYS.join("|")} tokens without repetition (GH-382)`,
+    );
+  }
   return {
     ok: true,
     window: {
@@ -132,6 +140,7 @@ export const parseProfilePeakWindow = (
       multiplier,
       bufferBeforeSeconds,
       bufferAfterSeconds,
+      ...(days === undefined ? {} : { days }),
     },
   };
 };
@@ -159,7 +168,7 @@ export const parseProfilePeakWindows = (value: unknown, field = "peakWindows"): 
     return failure(`${field}.windows`, `${field}.windows must not be empty`);
   }
   const windows: ProviderProfilePeakWindow[] = [];
-  const seenSpans = new Set<string>();
+  const seenRules = new Set<string>();
   for (const [index, raw] of value.windows.entries()) {
     const windowField = `${field}.windows[${index}]`;
     const parsed = parseProfilePeakWindow(raw, windowField);
@@ -167,13 +176,15 @@ export const parseProfilePeakWindows = (value: unknown, field = "peakWindows"): 
     if (!("window" in parsed)) return parsed;
     const window = parsed.window;
     const span = `${window.startSecondsOfDay}:${window.endSecondsOfDay}`;
-    if (seenSpans.has(span)) {
+    const normalisedDays = (window.days ?? PROVIDER_PEAK_DAYS).join(",");
+    const identity = `${span}|${normalisedDays}`;
+    if (seenRules.has(identity)) {
       return failure(
         `${windowField}`,
         `${windowField} duplicates an already-declared window span (${span}); exact-duplicate windows are ambiguous (GH-294 OQ-TP-2)`,
       );
     }
-    seenSpans.add(span);
+    seenRules.add(identity);
     windows.push(window);
   }
   const graceSecondsMax = deriveGraceSecondsMax(windows);

@@ -47,10 +47,10 @@ const EXPECTED_TABLE: Readonly<Record<string, Readonly<Record<string, FamilyPost
     "pagination-truncation": "covered",
   },
   gitlab: {
-    "auth-shape": "recorded-difference",
+    "auth-shape": "covered",
     "transport-failure": "covered",
-    "rate-limit": "recorded-difference",
-    "payload-shape": "recorded-difference",
+    "rate-limit": "covered",
+    "payload-shape": "covered",
     "workflow-state-mismatch": "gap-backed",
     "pagination-truncation": "recorded-difference",
   },
@@ -88,13 +88,13 @@ const tally = (accounting: Accounting, posture: FamilyPosture): number =>
     .filter((cell) => cell.posture === posture).length;
 
 describe("TC-TAX-011 the 18-cell posture square is total and non-vacuous", () => {
-  test("the accounting is exactly providers × six families with the expected 9/7/2 table", () => {
+  test("the accounting is exactly providers × six families with the expected 12/4/2 table", () => {
     const cells = Object.values(ACCOUNTING_DOC.providers).flatMap((entry) => Object.keys(entry));
     expect(cells).toHaveLength(18);
     expect(TRACKER_TRAP_FAMILIES[0]).toBe("auth-shape");
     expect(accountingViolations(ACCOUNTING_DOC)).toEqual([]);
-    expect(tally(ACCOUNTING_DOC, "covered")).toBe(9);
-    expect(tally(ACCOUNTING_DOC, "recorded-difference")).toBe(7);
+    expect(tally(ACCOUNTING_DOC, "covered")).toBe(12);
+    expect(tally(ACCOUNTING_DOC, "recorded-difference")).toBe(4);
     expect(tally(ACCOUNTING_DOC, "gap-backed")).toBe(2);
     expect(
       tally(ACCOUNTING_DOC, "covered") +
@@ -117,7 +117,7 @@ describe("TC-TAX-011 the 18-cell posture square is total and non-vacuous", () =>
       Object.values(ACCOUNTING_DOC.providers.gitlab ?? {}).filter(
         (cell) => cell.posture === "covered",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(4);
     expect(
       Object.values(ACCOUNTING_DOC.providers.jira ?? {}).filter(
         (cell) => cell.posture === "covered",
@@ -181,18 +181,20 @@ describe("TC-TAX-011 the 18-cell posture square is total and non-vacuous", () =>
       true,
     );
 
+    // Re-pointed to a cell that is still recorded-difference: the GitLab
+    // auth-shape cell is covered now.
     const unreachable = JSON.parse(JSON.stringify(ACCOUNTING_DOC)) as Accounting;
-    const gitlabUnreachable = unreachable.providers.gitlab;
-    if (gitlabUnreachable === undefined) throw new Error("gitlab missing");
-    (gitlabUnreachable as Record<string, FamilyCell>)["auth-shape"] = {
+    const jiraUnreachable = unreachable.providers.jira;
+    if (jiraUnreachable === undefined) throw new Error("jira missing");
+    (jiraUnreachable as Record<string, FamilyCell>)["auth-shape"] = {
       posture: "covered",
-      operation: "read-delivery-request",
-      catalogEntries: ["GL339-AUTH-SHAPE"],
-      fixture: "tests/fixtures/providers/gitlab/families/auth-shape.json",
+      operation: "read-work-item",
+      catalogEntries: ["JIRA339-AUTH-SHAPE"],
+      fixture: "tests/fixtures/providers/jira/families/auth-shape.json",
     };
     expect(
       accountingViolations(unreachable).some(
-        (message) => message.includes("gitlab/auth-shape") && message.includes("expected"),
+        (message) => message.includes("jira/auth-shape") && message.includes("expected"),
       ),
     ).toBe(true);
   });

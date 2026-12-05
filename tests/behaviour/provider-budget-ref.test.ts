@@ -536,7 +536,7 @@ describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
     expect(second.ok).toBe(true);
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
     if (!first.ok) return;
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(14);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
     expect(Object.keys(first.data)).toEqual([
       "summary",
       "chain",

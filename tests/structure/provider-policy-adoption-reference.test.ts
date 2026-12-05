@@ -163,6 +163,7 @@ const EXPECTED_ENTRIES = {
       startSecondsOfDay: 21600,
       endSecondsOfDay: 36000,
       bufferSeconds: 7200,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
     quota: {
       enabled: true,
@@ -177,9 +178,10 @@ const EXPECTED_ENTRIES = {
     enabled: true,
     peak: {
       timezone: "UTC",
-      startSecondsOfDay: 3600,
+      startSecondsOfDay: 21600,
       endSecondsOfDay: 36000,
       bufferSeconds: 0,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
   },
 } as const;
@@ -231,6 +233,7 @@ const DELIVERY_WINDOWS = {
       multiplier: 2,
       bufferBeforeSeconds: 1800,
       bufferAfterSeconds: 300,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
     {
       timezone: "UTC",
@@ -239,6 +242,7 @@ const DELIVERY_WINDOWS = {
       multiplier: 3,
       bufferBeforeSeconds: 7200,
       bufferAfterSeconds: 600,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
   ],
 } as const;
@@ -253,6 +257,7 @@ const PAID_WINDOWS = {
       multiplier: 2,
       bufferBeforeSeconds: 1800,
       bufferAfterSeconds: 300,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
     {
       timezone: "UTC",
@@ -261,6 +266,7 @@ const PAID_WINDOWS = {
       multiplier: 2,
       bufferBeforeSeconds: 7200,
       bufferAfterSeconds: 600,
+      days: ["mon", "tue", "wed", "thu", "fri"],
     },
   ],
 } as const;
@@ -1018,12 +1024,14 @@ const at = (hours: number, minutes = 0, saturday = false): number =>
   Date.UTC(2026, 10, saturday ? 21 : 20, hours, minutes, 0);
 
 const isClosed = (window: Record<string, unknown>, nowMs: number): boolean => {
+  const days = Array.isArray(window.days) ? (window.days as string[]) : undefined;
   const condition = evaluatePeakWindow(
     {
       timezone: String(window.timezone),
       startSecondsOfDay: Number(window.startSecondsOfDay),
       endSecondsOfDay: Number(window.endSecondsOfDay),
       bufferSeconds: Number(window.bufferSeconds),
+      ...(days === undefined ? {} : { days }),
     },
     nowMs,
     UTC_ZONE_FACTS,
@@ -1031,20 +1039,20 @@ const isClosed = (window: Record<string, unknown>, nowMs: number): boolean => {
   return condition.status === "parked";
 };
 
-describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, evaluated daily", () => {
-  test("the nine instants report the declared subscription and paid availability", () => {
+describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, weekday-only", () => {
+  test("the nine instants report the weekday-only subscription and paid availability", () => {
     const subscription = entryPeak("zai-coding-plan");
     const paid = entryPeak("deepseek");
     const instants: readonly (readonly [string, number, boolean, boolean])[] = [
-      ["02:00", at(2), true, false],
-      ["03:30", at(3, 30), true, false],
-      ["04:00", at(4), false, false],
-      ["04:30", at(4, 30), false, false],
-      ["05:00", at(5), false, false],
+      ["02:00", at(2), true, true],
+      ["03:30", at(3, 30), true, true],
+      ["04:00", at(4), false, true],
+      ["04:30", at(4, 30), false, true],
+      ["05:00", at(5), false, true],
       ["09:59", at(9, 59), false, false],
       ["10:00", at(10), true, true],
       ["12:00", at(12), true, true],
-      ["saturday 05:00", at(5, 0, true), false, false],
+      ["saturday 05:00", at(5, 0, true), true, true],
     ];
     for (const [label, instant, subscriptionOpen, paidOpen] of instants) {
       expect([label, isClosed(subscription, instant)]).toEqual([label, !subscriptionOpen]);
@@ -1052,41 +1060,42 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, evaluated d
     }
   });
 
-  test("the union covers both legacy DeepSeek windows and the subscription's buffered pause", () => {
+  test("the retired union window no longer closes paid; paid is exactly 06:00-10:00 on a weekday", () => {
     const paid = entryPeak("deepseek");
-    const legacyWindows: readonly (readonly [number, number])[] = [
-      [3600, 14400],
-      [21600, 36000],
-    ];
-    for (const [startSeconds, endSeconds] of legacyWindows) {
-      for (let seconds = startSeconds; seconds < endSeconds; seconds += 900) {
-        const nowMs = Date.UTC(2026, 10, 20) + seconds * 1000;
-        expect(isClosed(paid, nowMs)).toBe(true);
-      }
-    }
-    // The subscription's buffered pause [04:00, 10:00) is covered too.
-    for (let seconds = 14400; seconds < 36000; seconds += 900) {
+    expect(paid.startSecondsOfDay).toBe(21600);
+    expect(paid.endSecondsOfDay).toBe(36000);
+    expect(paid.days).toEqual(["mon", "tue", "wed", "thu", "fri"]);
+    // The retired [01:00, 04:00) legacy paid arm no longer closes paid.
+    for (let seconds = 3600; seconds < 14400; seconds += 900) {
       const nowMs = Date.UTC(2026, 10, 20) + seconds * 1000;
-      expect(isClosed(paid, nowMs)).toBe(true);
+      expect([seconds, isClosed(paid, nowMs)]).toEqual([seconds, false]);
+    }
+    // The corrected window closes paid only inside [06:00, 10:00) on a Friday.
+    for (let seconds = 21600; seconds < 36000; seconds += 900) {
+      const nowMs = Date.UTC(2026, 10, 20) + seconds * 1000;
+      expect([seconds, isClosed(paid, nowMs)]).toEqual([seconds, true]);
     }
   });
 
-  test("the only newly closed time-of-day interval is exactly 04:00-06:00 UTC daily", () => {
+  test("the weekend adds no closure, and no earlier interval is newly closed", () => {
     const paid = entryPeak("deepseek");
-    const legacyDeepSeek = (seconds: number): boolean =>
-      (seconds >= 3600 && seconds < 14400) || (seconds >= 21600 && seconds < 36000);
+    const subscription = entryPeak("zai-coding-plan");
+    const closedAt = (window: Record<string, unknown>, seconds: number, saturday: boolean) =>
+      isClosed(window, Date.UTC(2026, 10, saturday ? 21 : 20) + seconds * 1000);
     const newlyClosed: number[] = [];
     for (let seconds = 0; seconds < 86400; seconds += 60) {
-      const nowMs = Date.UTC(2026, 10, 20) + seconds * 1000;
-      if (isClosed(paid, nowMs) && !legacyDeepSeek(seconds)) newlyClosed.push(seconds);
+      if (closedAt(paid, seconds, false) && !(seconds >= 21600 && seconds < 36000)) {
+        newlyClosed.push(seconds);
+      }
     }
-    expect(newlyClosed[0]).toBe(4 * 3600);
-    expect(newlyClosed.at(-1)).toBe(6 * 3600 - 60);
-    expect(newlyClosed).toHaveLength((2 * 3600) / 60);
-    // The daily superset is stated in the same assertion block: weekends and
-    // Chinese public holidays are additionally paused by these daily windows.
-    expect(isClosed(paid, at(5, 0, true))).toBe(true);
-    expect(isClosed(entryPeak("zai-coding-plan"), at(5, 0, true))).toBe(true);
+    expect(newlyClosed).toEqual([]);
+    // Saturday 05:00 is open on both entries; the day gate closes nothing.
+    expect(closedAt(paid, 5 * 3600, true)).toBe(false);
+    expect(closedAt(subscription, 5 * 3600, true)).toBe(false);
+    for (let seconds = 0; seconds < 86400; seconds += 3600) {
+      expect([seconds, closedAt(paid, seconds, true)]).toEqual([seconds, false]);
+      expect([seconds, closedAt(subscription, seconds, true)]).toEqual([seconds, false]);
+    }
   });
 
   test("the resolved probe reads descriptor.peak and no peakWindows", () => {
@@ -1372,11 +1381,14 @@ describe("GH-374 TC-POL-DRIFT-005 eight named drifts each fail by name", () => {
       label: "peak-narrowed",
       expected: "peak:deepseek",
       apply: (document) => {
+        // Re-cut for GH-382: the corrected bounds are now the committed truth,
+        // so the drift is the WEEKEND day set (a genuine semantic narrowing).
         asRecord(asRecord(asRecord(document.provider).entries).deepseek).peak = {
           timezone: "UTC",
           startSecondsOfDay: 21600,
           endSecondsOfDay: 36000,
           bufferSeconds: 0,
+          days: ["sat", "sun"],
         };
       },
     },
@@ -1763,5 +1775,82 @@ describe("GH-374 TC-POL-MIG-003 no suite re-runs the migration against an operat
     expect(createHash("sha256").update(readFileSync(MIGRATION_EVIDENCE)).digest("hex")).toBe(
       before,
     );
+  });
+});
+
+/* ------------------------------ GH-382 directive ------------------------------ */
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
+
+describe("GH-382 TC-WDAY-025 each committed provider window is weekday 06:00-10:00 local", () => {
+  test("exactly two windows, both the directive's bounds on a weekday set", () => {
+    const entries = realProviders().entries;
+    const windows = Object.entries(entries)
+      .map(([name, entry]) => [name, entry.peak] as const)
+      .filter(([, peak]) => peak !== undefined);
+    expect(windows.map(([name]) => name)).toEqual(["zai-coding-plan", "deepseek"]);
+    for (const [name, peak] of windows) {
+      expect([name, peak?.startSecondsOfDay]).toEqual([name, 21600]);
+      expect([name, peak?.endSecondsOfDay]).toEqual([name, 36000]);
+      expect([name, peak?.timezone]).toEqual([name, "UTC"]);
+      expect([name, peak?.days]).toEqual([name, WEEKDAYS]);
+    }
+    expect(entries["zai-coding-plan"]?.peak?.bufferSeconds).toBe(7200);
+    expect(entries.deepseek?.peak?.bufferSeconds).toBe(0);
+  });
+
+  test("a helper that drops days would flip the weekend answer for the wrong reason", () => {
+    const subscription = entryPeak("zai-coding-plan");
+    const dayLess = { ...subscription } as Record<string, unknown>;
+    delete dayLess.days;
+    expect(isClosed(subscription, at(5, 0, true))).toBe(false);
+    expect(isClosed(dayLess, at(5, 0, true))).toBe(true);
+  });
+});
+
+describe("GH-382 TC-WDAY-026 the directive fixture pins both committed provider windows", () => {
+  test("bounds and day sets equal the owner directive, authored from the directive", () => {
+    const directive = JSON.parse(
+      readFileSync(join(ROOT, "tests/fixtures/provider/directive/gh-382-directive.json"), "utf8"),
+    ) as {
+      readonly providerWindows: {
+        readonly startSecondsOfDay: number;
+        readonly endSecondsOfDay: number;
+        readonly days: string[];
+        readonly boundsBasis: string;
+      };
+      readonly source: string;
+    };
+    const entries = realProviders().entries;
+    for (const name of ["zai-coding-plan", "deepseek"] as const) {
+      const peak = entries[name]?.peak;
+      expect([name, peak?.startSecondsOfDay]).toEqual([
+        name,
+        directive.providerWindows.startSecondsOfDay,
+      ]);
+      expect([name, peak?.endSecondsOfDay]).toEqual([
+        name,
+        directive.providerWindows.endSecondsOfDay,
+      ]);
+      expect([name, peak?.days]).toEqual([name, directive.providerWindows.days]);
+    }
+    expect(directive.providerWindows.boundsBasis).toContain("own declared zone");
+    expect(directive.source).toContain("GH-382");
+  });
+});
+
+describe("GH-382 TC-WDAY-027 every committed profile window carries a weekday day set", () => {
+  test("both profiles keep two windows, and every window is weekday-qualified", () => {
+    const profiles = realProfiles().profiles;
+    for (const name of ["delivery", "paid"] as const) {
+      const rules = profiles[name]?.peakWindows;
+      expect([name, rules?.windows.length]).toEqual([name, 2]);
+      expect([name, rules?.graceSecondsDefault]).toEqual([name, 300]);
+      for (const window of rules?.windows ?? []) {
+        expect([name, window.days]).toEqual([name, WEEKDAYS]);
+      }
+    }
+    expect(profiles.delivery?.peakWindows?.windows).toEqual(DELIVERY_WINDOWS.windows);
+    expect(profiles.paid?.peakWindows?.windows).toEqual(PAID_WINDOWS.windows);
   });
 });

@@ -1,0 +1,342 @@
+{
+  "provenance": "captured 2026-12-04 on the TDR-0085 reference host from the installed package /snap/bin/glab, `glab 1.135.0 (7806b38)`, through the production CLI transport, its DEFAULT execFile runner and its closed child environment, against a loopback socket that mapped the declared identity gitlab.example.com onto its port through glab's own host configuration (api_protocol, api_host). The CONTROL arm was taken BEFORE the first edit of the remediation phase, at the review head; the REMEDIATED arm after the last source edit. The vendor sources read are cmd/glab/telemetry.go and cmd/glab/main.go at the pinned release v1.135.0, plus the same two files at the tagged releases v1.30.0, v1.60.0, v1.63.0 and v1.72.0: the usage-event hook is absent at v1.30.0 and present, reading its switch, from v1.60.0; the post-command update check runs on an `api` run by default from v1.72.0 and at v1.135.0. The capture is committed bytes, never edited after it was taken; no live run happens in CI and recapture is a documented manual step. It records no header value, no PATH, no address, no isolated path and no event payload beyond the two members below.",
+  "procedure": "Start a loopback listener that answers each shaped path with a known body and records, per request, the method, the path, the sorted header NAMES and whether a credential header is present. Point glab at it by writing hosts/gitlab.example.com {api_protocol: http, api_host: 127.0.0.1:<port>} into the isolated GLAB_CONFIG_DIR and give the child GITLAB_HOST=gitlab.example.com. Send the adapter requests below through createGitlabCliTransport with the transport's runner and closed environment, then run the probe. Take the CONTROL arm before the switches are set and the REMEDIATED arm after; record the child's exit code and exact stdout per answer. The no-header-lines answer must be written by a raw listener (status line, bare CRLF, body, close), because an HTTP server library always adds header lines.",
+  "host": "gitlab.example.com",
+  "switches": [
+    {
+      "name": "GLAB_SEND_TELEMETRY",
+      "value": "false"
+    },
+    {
+      "name": "GLAB_CHECK_UPDATE",
+      "value": "false"
+    }
+  ],
+  "adapterRequests": [
+    {
+      "arm": "read-get",
+      "method": "GET",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+      "accept": "application/json"
+    },
+    {
+      "arm": "write-put",
+      "method": "PUT",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+      "accept": "application/json"
+    },
+    {
+      "arm": "text-200",
+      "method": "GET",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/7/trace",
+      "accept": "text/plain"
+    },
+    {
+      "arm": "empty-200",
+      "method": "GET",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/8/trace",
+      "accept": "text/plain"
+    },
+    {
+      "arm": "404-json-non-zero-exit",
+      "method": "GET",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/404",
+      "accept": "application/json"
+    },
+    {
+      "arm": "no-header-lines",
+      "method": "GET",
+      "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/9/trace",
+      "accept": "text/plain"
+    }
+  ],
+  "controlArm": {
+    "socketRequests": 12,
+    "usagePosts": 6,
+    "requestLog": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-type",
+          "host",
+          "private-token",
+          "transfer-encoding",
+          "user-agent"
+        ],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/7/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/8/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/404",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/9/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/v4/usage_data/track_event",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-length",
+          "content-type",
+          "host",
+          "private-token",
+          "user-agent"
+        ],
+        "credentialPresent": true,
+        "event": "gitlab_cli_command_used",
+        "sendToSnowplow": true
+      }
+    ]
+  },
+  "remediatedArm": {
+    "socketRequests": 6,
+    "usagePosts": 0,
+    "requestLog": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/42",
+        "headerNames": [
+          "accept",
+          "accept-encoding",
+          "content-type",
+          "host",
+          "private-token",
+          "transfer-encoding",
+          "user-agent"
+        ],
+        "credentialPresent": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/7/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/8/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/merge_requests/404",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/group-placeholder%2Fproject-placeholder/jobs/9/trace",
+        "headerNames": ["accept", "accept-encoding", "host", "private-token", "user-agent"],
+        "credentialPresent": true
+      }
+    ]
+  },
+  "environmentKeys": {
+    "request": [
+      "GITLAB_HOST",
+      "GITLAB_TOKEN",
+      "GLAB_CHECK_UPDATE",
+      "GLAB_CONFIG_DIR",
+      "GLAB_NO_PROMPT",
+      "GLAB_SEND_TELEMETRY",
+      "NO_COLOR",
+      "PATH",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_STATE_HOME"
+    ],
+    "probe": [
+      "GITLAB_HOST",
+      "GLAB_CHECK_UPDATE",
+      "GLAB_CONFIG_DIR",
+      "GLAB_NO_PROMPT",
+      "GLAB_SEND_TELEMETRY",
+      "NO_COLOR",
+      "PATH",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_STATE_HOME"
+    ]
+  },
+  "included": [
+    {
+      "arm": "json-200-with-headers",
+      "adapterArm": "read-get",
+      "accept": "application/json",
+      "exitCode": 0,
+      "stdout": "HTTP/1.1 200 X\nContent-Length: 116\r\nContent-Type: application/json\r\n\r\n{\"id\":42,\"iid\":42,\"state\":\"opened\",\"title\":\"Captured read\",\"source_branch\":\"a\",\"target_branch\":\"b\",\"sha\":\"aaaa1111\"}",
+      "expected": {
+        "status": 200,
+        "body": {
+          "id": 42,
+          "iid": 42,
+          "state": "opened",
+          "title": "Captured read",
+          "source_branch": "a",
+          "target_branch": "b",
+          "sha": "aaaa1111"
+        }
+      }
+    },
+    {
+      "arm": "text-200",
+      "adapterArm": "text-200",
+      "accept": "text/plain",
+      "exitCode": 0,
+      "stdout": "HTTP/1.1 200 X\nContent-Length: 26\r\nContent-Type: text/plain\r\n\r\n\r\n  line one\r\n  line two\r\n",
+      "expected": {
+        "status": 200,
+        "body": "\r\n  line one\r\n  line two\r\n"
+      }
+    },
+    {
+      "arm": "empty-200",
+      "adapterArm": "empty-200",
+      "accept": "text/plain",
+      "exitCode": 0,
+      "stdout": "HTTP/1.1 200 X\nContent-Length: 0\r\nContent-Type: text/plain\r\n\r\n",
+      "expected": {
+        "status": 200
+      }
+    },
+    {
+      "arm": "404-json-non-zero-exit",
+      "adapterArm": "404-json-non-zero-exit",
+      "accept": "application/json",
+      "exitCode": 1,
+      "stdout": "HTTP/1.1 404 X\nContent-Length: 27\r\nContent-Type: application/json\r\n\r\n{\"message\":\"404 Not Found\"}",
+      "expected": {
+        "status": 404,
+        "body": {
+          "message": "404 Not Found"
+        }
+      }
+    },
+    {
+      "arm": "no-header-lines",
+      "adapterArm": "no-header-lines",
+      "accept": "text/plain",
+      "exitCode": 0,
+      "stdout": "HTTP/1.1 200 OK\n\r\nno header lines\n",
+      "expected": {
+        "status": 200,
+        "body": "no header lines\n"
+      }
+    }
+  ]
+}

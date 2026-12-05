@@ -126,6 +126,32 @@ export const CONFORMANCE_ADAPTERS: readonly ConformanceAdapterRegistration[] = [
       return {
         readDeliveryRequest: () => client.readDeliveryRequest(addressing.mrIid),
         readPipelineRun: () => client.readPipelineRun(addressing.commitSha),
+        createDeliveryRequest: () =>
+          client.writeDeliveryRequest({
+            kind: "create",
+            sourceRef: "feat/GH-337/conformance-content-write",
+            targetRef: "main-tools",
+            title: "Conformance content write",
+            body: "Conformance delivery request body",
+          }),
+        resolveDeliveryThread: () =>
+          client.resolveDeliveryThread({
+            deliveryRequest: {
+              systemName: tenant.instance.instanceName,
+              entityId: String(addressing.mrIid),
+            },
+            threadId: "discussion-placeholder",
+          }),
+        mergeDeliveryRequest: () =>
+          client.mergeDeliveryRequest({
+            deliveryRequest: {
+              systemName: tenant.instance.instanceName,
+              entityId: String(addressing.mrIid),
+            },
+            strategy: "squash",
+            commitTitle: "chore: conformance landing",
+            commitMessage: "Conformance landing projection",
+          }),
       };
     },
   },

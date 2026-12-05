@@ -252,3 +252,111 @@ describe("GH-346 TC-INST-090/091 the managed-artifact guard is live", () => {
     );
   });
 });
+
+/** Structural violations for the global seed's harness scope (GH-415 DEST-004). */
+export const harnessScopeViolations = (source: string): string[] => {
+  const failures: string[] = [];
+  const body = functionBody(source, "install_global_files");
+  if (body === undefined) {
+    failures.push("the global seed step has no function body");
+    return failures;
+  }
+  const opencodeStart = body.indexOf('if [[ "${TOOL}" == "opencode"');
+  const claudeStart = body.indexOf('if [[ "${TOOL}" == "claude"');
+  if (opencodeStart < 0 || claudeStart < 0) {
+    failures.push("the global seed does not gate both harness branches on --tool");
+    return failures;
+  }
+  const opencodeBranch = body.slice(opencodeStart, claudeStart);
+  const claudeBranch = body.slice(claudeStart);
+  if (!opencodeBranch.includes("OPENCODE_GLOBAL_DIR")) {
+    failures.push("the OpenCode branch does not write OPENCODE_GLOBAL_DIR");
+  }
+  if (opencodeBranch.includes("CLAUDE_GLOBAL_DIR")) {
+    failures.push("the OpenCode branch writes the Claude directory");
+  }
+  if (!claudeBranch.includes("CLAUDE_GLOBAL_DIR")) {
+    failures.push("the Claude branch does not write CLAUDE_GLOBAL_DIR");
+  }
+  if (claudeBranch.includes("OPENCODE_GLOBAL_DIR")) {
+    failures.push("the Claude branch writes the OpenCode directory");
+  }
+  return failures;
+};
+
+describe("TC-GH415-DEST-004 the global seed writes only the selected harness", () => {
+  test("each harness branch is gated and writes only its own root", () => {
+    expect(harnessScopeViolations(installScript)).toEqual([]);
+  });
+
+  test("a branch that writes the other harness's root fails by name", () => {
+    const planted = installScript.replace(
+      'ensure_dir "${agent_dest}" "~/.config/opencode/agents"',
+      'ensure_dir "${CLAUDE_GLOBAL_DIR}/agents" "planted"',
+    );
+    expect(harnessScopeViolations(planted).join("\n")).toContain(
+      "the OpenCode branch writes the Claude directory",
+    );
+  });
+});
+
+/**
+ * Structural violations for the definitions step's harness handling (GH-415
+ * review F-1, TC-GH415-SHELL-012/013): the Claude projection is reached before
+ * the delegation and managed-install arms, and only the OpenCode seed is gated on
+ * the managed-install state.
+ */
+export const definitionsArmViolations = (source: string): string[] => {
+  const failures: string[] = [];
+  const body = functionBody(source, "do_global_definitions");
+  if (body === undefined) {
+    failures.push("the definitions step has no function body");
+    return failures;
+  }
+  const claude = body.indexOf("install_claude_files");
+  const delegation = body.indexOf("Delegating to the checkout's compiled artifact");
+  const managed = body.indexOf("a managed install is present");
+  const opencodeSeed = body.indexOf("install_global_files opencode");
+  if (claude < 0) failures.push("the definitions step never writes the Claude projection");
+  if (delegation < 0) failures.push("the definitions step does not declare its delegation arm");
+  if (managed < 0) failures.push("the definitions step does not declare its managed-install arm");
+  if (opencodeSeed < 0) {
+    failures.push("the definitions step does not seed only the OpenCode harness");
+  }
+  if (!body.includes('want_claude="true"') || !body.includes('want_opencode="true"')) {
+    failures.push("the definitions step does not derive the harness selection from --tool");
+  }
+  if (claude >= 0 && delegation >= 0 && !(claude < delegation)) {
+    failures.push("the Claude projection is not reached before the delegation arm");
+  }
+  if (claude >= 0 && managed >= 0 && !(claude < managed)) {
+    failures.push("the Claude projection is not reached before the managed-install arm");
+  }
+  if (managed >= 0 && body.slice(managed).includes("install_global_files")) {
+    failures.push("the managed-install arm seeds the OpenCode definitions");
+  }
+  return failures;
+};
+
+describe("TC-GH415-SHELL-012/013 the definitions step writes a selected Claude projection", () => {
+  test("the delivered step reaches the Claude write before both arms", () => {
+    expect(definitionsArmViolations(installScript)).toEqual([]);
+  });
+
+  test("a step that drops the Claude write, or seeds a managed install, fails by name", () => {
+    const withoutClaude = installScript
+      .split('install_claude_files "${CLAUDE_GLOBAL_DIR}"')
+      .join(":");
+    expect(definitionsArmViolations(withoutClaude).join("\n")).toContain(
+      "never writes the Claude projection",
+    );
+    const seedingManaged = installScript.replace(
+      "the OpenCode definitions are not seeded here",
+      "install_global_files opencode; the OpenCode definitions are not seeded here",
+    );
+    expect(seedingManaged).not.toBe(installScript);
+    expect(definitionsArmViolations(seedingManaged).join("\n")).toContain(
+      "the managed-install arm seeds the OpenCode definitions",
+    );
+  });
+});

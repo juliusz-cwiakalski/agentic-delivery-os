@@ -64,22 +64,32 @@ describe("TC-CLOSE-053/055 GitHub and GitLab postures", () => {
     expect(GITHUB_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([]);
   });
 
-  test("GitLab declares every write including thread resolution as a gap", () => {
-    const gaps = new Set(
-      GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps.map((gap) => gap.operation),
+  test("GitLab declares the code-host writes supported and the five tracker-role gaps at plan-restriction", () => {
+    expect([...GITLAB_ADAPTER_CONTRACT.capabilities.supportedOperations]).toEqual([
+      "read-delivery-request",
+      "write-delivery-request",
+      "read-pipeline-run",
+      "resolve-delivery-thread",
+      "merge-delivery-request",
+    ]);
+    const gaps = new Map(
+      GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps.map((gap) => [gap.operation, gap.reason]),
     );
+    expect(gaps.size).toBe(5);
     for (const operation of [
       "read-work-item",
       "write-work-item",
       "transition-work-item",
-      "write-delivery-request",
       "write-comment",
-      "resolve-delivery-thread",
-      "merge-delivery-request",
       "close-milestone",
     ]) {
-      expect(gaps.has(operation as never)).toBe(true);
+      expect(gaps.get(operation as never)).toBe("plan-restriction");
     }
+    expect(
+      GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps.some(
+        (gap) => gap.reason === "provider-unsupported",
+      ),
+    ).toBe(false);
   });
 });
 

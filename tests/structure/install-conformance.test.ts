@@ -204,3 +204,44 @@ describe("TC-INST-103 the coverage inventory agrees in both directions", () => {
     ).toBe(true);
   });
 });
+
+describe("TC-GH415-DOC-003 install and install status help state the step and the report", () => {
+  test("the family entry states the definitions step, its destination and the no-delete rule", () => {
+    const family = allHelpEntries().find((entry) => entry.path.join(" ") === "install");
+    const summary = family?.summary ?? "";
+    expect(summary).toContain("OpenCode agent and command definitions");
+    expect(summary).toContain("OPENCODE_GLOBAL_DIR");
+    expect(summary).toContain("<home>/.config/opencode");
+    expect(summary).toContain("copying by name and deleting nothing");
+    // No new usage line, option, or flag: the entry keeps its delivered shape.
+    expect(family?.usage).toEqual([
+      "<binary> install [--add-to-path] [--shell-profile <path>] [--dry-run] [--stop-daemon]",
+      "<binary> install status [--json]",
+      "<binary> install rollback [--dry-run] [--stop-daemon]",
+      "<binary> install uninstall [--dry-run] [--stop-daemon]",
+      "<binary> install purge [--dry-run] [--stop-daemon] [--yes]",
+    ]);
+    expect(family?.options.map(([flag]) => flag)).toEqual([
+      "--add-to-path",
+      "--shell-profile <path>",
+      "--dry-run",
+      "--stop-daemon",
+      "--yes",
+      "--json",
+      "--verbose",
+      "--pretty",
+    ]);
+  });
+
+  test("the status entry states the five conditions, both revisions and the remedy", () => {
+    const status = allHelpEntries().find((entry) => entry.path.join(" ") === "install status");
+    const summary = status?.summary ?? "";
+    expect(summary).toContain("definitions condition");
+    for (const condition of ["current", "stale", "modified", "unknown", "absent"]) {
+      expect(summary).toContain(condition);
+    }
+    expect(summary).toContain("recorded and running revisions");
+    expect(summary).toContain("read-only");
+    expect(status?.usage).toEqual(["<binary> install status [--json]"]);
+  });
+});

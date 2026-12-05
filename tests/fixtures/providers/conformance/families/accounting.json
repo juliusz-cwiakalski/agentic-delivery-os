@@ -41,11 +41,10 @@
     },
     "gitlab": {
       "auth-shape": {
-        "posture": "recorded-difference",
+        "posture": "covered",
         "operation": "read-delivery-request",
-        "registerId": "gitlab-read-delivery-request",
-        "recordedClass": "tracker.transport.failed",
-        "catalogEntries": ["GL339-AUTH-SHAPE"]
+        "catalogEntries": ["GL339-AUTH-SHAPE"],
+        "fixture": "tests/fixtures/providers/gitlab/families/auth-shape.json"
       },
       "transport-failure": {
         "posture": "covered",
@@ -54,23 +53,21 @@
         "fixture": "tests/fixtures/providers/gitlab/families/transport-failure.json"
       },
       "rate-limit": {
-        "posture": "recorded-difference",
+        "posture": "covered",
         "operation": "read-delivery-request",
-        "registerId": "gitlab-read-delivery-request",
-        "recordedClass": "tracker.transport.failed",
-        "catalogEntries": ["GL339-RATE-LIMIT"]
+        "catalogEntries": ["GL339-RATE-LIMIT"],
+        "fixture": "tests/fixtures/providers/gitlab/families/rate-limit.json"
       },
       "payload-shape": {
-        "posture": "recorded-difference",
+        "posture": "covered",
         "operation": "read-delivery-request",
-        "registerId": "gitlab-read-delivery-request",
-        "recordedClass": "tracker.transport.failed",
-        "catalogEntries": ["GL339-PAYLOAD-SHAPE"]
+        "catalogEntries": ["GL339-PAYLOAD-SHAPE"],
+        "fixture": "tests/fixtures/providers/gitlab/families/payload-shape.json"
       },
       "workflow-state-mismatch": {
         "posture": "gap-backed",
         "operation": "transition-work-item",
-        "gapReason": "adapter-not-implemented"
+        "gapReason": "plan-restriction"
       },
       "pagination-truncation": {
         "posture": "recorded-difference",

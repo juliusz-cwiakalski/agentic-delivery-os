@@ -13,7 +13,8 @@
     "budgetScope": "window",
     "budgetBasis": "cost",
     "budgetMeasured": 40.5,
-    "budgetCeiling": 40.5
+    "budgetCeiling": 40.5,
+    "days": ["mon", "tue", "wed", "thu", "fri"]
   },
   "announcement": {
     "providerName": "zai-coding-plan",
@@ -30,6 +31,7 @@
     "budgetBasis": "cost",
     "budgetMeasured": 40.5,
     "budgetCeiling": 40.5,
+    "days": ["mon", "tue", "wed", "thu", "fri"],
     "parkName": "provider:zai-coding-plan",
     "parkExpiresAt": "2026-01-02T12:00:00.000Z",
     "announcementCode": "provider.budget.parked"

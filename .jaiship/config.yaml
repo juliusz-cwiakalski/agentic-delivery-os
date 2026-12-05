@@ -44,6 +44,7 @@ provider:
         startSecondsOfDay: 21600
         endSecondsOfDay: 36000
         bufferSeconds: 7200
+        days: [mon, tue, wed, thu, fri]
       quota:
         enabled: true
         endpoint: https://api.z.ai/api/monitor/usage/quota/limit
@@ -55,9 +56,10 @@ provider:
       enabled: true
       peak:
         timezone: UTC
-        startSecondsOfDay: 3600
+        startSecondsOfDay: 21600
         endSecondsOfDay: 36000
         bufferSeconds: 0
+        days: [mon, tue, wed, thu, fri]
   chains:
     subscription-first:
       entries: [zai-coding-plan, deepseek]
@@ -113,8 +115,8 @@ provider:
         peakWindows:
           graceSeconds: 300
           windows:
-            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300 }
-            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 3, bufferBeforeSeconds: 7200, bufferAfterSeconds: 600 }
+            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 3, bufferBeforeSeconds: 7200, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
       paid:
         tier: delivery
         providers: [deepseek]
@@ -146,8 +148,8 @@ provider:
         peakWindows:
           graceSeconds: 300
           windows:
-            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300 }
-            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 2, bufferBeforeSeconds: 7200, bufferAfterSeconds: 600 }
+            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 2, bufferBeforeSeconds: 7200, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
     preferenceChain:
       base: delivery
       fallbacks: [paid]

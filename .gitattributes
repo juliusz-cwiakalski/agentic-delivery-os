@@ -1,3 +1,8 @@
+# Byte-exact trace fixtures: tests assert these bodies' exact bytes (including a
+# CRLF reference that must survive checkout untouched), so no EOL conversion is
+# permitted on commit or checkout.
+tests/fixtures/providers/gitlab/log-traces/*.txt -text
+
 # Tool-written files are collapsed in a diff (GH-435, AC-F8-2; decision 52).
 #
 # The contract is one tool-written YAML file per change, stored in the compact

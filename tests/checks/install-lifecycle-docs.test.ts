@@ -203,3 +203,91 @@ describe("TC-BIN-063 (documentation half) no document claims byte-identical rebu
     expect(entrypoint).toContain("build instant never appears");
   });
 });
+
+/**
+ * GH-415 TC-GH415-DOC-001 — the two install guides state the one command, the
+ * status report, the no-delete rule, the destination root and the declared
+ * one-liners.
+ *
+ * The local guide's arm is green at the phase-7 commit (its pinned lines land
+ * with this suite); the onboarding guide's arm is the declared transient until
+ * the lifecycle's documentation reconciliation moves its two one-liners and its
+ * unconditional definitions claim.
+ */
+const LOCAL_GUIDE_REQUIRED = [
+  "one command installs both",
+  "install status",
+  "from the build at the running revision",
+  "by name and deletes nothing",
+  "<home>/.config/opencode",
+  "declared default branch",
+  "`main-tools`",
+  "`--branch main`",
+] as const;
+
+const LOCAL_GUIDE_STALE = [
+  "run the shell installer to refresh the definitions",
+  "shell installer refreshes the definitions",
+] as const;
+
+const ONBOARDING_REQUIRED = [
+  "main-tools",
+  "--branch main",
+  "installs all agent and command definitions globally",
+] as const;
+
+const onboardingStale = ["agentic-delivery-os/main/scripts/install.sh"] as const;
+
+/** Prose is matched with its line wrapping normalised, so a phrase is never
+ * "missing" only because it crossed a line break. */
+const prose = (text: string): string => text.replace(/\s+/gu, " ");
+
+export const localGuideViolations = (text: string): readonly string[] => {
+  const failures: string[] = [];
+  const flat = prose(text);
+  for (const phrase of LOCAL_GUIDE_REQUIRED) {
+    if (!flat.includes(phrase)) failures.push(`local-install.md: missing "${phrase}"`);
+  }
+  for (const phrase of LOCAL_GUIDE_STALE) {
+    if (flat.includes(phrase)) failures.push(`local-install.md: stale "${phrase}"`);
+  }
+  return failures;
+};
+
+export const onboardingViolations = (text: string): readonly string[] => {
+  const failures: string[] = [];
+  const flat = prose(text);
+  for (const phrase of ONBOARDING_REQUIRED) {
+    if (!flat.includes(phrase)) {
+      failures.push(`onboarding-existing-project.md: missing "${phrase}"`);
+    }
+  }
+  for (const phrase of onboardingStale) {
+    if (flat.includes(phrase)) failures.push(`onboarding-existing-project.md: stale "${phrase}"`);
+  }
+  return failures;
+};
+
+describe("TC-GH415-DOC-001 the install guides state the one command and its facts", () => {
+  test("the local install guide states the one command, status, no-delete and destination", () => {
+    expect(localGuideViolations(read(GUIDE))).toEqual([]);
+  });
+
+  test("the local guide's statements are non-vacuous", () => {
+    for (const phrase of LOCAL_GUIDE_REQUIRED) {
+      expect(
+        localGuideViolations(prose(read(GUIDE)).replaceAll(phrase, "declared elsewhere")),
+      ).toContain(`local-install.md: missing "${phrase}"`);
+    }
+    const stale = `${read(GUIDE)}\nrun the shell installer to refresh the definitions\n`;
+    expect(localGuideViolations(stale)).toContain(
+      'local-install.md: stale "run the shell installer to refresh the definitions"',
+    );
+  });
+
+  test("the onboarding guide's arm completes at the documentation reconciliation", () => {
+    // The declared transient: these two one-liners and the unconditional
+    // definitions claim move in lifecycle phase 7 (`@doc-syncer`).
+    expect(onboardingViolations(read("doc/guides/onboarding-existing-project.md"))).toEqual([]);
+  });
+});

@@ -25,6 +25,7 @@ import {
   type ParityMatrix,
   type ParityObservationRecord,
   type ParityViolation,
+  buildParityMatrix,
   parityViolations,
   renderParityViolation,
   runConformance,
@@ -189,7 +190,7 @@ describe("TC-PARITY-003 every gap cell agrees with the capability declaration", 
         }
       }
     }
-    expect(gaps).toBe(15);
+    expect(gaps).toBe(12);
     clean(gate());
   });
 });
@@ -423,30 +424,33 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
     }>;
   };
 
-  test("the delivered census is 30 cells, 15 gaps, 15 supported, 10 reference, 5 intersections", () => {
+  test("the delivered census is 30 cells, 12 gaps, 18 supported, 10 reference, 8 intersections", () => {
     const total = PARITY_MATRIX.columns.reduce((count, column) => count + column.cells.length, 0);
     const gaps = PARITY_MATRIX.columns.flatMap((column) =>
       column.cells.filter((entry) => entry.cell.kind === "gap"),
     );
     expect(total).toBe(30);
-    expect(gaps).toHaveLength(15);
+    expect(gaps).toHaveLength(12);
     expect(
       PARITY_MATRIX.columns
         .find((column) => column.provider === "gitlab")
         ?.cells.filter((entry) => entry.cell.kind === "gap").length,
-    ).toBe(8);
+    ).toBe(5);
     expect(
       PARITY_MATRIX.columns
         .find((column) => column.provider === "jira")
         ?.cells.filter((entry) => entry.cell.kind === "gap").length,
     ).toBe(7);
-    expect(supportedPairs()).toHaveLength(15);
+    expect(supportedPairs()).toHaveLength(18);
     expect(supportedPairs().filter((pair) => pair.startsWith("github/"))).toHaveLength(10);
-    expect(intersectionPairs()).toHaveLength(5);
+    expect(intersectionPairs()).toHaveLength(8);
     expect(new Set(intersectionPairs())).toEqual(
       new Set([
         "gitlab/read-delivery-request",
         "gitlab/read-pipeline-run",
+        "gitlab/write-delivery-request",
+        "gitlab/resolve-delivery-thread",
+        "gitlab/merge-delivery-request",
         "jira/read-work-item",
         "jira/write-work-item",
         "jira/transition-work-item",
@@ -460,7 +464,7 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
       (entry) => `${entry.provider}/${entry.operation}`,
     );
     expect(new Set(recordPairs)).toEqual(new Set(intersectionPairs()));
-    expect(recordPairs).toHaveLength(5);
+    expect(recordPairs).toHaveLength(8);
     for (const entry of adjudication.intersections) {
       const matrixCell = cell(PARITY_MATRIX, entry.provider, entry.operation);
       expect(entry.posture).toBe(matrixCell?.kind);
@@ -499,6 +503,9 @@ describe("TC-PARITY-008 both adjudication arms and every dimension mutation run 
   const arms = [
     { provider: "gitlab", operation: "read-delivery-request", posture: "declared-difference" },
     { provider: "gitlab", operation: "read-pipeline-run", posture: "declared-difference" },
+    { provider: "gitlab", operation: "write-delivery-request", posture: "same-as-reference" },
+    { provider: "gitlab", operation: "resolve-delivery-thread", posture: "same-as-reference" },
+    { provider: "gitlab", operation: "merge-delivery-request", posture: "same-as-reference" },
     { provider: "jira", operation: "read-work-item", posture: "declared-difference" },
     { provider: "jira", operation: "write-work-item", posture: "same-as-reference" },
     { provider: "jira", operation: "transition-work-item", posture: "same-as-reference" },
@@ -1161,6 +1168,39 @@ const replayOperation = async (tenant: MockTenant, operation: string): Promise<R
     if (operation === "read-pipeline-run") {
       return shape(await client.readPipelineRun(addressing.commitSha));
     }
+    if (operation === "write-delivery-request") {
+      return shape(
+        await client.writeDeliveryRequest({
+          kind: "create",
+          sourceRef: "feat/GH-337/static-dimension-replay",
+          targetRef: "main-tools",
+          title: "Static dimension replay",
+          body: "Static dimension replay",
+        }),
+      );
+    }
+    if (operation === "resolve-delivery-thread") {
+      return shape(
+        await client.resolveDeliveryThread({
+          deliveryRequest: {
+            systemName: tenant.instance.instanceName,
+            entityId: String(addressing.mrIid),
+          },
+          threadId: "discussion-placeholder",
+        }),
+      );
+    }
+    if (operation === "merge-delivery-request") {
+      return shape(
+        await client.mergeDeliveryRequest({
+          deliveryRequest: {
+            systemName: tenant.instance.instanceName,
+            entityId: String(addressing.mrIid),
+          },
+          strategy: "squash",
+        }),
+      );
+    }
     throw new Error(`no gitlab replay for ${operation}`);
   }
   const client = createJiraClient({ instance: tenant.instance, credentials, transport });
@@ -1211,7 +1251,7 @@ const identitySchemeOf = (
       ? "project-scoped-iid"
       : "provider-numeric-id";
   }
-  if (provider === "gitlab") return "bare-pipeline-id";
+  if (provider === "gitlab" && operation === "read-pipeline-run") return "bare-pipeline-id";
   if (operation === "write-delivery-request") return "provider-delivery-request-id";
   if (operation === "write-comment") return "provider-comment-id";
   return "provider-numeric-id";
@@ -1524,7 +1564,7 @@ const committedValue = (
 describe("review F-1 remediation: the four static dimensions are replay-corroborated", () => {
   test("identity-scheme equals the replayed identity scheme on every observed pair", async () => {
     const pairs = observedPairs("identity-scheme");
-    expect(pairs).toHaveLength(8);
+    expect(pairs).toHaveLength(9);
     for (const pair of pairs) {
       const derived = await derivedFor(pair.provider, pair.operation, "identity-scheme");
       expect(derived, `${pair.provider}/${pair.operation}`).toEqual(
@@ -1557,7 +1597,7 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
 
   test("carrier-absent equals the declared carrier arrays plus the replayed participation", async () => {
     const pairs = observedPairs("carrier-absent");
-    expect(pairs).toHaveLength(15);
+    expect(pairs).toHaveLength(18);
     for (const pair of pairs) {
       const derived = await derivedFor(pair.provider, pair.operation, "carrier-absent");
       expect(derived, `${pair.provider}/${pair.operation}`).toEqual(
@@ -1600,17 +1640,31 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
     );
   });
 
-  test("removing the GitLab trace moves pipeline-model and the gate names that class", async () => {
-    const tenant = withRoute(
-      loadMockTenant("gitlab"),
-      (route) => route.method === "GET" && route.url.includes("/pipelines?sha="),
-      (body) => {
-        for (const pipeline of Array.isArray(body.pipelines) ? body.pipelines : []) {
-          const record = asRecord(pipeline);
-          if (record !== undefined) delete record.trace;
+  test("removing the GitLab job identity moves pipeline-model and the gate names that class", async () => {
+    // The trace address derives from the provider's own job `id` (phase 8), so
+    // the removal harness strips that id: without it the job page cannot be
+    // normalized into a run carrying a trace address at all.
+    const base = loadMockTenant("gitlab");
+    const tenant: MockTenant = {
+      ...base,
+      routes: base.routes.map((route) => {
+        if (Array.isArray(route.body)) {
+          for (const job of route.body) {
+            const record = asRecord(job);
+            if (record !== undefined) delete record.id;
+          }
+          return route;
         }
-      },
-    );
+        const body = asRecord(route.body);
+        if (body !== undefined && Array.isArray(body.pipelines)) {
+          for (const pipeline of body.pipelines) {
+            const record = asRecord(pipeline);
+            if (record !== undefined) delete record.trace;
+          }
+        }
+        return route;
+      }),
+    };
     const derived = await derivedFor("gitlab", "read-pipeline-run", "pipeline-model", { tenant });
     expect(derived).not.toEqual(committedValue("gitlab", "read-pipeline-run", "pipeline-model"));
     named(
@@ -1699,5 +1753,97 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
         dimension: "carrier-absent",
       },
     );
+  });
+});
+
+describe("TC-GLB-CONF-003/004/012 the GitLab register is re-adjudicated with both mutation arms", () => {
+  const gitlabEntry = (operation: string) =>
+    PARITY_MATRIX.register.find(
+      (entry) => entry.adapter === "gitlab" && entry.operation === operation,
+    );
+
+  test("every retained class carries regenerated reproducing evidence", () => {
+    const requestRead = gitlabEntry("read-delivery-request");
+    const pipelineRead = gitlabEntry("read-pipeline-run");
+    expect(requestRead?.differenceClasses).toEqual([
+      "identity-scheme",
+      "state-vocabulary",
+      "failure-classification",
+    ]);
+    expect(pipelineRead?.differenceClasses).toEqual([
+      "identity-scheme",
+      "pipeline-model",
+      "pagination-model",
+    ]);
+    for (const entry of [requestRead, pipelineRead]) {
+      if (entry === undefined) throw new Error("GitLab register entry is missing");
+      for (const differenceClass of entry.differenceClasses) {
+        const evidence = entry.evidence[differenceClass];
+        expect(evidence?.dimension).toBe(differenceClass);
+        expect(existsSync(join(ROOT, evidence?.path ?? ""))).toBe(true);
+        const observed = OBSERVATION[entry.adapter]?.[entry.operation]?.[differenceClass];
+        if (observed?.state === "observed") expect(evidence?.adapterValue).toBe(observed.value);
+      }
+    }
+    clean(gate());
+  });
+
+  test("the keep arm is clean; the drop arm is clean only when class and observation move together", () => {
+    const observation = OBSERVATION.gitlab?.["read-delivery-request"]?.["failure-classification"];
+    expect(observation).toEqual({
+      state: "observed",
+      value: "payload-failure-with-status+page-fullness",
+    });
+    clean(gate());
+
+    // KEEP is the shipped arm: the class is retained and its evidence
+    // reproduces the residual page-fullness value.
+    const keep = gitlabEntry("read-delivery-request");
+    expect(keep?.evidence["failure-classification"]?.adapterValue).toBe(
+      "payload-failure-with-status+page-fullness",
+    );
+
+    // DROP arm: remove the class AND close the observation together.
+    const dropped = setClasses(PARITY_MATRIX, "gitlab-read-delivery-request", [
+      "identity-scheme",
+      "state-vocabulary",
+    ]);
+    const closed = setObservation(
+      JSON.parse(JSON.stringify(OBSERVATION)) as ParityObservationRecord,
+      "gitlab",
+      "read-delivery-request",
+      "failure-classification",
+      { state: "not-observable", why: "the regenerated evidence shows the dimension agrees" },
+    );
+    clean(gate(dropped, closed));
+
+    // Each single move alone is a gate violation: a dropped class while the
+    // observation still differs, and a kept class whose observation agrees.
+    named(gate(dropped), {
+      provider: "gitlab",
+      operation: "read-delivery-request",
+      clause: "observed-contradiction",
+      dimension: "failure-classification",
+    });
+    const agreeing = setObservation(
+      JSON.parse(JSON.stringify(OBSERVATION)) as ParityObservationRecord,
+      "gitlab",
+      "read-delivery-request",
+      "failure-classification",
+      { state: "not-observable", why: "agreed" },
+    );
+    named(gate(PARITY_MATRIX, agreeing), {
+      provider: "gitlab",
+      operation: "read-delivery-request",
+      clause: "evidence-reproduction",
+      dimension: "failure-classification",
+    });
+  });
+
+  test("the column is authored from the registration list, not from list position", () => {
+    const reversed = buildParityMatrix([...CONFORMANCE_ADAPTERS].reverse());
+    const gitlabColumn = reversed.columns.find((column) => column.provider === "gitlab");
+    expect(gitlabColumn?.cells.filter((cell) => cell.cell.kind === "gap")).toHaveLength(5);
+    expect(reversed.register.map((entry) => entry.adapter)).toContain("gitlab");
   });
 });

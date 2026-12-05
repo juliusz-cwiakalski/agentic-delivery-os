@@ -1,0 +1,186 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-415
+branch: feat/GH-415/one-command-install-and-definitions
+status: FAIL
+summary: >-
+  The definitions step, record and status groups, source resolution and copy rules are
+  implemented carefully and match the spec (eight dispositions, five conditions, one
+  destination derivation, staged-and-renamed writes, tolerant record read, the
+  composition-absence guard); the targeted suites and the shell suite are green
+  (51/51 definitions+status+composition, 49/49 lifecycle/launcher/docs/equality/identity,
+  79/79 test-install). One high finding blocks: the refactored global mode routes every
+  run through do_global_definitions, and on a host with a managed install (state=managed)
+  or a delegated equal artifact it never calls install_global_files, so an explicit
+  `--tool claude`/`--tool all` silently writes nothing to the Claude Code directory, and
+  a delegated `--tool claude` run writes the OpenCode destination it was not asked for.
+  This is an undeclared behaviour regression outside the change's declared shell-installer
+  scope and contradicts the newly added help text. A medium dry-run reporting gap and two
+  low-quality findings follow. All 22 ACs are traced to passing tests; AC coverage is
+  otherwise confirmed.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 2
+  info: 1
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: scripts/install.sh:678-729
+    message: >-
+      do_global_definitions returns after delegating to an equal artifact and, on the
+      managed-install arm, never calls install_global_files. Before this change
+      do_global_install called install_global_files unconditionally, so `--tool claude`
+      and `--tool all` always wrote the Claude Code projection. Now, on any host with a
+      managed install at the brand install path (the steady state), `--tool claude`
+      writes nothing at all — reproduced with the delivered fixture: a managed path plus
+      `--tool claude` yields CLAUDE_NOT_WRITTEN. The delegation branch additionally runs
+      the artifact's `install`, which writes the OpenCode destination even when only
+      Claude was requested. This violates spec §5.1.8 "Another harness" (--tool claude
+      and --tool all are the writers of the Claude Code directory and stay explicit),
+      NG-6, NFR-8's "only the selected harness's directory is written", and the help
+      text this change adds ("--tool claude/--tool all remain the only writers of the
+      Claude Code directory"). It is also undeclared scope drift: §16.1 lists only the
+      default branch, branch reporting, delegation, seed detection, help and raw-URL for
+      scripts/install.sh.
+    suggestion: >-
+      Split the harness handling from the OpenCode seed gate: in do_global_definitions
+      run the Claude projection whenever TOOL is claude or all (before returning on the
+      delegation and managed arms), and gate only the OpenCode seed on the managed-install
+      state; on delegation, either run the artifact install only when TOOL includes
+      opencode or keep it but state that the binary is the product. Add a pinned test for
+      `--tool claude` and `--tool all` against a managed install and against a delegated
+      equal artifact, asserting the Claude directory is written and the unselected
+      harness directory is not.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    severity: medium
+    confidence: medium
+    category: spec-compliance
+    location: packages/cli/src/commands/install.ts:461-467
+    message: >-
+      For a revision-mismatch resolution the outcome carries no sourceRevision, so
+      definitionsPlanLines (install.ts:386-390) prints "definitions source: none
+      resolved" on `install --dry-run`, although a source did resolve — it is simply at a
+      different commit. AC-13 requires the dry-run plan to name the source revision, and
+      a "none resolved" line contradicts the reported disposition. The remedy line does
+      name both commits, which is why the severity is medium rather than high.
+    suggestion: >-
+      Set sourceRevision on the revision-mismatch outcome to the resolved candidate's
+      actual commit (or add a distinct `resolvedRevision`), and have the plan line render
+      "at <actual>, running <expected>" so the plan names the source revision it judged.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/install-definitions.ts:38
+    message: >-
+      DefinitionsDestination.outsideHome is computed (line 83) but never consumed by the
+      install outcome, the status group or the text renderers; only
+      tests/checks/install-destination-equality.test.ts reads it. Spec §5.1.3 and NFR-8
+      require an explicit OPENCODE_GLOBAL_DIR that resolves outside the operator's home to
+      be "named in the output and the status report". Today only the raw path is printed,
+      so the fact is not surfaced as such, and the field is dead weight in the product
+      path.
+    suggestion: >-
+      Either surface it (a "destination outside home" note on the definitions line and
+      status group when outsideHome is true) or remove the field and its test assertion,
+      rather than leave a computed-but-unused contract member.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-4
+    severity: low
+    confidence: medium
+    category: performance
+    location: packages/cli/src/commands/install.ts:1038-1053
+    message: >-
+      definitionsDestinationReadOf lists both destination directories in full (all *.md
+      entries) even when the record carries a definitions group, whereas NFR-4 bounds the
+      status read to "the record and at most the recorded destination entries". The
+      listing is needed only to distinguish absent/unknown when no group exists; with a
+      group present, only the recorded names are read for digests. Latent cost on a
+      destination with many non-product markdown files.
+    suggestion: >-
+      When a readable group exists, skip the two directory listings (or scope them to the
+      recorded names) and derive absent/unknown from recorded-name presence, keeping the
+      status read within the recorded-entry bound.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-5
+    severity: info
+    confidence: high
+    category: documentation
+    location: scripts/install.sh:1361-1375
+    message: >-
+      The new "Definitions (--global)" help section states that "--tool claude/--tool all
+      remain the only writers of the Claude Code directory". After F-1 that sentence is
+      inaccurate on a managed/delegation host. Correct it together with F-1 so the help
+      remains the authority AC-6 and NFR-7 require.
+    suggestion: >-
+      Once F-1 is fixed, keep the sentence as the true contract; if the deliberate design
+      is "the shell installer writes nothing once a product exists", restate it and record
+      the decision, but do not leave the help asserting a write that does not happen.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+ac_coverage:
+  confirmed:
+    - "AC-1 one command installs 45 definitions and records revision X — TC-GH415-DEF-001, LIFE-005/006; green"
+    - "AC-2 stale reported and repaired to current — install-status-definitions TC-GH415-STA-002; green"
+    - "AC-3 identical second install writes zero bytes/zero records, unchanged — TC-GH415-DEF-009; green"
+    - "AC-4 non-product entries byte-identical — TC-GH415-DEF-001/012, destination suite; green"
+    - "AC-5 symlink/directory blocked, group not advanced — TC-GH415-DEF-005/013, destination suite; green"
+    - "AC-6 shell help + local-install + onboarding state default branch, selector, destination root, no-delete — test-install 79/79, install-lifecycle-docs; green"
+    - "AC-7 default branch clone/update and report; --branch main — test-install branch arms; green"
+    - "AC-8 both documented one-liners fetch main-tools — test-install 'both documented one-liners fetch the declared default'; green"
+    - "AC-9 five conditions, destination, remedy, read-only — install-status-definitions; green"
+    - "AC-10 adopted seeded set, zero destination writes — TC-GH415-DEF-004; green"
+    - "AC-11 revision-mismatch writes nothing, group unchanged, delivered exit — install-definitions-source suite; green"
+    - "AC-12 unavailable no-source/git-unreadable, binary installs, status true condition — install-definitions-source suite; green"
+    - "AC-13 dry-run zero writes and plan names destination/counts/disposition — dry-run suite; green (see F-2 for the source-revision line on a mismatch)"
+    - "AC-14 Claude Code directory byte-identical under lifecycle installs — install-lifecycle-removal + composition-absence; green (shell-side --tool regression is F-1)"
+    - "AC-15 34 prompt families, 10 install rows, no new identity/flag, additive JSON — install-conformance, install-error-domain; verified 34 and 10 in source; green"
+    - "AC-16 older/newer record tolerant, absent group unknown, deterministic — TC-GH415-DEF-003/006, install-record; green"
+    - "AC-17 rollback preserves definitions and group, status stale — install-replace rollback arm; green"
+    - "AC-18 install uninstall removes no definition; shell uninstaller by-name and non-durable — install-lifecycle-removal, test-uninstall 39/39; green"
+    - "AC-19 delegated artifact, no-equal-artifact seed, managed withhold, unresolvable probe, foreign content — test-install 79/79; green (except the --tool arm, F-1)"
+    - "AC-20 one minor changeset, gates, phase-7 phrases — changeset-precheck 25/0, doc-conformance 66/0, test-doc-distribution exit 0; green"
+    - "AC-21 three surfaces resolve one root, no XDG read — install-destination-equality; green"
+    - "AC-22 dirty source, revert arm, commit arm — install-definitions-source suite; green"
+  untraced: []
+plan_compliance_note: >-
+  All eight declared plan phases carry a pm-notes completion entry naming the commit and
+  the test result (phases 1-7 explicit, phase 8 declaration-only); the only outside-scope
+  path is the contracts barrel, declared in phase 1. The known phase-7 transients
+  (test-install 78/79, install-lifecycle-docs 9/10) are closed: test-install now 79/79,
+  install-lifecycle-docs green, identity-docs 13/0. Plan compliance PASS.
+remediation:
+  - "F-1 (high): restore the Claude projection write on the delegation and managed arms of scripts/install.sh; gate only the OpenCode seed on the managed state; add --tool claude|all pinned tests for managed and delegated hosts; correct the help sentence (F-5)."
+  - "F-2 (medium): name the resolved source revision on the revision-mismatch dry-run plan (carry the actual commit)."
+  - "F-3 (low): surface or remove DefinitionsDestination.outsideHome."
+  - "F-4 (low): keep the status destination read within the recorded-entry bound when a group exists."
+reviewed_at: 2026-12-03T00:00:00Z
+next_step: EXECUTE_REMEDIATION_PHASE

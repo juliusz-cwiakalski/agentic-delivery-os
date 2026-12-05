@@ -3,6 +3,9 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/onboarding-existing-project.md
 ados_distribution: redistributable
+links:
+  related_changes: ["GH-415"]
+  related_decisions: ["TDR-0084"]
 ---
 # Onboarding an Existing Repository to ADOS
 
@@ -82,10 +85,10 @@ flowchart TD
 **One-liner global install** (recommended — gives you ADOS agents in every repository):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
+curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools/scripts/install.sh | bash -s -- --global
 ```
 
-This clones ADOS to `~/.ados/repo/` and installs all agent and command definitions globally.
+This clones ADOS to `~/.ados/repo/` from the declared default branch main-tools and seeds the agent and command definitions globally only on a host with no product install yet. Once a product exists, the installed product's own `install` installs the definitions: it installs all agent and command definitions globally from the running build's revision, and the shell seed runs only before a product exists. Pass `--branch main` to fetch the public baseline instead of the integration branch; --branch main selects the public baseline.
 
 **Then set up a specific repository:**
 
@@ -156,8 +159,10 @@ ADOS supports multiple AI coding tools:
 OpenCode is the primary target for ADOS. Install with:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
+curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools/scripts/install.sh | bash -s -- --global
 ```
+
+The one-liner fetches the script from the declared default branch `main-tools`; pass `--branch main` to install from the public baseline instead. The installed product's `install` then owns the installed definitions and `install status` reports their revision.
 
 ### Claude Code (Plugin)
 

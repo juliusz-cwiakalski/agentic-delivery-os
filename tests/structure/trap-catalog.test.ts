@@ -20,7 +20,7 @@ const REQUIRED_KEYS = [
   "trapName",
 ];
 
-const MINIMA: Readonly<Record<string, number>> = { gitlab: 3, jira: 4, github: 33 };
+const MINIMA: Readonly<Record<string, number>> = { gitlab: 14, jira: 4, github: 33 };
 
 const EXPECTED_TRAPS: Readonly<Record<string, readonly string[]>> = {
   jira: [
@@ -32,7 +32,22 @@ const EXPECTED_TRAPS: Readonly<Record<string, readonly string[]>> = {
     "JIRA-CLOSEOUT-DONE-TRANSITION",
     "JIRA-CLOSEOUT-LABEL-PRESERVE",
   ],
-  gitlab: ["GL-PIPELINE-MULTIPLICITY", "GL-MERGE-STATUS-ASYNC", "GL-MERGE-STATUS-MULTIVALUED"],
+  gitlab: [
+    "GL-PIPELINE-MULTIPLICITY",
+    "GL-MERGE-STATUS-ASYNC",
+    "GL-MERGE-STATUS-MULTIVALUED",
+    "GL339-AUTH-SHAPE",
+    "GL339-TRANSPORT-FAILURE",
+    "GL339-RATE-LIMIT",
+    "GL339-PAYLOAD-SHAPE",
+    "GL339-PAGINATION-TRUNCATION",
+    "GITLAB-DISCUSSION-THREADS",
+    "GITLAB-CONTENT-WRITE-DRAFT",
+    "GITLAB-SQUASH-LANDING",
+    "GITLAB-DISCUSSION-RESOLUTION",
+    "GITLAB-PIPELINE-JOBS-1N",
+    "GITLAB-LOG-EXCERPT-BOUND",
+  ],
   github: [
     "GH-REVIEW-STATE",
     "GH-CHECK-RUNS-PER-SHA",

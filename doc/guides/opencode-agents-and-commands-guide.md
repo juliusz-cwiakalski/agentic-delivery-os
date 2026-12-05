@@ -9,7 +9,8 @@ created: 2026-01-09
 owners: ["engineering"]
 summary: "Comprehensive guide to Opencode AI agents and commands for manual and autopilot workflows."
 links:
-  related_changes: ["GH-185", "GH-226", "GH-242", "GH-416"]
+  related_changes: ["GH-185", "GH-226", "GH-242", "GH-415", "GH-416"]
+  related_decisions: ["TDR-0084"]
 ---
 
 # Opencode Agents & Commands Guide
@@ -24,6 +25,7 @@ control) and **Autopilot** (for high-level delegation).
   * [2. Reference: Agents & Commands](#2-reference-agents--commands)
     * [2.1 Commands (Automation Macros)](#21-commands-automation-macros)
     * [2.2 Agents (Autonomous Roles)](#22-agents-autonomous-roles)
+    * [2.3 Installing and Updating the Definitions](#23-installing-and-updating-the-definitions)
   * [3. Workflow 1: Manual Change Orchestration](#3-workflow-1-manual-change-orchestration)
     * [Step 1: Plan the Change](#step-1-plan-the-change)
     * [Step 2: Generate the Spec](#step-2-generate-the-spec)
@@ -98,6 +100,12 @@ Use these when you need intelligent analysis or orchestration.
 | `@toolsmith`      | **Toolsmith**. Creates and tunes OpenCode agents/commands/skills.                          | Use to create or improve tooling.               |
 | `@bootstrapper`   | **Bootstrapper**. Automates ADOS adoption for existing repositories.                           | Use when onboarding a new repository to ADOS.      |
 | `@external-researcher` | **Researcher**. Researches external sources via MCP servers. | Use when you need external technical research.  |
+
+### 2.3 Installing and Updating the Definitions
+
+The agents and commands are installed to the harness's global `agents/` and `commands/` directories by the installed product's own `install`: one command installs the compiled artifact and the OpenCode definitions from the running build's revision. The definitions source is the running artifact's own checkout, accepted only when it is at the running commit and clean against it; a `source-dirty` source installs no definition, and a source at another commit reports `revision-mismatch`.
+
+Use install to install or update both. Use install status to check the definitions revision: it reports `current`, `stale`, `modified`, `unknown`, or `absent`, names the recorded and running revisions, and names the command that repairs a mismatch (`install` from the build at the running revision). The shell installer's global mode seeds the definitions only before a product exists and names `install` as the update path afterwards. The destination is `OPENCODE_GLOBAL_DIR` when set, otherwise `<home>/.config/opencode`, with `agents/` and `commands/`; the copy rule is by name and deletes nothing, so a definition file Jaiship does not ship is never changed or removed, and a same-named symlink or directory is reported `blocked` rather than followed.
 
 ---
 

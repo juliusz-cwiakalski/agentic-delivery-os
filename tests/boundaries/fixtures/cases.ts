@@ -276,6 +276,21 @@ export const RULE_CASES: RuleCase[] = [
     "packages/core/src/domain/probe.ts",
     'import "../provider/peak.js";\nexport const consumed = peakWindowOpenSeconds;\n',
   ),
+  // GH-382: "closed except by name" holds for a SECOND provider module too.
+  // The day predicate lives in peak.js, so peak-rules.js is refused by name.
+  dep(
+    "tier-domain-provider-peak-rules",
+    "TC-SCAFFOLD-011",
+    "tier-domain-not-provider",
+    ["core"],
+    "packages/core/src/domain/probe.ts",
+    'import "../provider/peak-rules.js";\nexport const consumed = parseProfilePeakWindows;\n',
+    {
+      extraFiles: {
+        "packages/core/src/provider/peak-rules.ts": "export const parseProfilePeakWindows = 1;\n",
+      },
+    },
+  ),
   dep(
     "tier-domain-state",
     "TC-SCAFFOLD-011",
@@ -728,6 +743,15 @@ export const RULE_CASES: RuleCase[] = [
     ["adapters"],
     "packages/adapters/src/gitlab/probe.ts",
     'import fs from "node:fs";\nexport const value = fs;\n',
+  ),
+  // TDR-0085 decision item 9: the `gitlab` subpath's ADR-0005 admission covers
+  // the one bounded fixed-argv child invocation the CLI transport owns.
+  clean(
+    "runtime-control-provider-gitlab-cli-transport",
+    "TC-GLB-GATE-002",
+    ["adapters"],
+    "packages/adapters/src/gitlab/probe.ts",
+    'import { execFile } from "node:child_process";\nexport const value = execFile;\n',
   ),
   clean(
     "runtime-control-provider-jira",

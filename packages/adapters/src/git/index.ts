@@ -11,12 +11,13 @@
  * `SIGKILL`. The read-only `repo` metadata reader is untouched and never gains
  * a spawn surface.
  */
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   CAPSULE_MAX_DIFF_BYTES as CLOSEOUT_DIFF_MAX_BYTES,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   PROTECTED_REF_NAMES,
 } from "@delivery-os/core/contracts";
+import type { InstallSourceRunner } from "./install-source.js";
 
 /** One child-runner result; a non-zero exit is data, not a throw. */
 export type GitChildRunnerResult = {
@@ -743,6 +744,12 @@ export {
   type GitFetchSeamOptions,
 } from "./fetch.js";
 export {
+  createInstallSourceRead,
+  type InstallSourceRead,
+  type InstallSourceRunner,
+  type InstallSourceRunnerResult,
+} from "./install-source.js";
+export {
   createGitMergeSeam,
   type GitMergeSeam,
   type GitMergeSeamOptions,
@@ -768,3 +775,29 @@ export {
   type WatchdogGitSeam,
   type WatchdogGitSeamOptions,
 } from "./watchdog.js";
+
+/**
+ * The synchronous local runner the install source reads consume (GH-415 DM-7).
+ *
+ * Fixed argv, no shell, no network, a bounded output buffer, and a non-zero
+ * exit reported as data. The install source module takes this by injection, so
+ * its own text stays free of a spawn token.
+ */
+export const processGitRunner: InstallSourceRunner = (file, args, options) => {
+  try {
+    const stdout = execFileSync(file, [...args], {
+      cwd: options.cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10_000,
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    return { stdout, status: 0 };
+  } catch (error) {
+    const status =
+      typeof (error as { readonly status?: unknown }).status === "number"
+        ? (error as { readonly status: number }).status
+        : 1;
+    return { stdout: "", status };
+  }
+};

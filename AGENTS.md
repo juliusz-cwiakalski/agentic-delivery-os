@@ -23,6 +23,7 @@ The repository is in a tooling transition. Until the owner approves a public rel
 - `main-tools` is the integration branch and the effective main for tooling delivery.
 - Create feature branches from `main-tools`.
 - All pull requests for tooling work target `main-tools`, not `main`, even though `main` is the default branch.
+- Install cadence: build the artifact with `bun run build:binary` and run *that artifact's* `install` from its clean checkout — one command installs the binary and the OpenCode agent and command definitions from one verified revision; `install status` reports the definitions condition and names the update command. The shell bootstrap follows `main-tools` and `main` stays selectable with `--branch main`.
 - Do not push directly to `main-tools`; deliver through a ticket and a PR, except for explicit repository setup commits approved by the owner.
 - The cloud product is out of scope for this repository. Do not add cloud names, designs, or code to committed files.
 - Public names are not frozen. Tooling code must not hardcode `ados`; read the binary and product names from configuration.

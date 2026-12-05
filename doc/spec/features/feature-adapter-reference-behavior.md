@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-ADAPTER-REFERENCE-BEHAVIOR
 status: Current
 created: 2026-11-18
-last_updated: 2026-11-19
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os provider adapters
 summary: "The normative reference behavior of the closed adapter contract: per-operation preferred and fallback transports, primary failure identities, absence semantics, the bounded milestone read and the read-back-verified close write, the two bounded evidence reads with their fixed caps and truncation signals, the CLI probe and composition-edge transport selection value, the mechanism-scoped GitHub Issues transition mapping with its injected seeded map and four read outcomes, and the deliberate limitations of both."
 links:
-  related_changes: ["GH-338", "GH-339", "GH-349"]
-  related_decisions: ["ADR-0005", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0035", "TDR-0036", "ODR-0005"]
+  related_changes: ["GH-338", "GH-339", "GH-349", "GH-337"]
+  related_decisions: ["ADR-0005", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0035", "TDR-0036", "ODR-0005", "TDR-0085"]
   contracts:
     - "packages/core/src/contracts/adapter-capabilities.ts"
     - "packages/core/src/contracts/ports.ts"
@@ -17,6 +17,8 @@ links:
     - "packages/adapters/src/github/workflow-map.ts"
     - "packages/adapters/src/github/log-excerpt.ts"
     - "packages/adapters/src/github/thread-discussion.ts"
+    - "packages/adapters/src/gitlab/cli-transport.ts"
+    - "packages/adapters/src/gitlab/log-excerpt.ts"
 ---
 
 # Feature: Adapter Reference Behavior
@@ -31,7 +33,7 @@ The document is current truth, not a migration record. The values here are mecha
 
 ## Transport matrix
 
-Every closed operation declares a preferred transport and an API fallback. The CLI transport acts as an authenticated API caller over one fixed argv; both transports share the client's request shaping and normalization, so a consumer sees no surface change. The matrix is uniform because the CLI is transport-level, not primitive-level.
+Every closed operation declares a preferred transport and an API fallback. The CLI transport acts as an authenticated API caller over one fixed argv; both transports share the client's request shaping and normalization, so a consumer sees no surface change. The matrix is uniform because the CLI is transport-level, not primitive-level. The table below is the GitHub adapter's matrix. The GitLab adapter declares the same uniform shape over `glab` and `api` for the same closed operation set, compared against `GITLAB_TRANSPORT_MATRIX`, so it needs no second table here; the GitLab-specific probe, host identity, isolation, and endpoint rules are stated under [CLI transport, probe, and composition selection](#cli-transport-probe-and-composition-selection).
 
 | Operation | Preferred | Fallback |
 |---|---|---|
@@ -48,12 +50,12 @@ Every closed operation declares a preferred transport and an API fallback. The C
 
 ## Capability posture
 
-A declaration is honest: an operation is either supported or carries exactly one declared gap reason. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps; GitLab and Jira declare the same closed set with their own gaps and keep their delivered postures.
+A declaration is honest: an operation is either supported or carries exactly one declared gap reason, and each reason states a different fact. `provider-unsupported` means the provider has no such capability; `adapter-not-implemented` means the provider offers it and this adapter does not implement it yet; `plan-restriction` means the operation is excluded by a product or delivery boundary — a role assignment or a declared scope decision — and never a provider limitation and never a backlog item. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps. GitLab is five supported / five gapped: it supports the two reads and the three code-host writes, and its five tracker-role operations carry `plan-restriction` because backlog management stays on GitHub Issues and Jira. Jira supports its three tracker operations, declares `write-comment` `adapter-not-implemented`, and declares the delivery-request, pipeline, thread, landing, and milestone operations `provider-unsupported`.
 
 | Adapter | Supported | Gaps | Gap reasons |
 |---|---|---|---|
 | github | 10 | 0 | none |
-| gitlab | 2 | 8 | adapter-not-implemented |
+| gitlab | 5 | 5 | plan-restriction |
 | jira | 3 | 7 | adapter-not-implemented; provider-unsupported |
 
 ## Failure identities
@@ -72,6 +74,8 @@ A failure is classifiable from structured data, never from prose. A read disting
 | `resolve-delivery-thread` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; a mutation that leaves the thread unresolved is a failure |
 | `merge-delivery-request` | a guard rejection and any non-2xx are classified -> `provider.payload.invalid` with `httpStatus`; a transport failure -> `provider.payload.invalid` without status; already-merged is success only after a read-back that observes provider-asserted merged truth; the crafted title and message are transmitted verbatim and the expected head is a binding guard; at most once, no retry |
 | `close-milestone` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; success requires a read-back that observes the closed state; at most one write per run, never retried |
+
+Every row above describes the reference adapter, and an adapter that supports the same operation follows the same row. On GitLab the five supported operations classify this way: the two reads promote an explicit `404` to `provider.not-found` and carry the structured `httpStatus` on any other non-2xx response, the content write, the thread resolution, and the squash landing classify any non-2xx, `404` included, as `provider.payload.invalid` with `httpStatus`, and a transport failure omits the status. The reference's `write-comment`, tracker transition, and milestone rows do not apply to GitLab, whose corresponding operations are declared `plan-restriction` gaps. Jira's supported writes classify without a structured status, which its own register entry records as a divergence.
 
 ## Absence semantics
 
@@ -122,6 +126,8 @@ One bounded per-thread read returns the thread identity, its resolution state, t
 
 `DeliveryThread` keeps its field set: the thread contract carries identity, resolution, and the comment count, and no body or reply field. A discussion body is evidence.
 
+A review thread is a provider discussion the provider marks resolvable; resolution is copied verbatim, the comment count is the provider's, and root-author facts are populated when asserted while the author association stays absent because the provider asserts none. The set of a request's review threads is read as one bounded page at an adapter-declared page size, and truncation is decided by **page fullness**: a page whose returned length reaches the declared page size is a classified read failure, because no provider-asserted total can reach an adapter whose transport seam is exactly a status and a body with no response headers. A shorter page is complete. `DeliveryRequest` carries no truncation marker, so a partial set is never presented as the request's threads and the caller's recourse is to raise the declared page bound. The rule is deliberately stricter than the reference's own discussion read, which presents the first page it receives as the request's threads; for a request whose thread set fills the page the two adapters therefore do not return the same result, and that asymmetry is documented adapter behaviour and the residual read-arm difference the parity register records.
+
 ## Evidence read: failure log excerpt
 
 One bounded read returns the job identity, a faithful byte prefix of the provider's log text, one explicit truncation flag, and the returned byte length. The cap is one fixed 8192-byte constant with no caller-tunable option, and the read performs one request with no pagination, no retry, and no archive download.
@@ -132,7 +138,7 @@ One bounded read returns the job identity, a faithful byte prefix of the provide
 
 Bodies and log excerpts are evidence, never lifecycle truth, and carry no write authority. The adapter never persists, renders, logs, or captures an excerpt or a comment body in the conformance artifact; any consumer surface that renders provider text routes it through the single redaction chokepoint.
 
-GitLab and Jira take an explicit same-behavior-or-absent position outside the closed set: neither implements these evidence reads, so a consumer that needs them receives an absent capability rather than a silent empty result.
+GitLab and Jira take an explicit same-behavior-or-absent position outside the closed set. GitLab implements the failure-log excerpt read with this shape, this cap, and the same classification, and it accepts a text body directly, so a text-yielding trace surface needs no second transport shape; it takes the absent position on the review-thread discussion read. Jira implements neither read. A consumer that asks for an absent read therefore receives an absent capability rather than a silent empty result. GitLab's own pipeline read is the source of the job identity an excerpt request carries, through the run's trace-evidence references.
 
 ## CLI transport, probe, and composition selection
 
@@ -148,6 +154,8 @@ GitLab and Jira take an explicit same-behavior-or-absent position outside the cl
 | `api.ghes.example.com` | `api.ghes.example.com` |
 
 The mapping is a single exact pair, `api.github.com` -> `github.com`. Every other host is unchanged because a GitHub Enterprise Server host identity is already the host; there is no generic `api.` prefix strip, so an enterprise host that begins with `api.` keeps its host.
+
+GitLab follows the same pattern over `glab api`: one declared transport matrix with `glab` preferred and `api` fallback for every closed operation, one composition-time probe, and the same three closed refusal codes — `provider.cli.unavailable`, `provider.cli.version-unsupported`, and `provider.cli.capability-unsupported` — adapter-local, with no error-table row and no lifecycle failure. The GitLab host identity is required construction data too: the declared instance host travels as `glab api --hostname` and is repeated in the child environment as `GITLAB_HOST`, because the pinned binary sends the token variable to its default host unless told otherwise, and no request re-derives the host. The shaped path is API-root-relative — `glab api` already addresses the API root, so the `/api/v4` prefix is stripped exactly once and no request re-adds it. The child environment isolates the CLI's own configuration directory and the three XDG roots under a temporary base, sets prompt suppression, supplies the resolved token as child-environment data, and never forwards `HOME`, so an operator's stored login is never used. It also sets `GLAB_SEND_TELEMETRY=false` and `GLAB_CHECK_UPDATE=false` as construction data, so the adapter remains strictly an authenticated API caller and the CLI issues only the requests the adapter shapes: otherwise a `glab api` run posts a credential-bearing usage event to the operator's own instance beside each shaped call and performs a post-command update check. A fallback carries one `GitlabTransportSelection` value and renders exactly one diagnostic line naming the refusal code, and the no-failover rule is the same.
 
 | Aspect | Reference behavior |
 |---|---|

@@ -132,7 +132,7 @@ module.exports = {
       name: "tier-domain-not-provider",
       severity: "error",
       comment:
-        "ADR-0003 DEC-2 (GH-294 F-6): the domain tier reads no provider module. The one declared exception is the shared UTC peak-window boundary arithmetic in provider/peak.js (peakWindowOpenSeconds/peakWindowEndSeconds/utcSecondsOfDay) — the contracts tier is data-only, so the move-or-matrix decision landed the matrix half; a firing negative fixture registers the edge (TC-SCAFFOLD-011).",
+        "ADR-0003 DEC-2 (GH-294 F-6; GH-382): the domain tier reads no provider module. The one declared exception is the shared UTC peak-window boundary arithmetic in provider/peak.js (peakWindowOpenSeconds/peakWindowEndSeconds/utcSecondsOfDay and the shared day predicate peakDayGoverns) — the contracts tier is data-only, so the move-or-matrix decision landed the matrix half; a firing negative fixture registers the edge (TC-SCAFFOLD-011).",
       from: { path: "^packages/core/src/domain/" },
       to: {
         path: "^packages/core/src/provider/",
@@ -292,13 +292,16 @@ module.exports = {
           // GH-233 — the harness adapter I/O subpath: read-only telemetry
           // extraction (node:fs reads, read-only SQLite). Exact path only.
           "^packages/adapters/src/harness/",
-          // ADR-0005 C-2, refined by TDR-0031 item 9 — `github` provider client
+          // ADR-0005 C-2, refined by TDR-0032 item 9 — `github` provider client
           // subpath: network I/O for the GitHub client, plus the one bounded,
           // fixed-argv, no-shell `gh api` child invocation the CLI transport
           // owns (exact path only; no wildcard, no new entry).
           "^packages/adapters/src/github/",
-          // ADR-0005 C-2 — `gitlab` provider client subpath: GitLab MR and
-          // pipeline reads (GH-188).
+          // ADR-0005 C-2, refined by TDR-0085 decision item 9 — `gitlab`
+          // provider client subpath: network I/O for the GitLab client plus the
+          // one bounded, fixed-argv, no-shell `glab api` child invocation the
+          // CLI transport owns. Exact path only; no wildcard, no new entry, and
+          // no other provider subpath carries a process edge.
           "^packages/adapters/src/gitlab/",
           // ADR-0005 C-2 — `jira` provider client subpath: Jira read slice for
           // the tracker collector (GH-188).

@@ -479,6 +479,10 @@ export {
 } from "./config/index.js";
 // GH-346: the install lifecycle contracts and its pure domain (DM-2..DM-6).
 export {
+  INSTALL_DEFINITIONS_CONDITIONS,
+  INSTALL_DEFINITIONS_DISPOSITIONS,
+  INSTALL_DEFINITIONS_SUBDIRECTORIES,
+  INSTALL_DEFINITIONS_UNAVAILABLE_CAUSES,
   INSTALL_DESTINATION_DISPOSITIONS,
   INSTALL_DEV_BUILD_CODE,
   INSTALL_DOMAIN_CODES,
@@ -499,13 +503,24 @@ export {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallDaemonState,
+  type InstallDefinitionsCondition,
+  type InstallDefinitionsDisposition,
+  type InstallDefinitionsFileEntry,
+  type InstallDefinitionsOutcome,
+  type InstallDefinitionsRecordGroup,
+  type InstallDefinitionsRevision,
+  type InstallDefinitionsStatusGroup,
+  type InstallDefinitionsSubdirectory,
+  type InstallDefinitionsUnavailableCause,
   type InstallDestinationDisposition,
   type InstallDomainCode,
   type InstallFaultPort,
   type InstallFaultStep,
   type InstallFilePort,
   type InstallFileStat,
+  type InstallGitCommitRead,
   type InstallGitRead,
+  type InstallGitStatusRead,
   type InstallLauncherDisposition,
   type InstallOutcome,
   type InstallOutcomeKind,
@@ -1687,6 +1702,30 @@ export {
   judgeStateRoot,
   type StateRootObservation,
 } from "./domain/install-compatibility.js";
+/**
+ * The definitions step's pure rules (GH-415 F-1..F-7, F-11; DM-1..DM-7): the
+ * two-rung destination, the source resolution order, the by-name copy plan, the
+ * disposition, the record group and its rollup digest, and the remedies.
+ */
+export {
+  DEFINITIONS_SOURCE_DIRECTORIES,
+  type DefinitionsCopy,
+  type DefinitionsCopyPlan,
+  type DefinitionsDestination,
+  type DefinitionsSourceResolution,
+  definitionsDestinationOf,
+  definitionsDispositionOf,
+  definitionsGroupMatches,
+  definitionsGroupOf,
+  definitionsRemedyOf,
+  definitionsSourceDirectoriesOf,
+  planDefinitionsCopy,
+  recordedDefinitionsOf,
+  resolveDefinitionsSource,
+  shortCommit,
+  shortRevisionOf,
+  stableCheckoutOf,
+} from "./domain/install-definitions.js";
 export {
   detectPriorNamespace,
   MIGRATION_ROOT_CLASSES,
@@ -1745,6 +1784,9 @@ export {
 export {
   buildInstallRecord,
   type InstallRecordRead,
+  installDefinitionsEntriesOf,
+  installDefinitionsEntryNames,
+  installDefinitionsRollupDigest,
   parseInstallRecord,
   readInstallRecord,
   serializeInstallRecord,
@@ -1779,6 +1821,9 @@ export {
 } from "./domain/install-replace.js";
 export {
   assembleInstallStatus,
+  definitionsConditionOf,
+  definitionsStatusRemedyOf,
+  type InstallDefinitionsDestinationRead,
   identityOfRecord,
   recordStateOf,
   runningIdentityOf,

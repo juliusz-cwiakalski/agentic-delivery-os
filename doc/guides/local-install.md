@@ -4,7 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365"]
+  related_changes: ["GH-365", "GH-415"]
+  related_decisions: ["TDR-0084"]
 ---
 # Local Install, Delivery, and Re-Install
 
@@ -30,7 +31,25 @@ This guide describes the operator cadence the tool exists to make possible — *
 
 3. **Deliver.** Every delivery command runs through the installed binary (`jaiship …`). It is a copy of bytes and reads no source file, so delivery is unaffected by edits, branches, or worktrees in any checkout.
 
-4. **Decide, then re-install.** When you want a new build, build it and run *its* `install`. Going back one step is `jaiship install rollback`.
+4. **Decide, then re-install.** When you want a new build, pull the checkout,
+   build it (`bun run build:binary`), and run *that artifact's* `install` — one
+   command installs both the binary and the OpenCode agent and command
+   definitions from one verified revision. `jaiship install status` reports the
+   definitions condition (`current`, `stale`, `modified`, `unknown`, or
+   `absent`) and names the command that updates them: run `<binary> install`
+   from the build at the running revision (for example `jaiship install` from
+   the artifact you built). The definitions destination is
+   `OPENCODE_GLOBAL_DIR` when set, otherwise `<home>/.config/opencode`, with
+   `agents/` and `commands/`; an explicit override that resolves outside your
+   home is admitted and named as such in the install output and `install
+   status`. The step copies by name and deletes nothing:
+   each product file is compared with its same-named entry, only differing
+   content is written (staged and renamed), and a file the build does not ship is
+   never changed or removed. The source is accepted only when it is the
+   running build's commit and clean against it — a checkout that still carries
+   definition edits reports `source-dirty` and installs no definition, so build
+   and install from a clean checkout. Going back one step is
+   `jaiship install rollback`.
 
 ## Admissible installation origins
 
@@ -53,6 +72,8 @@ An install requires a running artifact that carries an **injected build identity
 ## Upgrade
 
 **Upgrade is installing a different compiled artifact.** You build (or receive) an artifact, run *it*, and the artifact installs itself. Nothing downloads, nothing builds, nothing mutates in place. Both identities are reported — the previous one from the record and the slot, the new one from the running artifact — and `jaiship --version` and `jaiship install status` agree afterwards. Re-installing the same artifact is a **no-op by artifact agreement**: the destination's *content* is compared with the running artifact's, and when they agree the run stops with no staged copy, no rename, no slot swap, and no daemon action. A rebuild of the same commit is a different artifact (a different build instant), so it is an upgrade, not a no-op.
+
+A host that installed before the definitions step existed gains the definitions on its next `install`: the run adopts or replaces a set the shell installer may have seeded and records its revision in the install record. `jaiship install status` then reports the definitions condition against the running build — `current`, `stale`, `modified`, `unknown`, or `absent` — and names the command that updates them. An artifact-agreement run that finds the destination definitions already `current` writes nothing; one that finds differing definitions writes only those and reconciles the record in place.
 
 The replace is atomic: the running artifact's bytes are staged beside the destination, verified as a complete executable copy, the displaced artifact is moved into the single rollback slot, the staged copy is renamed into place, and the record is written last. At every instant a runnable artifact exists at a known path. A failure leaves the previous install working and a re-run of `install` recovers.
 
@@ -98,8 +119,13 @@ The installed artifact declares one **accepted state format** and compares it wi
 One owner per artifact class:
 
 - **The lifecycle family owns the binary.** `install`, `install status`, `install rollback`, `install uninstall`, and `install purge` own the artifact, the rollback slot, the install record, and the managed `PATH` block; `install migrate` owns the byte-preserving move of the three prior-identity roots.
-- **The shell installers own repository artifacts.** `scripts/install.sh` copies the redistributable guides, delivery scripts, delivery tools, templates, the OpenCode/Claude plugin projection with its MCP surface untouched, and keeps its launcher step for the legacy launcher when nothing else sits at the install path. With anything else at that path — the installed artifact, the slot, or any other content, with or without a record — the launcher step refuses, classified, names `install` as the update path, and writes nothing. Detection is by what is at the path, never by the record.
+- **The lifecycle family owns the installed definitions.** `install` installs the OpenCode agent and command definitions from the running build's verified, clean checkout and records the set in the install record; `install status` reports its condition and the repair command. The shell installer seeds them only before an install exists: `scripts/install.sh` copies the redistributable guides, delivery scripts, delivery tools, templates, the OpenCode/Claude plugin projection with its MCP surface untouched, and keeps its launcher step for the legacy launcher when nothing else sits at the install path. Only the selected harness's directory is written: `--tool claude` and `--tool all` write the Claude Code projection on every global arm (the managed-install, delegation, and pre-product seed arms), while only the OpenCode seed is gated on the managed-install state, a delegated artifact's `install` runs only when OpenCode is selected, and `--tool claude` never writes the OpenCode destination. With anything else at that path — the installed artifact, the slot, or any other content, with or without a record — the launcher step refuses, classified, names `install` as the update path, and writes nothing. Detection is by what is at the path, never by the record.
 - **`scripts/uninstall.sh` removes repository artifacts only.** It removes no binary, slot, record, or Jaiship root; it reports a managed install and names `install uninstall` as the owning removal command. When no product binary is reachable it reports no managed install without an error and guesses no path.
+
+The shell installer's global mode follows the declared default branch
+`main-tools` and reports the branch and commit it used; `--branch main`
+selects the public baseline (the installer's environment override selects the
+same way; `scripts/install.sh --help` states the default branch main-tools and how to select main).
 
 The compatibility alias (`delivery-os`) keeps its delivered behaviour with one declared divergence: it composes the `install` family for parity and refuses every lifecycle entry point with `install.identity.not-owning` — the alias does not own installation; run the lifecycle through the installed product binary.
 

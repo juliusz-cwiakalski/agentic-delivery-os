@@ -17,6 +17,7 @@ import type {
 } from "#contracts";
 import {
   PROVIDER_DEFAULT_ZONE,
+  PROVIDER_PEAK_DAYS,
   PROVIDER_ZONE_NAME_MAX_LENGTH,
   PROVIDER_ZONE_NAME_PATTERN,
 } from "#contracts";
@@ -67,6 +68,57 @@ export const bindZoneFacts = (zone: string, port: ProviderZonePort): ProviderZon
   offsetSecondsAt: (atMs) => port.offsetSecondsAt(zone, atMs),
   nextTransitionAtOrAfter: (atMs) => port.nextTransitionAtOrAfter(zone, atMs),
 });
+
+/**
+ * The declared day scope of a window, when it is present (GH-382, DM-1/DM-2).
+ * A window with no `days` member governs every day; the caller must not
+ * materialise an absent list.
+ */
+type PeakDayScope = { readonly days?: readonly string[] };
+
+/**
+ * The one shared pure day predicate (GH-382, DM-3): does the window govern the
+ * civil weekday of the declared zone at `nowMs`? The weekday index is pure
+ * arithmetic over the injected offset — local epoch second, civil day number,
+ * and the `((D + 3) mod 7 + 7) mod 7` index over the `mon`..`sun` order — so no
+ * `Intl`, ambient clock, or host zone data enters the verdict. An absent day
+ * list governs all seven.
+ */
+export const peakDayGoverns = (
+  window: PeakDayScope,
+  nowMs: number,
+  zoneFacts: ProviderZoneFacts,
+): boolean => {
+  const days = window.days;
+  if (days === undefined) return true;
+  const wholeSecond = Math.floor(nowMs / 1_000);
+  const localEpochSecond = wholeSecond + zoneFacts.offsetSecondsAt(wholeSecond * 1_000);
+  const civilDayNumber = Math.floor(localEpochSecond / SECONDS_PER_DAY);
+  const weekdayIndex = (((civilDayNumber + 3) % 7) + 7) % 7;
+  const weekday = PROVIDER_PEAK_DAYS[weekdayIndex];
+  return weekday !== undefined && days.includes(weekday);
+};
+
+/**
+ * The one shared day-list validator (GH-382, DM-5, PM ruling on RR1-03): a
+ * present list must be non-empty, carry only closed `mon`..`sun` tokens, and
+ * repeat no token; a valid list returns canonicalised in `mon`..`sun` order.
+ * `undefined` means the declaration is invalid. An absent list is never
+ * materialised — callers invoke this only when a `days` value is present.
+ */
+export const parsePeakDays = (
+  value: unknown,
+): readonly (typeof PROVIDER_PEAK_DAYS)[number][] | undefined => {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const seen = new Set<string>();
+  for (const token of value) {
+    if (typeof token !== "string") return undefined;
+    if (!(PROVIDER_PEAK_DAYS as readonly string[]).includes(token)) return undefined;
+    if (seen.has(token)) return undefined;
+    seen.add(token);
+  }
+  return PROVIDER_PEAK_DAYS.filter((day) => seen.has(day));
+};
 
 /**
  * The buffer-inclusive open bound of a declared window, in seconds of day
@@ -156,6 +208,9 @@ export const evaluatePeakWindow = (
   nowMs: number,
   zoneFacts: ProviderZoneFacts = UTC_ZONE_FACTS,
 ): ProviderConditionResult => {
+  // The day gate precedes the buffer-inclusive open test (GH-382, F-2): a
+  // non-governed civil weekday is exactly clear, with no park and no expiry.
+  if (!peakDayGoverns(window, nowMs, zoneFacts)) return { status: "clear" };
   const effectiveStart = peakWindowOpenSeconds({
     startSecondsOfDay: window.startSecondsOfDay,
     bufferBeforeSeconds: window.bufferSeconds,
@@ -170,12 +225,21 @@ export const evaluatePeakWindow = (
     bufferAfterSeconds: 0,
   });
   const waitSeconds = Math.floor((expiresAtMs - nowMs) / 1_000);
+  const governingDays =
+    window.days === undefined
+      ? [...PROVIDER_PEAK_DAYS]
+      : PROVIDER_PEAK_DAYS.filter((day) => window.days?.includes(day));
   return {
     status: "parked",
     kind: "peak-window",
     waitSeconds,
     expiresAtMs,
     announcementCode: "provider.peak.parked",
-    evidence: { conditionKinds: ["peak-window"], waitSeconds, timezone: window.timezone },
+    evidence: {
+      conditionKinds: ["peak-window"],
+      waitSeconds,
+      timezone: window.timezone,
+      days: governingDays,
+    },
   };
 };
