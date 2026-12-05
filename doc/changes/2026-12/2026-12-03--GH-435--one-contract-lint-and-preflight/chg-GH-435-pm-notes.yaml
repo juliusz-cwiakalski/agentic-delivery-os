@@ -967,6 +967,53 @@ notes:
       commits, so nothing is lost by stopping here."
     type: blocker
     date: "2026-12-05"
+  - text: "Review iteration 5 verdict: FAIL, and the lane stops for the CEO under
+      CEO-D-186 (code-review/review-iter-5.yaml; 10 findings: 3 medium, 5 low,
+      2 info; no critical or high). The authorized set closed as far as its wording
+      reached: Q-2 is verified through the real entrypoint (migrate --dry-run prints
+      its mapping, a landed conversion reports backupSha, commitSha and writtenBytes,
+      a second run is idempotent, repair reports its data, and no landed run answers
+      fallback.internal); Q-3 converts a milestone-carrying ledger under the
+      production runtime both when the tracker agrees and when it is unreadable, and
+      refuses a disagreement with a true fact; Q-1 never re-mints a dropped step
+      through set, revise or add; Q-14 refuses a set naming a dropped AC; Q-4 and
+      F-38 are restated; Q-5, Q-10, Q-11, Q-12, Q-13's page half and R-10 are closed
+      or acceptably parked with installed owners. Q-6 did not close: the round
+      declared the four paths yet added the branch's first undeclared path itself.
+      Three new mediums: S-1 the migrated contract is not compact, so lint change
+      refuses it with change.canonical.diverges for any plan declaring a verify list
+      (3 of this repository's 86 plans) while nothing tells the reader so; S-2 a
+      ledger whose milestone is none is refused when the tracker is unreadable,
+      naming a fact nobody read — new on the migrate path this round, while the same
+      shape on write, lint and preflight predates it; S-3 the history holds only
+      tool-allocated identifiers, so a dropped identifier the author named is minted
+      again for other content. S-1 and S-3 predate the round and were unreachable or
+      unexamined while the verb answered fallback.internal. The lows are S-4 (a
+      dropped step named again still lands), S-5 (a hand-named step beside an id-less
+      one stores one identifier twice), S-6 (the four deferred follow-ups have no
+      tracker item), S-7 (one path declared by no phase and three scope annotations
+      promising edits not made), S-8 (the spec and plan still carry the wording Q-4
+      and F-38 withdrew, and no v1.12 exists), with S-9 and S-10 informational. No
+      regression in the bridge, the roster, the phase family, NFR-9, NFR-15, NFR-16
+      or the merged base's install, GitLab and peak-day behaviour; nineteen targeted
+      groups pass and the range gate passes over 88 commits."
+    type: blocker
+    date: "2026-12-05"
+  - text: "Escalation to the CEO under CEO-D-186: no phase 19 was appended and the
+      lane stops. What a further round would need, so the decision is concrete:
+      S-1 — migrate must emit the compact stored form or the lint must not refuse a
+      freshly migrated document, and the corpus count (3 of 86 plans) is the reach;
+      S-2 — an unreadable tracker must not be read as 'the ticket carries no
+      milestone' on the migrate path, the same class as Q-3 and N-14; S-3 — the
+      identifier history must include author-named identifiers that were dropped, so
+      one is never minted again for other content; then S-4 and S-5 (the step
+      identifier edges), S-6 (mint the four follow-up tickets), S-7 (declare the
+      added path and correct the three annotations) and S-8 (bring the spec and plan
+      versions in line with their own records). The branch is clean at 2b27b91d with
+      the aggregate green (14,920 pass / 4 skip / 0 fail) and the range gate PASS
+      over 88 commits, so nothing is lost by stopping."
+    type: blocker
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
