@@ -46,11 +46,15 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
     expect(applied.ok).toBe(true);
     const written = healthy.events().filter((event) => event.kind === "contract.written");
     expect(written).toHaveLength(1);
+    // S-3: the declared payload carries `storedIds` when the revision stores
+    // identifiers, so the no-reuse history is the document's and not only the
+    // allocator's. This pin follows the one declared key set.
     expect(Object.keys(written[0]?.payload ?? {}).sort()).toEqual([
       "allocations",
       "reason",
       "revision",
       "sections",
+      "storedIds",
       "throughCommand",
     ]);
     expect(written[0]?.writer).toBe("contract");

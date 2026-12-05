@@ -2,13 +2,25 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.12 (2026-12-05). Authored in lifecycle phase 4 from
+# Plan revision: v1.13 (2026-12-05). Authored in lifecycle phase 4 from
 # `chg-GH-435-spec.md` v1.11 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
 # `chg-GH-435-test-plan.md` v1.7 (82 TCs in 17 groups, each with its file, case
 # name, command, expected exit and CI job). The spec is the truth where the two
 # differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.13 (delivery-discovered at the aggregate battery of phase 19,
+# in the review iteration 5 round the CEO authorized, CEO-D-187), and nothing
+# else:
+#   - The battery found ONE exact key-set pin outside phase 19's declared list.
+#     `tests/behaviour/contract-write-events.test.ts` (TC-WRITE-004) asserts the
+#     pre-S-3 literal payload key list `Object.keys(event.payload)` equals, so
+#     S-3's "the key-set pins follow" cannot be met without it. It joins phase
+#     19's scope with its reason, beside the two pins already named there.
+#   - No requirement, acceptance criterion, test case, phase count, verify line,
+#     exit criterion or ledger total moves: still 78 ACs and 82 TCs, each named
+#     once, because phase 19 owns none.
 #
 # WHAT MOVED AT v1.12 (review iteration 5, `code-review/review-iter-5.yaml`:
 # 10 findings, S-1, S-2 and S-3 medium, S-4..S-8 low and S-9, S-10 info; no
@@ -3887,6 +3899,7 @@ phases:
         - tests/behaviour/preflight-pass.test.ts  # access: write, edit: modify (S-2: a `none` contract passes the preflight when the tracker is unreadable, with the disclosure and no rule applied)
         - tests/behaviour/contract-schema.test.ts  # access: write, edit: modify (S-2: the parser's own milestone cases pin the exemption's literal under the unread and the observed-none readings, TC-CONTRACT-001)
         - tests/behaviour/contract-events.test.ts  # access: write, edit: modify (S-3: the `contract.written` key-set pin reads the new optional member, present only when the revision stores identifiers)
+        - tests/behaviour/contract-write-events.test.ts  # access: write, edit: modify (S-3: the TC-WRITE-004 exact payload key-set pin follows the declared storedIds member, present when the revision stores identifiers; found by the phase's aggregate battery after v1.12)
         - tests/checks/contract-light-card.test.ts  # access: write, edit: modify (S-3: the declared `contract.written` optional list gains the stored-identifier member)
         # 4. The fixtures the cases read.
         - tests/fixtures/contract/migrate/ledger.ts  # access: write, edit: modify (S-1: the ledger fixture gains a plan that declares a verify list; S-2: a ledger whose milestone is the literal `none`)
