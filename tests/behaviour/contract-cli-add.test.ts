@@ -80,6 +80,35 @@ describe("TC-CLI-002 contract add appends one item or a list, and --id updates w
     expect(String(updated.nextCommand)).toContain("contract");
   });
 
+  test("an alias is substituted only as a whole reference and a nested alias is refused (N-5)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const embedded = await add(
+      target,
+      "alias-embedded.yaml",
+      '{item: {alias: "sync", type: "example", statement: "the asynchronous probe stays asynchronous"}}\n',
+    );
+    expect(embedded.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    const document = storedContract(target);
+    // The alias `sync` inside `asynchronous` is untouched.
+    expect(document.criteria[2]?.statement).toBe("the asynchronous probe stays asynchronous");
+
+    const nested = await add(
+      target,
+      "alias-nested.yaml",
+      `{items: [
+  {alias: "run", type: "example", statement: "the first"},
+  {alias: "runs", type: "example", statement: "the second"}
+]}
+`,
+    );
+    const error = nested.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.schema.invalid");
+    expect(String(error?.summary)).toContain("substring");
+  });
+
   test("a mixed list allocates the creation in either order (F-9)", async () => {
     const updateFirst = createHarness({ contract: CONTRACT_V1 });
     try {
