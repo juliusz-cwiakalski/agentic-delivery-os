@@ -171,6 +171,11 @@ export type ProviderProfilePeakWindow = {
   readonly multiplier: number;
   readonly bufferBeforeSeconds: number;
   readonly bufferAfterSeconds: number;
+  /**
+   * The optional day scope (GH-382, DM-2): absent means every day; a present
+   * list selects from the closed `PROVIDER_PEAK_DAYS` tokens.
+   */
+  readonly days?: readonly typeof import("./provider.js").PROVIDER_PEAK_DAYS[number][];
 };
 
 /**

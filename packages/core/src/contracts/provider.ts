@@ -21,6 +21,14 @@ export const PROVIDER_DEFAULT_ZONE = "UTC" as const;
  */
 export const PROVIDER_ZONE_NAME_PATTERN = "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$" as const;
 
+/**
+ * The closed day-token vocabulary for a declared peak window (GH-382, DM-1,
+ * TDR-0086 DEC-1): one exported tuple in the canonical `mon`..`sun` order. A
+ * window's optional `days` list selects from exactly these seven tokens; the
+ * token union is derived from the tuple so no second exported name is coined.
+ */
+export const PROVIDER_PEAK_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
 /** The closed condition kinds that can drive a park (DM-8; GH-350 adds the sixth). */
 export const PROVIDER_CONDITION_KINDS = [
   "peak-window",
@@ -201,6 +209,11 @@ export type ProviderPeakWindow = {
   readonly startSecondsOfDay: number;
   readonly endSecondsOfDay: number;
   readonly bufferSeconds: number;
+  /**
+   * The optional day scope (GH-382, DM-1): absent means every day; a present
+   * list selects from the closed {@link PROVIDER_PEAK_DAYS} tokens.
+   */
+  readonly days?: readonly (typeof PROVIDER_PEAK_DAYS)[number][];
 };
 
 /** A subscription quota policy (DM-4). */
