@@ -12,7 +12,7 @@ phases:
   delivery: { started: null, completed: 2026-12-05T10:44:53.988Z }
   system_spec_update: { started: null, completed: 2026-12-05T10:50:43.616Z }
   review_fix: { started: null, completed: 2026-12-05T14:40:08.139Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-05T15:05:32.918Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 notes:
@@ -366,5 +366,19 @@ notes:
       F-23..F-30. F-39/F-40/F-41 are fixed before phase 9; the review_fix
       completion commits the change folder and the phase-7 scope. Proceeding to
       quality gates."
+    type: info
+    date: "2026-12-05"
+  - text: "QUALITY GATES = PASS at HEAD 81e0d4cdc. `TMPDIR=$PWD/tmp/tmpdir pnpm
+      check` exit 0: 14713 pass / 4 skip / 0 fail across 14717 tests and 1708
+      files (1377s); lint 0 errors (177 pre-existing warnings), format clean,
+      typecheck all six packages, dependency-cruiser 566 modules no violations,
+      memory-lint 0/0, forbidden-literals 0 violations, prompt-conformance,
+      help-guide-coverage, exports-parity and every invariant check green. `git
+      diff --check` clean. RANGE GATE: VERDICT PASS — base main-tools,
+      merge-base cb7bea322, head 81e0d4cdc, 24 commits in range, 0 offending
+      commits, 0 distinct rules, mode none, resolved commitlint
+      node_modules/.bin/commitlint (repository-local, ref
+      refs/remotes/origin/main-tools). Logs: tmp/gates/gh375-pnpm-check.log,
+      tmp/gates/gh375-range-lint.log."
     type: info
     date: "2026-12-05"
