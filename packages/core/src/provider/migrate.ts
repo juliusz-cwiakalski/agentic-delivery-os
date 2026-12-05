@@ -348,16 +348,39 @@ export type ProviderMigrateProposal = {
 
 type Writable = { [key: string]: unknown };
 
+/** A path segment equal to one of these names is a prototype key (DM-8). */
+const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "prototype", "constructor"]);
+
+const isPrototypeKey = (segment: string): boolean => PROTOTYPE_KEYS.has(segment);
+
+/** Read a node's own property only; an inherited member is never traversed (DM-8). */
+const ownNode = (node: Writable, key: string): unknown =>
+  Object.hasOwn(node, key) ? node[key] : undefined;
+
+/** Define an own data property so a parsed segment or value can never reach the prototype. */
+const defineOwn = (node: Writable, key: string, value: unknown): void => {
+  Object.defineProperty(node, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+};
+
 const setPath = (root: Writable, path: readonly string[], value: unknown): void => {
   let current = root;
   for (const segment of path.slice(0, -1)) {
-    const next = current[segment];
-    if (next === undefined || typeof next !== "object" || Array.isArray(next)) {
-      current[segment] = {};
+    const next = ownNode(current, segment);
+    let child: Writable;
+    if (next === undefined || next === null || typeof next !== "object" || Array.isArray(next)) {
+      child = {};
+      defineOwn(current, segment, child);
+    } else {
+      child = next as Writable;
     }
-    current = current[segment] as Writable;
+    current = child;
   }
-  current[path[path.length - 1] as string] = value;
+  defineOwn(current, path[path.length - 1] as string, value);
 };
 
 const integerLiteral = (raw: string): number | string => (/^\d+$/u.test(raw) ? Number(raw) : raw);
@@ -371,6 +394,10 @@ const agentModelTarget = (
   const match = new RegExp(rule.pattern, "u").exec(name);
   if (match === null) return undefined;
   const agent = (match[1] as string).toLowerCase();
+  // DM-8: the only data-derived segments are the profile literal and the
+  // lowercased agent token. A segment naming a prototype key is not a valid
+  // derivation target, so the name is disclosed `unmapped` by the caller.
+  if (isPrototypeKey(profile) || isPrototypeKey(agent)) return undefined;
   return [...rule.targetPrefix, profile, ...rule.agentBefore, agent, ...rule.agentAfter];
 };
 

@@ -260,3 +260,40 @@ notes:
       range is 2c74fdcd1..bc404f7d1; the delivery phase commit is 4b677340d."
     type: info
     date: "2026-12-05"
+  - text: "Plan phase 6 complete (commit dce7bcae8): the review-iteration-1
+      remediation closed F-1 (composed credential arms), F-2 (TC-MIG-032),
+      F-6 (non-vacuous oracles), F-4 (bound summary on every skip surface),
+      F-5 (own-property table lookups), F-3/F-7/F-8/F-9/F-10/F-11/F-12/F-14/F-15/
+      F-16. Targeted evidence: 223 pass / 0 fail; the post-commit full
+      behaviour/checks/structure/golden run is 13862 pass / 4 skip / 0 fail (the
+      eight pre-commit failures were a git-index race on the deleted facts.ts);
+      typecheck and biome green."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 2 = PASS (code-review/review-iter-2.yaml). Spec PASS;
+      plan compliance FAIL only on two mechanical items (F-20: phase 6 touched
+      packages/core/src/provider/index.ts without declaring it; F-21: no phase-6
+      completion note). Fifteen iteration-1 findings closed; F-12 partial (low);
+      F-17/F-18 open (info). No regressions; 959 targeted tests pass; the
+      delivered golden pair and every main-tools golden are byte-identical. One
+      PM decision, F-19 (medium, pre-existing, not a regression): a __proto__
+      arriving as a derived path segment (OC_ADOS_MODEL_PROFILE=__proto__, or an
+      agent token __proto__) still ends fallback.internal at exit 2 and writes
+      onto Object.prototype through setPath. PM decision: FIX in a short phase 7
+      (decline the derivation and add own-property-safe setPath traversal plus two
+      arms), because a prototype-pollution path in the story whose contract is a
+      complete typed verdict is not acceptable to defer. F-20/F-21 are closed by
+      the plan scope amendment, the phase-6 note above, and a test-plan section 10
+      reconciliation; F-22 (the pages do not yet name the v1.3 skip summary) is
+      closed by a doc-syncer pass."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (review iteration 2): the remediation fixed the named prototype
+      keys but the derived-path interpolation of a profile value or agent token
+      remained uncovered. Root cause: the F-5 fix guarded the three lookup tables
+      and stopped there; it did not walk the builder's path construction. Improvement:
+      a prototype-pollution fix must cover every place a parsed value becomes an
+      object key, including derived path segments, and the test arm must use a
+      value in each derived position."
+    type: retro
+    date: "2026-12-05"

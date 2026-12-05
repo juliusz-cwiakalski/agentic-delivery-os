@@ -163,6 +163,7 @@ phases:
         - packages/adapters/src/file/provider-migrate-source.ts
         - packages/cli/src/commands/provider.ts
         - packages/cli/src/edge.ts
+        - packages/core/src/provider/index.ts
         - packages/core/src/provider/migrate.ts
         - tests/behaviour/provider-migrate.test.ts
         - tests/checks/doc-conformance.test.ts
@@ -180,3 +181,19 @@ phases:
         - tests/golden/provider-migrate-golden.test.ts
         - tests/structure/content-inventory.test.ts
         - tests/structure/provider-policy-adoption-reference.test.ts
+  - id: 7
+    title: Prototype-safe derived paths and the skip summary page
+    kind: delivery
+    summary: decline each derived path segment naming a prototype key; build every proposal path with own-property semantics so no parsed value can reach the object prototype, and add the two arms to the mapping-disclosure case; name the skip summary a cap skip carries on the provider engine page; and land the artifact amendments that record the decision, reconcile the test plan and its execution log, and carry the per-phase evidence
+    # TC ownership: TC-MIG-042, TC-MIG-032, TC-MIG-027
+    scope:
+      files:
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-pm-notes.yaml
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-spec.md
+        - doc/changes/2026-12/2026-12-05--GH-375--provider-migration-robustness/chg-GH-375-test-plan.md
+        - doc/spec/features/feature-provider-engine.md
+        - packages/cli/src/edge.ts
+        - packages/core/src/provider/index.ts
+        - packages/core/src/provider/migrate.ts
+        - tests/behaviour/provider-migrate.test.ts
+        - tests/fixtures/provider/migrate/mapping-disclosure.ts

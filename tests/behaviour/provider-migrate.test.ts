@@ -63,6 +63,10 @@ import {
   acceptedOne,
   acceptedZero,
   DISCLOSURE_MARKER,
+  derivedAgentPrototype,
+  derivedAgentPrototypeOnly,
+  derivedProfilePrototype,
+  derivedProfilePrototypeOnly,
   flagAbsent,
   flagBesideMapping,
   flagOnly,
@@ -287,6 +291,10 @@ const mappedOf = (result: Run): readonly { readonly name: string; readonly targe
 
 const unmappedOf = (result: Run): readonly string[] =>
   (reportOf(result).unmapped as readonly string[]) ?? [];
+
+/** Snapshot the prototype's own-property names so a polluted run is observable (AC-F5-1). */
+const prototypeOwnNames = (): readonly string[] =>
+  Object.getOwnPropertyNames(Object.prototype).sort();
 
 const materialize = (
   scratch: Tree,
@@ -2386,6 +2394,79 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       expect(summary).toContain("no-mappable-source");
       expect(summary).toContain("toString");
     } finally {
+      scratch.dispose();
+      only.dispose();
+    }
+  });
+
+  test("a derived prototype-key profile segment is declined, never fallback.internal", async () => {
+    const scratch = tree("gh375-derived-profile");
+    const only = tree("gh375-derived-profile-only");
+    const before = prototypeOwnNames();
+    try {
+      // The profile literal becomes a path segment in the per-agent model
+      // derivation; a prototype key must decline that derivation while the
+      // source stays admitted (DM-8, AC-F1-3).
+      scratch.write(join(scratch.profilesDir, "derived.sh"), derivedProfilePrototype());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.error).toBeUndefined();
+      expect(unmappedOf(result)).toContain("OC_ADOS_AGENT_X_MODEL");
+      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_PEAK_START_UTC")).toBe(true);
+      expect(result.stderr).not.toContain("fallback.internal");
+      for (const entry of mappedOf(result)) {
+        expect(entry.target).not.toContain("__proto__");
+      }
+
+      // Without the mapped companion the profile literal still maps as a value
+      // (it is a value, not a path segment), so the run stays a typed clean
+      // verdict; only the derived agent-model name is declined.
+      only.write(join(only.profilesDir, "only.sh"), derivedProfilePrototypeOnly());
+      const onlyRun = await run(only, ["migrate", "legacy", "--json"]);
+      expect(onlyRun.exitCode).toBe(0);
+      expect(onlyRun.error).toBeUndefined();
+      expect(unmappedOf(onlyRun)).toContain("OC_ADOS_AGENT_X_MODEL");
+      expect(mappedOf(onlyRun).map((entry) => entry.name)).toEqual(["OC_ADOS_MODEL_PROFILE"]);
+      expect(onlyRun.stderr).not.toContain("fallback.internal");
+    } finally {
+      expect(prototypeOwnNames()).toEqual(before);
+      expect(({} as { seats?: unknown }).seats).toBeUndefined();
+      expect(({} as { model?: unknown }).model).toBeUndefined();
+      scratch.dispose();
+      only.dispose();
+    }
+  });
+
+  test("a derived prototype-key agent token is declined, never fallback.internal", async () => {
+    const scratch = tree("gh375-derived-agent");
+    const only = tree("gh375-derived-agent-only");
+    const before = prototypeOwnNames();
+    try {
+      // The lowercased agent token is the other data-derived segment; a
+      // prototype key must decline the derivation, not traverse it (DM-8).
+      scratch.write(join(scratch.profilesDir, "derived.sh"), derivedAgentPrototype());
+      const result = await run(scratch, ["migrate", "legacy", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.error).toBeUndefined();
+      expect(unmappedOf(result)).toContain("OC_ADOS_AGENT___proto___MODEL");
+      expect(proposalOf(result)).toContain("startSecondsOfDay: 21600");
+      expect(result.stderr).not.toContain("fallback.internal");
+
+      // With nothing else mappable the run is the total refusal, not an
+      // unclassified internal fallback.
+      only.write(join(only.profilesDir, "only.sh"), derivedAgentPrototypeOnly());
+      const onlyRun = await run(only, ["migrate", "legacy", "--json"]);
+      expect(onlyRun.exitCode).toBe(1);
+      expect(onlyRun.error?.code).toBe("provider.migrate.refused");
+      expect(onlyRun.error?.code).not.toBe("fallback.internal");
+      const summary = String(onlyRun.error?.summary);
+      expect(summary).toContain("no-mappable-source");
+      expect(summary).toContain("OC_ADOS_AGENT___proto___MODEL");
+      expect(onlyRun.stderr).not.toContain("fallback.internal");
+    } finally {
+      expect(prototypeOwnNames()).toEqual(before);
+      expect(({} as { seats?: unknown }).seats).toBeUndefined();
+      expect(({} as { model?: unknown }).model).toBeUndefined();
       scratch.dispose();
       only.dispose();
     }
