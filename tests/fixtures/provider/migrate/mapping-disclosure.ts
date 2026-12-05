@@ -41,10 +41,35 @@ export const derivedProfilePrototypeOnly = (): string =>
   ["OC_ADOS_MODEL_PROFILE=__proto__", "OC_ADOS_AGENT_X_MODEL=foo"].join("\n") + "\n";
 
 /**
- * F-19 arm 6: the lowercased agent token is the other data-derived segment, so
- * the agent token `__proto__` must decline the derivation (DM-8, AC-F1-3).
+ * F-19 arm 6 / F-31: the lowercased agent token is the other data-derived
+ * segment. The derivation returns before the guard unless a profile is
+ * declared, so `OC_ADOS_MODEL_PROFILE=zai` is a precondition of observing the
+ * agent-token check; the token `__proto__` must decline the derivation while
+ * the declared profile still maps as a value (DM-8, AC-F1-3).
  */
 export const derivedAgentPrototype = (): string =>
-  ["ADOS_ZAI_PEAK_START_UTC=21600", "OC_ADOS_AGENT___proto___MODEL=bar"].join("\n") + "\n";
+  [
+    "ADOS_ZAI_PEAK_START_UTC=21600",
+    "OC_ADOS_MODEL_PROFILE=zai",
+    "OC_ADOS_AGENT___proto___MODEL=bar",
+  ].join("\n") + "\n";
 
-export const derivedAgentPrototypeOnly = (): string => "OC_ADOS_AGENT___proto___MODEL=bar\n";
+export const derivedAgentPrototypeOnly = (): string =>
+  ["OC_ADOS_MODEL_PROFILE=zai", "OC_ADOS_AGENT___proto___MODEL=bar"].join("\n") + "\n";
+
+/**
+ * F-32: the other two prototype keys as a derived agent-token segment. Each
+ * carries a declared profile so the derivation reaches the guard.
+ */
+export const derivedAgentConstructor = (): string =>
+  ["OC_ADOS_MODEL_PROFILE=zai", "OC_ADOS_AGENT_constructor_MODEL=baz"].join("\n") + "\n";
+
+export const derivedAgentPrototypeName = (): string =>
+  ["OC_ADOS_MODEL_PROFILE=zai", "OC_ADOS_AGENT_prototype_MODEL=qux"].join("\n") + "\n";
+
+/** F-32: the other two prototype keys as the derived profile literal. */
+export const derivedProfileConstructor = (): string =>
+  ["OC_ADOS_MODEL_PROFILE=constructor", "OC_ADOS_AGENT_X_MODEL=foo"].join("\n") + "\n";
+
+export const derivedProfilePrototypeName = (): string =>
+  ["OC_ADOS_MODEL_PROFILE=prototype", "OC_ADOS_AGENT_X_MODEL=foo"].join("\n") + "\n";

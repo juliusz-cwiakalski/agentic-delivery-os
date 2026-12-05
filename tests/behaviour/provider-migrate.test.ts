@@ -31,6 +31,11 @@ import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {
+  buildProviderMigrationProposal,
+  type ProviderMigrateAssignment,
+  type ProviderMigrateTable,
+} from "../../packages/core/src/provider/migrate";
+import {
   BOUND_MARKER,
   countFixtureA,
   countFixtureB,
@@ -63,9 +68,13 @@ import {
   acceptedOne,
   acceptedZero,
   DISCLOSURE_MARKER,
+  derivedAgentConstructor,
   derivedAgentPrototype,
+  derivedAgentPrototypeName,
   derivedAgentPrototypeOnly,
+  derivedProfileConstructor,
   derivedProfilePrototype,
+  derivedProfilePrototypeName,
   derivedProfilePrototypeOnly,
   flagAbsent,
   flagBesideMapping,
@@ -295,6 +304,10 @@ const unmappedOf = (result: Run): readonly string[] =>
 /** Snapshot the prototype's own-property names so a polluted run is observable (AC-F5-1). */
 const prototypeOwnNames = (): readonly string[] =>
   Object.getOwnPropertyNames(Object.prototype).sort();
+
+/** Read a node's own data value, never an inherited member (F-33). */
+const ownValue = (node: Record<string, unknown>, key: string): unknown =>
+  Object.getOwnPropertyDescriptor(node, key)?.value;
 
 const materialize = (
   scratch: Tree,
@@ -2366,6 +2379,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
           "isPrototypeOf=x",
           "__proto__=x",
           "constructor=x",
+          "prototype=x",
         ].join("\n")}\n`,
       );
       const result = await run(scratch, ["migrate", "legacy", "--json"]);
@@ -2379,6 +2393,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
         "isPrototypeOf",
         "__proto__",
         "constructor",
+        "prototype",
       ]) {
         expect(report.unmapped).toContain(name);
       }
@@ -2437,31 +2452,39 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
     }
   });
 
-  test("a derived prototype-key agent token is declined, never fallback.internal", async () => {
+  test("a derived prototype-key agent token is declined once a profile is declared", async () => {
     const scratch = tree("gh375-derived-agent");
     const only = tree("gh375-derived-agent-only");
     const before = prototypeOwnNames();
     try {
-      // The lowercased agent token is the other data-derived segment; a
-      // prototype key must decline the derivation, not traverse it (DM-8).
+      // F-31: the derivation returns before the guard unless a profile is
+      // declared, so the fixture carries one; the lowercased agent token is
+      // then the data-derived segment that must decline, while the profile
+      // itself maps as a value (DM-8, AC-F1-3).
       scratch.write(join(scratch.profilesDir, "derived.sh"), derivedAgentPrototype());
       const result = await run(scratch, ["migrate", "legacy", "--json"]);
       expect(result.exitCode).toBe(0);
       expect(result.error).toBeUndefined();
       expect(unmappedOf(result)).toContain("OC_ADOS_AGENT___proto___MODEL");
+      expect(mappedOf(result).some((entry) => entry.name === "OC_ADOS_MODEL_PROFILE")).toBe(true);
+      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_PEAK_START_UTC")).toBe(true);
       expect(proposalOf(result)).toContain("startSecondsOfDay: 21600");
+      expect(proposalOf(result)).toContain('base: "zai"');
+      for (const entry of mappedOf(result)) expect(entry.target).not.toContain("__proto__");
+      // The derived name is declined, so no `__proto__` key reaches the branch.
+      expect(proposalOf(result)).not.toContain("__proto__:");
       expect(result.stderr).not.toContain("fallback.internal");
 
-      // With nothing else mappable the run is the total refusal, not an
-      // unclassified internal fallback.
+      // A declared profile always maps, so this position has no all-unmapped
+      // variant: without the mapped companion the run is still a typed exit 0
+      // with the profile mapped and only the derived agent-model name declined.
       only.write(join(only.profilesDir, "only.sh"), derivedAgentPrototypeOnly());
       const onlyRun = await run(only, ["migrate", "legacy", "--json"]);
-      expect(onlyRun.exitCode).toBe(1);
-      expect(onlyRun.error?.code).toBe("provider.migrate.refused");
-      expect(onlyRun.error?.code).not.toBe("fallback.internal");
-      const summary = String(onlyRun.error?.summary);
-      expect(summary).toContain("no-mappable-source");
-      expect(summary).toContain("OC_ADOS_AGENT___proto___MODEL");
+      expect(onlyRun.exitCode).toBe(0);
+      expect(onlyRun.error).toBeUndefined();
+      expect(unmappedOf(onlyRun)).toContain("OC_ADOS_AGENT___proto___MODEL");
+      expect(mappedOf(onlyRun).map((entry) => entry.name)).toEqual(["OC_ADOS_MODEL_PROFILE"]);
+      expect(proposalOf(onlyRun)).toContain('base: "zai"');
       expect(onlyRun.stderr).not.toContain("fallback.internal");
     } finally {
       expect(prototypeOwnNames()).toEqual(before);
@@ -2470,6 +2493,148 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       scratch.dispose();
       only.dispose();
     }
+  });
+
+  test("constructor and prototype are declined in both derived positions", async () => {
+    const before = prototypeOwnNames();
+    const cells = [
+      {
+        label: "profile-constructor",
+        text: derivedProfileConstructor(),
+        agentName: "OC_ADOS_AGENT_X_MODEL",
+        key: "constructor",
+      },
+      {
+        label: "profile-prototype",
+        text: derivedProfilePrototypeName(),
+        agentName: "OC_ADOS_AGENT_X_MODEL",
+        key: "prototype",
+      },
+      {
+        label: "agent-constructor",
+        text: derivedAgentConstructor(),
+        agentName: "OC_ADOS_AGENT_constructor_MODEL",
+        key: "constructor",
+      },
+      {
+        label: "agent-prototype",
+        text: derivedAgentPrototypeName(),
+        agentName: "OC_ADOS_AGENT_prototype_MODEL",
+        key: "prototype",
+      },
+    ] as const;
+    try {
+      for (const cell of cells) {
+        const scratch = tree(`gh375-derived-${cell.label}`);
+        try {
+          scratch.write(join(scratch.profilesDir, "derived.sh"), cell.text);
+          const result = await run(scratch, ["migrate", "legacy", "--json"]);
+          expect(result.exitCode).toBe(0);
+          expect(result.error).toBeUndefined();
+          expect(unmappedOf(result)).toContain(cell.agentName);
+          expect(mappedOf(result).some((entry) => entry.name === "OC_ADOS_MODEL_PROFILE")).toBe(
+            true,
+          );
+          expect(mappedOf(result).map((entry) => entry.name)).not.toContain(cell.agentName);
+          for (const entry of mappedOf(result)) {
+            expect(entry.target.split(".")).not.toContain(cell.key);
+          }
+          // The declined segment never becomes a key; a matching prototype-literal
+          // value stays quoted and is not a branch node.
+          expect(proposalOf(result)).not.toContain(`${cell.key}:`);
+          expect(result.stderr).not.toContain("fallback.internal");
+        } finally {
+          scratch.dispose();
+        }
+      }
+    } finally {
+      expect(prototypeOwnNames()).toEqual(before);
+      expect(({} as { seats?: unknown }).seats).toBeUndefined();
+      expect(({} as { model?: unknown }).model).toBeUndefined();
+    }
+  });
+
+  test("the path builder writes own nodes and never reaches Object.prototype", () => {
+    const before = prototypeOwnNames();
+    const table: ProviderMigrateTable = {
+      strings: {
+        HOSTILE_PROTO: ["__proto__", "polluted"],
+        HOSTILE_INHERITED: ["toString", "deep", "__proto__"],
+      },
+      integers: {
+        HOSTILE_DEEP: ["constructor", "prototype", "polluted"],
+      },
+      flags: {
+        HOSTILE_FLAG: {
+          path: ["hasOwnProperty", "__proto__", "polluted"],
+          values: { on: true },
+        },
+      },
+      unmapped: [],
+    };
+    const assignments: readonly ProviderMigrateAssignment[] = [
+      {
+        name: "HOSTILE_PROTO",
+        line: 1,
+        source: "/hostile.sh",
+        value: "v1",
+        credentialShaped: false,
+      },
+      {
+        name: "HOSTILE_INHERITED",
+        line: 2,
+        source: "/hostile.sh",
+        value: "v2",
+        credentialShaped: false,
+      },
+      {
+        name: "HOSTILE_DEEP",
+        line: 3,
+        source: "/hostile.sh",
+        value: "v3",
+        credentialShaped: false,
+      },
+      {
+        name: "HOSTILE_FLAG",
+        line: 4,
+        source: "/hostile.sh",
+        value: "on",
+        credentialShaped: false,
+      },
+    ];
+    const proposal = buildProviderMigrationProposal({ sources: [], assignments, table });
+    const branch = proposal.branch as Record<string, unknown>;
+
+    // F-33: a parsed segment is written as an own data property; the branch
+    // prototype is intact and the shared prototype gains no name.
+    expect(Object.getPrototypeOf(branch)).toBe(Object.prototype);
+    expect(Object.hasOwn(branch, "__proto__")).toBe(true);
+    const protoNode = ownValue(branch, "__proto__") as Record<string, unknown>;
+    expect(Object.hasOwn(protoNode, "polluted")).toBe(true);
+    expect(ownValue(protoNode, "polluted")).toBe("v1");
+
+    // An inherited member is never traversed: the segment creates an own node.
+    expect(Object.hasOwn(branch, "toString")).toBe(true);
+    const inheritedNode = ownValue(branch, "toString") as Record<string, unknown>;
+    expect(Object.hasOwn(inheritedNode, "deep")).toBe(true);
+    const deepNode = ownValue(inheritedNode, "deep") as Record<string, unknown>;
+    expect(Object.hasOwn(deepNode, "__proto__")).toBe(true);
+    expect(ownValue(deepNode, "__proto__")).toBe("v2");
+
+    expect(Object.hasOwn(branch, "constructor")).toBe(true);
+    const constructorNode = ownValue(branch, "constructor") as Record<string, unknown>;
+    expect(Object.hasOwn(constructorNode, "prototype")).toBe(true);
+    const prototypeNode = ownValue(constructorNode, "prototype") as Record<string, unknown>;
+    expect(ownValue(prototypeNode, "polluted")).toBe("v3");
+
+    expect(Object.hasOwn(branch, "hasOwnProperty")).toBe(true);
+    const hasOwnNode = ownValue(branch, "hasOwnProperty") as Record<string, unknown>;
+    const hasOwnProto = ownValue(hasOwnNode, "__proto__") as Record<string, unknown>;
+    expect(ownValue(hasOwnProto, "polluted")).toBe(true);
+
+    expect(proposal.yaml).toContain("__proto__:");
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+    expect(prototypeOwnNames()).toEqual(before);
   });
 
   test("the accepted literals keep their delivered mapping", async () => {

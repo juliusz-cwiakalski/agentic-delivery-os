@@ -297,3 +297,41 @@ notes:
       value in each derived position."
     type: retro
     date: "2026-12-05"
+  - text: "Plan phase 7 complete (commit 5b8d2f252): PROTOTYPE_KEYS and isPrototypeKey
+      decline a derived profile/agent segment that is __proto__/prototype/constructor
+      (the name is disclosed unmapped, source admitted, typed verdict), and setPath
+      is own-property-safe (Object.hasOwn reads, Object.defineProperty writes), so
+      no parsed value can reach the object prototype; the two derived-path arms land
+      in TC-MIG-042 with an Object.prototype snapshot oracle; the spec v1.4 DM-8,
+      test plan v1.6, engine-page skip summary and pm-notes land in the same commit.
+      Targeted evidence: behaviour/provider-migrate 60 pass / 0 fail; affected
+      battery 88 pass / 0 fail; broader provider battery 98 pass / 0 fail;
+      typecheck and biome green. A narrow re-review follows."
+    type: info
+    date: "2026-12-05"
+  - text: "REVIEW ITERATION 3 (narrow) = FAIL (code-review/review-iter-3.yaml). The
+      F-19 fix is confirmed in code: both brief inputs give a typed verdict, a
+      hostile table cannot mutate Object.prototype, and setPath has no inherited
+      read/write. One blocking proof gap F-31: both arm-6 fixtures omit
+      OC_ADOS_MODEL_PROFILE, so the derivation returns before the prototype guard
+      and the agent-token check is unproven (removing it survives the suite).
+      F-32/F-33 unpinned constructor/prototype and setPath semantics; F-34 (PM
+      decision) the credential reference is a third data-derived segment and a
+      CONSTRUCTOR_API_KEY name ends in a typed proposal-invalid, pre-existing and
+      safe; F-37 the current-truth page does not yet carry DM-8; F-38 the phase
+      evidence does not name suites. No regression; 1486 provider tests and 160
+      boundary tests pass; the delivered golden pair is blob-identical. Decision:
+      fix F-31 by adding OC_ADOS_MODEL_PROFILE=zai to both arm-6 fixtures and the
+      matching assertions, pin constructor/prototype and the setPath semantics,
+      and record F-34 in DM-8; the doc-syncer adds DM-8 to the engine page. Then a
+      final narrow re-review."
+    type: info
+    date: "2026-12-05"
+  - text: "Retro (review iteration 3): the agent-token arm was written without the
+      profile declaration the derivation requires, so it exercised the early
+      return instead of the guard. Root cause: the fixture was authored from the
+      variable name being tested, not from the derivation's precondition. Improvement:
+      a guard arm must satisfy every precondition of the path it claims to exercise,
+      and a mutation check (remove the guard, expect a failure) must accompany it."
+    type: retro
+    date: "2026-12-05"
