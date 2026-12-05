@@ -921,6 +921,52 @@ notes:
       the phase, never beside it."
     type: retro
     date: "2026-12-05"
+  - text: "Review iteration 4 verdict: FAIL, and the lane stops for the owner under
+      plan phase 17's last-round rule (code-review/review-iter-4.yaml; 15 new
+      findings: 1 high, 2 medium, 8 low, 4 info). Thirteen of the fifteen
+      iteration-3 identifiers are closed — all four mediums verified against
+      behaviour (N-8 a dropped identifier is never re-minted and `ids` reports the
+      true revision; N-14 the unknown milestone honoured and disclosed at the
+      write, the lint and the preflight while the write still lands offline; R-1 a
+      replayed revise returns its first run's result; R-3 the literal walk capped at
+      80 searches and the real preflight 11.8 to 13.1 s against NFR-7's 60 s) — and
+      F-34 is closed as a record item. F-38 and R-10 stay persistent as records.
+      The three blocking defects predate this round and no earlier iteration reached
+      them for the same reason the first one missed F-1: the suites call the
+      handlers directly. Q-2 (high): through the real entrypoint `state migrate`
+      never reports success — the conversion commit lands and the command answers
+      `fallback.internal` with consequence unknown, and `--dry-run` prints no
+      mapping, because the handler returns a bare record with neither data nor
+      error. Q-3 (medium): `state migrate` refuses every milestone-carrying ledger
+      with `change.migrate.loss: the ticket carries no milestone`, because the
+      production migrate runtime supplies no expectation and the synthetic
+      required:false rule is the only one that runs — the same rule N-14 closed at a
+      fourth site; 62 of this repository's 142 ledgers would be refused. Q-1
+      (medium): a tool-minted step is re-minted for other content after a `set`
+      drops it, PH-01-S02 having been allocated twice. The merge itself was judged
+      sound with no finding: each of the six resolved paths keeps every line both
+      sides added, and the base's install, GitLab and day-aware peak behaviour
+      passes beside ours. R-10's parking was judged acceptable in principle but its
+      carrier needs correcting before the DoD (Q-5)."
+    type: blocker
+    date: "2026-12-05"
+  - text: "Escalation, per the plan's own rule: no phase 18 is appended by an agent
+      and the lane stops. What a next round would do, so the owner can authorize it
+      or take it directly: (1) Q-2 first — the state family's handler must return
+      the same data-or-error shape the contract family now returns, proven through
+      the real entrypoint for `state migrate` and `state repair`; the class is the
+      same as F-1 and should be swept for every command family in one pass rather
+      than one family at a time; (2) Q-3 — pass the milestone expectation into the
+      production migrate runtime, a fourth site of the rule N-14 closed; (3) Q-1 —
+      extend the N-8 allocation rule to steps, so a dropped step is never re-minted;
+      (4) the lows, of which Q-5 (R-10's carrier), Q-4 (AC-F10-3 says the migration
+      reads the parent tree while it reads the working tree), Q-7 (an emptied
+      capsule fails open) and Q-14 (a `set` can bring a dropped identifier back) are
+      the substantive ones. The branch is clean at 240c959cb with the aggregate
+      green (14,912 pass / 4 skip / 0 fail) and the range gate PASS over 83
+      commits, so nothing is lost by stopping here."
+    type: blocker
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
