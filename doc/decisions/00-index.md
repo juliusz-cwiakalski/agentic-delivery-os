@@ -115,7 +115,7 @@ All decision records for this repository, ordered by type and number.
 | [TDR-0084](TDR-0084-definitions-ownership-and-build-boundary.md) | TDR | The Lifecycle Owns the Installed Agent and Command Definitions and the Build Carries None: One Command Installs the Artifact and the OpenCode Definitions From the Running Build's Verified, Clean Checkout, the Shell Installer Seeds Only Before a Product Exists, and a Definitions Condition Is Reported Data (TDR-0048 C-8 and Its Agreement-Run Write Statements Amended; OQ-1 and OQ-4 Resolved) | Proposed | 2026-12-03 | Juliusz Ćwiąkalski |
 | [TDR-0085](TDR-0085-gitlab-adapter-cli-first-provider-transport.md) | TDR | GitLab Adapter CLI-First Transport — One `ProviderTransport` over `glab api` with a Probe-Gated API Fallback | Proposed | 2026-12-04 | Juliusz Ćwiąkalski |
 | [TDR-0086](TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md) | TDR | Peak Windows Carry the Days They Govern, Tested on the Declared Zone's Civil Weekday; the All-Providers Eligibility Rule Is Pinned as Correct | Proposed | 2026-12-04 | Juliusz Ćwiąkalski |
-| [TDR-0087](TDR-0087-legacy-provider-migration-amends-tdr-0061-c-3.md) | TDR | Legacy Provider Migration Isolates Each Source and Returns a Disclosed Partial Verdict: `--file` Selection, a 256 KiB Byte Cap, and a Typed Total Refusal (TDR-0061 C-3 Amended) | Proposed | 2026-12-05 | Juliusz Ćwiąkalski |
+| [TDR-0087](TDR-0087-legacy-provider-migration-amends-tdr-0061-c-3.md) | TDR | Legacy Provider Migration Isolates Each Source and Returns a Disclosed Partial Verdict: `--file` Selection, a 256 KiB Byte Cap, a Whole-Run Refusal When No Name Maps, and a Partial `--write` That Names Every Skip in Its Header (TDR-0061 C-3 Amended) | Proposed | 2026-12-05 | Juliusz Ćwiąkalski |
 
 Decisions TDR-0044 … TDR-0048 are the binding design of change GH-346; their owner
 acceptance is that change's pull-request review, and their status moves from
@@ -268,24 +268,43 @@ acceptance is that change's pull-request review, and its status moves from
 `Proposed` there rather than in the delivery commits. It supersedes, by scoped
 supersession, TDR-0061 C-3 and its restatements: a legacy source outside the
 assignment-only grammar is skipped with a closed reason and its location
-instead of ending the run, and the verdict is three-way, a clean run at exit 0,
-a partial run returning the validated proposal and a report that names every
-mapped and every skipped source as data at exit 1 through the delivered
-data-dependent exit projection, and a run with sources but none admitted
-refusing the whole run as `provider.migrate.refused` with one new closed
-reason, the proposed token `no-mappable-source`, and writing nothing.
-`--file` selects profile files by bare `.sh` basename, sorted and
-deduplicated, under the declared or the derived profiles directory, while the
-hook stays governed by `--hook`; the declared byte cap rises from 65536 to
-262144 so the installed reference-host hook (75,217 bytes, 1,672 lines) is
-refused for its construct and not for size; the line and source caps, the
-static grammar, the name-first credential firewall and create-only `--write`
-stand. Every other clause of TDR-0061 stands. TDR-0061 itself is not edited:
-it stays `Proposed` with an empty `superseded_by`, in the register's
-scoped-supersession form (ODR-0004 DC-5, ODR-0007), and it has no row in the
-binding register. The record states its durable limit plainly: measured with
-the delivered parser, every profile file and the hook in the reference host's
-legacy directory is outside the grammar at file granularity, so the verdict
-there is the total refusal naming nine skipped sources; the record makes that
-refusal complete, per source and honest about each reason, and it does not make
-a dynamic profile mappable.
+instead of ending the run. The verdict is three-way: a clean run (at least one
+source admitted, none skipped, at least one name mapped) exits 0; a partial run
+(at least one admitted and at least one skipped) returns the validated
+proposal and a report naming every mapped and every skipped source as data at
+exit 1 through the delivered data-dependent exit projection; and a run with a
+non-empty selected set and no mappable name, whether no source is admitted,
+every admitted source's names are all `unmapped`, or every named `--file`
+target is absent, refuses the whole run as `provider.migrate.refused` with the
+one new closed reason `no-mappable-source`, naming every skipped source and,
+when sources were admitted, every admitted source and every unmapped name
+(names only, never a value, none truncated), and writing nothing, so TDR-0061
+D3's by-name disclosure is preserved and not narrowed; `no-source` fires
+whole-run only for an empty selected set. `--file` selects profile files by
+bare `.sh` basename, sorted and deduplicated, under the declared or the
+derived profiles directory, while the hook stays governed by `--hook`; the
+declared byte cap rises from 65536 to 262144 so the installed reference-host
+hook (75,217 bytes, 1,672 lines) is refused for its construct and not for
+size; the line and source caps, the static grammar, the name-first credential
+firewall and create-only `--write` stand. Every other clause of TDR-0061
+stands. TDR-0061 itself is not edited: it stays `Proposed` with an empty
+`superseded_by`, in the register's scoped-supersession form (ODR-0004 DC-5,
+ODR-0007), and it has no row in the binding register. The record states its
+accepted risks plainly: a run whose admitted names are all `unmapped` was a
+delivered exit 0 and is now that total refusal; a partial `--write` writes the
+mapped proposal with a header naming every skipped source and its reason at
+exit 1, an accepted relaxation of the predecessor's fail-closed posture whose
+only guards are that header, exit 1, create-only and the operator guide; and a
+name declared statically in an admitted source and dynamically in a skipped
+one is mapped from the admitted one, the skip disclosure being the only
+guard. It weighs retiring or freezing the command in favour of the conversion
+guide alone and rejects it, together with the boundary of no grammar
+extension, as part of the decision the human accepts at the pull-request
+review and not as a question the PM closes. An independent decision-critic
+challenge of its first draft returned REWORK with four findings, and the
+record's 2026-12-05 revision addresses them. Its durable limit is stated
+plainly: measured with the delivered parser, every profile file and the hook
+in the reference host's legacy directory is outside the grammar at file
+granularity, so the verdict there is the total refusal naming nine skipped
+sources; the record makes that refusal complete, per source and honest about
+each reason, and it does not make a dynamic profile mappable.

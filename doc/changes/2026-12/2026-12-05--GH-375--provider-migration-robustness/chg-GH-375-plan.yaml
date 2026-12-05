@@ -10,13 +10,29 @@ phases:
   - id: 1
     title: Contracts, decision record, and per-source reader
     kind: delivery
-    summary: make the legacy source, not the run, the unit of refusal; declare the byte cap at 262144 with the 2000-line and 64-source caps unmoved, the skipped source state carrying one closed reason and a line only where the grammar located the construct and never content, and the nine-reason closed set with no-mappable-source appended; return a per-source outcome from the parser, the mapper and the reader in place of the whole-run failure, with file selection taking bare .sh basenames that resolve under the declared profiles directory, are sorted and deduplicated, never list the directory and never select the hook, the size-first check retained and each source past the count cap skipped without being read; a non-mappable flag literal becomes an unmapped disclosure, the proposal header names each skipped source, and the authored decision record that supersedes the whole-run refusal clause lands with its index row
-    # TC ownership: TC-MIG-016, TC-MIG-017, TC-MIG-018, TC-MIG-021, TC-MIG-026, TC-MIG-027, TC-MIG-039, TC-MIG-040, TC-MIG-041
-    # packages/core/src/provider/index.ts re-exports the migrate members by explicit name and is declared for the members the per-source contract adds.
+    summary: make the legacy source, not the run, the unit of refusal; declare the byte cap at 262144 with the 2000-line and 64-source caps unmoved, the skipped source state carrying one closed reason and a line only where the grammar located the construct and never content, and the nine-reason closed set with no-mappable-source appended; return a per-source outcome from the parser, the mapper and the reader in place of the whole-run failure, with file selection taking bare .sh basenames that resolve under the declared profiles directory, are sorted and deduplicated, never list the directory and never select the hook, the size-first check retained and each source past the count cap skipped without being read; a non-mappable flag literal becomes an unmapped disclosure that ends neither the source nor the run, a name declared by two admitted sources is carried once from the first in selection order, the proposal header names each skipped source, and the authored decision record that supersedes the whole-run refusal clause lands with its index row
+    # TC ownership: TC-MIG-016, TC-MIG-017, TC-MIG-018, TC-MIG-021, TC-MIG-026, TC-MIG-027, TC-MIG-039, TC-MIG-040, TC-MIG-041, TC-MIG-042, TC-MIG-043
+    # Both index files re-export the reader's and the migrate module's members by explicit name, so each is declared
+    # for the member the per-source contract adds. packages/core/src/contracts/index.ts is not declared: the only
+    # change in contracts/provider.ts is the byte constant's value (row P-1), which its three re-exports carry.
+    # doc/decisions/00-index.md already carries the record's row on this branch; it stays declared so the record and
+    # its row are attributed to one phase.
+    # Intermediate red, expected (spec section 22): this phase moves the byte constant, the reason set and the parser
+    # and reader outcomes, so the delivered arms that read them are red by construction until phase 3 re-pins them.
+    # Declared red set at this boundary, by row of test plan section 3.5: P-2, P-4 and P-5 (one test), and P-9 (the
+    # 65536 bound and the eight-reason set), plus the direct parser and reader seams of rows P-17 and P-18, and P-19
+    # once the per-source contract adds an exported member.
+    # The composed migrate suites are judged at the end of phase 2, not here: the handler they traverse
+    # (packages/cli/src/edge.ts) is rewired in phase 2, so a red composed arm, the entrypoint-reachability control
+    # included, or a type error at that handler is neither a pass nor a defect at this boundary, and it is not fixed
+    # by pulling phase-2 work into this phase.
+    # The coder does not edit a pinned test early; the re-pins are phase 3's scope. Any other red arm is a defect, and
+    # so is a moved control (rows P-29 to P-33).
     scope:
       files:
         - doc/decisions/00-index.md
         - doc/decisions/TDR-0087-legacy-provider-migration-amends-tdr-0061-c-3.md
+        - packages/adapters/src/file/index.ts
         - packages/adapters/src/file/provider-migrate-source.ts
         - packages/core/src/contracts/provider.ts
         - packages/core/src/provider/index.ts
@@ -24,9 +40,21 @@ phases:
   - id: 2
     title: CLI grammar, exit projection, and verdict handler
     kind: delivery
-    summary: give the migrate legacy grammar the repeatable file flag; refuse a foreign flag with the four-flag message and a value that is not a bare .sh basename with the pinned message before any filesystem read, return user-validation from the provider command's exit projection when the migration report carries a skipped source and success otherwise, and compose the handler's three-way verdict, where a clean run exits 0, a partial verdict returns the proposal and the report as data with no error identity, and sources with nothing mappable refuse the whole run naming every skipped source and write nothing; the write path stays create-only and carries the skipped header, the diagnostic stream gains one skipped line per skipped source, the help family and provider pages gain the flag in their usage lines and option rows, and no exit digit literal is added outside the projection module
+    summary: give the migrate legacy grammar the repeatable file flag; refuse a foreign flag with the four-flag message and a value that is not a bare .sh basename with the pinned message before any filesystem read, return user-validation from the provider command's exit projection when the migration report carries a skipped source and success otherwise, and compose the handler's three-way verdict, where a clean run exits 0, a partial verdict returns the proposal and the report as data with no error identity, and sources with nothing mappable refuse the whole run naming every skipped source and, when every admitted source is all-unmapped, each admitted source and each of its unmapped names, and write nothing; the write path stays create-only and carries the skipped header, the diagnostic stream gains one skipped line per skipped source, the help family and provider pages gain the flag in their usage lines and option rows, and no exit digit literal is added outside the projection module
     # TC ownership: TC-MIG-019, TC-MIG-020, TC-MIG-022, TC-MIG-023, TC-MIG-024, TC-MIG-025, TC-MIG-031, TC-MIG-032, TC-MIG-036, TC-MIG-037
-    # TC-MIG-037's reference-page and registry arms are completed by the phase-7 reconciliation declared in phase 5.
+    # Intermediate red, expected (spec section 22): this phase moves the grammar (the foreign-flag message of row P-28)
+    # and rewires the handler, so from its end every delivered arm whose value or expectation the change reverses is
+    # red by construction until phase 3 lands.
+    # Declared red set from the end of this phase, by row of test plan section 3.5: any arm of rows P-2 to P-19 and
+    # P-34. The newest is row P-6, the three-flag message, at
+    # tests/structure/provider-policy-adoption-reference.test.ts:1679.
+    # Green through phases 1 to 3, and a defect if red: the delivered arm of row P-20 (its needle set is unchanged),
+    # the unmoved control arms of rows P-29 to P-33, and every suite no row names, the entrypoint-reachability,
+    # mounting and coverage suites among them.
+    # The coder does not edit a pinned test early; the re-pins are phase 3's scope. A red arm outside the declared
+    # set is a defect.
+    # Page-pinned arms are a separate window: TC-MIG-037's reference-page and registry arms stay red until the
+    # phase-7 reconciliation declared in phase 5.
     scope:
       files:
         - packages/cli/src/commands/provider.ts
@@ -35,10 +63,16 @@ phases:
   - id: 3
     title: Tests, fixtures, goldens, and re-pins
     kind: delivery
-    summary: prove the per-source verdict, then re-pin each moved pin; add the mixed-directory, selection, bounds, hook-shape, execution-canary, credential, fact-source, case and reference-host fixture modules, the per-source clean, partial and refusal goldens beside the delivered pair that stays as the control, the skip-reason precedence oracle, the account-once report oracle, the determinism and write cases, the reader, parser and command capability scan with its planted control, the credential scan across every surface, the exit-digit census and the exported-member, bound and reason inventories, while the historical evidence artifact, the refusal identity row and the legacy-read controls stay unmoved
-    # TC ownership: TC-MIG-028, TC-MIG-029, TC-MIG-030, TC-MIG-034, TC-MIG-035, TC-MIG-038; re-pin rows P-2 to P-20 and P-32 of the test plan's section 3.5
-    # New files are staged only inside a declared scope, so the nine fixture modules and the five goldens carry the exact names of test plan section 6.3.
-    # Unmoved controls, deliberately undeclared: the delivered golden pair, the ports inventory, the error-table and error-table-sync suites, and the legacy-read and entrypoint-reachability suites. TC-MIG-036 assertions in the supervision-error-family suite are additive; its delivered identity-row assertion stays (row P-30).
+    summary: prove the per-source verdict, then re-pin each moved pin; add the mixed-directory, selection, bounds, hook-shape, execution-canary, credential, fact-source, case, mapping-disclosure, duplicate-name and reference-host fixture modules, the per-source clean, partial and refusal goldens beside the delivered pair that stays as the control, the skip-reason precedence oracle, the account-once report oracle, the determinism and write cases, the reader, parser and command capability scan with its planted control, the credential scan across every surface, the exit-digit census and the exported-member, bound and reason inventories, while the historical evidence artifact, the refusal identity row and the legacy-read controls stay unmoved
+    # TC ownership: TC-MIG-028, TC-MIG-029, TC-MIG-030, TC-MIG-034, TC-MIG-035, TC-MIG-038; re-pin rows P-2 to P-20 and P-34 of the test plan's section 3.5
+    # This phase closes the intermediate-red window phases 1 and 2 declare: from its end every re-pinned arm is
+    # expected green, and a red arm is a defect from here on, the page-pinned arms of phases 2, 4 and 5 excepted.
+    # New files are staged only inside a declared scope, so the eleven fixture modules and the five goldens carry the
+    # exact names of test plan section 6.3.
+    # Unmoved controls, deliberately undeclared: the delivered golden pair (never a regeneration target, row P-15),
+    # the ports inventory, the error-table and error-table-sync suites, and the legacy-read and entrypoint-reachability
+    # suites. TC-MIG-036 assertions in the supervision-error-family suite are additive; its delivered identity-row
+    # assertion stays (row P-30).
     scope:
       files:
         - tests/behaviour/provider-migrate.test.ts
@@ -55,8 +89,10 @@ phases:
         - tests/fixtures/provider/migrate/canary-execution.ts
         - tests/fixtures/provider/migrate/cases.ts
         - tests/fixtures/provider/migrate/credentials.ts
+        - tests/fixtures/provider/migrate/duplicate-name.ts
         - tests/fixtures/provider/migrate/facts.ts
         - tests/fixtures/provider/migrate/hook-shape.ts
+        - tests/fixtures/provider/migrate/mapping-disclosure.ts
         - tests/fixtures/provider/migrate/mixed-directory.ts
         - tests/fixtures/provider/migrate/reference-host.ts
         - tests/fixtures/provider/migrate/selection.ts
@@ -71,7 +107,9 @@ phases:
     kind: delivery
     summary: carry a dynamic profile into the provider branch by hand; name the intent to carry as seats, chains, peak windows and budgets, prove the declared policy offline with the simulate fixture replay and its zero-write, zero-credential and zero-network properties, give the executable hook procedure that declares the intent, proves it and retires the hook from the iteration path, and carry the new bound values and the rule that an over-cap source is refused and never truncated; pin those phrases and the moved bound phrase with a fail-by-name doc-conformance check, and declare the minor release for the five publishable packages
     # TC ownership: TC-MIG-033; re-pin rows P-21 and P-22
-    # The nonfunctional bound phrase pinned by row P-22 is completed by the phase-7 reconciliation declared in phase 5.
+    # Page-pinned red arm, expected until phase 7: the nonfunctional bound phrase of row P-22 is completed by the
+    # phase-7 reconciliation declared in phase 5. Row P-21 moves with the hook guide in this same phase, so it has no
+    # red window.
     scope:
       files:
         - .changeset/gh-375-provider-migration-robustness-minor.md
@@ -81,7 +119,7 @@ phases:
   - id: 5
     title: Specification reconciliation (phase-7 scope declaration)
     kind: planning
-    summary: declare the system-spec pages the doc-syncer reconciles; this planning phase performs no delivery work and covers the per-source verdict, the file flag and the exit status on the provider-engine page, the command registry and the milestone reference page, the data-bearing user-validation row on the result-contract page, the byte bound on the nonfunctional page, and a residual-gap sweep of the two operator guides authored in phase 4; the page-pinned test arms stay open until this reconciliation lands, and the recorded adoption evidence artifact is historical and is not rewritten
+    summary: declare the system-spec pages the doc-syncer reconciles; this planning phase performs no delivery work and covers the per-source verdict, the file flag and the exit status on the provider-engine page, the command registry and the milestone reference page, the identity description and the data-bearing user-validation row on the result-contract page, the byte bound on the nonfunctional page, and a residual-gap sweep of the two operator guides authored in phase 4; the page-pinned test arms stay open until this reconciliation lands, and the recorded adoption evidence artifact is historical and is not rewritten
     # Declaration only: owned by the doc-syncer in phase 7; delivery does not author these pages, and the two operator guides authored in phase 4 are swept here for residual current-truth statements.
     # No TC ownership: the page arms of TC-MIG-033 and TC-MIG-037 close when this reconciliation lands.
     # The GH-374 evidence artifact is historical record and is not rewritten, and TDR-0061 is not edited.
