@@ -2067,8 +2067,8 @@ notes:
       production-preflight case, N-6), 3d549cf93 (biome formatting) and
       77f2e373d (the inventory membership pins, the event-taxonomy string split
       and the deterministic composition clock in the seat-binding test),
-      4f8541c8f (this evidence note) and 5eb912f07 (the F-38 stability case).
-      N-1:
+      4f8541c8f (this evidence note), 5eb912f07 (the F-38 stability case) and
+      8c7fa4761 (the N-5 alias cases). N-1:
       the lint's step 4 applies the unmodified rule only once at least one
       declared write path is in the diff and otherwise discloses
       change.paths.not-started; the pre-delivery state is linted through the
