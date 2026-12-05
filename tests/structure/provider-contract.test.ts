@@ -147,9 +147,7 @@ describe("TC-PROV-001 contract surface", () => {
   });
 
   test("the migration bounds declare a 16 MiB worst case and the nine closed reasons", () => {
-    expect(PROVIDER_MIGRATE_MAX_SOURCES * PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(
-      16 * 1024 * 1024,
-    );
+    expect(PROVIDER_MIGRATE_MAX_SOURCES * PROVIDER_MIGRATE_SOURCE_MAX_BYTES).toBe(16 * 1024 * 1024);
     expect([...PROVIDER_MIGRATE_REFUSAL_REASONS]).toEqual([
       "no-source",
       "unreadable-source",

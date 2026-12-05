@@ -146,7 +146,9 @@ describe("TC-MIG-004 the migration module holds no execution capability", () => 
     const source = sourceOf(MIGRATE_COMMAND);
     expect(capabilityHits(source, MIGRATE_FORBIDDEN)).toEqual([]);
     // The declared allowance: the pinned invocation messages only.
-    expect(source).toContain("migrate legacy accepts only --profiles-dir, --hook, --file and --write");
+    expect(source).toContain(
+      "migrate legacy accepts only --profiles-dir, --hook, --file and --write",
+    );
     expect(source).toContain("migrate legacy --file takes a bare .sh basename");
   });
 

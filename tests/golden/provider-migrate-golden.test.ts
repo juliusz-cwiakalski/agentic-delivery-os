@@ -24,8 +24,8 @@ import { dirname, join } from "node:path";
 import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import { dynamicAt } from "../fixtures/provider/migrate/cases";
+import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();
 const GOLDEN = "tests/fixtures/provider/golden";

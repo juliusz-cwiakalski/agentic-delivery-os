@@ -229,10 +229,7 @@ describe("GH-375 TC-MIG-036 the migration identity and exit carrier are closed",
   test("the projection classes are the delivered carrier and no exit literal enters the migrate path", () => {
     expect(projectExitCode("user-validation")).toBe(1);
     expect(projectExitCode("success")).toBe(0);
-    const command = readFileSync(
-      join(ROOT, "packages/cli/src/commands/provider.ts"),
-      "utf8",
-    );
+    const command = readFileSync(join(ROOT, "packages/cli/src/commands/provider.ts"), "utf8");
     expect(command).not.toMatch(/return\s+[012]\b/u);
     const edge = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
     const start = edge.indexOf("migrate: async");

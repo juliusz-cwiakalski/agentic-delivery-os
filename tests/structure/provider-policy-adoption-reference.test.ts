@@ -17,23 +17,23 @@ import { parse } from "yaml";
 import { acquireFileConfig, nodeFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import {
-  deriveGraceSecondsMax,
-  parseProfilePeakWindows,
-} from "../../packages/core/src/provider/peak-rules";
-import { UTC_ZONE_FACTS, evaluatePeakWindow } from "../../packages/core/src/provider/peak";
-import {
-  parseAndValidateProfileConfiguration,
-  parseAndValidateProviderConfiguration,
-  selectProviderChain,
-} from "../../packages/core/src/provider/validate";
-import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
 import {
   PROVIDER_MIGRATE_MAX_SOURCES,
   PROVIDER_MIGRATE_SOURCE_MAX_BYTES,
   PROVIDER_MIGRATE_SOURCE_MAX_LINES,
 } from "../../packages/core/src/contracts/provider";
-import { HARNESS_MODEL_EXPRESSION_MAX_CHARS } from "../../packages/core/src/contracts/harness";
+import { evaluateModelExpressibility } from "../../packages/core/src/domain/harness-profile-propagation";
+import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
+import {
+  deriveGraceSecondsMax,
+  parseProfilePeakWindows,
+} from "../../packages/core/src/provider/peak-rules";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+  selectProviderChain,
+} from "../../packages/core/src/provider/validate";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();

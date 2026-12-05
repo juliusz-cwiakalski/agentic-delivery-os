@@ -240,7 +240,9 @@ const grammarOf = (
       flags["--agent"] !== undefined ||
       flags["--for-spawn"] !== undefined
     ) {
-      return invocationError("migrate legacy accepts only --profiles-dir, --hook, --file and --write");
+      return invocationError(
+        "migrate legacy accepts only --profiles-dir, --hook, --file and --write",
+      );
     }
     const profilesDir = stringFlag(flags, "--profiles-dir");
     const hookPath = stringFlag(flags, "--hook");

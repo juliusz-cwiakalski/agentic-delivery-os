@@ -1410,7 +1410,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["provider", "migrate", "legacy"],
     "Read legacy provider profiles and the pre-iteration hook as compatibility input and emit a proposal",
-    ["<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]"],
+    [
+      "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
+    ],
     [
       ["--profiles-dir <dir>", "Read legacy profiles from one declared directory"],
       ["--hook <path>", "Read the pre-iteration hook from one declared path"],

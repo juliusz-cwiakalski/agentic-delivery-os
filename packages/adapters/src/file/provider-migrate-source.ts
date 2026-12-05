@@ -151,7 +151,11 @@ const readSource = (
   try {
     text = input.fs.readText(path);
   } catch {
-    return { ok: false, reason: "unreadable-source", summary: "cannot be read as one regular file" };
+    return {
+      ok: false,
+      reason: "unreadable-source",
+      summary: "cannot be read as one regular file",
+    };
   }
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > PROVIDER_MIGRATE_SOURCE_MAX_BYTES) {
@@ -255,7 +259,12 @@ export const readProviderMigrateSources = (
       notice =
         "the legacy profiles directory is not declared; pass --profiles-dir or declare a prior identity";
       for (const name of named as readonly string[]) {
-        pushSkip("profiles", name, "no-source", "the declared profiles directory is not resolvable");
+        pushSkip(
+          "profiles",
+          name,
+          "no-source",
+          "the declared profiles directory is not resolvable",
+        );
       }
     } else {
       for (const name of named as readonly string[]) {

@@ -29,20 +29,43 @@ import { dirname, join, relative } from "node:path";
 import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import {
   BOUND_MARKER,
   countFixtureA,
   countFixtureB,
-  staticHook,
   paddedBytes,
   paddedLines,
+  staticHook,
 } from "../fixtures/provider/migrate/bounds";
 import {
-  hostileSource,
   canarySuffixes,
+  hostileSource,
   recordingSource,
 } from "../fixtures/provider/migrate/canary-execution";
+import {
+  DUPLICATE_NAME,
+  duplicateFiles,
+  duplicateHook,
+  FIRST_LITERAL,
+  LATER_LITERAL,
+} from "../fixtures/provider/migrate/duplicate-name";
+import {
+  HOOK_BYTES,
+  HOOK_FIRST_OFFENDING_LINE,
+  HOOK_LINES,
+  HOOK_MARKER,
+  hookDeclarativeTwin,
+  hookShape,
+  largeStaticFixture,
+} from "../fixtures/provider/migrate/hook-shape";
+import {
+  acceptedOne,
+  acceptedZero,
+  DISCLOSURE_MARKER,
+  flagAbsent,
+  flagBesideMapping,
+  flagOnly,
+} from "../fixtures/provider/migrate/mapping-disclosure";
 import {
   MIXED_MARKER,
   mixedControl,
@@ -51,35 +74,12 @@ import {
   reasonVariant,
 } from "../fixtures/provider/migrate/mixed-directory";
 import {
-  hookDeclarativeTwin,
-  hookShape,
-  largeStaticFixture,
-  HOOK_BYTES,
-  HOOK_FIRST_OFFENDING_LINE,
-  HOOK_LINES,
-  HOOK_MARKER,
-} from "../fixtures/provider/migrate/hook-shape";
-import {
-  DISCLOSURE_MARKER,
-  acceptedOne,
-  acceptedZero,
-  flagAbsent,
-  flagBesideMapping,
-  flagOnly,
-} from "../fixtures/provider/migrate/mapping-disclosure";
-import {
-  duplicateFiles,
-  duplicateHook,
-  DUPLICATE_NAME,
-  FIRST_LITERAL,
-  LATER_LITERAL,
-} from "../fixtures/provider/migrate/duplicate-name";
-import {
+  REFERENCE_HOST_LINES,
   referenceHook,
   referenceProfiles,
-  REFERENCE_HOST_LINES,
 } from "../fixtures/provider/migrate/reference-host";
 import { SELECTION_CONTROL, SELECTION_FILES } from "../fixtures/provider/migrate/selection";
+import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const TMP_ROOT = join(process.cwd(), "tmp/tmpdir");
 const PRIOR_DIR = ".delivery-os";
@@ -197,9 +197,7 @@ const run = async (
           }
           return recorder.facts.readDirectory(path);
         },
-        ...(options.sizes === undefined
-          ? {}
-          : { size: (path: string) => options.sizes?.[path] }),
+        ...(options.sizes === undefined ? {} : { size: (path: string) => options.sizes?.[path] }),
       },
     };
     const program = createConfigProgram({
@@ -208,9 +206,7 @@ const run = async (
       cwd,
       homeDirectory: scratch.home,
       platform: "linux",
-      ...(options.withoutPrior === true
-        ? {}
-        : { priorConfigurationDirectoryName: PRIOR_DIR }),
+      ...(options.withoutPrior === true ? {} : { priorConfigurationDirectoryName: PRIOR_DIR }),
       fs: {
         exists: (path) => path === join(cwd, CONFIG_DIR, "config.yaml"),
         readText: (path) => readFileSync(path, "utf8"),
@@ -710,10 +706,7 @@ describe("TC-MIG-007 unaddressable and unrecognised names are disclosed and omit
       for (const name of names) expect(summary).toContain(name);
       expect(refused.stdout).not.toContain("provider:");
 
-      scratch.write(
-        join(scratch.profilesDir, "peak.sh"),
-        "ADOS_ZAI_PEAK_START_UTC=21600\n",
-      );
+      scratch.write(join(scratch.profilesDir, "peak.sh"), "ADOS_ZAI_PEAK_START_UTC=21600\n");
       const disclosed = await run(scratch, ["migrate", "legacy", "--json"]);
       expect(disclosed.exitCode).toBe(0);
       const report = reportOf(disclosed) as { unmapped: string[]; mapped: unknown[] };
@@ -885,9 +878,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         } else {
           expect(result.exitCode).toBe(1);
           expect(result.error?.summary).toContain("oversized-source");
-          expect(result.error?.summary).toContain(
-            "PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144",
-          );
+          expect(result.error?.summary).toContain("PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 262144");
           expect(result.counts.reads.filter((path) => path.endsWith("zai.sh"))).toHaveLength(1);
         }
       } finally {
@@ -929,9 +920,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         } else {
           expect(result.exitCode).toBe(1);
           expect(result.error?.summary).toContain("PROVIDER_MIGRATE_MAX_SOURCES = 64");
-          expect(result.counts.reads).not.toContain(
-            join(scratch.profilesDir, "p064.sh"),
-          );
+          expect(result.counts.reads).not.toContain(join(scratch.profilesDir, "p064.sh"));
         }
       } finally {
         scratch.dispose();
@@ -1148,7 +1137,10 @@ describe("GH-375 TC-MIG-016 the mixed directory maps every static file", () => {
         expect(skipped[0]?.reason, variant).toBe("dynamic-value");
         expect(skipped[0]?.line, variant).toBe(11);
         expect(rows.find((row) => row.kind === "hook")?.state, variant).toBe("absent");
-        expect(rows.filter((row) => row.state === "read"), variant).toHaveLength(3);
+        expect(
+          rows.filter((row) => row.state === "read"),
+          variant,
+        ).toHaveLength(3);
         expect(result.stdout, variant).not.toContain(MIXED_MARKER);
         expect(result.stderr, variant).not.toContain(MIXED_MARKER);
         mappedSets.push(JSON.stringify(mappedOf(result)));
@@ -1470,14 +1462,14 @@ describe("GH-375 TC-MIG-024 selection containment refuses non-basenames before t
       expect(named.exitCode).toBe(0);
       expect(named.counts.lists).toEqual([]);
       expect(named.counts.reads).toContain(join(scratch.profilesDir, "linked.sh"));
-      const escape = await run(scratch, [
+      const escapeAttempt = await run(scratch, [
         "migrate",
         "legacy",
         "--file",
         "../elsewhere/linked.sh",
         "--json",
       ]);
-      expect(escape.error?.code).toBe("input.value.rejected");
+      expect(escapeAttempt.error?.code).toBe("input.value.rejected");
     } finally {
       scratch.dispose();
     }
@@ -1692,7 +1684,10 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
         scratch.write(join(scratch.profilesDir, "zai.sh"), paddedLines(lines));
         const result = await run(scratch, ["migrate", "legacy", "--json"]);
         if (lines <= 2000) expect(result.exitCode, String(lines)).toBe(0);
-        else expect(String(result.error?.summary)).toContain("PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000");
+        else
+          expect(String(result.error?.summary)).toContain(
+            "PROVIDER_MIGRATE_SOURCE_MAX_LINES = 2000",
+          );
       } finally {
         scratch.dispose();
       }
@@ -1707,7 +1702,9 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
       const cleanRun = await run(clean, ["migrate", "legacy", "--json"]);
       expect(cleanRun.exitCode).toBe(0);
       expect(sourcesOf(cleanRun).filter((row) => row.state === "read")).toHaveLength(64);
-      expect(mappedOf(cleanRun).filter((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toHaveLength(1);
+      expect(
+        mappedOf(cleanRun).filter((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS"),
+      ).toHaveLength(1);
 
       materialize(refuse, countFixtureB());
       const sixtyFive = join(refuse.profilesDir, "p064.sh");
@@ -1783,7 +1780,8 @@ describe("GH-375 TC-MIG-028 execution canaries across all three verdicts", () =>
       rmSync(join(scratch.profilesDir, "hostile.sh"));
       const clean = await run(scratch, ["migrate", "legacy", "--json"]);
       expect(clean.exitCode).toBe(0);
-      for (const suffix of canarySuffixes) expect(existsSync(`${canaryBase}${suffix}`), suffix).toBe(false);
+      for (const suffix of canarySuffixes)
+        expect(existsSync(`${canaryBase}${suffix}`), suffix).toBe(false);
       expect(partial.counts.reads).not.toContain(recording);
       expect(skippedOnly.counts.reads).not.toContain(recording);
       const control = `${canaryBase}-control`;
@@ -2071,7 +2069,9 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       const result = await run(scratch, ["migrate", "legacy", "--json"]);
       expect(result.exitCode).toBe(0);
       expect(proposalOf(result)).toContain("enabled: false");
-      expect(mappedOf(result).filter((entry) => entry.name === "ADOS_ZAI_QUOTA_DISABLED")).toHaveLength(1);
+      expect(
+        mappedOf(result).filter((entry) => entry.name === "ADOS_ZAI_QUOTA_DISABLED"),
+      ).toHaveLength(1);
       const absentSource = sourcesOf(result).find((row) => row.path.endsWith("c.sh"));
       expect(absentSource?.state).toBe("read");
     } finally {
@@ -2092,7 +2092,9 @@ describe("GH-375 TC-MIG-043 a name declared twice is carried once, from the firs
       expect(duplicates).toHaveLength(1);
       expect(proposalOf(result)).toContain(`bufferSeconds: ${FIRST_LITERAL}`);
       expect(proposalOf(result)).not.toContain(`bufferSeconds: ${LATER_LITERAL}`);
-      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toBe(true);
+      expect(mappedOf(result).some((entry) => entry.name === "ADOS_ZAI_MAX_SLEEP_LOOPS")).toBe(
+        true,
+      );
       expect(sourcesOf(result).find((row) => row.path.endsWith("b.sh"))?.state).toBe("read");
 
       scratch.write(scratch.hookPath, duplicateHook());
@@ -2103,9 +2105,9 @@ describe("GH-375 TC-MIG-043 a name declared twice is carried once, from the firs
       const entries = Object.entries(duplicateFiles()).reverse();
       for (const [name, text] of entries) reversed.write(join(reversed.profilesDir, name), text);
       const reversedRun = await run(reversed, ["migrate", "legacy", "--json"]);
-      expect(
-        mappedOf(reversedRun).filter((entry) => entry.name === DUPLICATE_NAME),
-      ).toHaveLength(1);
+      expect(mappedOf(reversedRun).filter((entry) => entry.name === DUPLICATE_NAME)).toHaveLength(
+        1,
+      );
       expect(proposalOf(reversedRun)).toContain(`bufferSeconds: ${FIRST_LITERAL}`);
     } finally {
       scratch.dispose();

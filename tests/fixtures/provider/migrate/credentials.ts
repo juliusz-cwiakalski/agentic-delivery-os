@@ -15,10 +15,7 @@ export const skippedCredentialSource = (): string =>
   ].join("\n") + "\n";
 
 export const admittedCredentialSource = (): string =>
-  [
-    "ADOS_ZAI_PEAK_START_UTC=21600",
-    `GITHUB_ACCESS_TOKEN='${ADMITTED_CANARY}'`,
-  ].join("\n") + "\n";
+  ["ADOS_ZAI_PEAK_START_UTC=21600", `GITHUB_ACCESS_TOKEN='${ADMITTED_CANARY}'`].join("\n") + "\n";
 
 export const admittedUnmappedSource = (): string => "ADOS_HOOK_AGENT=pm\n";
 

@@ -24,9 +24,9 @@ import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import { parseProviderMigrateSource } from "../../packages/core/src/provider/migrate";
 import {
   ADMITTED_CANARY,
+  admittedCredentialSource,
   CONSTRUCT_MARKER,
   SKIPPED_CANARY,
-  admittedCredentialSource,
   skippedCredentialSource,
 } from "../fixtures/provider/migrate/credentials";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";

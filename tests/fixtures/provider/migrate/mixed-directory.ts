@@ -18,11 +18,7 @@ export const dynamicFile = (basename: string): Readonly<Record<string, string>> 
 });
 
 /** The three variants differ only in the dynamic file's basename. */
-export const mixedVariants = [
-  "a-dynamic.sh",
-  "m-dynamic.sh",
-  "zzz-dynamic.sh",
-] as const;
+export const mixedVariants = ["a-dynamic.sh", "m-dynamic.sh", "zzz-dynamic.sh"] as const;
 
 export const mixedDirectory = (dynamicBasename: string): Readonly<Record<string, string>> => ({
   ...STATIC_FILES,
@@ -33,8 +29,10 @@ export const mixedDirectory = (dynamicBasename: string): Readonly<Record<string,
 export const mixedControl = (): Readonly<Record<string, string>> => ({ ...STATIC_FILES });
 
 export const reasonVariant = (reason: "dynamic-value" | "shell-construct"): string =>
-  reason === "dynamic-value" ? dynamicAt(11, MIXED_MARKER) : ((): string => {
-    const lines = Array.from({ length: 10 }, (_, index) => `# filler ${index + 1}`);
-    lines.push(`source ./shared.sh # ${MIXED_MARKER}`);
-    return `${lines.join("\n")}\n`;
-  })();
+  reason === "dynamic-value"
+    ? dynamicAt(11, MIXED_MARKER)
+    : ((): string => {
+        const lines = Array.from({ length: 10 }, (_, index) => `# filler ${index + 1}`);
+        lines.push(`source ./shared.sh # ${MIXED_MARKER}`);
+        return `${lines.join("\n")}\n`;
+      })();
