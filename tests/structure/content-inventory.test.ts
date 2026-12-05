@@ -3045,6 +3045,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isZoneNameGrammar",
     "localSecondsOfDay",
     "normaliseZoneName",
+    "parsePeakDays",
+    "peakDayGoverns",
     "peakWindowEndInstantMs",
     "peakWindowEndSeconds",
     "peakWindowOpenSeconds",

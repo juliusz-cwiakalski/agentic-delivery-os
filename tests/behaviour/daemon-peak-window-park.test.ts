@@ -27,6 +27,7 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { QUEUE_PARK_RECORD_KIND } from "../../packages/core/src/contracts/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
+import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const REPOSITORY = "github.com/owner/repo";
@@ -473,5 +474,79 @@ describe("TC-PAUSE-026 the bounded-grace stop composes with delivered supervisio
     } finally {
       fixture.dispose();
     }
+  });
+});
+
+/**
+ * GH-382 TC-WDAY-024 — the lane watch honours the declared day set at the
+ * decision boundary: a weekend instant creates no stop for a single weekday
+ * window, a governed weekday does with the delivered window end, and a
+ * same-hours weekday/weekend pair still pauses a weekend lane through its
+ * weekend window. Runs over `decidePeakStops` and the delivered rule data.
+ */
+describe("GH-382 TC-WDAY-024 the lane watch follows the declared day set", () => {
+  const weekdays = ["mon", "tue", "wed", "thu", "fri"] as const;
+  const weekend = ["sat", "sun"] as const;
+  const base = {
+    timezone: "UTC",
+    startSecondsOfDay: 21600,
+    endSecondsOfDay: 36000,
+    multiplier: 1,
+    bufferBeforeSeconds: 0,
+    bufferAfterSeconds: 0,
+  };
+  const saturday = Date.parse("2026-06-06T07:00:00Z");
+  const monday = Date.parse("2026-06-01T07:00:00Z");
+  const tenUtc = (instantMs: number): string => {
+    const day = new Date(instantMs);
+    day.setUTCHours(10, 0, 0, 0);
+    return day.toISOString();
+  };
+  const run = (rules: ProviderProfilePeakRules, nowMs: number, profile = "p") =>
+    decidePeakStops({
+      lanes: [{ ref: "GH-900", providerProfile: profile }],
+      rulesFor: (name) => (name === profile ? rules : undefined),
+      nowMs,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-1",
+    });
+
+  test("a single weekday window yields zero decisions on Saturday", () => {
+    const rules = rulesOf([{ ...base, days: [...weekdays] }], 120);
+    expect(run(rules, saturday)).toEqual([]);
+  });
+
+  test("a governed weekday yields one decision with the delivered window end", () => {
+    const rules = rulesOf([{ ...base, days: [...weekdays] }], 120);
+    const decisions = run(rules, monday);
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0]?.windowEnd).toBe(tenUtc(monday));
+    expect(decisions[0]?.graceSeconds).toBe(120);
+  });
+
+  test("a profile with no peakWindows produces no decision even inside a provider peak", () => {
+    const rules = rulesOf([], 120);
+    expect(run(rules, saturday)).toEqual([]);
+  });
+
+  test("a day-less window still parks on Saturday, so the dimension is per-declaration", () => {
+    const rules = rulesOf([{ ...base }], 120);
+    expect(run(rules, saturday)).toHaveLength(1);
+  });
+
+  test("the weekend window of a same-hours pair still pauses a weekend lane", () => {
+    const pair = rulesOf(
+      [
+        { ...base, days: [...weekdays] },
+        { ...base, days: [...weekend] },
+      ],
+      120,
+    );
+    const weekendDecision = run(pair, saturday);
+    expect(weekendDecision).toHaveLength(1);
+    expect(weekendDecision[0]?.windowEnd).toBe(tenUtc(saturday));
+    const weekdayDecision = run(pair, monday);
+    expect(weekdayDecision).toHaveLength(1);
+    expect(weekdayDecision[0]?.windowEnd).toBe(tenUtc(monday));
   });
 });

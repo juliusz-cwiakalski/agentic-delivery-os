@@ -33,6 +33,7 @@ import {
 // fixture (tests/boundaries).
 import {
   localSecondsOfDay,
+  peakDayGoverns,
   peakWindowEndInstantMs,
   peakWindowEndSeconds,
   peakWindowOpenSeconds,
@@ -112,6 +113,10 @@ export const peakWindowOpenAt = (
       unknownZone ??= window.timezone;
       continue;
     }
+    // The day gate precedes the open test (GH-382, F-2, RR1-02): a window whose
+    // governing day set excludes this instant's civil weekday is SKIPPED and
+    // the scan continues, never returned as an early `open: false`.
+    if (!peakDayGoverns(window, nowMs, facts)) continue;
     const second = localSecondsOfDay(
       nowMs,
       facts.offsetSecondsAt(Math.floor(nowMs / 1_000) * 1_000),

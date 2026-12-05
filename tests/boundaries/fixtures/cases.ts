@@ -276,6 +276,21 @@ export const RULE_CASES: RuleCase[] = [
     "packages/core/src/domain/probe.ts",
     'import "../provider/peak.js";\nexport const consumed = peakWindowOpenSeconds;\n',
   ),
+  // GH-382: "closed except by name" holds for a SECOND provider module too.
+  // The day predicate lives in peak.js, so peak-rules.js is refused by name.
+  dep(
+    "tier-domain-provider-peak-rules",
+    "TC-SCAFFOLD-011",
+    "tier-domain-not-provider",
+    ["core"],
+    "packages/core/src/domain/probe.ts",
+    'import "../provider/peak-rules.js";\nexport const consumed = parseProfilePeakWindows;\n',
+    {
+      extraFiles: {
+        "packages/core/src/provider/peak-rules.ts": "export const parseProfilePeakWindows = 1;\n",
+      },
+    },
+  ),
   dep(
     "tier-domain-state",
     "TC-SCAFFOLD-011",

@@ -102,6 +102,8 @@ export {
   localSecondsOfDay,
   normaliseZoneName,
   type PeakWindowEndRule,
+  parsePeakDays,
+  peakDayGoverns,
   peakWindowEndInstantMs,
   peakWindowEndSeconds,
   peakWindowOpenSeconds,
