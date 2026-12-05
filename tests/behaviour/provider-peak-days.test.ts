@@ -10,9 +10,16 @@
  * predicate before the buffer-inclusive open test.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
 import type { ProviderProfilePeakRules } from "../../packages/core/src/contracts/index";
 import { peakWindowOpenAt } from "../../packages/core/src/domain/daemon-peak-pause";
 import { combineProviderConditions } from "../../packages/core/src/provider/conditions";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+} from "../../packages/core/src/provider/validate";
 import {
   bindZoneFacts,
   evaluatePeakWindow,
@@ -416,5 +423,42 @@ describe("TC-WDAY-032 a day-qualified park keeps the delivered interval and iden
     const combined = combineProviderConditions([peak, quota]);
     expect(combined.status).toBe("parked");
     if (combined.status === "parked") expect(combined.cause).toBe("peak-window");
+  });
+});
+
+describe("TC-WDAY-031 a day-less adopter configuration validates and parks every day", () => {
+  const ROOT = process.cwd();
+  const document = () =>
+    parseYaml(
+      readFileSync(join(ROOT, "tests/fixtures/provider/config/adopter-dayless.yaml"), "utf8"),
+    );
+
+  test("the configuration validates and absence is preserved end to end", () => {
+    const providers = parseAndValidateProviderConfiguration(document());
+    expect(providers.ok).toBe(true);
+    if (!providers.ok) return;
+    const providerWindow = providers.config.entries["zai-coding-plan"]?.peak;
+    expect(providerWindow).toBeDefined();
+    expect(Object.hasOwn(providerWindow ?? {}, "days")).toBe(false);
+
+    const profiles = parseAndValidateProfileConfiguration(document(), providers.config);
+    expect(profiles.ok).toBe(true);
+    if (!profiles.ok) return;
+    const rules = profiles.config.profiles.delivery?.peakWindows;
+    expect(rules).toBeDefined();
+    if (rules === undefined) return;
+    expect(Object.hasOwn(rules.windows[0] ?? {}, "days")).toBe(false);
+    expect(rules.graceSecondsMax).toBe(300);
+
+    for (let offset = 0; offset < 7; offset += 1) {
+      const nowMs = Date.UTC(2026, 5, 1 + offset, 7, 0, 0);
+      if (providerWindow !== undefined) {
+        expect([offset, evaluatePeakWindow(providerWindow, nowMs).status]).toEqual([
+          offset,
+          "parked",
+        ]);
+      }
+      expect([offset, peakWindowOpenAt(rules, nowMs).open]).toEqual([offset, true]);
+    }
   });
 });

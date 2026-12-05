@@ -13,6 +13,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
+import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
 
 const ROOT = process.cwd();
 const PROVIDER_CONTRACT = "packages/core/src/contracts/provider.ts";
@@ -143,5 +144,110 @@ describe("TC-WDAY-033 arm 5a the vocabulary is one exported mon..sun tuple", () 
       .filter((file) => file !== PROVIDER_CONTRACT)
       .filter((file) => pattern.test(readFileSync(join(ROOT, file), "utf8")));
     expect(offenders).toEqual([]);
+  });
+});
+
+/* --------------------------- arms 4 and 5b --------------------------- */
+
+type CatalogNode = {
+  readonly fields?: Record<string, CatalogNode>;
+  readonly value?: CatalogNode;
+  readonly items?: CatalogNode;
+  readonly type?: string;
+  readonly default?: unknown;
+  readonly required?: boolean;
+};
+
+const at = (root: CatalogNode, path: readonly string[]): CatalogNode => {
+  let node: CatalogNode | undefined = root;
+  for (const step of path) {
+    if (node === undefined) break;
+    node =
+      node.fields?.[step] ??
+      (step === "[]" ? node.items : undefined) ??
+      (step === "value" ? node.value : undefined);
+  }
+  if (node === undefined) throw new Error(`catalog path ${path.join(".")} is missing`);
+  return node;
+};
+
+const catalogRoot = (): CatalogNode =>
+  (PRODUCTION_CATALOG as unknown as { readonly provider: CatalogNode }).provider;
+
+const generatedSchema = (): Record<string, unknown> =>
+  JSON.parse(
+    readFileSync(join(ROOT, "packages/core/dist/config/config.schema.json"), "utf8"),
+  ) as Record<string, unknown>;
+
+const collectDaysSchemas = (
+  value: unknown,
+  out: Record<string, unknown>[] = [],
+): Record<string, unknown>[] => {
+  if (Array.isArray(value)) {
+    for (const child of value) collectDaysSchemas(child, out);
+  } else if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const properties = record.properties;
+    if (properties !== null && typeof properties === "object") {
+      const days = (properties as Record<string, unknown>).days;
+      if (days !== null && typeof days === "object") out.push(days as Record<string, unknown>);
+    }
+    for (const child of Object.values(record)) collectDaysSchemas(child, out);
+  }
+  return out;
+};
+
+describe("TC-WDAY-033 arm 4 the catalog and generated schema declare days with no default", () => {
+  test("both shapes declare an optional array of string with no default and no required entry", () => {
+    const provider = at(catalogRoot(), ["entries", "value", "peak", "days"]);
+    const profile = at(catalogRoot(), [
+      "profiles",
+      "profiles",
+      "value",
+      "peakWindows",
+      "windows",
+      "[]",
+      "days",
+    ]);
+    for (const [label, field] of [
+      ["provider", provider],
+      ["profile", profile],
+    ] as const) {
+      expect([label, field.type]).toEqual([label, "array"]);
+      expect([label, field.items?.type]).toEqual([label, "string"]);
+      expect([label, Object.hasOwn(field, "default")]).toEqual([label, false]);
+      expect([label, field.required === true]).toEqual([label, false]);
+    }
+  });
+
+  test("the freshly built schema carries the same shape on both windows", () => {
+    const days = collectDaysSchemas(generatedSchema());
+    expect(days).toHaveLength(2);
+    for (const schema of days) {
+      expect(schema.type).toBe("array");
+      expect(schema.items).toEqual({ type: "string" });
+      expect(Object.hasOwn(schema, "default")).toBe(false);
+    }
+  });
+});
+
+describe("TC-WDAY-033 arm 5b the vocabulary is imported where the rule lives", () => {
+  test("the one constant is declared in contracts and imported by the peak module", () => {
+    const peak = readFileSync(join(ROOT, "packages/core/src/provider/peak.ts"), "utf8");
+    expect(peak).toContain("PROVIDER_PEAK_DAYS");
+    expect(peak).toContain("parsePeakDays");
+  });
+
+  test("both parsers share the one day-list validator and no second copy of the rule", () => {
+    for (const file of [
+      "packages/core/src/provider/validate.ts",
+      "packages/core/src/provider/peak-rules.ts",
+    ]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect([file, text.includes("parsePeakDays")]).toEqual([file, true]);
+      expect([file, text.includes('from "./peak.js"')]).toEqual([file, true]);
+    }
+    const rules = readFileSync(join(ROOT, "packages/core/src/provider/peak-rules.ts"), "utf8");
+    expect(rules).toContain("PROVIDER_PEAK_DAYS");
   });
 });

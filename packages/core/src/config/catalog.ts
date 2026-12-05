@@ -131,6 +131,7 @@ const PROVIDER_PEAK = {
     startSecondsOfDay: { type: "number", required: true },
     endSecondsOfDay: { type: "number", required: true },
     bufferSeconds: { type: "number", default: 0 },
+    days: { type: "array", items: { type: "string" } },
   },
 } as const satisfies CatalogField;
 
@@ -198,6 +199,7 @@ const PROVIDER_PROFILE_PEAK_WINDOW = {
     multiplier: { type: "number", required: true },
     bufferBeforeSeconds: { type: "number", required: true },
     bufferAfterSeconds: { type: "number", required: true },
+    days: { type: "array", items: { type: "string" } },
   },
 } as const satisfies CatalogField;
 
