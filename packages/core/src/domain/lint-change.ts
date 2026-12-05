@@ -63,6 +63,7 @@ export type LintChangeCode = (typeof LINT_CHANGE_FAILURE_CODES)[number];
 /** The warning kinds: an undeclared path, a missing CI mirror, an escalation, a measure. */
 export const LINT_CHANGE_WARNING_KINDS = [
   "change.paths.undeclared",
+  "change.paths.not-started",
   "ci-mirror-missing",
   "flag-escalation",
   "measure",
@@ -869,14 +870,30 @@ const pathStep = (
   }
   const diff = runtime.diff;
   if (diff !== undefined) {
-    for (const { entry, field, phase } of declared) {
-      if (entry.access !== "write") continue;
-      if (diff.some((path) => path === entry.path || coversPath(entry.path, path))) continue;
-      findings.push({
-        code: "change.paths.unmodified",
-        field,
-        identifier: phase,
-        detail: `the declared write path ${entry.path} is unchanged in the diff`,
+    // N-1: before delivery starts no declared write path can be in the diff, so
+    // the unmodified rule would refuse every freshly written contract. The rule
+    // applies once at least one declared write path is modified (delivery has
+    // started); until then the pre-delivery state is disclosed, never failed.
+    const writeEntries = declared.filter(({ entry }) => entry.access === "write");
+    const deliveryStarted = writeEntries.some(({ entry }) =>
+      diff.some((path) => path === entry.path || coversPath(entry.path, path)),
+    );
+    if (deliveryStarted) {
+      for (const { entry, field, phase } of writeEntries) {
+        if (diff.some((path) => path === entry.path || coversPath(entry.path, path))) continue;
+        findings.push({
+          code: "change.paths.unmodified",
+          field,
+          identifier: phase,
+          detail: `the declared write path ${entry.path} is unchanged in the diff`,
+        });
+      }
+    } else if (writeEntries.length > 0) {
+      warnings.push({
+        kind: "change.paths.not-started",
+        field: "work",
+        detail:
+          "no declared write path is in the diff yet; the unmodified rule applies once delivery has started",
       });
     }
     for (const path of diff) {

@@ -388,11 +388,20 @@ export type ContractWriteRuntime = {
   readonly capsule: ChangeCapsulePort & {
     readonly eventKeys: (folder: string) => readonly string[];
     /**
-     * The event key of the last applied write of one kind: the receipt a replay
-     * reads (F-6). A key that ever applied is no longer a receipt once a later
-     * write of its kind landed.
+     * The event key of the last applied write of one kind: the receipt a
+     * classification replay reads (F-6, N-3). `set`, `add` and `revise` use the
+     * applied-key membership instead: a retried write after a later one replays.
      */
     readonly lastAppliedEventKey: (folder: string, kind: CapsuleEventKind) => string | undefined;
+    /**
+     * The payload of one applied event (F-10): a replay returns the allocations
+     * the applied event carries instead of re-deriving them from a compacted
+     * document.
+     */
+    readonly eventPayload?: (
+      folder: string,
+      eventKey: string,
+    ) => Readonly<Record<string, unknown>> | undefined;
   };
   readonly milestone?: ContractMilestoneExpectation;
   readonly evidence?: ContractClassifyEvidence;
@@ -1274,6 +1283,26 @@ const mergeContractValue = (
 };
 
 /**
+ * The allocations an applied `contract.written` event carries (F-10): the
+ * payload is the replay's record, so a replayed phase, step or alias-carrying
+ * item returns the identifiers the first write minted even after compaction.
+ */
+const allocationsOfEventPayload = (
+  payload: Readonly<Record<string, unknown>> | undefined,
+): readonly { readonly prefix: string; readonly id: string }[] | undefined => {
+  if (payload === undefined) return undefined;
+  const value = payload.allocations;
+  if (!Array.isArray(value)) return undefined;
+  const allocations: { prefix: string; id: string }[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) continue;
+    const { prefix, id } = entry;
+    if (typeof prefix === "string" && typeof id === "string") allocations.push({ prefix, id });
+  }
+  return allocations;
+};
+
+/**
  * Recover the allocation a replayed write recorded.
  *
  * The contract schema declares no receipt and the event payload is closed, so
@@ -1532,7 +1561,13 @@ export const runContractWrite = async (
       const key = deriveCapsuleEventKey([request.changeRef, request.verb, idempotencyKey]);
       const kind: CapsuleEventKind =
         request.verb === "classify" ? "change.classified" : "contract.written";
-      return runtime.capsule.lastAppliedEventKey(located.folder, kind) === key;
+      // N-3: any applied key is a receipt for `set`, `add` and `revise`, so a
+      // retried write after a later one replays instead of allocating afresh.
+      // `classify` keeps the latest-applied rule: a re-confirm carries the state
+      // it leaves behind, so it becomes a new event (N-4).
+      return request.verb === "classify"
+        ? runtime.capsule.lastAppliedEventKey(located.folder, kind) === key
+        : runtime.capsule.eventKeys(located.folder).includes(key);
     },
     revisionOf: (document) => document.revision,
     withRevision: (document, revision) => ({ ...document, revision }),
@@ -1626,7 +1661,9 @@ export const runContractWrite = async (
               id: allocation.id,
             }))
           : outcome.report.replayed
-            ? recoverAllocations(outcome.document, request)
+            ? (allocationsOfEventPayload(
+                runtime.capsule.eventPayload?.(located.folder, eventKey),
+              ) ?? recoverAllocations(outcome.document, request))
             : [],
       aliases: mutation?.ok === true ? mutation.mapping.aliases : {},
     },

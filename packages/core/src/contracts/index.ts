@@ -724,6 +724,7 @@ export {
   COMMIT_TOTAL_INPUT_BUDGET,
   COMMIT_TRANSPORTS,
   COMMIT_TYPES,
+  isCommitRefusalCode,
   type CommitBundle,
   type CommitBundleFile,
   type CommitCandidateFile,

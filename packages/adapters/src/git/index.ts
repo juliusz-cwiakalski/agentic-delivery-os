@@ -211,10 +211,12 @@ export type GitBranchSeam = {
   /**
    * The full message of one commit (GH-435 F-4): one bounded fixed-argv
    * `git log -1 --format=%B` read, so the lint reads the trailer the writing
-   * commit carries without a second git path.
+   * commit carries without a second git path. With a `path`, the read is the
+   * last commit that touched that path (GH-435 N-2), still one bounded read.
    */
   readonly readCommitMessage: (input: {
     readonly ref: string;
+    readonly path?: string;
     readonly maxBytes?: number;
   }) => Promise<string | undefined>;
   readonly resolveRef: (input: { readonly ref: string }) => Promise<boolean>;
@@ -658,7 +660,21 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
     },
     readCommitMessage: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;
-      const result = await git(["log", "-1", "--format=%B", input.ref], input.maxBytes);
+      const args = ["log", "-1", "--format=%B", input.ref];
+      if (input.path !== undefined) {
+        const path = input.path;
+        if (
+          path.length === 0 ||
+          path.startsWith("-") ||
+          path.includes(":") ||
+          path.includes("..") ||
+          path.includes("\\")
+        ) {
+          return undefined;
+        }
+        args.push("--", path);
+      }
+      const result = await git(args, input.maxBytes);
       return result.status === 0 ? result.stdout : undefined;
     },
     changedDiffSince: async (input) => {

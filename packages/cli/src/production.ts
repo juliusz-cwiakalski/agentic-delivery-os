@@ -3289,7 +3289,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           mergeBase === undefined
             ? undefined
             : await gitBranches.changedPathsSince({ ref: mergeBase });
-        const writingCommit = await writingCommitTrailer();
+        // N-2: the provenance trailer is the contract file's own writing commit,
+        // resolved from the stored file's repository-relative path.
+        const locatedContract = contractStore.resolve(changeRef);
+        const writingCommit = await writingCommitTrailer(
+          locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
+        );
         const milestone = await resolveMilestoneExpectation(changeRef);
         return {
           read: (ref: string) => {
@@ -3521,14 +3526,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
-     * The writing commit's `Role:` trailer (F-4): the lint's provenance step
-     * reads the one HEAD message and reports `change.provenance.missing` when
-     * the trailer is absent. An unreadable message leaves the fact absent.
+     * The stored file's writing commit `Role:` trailer (F-4, N-2): the lint's
+     * provenance step reads the last commit that touched the contract file, not
+     * HEAD, so a later trailer-less evidence, doc or merge commit never fails a
+     * valid contract and a writing commit without the trailer does. An
+     * unreadable message or path leaves the fact absent.
      */
-    const writingCommitTrailer = async (): Promise<{ readonly trailer: boolean } | undefined> => {
+    const writingCommitTrailer = async (
+      path: string | undefined,
+    ): Promise<{ readonly trailer: boolean } | undefined> => {
       try {
         const message = await gitBranches.readCommitMessage({
           ref: "HEAD",
+          ...(path === undefined ? {} : { path }),
           maxBytes: 64 * 1024,
         });
         if (message === undefined) return undefined;
@@ -8542,6 +8552,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 const matching = readContractEvents(folder).filter((event) => event.kind === kind);
                 return matching[matching.length - 1]?.eventKey;
               },
+              // F-10: a replay returns the allocations the applied event carries.
+              eventPayload: (folder, eventKey) =>
+                readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
               snapshot: snapshotCapsule,
               restore: restoreCapsule,
             },

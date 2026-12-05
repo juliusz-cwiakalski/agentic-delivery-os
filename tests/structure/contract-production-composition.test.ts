@@ -285,6 +285,15 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
     expect(lintData.verdict).toBe("pass");
     expect((lintData.mirrors as { readonly missing?: readonly string[] }).missing).toEqual([]);
 
+    // 3b. N-2: a later trailer-less evidence commit must not fail the provenance
+    //     step; the trailer is read from the contract's own writing commit.
+    writeFileSync(join(composition.root, FOLDER, "evidence.md"), "the evidence\n", "utf8");
+    git(composition.root, ["add", `${FOLDER}/evidence.md`]);
+    git(composition.root, ["commit", "-m", `docs(${REF}): record evidence`]);
+    const lintAfterLaterCommit = await run(composition, ["lint", "change", REF]);
+    expect(lintAfterLaterCommit.exitCode).toBe(0);
+    expect(dataOf(lintAfterLaterCommit).verdict).toBe("pass");
+
     // 4. F-13: a classification at revision 1 is listed for `--since-revision 1`.
     const classified = await run(composition, [
       "contract",
@@ -334,5 +343,29 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
       | undefined;
     expect(String(duplicateError?.summary)).toContain("duplicate");
     expect(String(duplicateError?.summary)).toContain("revision");
+  });
+
+  test("a writing commit without the trailer fails provenance (N-2)", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    // Rewrite the contract's own writing commit without the tool trailer; the
+    // stored bytes and the diff are unchanged.
+    git(composition.root, ["commit", "--amend", "-m", `docs(${REF}): contract set`]);
+    const lint = await run(composition, ["lint", "change", REF]);
+    expect(lint.exitCode).toBe(1);
+    const error = lint.envelope?.error as { readonly code?: unknown } | undefined;
+    expect(error?.code).toBe("change.provenance.missing");
   });
 });

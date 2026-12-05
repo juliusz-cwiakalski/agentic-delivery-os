@@ -118,4 +118,92 @@ describe("TC-WRITE-003 a replay returns the recorded result with one revision an
     expect(replay.report.replayed).toBe(true);
     expect(replay.report.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
   });
+
+  test("a retried write after a later write replays with its first allocation (N-3)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+
+    const earlierKey = "idem-ffffffffffffffffffffffffffffffff";
+    const earlier = await write(target, {
+      idempotencyKey: earlierKey,
+      form: { item: { type: "example", statement: "the earlier write" } },
+    });
+    expect(earlier.ok).toBe(true);
+    if (!earlier.ok) return;
+    const earlierAllocation = earlier.report.allocations;
+    expect(earlierAllocation).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    const eventsAfterEarlier = target.events().filter((event) => event.kind === "contract.written");
+
+    // A later write of the same kind lands in between.
+    const later = await write(target, {
+      idempotencyKey: "idem-99999999999999999999999999999999",
+      form: { item: { type: "example", statement: "the later write" } },
+    });
+    expect(later.ok).toBe(true);
+    if (!later.ok) return;
+    expect(later.report.revisionAfter).toBe(3);
+    const commitsBeforeRetry = target.commits.length;
+    const revisionBeforeRetry = later.report.revisionAfter;
+
+    // The SAME earlier command retried after the later write is a replay: one
+    // revision, one event per write, and the first allocation.
+    const retried = await write(target, {
+      idempotencyKey: earlierKey,
+      form: { item: { type: "example", statement: "the earlier write" } },
+    });
+    expect(retried.ok).toBe(true);
+    if (!retried.ok) return;
+    expect(retried.report.replayed).toBe(true);
+    expect(retried.report.revisionAfter).toBe(revisionBeforeRetry);
+    expect(retried.report.allocations).toEqual(earlierAllocation);
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(
+      eventsAfterEarlier.length + 1,
+    );
+    expect(target.commits).toHaveLength(commitsBeforeRetry);
+  });
+
+  test("a replayed phase with a step returns the applied event's allocations (F-10)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+
+    const key = "idem-88888888888888888888888888888888";
+    const phaseForm = {
+      item: {
+        title: "Add the second phase",
+        goal: "the second phase lands",
+        criteria: ["AC-01"],
+        paths: ["packages/core/src/index.ts"],
+        dependsOn: [],
+        verify: [],
+        steps: [
+          {
+            action: "Write the second file",
+            verify: [{ argv: ["bun", "test"], cwd: ".", origin: "author" }],
+          },
+        ],
+        handover: { required: false, nextInputs: [] },
+      },
+    };
+    const first = await write(target, {
+      verb: "add",
+      section: "work",
+      idempotencyKey: key,
+      form: phaseForm,
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.report.allocations.length).toBeGreaterThan(0);
+    const applied = first.report.allocations;
+
+    const replay = await write(target, {
+      verb: "add",
+      section: "work",
+      idempotencyKey: key,
+      form: phaseForm,
+    });
+    expect(replay.ok).toBe(true);
+    if (!replay.ok) return;
+    expect(replay.report.replayed).toBe(true);
+    expect(replay.report.allocations).toEqual(applied);
+  });
 });

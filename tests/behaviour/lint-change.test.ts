@@ -292,6 +292,40 @@ describe("TC-LINT-005 the clean control never carries a defect code", () => {
   });
 });
 
+describe("TC-LINT-001 the unmodified write-path rule applies only once delivery has started (N-1)", () => {
+  test("a fresh contract passes before delivery and the rule still refuses an untouched path once started", () => {
+    // Pre-delivery: the diff carries only the change folder, so no declared
+    // write path is modified. The contract must pass and disclose the state.
+    const fresh = createHarness({ diff: [] });
+    const freshOutcome = lintChange(fresh.runtime, CHANGE_REF);
+    fresh.dispose();
+    expect(freshOutcome.ok).toBe(true);
+    if (!freshOutcome.ok) return;
+    expect(freshOutcome.report.warnings.some((w) => w.kind === "change.paths.not-started")).toBe(
+      true,
+    );
+    expect(freshOutcome.report.findings).toEqual([]);
+
+    // Delivery started: one declared write path is in the diff, so the other
+    // declared write path must be modified too.
+    const value = baseValue();
+    const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.paths = ["packages/core/src/domain/probe.ts", "packages/core/src/domain/untouched.ts"];
+    const started = createHarness({
+      contract: canonical(value),
+      diff: ["packages/core/src/domain/probe.ts"],
+      pathExists: () => true,
+    });
+    const startedOutcome = lintChange(started.runtime, CHANGE_REF);
+    started.dispose();
+    expect(startedOutcome.ok).toBe(false);
+    if (startedOutcome.ok) return;
+    expect(startedOutcome.code).toBe("change.paths.unmodified");
+    expect(startedOutcome.field).toContain("paths[1]");
+  });
+});
+
 describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form rules (F-18, F-20)", () => {
   test("a step outside its phase, a repeated step path, a glob and a folder prefix are judged correctly", () => {
     // F-18 rule 2: a step's own path outside its phase is refused.

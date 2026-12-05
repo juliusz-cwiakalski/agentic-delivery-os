@@ -44,6 +44,15 @@ export const COMMIT_ERROR_CODES = [
 ] as const;
 export type CommitErrorCode = (typeof COMMIT_ERROR_CODES)[number];
 
+/**
+ * Whether a refusal code belongs to the delivered commit primitive (F-3).
+ *
+ * The contract write maps a primitive refusal to this code's own domain kind so
+ * the declared identity and detail reach the envelope instead of being
+ * contained as `fallback.internal`.
+ */
+export const isCommitRefusalCode = (code: string): boolean => code.startsWith("commit.");
+
 /** Conventional types the deterministic validation admits (DEC-4). */
 export const COMMIT_TYPES = [
   "feat",

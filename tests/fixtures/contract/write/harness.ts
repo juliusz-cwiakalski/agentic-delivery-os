@@ -240,6 +240,8 @@ export const createHarness = (
         const matching = events(path).filter((event) => event.kind === kind);
         return matching[matching.length - 1]?.eventKey;
       },
+      eventPayload: (path, eventKey) =>
+        events(path).find((event) => event.eventKey === eventKey)?.payload,
       snapshot: (path) => {
         const file = `${path}/events.jsonl`;
         return {

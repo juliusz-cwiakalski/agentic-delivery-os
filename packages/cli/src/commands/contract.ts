@@ -21,6 +21,7 @@ import {
   CONTRACT_SECTIONS,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
+  isCommitRefusalCode,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
@@ -197,7 +198,10 @@ const refusalOf = (
   outcome: Extract<ContractWriteOutcome, { readonly ok: false }>,
 ) => ({
   error: {
-    kind: "change",
+    // F-3: a refusal the delivered commit primitive raised keeps its own domain
+    // kind, so the declared code and detail classify instead of falling back to
+    // `fallback.internal`.
+    kind: isCommitRefusalCode(outcome.code) ? "commit" : "change",
     code: outcome.code,
     summary: [
       outcome.detail,
