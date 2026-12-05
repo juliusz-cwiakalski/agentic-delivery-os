@@ -678,7 +678,11 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
   test("a milestone-carrying ledger converts and both runs answer success through runCli", async () => {
     const composition = await buildComposition();
     mkdirSync(join(composition.root, EARLIER_FOLDER), { recursive: true });
-    writeFileSync(join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-spec.md`), EARLIER_SPEC, "utf8");
+    writeFileSync(
+      join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-spec.md`),
+      EARLIER_SPEC,
+      "utf8",
+    );
     writeFileSync(
       join(composition.root, EARLIER_FOLDER, `chg-${EARLIER_REF}-test-plan.md`),
       EARLIER_TEST_PLAN,

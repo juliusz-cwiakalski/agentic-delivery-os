@@ -458,6 +458,12 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       "PH-01-S01",
       "PH-01-S03",
     ]);
+    // `contract ids` reports the true minting revision for the new step and
+    // never resurrects the dropped S02.
+    const ids = await invoke(target, ["ids", CHANGE_REF], {});
+    const rows = ids.identifiers as readonly { readonly id: string; readonly revision: number }[];
+    expect(rows.find((row) => row.id === "PH-01-S03")?.revision).toBe(Number(added.revision));
+    expect(rows.find((row) => row.id === "PH-01-S02")).toBeUndefined();
   });
 
   test("a set form naming a dropped identifier is refused and lands no new content (Q-14)", async () => {
@@ -513,7 +519,9 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       ["set", CHANGE_REF, "--section", "criteria", "--from-file", revivingForm],
       { "--section": "criteria", "--from-file": revivingForm, "--role": "contract-author" },
     );
-    const error = refused.error as { readonly code?: unknown; readonly summary?: unknown } | undefined;
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
     expect(error?.code).toBe("change.ref.unresolved");
     expect(String(error?.summary)).toContain("historic but no longer stored");
     expect(target.treeHash()).toBe(before);

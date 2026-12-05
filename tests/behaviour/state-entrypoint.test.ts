@@ -106,7 +106,6 @@ const dataOf = (outcome: Run): Record<string, unknown> => {
   return outcome.envelope?.data as Record<string, unknown>;
 };
 
-
 describe("TC-STATE-ENTRYPOINT the state family answers the shipped entrypoint with exit 0", () => {
   test("state migrate --dry-run prints its mapping and state migrate reports its success", async () => {
     const dry = await run(["migrate", REF, "--dry-run"], true);

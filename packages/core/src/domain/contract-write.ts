@@ -164,10 +164,7 @@ const historicStepGroups = (historic: readonly string[]): Map<string, number[]> 
 };
 
 /** Merge one parent's historic step groups into the stored groups (Q-1). */
-const mergeStepGroups = (
-  groups: Map<string, number[]>,
-  extra: Map<string, number[]>,
-): void => {
+const mergeStepGroups = (groups: Map<string, number[]>, extra: Map<string, number[]>): void => {
   for (const [parent, values] of extra) {
     const used = groups.get(parent) ?? [];
     for (const value of values) {
@@ -1867,9 +1864,8 @@ export const runContractWrite = async (
               id: allocation.id,
             }))
           : outcome.report.replayed
-            ? (allocationsOfEventPayload(
-                runtime.capsule.eventPayload(located.folder, eventKey),
-              ) ?? recoverAllocations(outcome.document, request))
+            ? (allocationsOfEventPayload(runtime.capsule.eventPayload(located.folder, eventKey)) ??
+              recoverAllocations(outcome.document, request))
             : [],
       aliases:
         mutation?.ok === true
