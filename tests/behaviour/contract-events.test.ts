@@ -101,7 +101,8 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
     expect(events).toHaveLength(4);
 
     // The declared payload key set is exact: the four required members, plus
-    // `allocations` and `aliases` only when the write minted/tracked one (N-9).
+    // `allocations` and `aliases` only when the write minted/tracked one (N-9),
+    // and `storedIds` when the revision stores identifiers (S-3).
     for (const event of events) {
       const keys = Object.keys(event.payload).sort();
       const expected = [...CONTRACT_WRITTEN_PAYLOAD_FIELDS.required];
