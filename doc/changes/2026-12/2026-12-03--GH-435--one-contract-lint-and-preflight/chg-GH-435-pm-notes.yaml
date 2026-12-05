@@ -829,6 +829,49 @@ notes:
       reasons."
     type: info
     date: "2026-12-04"
+  - text: "Review iteration 2 verdict: FAIL (code-review/review-iter-2.yaml; 26
+      findings: 3 high, 13 medium, 9 low, 1 info; 29 of the 38 iteration-1
+      findings closed). The critical F-1 is confirmed closed through the real
+      entrypoint: in a scratch repository every verb exits 0 with its data and next
+      command, and a genuine first contract set lands through the production
+      composition. The FAIL comes from three regressions the remediation
+      introduced plus nine persistently open findings. N-1: lint change now composes
+      the diff and therefore exits 1 with change.paths.unmodified on every declared
+      write path immediately after contract set, which is exactly the flow the PM
+      and the write-contract command prescribe. N-2: the provenance trailer is read
+      from HEAD rather than from the commit that wrote the contract, so any later
+      commit without a Role trailer causes a false change.provenance.missing. N-3:
+      a retried write that is not the latest re-applies with a fresh identifier and
+      a new revision and no event. Persistent from iteration 1: F-3 (a
+      commit-primitive refusal still exits 2 as fallback.internal), F-10 (a replay
+      of a phase, step or alias write returns no allocations after the
+      compaction-on-write), F-12 (a full form with --section writes all six
+      sections and the idempotency key ignores --section), F-18 (two disagreeing
+      inline command copies still pass), F-22 (the typed block never reaches
+      production because the adapter does not populate comment bodies), F-23 (no
+      changed code literal reaches the search because the literal cap is spent on
+      generated and doc files and the diff exceeds 2 MiB), F-24 (the machine bound
+      is measured on a different serialization than the emitted envelope), F-34
+      (the backup-commit reading is acceptable in purpose but the artefact still
+      says a backup commit is created), F-38 (the RFIND derivation still collides).
+      Mediums N-4 to N-16 add capsule payload widening with moved pins, an
+      unbounded detail.report, a substring alias substitution, a milestone change
+      that refuses its own carrying write, an id renumbering on a second set, and
+      three undisclosed caps. No regression in the bridge, the phase family, the
+      roster, NFR-9, NFR-15 or NFR-16."
+    type: decision
+    date: "2026-12-05"
+  - text: "Iteration-2 remediation plan: append plan phase 16 and fix in this order
+      — the three highs first (N-1 lint-change diff semantics on a fresh change,
+      N-2 provenance from the writing commit, N-3 replay identity by
+      latest-applied key), then the nine persistent findings, then the mediums
+      N-4 to N-10 and the lows N-11 to N-17. Both disclosed extras were judged
+      correct narrowings by the reviewer and stay. F-34's reading stays as recorded
+      but its artefact wording must move through the contract's author. The
+      aggregate and the range gate are re-run after the fix, then review iteration
+      3 through the real entrypoint."
+    type: info
+    date: "2026-12-05"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is

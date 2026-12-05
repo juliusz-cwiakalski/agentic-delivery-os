@@ -2,7 +2,7 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.8 (2026-12-04). Authored in lifecycle phase 4 from
+# Plan revision: v1.9 (2026-12-05). Authored in lifecycle phase 4 from
 # `chg-GH-435-spec.md` v1.9 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
@@ -11,11 +11,43 @@
 # spec is the truth where the two differ; this plan declares phases and scope
 # only.
 #
+# WHAT MOVED AT v1.9 (review iteration 2, `code-review/review-iter-2.yaml`:
+# 26 findings, N-1..N-3 high, N-4..N-10 medium, N-11..N-17 low/info, plus the
+# nine persistent iteration-1 findings F-3, F-10, F-12, F-18, F-22, F-23,
+# F-24, F-34 and F-38), and nothing else. PHASE 16 IS NEW: the remediation the
+# review proposes and the pm-notes note "Iteration-2 remediation plan" records,
+# appended after phase 15. The plan now holds 16 phases; the ledger is still
+# 78 ACs and 82 TCs, each named once, because phase 16 owns none and every
+# criterion it repairs stays with the phase that declared it. No requirement
+# moves: the spec and the test plan are the truth and this phase edits neither.
+#   - The order is the pm-notes order: the three high regressions first (N-1,
+#     `lint change`'s diff semantics on a fresh change; N-2, the provenance
+#     read from the commit that wrote the contract; N-3, the replay identity
+#     keyed by the latest-applied key), then the nine persistent findings, then
+#     the mediums N-4..N-10, then the lows and the informational finding
+#     N-11..N-17.
+#   - Both disclosed extras (the `isLegacyFolder` narrowing and the read-side
+#     milestone narrowing) and F-34's reading are SETTLED: the reviewer judged
+#     the two narrowings correct and F-34's shipped behaviour defensible, and
+#     none is re-litigated or reversed here.
+#   - N-12's nine paths are declared in phase 16's scope with their reasons, so
+#     the DoD scope check sees them; the evidence note's over-claimed counts are
+#     corrected in phase 16's own pm-notes record, and phase 15's exit criteria
+#     are not re-worded.
+#   - `doc/spec/features/feature-capsule.md` is already phase 13's declared
+#     path, so N-9's closed-set reconciliation is declared in phase 16 with the
+#     page's owner. F-34's AC-F10-3 wording moves through the change contract's
+#     author and DEC-16 through `@decision-advisor`; N-11's AC-F4-2 wording
+#     moves through that same author and its prompt through `@toolsmith`. None
+#     of those three paths is declared here.
+#   - The aggregate `pnpm check` is phase 16's exit as the second declared
+#     battery exception beside phase 14's, after phase 15's remediation.
+#
 # WHAT MOVED AT v1.8 (review iteration 1, `code-review/review-iter-1.yaml`:
 # 38 findings, F-1 critical, F-2..F-8 high, F-9..F-24 medium and F-25..F-38
 # low/info), and nothing else. PHASE 15 IS NEW: the remediation the review
 # proposes and the pm-notes note "Remediation plan for review iteration 1"
-# records, appended after phase 14. The plan now holds 15 phases; the ledger is
+# records, appended after phase 14. The plan then held 15 phases; the ledger is
 # still 78 ACs and 82 TCs, each named once, because phase 15 owns none and
 # every criterion it repairs stays with the phase that declared it. No
 # requirement moves: the spec and the test plan are read as the truth and are
@@ -328,8 +360,8 @@
 # annotation is rationale only.
 #
 # SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT (v1.6, the fourteen phases
-# of that revision; phase 15's entries at v1.8 are enumerated in its own scope
-# and are not folded into these totals). 413 declared
+# of that revision; phase 15's entries at v1.8 and phase 16's at v1.9 are
+# enumerated in their own scopes and are not folded into these totals). 413 declared
 # entries, 304 unique: 395 file entries (288 unique) and 18 folder entries
 # (16 unique). 72 paths are declared by more than one phase, each because two
 # phases edit different pins in the same file or a module gains a hook in a
@@ -617,8 +649,13 @@
 #             behaviour behind F-1..F-38 and changes no requirement, so every
 #             criterion it repairs stays with the phase that declared it and the
 #             ledger keeps its 78 ACs and 82 TCs)
-#   Arithmetic: AC 0+13+6+14+2+2+7+3+14+4+7+0+6+0+0 = 78;
-#               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0+0 = 82.
+#   phase 16: AC  0  TC  0 (the review-iteration-2 remediation: it repairs the
+#             behaviour behind N-1..N-17 and the nine persistent findings and
+#             changes no requirement, so every criterion it repairs stays with
+#             the phase that declared it and the ledger keeps its 78 ACs and
+#             82 TCs)
+#   Arithmetic: AC 0+13+6+14+2+2+7+3+14+4+7+0+6+0+0+0 = 78;
+#               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0+0+0 = 82.
 #   78 = 77 in-change criteria plus AC-G1-2, the post-merge observation the
 #   spec excludes from the definition of done. AC-G1-3 through AC-G1-11 and
 #   AC-G1-13 are the spec's traceability roll-ups; this ledger still places
@@ -705,7 +742,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-435
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
   escalationTriggers:
     - "A second parser or a second register read appears: a second YAML or compact-form parser, a second read of the identifier register beside the single composition-time read T1 established in `packages/cli/src/production.ts`, a copy of `scripts/checks/id-prefix/register-loader.ts`, or a catalog rule, width, scope value or exemption held as a constant (NG-9, NFR-9, AC-F3-5): stop and report."
     - "The delivered `phase` family or any of the eleven lifecycle phase names changes by a byte, or a document in this change claims or implies a rename or supersession (G-10, NG-6, AC-G1-12, ODR-0003 C-6): stop and report."
@@ -2983,4 +3020,241 @@ phases:
       - "every one of the 38 findings is closed with its own evidence line in the phase's pm-notes record — F-1, F-2, F-3, F-4, F-5, F-6, F-7, F-8, F-9, F-10, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-29, F-30, F-31, F-32, F-33, F-34, F-35, F-36, F-37 and F-38 — and no finding is closed by a note alone where it names behaviour"
       - "no requirement changes: `chg-GH-435-spec.md` and `chg-GH-435-test-plan.md` are byte-unchanged, the ledger still names 78 ACs and 82 TCs with phase 15 owning none, and no AC or TC is minted, moved or retired"
       - "after the selected lines, `TMPDIR=$PWD/tmp/tmpdir pnpm test` and `TMPDIR=$PWD/tmp/tmpdir pnpm check` are re-run over the whole repository, delegated to `@runner`, with every suite executed and none skipped; one failing suite blocks the phase, and the re-run is never a substitute for phase 14's"
+      - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
+
+  - id: 16
+    title: "Remediate the twenty-six iteration-2 findings from the three regressions through the nine persistent findings to the lows, closing every one with its own evidence"
+    kind: delivery
+    summary: "gate the lint's unmodified-write-path step on the delivery having started, read the provenance trailer from the commit that wrote the contract, key the write receipt by idempotency key, close the nine persistent findings and the iteration-2 mediums and lows, and state every closure through the shipped entrypoint"
+    # AC ownership: none. Every criterion the remediation repairs stays with the
+    # phase that declared it, and this phase re-declares none: the 78-AC ledger
+    # is unchanged and this phase sits outside its totals. TC ownership: none.
+    # The 82-TC ledger is unchanged: the cases this phase adds are extra
+    # assertions inside a declared TC's own suite or a composition-level proof
+    # of the same behaviour, and no case id is minted, moved or retired. This
+    # phase changes no requirement: `chg-GH-435-spec.md` and
+    # `chg-GH-435-test-plan.md` are read as the truth and are never edited here.
+    #
+    # WHY. Review iteration 2 (`code-review/review-iter-2.yaml`, 2026-12-05)
+    # returned FAIL with 26 findings: N-1..N-3 high, N-4..N-10 medium, N-11..N-17
+    # low/info, plus nine iteration-1 findings still open in whole or in part
+    # (F-3, F-10, F-12, F-18, F-22, F-23, F-24, F-34, F-38). Twenty-nine of the
+    # 38 iteration-1 findings closed; the remediation itself introduced the
+    # three highs. The class the suites still cannot see is the point of this
+    # phase as it was of phase 15: the review verified through the real
+    # entrypoint (`bun packages/cli/bin/jaiship.ts --json`) in scratch
+    # repositories that mirror the production inputs, and through in-process
+    # probes over the HEAD source, so a handler-level or harness-shaped case is
+    # not evidence. This phase repairs behaviour, not requirements: where a
+    # finding's only suggested remedy was to narrow a criterion, the delivered
+    # criterion stands and the code is made to meet it.
+    #
+    # ORDER, AS THE PM-NOTES RECORDS IT IN "Iteration-2 remediation plan":
+    #   1. THE THREE HIGHS (N-1, N-2, N-3) first, because each breaks the
+    #      command family at the point the specification puts it to work.
+    #      N-1: the lint's step 4 (`change.paths.unmodified`) became reachable
+    #      when F-4 composed the merge-base diff, so a contract is refused right
+    #      after it is written and before any implementation change exists; the
+    #      unmodified check must apply only once the delivery has started (the
+    #      diff already carries at least one declared write path, or an explicit
+    #      end-of-delivery mode), and the composition proves the pre-delivery
+    #      state: contract written, no implementation change on the branch.
+    #      N-2: the provenance step reads HEAD's message, not the stored-file
+    #      commit AC-F4-5 names, so every later trailer-less evidence, doc or
+    #      merge commit fails a valid contract while a writing commit without
+    #      the trailer can pass; the trailer is read from the last commit that
+    #      touched the contract file, on the existing bounded seam, and both
+    #      cases are proved.
+    #      N-3: the F-6 receipt became the last applied event of the kind, so a
+    #      retried write that is not the latest re-applies, allocates a second
+    #      identifier for the same content, lands a revision and appends no
+    #      event, because the capsule deduplicates the repeated key; the receipt
+    #      is keyed by the idempotency key for `set`, `add` and `revise` (any
+    #      applied key replays) and the latest-applied rule is scoped to
+    #      `contract classify`, with a retry-after-another-write case asserting
+    #      `replayed: true`, one revision and one event.
+    #   2. THE NINE PERSISTENT FINDINGS (F-3, F-10, F-12, F-18, F-22, F-23, F-24,
+    #      F-34, F-38), highest evidence first: the primitive's refusal keeps a
+    #      declared code and detail through the `change` kind; a replay returns
+    #      the allocations its applied event carries; `set --section` projects
+    #      the named section out of a document-shaped form and binds `--section`
+    #      into the idempotency key; a second inline copy of one vector with a
+    #      differing expectation is refused on write; the typed block is read
+    #      through a tracker primitive that returns bodies, with the unreadable
+    #      tracker given its own disclosed state; the changed-line literals come
+    #      from the change's own code files and every cap is disclosed; the
+    #      machine bound is measured on the bytes the command emits; and the
+    #      `RFIND-` collision behaviour is recorded where DM-4 lives with the
+    #      in-run renumbering dropped or stated.
+    #   3. THE MEDIUMS N-4..N-10: a classification's event key carries the state
+    #      it leaves behind so a re-confirm is a recorded event and a no-change
+    #      classification answers as a replay; an alias is substituted only as a
+    #      whole reference and an alias that is a substring of another is
+    #      refused; a test-case id and a heading resolve as anchors and the
+    #      stored example runs the production preflight over its own facts; the
+    #      tracker milestone rule validates the next document only, so a ticket
+    #      that moves does not refuse its own carrying write; allocation is
+    #      above every identifier the contract has ever stored, so a reordering
+    #      `set` never renumbers; the two widened payload members and their
+    #      producer are recorded where the closed sets live, the exact key-set
+    #      assertion is restored and the capsule page is reconciled; and
+    #      `detail.report` and the preflight's occurrence list are bounded with
+    #      a named truncation.
+    #   4. THE LOWS AND THE INFORMATIONAL N-11..N-17: the phase-title verb list
+    #      is declared where the refusal's remediation points and is stated as a
+    #      first-word filter; the nine N-12 paths are declared and the evidence
+    #      is counted from the runs; `contract ids` prints the step identifier
+    #      the tool mints; an unreadable tracker is never reported as a known
+    #      fact; the three undisclosed caps are disclosed and `?` is a glob; the
+    #      transaction's replay arm is total for an absent document; and the
+    #      composition suite gains the pre-delivery case, one negative case per
+    #      claimed closure, and loses its tautology and its harness copy of the
+    #      production receipt.
+    #
+    # N-12 RE-STATED, NOT REWORDED. Phase 15's exit criteria that the review
+    # found unmet as written (the declared refusal code, the inline-duplicate
+    # refusal, the typed block, the backup commit, the `RFIND-` uniqueness and
+    # the 65,536-byte machine bound) are re-stated here as what this phase
+    # delivers, each with its own evidence line; phase 15's text is read as the
+    # record of what that phase attempted and is not rewritten by a later
+    # revision. The evidence note's count of 25 passing where the same nine
+    # files give 24 is corrected in this phase's own pm-notes record.
+    #
+    # SETTLED, NOT RE-LITIGATED. Both disclosed extras from phase 15 are
+    # correct narrowings in the reviewer's judgement and stay: `isLegacyFolder`
+    # no longer treats pm-notes as legacy evidence, and a read applies no
+    # synthetic `{ required: false }` milestone rule. F-34's reading is settled
+    # too: the tool never rewrites or removes the earlier files, so the
+    # conversion commit's parent holds the complete pre-conversion state and a
+    # separate empty backup commit would add a commit with the same tree. The
+    # shipped behaviour is not changed here, and no finding reverses them.
+    #
+    # WORDING THAT MOVES THROUGH OTHER OWNERS. This phase edits neither
+    # `chg-GH-435-spec.md` nor `chg-GH-435-test-plan.md`. F-34's AC-F10-3
+    # sentence moves through the change contract's author (`@contract-author`),
+    # DEC-16 through `@decision-advisor` and RSK-3 with the spec; N-11's
+    # AC-F4-2 wording moves through that same author and its prompt sentence
+    # through `@toolsmith`. This phase corrects F-34's test reading (the backup's
+    # tree, not the files a commit changed) and the code halves only. N-9's
+    # `doc/spec/features/feature-capsule.md` IS phase 13's declared path, so the
+    # page's closed-set reconciliation is declared here, authored by
+    # `@doc-syncer`.
+    #
+    # READ-AND-CLASSIFY (access: read; run in the verify lines, never edited):
+    #   R1 `chg-GH-435-spec.md` and `chg-GH-435-test-plan.md` are the truth: no
+    #      criterion, no case and no requirement is rewritten by this phase.
+    #   R2 `code-review/review-iter-2.yaml` is the finding record each evidence
+    #      line is written against; `code-review/review-iter-1.yaml` is read for
+    #      the nine carried identifiers.
+    #   R3 `.jaiship/config.yaml` and `.github/workflows/ci.yml` are read for the
+    #      allowlist, the mirrors and the gate names the lint composes; neither
+    #      is edited.
+    #   R4 The delivered T1 suites (`tests/behaviour/change-write-*.test.ts`,
+    #      `tests/checks/change-write-determinism.test.ts`) are re-run UNCHANGED;
+    #      an assertion edit to any is a regression to review.
+    #   R5 The contract suites this phase does not list are run whole and edited
+    #      only if a production-shaped case breaks a surface they pin.
+    #   R6 `packages/core/src/domain/change-migrate.ts` is read for F-34 and is
+    #      NOT edited: the settled reading ships, the test's reading of
+    #      `backupSha` is what moves.
+    dependsOn: [15]
+    scope:
+      files:
+        # 1. N-1: the lint's diff semantics on a fresh change.
+        - packages/core/src/domain/lint-change.ts  # access: write, edit: modify (N-1: step 4's `change.paths.unmodified` applies only once the delivery has started or behind the declared end-of-delivery mode; N-11: the verb list beside the refusal's remediation; N-15: `?` is a glob in the path-or-glob existence check)
+        # 2. N-2 and the composition: the provenance commit and the composed inputs.
+        - packages/cli/src/production.ts  # access: write, edit: modify (N-2: the trailer from the last commit that touched the contract file; N-1: the diff semantics the lint receives; N-6 and N-15: the anchor and cap composition; N-14 and F-22: the tracker read and its unreadable state; F-23: changed-line literals from code files with disclosed bounds; F-24: the emitted-byte measure; F-3: the refusal's declared code)
+        # 3. N-3 and the persistent write findings.
+        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (N-3: receipt by idempotency key, latest-applied scoped to `classify`; F-10: replay returns the applied event's allocations; F-12: `--section` in the key; N-4: the classification key carries the state it leaves; N-5: whole-reference aliases; N-7: the next document; N-8: allocation above every stored identifier; N-13: steps in `collectContractIdentifiers`; N-16: the absent document)
+        - packages/core/src/domain/change-write-transaction.ts  # access: write, edit: modify (N-3: the receipt carrier; N-4: the state event key; N-16: the replay arm is total for an absent document and refuses with a declared code)
+        - packages/core/src/domain/contract-identifiers.ts  # access: write, edit: modify (N-8: allocation above every stored identifier; N-5: an alias that is a substring of another is refused)
+        - packages/core/src/domain/contract-document.ts  # access: write, edit: modify (F-18: a second inline copy with a differing expectation is refused on write; N-7: the stored document parses under its own declared milestone while the tracker rule checks the next document)
+        - packages/core/src/domain/preflight.ts  # access: write, edit: modify (N-6: test-case and heading anchors, the index form decided; N-10: the occurrence list bounded with a named truncation; N-15: the three caps disclosed; F-38: the in-run renumbering dropped or stated)
+        # 4. The contracts the closures are declared in.
+        - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (N-9: the two optional payload members and their producer recorded in the closed sets)
+        - packages/core/src/contracts/change.ts  # access: write, edit: modify (N-9: the widened key sets at the payload carriers reconciled with the declared closed sets; N-12: one of the nine paths)
+        - packages/core/src/contracts/result.ts  # access: write, edit: modify (N-10: `detail.report` becomes a declared capped projection, never the open map the comment promises cannot be projected)
+        - packages/core/src/contracts/commit.ts  # access: write, edit: modify (F-3: the primitive's refusal keeps its declared code and detail through the `change` kind)
+        - packages/core/src/contracts/ports.ts  # access: write, edit: modify (F-22: the tracker read's comment-body carrier and the unreadable state)
+        - packages/core/src/index.ts  # access: write, edit: modify (N-10: the barrel exports the declared detail projection; N-12: one of the nine paths)
+        # 5. The CLI surfaces.
+        - packages/cli/src/index.ts  # access: write, edit: modify (N-10: the bounded `detail` projection; F-24: the bound measured on the serialized envelope)
+        - packages/cli/src/commands/contract.ts  # access: write, edit: modify (F-12: the section projection and the key; N-13: the step row; F-24: the bound; N-5: the alias input)
+        - packages/cli/src/commands/lint.ts  # access: write, edit: modify (N-1: the start-of-delivery disclosure; N-11: the refusal's remediation; N-15: the caps disclosed beside the results)
+        - packages/cli/src/commands/preflight.ts  # access: write, edit: modify (N-6: the accepted anchor forms; N-10: the bounded report; N-15: the caps disclosed)
+        - packages/cli/src/output/contract-text.ts  # access: write, edit: modify (N-13: the `ids` step row renders here; F-24: the human render's reading of the same bound; N-12: one of the nine paths)
+        # 6. The adapters the tracker and file closures need.
+        - packages/adapters/src/github/normalize.ts  # access: write, edit: modify (F-22: the comment-body carrier; N-14: the unreadable state never reads as a known fact)
+        - packages/adapters/src/github/client.ts  # access: write, edit: modify (F-22: the ticket read that returns the bodies)
+        - packages/adapters/src/file/yaml-parser.ts  # access: write, edit: modify (F-22: a list-shaped typed block parses through the port)
+        - packages/adapters/src/file/contract.ts  # access: write, edit: modify (N-16: the store distinguishes an absent document from an unreadable one for the total replay arm)
+        - packages/adapters/src/file/index.ts  # access: write, edit: modify (the file adapter barrel follows the port surface; N-12: one of the nine paths)
+        # 7. The suites the review cites or the closures re-pin.
+        - tests/behaviour/contract-cli-entrypoint.test.ts  # access: write, edit: modify (N-17: the tautological comparison deleted; N-1: the pre-delivery case)
+        - tests/behaviour/contract-cli-set.test.ts  # access: write, edit: modify (F-12: the six-section acceptance-author form and the key; N-8: the reordering case)
+        - tests/behaviour/contract-cli-add.test.ts  # access: write, edit: modify (N-5: the alias embedded in a word; F-10: the replay allocation)
+        - tests/behaviour/contract-cli-classify.test.ts  # access: write, edit: modify (N-4: confirm, remove, re-confirm and the plain retry)
+        - tests/behaviour/contract-cli-show.test.ts  # access: write, edit: modify (F-24: the printed envelope is what the case measures)
+        - tests/behaviour/contract-show.test.ts  # access: write, edit: modify (F-24)
+        - tests/behaviour/contract-write-events.test.ts  # access: write, edit: modify (N-9: the exact key-set assertion; F-10)
+        - tests/behaviour/contract-write-idempotency.test.ts  # access: write, edit: modify (N-3: the retry after another write; F-10)
+        - tests/behaviour/contract-write-transaction.test.ts  # access: write, edit: modify (N-16: the receipt with no stored document)
+        - tests/behaviour/contract-events.test.ts  # access: write, edit: modify (N-9: containment restored to the exact key set)
+        - tests/behaviour/contract-compact-form.test.ts  # access: write, edit: modify (F-18: the write refuses the disagreeing duplicate)
+        - tests/behaviour/contract-compatibility.test.ts  # access: write, edit: modify (N-12: one of the nine paths; the legacy reader is re-verified unchanged in behaviour)
+        - tests/behaviour/lint-change.test.ts  # access: write, edit: modify (N-1: the pre-delivery pass and the started-delivery refusal; N-11)
+        - tests/behaviour/preflight-citations.test.ts  # access: write, edit: modify (N-6: one case per accepted anchor form; N-15)
+        - tests/behaviour/preflight-literals.test.ts  # access: write, edit: modify (F-23: code files first; N-15: the caps)
+        - tests/behaviour/preflight-typed-block.test.ts  # access: write, edit: modify (F-22: a present block and the unreadable state; N-14)
+        - tests/behaviour/preflight-pass.test.ts  # access: write, edit: modify (N-12: one of the nine paths)
+        - tests/behaviour/state-migrate.test.ts  # access: write, edit: modify (F-34: the backup's tree read with `git ls-tree`)
+        - tests/checks/contract-idempotency.test.ts  # access: write, edit: modify (N-3, F-10)
+        - tests/checks/contract-bounds.test.ts  # access: write, edit: modify (F-24: the emitted envelope; N-10)
+        - tests/checks/contract-light-card.test.ts  # access: write, edit: modify (N-9: the payload key pin; N-12: one of the nine paths)
+        - tests/checks/contract-examples.test.ts  # access: write, edit: modify (N-6: the stored examples run the production preflight over their facts)
+        - tests/checks/contract-determinism.test.ts  # access: write, edit: modify (N-12: one of the nine paths)
+        - tests/checks/contract-performance.test.ts  # access: write, edit: modify (N-12: one of the nine paths)
+        - tests/checks/contract-lint-path-map.test.ts  # access: write, edit: modify (N-15: `?` as a glob)
+        - tests/structure/contract-production-composition.test.ts  # access: write, edit: modify (N-17: the pre-delivery case, one negative case per claimed closure, the harness copy removed; N-1, N-2, N-3 through the composed runtime)
+        - tests/types/verify-gates-suite-map.type-test.ts  # access: write, edit: modify (N-10: the closed key-set probe follows the declared projection)
+        - tests/fixtures/contract/events/payload-keys.json  # access: write, edit: modify (N-9: the pinned key sets)
+        # 8. The one current-truth page N-9 reconciles, already phase 13's.
+        - doc/spec/features/feature-capsule.md  # access: write, edit: modify (N-9: the two optional payload members and their producer in the closed sets; authored by `@doc-syncer`)
+      folders:
+        - tests/fixtures/contract  # access: write, edit: add; the new case fixtures this phase's cases read (N-1, N-2, N-3, N-4, N-5, N-6, F-10, F-12), never a guessed file name
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/result.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/capsule.ts
+        role: producer
+      - kind: contract-file
+        target: doc/spec/features/feature-capsule.md
+        role: producer
+    verify:
+      - "bun test tests/behaviour/contract-write-transaction.test.ts tests/behaviour/contract-write-idempotency.test.ts tests/behaviour/contract-write-events.test.ts tests/behaviour/contract-events.test.ts tests/behaviour/contract-compact-form.test.ts tests/behaviour/contract-cli-set.test.ts tests/behaviour/contract-cli-add.test.ts tests/behaviour/contract-cli-classify.test.ts"
+      - "bun test tests/behaviour/contract-show.test.ts tests/behaviour/contract-cli-show.test.ts tests/behaviour/contract-cli-entrypoint.test.ts tests/behaviour/contract-compatibility.test.ts"
+      - "bun test tests/behaviour/lint-change.test.ts tests/behaviour/lint-change-proof-join.test.ts tests/behaviour/preflight-citations.test.ts tests/behaviour/preflight-literals.test.ts tests/behaviour/preflight-typed-block.test.ts tests/behaviour/preflight-pass.test.ts"
+      - "bun test tests/checks/contract-idempotency.test.ts tests/checks/contract-bounds.test.ts tests/checks/contract-light-card.test.ts tests/checks/contract-examples.test.ts tests/checks/contract-determinism.test.ts tests/checks/contract-performance.test.ts tests/checks/contract-lint-path-map.test.ts"
+      - "bun test tests/structure/contract-production-composition.test.ts tests/structure/daemon-production-composition.test.ts tests/structure/events-production-composition.test.ts tests/structure/loop-production-composition.test.ts tests/structure/coordinator-production-composition.test.ts"
+      - "bun test tests/behaviour/state-migrate.test.ts"
+      - "bun run scripts/checks/contract-schema-examples.ts"
+      - "bun run scripts/checks/forbidden-literals.ts"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
+      - "pnpm check:boundaries"
+      - "./scripts/lint-commit-range.sh --base main-tools"
+      - "git diff --check"
+      - "./node_modules/.bin/jaiship plan validate GH-435"
+      - "./node_modules/.bin/jaiship lint plan GH-435"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
+    exitCriteria:
+      - "every verify line exits 0, including the pre-delivery lint case, the retry-after-another-write case and the emitted-envelope size case; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass"
+      - "N-1, N-2 and N-3 close: a contract written on a branch whose only commits touch the change folder lints pass in the pre-delivery state, while the unmodified rule still refuses an untouched declared write path once the delivery has started; a later commit without a trailer does not fail the provenance check and a writing commit without the trailer does, both through the composed runtime; and a retry of `add` after a later `add` returns `replayed: true` with one revision, one event and the first allocation, while `classify` keeps the latest-applied rule"
+      - "F-3, F-10, F-12, F-18, F-22, F-23, F-24, F-34 and F-38 close: a primitive refusal through the composition answers its declared code and detail and never `fallback.internal`; a replayed phase, step and alias-carrying item each return the applied event's allocations; a six-section form with `--section criteria` under `acceptance-author` lands `criteria` alone and the whole-document command is not its replay; a second inline copy of one vector with a differing expectation is refused on write; a present typed block is read through the tracker primitive's bodies, a list-shaped block parses, and an unreadable tracker is its own disclosed state; the changed-line literals come from the change's own code files with the diff bound and the literal cap disclosed; `show --json` is bounded on the bytes it emits; `state migrate`'s backup tree is read with `git ls-tree` while the settled reading stands; and two different misses cannot share an `RFIND-` with the in-run renumbering dropped or stated in DM-4"
+      - "N-4, N-5, N-6, N-7, N-8, N-9 and N-10 close: a re-confirm is a recorded `change.classified` event and a no-change classification answers as a replay; an alias embedded in a word leaves the prose untouched and an alias that is a substring of another is refused; a test-case id and a heading resolve as anchors with the index form decided, and the stored example passes the production preflight over its own facts; a ticket that moves to another milestone is rewritten through the tool without a hand edit; a reordering `set` mints the new identifier and renumbers nothing stored; the two optional payload members and their producer are recorded in the contract, the exact key-set assertion is restored and `feature-capsule.md` states the sets; and `detail.report` and the preflight's occurrence list are bounded with a named truncation"
+      - "N-11, N-12, N-13, N-14, N-15, N-16 and N-17 close: the phase-title verb list is declared where the refusal's remediation points and is stated as a first-word filter; the nine paths N-12 names are declared in this phase's scope and the phase's pm-notes evidence counts what the runs measured; `contract ids` prints the `PH-<nn>-S<nn>` row with its kind, home `work` and minting revision; an unreachable tracker is never reported as a known fact; the three undisclosed caps are disclosed beside the literals and paths results and `?` is a glob; the transaction refuses a matched receipt with no stored document by a declared code; and the composition suite carries the pre-delivery case, one negative case per claimed closure, no tautology and no harness copy of the production receipt"
+      - "N-9's page and F-34's wording move through their owners: `doc/spec/features/feature-capsule.md` states the two optional members and their producer, while AC-F10-3, DEC-16, RSK-3 and AC-F4-2 are recorded by the change contract's author and `@decision-advisor` and the contract-author prompt by `@toolsmith`; this phase edits none of those four surfaces and no requirement moves"
+      - "no requirement changes: `chg-GH-435-spec.md` and `chg-GH-435-test-plan.md` are byte-unchanged, the ledger still names 78 ACs and 82 TCs with phase 16 owning none, and no AC or TC is minted, moved or retired"
+      - "the aggregate `pnpm check` is this phase's second declared battery exception beside phase 14's: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
       - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
