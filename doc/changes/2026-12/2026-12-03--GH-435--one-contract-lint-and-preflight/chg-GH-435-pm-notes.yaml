@@ -2172,3 +2172,15 @@ notes:
       HEAD 8c7fa4761, not 46.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Phase 17 record items (tracked obligations, not new requirements): F-34 and F-38
+      are reconciled in chg-GH-435-spec.md v1.11 — AC-F10-3, DEC-16 and RSK-3 state the
+      delivered backup rule, and DM-4 states the delivered deterministic RFIND-
+      derivation and its display-identity collision rule — so their only code half is
+      the preflight comment corrected in this phase. R-10's routed moves stay with their
+      owners before phase 10: AC-F4-2 and the contract-author prompt through @toolsmith;
+      the tracker exception in NFR-4, NFR-5 and NFR-7, the EVT rows and step 4's
+      condition through @spec-writer; DM-4 through @decision-advisor (landed in spec
+      v1.11). No requirement moved and the 78-AC/82-TC ledger is unchanged.
+    type: info
+    date: "2026-12-05"

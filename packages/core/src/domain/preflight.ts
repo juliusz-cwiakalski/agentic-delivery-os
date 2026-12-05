@@ -446,11 +446,11 @@ const miss = (input: {
 
 /**
  * F-38/DM-4: the envelope-only `RFIND-` is derived from the miss's own identity
- * and is never renumbered inside a run. The same miss therefore yields the same
- * identifier whether or not another miss is present; a digest collision between
- * two different misses is possible and is disclaimed by NFR-12, because the
- * mechanical identifier is not a stored identifier and a durable finding record
- * is T4-owned.
+ * (a digest modulo 89) and is issued in run order, so the same miss keeps its
+ * identifier whatever else is in the run. A same-change collision between two
+ * different misses is possible and is not refused: the identifier is a display
+ * identity, unique within one command envelope and not guaranteed unique across
+ * a change's history. NFR-12 governs stored identifiers only.
  */
 /** The bounded read refusal: a missing or unreadable contract is not a miss list. */
 const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
