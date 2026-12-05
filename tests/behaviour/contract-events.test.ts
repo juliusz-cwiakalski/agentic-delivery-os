@@ -93,15 +93,17 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
     const events = writtenEvents(target);
     expect(events).toHaveLength(3);
 
-    // The declared payload key set, the delivered writer, and one event per write.
+    // The declared payload key set is exact: the four required members, plus
+    // `allocations` only when the write minted one (N-9).
     for (const event of events) {
-      const keys = Object.keys(event.payload);
-      for (const required of ["reason", "revision", "sections", "throughCommand"]) {
-        expect(keys).toContain(required);
-      }
+      const keys = Object.keys(event.payload).sort();
+      const expected = [...CONTRACT_WRITTEN_PAYLOAD_FIELDS.required];
       if ("allocations" in event.payload) {
         expect(Array.isArray(event.payload.allocations)).toBe(true);
+        expected.push("allocations");
+        expect((event.payload.allocations as readonly unknown[]).length).toBeGreaterThan(0);
       }
+      expect(keys).toEqual([...expected].sort());
       expect(payloadFieldViolations("contract.written", event.payload)).toEqual([]);
       expect(event.writer).toBe("contract");
     }

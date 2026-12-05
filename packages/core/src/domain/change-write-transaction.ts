@@ -273,8 +273,17 @@ export const runTypedChangeWrite = async <TDocument>(
     }
     const current = currentParse?.document;
 
-    // 3. Idempotency receipt: a replay returns the recorded result and writes nothing.
+    // 3. Idempotency receipt: a replay returns the recorded result and writes
+    // nothing. N-16: a receipt with no stored document is a declared refusal,
+    // never a dereference of an absent document.
     if (hooks.isReplay(current, request.idempotencyKey)) {
+      if (current === undefined) {
+        return refusal(
+          "change.schema.invalid",
+          "the idempotency receipt matches but no stored document is present",
+          { field: "document" },
+        );
+      }
       const replayDocument = current as TDocument;
       const facts = runtime.generationFacts(resolved.folder);
       const generation = generationOf(request.changeRef, facts);

@@ -253,6 +253,8 @@ export {
 export {
   duplicateKeyField,
   type ParsedConfig,
+  type ParsedYamlValue,
   parseConfigYaml,
+  parseYamlValue,
   parserHostSwitchBlocked,
 } from "./yaml-parser.js";

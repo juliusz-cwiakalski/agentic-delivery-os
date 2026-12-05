@@ -221,8 +221,12 @@ const prepareSetSections = (input: {
       }
     }
   }
-  const existing = baseIds.filter((id) => !replacedBaseIds.has(id));
-  const seen = new Set<string>(existing);
+  // N-8: allocation is above every identifier the contract has ever stored, so
+  // a reordering `set` mints a new identifier and never renumbers a stored one.
+  // Duplicate detection still ignores the replaced lists' own identifiers, so a
+  // form may carry an existing id forward.
+  const existing = [...baseIds];
+  const seen = new Set<string>(baseIds.filter((id) => !replacedBaseIds.has(id)));
   const creations: {
     readonly prefix: string;
     readonly alias?: string;
@@ -575,7 +579,11 @@ export const collectContractIdentifiers = (document: ContractDocument): readonly
   for (const question of document.decisions.openQuestions) push(question);
   for (const obligation of document.proofs.obligations) push(obligation);
   for (const test of document.proofs.tests) push(test);
-  for (const phase of document.work.phases) push(phase);
+  for (const phase of document.work.phases) {
+    push(phase);
+    // N-13: the tool mints step identifiers, so `contract ids` prints them too.
+    for (const step of phase.steps) push(step);
+  }
   for (const risk of document.flags.risks) push(risk);
   for (const nonGoal of document.goal.nonGoals) push(nonGoal);
   for (const item of document.goal.scope.interfaces) push(item);
@@ -777,13 +785,26 @@ const stripAllocationFields = (item: unknown): unknown => {
 /** The alias syntax one write accepts: a token of two or more characters. */
 const ALIAS_TOKEN = /^[A-Za-z][A-Za-z0-9-]{1,}$/u;
 
-/** Resolve every temporary alias to its allocated identifier, in every string. */
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/**
+ * Resolve every temporary alias to its allocated identifier, in every string.
+ *
+ * N-5: an alias is substituted only where it stands as a whole reference — the
+ * whole string or delimited by characters outside the alias alphabet — so an
+ * alias such as `sync`, `one` or `api` never corrupts prose, a path or a
+ * milestone header.
+ */
 const substituteAliases = (value: unknown, aliases: Readonly<Record<string, string>>): unknown => {
   const entries = Object.entries(aliases);
   if (entries.length === 0) return value;
+  const patterns = entries.map(([alias, id]) => ({
+    id,
+    pattern: new RegExp(`(?<![A-Za-z0-9-])${escapeRegExp(alias)}(?![A-Za-z0-9-])`, "gu"),
+  }));
   const walk = (node: unknown): unknown => {
     if (typeof node === "string") {
-      return entries.reduce((text, [alias, id]) => text.split(alias).join(id), node);
+      return patterns.reduce((text, { pattern, id }) => text.replace(pattern, id), node);
     }
     if (Array.isArray(node)) return node.map(walk);
     if (isRecord(node)) {
@@ -1282,6 +1303,23 @@ const mergeContractValue = (
   };
 };
 
+/** The flags a classification leaves behind, as the identity of its event (N-4). */
+const classifyStateKey = (document: ContractDocument): string =>
+  canonicalCapsuleJson({
+    active: [...document.flags.active].sort(),
+    removed: document.flags.removed.map((entry) => entry.flag).sort(),
+  });
+
+/** Whether a classification request changes the stored flags at all (N-4). */
+const classificationChanges = (
+  document: ContractDocument,
+  request: ContractWriteRequest,
+): boolean => {
+  const active = new Set<string>(document.flags.active);
+  if ((request.confirm ?? []).some((flag) => !active.has(flag))) return true;
+  return (request.remove ?? []).some((flag) => active.has(flag));
+};
+
 /**
  * The allocations an applied `contract.written` event carries (F-10): the
  * payload is the replay's record, so a replayed phase, step or alias-carrying
@@ -1467,9 +1505,10 @@ export const runContractWrite = async (
       return parsed.ok ? parsed.value : undefined;
     },
     parse: (value) => {
-      const parsed = parseContractValue(value, {
-        ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
-      });
+      // N-7: the STORED document parses under its own declared milestone; the
+      // live tracker expectation is applied to the NEXT document only, so a
+      // ticket that moves does not refuse the write that carries the new value.
+      const parsed = parseContractValue(value);
       return parsed.ok
         ? { ok: true, document: parsed.document }
         : {
@@ -1557,17 +1596,24 @@ export const runContractWrite = async (
       computedVerdict = "clean";
       return undefined;
     },
-    isReplay: (_document, idempotencyKey) => {
+    isReplay: (document, idempotencyKey) => {
+      if (request.verb === "classify") {
+        // N-4: a classification that changes nothing answers as a replay and
+        // never reaches the commit primitive; a re-confirm leaves a different
+        // flag state, so its event key differs and the change is recorded.
+        if (document === undefined || !classificationChanges(document, request)) return true;
+        const key = deriveCapsuleEventKey([
+          request.changeRef,
+          request.verb,
+          idempotencyKey,
+          classifyStateKey(document),
+        ]);
+        return runtime.capsule.lastAppliedEventKey(located.folder, "change.classified") === key;
+      }
       const key = deriveCapsuleEventKey([request.changeRef, request.verb, idempotencyKey]);
-      const kind: CapsuleEventKind =
-        request.verb === "classify" ? "change.classified" : "contract.written";
       // N-3: any applied key is a receipt for `set`, `add` and `revise`, so a
       // retried write after a later one replays instead of allocating afresh.
-      // `classify` keeps the latest-applied rule: a re-confirm carries the state
-      // it leaves behind, so it becomes a new event (N-4).
-      return request.verb === "classify"
-        ? runtime.capsule.lastAppliedEventKey(located.folder, kind) === key
-        : runtime.capsule.eventKeys(located.folder).includes(key);
+      return runtime.capsule.eventKeys(located.folder).includes(key);
     },
     revisionOf: (document) => document.revision,
     withRevision: (document, revision) => ({ ...document, revision }),
@@ -1615,6 +1661,16 @@ export const runContractWrite = async (
         recordedSectionList = mutation.sections;
         stateEvent.kind = mutation.event.kind;
         stateEvent.payload = mutation.event.payload;
+        if (request.verb === "classify") {
+          // N-4: the event key carries the state the classification leaves, so
+          // a re-confirm is a recorded event and a no-change retry replays.
+          stateEvent.eventKey = deriveCapsuleEventKey([
+            request.changeRef,
+            request.verb,
+            request.idempotencyKey,
+            classifyStateKey(compacted.document),
+          ]);
+        }
         return compacted.document;
       },
       message: {

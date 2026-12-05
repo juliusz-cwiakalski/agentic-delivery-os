@@ -126,5 +126,36 @@ describe("TC-PREFLIGHT-009b the typed block is read from the tracker's comment c
     expect(typedBlockFactsOf(["```check\n- not a mapping list\n```"], yaml).state).toBe(
       "malformed",
     );
+
+    // F-22: a list-shaped block parses through the permissive production port,
+    // not only through the injected fake.
+    const { parseYamlValue } = await import("@delivery-os/adapters/file");
+    const listRead = typedBlockFactsOf(
+      [
+        "```typed-block\n- {id: TB-1, statement: the first check}\n- {id: TB-2, statement: the second check}\n```",
+      ],
+      { parse: (text: string) => parseYamlValue(text) },
+    );
+    expect(listRead.state).toBe("read");
+    expect(listRead.checks.map((check) => check.id)).toEqual(["TB-1", "TB-2"]);
+  });
+});
+
+describe("TC-PREFLIGHT-009c an unreadable tracker is its own disclosed state (F-22, N-14)", () => {
+  test("an unreadable tracker is skipped with its own detail, never reported as an absent block", async () => {
+    const harness = createPreflightHarness({
+      typedBlock: { state: "unreadable", checks: [] },
+    });
+    try {
+      const outcome = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      const check = outcome.report.checks[6];
+      expect(check?.status).toBe("skipped");
+      expect(check?.subject).toBe("unreadable");
+      expect(check?.detail).toContain("tracker could not be read");
+      expect(check?.detail).not.toContain("no typed block");
+    } finally {
+      harness.dispose();
+    }
   });
 });

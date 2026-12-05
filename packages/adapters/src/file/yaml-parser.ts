@@ -118,6 +118,42 @@ const isJsonScalar = (value: unknown): value is string | number | boolean | null
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
 
+/** One permissive YAML document read: a sequence root is accepted. */
+export type ParsedYamlValue =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly reason: "parse" };
+
+/**
+ * Parse one bounded YAML 1.2 document of any root shape (GH-435 F-22).
+ *
+ * A ticket's typed block may be a YAML list, which the strict config parser
+ * refuses because a configuration file must be a mapping. This read keeps the
+ * same parser, byte bound and silent failure, and accepts a sequence root. It
+ * exposes no parser message, stack or snippet.
+ */
+export const parseYamlValue = (text: string): ParsedYamlValue => {
+  if (parserHostSwitchBlocked()) return { ok: false, reason: "parse" };
+  if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return { ok: false, reason: "parse" };
+  try {
+    const documents = parseAllDocuments(text, {
+      version: "1.2",
+      schema: "core",
+      uniqueKeys: true,
+      merge: false,
+      logLevel: "silent",
+      prettyErrors: false,
+    });
+    if (documents.length !== 1) return { ok: false, reason: "parse" };
+    const document = documents[0];
+    if (!document || document.errors.length > 0 || document.warnings.length > 0) {
+      return { ok: false, reason: "parse" };
+    }
+    return { ok: true, value: document.toJS({ maxAliasCount: MAX_ALIASES }) };
+  } catch {
+    return { ok: false, reason: "parse" };
+  }
+};
+
 /**
  * Parse one YAML 1.2 document into plain facts. Parser exceptions, messages and
  * snippets stay inside this function; callers receive constructed codes only.

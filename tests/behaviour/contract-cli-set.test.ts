@@ -135,6 +135,114 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
     expect(bytes).toContain("active: []");
   });
 
+  test("a reordering set mints a new identifier and renumbers nothing stored (N-8)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const reordered = writeForm(
+      target,
+      "reordered-set.yaml",
+      [
+        'title: "the reordered set"',
+        'kind: "feature"',
+        'goal: {statement: "the reordered set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+        "criteria:",
+        '  - {type: "example", statement: "the new criterion placed first"}',
+        '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+        '  - {id: "AC-02", type: "example", statement: "the second criterion"}',
+        "facts: []",
+        "decisions: {taken: [], openQuestions: []}",
+        "proofs: {obligations: [], tests: []}",
+        "work:",
+        "  phases:",
+        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+        "       handover: {required: false, nextInputs: []}}",
+        "",
+      ].join("\n"),
+    );
+    const written = await invoke(target, ["set", CHANGE_REF, "--from-file", reordered], {
+      "--from-file": reordered,
+      "--role": "contract-author",
+    });
+    expect(written.arm).toBe("contract");
+    const document = storedContract(target);
+    expect(document.criteria.map((criterion) => [criterion.id, criterion.statement])).toEqual([
+      ["AC-03", "the new criterion placed first"],
+      ["AC-01", "the first criterion"],
+      ["AC-02", "the second criterion"],
+    ]);
+  });
+
+  test("a milestone move does not refuse the write that carries the new milestone (N-7)", async () => {
+    const target = createHarness();
+    harness = target;
+    const runtime = target.runtime as {
+      milestone?: { readonly required: boolean; readonly expected?: string };
+    };
+    runtime.milestone = { required: true, expected: "M4: test milestone" };
+    const formM4 = writeForm(
+      target,
+      "milestone-m4.yaml",
+      CONTRACT_V1.replace('kind: "feature"', 'kind: "feature"\nmilestone: "M4: test milestone"'),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", formM4], {
+      "--from-file": formM4,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+
+    // The tracker milestone moves; the stored document still declares M4.
+    runtime.milestone = { required: true, expected: "M5: the moved milestone" };
+    const formM5 = writeForm(
+      target,
+      "milestone-m5.yaml",
+      CONTRACT_V1.replace('kind: "feature"', 'kind: "feature"\nmilestone: "M5: the moved milestone"'),
+    );
+    const moved = await invoke(target, ["set", CHANGE_REF, "--from-file", formM5], {
+      "--from-file": formM5,
+      "--role": "contract-author",
+    });
+    expect(moved.arm).toBe("contract");
+    expect(storedContract(target).milestone).toBe("M5: the moved milestone");
+  });
+
+  test("set --section projects the named section out of a document-shaped form and binds it into the key (F-12)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const form = writeForm(target, "six-section.yaml", CONTRACT_V1);
+    const sectioned = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "acceptance-author",
+      "--section": "criteria",
+    });
+    expect(sectioned.arm).toBe("contract");
+    expect(sectioned.sections).toEqual(["criteria"]);
+    const document = storedContract(target);
+    // Only criteria landed; the other sections keep the stored values.
+    expect(document.criteria.map((criterion) => criterion.statement)).toEqual([
+      "the first criterion",
+      "the second criterion",
+    ]);
+    expect(document.goal.statement).toBe("the probe change");
+
+    // The same sectioned command replays.
+    const replay = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "acceptance-author",
+      "--section": "criteria",
+    });
+    expect(replay.replayed).toBe(true);
+
+    // The whole-document command is not the sectioned command's replay.
+    const whole = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect(whole.replayed).toBe(false);
+    expect(Number(whole.revision)).toBeGreaterThan(Number(sectioned.revision));
+    expect(whole.sections).toEqual(["goal", "criteria", "facts", "decisions", "proofs", "work"]);
+  });
+
   test("set refuses a duplicate explicit identifier (F-8)", async () => {
     const target = createHarness();
     harness = target;

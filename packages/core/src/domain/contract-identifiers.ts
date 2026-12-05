@@ -186,6 +186,20 @@ export const allocateIdentifiers = (input: ContractAllocationInput): ContractAll
     if (request.alias !== undefined) aliases[request.alias] = id;
   }
 
+  // N-5: an alias that is a substring of another alias is refused, so a
+  // whole-reference substitution can never be ambiguous.
+  const aliasNames = Object.keys(aliases);
+  for (const [index, alias] of aliasNames.entries()) {
+    const nested = aliasNames.find((other, otherIndex) => otherIndex !== index && other.includes(alias));
+    if (nested === undefined) continue;
+    failures.push(
+      invalid(
+        `creations[${String(index)}].alias`,
+        `the alias ${alias} is a substring of the alias ${nested}`,
+      ),
+    );
+  }
+
   for (const [index, step] of (input.steps ?? []).entries()) {
     const field = `steps[${String(index)}]`;
     const row = rowOf(input.grammar, "PH");

@@ -13,9 +13,13 @@ import {
   type BrandIdentity,
   COMMAND_FAILURE_DETAIL_MAX_CHARS,
   COMMAND_FAILURE_HARNESS_VERSION_MAX_CHARS,
+  COMMAND_FAILURE_REPORT_MAX_ARRAY_ITEMS,
+  COMMAND_FAILURE_REPORT_MAX_DEPTH,
+  COMMAND_FAILURE_REPORT_MAX_STRING_CHARS,
   type CommandFailureHarnessDetail,
   type CommandResult,
   type CommandResultDetail,
+  type CommandResultReport,
   type CommandResultError,
   type ErrorTableEntry,
   FALLBACK_INTERNAL_CODE,
@@ -348,6 +352,53 @@ const explicitHarnessDetail = (value: unknown): CommandFailureHarnessDetail | un
   };
 };
 
+/**
+ * Project the declared `detail.report` bound (GH-435 N-10).
+ *
+ * The report is a summary beside a refusal: every array is capped, every string
+ * is capped and the nesting depth is capped, and the projection names what it
+ * omitted. The source report is never mutated.
+ */
+const boundedReportValue = (
+  value: unknown,
+  depth: number,
+  omitted: { count: number },
+): unknown => {
+  if (typeof value === "string") {
+    return value.length <= COMMAND_FAILURE_REPORT_MAX_STRING_CHARS
+      ? value
+      : `${value.slice(0, COMMAND_FAILURE_REPORT_MAX_STRING_CHARS)}…`;
+  }
+  if (Array.isArray(value)) {
+    const kept = value
+      .slice(0, COMMAND_FAILURE_REPORT_MAX_ARRAY_ITEMS)
+      .map((entry) => boundedReportValue(entry, depth + 1, omitted));
+    if (value.length > kept.length) omitted.count += value.length - kept.length;
+    return kept;
+  }
+  if (typeof value === "object" && value !== null) {
+    if (depth >= COMMAND_FAILURE_REPORT_MAX_DEPTH) {
+      omitted.count += 1;
+      return "[omitted]";
+    }
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = boundedReportValue(entry, depth + 1, omitted);
+    }
+    return result;
+  }
+  return value;
+};
+
+const projectFailureReport = (value: unknown): CommandResultReport | undefined => {
+  if (!isRecord(value)) return undefined;
+  const omitted = { count: 0 };
+  const projected = boundedReportValue(value, 0, omitted) as Record<string, unknown>;
+  return omitted.count === 0
+    ? projected
+    : { ...projected, truncated: { reason: "detail-report-bound", omitted: omitted.count } };
+};
+
 const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
   if (!isRecord(value) || !isRecord(value.detail)) return undefined;
   const raw = value.detail;
@@ -357,7 +408,7 @@ const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
     harness?: CommandFailureHarnessDetail;
     field?: string;
     finding?: string;
-    report?: Readonly<Record<string, unknown>>;
+    report?: CommandResultReport;
     gateOutcome?: NonNullable<CommandResultDetail["gateOutcome"]>;
   } = {};
   const holder = raw.holder;
@@ -381,7 +432,8 @@ const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
   }
   const finding = raw.finding;
   if (typeof finding === "string" && RFIND_VALUE.test(finding)) detail.finding = finding;
-  if (isRecord(raw.report)) detail.report = raw.report;
+  const report = projectFailureReport(raw.report);
+  if (report !== undefined) detail.report = report;
   const gateOutcome = explicitGateOutcome(raw.gateOutcome);
   if (gateOutcome !== undefined) detail.gateOutcome = gateOutcome;
   return Object.keys(detail).length === 0 ? undefined : detail;

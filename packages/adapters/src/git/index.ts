@@ -207,6 +207,8 @@ export type GitBranchSeam = {
   readonly changedDiffSince: (input: {
     readonly ref: string;
     readonly maxBytes?: number;
+    /** Restrict the diff to these repository-relative paths (F-23). */
+    readonly paths?: readonly string[];
   }) => Promise<readonly string[] | undefined>;
   /**
    * The full message of one commit (GH-435 F-4): one bounded fixed-argv
@@ -679,10 +681,20 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
     },
     changedDiffSince: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;
-      const result = await git(
-        ["diff", "--no-color", "--unified=0", `${input.ref}...HEAD`],
-        input.maxBytes,
-      );
+      const args = ["diff", "--no-color", "--unified=0", `${input.ref}...HEAD`];
+      if (input.paths !== undefined && input.paths.length > 0) {
+        const safe = input.paths.filter(
+          (path) =>
+            path.length > 0 &&
+            !path.startsWith("-") &&
+            !path.includes("..") &&
+            !path.includes(":") &&
+            !path.includes("\\"),
+        );
+        if (safe.length === 0) return undefined;
+        args.push("--", ...safe);
+      }
+      const result = await git(args, input.maxBytes);
       if (result.status !== 0) return undefined;
       return result.stdout
         .split("\n")

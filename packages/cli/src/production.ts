@@ -58,6 +58,7 @@ import {
   nodePmNotesFileSystemFacts,
   parseConfigYaml,
   parsePmNotesText,
+  parseYamlValue,
   preserveCorruptHostIndex,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
@@ -178,7 +179,7 @@ import {
   type DispatchTruthReads,
   decideCommandPolicy,
   declaredBindingEntries,
-  deriveChangedLiterals,
+  deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -208,6 +209,7 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
+  MAX_CHANGED_LITERALS,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -2507,6 +2509,74 @@ export const dispatchMultiRepositoryRefusalFrom = (
   };
 };
 
+/**
+ * Resolve one `path#anchor` citation against a file's content (F-19, N-6).
+ *
+ * A structured YAML/JSON file resolves a dotted path, with a numeric segment
+ * indexing a list. A text or code file resolves a Markdown heading by its text,
+ * a test-case id inside a test declaration, or a declared code symbol. A bare
+ * substring of prose is never a resolved anchor.
+ */
+export const resolveAnchorInContent = (path: string, text: string, anchor: string): boolean => {
+  const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  if (extension === "yaml" || extension === "yml" || extension === "json") {
+    let value: unknown;
+    if (extension === "json") {
+      try {
+        value = JSON.parse(text);
+      } catch {
+        value = undefined;
+      }
+    } else {
+      const parsed = parseConfigYaml(text, "repository-committed", path);
+      value = parsed.ok ? parsed.facts.values : undefined;
+    }
+    if (value !== undefined) {
+      let current: unknown = value;
+      let resolved = true;
+      for (const segment of anchor.split(".")) {
+        if (Array.isArray(current)) {
+          // The index form is decided: a numeric segment indexes a list.
+          if (!/^[0-9]+$/u.test(segment)) {
+            resolved = false;
+            break;
+          }
+          const index = Number.parseInt(segment, 10);
+          if (index >= current.length) {
+            resolved = false;
+            break;
+          }
+          current = current[index];
+          continue;
+        }
+        if (typeof current !== "object" || current === null) {
+          resolved = false;
+          break;
+        }
+        const record = current as Record<string, unknown>;
+        if (!Object.hasOwn(record, segment)) {
+          resolved = false;
+          break;
+        }
+        current = record[segment];
+      }
+      if (resolved) return true;
+    }
+  }
+  const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  if (new RegExp(`^#{1,6}\\s+${escaped}\\s*$`, "mu").test(text)) return true;
+  const testCase = new RegExp(
+    `(?:describe|context|it|test|scenario)\\s*\\(\\s*["'\`]\\s*${escaped}(?:\\b|\\s)`,
+    "u",
+  );
+  if (testCase.test(text)) return true;
+  const declaration = new RegExp(
+    `\\b(?:function|class|const|let|var|type|interface|enum|def|fn|func)\\s+${escaped}\\b|\\b${escaped}\\s*[:=]`,
+    "u",
+  );
+  return declaration.test(text);
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -3323,7 +3393,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(writingCommit === undefined ? {} : { writingCommit }),
           mirrors: ciMirrors(),
           gateNames: ciGateNames(),
-          milestone,
+          ...(milestone === undefined ? {} : { milestone }),
         };
       },
       readHeadSha: () => commitRuntime.currentHead(),
@@ -3376,14 +3446,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /**
      * The milestone expectation the write and the lint compose (F-5, AC-F1-1,
      * DEC-21): the tracker's provider-native milestone title when the work item
-     * is observable, else the pm-notes `milestone` value. Absent everywhere is
-     * `{ required: false }`, so a milestone-carrying ticket is never silently
-     * exempted and a milestone-less one is never refused.
+     * is observable, else the pm-notes `milestone` value. When the tracker is
+     * unreadable and pm-notes carries no milestone, the expectation is unknown
+     * (`undefined`, so no rule applies) — never the known fact "no milestone"
+     * (N-14). Only a readable tracker that asserts no milestone yields
+     * `{ required: false }`.
      */
     const resolveMilestoneExpectation = async (
       changeRef: string,
-    ): Promise<ContractMilestoneExpectation> => {
+    ): Promise<ContractMilestoneExpectation | undefined> => {
       const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
+      let trackerUnreadable = issueNumber === undefined;
       if (issueNumber !== undefined) {
         try {
           const observation = await client.readWorkItemObservation(issueNumber);
@@ -3393,17 +3466,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ? { required: true, expected: milestone }
               : { required: false };
           }
+          if (observation.observation !== "not-found") trackerUnreadable = true;
         } catch {
           // A tracker read failure falls through to pm-notes, never to a guess.
+          trackerUnreadable = true;
         }
       }
       const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
       const milestone = notes.ok
         ? (notes.value as { readonly milestone?: unknown }).milestone
         : undefined;
-      return typeof milestone === "string" && milestone.length > 0
-        ? { required: true, expected: milestone }
-        : { required: false };
+      if (typeof milestone === "string" && milestone.length > 0) {
+        return { required: true, expected: milestone };
+      }
+      return trackerUnreadable ? undefined : { required: false };
     };
 
     /**
@@ -3495,12 +3571,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * file is there, and a glob exists when it matches at least one path in a
      * bounded walk.
      */
+    let pathWalkUsed = false;
+    let pathWalkExhausted = false;
     const pathOrGlobExists = (path: string): boolean => {
-      if (!path.includes("*")) return existsSync(join(cwd, path));
-      const pattern = globToRegExp(path);
+      // N-15: `?` is a glob, like the scope classifier treats it.
+      if (!path.includes("*") && !path.includes("?")) return existsSync(join(cwd, path));
+      pathWalkUsed = true;
+      const pattern = globToRegExp(path.replace(/\?/gu, "*"));
       const stack: string[] = [cwd];
       let seen = 0;
-      while (stack.length > 0 && seen < 20_000) {
+      while (stack.length > 0 && seen < PATH_WALK_FILE_CAP) {
         const current = stack.pop();
         if (current === undefined) break;
         let entries: readonly import("node:fs").Dirent[];
@@ -3522,8 +3602,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (pattern.test(relativePath(cwd, absolute))) return true;
         }
       }
+      if (seen >= PATH_WALK_FILE_CAP) pathWalkExhausted = true;
       return false;
     };
+    const pathWalkCaps = (): readonly string[] =>
+      pathWalkUsed
+        ? [
+            `a glob walk reads at most ${String(PATH_WALK_FILE_CAP)} files${pathWalkExhausted ? " (the cap was reached)" : ""}`,
+          ]
+        : [];
 
     /**
      * The stored file's writing commit `Role:` trailer (F-4, N-2): the lint's
@@ -3594,6 +3681,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     ];
     const LITERAL_SEARCH_FILE_CAP = 5000;
     const LITERAL_SEARCH_BYTES_CAP = 256 * 1024;
+    /** F-23: the changed-line diff is read at this bound and the bound disclosed. */
+    const CHANGED_DIFF_MAX_BYTES = 8 * 1024 * 1024;
+    const PATH_WALK_FILE_CAP = 20_000;
+    /** A changed path whose lines can carry a code literal; docs/generated are excluded. */
+    const CODE_PATH = /\.[cm]?[jt]sx?$|\.[a-z]{1,4}$/u;
+    const isChangedCodePath = (path: string): boolean =>
+      CODE_PATH.test(path) && !path.startsWith("doc/") && !path.endsWith(".md") && !path.startsWith(".github/");
+    /** The changed-literal caps the preflight discloses beside the result (N-15). */
+    const changedLiteralDisclosure: string[] = [];
     /** The offline literal search: a bounded worktree walk, no git, no network. */
     const searchLiteral = (literal: string): PreflightLiteralSearch => {
       const occurrences: {
@@ -3687,46 +3783,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
-        const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-        // F-19: a structured file resolves the anchor as a dotted path; a text
-        // or code file resolves it as a declared symbol. A token occurring in
-        // prose is not a resolved anchor.
-        if (extension === "yaml" || extension === "yml" || extension === "json") {
-          let value: unknown;
-          if (extension === "json") {
-            try {
-              value = JSON.parse(text);
-            } catch {
-              value = undefined;
-            }
-          } else {
-            const parsed = parseConfigYaml(text, "repository-committed", path);
-            value = parsed.ok ? parsed.facts.values : undefined;
-          }
-          if (value !== undefined) {
-            let current: unknown = value;
-            let resolved = true;
-            for (const segment of anchor.split(".")) {
-              if (typeof current !== "object" || current === null || Array.isArray(current)) {
-                resolved = false;
-                break;
-              }
-              const record = current as Record<string, unknown>;
-              if (!Object.hasOwn(record, segment)) {
-                resolved = false;
-                break;
-              }
-              current = record[segment];
-            }
-            if (resolved) return true;
-          }
-        }
-        const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-        const declaration = new RegExp(
-          `\\b(?:function|class|const|let|var|type|interface|enum|def|fn|func)\\s+${escaped}\\b|\\b${escaped}\\s*[:=]`,
-          "u",
-        );
-        return declaration.test(text);
+        return resolveAnchorInContent(path, text, anchor);
       },
       versionResolves: (version: string) => declaredVersions().includes(version),
       runCommand: async (cited) => {
@@ -3786,13 +3843,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           folder === undefined
             ? allDiff
             : allDiff.filter((path) => path !== folder && !path.startsWith(`${folder}/`));
+        // F-23: the changed-line read covers the change's own code files first,
+        // so generated and documentation files cannot spend the literal cap.
+        const codePaths = diff.filter(isChangedCodePath);
         const changedLines =
-          mergeBase === undefined || diff.length === 0
+          mergeBase === undefined || codePaths.length === 0
             ? []
-            : ((await gitBranches.changedDiffSince({
+            : await gitBranches.changedDiffSince({
                 ref: mergeBase,
-                maxBytes: 2 * 1024 * 1024,
-              })) ?? []);
+                maxBytes: CHANGED_DIFF_MAX_BYTES,
+                paths: codePaths,
+              });
+        const readExceeded =
+          mergeBase !== undefined && codePaths.length > 0 && changedLines === undefined;
         const declared: string[] = [];
         const stored = contractRead(changeRef);
         for (const phase of stored.ok ? stored.document.work.phases : []) {
@@ -3801,8 +3864,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             for (const entry of step.paths ?? []) declared.push(entry.path);
           }
         }
-        return deriveChangedLiterals({ declaredPaths: declared, diff, changedLines });
+        const derived = deriveChangedLiteralsReport({
+          declaredPaths: declared,
+          diff,
+          changedLines: changedLines ?? [],
+        });
+        changedLiteralDisclosure.length = 0;
+        changedLiteralDisclosure.push(
+          `the changed-line diff is bounded at ${String(CHANGED_DIFF_MAX_BYTES)} bytes over the change's own code files`,
+        );
+        if (readExceeded) {
+          changedLiteralDisclosure.push(
+            "the changed-line read exceeded its byte bound, so only changed file names informed the literals",
+          );
+        }
+        if (derived.truncated) {
+          changedLiteralDisclosure.push(
+            `the ${String(MAX_CHANGED_LITERALS)}-literal cap truncated the changed-line set`,
+          );
+        }
+        return derived.literals;
       },
+      literalCaps: () => changedLiteralDisclosure,
+      pathCaps: pathWalkCaps,
       searchLiteral,
       gateNames: ciGateNames(),
       milestone: (changeRef: string) => resolveMilestoneExpectation(changeRef),
@@ -3813,17 +3897,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
         if (issueNumber === undefined) return { state: "absent" as const, checks: [] };
         try {
-          const observation = await client.readWorkItemObservation(issueNumber);
+          const observation = await client.readWorkItemObservation(issueNumber, {
+            includeComments: true,
+          });
           if (observation.observation !== "observed") {
-            return { state: "absent" as const, checks: [] };
+            // F-22/N-14: an unreadable or absent tracker read is its own
+            // disclosed state, never reported as "the ticket carries no block".
+            return { state: "unreadable" as const, checks: [] };
           }
-          const comments = observation.value.comments ?? [];
+          const comments = observation.value.comments;
+          if (comments === undefined) {
+            // The provider supplied no comment set: unknown, not empty.
+            return { state: "unreadable" as const, checks: [] };
+          }
           return typedBlockFactsOf(
             comments.map((comment) => comment.body),
-            { parse: (text: string) => contractYamlParse(text) },
+            // F-22: a list-shaped block parses; the strict contract parser
+            // refuses a sequence root, so the typed block uses its own port.
+            { parse: (text: string) => parseYamlValue(text) },
           );
         } catch {
-          return { state: "absent" as const, checks: [] };
+          return { state: "unreadable" as const, checks: [] };
         }
       },
     };
@@ -8515,7 +8609,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             repository: { commit: commitTypedWrite },
             yaml: { parse: contractYamlParse },
             grammar: registerGrammarValue(cwd),
-            milestone,
+            ...(milestone === undefined ? {} : { milestone }),
             commandPolicy: {
               allowlist,
               worktreeRoot: cwd,

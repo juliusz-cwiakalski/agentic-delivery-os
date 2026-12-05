@@ -174,6 +174,8 @@ export type HarnessOptions = {
   readonly versionResolves?: (version: string) => boolean;
   readonly gateNames?: readonly string[];
   readonly literals?: readonly string[];
+  readonly literalCaps?: () => readonly string[];
+  readonly pathCaps?: () => readonly string[];
   readonly searchLiteral?: (literal: string) => PreflightLiteralSearch;
   readonly typedBlock?: PreflightTypedBlockFacts;
   /** Overrides one cited command's run: the default answers exit 0. */
@@ -268,6 +270,8 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
       return okRun(cited);
     },
     literals: async () => options.literals ?? CHANGED_LITERALS,
+    ...(options.literalCaps === undefined ? {} : { literalCaps: options.literalCaps }),
+    ...(options.pathCaps === undefined ? {} : { pathCaps: options.pathCaps }),
     searchLiteral:
       options.searchLiteral ??
       (() => ({

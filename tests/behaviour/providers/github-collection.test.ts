@@ -439,6 +439,37 @@ const writeBody = (request: RecordedWrite | undefined): Record<string, unknown> 
   return parsed;
 };
 
+describe("TC-PREFLIGHT-009d a provider-supplied comment set is carried with its bodies (F-22)", () => {
+  test("comment bodies are normalized and a count is not treated as a comment set", () => {
+    const withComments = requireValue(
+      normalizeGithubIssue(
+        {
+          ...baseIssue,
+          comments: [
+            { id: 1, body: "```typed-block\n- {id: TB-1, statement: one}\n```", user: { login: "owner" } },
+            { id: 2, body: "a second comment" },
+          ],
+        },
+        context,
+      ),
+      "the comment carrier",
+    );
+    expect(withComments.comments).toEqual([
+      {
+        commentId: "1",
+        authorAccount: "owner",
+        body: "```typed-block\n- {id: TB-1, statement: one}\n```",
+      },
+      { commentId: "2", authorAccount: "", body: "a second comment" },
+    ]);
+    const countOnly = requireValue(
+      normalizeGithubIssue({ ...baseIssue, comments: 7 }, context),
+      "the comment count",
+    );
+    expect(countOnly.comments).toBeUndefined();
+  });
+});
+
 describe("TC-BACKLOG-001 the comment write is supported and carrier-free", () => {
   const comment = recordField(recordField(issueWrites, "comment"), "commentCreated");
 

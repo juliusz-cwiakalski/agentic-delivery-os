@@ -6,7 +6,10 @@
  * DM-5).
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { runPreflight } from "@delivery-os/core";
+import { resolveAnchorInContent } from "../../packages/cli/src/production";
 import {
   baseValue,
   CHANGE_REF,
@@ -187,5 +190,34 @@ describe("TC-PREFLIGHT-001b two different misses never share an RFIND (F-38)", (
     } finally {
       harness.dispose();
     }
+  });
+});
+
+describe("TC-PREFLIGHT-001c a test-case id, a heading and a list index resolve as anchors (N-6)", () => {
+  test("the production resolver accepts a test id, a heading and an index, and rejects prose", () => {
+    const testFile = readFileSync(
+      join(process.cwd(), "tests/structure/namespace-layer.test.ts"),
+      "utf8",
+    );
+    expect(
+      resolveAnchorInContent("tests/structure/namespace-layer.test.ts", testFile, "TC-LAYER-001"),
+    ).toBe(true);
+    const capsulePage = readFileSync(
+      join(process.cwd(), "doc/spec/features/feature-capsule.md"),
+      "utf8",
+    );
+    expect(
+      resolveAnchorInContent(
+        "doc/spec/features/feature-capsule.md",
+        capsulePage,
+        "Append discipline and locking",
+      ),
+    ).toBe(true);
+    const config = JSON.stringify({ commandPolicy: { allow: [["git", "diff"]] } });
+    expect(resolveAnchorInContent("config.json", config, "commandPolicy.allow.0")).toBe(true);
+    // A prose substring is still not a resolved anchor.
+    expect(
+      resolveAnchorInContent("probe.md", "the probe mentions the TC-LAYER-001 token", "TC-LAYER-001"),
+    ).toBe(false);
   });
 });

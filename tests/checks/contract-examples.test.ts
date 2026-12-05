@@ -4,10 +4,11 @@
  * of the 19 and 62 distinct ids measured at the base.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { resolveAnchorInContent } from "../../packages/cli/src/production";
 
 const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
 const Ajv2020 = coreRequire("ajv/dist/2020.js") as new (options: {
@@ -72,5 +73,32 @@ describe("TC-EXAMPLES-001/002 every identifier survives the re-emission", () => 
   test("the small example loses lines and keeps 19 ids; the large one keeps 62", () => {
     expect(ledger().small?.before.length).toBe(19);
     expect(ledger().large?.before.length).toBe(62);
+  });
+
+  test("every cited read anchor in the small example resolves through the production resolver (N-6)", () => {
+    const document = parseYaml(read(EXAMPLES.small), { schema: "core", uniqueKeys: true }) as {
+      readonly facts?: readonly {
+        readonly check?: { readonly kind?: unknown; readonly target?: unknown };
+      }[];
+    };
+    const cited: { readonly path: string; readonly anchor: string }[] = [];
+    for (const fact of document.facts ?? []) {
+      if (fact.check?.kind !== "read" || typeof fact.check.target !== "string") continue;
+      const hash = fact.check.target.indexOf("#");
+      if (hash <= 0) continue;
+      cited.push({
+        path: fact.check.target.slice(0, hash),
+        anchor: fact.check.target.slice(hash + 1),
+      });
+    }
+    expect(cited.length).toBeGreaterThan(0);
+    for (const entry of cited) {
+      const file = join(ROOT, entry.path);
+      if (!existsSync(file)) continue;
+      expect(
+        resolveAnchorInContent(entry.path, readFileSync(file, "utf8"), entry.anchor),
+        `${entry.path}#${entry.anchor}`,
+      ).toBe(true);
+    }
   });
 });

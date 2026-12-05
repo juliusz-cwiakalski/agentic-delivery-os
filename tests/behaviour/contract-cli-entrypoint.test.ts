@@ -146,6 +146,35 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
     expect(revisedData.arm).toBe("contract");
     expect(revisedData.revision).toBeGreaterThan(2);
 
+    // `add --section work`: the tool mints the phase and its step, so `ids`
+    // prints the step identifier too (N-13).
+    const phasePath = join(target.root, "phase-entry.yaml");
+    writeFileSync(
+      phasePath,
+      [
+        "item:",
+        '  title: "Add the second phase"',
+        '  goal: "the second phase lands"',
+        '  criteria: ["AC-01"]',
+        '  paths: ["packages/core/src/index.ts"]',
+        "  dependsOn: []",
+        "  verify: []",
+        '  steps: [{action: "write the second file", verify: []}]',
+        "  handover: {required: false, nextInputs: []}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const phased = await run(
+      target,
+      ["add", CHANGE_REF, "--section", "work", "--from-file", phasePath, "--role", "contract-author"],
+      true,
+    );
+    const phasedData = dataOf(phased);
+    expect(
+      (phasedData.allocations as readonly { readonly id: string }[]).map((entry) => entry.id),
+    ).toContain("PH-02-S01");
+
     // `classify`: the flags write, exit 0, the next command.
     const classified = await run(
       target,
@@ -160,7 +189,7 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
     const shown = await run(target, ["show", CHANGE_REF], true);
     const shownData = dataOf(shown);
     expect(shownData.arm).toBe("contract");
-    expect(shownData.revision).toBe(shownData.revision as number);
+    expect(shownData.revision).toEqual(expect.any(Number));
     expect(shownData.sections).toBeDefined();
     const shownHuman = await run(target, ["show", CHANGE_REF], false);
     expect(shownHuman.exitCode).toBe(0);
@@ -171,6 +200,9 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
     const idsData = dataOf(ids);
     expect(idsData.arm).toBe("contract");
     expect(Array.isArray(idsData.identifiers)).toBe(true);
+    expect(idsData.identifiers).toContainEqual(
+      expect.objectContaining({ id: "PH-02-S01", kind: "phase", home: "work" }),
+    );
     const idsHuman = await run(target, ["ids", CHANGE_REF], false);
     expect(idsHuman.exitCode).toBe(0);
     expect(idsHuman.human).toContain("AC-01");

@@ -343,9 +343,10 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(applied.report.backupSha).toBe(fixture.backupSha);
     expect(applied.report.commitSha).toBe(fixture.head());
     expect(git(fixture.root, ["rev-parse", "HEAD^"])).toBe(fixture.backupSha);
-    // F-34: the backup commit exists and carries the earlier-shape files it
-    // backs up; the conversion commit follows it.
-    const backupFiles = git(fixture.root, ["show", "--name-only", "--format=", fixture.backupSha])
+    // F-34: the backup is the commit that already carries the earlier-shape
+    // files, so the reading is its TREE (git ls-tree), not the files a commit
+    // changed; the conversion commit follows it.
+    const backupFiles = git(fixture.root, ["ls-tree", "-r", "--name-only", fixture.backupSha])
       .trim()
       .split("\n");
     expect(backupFiles.some((file) => file.endsWith("-spec.md"))).toBe(true);

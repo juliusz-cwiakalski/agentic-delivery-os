@@ -11,7 +11,15 @@
  * the lint, the preflight and the projections run over the real composition.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { BrandIdentity } from "@delivery-os/core/contracts";
 import type { CommandProgram } from "../../packages/cli/src/index";
@@ -155,15 +163,8 @@ const buildComposition = async (): Promise<Composition> => {
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "chore: seed the production inputs"]);
   git(repo, ["checkout", "-B", BRANCH]);
-  // One implementation change on the branch, so the declared write path is in
-  // the diff the lint reads.
-  writeFileSync(
-    join(repo, "packages/core/src/domain/probe.ts"),
-    "export const probe = 2;\n",
-    "utf8",
-  );
-  git(repo, ["add", "packages/core/src/domain/probe.ts"]);
-  git(repo, ["commit", "-m", `feat(${REF}): land the probe`]);
+  // No implementation change yet: the contract is written first, so the lint's
+  // pre-delivery state is the real one (N-1, N-17).
   const home = join(base, "home");
   mkdirSync(home, { recursive: true });
   const environment = {
@@ -252,6 +253,9 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
     ]);
     expect(refused.exitCode).not.toBe(0);
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+    // The refused write lands zero bytes and no event (N-17).
+    expect(existsSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`))).toBe(false);
+    expect(existsSync(join(composition.root, FOLDER, "events.jsonl"))).toBe(false);
 
     // 2. F-3: the first `contract set` lands through the composed runtime with a
     //    repository-relative commit scope; nothing is a stray.
@@ -277,15 +281,63 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
       readFileSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`), "utf8"),
     ).toContain('generatedBy: "contract set@0.1.0"');
 
-    // 3. F-4, F-11: the lint runs with the merge-base allowlist, the diff, the
-    //    mirrors and the gate names and passes the milestone-carrying contract.
+    // 3a. N-1: immediately after `contract set`, no declared write path is in
+    //     the diff. The lint must pass pre-delivery and disclose the state.
+    const preDelivery = await run(composition, ["lint", "change", REF]);
+    expect(preDelivery.exitCode).toBe(0);
+    const preDeliveryData = dataOf(preDelivery);
+    expect(preDeliveryData.verdict).toBe("pass");
+    expect(
+      (preDeliveryData.warnings as readonly { readonly kind?: string }[]).some(
+        (warning) => warning.kind === "change.paths.not-started",
+      ),
+    ).toBe(true);
+
+    // 3a-bis. N-17: a write carrying a non-allowlisted command is refused with
+    //     its declared code, before any byte lands.
+    const badForm = join(composition.root, "tmp/forms/bad-command.yaml");
+    writeFileSync(
+      badForm,
+      CONTRACT_FORM.replace(
+        `verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],`,
+        `verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}, {argv: ["rm", "-rf", "/"], cwd: ".", origin: "author"}],`,
+      ),
+      "utf8",
+    );
+    const headBeforeBad = git(composition.root, ["rev-parse", "HEAD"]).trim();
+    const bad = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      badForm,
+      "--role",
+      "contract-author",
+    ]);
+    expect(bad.exitCode).not.toBe(0);
+    expect((bad.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+      "change.command.not-allowed",
+    );
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBeforeBad);
+
+    // 3b. Delivery starts: the declared write path is modified and committed.
+    writeFileSync(
+      join(composition.root, "packages/core/src/domain/probe.ts"),
+      "export const probe = 2;\n",
+      "utf8",
+    );
+    git(composition.root, ["add", "packages/core/src/domain/probe.ts"]);
+    git(composition.root, ["commit", "-m", `feat(${REF}): land the probe`]);
+
+    // 3c. F-4, F-11: the lint runs with the merge-base allowlist, the started
+    //     diff, the mirrors and the gate names and passes the contract.
     const lint = await run(composition, ["lint", "change", REF]);
     expect(lint.exitCode).toBe(0);
     const lintData = dataOf(lint);
     expect(lintData.verdict).toBe("pass");
     expect((lintData.mirrors as { readonly missing?: readonly string[] }).missing).toEqual([]);
 
-    // 3b. N-2: a later trailer-less evidence commit must not fail the provenance
+    // 3d. N-2: a later trailer-less evidence commit must not fail the provenance
     //     step; the trailer is read from the contract's own writing commit.
     writeFileSync(join(composition.root, FOLDER, "evidence.md"), "the evidence\n", "utf8");
     git(composition.root, ["add", `${FOLDER}/evidence.md`]);

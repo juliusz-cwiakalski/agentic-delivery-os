@@ -64,6 +64,7 @@ export type LintChangeCode = (typeof LINT_CHANGE_FAILURE_CODES)[number];
 export const LINT_CHANGE_WARNING_KINDS = [
   "change.paths.undeclared",
   "change.paths.not-started",
+  "change.paths.capped",
   "ci-mirror-missing",
   "flag-escalation",
   "measure",
@@ -161,6 +162,8 @@ export type LintChangeRuntime = {
   readonly allowlist: readonly (readonly string[])[];
   readonly worktreeRoot: string;
   readonly pathExists: (path: string) => boolean;
+  /** The path/glob walk's own caps, disclosed beside the path step (N-15). */
+  readonly pathCaps?: () => readonly string[];
   /** `undefined` is an unreadable diff: the diff rules are reported, never guessed. */
   readonly diff: readonly string[] | undefined;
   readonly secretScan: (value: string) => boolean;
@@ -227,7 +230,7 @@ const TITLE_DETERMINERS = new Set([
  * "Database migration and index cleanup" is refused, and a legitimately
  * capitalised verb is accepted.
  */
-const PHASE_TITLE_VERBS = new Set([
+export const PHASE_TITLE_VERBS = new Set([
   "add",
   "adopt",
   "align",
@@ -255,6 +258,7 @@ const PHASE_TITLE_VERBS = new Set([
   "deliver",
   "derive",
   "detect",
+  "dispatch",
   "document",
   "enforce",
   "ensure",
@@ -262,6 +266,7 @@ const PHASE_TITLE_VERBS = new Set([
   "expose",
   "extend",
   "extract",
+  "finalize",
   "fix",
   "gate",
   "guard",
@@ -269,6 +274,7 @@ const PHASE_TITLE_VERBS = new Set([
   "harden",
   "implement",
   "improve",
+  "install",
   "instruct",
   "introduce",
   "keep",
@@ -276,7 +282,9 @@ const PHASE_TITLE_VERBS = new Set([
   "limit",
   "make",
   "map",
+  "merge",
   "migrate",
+  "mount",
   "move",
   "note",
   "open",
@@ -287,10 +295,12 @@ const PHASE_TITLE_VERBS = new Set([
   "record",
   "reconcile",
   "refactor",
+  "release",
   "remove",
   "rename",
   "replace",
   "restrict",
+  "resume",
   "retire",
   "review",
   "run",
@@ -300,6 +310,7 @@ const PHASE_TITLE_VERBS = new Set([
   "simplify",
   "split",
   "stage",
+  "subscribe",
   "support",
   "swap",
   "synchronise",
@@ -307,10 +318,12 @@ const PHASE_TITLE_VERBS = new Set([
   "test",
   "tighten",
   "trim",
+  "uninstall",
   "update",
   "use",
   "validate",
   "verify",
+  "watch",
   "wire",
   "write",
   "remediate",
@@ -336,7 +349,9 @@ export const phaseTitleViolation = (title: string): string | undefined => {
   if (/^[a-z]/u.test(first)) return "a phase title starts with a capitalised verb";
   if (/^[0-9]/u.test(first)) return "a phase title starts with a verb";
   if (!PHASE_TITLE_VERBS.has(first.toLowerCase())) {
-    return "a phase title starts with a verb from the declared list";
+    // N-11: the list is declared where the refusal points, and the rule is
+    // stated as the first-word filter it is.
+    return `a phase title's first word must be a declared verb (a first-word filter): ${[...PHASE_TITLE_VERBS].sort().join(", ")}`;
   }
   return undefined;
 };
@@ -527,7 +542,9 @@ const declaredPathsOf = (document: ContractDocument): readonly DeclaredPath[] =>
 /** Whether a declared path covers a repository path by folder prefix or glob. */
 const coversPath = (declared: string, target: string): boolean => {
   if (declared.endsWith("/")) return target.startsWith(declared);
-  if (declared.includes("*")) return globToRegExp(declared).test(target);
+  if (declared.includes("*") || declared.includes("?")) {
+    return globToRegExp(declared.replace(/\?/gu, "*")).test(target);
+  }
   return false;
 };
 
@@ -915,6 +932,10 @@ const pathStep = (
         detail: `the diff touches ${path} outside every declared path`,
       });
     }
+  }
+  const caps = runtime.pathCaps?.() ?? [];
+  if (caps.length > 0) {
+    warnings.push({ kind: "change.paths.capped", field: "work", detail: caps.join("; ") });
   }
   return { findings, warnings };
 };

@@ -264,6 +264,46 @@ describe("TC-CONTRACT-008 rule 3: a command is defined once and cited by name", 
     expect(result.failures.map((failure) => failure.field)).toContain("work.commands[1].name");
   });
 
+  test("a second inline copy of one vector with a differing expectation is refused on write (F-18)", () => {
+    const base = document();
+    const mismatched = {
+      ...base,
+      work: {
+        ...base.work,
+        phases: base.work.phases.map((phase, phaseIndex) =>
+          phaseIndex !== 0
+            ? phase
+            : {
+                ...phase,
+                steps: phase.steps.map((step, stepIndex) =>
+                  stepIndex !== 0
+                    ? step
+                    : {
+                        ...step,
+                        verify: [
+                          {
+                            kind: "spec" as const,
+                            spec: {
+                              argv: ["bun", "test", "x.test.ts"],
+                              cwd: ".",
+                              origin: "author" as const,
+                              expect: { exit: 1 },
+                            },
+                          },
+                        ],
+                      },
+                ),
+              },
+        ),
+      },
+    };
+    const compacted = compactContract(mismatched, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(false);
+    if (compacted.ok) return;
+    expect(compacted.failures[0]?.code).toBe("change.schema.invalid");
+    expect(compacted.failures[0]?.detail).toContain("declared inline twice");
+  });
+
   test("a citation that resolves to nothing is refused change.ref.unresolved", () => {
     const base = document();
     const emitted = emitContractDocument({

@@ -169,8 +169,55 @@ const longPreflightReport = (): PreflightReport => {
   };
 };
 
+/** Run the delivered `show` handler over one contract and return its data. */
+const runShow = async (text: string, ref: string): Promise<Record<string, unknown>> => {
+  const parsed = parseContractDocument(text, yaml);
+  if (!parsed.ok) throw new Error(`the fixture does not parse: ${JSON.stringify(parsed.failures)}`);
+  const runtime = {
+    readFile: () => undefined,
+    yaml,
+    read: () => ({
+      ok: true as const,
+      ref,
+      folder: `doc/changes/2026-12/2026-12-04--${ref}--stress`,
+      file: `doc/changes/2026-12/2026-12-04--${ref}--stress/chg-${ref}-contract.yaml`,
+      text,
+      document: parsed.document,
+    }),
+    history: () => [],
+    apply: async () => {
+      throw new Error("show never writes");
+    },
+    generatedBy: "contract set@0.1.0",
+    formPath: () => `${process.cwd()}/.ai/local/contracts/${ref}-form.yaml`,
+    writeForm: () => true,
+  };
+  const definition = createContractCommandDefinition(runtime);
+  const outcome = (await definition.handler({
+    command: "contract",
+    positionals: ["show", ref],
+    flags: {},
+    argv: ["contract", "show", ref],
+    brand: { binaryName: "jaiship" },
+  } as never)) as { data: Record<string, unknown> };
+  return outcome.data;
+};
+
+const emittedEnvelope = (data: Record<string, unknown>): string =>
+  JSON.stringify(
+    {
+      schemaVersion: "1.0.0",
+      runId: "run-contract-bounds",
+      exitCode: 0,
+      timing: { totalMs: 1 },
+      data,
+    },
+    null,
+    2,
+  );
+
 describe("TC-NFR-005 contract show and the machine outputs stay inside their declared bounds", () => {
-  test("contract show and the machine outputs stay inside their declared bounds", () => {
+  test("contract show and the machine outputs stay inside their declared bounds", async () => {
     const human = renderContractShowText(showData()) ?? "";
 
     // 1. The human render stays inside its declared line and byte bounds.
@@ -178,8 +225,10 @@ describe("TC-NFR-005 contract show and the machine outputs stay inside their dec
     expect(human.split("\n").length).toBeLessThanOrEqual(CONTRACT_SHOW_MAX_LINES);
     expect(new TextEncoder().encode(human).length).toBeLessThanOrEqual(CONTRACT_SHOW_MAX_BYTES);
 
-    // 2. The machine envelope stays inside the declared byte bound.
-    const machine = JSON.stringify({ ok: true, command: "contract", data: showData() });
+    // 2. The machine envelope stays inside the declared byte bound, measured on
+    //    the pretty-printed bytes the command actually emits.
+    const boundedData = await runShow(referenceContract(), "GH-905");
+    const machine = emittedEnvelope(boundedData);
     expect(new TextEncoder().encode(machine).length).toBeLessThanOrEqual(MACHINE_MAX_BYTES);
 
     // 3. The preflight's human report respects its own declared bounds.
@@ -274,7 +323,19 @@ describe("TC-NFR-005b the machine render is bounded and names its truncation (F-
       brand: { binaryName: "jaiship" },
     } as never)) as { data: Record<string, unknown> };
     const data = outcome.data;
-    expect(new TextEncoder().encode(JSON.stringify({ data })).length).toBeLessThanOrEqual(
+    // The printed envelope is what the case measures (F-24).
+    const printed = JSON.stringify(
+      {
+        schemaVersion: "1.0.0",
+        runId: "run-contract-bounds",
+        exitCode: 0,
+        timing: { totalMs: 1 },
+        data,
+      },
+      null,
+      2,
+    );
+    expect(new TextEncoder().encode(printed).length).toBeLessThanOrEqual(
       CONTRACT_SHOW_MACHINE_MAX_BYTES,
     );
     expect(data.truncated).toMatchObject({ reason: "machine-output-bound", maxBytes: 65_536 });

@@ -118,6 +118,37 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
     expect(String((stale.error as { summary?: string } | undefined)?.summary)).toContain("gen-");
   });
 
+  test("a re-confirmation is recorded and a no-change retry replays (N-4)", async () => {
+    const target = createHarness({ contract: CONTRACT_AT_FOUR });
+    harness = target;
+    const confirmArgs = ["classify", CHANGE_REF, "--confirm", "contract"];
+    const confirmFlags = { "--confirm": "contract", "--role": "pm" } as const;
+
+    const first = await invoke(target, confirmArgs, confirmFlags);
+    expect(first.replayed).toBe(false);
+    const remove = await invoke(
+      target,
+      ["classify", CHANGE_REF, "--remove", "contract", "--reason", "VFACT-02"],
+      { "--remove": "contract", "--reason": "VFACT-02", "--role": "pm" },
+    );
+    expect(remove.replayed).toBe(false);
+    const events = (): number =>
+      target.events().filter((event) => event.kind === "change.classified").length;
+    expect(events()).toBe(2);
+
+    // The re-confirm repeats the first request but leaves a different flag
+    // state, so it is a recorded event, not a duplicate of the first confirm.
+    const reconfirm = await invoke(target, confirmArgs, confirmFlags);
+    expect(reconfirm.replayed).toBe(false);
+    expect(events()).toBe(3);
+    expect(storedContract(target).flags.active).toContain("contract");
+
+    // A plain retry of the last classification answers as a replay.
+    const retry = await invoke(target, confirmArgs, confirmFlags);
+    expect(retry.replayed).toBe(true);
+    expect(events()).toBe(3);
+  });
+
   test("an owner-signed flag is removable (F-27)", async () => {
     const target = createHarness({
       contract: CONTRACT_AT_FOUR,

@@ -312,17 +312,27 @@ const setHandler = async (
       `the section ${sectionFlag} changes only through contract classify ${ref}; next: contract classify ${ref}`,
     );
   }
+  // F-12: `set --section` projects the named section out of a document-shaped
+  // form, so the role check covers exactly the section that is written and the
+  // other sections never land. `--section` is bound into the idempotency key, so
+  // the whole-document command is not answered as its replay.
   const document =
     sectionFlag === undefined
       ? form.value
       : isRecord(form.value) && Object.hasOwn(form.value, sectionFlag)
-        ? form.value
+        ? { [sectionFlag]: form.value[sectionFlag] }
         : { [sectionFlag]: form.value };
   return applyAndReport(runtime, {
     changeRef: ref,
     role,
     verb: "set",
-    idempotencyKey: deriveChangeIdempotencyKey(["contract", "set", ref, form.text]),
+    idempotencyKey: deriveChangeIdempotencyKey([
+      "contract",
+      "set",
+      ref,
+      sectionFlag ?? "",
+      form.text,
+    ]),
     generatedBy: generatedByFor(runtime, "set"),
     ...expectationFlags(flags),
     ...(sectionFlag === undefined ? {} : { section: sectionFlag }),
@@ -525,9 +535,13 @@ const showHandler = (
     ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
     nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
   };
-  // F-24: the machine render is bounded like the human render (NFR-6) and names
-  // its truncation; a reader is never silently handed a clipped document.
-  const bytes = new TextEncoder().encode(JSON.stringify({ data: full })).length;
+  // F-24: the bound is measured on the bytes the command emits — the
+  // pretty-printed envelope, not a compact inner render — plus a small reserve
+  // for the envelope's fixed members. The truncation names its bound.
+  const ENVELOPE_RESERVE_BYTES = 1024;
+  const bytes =
+    new TextEncoder().encode(JSON.stringify({ data: full }, null, 2)).length +
+    ENVELOPE_RESERVE_BYTES;
   if (bytes <= CONTRACT_SHOW_MACHINE_MAX_BYTES) return { data: full };
   const omittedSections = Object.entries(sections)
     .filter(([, value]) => Array.isArray(value))

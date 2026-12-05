@@ -5,7 +5,14 @@
  * every occurrence reported by path (GH-435 F-5, AC-F5-4, DEC-9, DM-5).
  */
 import { describe, expect, test } from "bun:test";
-import { deriveChangedLiterals, parseContractValue, runPreflight } from "@delivery-os/core";
+import {
+  deriveChangedLiterals,
+  deriveChangedLiteralsReport,
+  MAX_CHANGED_LITERALS,
+  MAX_PREFLIGHT_LITERAL_OCCURRENCES,
+  parseContractValue,
+  runPreflight,
+} from "@delivery-os/core";
 import {
   baseValue,
   CHANGE_REF,
@@ -159,10 +166,38 @@ describe("TC-PREFLIGHT-004 the literal search discloses its caps and reads liter
     expect(derived).toContain("newGuardName");
     expect(derived).toContain("oldGuardName");
 
+    // F-23: documentation and generated file names cannot spend the changed-line
+    // cap before the change's own code literals are reached.
+    const manyDocPaths = Array.from(
+      { length: 80 },
+      (_, index) => `doc/spec/features/generated-${String(index)}.md`,
+    );
+    const withDocs = deriveChangedLiteralsReport({
+      declaredPaths: [],
+      diff: [...manyDocPaths, "packages/core/src/domain/probe.ts"],
+      changedLines: ["+const codeGuardName = 1;"],
+    });
+    expect(withDocs.literals).toContain("codeGuardName");
+    expect(MAX_CHANGED_LITERALS).toBe(40);
+    const overflowing = deriveChangedLiteralsReport({
+      declaredPaths: [],
+      diff: ["packages/core/src/domain/probe.ts"],
+      changedLines: Array.from(
+        { length: MAX_CHANGED_LITERALS + 5 },
+        (_, index) => `+const guardName${String(index)} = 1;`,
+      ),
+    });
+    expect(overflowing.truncated).toBe(true);
+
     // F-33: the 5,000-file cap, the 256 KiB per-file skip and a read error are
     // reported in the literals section rather than swallowed.
     const harness = createPreflightHarness({
       literals: [CHANGED_LITERALS[0]],
+      literalCaps: () => [
+        "the changed-line diff is bounded at 8388608 bytes",
+        "the 40-literal cap truncated the changed-line set",
+      ],
+      pathCaps: () => ["a glob walk reads at most 20000 files"],
       searchLiteral: () => ({
         occurrences: [],
         filesRead: 42,
@@ -179,8 +214,37 @@ describe("TC-PREFLIGHT-004 the literal search discloses its caps and reads liter
       expect(literals?.detail).toContain("5,000-file cap");
       expect(literals?.detail).toContain("2 files skipped over 256 KiB");
       expect(literals?.detail).toContain("1 unreadable files");
+      // N-15: the changed-line bound, the literal cap and the glob cap are all
+      // disclosed beside the result.
+      expect(literals?.detail).toContain("8388608 bytes");
+      expect(literals?.detail).toContain("40-literal cap");
+      expect(outcome.report.checks[0]?.detail).toContain("20000 files");
     } finally {
       harness.dispose();
+    }
+
+    // N-10: the reported occurrence list is bounded and names its truncation.
+    const manyOccurrences = createPreflightHarness({
+      literals: [CHANGED_LITERALS[0]],
+      searchLiteral: (literal) => ({
+        occurrences: Array.from({ length: 260 }, (_, index) => ({
+          literal,
+          path: `packages/core/src/probe-${String(index)}.ts`,
+          surface: "repository" as const,
+        })),
+        filesRead: 260,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
+    });
+    try {
+      const outcome = await runPreflight(manyOccurrences.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      expect(outcome.report.literals).toHaveLength(MAX_PREFLIGHT_LITERAL_OCCURRENCES);
+      expect(outcome.report.checks[3]?.detail).toContain("200-occurrence cap omitted 60");
+    } finally {
+      manyOccurrences.dispose();
     }
   });
 });

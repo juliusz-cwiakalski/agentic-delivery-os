@@ -726,6 +726,7 @@ export {
   type LintChangeWarning,
   type LintChangeWarningKind,
   lintChange,
+  PHASE_TITLE_VERBS,
   phaseTitleViolation,
 } from "./lint-change.js";
 export {
@@ -891,6 +892,10 @@ export {
 export {
   citationParts,
   deriveChangedLiterals,
+  deriveChangedLiteralsReport,
+  type DerivedChangedLiterals,
+  MAX_CHANGED_LITERALS,
+  MAX_PREFLIGHT_LITERAL_OCCURRENCES,
   PREFLIGHT_CHECK_IDS,
   PREFLIGHT_CHECK_STATUSES,
   PREFLIGHT_GATE_SET,

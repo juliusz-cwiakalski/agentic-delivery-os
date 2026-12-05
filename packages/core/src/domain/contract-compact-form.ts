@@ -133,20 +133,49 @@ const commandName = (sequence: number): string => `cmd-${String(sequence).padSta
 const specKey = (spec: ContractCommandSpec): string =>
   JSON.stringify([spec.argv, spec.cwd, spec.expect?.exit ?? null, spec.origin]);
 
+/** The vector identity without the expectation, so a disagreeing duplicate is visible. */
+const vectorKey = (spec: ContractCommandSpec): string =>
+  JSON.stringify([spec.argv, spec.cwd, spec.origin]);
+
+const exitOf = (spec: ContractCommandSpec): number | null => spec.expect?.exit ?? null;
+
 /** Rule 3's definition registry: existing definitions plus the names already in use. */
 const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = []) => {
   const definitions: ContractCommandDefinition[] = [];
   const byKey = new Map<string, string>();
   const byName = new Map<string, string>();
+  const byVector = new Map<string, { readonly exit: number | null; readonly name: string }>();
+  const failures: ContractFailure[] = [];
   let sequence = 1;
   for (const definition of existing) {
     definitions.push(definition);
     byKey.set(specKey(definition.spec), definition.name);
     byName.set(definition.name, specKey(definition.spec));
+    byVector.set(vectorKey(definition.spec), {
+      exit: exitOf(definition.spec),
+      name: definition.name,
+    });
   }
 
-  /** Define a command once; the same vector and expectation returns the same name. */
+  /**
+   * Define a command once; the same vector and expectation returns the same
+   * name. F-18, rule 3: a second inline copy of one vector whose expectation
+   * differs is refused on write, never stored as a second definition.
+   */
   const define = (spec: ContractCommandSpec): string => {
+    const vector = vectorKey(spec);
+    const known = byVector.get(vector);
+    if (known !== undefined) {
+      if (known.exit !== exitOf(spec)) {
+        failures.push(
+          invalid(
+            "work.commands",
+            `the command ${spec.argv.join(" ")} is declared inline twice with exits ${String(known.exit)} and ${String(exitOf(spec))}`,
+          ),
+        );
+      }
+      return known.name;
+    }
     const key = specKey(spec);
     const already = byKey.get(key);
     if (already !== undefined) return already;
@@ -159,10 +188,11 @@ const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = 
     definitions.push({ name, spec });
     byKey.set(key, name);
     byName.set(name, key);
+    byVector.set(vector, { exit: exitOf(spec), name });
     return name;
   };
 
-  return { definitions, define };
+  return { definitions, define, failures };
 };
 
 type CommandRegistry = ReturnType<typeof createCommandRegistry>;
@@ -278,6 +308,11 @@ export const compactContract = (
     if (compacted === undefined) return obligation;
     return { ...obligation, command: compacted };
   });
+
+  // F-18, rule 3: a second inline copy of one vector with a differing
+  // expectation is refused on write; the stored form never carries two
+  // definitions of one command with different exits.
+  if (registry.failures.length > 0) return { ok: false, failures: registry.failures };
 
   return {
     ok: true,

@@ -8,7 +8,7 @@
  * report. A structural half asserts there is no second write path.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
@@ -117,6 +117,54 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     expect(document.work.phases[1]?.steps[0]?.id).toBe("PH-02-S01");
     const bytes = target.readContractFile() ?? "";
     expect(bytes).not.toContain("alias");
+  });
+
+  test("a commit-primitive refusal keeps its declared code and kind (F-3)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const itemPath = join(target.root, "item-f3.yaml");
+    writeFileSync(
+      itemPath,
+      '{section: "criteria", item: {type: "example", statement: "the F-3 criterion"}}\n',
+      "utf8",
+    );
+    target.setCommitRefusal(true);
+    const refused = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "criteria", "--from-file", itemPath],
+      { "--section": "criteria", "--from-file": itemPath, "--role": "contract-author" },
+    );
+    const error = refused.error as { readonly kind?: unknown; readonly code?: unknown } | undefined;
+    expect(error?.kind).toBe("commit");
+    expect(error?.code).toBe("commit.staging-blocked-untracked");
+    // The file and the event were rolled back, so no byte landed.
+    expect(storedContract(target).criteria).toHaveLength(2);
+    expect(target.commits).toHaveLength(0);
+  });
+
+  test("a receipt with no stored document refuses with a declared code (N-16)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const itemPath = join(target.root, "item-n16.yaml");
+    writeFileSync(
+      itemPath,
+      '{section: "criteria", item: {type: "example", statement: "the N-16 criterion"}}\n',
+      "utf8",
+    );
+    const args = ["add", CHANGE_REF, "--section", "criteria", "--from-file", itemPath];
+    const flags = {
+      "--section": "criteria",
+      "--from-file": itemPath,
+      "--role": "contract-author",
+    } as const;
+    const first = await invoke(target, args, flags);
+    expect(first.arm).toBe("contract");
+    // Remove the stored file by hand; the receipt stays in the capsule.
+    rmSync(join(target.root, target.folder, "chg-GH-901-contract.yaml"));
+    const retried = await invoke(target, args, flags);
+    const error = retried.error as { readonly code?: unknown } | undefined;
+    expect(error?.code).toBe("change.schema.invalid");
+    expect(String(retried.error)).not.toContain("fallback.internal");
   });
 
   test("the change modules import the delivered transaction and expose no second write function", () => {

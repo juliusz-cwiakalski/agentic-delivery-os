@@ -175,7 +175,12 @@ export type PreflightCommandRun = {
 };
 
 /** A ticket's typed block, read through the tracker primitive and injected here. */
-export const PREFLIGHT_TYPED_BLOCK_STATES = ["read", "absent", "malformed"] as const;
+export const PREFLIGHT_TYPED_BLOCK_STATES = [
+  "read",
+  "absent",
+  "malformed",
+  "unreadable",
+] as const;
 
 /** One typed-block state. */
 export type PreflightTypedBlockState = (typeof PREFLIGHT_TYPED_BLOCK_STATES)[number];
@@ -213,6 +218,8 @@ export type PreflightRuntime = {
   readonly worktreeRoot: string;
   readonly headSha?: () => Promise<string | undefined>;
   readonly pathExists: (path: string) => boolean;
+  /** The path/glob walk's own caps, disclosed beside the citations result (N-15). */
+  readonly pathCaps?: () => readonly string[];
   /** Whether one `path#anchor` anchor resolves to the named symbol in that file. */
   readonly anchorResolves: (path: string, anchor: string) => boolean;
   /** The injected version resolver: the only version source, and never a registry. */
@@ -225,6 +232,11 @@ export type PreflightRuntime = {
    * per run and never caches a set across runs.
    */
   readonly literals: (changeRef: string) => Promise<readonly string[]>;
+  /**
+   * The changed-literal derivation's own caps and any truncation, disclosed
+   * beside the literals result (N-15). Absent discloses nothing.
+   */
+  readonly literalCaps?: () => readonly string[];
   /** The offline search over the four declared surfaces. */
   readonly searchLiteral: (literal: string) => PreflightLiteralSearch;
   /** The gate names the CI configuration declares. */
@@ -243,7 +255,7 @@ export type PreflightRuntime = {
    */
   readonly milestone?:
     | ContractMilestoneExpectation
-    | ((changeRef: string) => Promise<ContractMilestoneExpectation>);
+    | ((changeRef: string) => Promise<ContractMilestoneExpectation | undefined>);
 };
 
 /** The outcome: the report, or the first miss as the command envelope's refusal. */
@@ -296,7 +308,10 @@ const GENERIC_LITERALS = new Set([
 ]);
 
 /** A search set larger than this is the change's own contract prose, not a literal. */
-const MAX_CHANGED_LITERALS = 40;
+export const MAX_CHANGED_LITERALS = 40;
+
+/** The envelope's reported literal occurrences are capped and the cap named (N-10). */
+export const MAX_PREFLIGHT_LITERAL_OCCURRENCES = 200;
 
 /**
  * Derive the changed-literal set from the change's declared paths and its diff.
@@ -307,19 +322,29 @@ const MAX_CHANGED_LITERALS = 40;
  * contract field that could carry it (the closed schema refuses one), so a
  * contract cannot widen or narrow what the search covers.
  */
-export const deriveChangedLiterals = (input: {
+export type DerivedChangedLiterals = {
+  readonly literals: readonly string[];
+  /** True when the changed-line cap stopped the derivation early (N-15). */
+  readonly truncated: boolean;
+};
+
+/** Derive the changed-literal set and report whether the line cap truncated it. */
+export const deriveChangedLiteralsReport = (input: {
   readonly declaredPaths: readonly string[];
   readonly diff: readonly string[];
   /** The changed lines of the diff (F-23): identifiers changed inside a file. */
   readonly changedLines?: readonly string[];
-}): readonly string[] => {
+}): DerivedChangedLiterals => {
   const literals = new Set<string>();
-  const add = (value: string): void => {
+  let truncated = false;
+  const add = (value: string): boolean => {
     const token = value.trim();
-    if (token.length < MIN_LITERAL_LENGTH) return;
-    if (GENERIC_LITERALS.has(token.toLowerCase())) return;
-    if (/^[0-9]+$/u.test(token)) return;
+    if (token.length < MIN_LITERAL_LENGTH) return false;
+    if (GENERIC_LITERALS.has(token.toLowerCase())) return false;
+    if (/^[0-9]+$/u.test(token)) return false;
+    if (literals.has(token)) return false;
     literals.add(token);
+    return true;
   };
   for (const path of [...input.declaredPaths, ...input.diff]) {
     const segments = path.split("/").filter((segment) => segment.length > 0);
@@ -332,16 +357,34 @@ export const deriveChangedLiterals = (input: {
   }
   // F-23: a literal changed inside a file is searched too, not only a changed
   // file name. The line's identifiers are the candidates; the generic and
-  // numeric filters apply unchanged.
+  // numeric filters apply unchanged. The cap counts only the literals the
+  // changed lines add, so documentation and generated file names cannot spend
+  // it before the change's own code literals are reached.
+  let lineLiterals = 0;
   for (const line of input.changedLines ?? []) {
-    if (literals.size >= MAX_CHANGED_LITERALS) break;
     for (const token of line.match(/[A-Za-z_][A-Za-z0-9_-]{3,}/gu) ?? []) {
-      if (literals.size >= MAX_CHANGED_LITERALS) break;
-      add(token);
+      if (lineLiterals >= MAX_CHANGED_LITERALS) {
+        truncated = true;
+        break;
+      }
+      if (add(token)) lineLiterals += 1;
+    }
+    if (lineLiterals >= MAX_CHANGED_LITERALS) {
+      truncated = true;
+      break;
     }
   }
-  return [...literals].sort((left, right) => left.localeCompare(right, "en"));
+  return {
+    literals: [...literals].sort((left, right) => left.localeCompare(right, "en")),
+    truncated,
+  };
 };
+
+export const deriveChangedLiterals = (input: {
+  readonly declaredPaths: readonly string[];
+  readonly diff: readonly string[];
+  readonly changedLines?: readonly string[];
+}): readonly string[] => deriveChangedLiteralsReport(input).literals;
 
 /** The `path#anchor` parts of one citation, or the path alone. */
 export const citationParts = (citation: string): { path: string; anchor?: string } => {
@@ -380,32 +423,13 @@ const miss = (input: {
 });
 
 /**
- * Renumber the report's misses so two different misses never share an `RFIND-`
- * (F-38). The same miss keeps its derivation; only a collision takes the next
- * free number, so the run stays deterministic.
+ * F-38/DM-4: the envelope-only `RFIND-` is derived from the miss's own identity
+ * and is never renumbered inside a run. The same miss therefore yields the same
+ * identifier whether or not another miss is present; a digest collision between
+ * two different misses is possible and is disclaimed by NFR-12, because the
+ * mechanical identifier is not a stored identifier and a durable finding record
+ * is T4-owned.
  */
-const uniqueFindings = (misses: readonly PreflightMiss[]): readonly PreflightMiss[] => {
-  const used = new Set<string>();
-  return misses.map((entry) => {
-    let finding = entry.finding;
-    if (used.has(finding)) {
-      const digits = /^RFIND-([0-9]+)$/u.exec(finding)?.[1] ?? "01";
-      const width = digits.length;
-      let value = Number.parseInt(digits, 10);
-      for (let step = 0; step < 100_000; step += 1) {
-        value += 1;
-        const candidate = `RFIND-${String(value).padStart(width, "0")}`;
-        if (!used.has(candidate)) {
-          finding = candidate;
-          break;
-        }
-      }
-    }
-    used.add(finding);
-    return finding === entry.finding ? entry : { ...entry, finding };
-  });
-};
-
 /** The bounded read refusal: a missing or unreadable contract is not a miss list. */
 const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
   const report: PreflightReport = {
@@ -515,6 +539,9 @@ const citationCheck = (
       checked,
       subject: `${String(document.facts.length)} cited facts`,
       misses,
+      ...(runtime.pathCaps === undefined
+        ? {}
+        : { detail: runtime.pathCaps().join("; ") || "the path walk is uncapped" }),
     },
     proposals,
   };
@@ -652,7 +679,7 @@ const literalCheck = (input: {
   readonly report: PreflightCheckReport;
   readonly occurrences: readonly PreflightLiteralOccurrence[];
 } => {
-  const occurrences: PreflightLiteralOccurrence[] = [];
+  const all: PreflightLiteralOccurrence[] = [];
   let filesRead = 0;
   let truncated = false;
   let skippedOversized = 0;
@@ -664,14 +691,21 @@ const literalCheck = (input: {
     skippedOversized += search.skippedOversized;
     for (const path of search.unreadable) unreadable.add(path);
     for (const occurrence of search.occurrences) {
-      occurrences.push({ literal, path: occurrence.path, surface: occurrence.surface });
+      all.push({ literal, path: occurrence.path, surface: occurrence.surface });
     }
   }
+  // N-10: the reported occurrence list is bounded and the truncation is named.
+  const occurrences = all.slice(0, MAX_PREFLIGHT_LITERAL_OCCURRENCES);
+  const omittedOccurrences = all.length - occurrences.length;
   // F-33: the caps and the read errors are disclosed beside the result, never
   // silent.
   const disclosure = [
-    `${String(occurrences.length)} occurrences reported with their path and surface`,
+    `${String(all.length)} occurrences found, ${String(occurrences.length)} reported with their path and surface`,
+    ...(omittedOccurrences === 0
+      ? []
+      : [`the ${String(MAX_PREFLIGHT_LITERAL_OCCURRENCES)}-occurrence cap omitted ${String(omittedOccurrences)}`]),
     `${String(filesRead)} files read`,
+    ...(input.runtime.literalCaps?.() ?? []),
     ...(truncated ? ["the 5,000-file cap truncated the walk"] : []),
     ...(skippedOversized === 0 ? [] : [`${String(skippedOversized)} files skipped over 256 KiB`]),
     ...(unreadable.size === 0 ? [] : [`${String(unreadable.size)} unreadable files`]),
@@ -805,7 +839,9 @@ const typedBlockCheck = (
           ? "the ticket carries no typed block to check"
           : typedBlock.state === "absent"
             ? "the ticket carries no typed block to check"
-            : `the typed block does not parse (${typedBlock.detail ?? "malformed"})`,
+            : typedBlock.state === "unreadable"
+              ? "the tracker could not be read, so the typed block is unknown; nothing is assumed absent"
+              : `the typed block does not parse (${typedBlock.detail ?? "malformed"})`,
     };
   }
   const misses: PreflightMiss[] = [];
@@ -1000,13 +1036,7 @@ export const runPreflight = async (
     obligations,
     typedBlock,
   ];
-  const renumbered = uniqueFindings(rawChecks.flatMap((check) => check.misses));
-  let cursor = 0;
-  const checks: readonly PreflightCheckReport[] = rawChecks.map((check) => {
-    const slice = renumbered.slice(cursor, cursor + check.misses.length);
-    cursor += check.misses.length;
-    return { ...check, misses: slice };
-  });
+  const checks: readonly PreflightCheckReport[] = rawChecks;
   const misses = checks.flatMap((check) => check.misses);
   const byCategory: Record<string, number> = {};
   for (const entry of misses) byCategory[entry.category] = (byCategory[entry.category] ?? 0) + 1;
