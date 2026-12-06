@@ -217,7 +217,19 @@ notes:
       17:47:28Z. Only pr_creation remains."
     type: info
     date: "2026-12-06"
-  - text: "Documentation impact to reconcile in phase 7: the plan-schema page's"
+  - text: "Phase 11 pr_creation: pull request opened at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/465
+      (PR #465), title 'fix(GH-464): serve the plan read of a contract under the
+      contract node budget', base main-tools, head
+      fix/GH-464/contract-plan-read-budget. Existence was checked first (none),
+      the branch was published at e2468323e through the push seam after a PASS
+      range gate over 39 commits, and the pr-manager committed the phase-10 DoD
+      note as 358ec3651 and re-ran the range gate at the new head (PASS, 40
+      commits, 0 offending). Merge authority stays with the owner; the PR is
+      left open for review."
+    type: info
+    date: "2026-12-06"
+  - text: "Documentation impact to reconcile in phase 7: the plan-schema page's
       artifact-precedence and edge-case text should state that a contract
       projection is read under the contract's own node budget while a
       plan-shaped document keeps the configuration budget; the contract page
