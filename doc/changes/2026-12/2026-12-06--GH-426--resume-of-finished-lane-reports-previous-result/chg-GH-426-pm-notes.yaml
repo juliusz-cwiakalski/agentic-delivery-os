@@ -727,3 +727,57 @@ notes:
       published on the change arm with this default and this expiry."
     type: blocker
     date: "2026-12-06"
+  - text: "Resumed on a fresh dispatch with the judgment seats moved to
+      deepseek/deepseek-flash for the duration. The stray `&1` was deleted on the
+      owner's instruction and not committed. Divergence at resume: HEAD 13 commits
+      ahead of origin/main-tools and 1 behind (base cf545753f, main-tools
+      0f40b599); the pr_creation sync is unspent and handles it. The typed question
+      about the unavailable seat is answered by events and is closed with the
+      gate's own result."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md):
+      3 blocking (1 critical, 2 major), 5 advisory. 2-B1 critical: TC-RBIND-002
+      Row A and TC-RBIND-003 assert partial at exit 1 over an open pull request
+      whose URL resolves, but the delivered artifact-first derivation answers
+      pr-open (projection success, exit 0) carrying the harness outcome
+      premature-end; both cases would fail WITH the change present, and the
+      TC-RBIND-001 versus TC-RBIND-003 non-vacuity argument collapses because the
+      completion marker does not gate the artifact arm; TC-RBIND-003 also
+      contradicts AC-F1-3's own `with no decisive artifact read` condition. The fix
+      is attribution, not a token difference: TC-RBIND-002 Row A must assert the
+      answer at E_new with observedRun {startedAt: B_new, endedAt: E_new} and the
+      run's own message M2 rather than M1, at whatever token the derivation
+      answers; TC-RBIND-003 must remove the decisive artifact so partial and
+      premature-end are the truthful classifier outcome, and R-2 must be rebuilt
+      around the artifact read rather than the marker. 2-B2 major: the park
+      recovery path's parked-lease-lost return appends NO terminal record (the
+      write point's !leaseLost guard at dispatch.ts:1319 refuses it), which the
+      spec states and the record's own Context says; TDR-0088 D7 and test-plan CB-5
+      group it with the record-appending returns, and D7's citation range misses
+      :1916-1923. 2-B3 major: TDR-0088 D1 item 2, the `rule stated exactly`, omits
+      the outcome routing and mislabels C0d/C0e/C0f - it says any end found in the
+      re-read is the ladder's, where the spec routes only an interrupted end to the
+      ladder, succeeded/failed to the completed-session path, and no end to the
+      act's own answer. Advisories: 2-A1 the test plan's reference summary still
+      cites spec v2.0 and the old ranges; 2-A2 the record's Rows A to H references
+      versus the test plan's A to J; 2-A3 TC-RBIND-001's precondition describes a
+      close after B_new while the guarded runner closes at once; 2-A4 the plan
+      header cites test plan v2.0 and TDR-0088 494 lines; 2-A5 the test plan's v2.2
+      history note still says a 50 000 ms withhold. Iteration-1 closure: 1-B1 is
+      not fully closed (its residual is 2-B1); 1-B2 to 1-B9 are closed, with 2-B2
+      and 2-B3 as record-text residuals of 1-B3. Reopen target: test_planning
+      (2-B1 and CB-5); the record's D1/D7 are corrected out-of-band before PH-01
+      stages it; specification is not reopened (the spec is correct on both
+      points)."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: two consecutive gates found the same class of defect in a different
+      place - iteration 1 found the end rule contradictory, iteration 2 found two
+      cases asserting a token the delivered derivation cannot return. Both are
+      artifacts describing delivered behaviour without replaying the consumer. The
+      lesson from CR-1 is not yet internalised at the test-plan layer: an assertion
+      about what a command answers must be derived from the derivation's own arms,
+      not from the token the case's narrative wants."
+    type: retro
+    date: "2026-12-06"
