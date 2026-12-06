@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -34,6 +34,7 @@ criteria:
   - {id: "AC-04", type: "property", statement: "Given a contract below the configuration node budget, when the plan read, the plan validation and the commit scope run, then their output is byte-identical to the base output, whose expected bytes are inline in the test file."}
   - {id: "AC-05", type: "example", statement: "Given a citation whose anchor targets a path inside an above-2,048-node contract, when preflight resolves the anchor, then the anchor resolves because a target whose basename matches `CONTRACT_FILE_PATTERN` is parsed under the contract node budget, while an anchor inside an above-2,048-node non-contract YAML document stays unresolved under the configuration budget."}
   - {id: "AC-06", type: "property", statement: "Given the four current-truth pages `feature-plan-schema.md`, `feature-contract.md`, `feature-config-layer.md` and `nonfunctional.md`, when they are read together, then the configuration budget (2,048 nodes for configuration documents) and the contract/derived budget (262,144 visits from the 256 KiB cap) are stated distinctly and consistently, and no flat 2,048 parser bound is left contradicting the contract budget."}
+  - {id: "AC-07", type: "example", statement: "Given the above-2,048-node contract in a scratch checkout, when the production composition reads it through `contract show` and `contract ids`, then both exit 0 and echo the contract under the contract node budget, not as an unreadable document."}
 facts:
   - {id: "VFACT-01", statement: "The one YAML parser selects its node budget from the document label rather than the document kind.",
      check: {kind: "read", target: "packages/adapters/src/file/yaml-parser.ts#parseConfigYaml", observed: "The budget is set from the label `contract` alone; MAX_NODES is 2,048 and CONTRACT_NODE_BUDGET is CONTRACT_MAX_BYTES (262,144), and no other document reaches the contract budget."}}
