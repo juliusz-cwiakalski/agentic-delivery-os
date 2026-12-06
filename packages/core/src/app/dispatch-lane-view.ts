@@ -194,6 +194,9 @@ export const readOperatorStatus = async (input: {
               sessionId: record.sessionId,
               readable: observation.readable,
               run: observation.readable ? observation.run : null,
+              ...(observation.readable && observation.neverStarted === true
+                ? { neverStarted: true }
+                : {}),
             });
           } catch {
             return sessionActivityOf({

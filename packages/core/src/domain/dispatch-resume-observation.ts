@@ -26,8 +26,18 @@ export type RunObservationRead =
   | {
       /** The recorded session row was read (the `ok` and `no-message` arms). */
       readonly readable: true;
-      /** The row's run-lifecycle facts; `null` when the row carries none. */
+      /**
+       * The row's run-lifecycle facts; `null` when the row carries none.
+       */
       readonly run: DispatchTranscriptRun | null;
+      /**
+       * GH-426 F-4/DM-2 (review F-6): the row HAS the run-lifecycle columns but
+       * has never started a run, so `run` is `null` for a different reason than
+       * the column-less row: the status predicate reads `idle` with a null
+       * instant, and the start step treats it as "no start yet" rather than an
+       * unobservable source.
+       */
+      readonly neverStarted?: boolean;
     }
   | {
       /**
@@ -49,8 +59,16 @@ export const RESUME_UNOBSERVABLE_READ = "activity-unobservable" as const;
  * and `unreadable` read no row and are the unobservable source.
  */
 export const runObservationOf = (result: DispatchTranscriptResult): RunObservationRead => {
-  if (result.ok) return { readable: true, run: result.run ?? null };
-  if (result.reason === "no-message") return { readable: true, run: result.run ?? null };
+  // The declared optional's absence means "the row has the columns and no run
+  // has started"; an explicit `null` (or no member on a contract-typed read that
+  // cannot express absence) means "the row carries no run-lifecycle columns".
+  const neverStarted = result.run === undefined;
+  if (result.ok) {
+    return { readable: true, run: result.run ?? null, ...(neverStarted ? { neverStarted } : {}) };
+  }
+  if (result.reason === "no-message") {
+    return { readable: true, run: result.run ?? null, ...(neverStarted ? { neverStarted } : {}) };
+  }
   return { readable: false };
 };
 
@@ -100,13 +118,13 @@ export type ObservedRunFacts = {
 /** The start step's decision (Appendix B A1 to A3). */
 export type RunStartDecision =
   /** A1: the source cannot answer; the not-observed answer ends the iteration. */
-  | { readonly kind: "unobservable" }
+  | { readonly decision: "unobservable" }
   /** A2: the bound expired with no run start later than the reference instant. */
-  | { readonly kind: "not-started" }
+  | { readonly decision: "not-started" }
   /** A3: this iteration's run started. */
-  | { readonly kind: "started"; readonly startedAt: string }
+  | { readonly decision: "started"; readonly startedAt: string }
   /** No start yet and the bound has not expired: observe again at the cadence. */
-  | { readonly kind: "observing" };
+  | { readonly decision: "observing" };
 
 /** The start step's inputs: injected data only. */
 export type RunStartInput = {
@@ -131,31 +149,42 @@ export type RunStartInput = {
  */
 export const decideRunStart = (input: RunStartInput): RunStartDecision => {
   if (!input.declaredCapability || input.sessionId === null || input.sessionId.length === 0) {
-    return { kind: "unobservable" };
+    return { decision: "unobservable" };
   }
-  if (!input.read.readable) return { kind: "unobservable" };
+  if (!input.read.readable) return { decision: "unobservable" };
   const run = input.read.run;
   // A row without run-lifecycle columns carries no fact to attribute: the
-  // source cannot answer (DM-6's null, the older generation).
-  if (run === null) return { kind: "unobservable" };
+  // source cannot answer (DM-6's null, the older generation). A row that HAS
+  // them but has never started a run is not unobservable — it simply has no
+  // start later than the reference instant yet (review F-6).
+  if (run === null) {
+    if (input.read.neverStarted === true) {
+      const reference = instantOf(input.referenceInstant);
+      const now = instantOf(input.now);
+      const expired =
+        reference !== null && now !== null && now - reference >= Math.max(0, input.boundMs);
+      return expired ? { decision: "not-started" } : { decision: "observing" };
+    }
+    return { decision: "unobservable" };
+  }
   if (laterThan(run.startedAt, input.referenceInstant)) {
-    return { kind: "started", startedAt: run.startedAt };
+    return { decision: "started", startedAt: run.startedAt };
   }
   const reference = instantOf(input.referenceInstant);
   const now = instantOf(input.now);
   const expired =
     reference !== null && now !== null && now - reference >= Math.max(0, input.boundMs);
-  return expired ? { kind: "not-started" } : { kind: "observing" };
+  return expired ? { decision: "not-started" } : { decision: "observing" };
 };
 
 /** The end step's decision (Appendix B B1 to B3). */
 export type RunEndDecision =
   /** B1: the run's published end, at or after its start, with its outcome. */
-  | { readonly kind: "ended"; readonly run: ObservedRunFacts }
+  | { readonly decision: "ended"; readonly run: ObservedRunFacts }
   /** B2/B3: no end for this run yet (an older end is ignored); observe again. */
-  | { readonly kind: "in-flight" }
+  | { readonly decision: "in-flight" }
   /** The source could not answer. */
-  | { readonly kind: "unobservable" };
+  | { readonly decision: "unobservable" };
 
 /**
  * Decide the end step (Appendix B B) once a start is observed. The previous
@@ -167,13 +196,13 @@ export const decideRunEnd = (input: {
   readonly startedAt: string;
   readonly read: RunObservationRead;
 }): RunEndDecision => {
-  if (!input.read.readable) return { kind: "unobservable" };
+  if (!input.read.readable) return { decision: "unobservable" };
   const run = input.read.run;
-  if (run === null) return { kind: "unobservable" };
-  if (run.endedAt === null || run.outcome === null) return { kind: "in-flight" };
-  if (!atOrAfter(run.endedAt, input.startedAt)) return { kind: "in-flight" };
+  if (run === null) return { decision: "unobservable" };
+  if (run.endedAt === null || run.outcome === null) return { decision: "in-flight" };
+  if (!atOrAfter(run.endedAt, input.startedAt)) return { decision: "in-flight" };
   return {
-    kind: "ended",
+    decision: "ended",
     run: {
       sessionId: input.sessionId,
       startedAt: input.startedAt,
@@ -204,24 +233,24 @@ export const resumeStartBudget = (input: {
 export type LadderDecision =
   /** C0'/C0a/C0e: the run's own end settles the iteration; the derivation runs. */
   | {
-      readonly kind: "completed-session";
+      readonly decision: "completed-session";
       readonly endedAt: string;
       readonly outcome: HarnessRunOutcome;
     }
   /** C0b: the lease is not this invocation's; the delivered lost-lease answer. */
-  | { readonly kind: "lose-lease" }
+  | { readonly decision: "lose-lease" }
   /** C0: a stall is current and no end is observed; observe for one cadence. */
-  | { readonly kind: "hold" }
+  | { readonly decision: "hold" }
   /** C0c: the hold is spent and no end is observed; the act is available. */
-  | { readonly kind: "act" }
+  | { readonly decision: "act" }
   /** C1/C2/C3: an `interrupted` end the act caused; the ladder evaluates there. */
-  | { readonly kind: "ladder"; readonly endedAt: string; readonly outcome: "interrupted" }
+  | { readonly decision: "ladder"; readonly endedAt: string; readonly outcome: "interrupted" }
   /** C0f: the act returned and its one re-read published no end (confirmed). */
-  | { readonly kind: "act-confirmed-no-end" }
+  | { readonly decision: "act-confirmed-no-end" }
   /** C0f: the act returned unconfirmed and its one re-read published no end. */
-  | { readonly kind: "act-unconfirmed-no-end" }
+  | { readonly decision: "act-unconfirmed-no-end" }
   /** C0g: no act is available, so no re-read is owed. */
-  | { readonly kind: "no-act" };
+  | { readonly decision: "no-act" };
 
 /** The ladder's inputs; every one is an injected fact. */
 export type LadderInput = {
@@ -258,44 +287,47 @@ export type LadderInput = {
  */
 export const decideLadder = (input: LadderInput): LadderDecision => {
   // A not-observed start never enters the ladder (A1/A2, DEC-15).
-  if (!input.startObserved) return { kind: "no-act" };
+  if (!input.startObserved) return { decision: "no-act" };
   // C0': a run already ended at the entry.
   if (input.endObserved !== null) {
     return {
-      kind: "completed-session",
+      decision: "completed-session",
       endedAt: input.endObserved.endedAt,
       outcome: input.endObserved.outcome,
     };
   }
   // C0: a stall is current and no end is observed — hold for one cadence.
-  if (input.stallCurrent && input.holdPending) return { kind: "hold" };
+  if (input.stallCurrent && input.holdPending) return { decision: "hold" };
   // C0f: the act already ran; route on its re-read's end.
   if (input.afterAct !== undefined) {
     const end = input.afterAct.end;
     if (end === null) {
       return input.afterAct.confirmed
-        ? { kind: "act-confirmed-no-end" }
-        : { kind: "act-unconfirmed-no-end" };
+        ? { decision: "act-confirmed-no-end" }
+        : { decision: "act-unconfirmed-no-end" };
     }
     if (end.outcome === "interrupted") {
-      return { kind: "ladder", endedAt: end.endedAt, outcome: end.outcome };
+      return { decision: "ladder", endedAt: end.endedAt, outcome: end.outcome };
     }
     // C0e: a run that finished on its own inside the act's window.
-    return { kind: "completed-session", endedAt: end.endedAt, outcome: end.outcome };
+    return { decision: "completed-session", endedAt: end.endedAt, outcome: end.outcome };
   }
+  // C0b BEFORE C0g (review F-5, DEC-18): a lease lost by the evaluation instant
+  // takes the delivered `lease:not-owned` answer with no act — that answer wins
+  // even on a composition that composes no act, because the invocation may not
+  // act at all on a lease it no longer holds.
+  if (!input.leaseOwned) return { decision: "lose-lease" };
   // C0g: no act available, so no re-read is owed and nothing restarts.
-  if (!input.actAvailable) return { kind: "no-act" };
-  // C0b: the lease was lost by the evaluation instant; no act, no record.
-  if (!input.leaseOwned) return { kind: "lose-lease" };
+  if (!input.actAvailable) return { decision: "no-act" };
   // C0c: the hold is spent and the act is available.
-  return { kind: "act" };
+  return { decision: "act" };
 };
 
 /** The one expiry decision a resumed iteration may take (NFR-1). */
 export type RunStartOutcome =
-  | { readonly kind: "started"; readonly startedAt: string }
-  | { readonly kind: "not-started" }
-  | { readonly kind: "activity-unobservable" };
+  | { readonly decision: "started"; readonly startedAt: string }
+  | { readonly decision: "not-started" }
+  | { readonly decision: "activity-unobservable" };
 
 /**
  * Drive the start step over a scripted observation sequence with the caller's
@@ -310,7 +342,7 @@ export const observeRunStart = (input: {
   readonly sessionId: string | null;
   readonly observations: readonly { readonly now: string; readonly read: RunObservationRead }[];
 }): RunStartOutcome => {
-  let decision: RunStartDecision = { kind: "observing" };
+  let decision: RunStartDecision = { decision: "observing" };
   for (const observation of input.observations) {
     decision = decideRunStart({
       referenceInstant: input.referenceInstant,
@@ -320,13 +352,13 @@ export const observeRunStart = (input: {
       sessionId: input.sessionId,
       read: observation.read,
     });
-    if (decision.kind === "started") {
-      return { kind: "started", startedAt: decision.startedAt };
+    if (decision.decision === "started") {
+      return { decision: "started", startedAt: decision.startedAt };
     }
-    if (decision.kind === "not-started") return { kind: "not-started" };
-    if (decision.kind === "unobservable") return { kind: "activity-unobservable" };
+    if (decision.decision === "not-started") return { decision: "not-started" };
+    if (decision.decision === "unobservable") return { decision: "activity-unobservable" };
   }
   // The caller supplied no terminal observation; the bound's expiry is the
   // only honest answer left, and it is the caller's to script.
-  return { kind: "not-started" };
+  return { decision: "not-started" };
 };

@@ -58,6 +58,8 @@ type ScriptedRead = DispatchTranscriptRun | "session-unknown" | "unreadable" | "
 const createFixture = (options: {
   readonly reads: readonly ScriptedRead[];
   readonly collect?: HarnessEvidence;
+  /** GH-426 review F-7: the collect arm fails after the start was observed. */
+  readonly collectFails?: boolean;
   /** Resolve collect only after this many liveness polls (a sourced stall). */
   readonly collectAfterPolls?: number;
   readonly terminate?: { readonly terminated: boolean; readonly escalated?: boolean };
@@ -105,6 +107,9 @@ const createFixture = (options: {
     collect: async (): Promise<HarnessResult<HarnessEvidence>> => {
       collectCalls += 1;
       if (options.collectAfterPolls !== undefined) await collectGate;
+      if (options.collectFails === true) {
+        return { ok: false, error: { kind: "harness", code: "harness.collect.unreadable" } };
+      }
       return { ok: true, value: options.collect ?? completedEvidence() };
     },
     classify: (input) => classifyHarnessEvidence(input),
@@ -745,6 +750,30 @@ describe("TC-RBIND-009 the last-message finality at the run's end", () => {
       if (!old.ok) return;
       // The previous run's message is never presented as final.
       expect(old.data.final).toBe(false);
+    } finally {
+      state.dispose();
+    }
+  });
+});
+
+describe("TC-RBIND-006/F-7 the resumed collect-failed arm writes no terminal record", () => {
+  test("an observed start whose collect fails leaves the lane active", async () => {
+    const state = createDispatchState("gh426-collect-failed");
+    try {
+      const fixture = createFixture({
+        reads: [
+          PREVIOUS_ROW,
+          { startedAt: NEW_START, endedAt: null, outcome: null },
+        ],
+        collectFails: true,
+      });
+      const result = await runDispatch(withStore(fixture, state.store));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.result).toBe("state-unverified");
+      // No run end was observed, so no terminal record is appended.
+      expect(laneStates(state.store)).toEqual(["active"]);
+      expect(result.attempt.observedRun).toBeUndefined();
     } finally {
       state.dispose();
     }

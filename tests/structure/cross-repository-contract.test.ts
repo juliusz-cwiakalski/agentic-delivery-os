@@ -570,6 +570,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "change.lock.busy",
       "change.repair.unsafe",
       "change.repair.not-needed",
+      // GH-426 adds the one not-observed resume refusal row; the pre-change
+      // snapshot is never edited for an additive row (review F-3).
+      "dispatch.resume-not-started",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

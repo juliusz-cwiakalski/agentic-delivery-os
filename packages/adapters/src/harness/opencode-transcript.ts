@@ -37,14 +37,20 @@ export type OpencodeTranscriptResult =
       readonly recordedAt: string | null;
       /**
        * GH-426 DM-6: the session row's run-lifecycle facts. `null` when the row
-       * carries no run-lifecycle columns (the recorded 13-column generation).
+       * carries no run-lifecycle columns (the recorded 13-column generation);
+       * ABSENT when the row has the columns but has never started a run (review
+       * F-6: the never-started arm, which reads `idle`).
        */
-      readonly run: DispatchTranscriptRun | null;
+      readonly run?: DispatchTranscriptRun | null;
     }
   | {
       readonly ok: false;
       readonly reason: OpencodeTranscriptAbsence;
-      /** Present on `no-message`: the run facts are columns of the row. */
+      /**
+       * Present on `no-message`: the run facts are columns of the row. Absent
+       * when the row HAS the run-lifecycle columns but has never started a run
+       * (the never-started arm, distinct from the column-less `run: null`).
+       */
       readonly run?: DispatchTranscriptRun | null;
     };
 
@@ -136,18 +142,24 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
         }
         if (session === undefined) return { ok: false, reason: "session-unknown" };
         // The run facts: `time_busy` is the run start, `time_idle` with
-        // `idle_outcome` is the run end and its closed outcome. A row with no
-        // start publishes no run fact at all.
+        // `idle_outcome` is the run end and its closed outcome.
+        //
+        // GH-426 F-4/DM-2 (review F-6): a row WITHOUT the run-lifecycle columns
+        // (the older generation) answers `run: null`; a row that HAS them but has
+        // never started a run (`time_busy` null) OMITS the member, which is the
+        // declared optional's own "no run fact yet" shape. The two arms are
+        // distinct so a never-started session reads `idle`, not `unknown`.
         const runStartedAt = runColumnsPresent ? isoOf(session.time_busy) : null;
         const runEndedAt = runColumnsPresent ? isoOf(session.time_idle) : null;
-        const run: DispatchTranscriptRun | null =
-          runStartedAt === null
-            ? null
+        const run: DispatchTranscriptRun | null | undefined = runColumnsPresent
+          ? runStartedAt === null
+            ? undefined
             : {
                 startedAt: runStartedAt,
                 endedAt: runEndedAt,
                 outcome: runEndedAt === null ? null : runOutcomeOf(session.idle_outcome),
-              };
+              }
+          : null;
 
         const messageSql = current
           ? "SELECT data, time_created FROM session_message WHERE session_id = ? AND type = 'assistant' ORDER BY seq DESC LIMIT ?"
@@ -162,11 +174,16 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
           const text = textOf(row.data);
           if (text === undefined || text.length === 0) continue;
           const bounded = text.length > cap ? text.slice(0, cap) : text;
-          return { ok: true, message: bounded, recordedAt: isoOf(row.time_created), run };
+          return {
+            ok: true,
+            message: bounded,
+            recordedAt: isoOf(row.time_created),
+            ...(run === undefined ? {} : { run }),
+          };
         }
         // `no-message` never suppresses the run facts: they are columns of the
         // session row, not of a message (DM-6).
-        return { ok: false, reason: "no-message", run };
+        return { ok: false, reason: "no-message", ...(run === undefined ? {} : { run }) };
       } catch {
         return { ok: false, reason: "unreadable" };
       } finally {

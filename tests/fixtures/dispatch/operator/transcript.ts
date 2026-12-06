@@ -40,6 +40,11 @@ export type TranscriptDoubleOptions = {
    * status case declares what the store holds. Absent keeps `run` absent.
    */
   readonly runs?: Readonly<Record<string, DispatchTranscriptRun>>;
+  /**
+   * GH-426 review F-6: sessions whose row HAS the run-lifecycle columns but has
+   * never started a run — the declarations read `idle` with a null instant.
+   */
+  readonly neverStarted?: readonly string[];
 };
 
 const DEFAULT_RECORDED_AT = "2026-11-19T00:00:00.000Z";
@@ -56,7 +61,10 @@ export const createTranscriptDouble = (options: TranscriptDoubleOptions = {}): T
         handedNoHandle: true,
       });
       const run = options.runs?.[input.sessionId];
-      const runMember = run === undefined ? {} : { run };
+      const runMember =
+        options.neverStarted?.includes(input.sessionId) === true
+          ? {}
+          : { run: run ?? null };
       if (options.absence !== undefined) {
         return {
           ok: false,

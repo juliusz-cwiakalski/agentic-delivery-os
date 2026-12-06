@@ -15,10 +15,13 @@ const statusActivity = async (input: {
   readonly label: string;
   readonly run: { readonly startedAt: string; readonly endedAt: string | null; readonly outcome: "succeeded" | "failed" | "interrupted" | null } | null;
   readonly capability?: boolean;
+  /** GH-426 review F-6: the row has the columns and has never started a run. */
+  readonly neverStarted?: boolean;
 }): Promise<{ readonly activity: Activity; readonly transcriptCalls: number }> => {
   const transcript = createTranscriptDouble({
     messages: { "ses-426": "done" },
     ...(input.run === null ? {} : { runs: { "ses-426": input.run } }),
+    ...(input.neverStarted === true ? { neverStarted: ["ses-426"] } : {}),
   });
   const harness = createOperatorHarness({
     label: input.label,
@@ -73,6 +76,17 @@ describe("TC-SACT-003 unknown: the declared sources answer a null instant", () =
       run: null,
     });
     expect(activity).toEqual({ state: "unknown", lastActivityAt: null });
+  });
+
+  test("a row that HAS the columns and never started a run answers idle with a null instant", async () => {
+    // Review F-6 / F-4: a readable row with no run in flight because no run has
+    // started is `idle`, not `unknown`.
+    const { activity } = await statusActivity({
+      label: "gh426-sact-003-never",
+      run: null,
+      neverStarted: true,
+    });
+    expect(activity).toEqual({ state: "idle", lastActivityAt: null });
   });
 
   test("an undeclared capability fails closed with zero transcript calls", async () => {

@@ -207,13 +207,15 @@ export const INVALID_LANE_CASES: readonly InvalidLaneCase[] = [
     key: "lane.max-concurrent-lanes",
   },
   // GH-426 DM-4 (TC-RCLOSE-005 step 3): the resume-start bound is an integer
-  // greater than zero; a string, a zero, a negative, and a non-integer are each
-  // refused at its own key in the delivered ConfigFailure shape.
+  // greater than zero. A STRING is refused at the config SCHEMA layer (the key
+  // is `type: "number"`), whose ConfigFailure carries no `key` and is named by
+  // the branch; the zero, negative and non-integer values pass the schema and
+  // are refused semantically at the key itself (review F-1).
   {
     id: "resume-start-bound-string",
     lane: { "liveness-interval": 30000, "restart-budget": 3, "resume-start-bound": "120000" },
     code: "config.value.invalid",
-    key: "lane.resume-start-bound",
+    key: "lane",
   },
   {
     id: "resume-start-bound-zero",

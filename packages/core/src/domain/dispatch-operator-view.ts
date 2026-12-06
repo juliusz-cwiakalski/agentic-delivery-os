@@ -137,9 +137,16 @@ export const sessionActivityOf = (input: {
   readonly sessionId: string | null;
   readonly readable: boolean;
   readonly run: DispatchTranscriptRun | null;
+  /** GH-426 F-4/DM-2 (review F-6): the row has the columns and no start. */
+  readonly neverStarted?: boolean;
 }): DispatchSessionActivity => {
   if (input.sessionId === null || input.sessionId.length === 0) {
     return { state: "unknown", lastActivityAt: null };
+  }
+  if (input.readable && input.run === null && input.neverStarted === true) {
+    // A readable row with no run in flight because no run has started: `idle`
+    // with a null instant, exactly as F-4/DM-2 state.
+    return { state: "idle", lastActivityAt: null };
   }
   if (!input.readable || input.run === null) {
     return { state: "unknown", lastActivityAt: null };

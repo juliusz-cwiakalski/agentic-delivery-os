@@ -47,7 +47,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
         sessionId: "ses_1",
         read: readable({ startedAt: START_LATER, endedAt: null, outcome: null }),
       }),
-    ).toEqual({ kind: "started", startedAt: START_LATER });
+    ).toEqual({ decision: "started", startedAt: START_LATER });
   });
 
   test("a start exactly at T0 is not this iteration's run", () => {
@@ -59,7 +59,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
         declaredCapability: true,
         sessionId: "ses_1",
         read: readable({ startedAt: T0, endedAt: null, outcome: null }),
-      }).kind,
+      }).decision,
     ).toBe("observing");
   });
 
@@ -76,7 +76,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
           endedAt: "2026-12-06T09:30:00.000Z",
           outcome: "succeeded",
         }),
-      }).kind,
+      }).decision,
     ).toBe("observing");
   });
 
@@ -93,7 +93,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
           endedAt: "2026-12-06T09:30:00.000Z",
           outcome: "succeeded",
         }),
-      }).kind,
+      }).decision,
     ).toBe("not-started");
   });
 
@@ -106,20 +106,20 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
     } as const;
     // no declared capability
     expect(
-      decideRunStart({ ...base, declaredCapability: false, read: readable(null) }).kind,
+      decideRunStart({ ...base, declaredCapability: false, read: readable(null) }).decision,
     ).toBe("unobservable");
     // no session identity
     expect(
       decideRunStart({ ...base, sessionId: null, declaredCapability: true, read: readable(null) })
-        .kind,
+        .decision,
     ).toBe("unobservable");
     // an unreadable or unknown-session read
     expect(
-      decideRunStart({ ...base, declaredCapability: true, read: { readable: false } }).kind,
+      decideRunStart({ ...base, declaredCapability: true, read: { readable: false } }).decision,
     ).toBe("unobservable");
     // a row without the run-lifecycle columns
     expect(
-      decideRunStart({ ...base, declaredCapability: true, read: readable(null) }).kind,
+      decideRunStart({ ...base, declaredCapability: true, read: readable(null) }).decision,
     ).toBe("unobservable");
   });
 
@@ -152,7 +152,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
       sessionId: "ses_1",
       observations,
     });
-    expect(first).toEqual({ kind: "not-started" });
+    expect(first).toEqual({ decision: "not-started" });
     expect(second).toEqual(first);
     // The bound boundary is exact: one cadence before it the rule keeps observing.
     expect(
@@ -163,7 +163,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
         sessionId: "ses_1",
         observations: observations.slice(0, 4),
       }),
-    ).toEqual({ kind: "not-started" });
+    ).toEqual({ decision: "not-started" });
     expect(
       decideRunStart({
         referenceInstant: T0,
@@ -172,7 +172,7 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
         declaredCapability: true,
         sessionId: "ses_1",
         read: readable(previousRun),
-      }).kind,
+      }).decision,
     ).toBe("observing");
   });
 
@@ -188,7 +188,14 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
   });
 
   test("runObservationOf reads the run facts on the ok and no-message arms only", () => {
+    // An ABSENT run member is the never-started arm (review F-6).
     expect(runObservationOf({ ok: true, message: "m", recordedAt: null })).toEqual({
+      readable: true,
+      run: null,
+      neverStarted: true,
+    });
+    // An explicit null is the column-less arm.
+    expect(runObservationOf({ ok: true, message: "m", recordedAt: null, run: null })).toEqual({
       readable: true,
       run: null,
     });
@@ -209,7 +216,7 @@ describe("TC-RBIND-004 the end step (Appendix B B)", () => {
         read: readable({ startedAt: START_LATER, endedAt: END_AFTER, outcome: "succeeded" }),
       }),
     ).toEqual({
-      kind: "ended",
+      decision: "ended",
       run: { sessionId: "ses_1", startedAt: START_LATER, endedAt: END_AFTER, outcome: "succeeded" },
     });
   });
@@ -220,7 +227,7 @@ describe("TC-RBIND-004 the end step (Appendix B B)", () => {
         sessionId: "ses_1",
         startedAt: START_LATER,
         read: readable({ startedAt: START_LATER, endedAt: START_LATER, outcome: "failed" }),
-      }).kind,
+      }).decision,
     ).toBe("ended");
   });
 
@@ -234,7 +241,7 @@ describe("TC-RBIND-004 the end step (Appendix B B)", () => {
           endedAt: "2026-12-06T10:00:01.000Z",
           outcome: "succeeded",
         }),
-      }).kind,
+      }).decision,
     ).toBe("in-flight");
   });
 
@@ -271,38 +278,51 @@ const baseLadder: LadderInput = {
 
 describe("TC-RBIND-010 the ladder's evaluation instant (Appendix B C)", () => {
   test("a not-observed start never enters the ladder", () => {
-    expect(decideLadder({ ...baseLadder, startObserved: false })).toEqual({ kind: "no-act" });
+    expect(decideLadder({ ...baseLadder, startObserved: false })).toEqual({ decision: "no-act" });
   });
 
   test("a run already ended at the entry takes the completed-session path (C0')", () => {
     expect(
       decideLadder({ ...baseLadder, endObserved: endedRun("succeeded") }),
-    ).toEqual({ kind: "completed-session", endedAt: END_AFTER, outcome: "succeeded" });
+    ).toEqual({ decision: "completed-session", endedAt: END_AFTER, outcome: "succeeded" });
     expect(decideLadder({ ...baseLadder, endObserved: endedRun("failed") })).toEqual({
-      kind: "completed-session",
+      decision: "completed-session",
       endedAt: END_AFTER,
       outcome: "failed",
     });
   });
 
   test("a stall current with no end observed is HELD for one cadence (C0)", () => {
-    expect(decideLadder(baseLadder)).toEqual({ kind: "hold" });
+    expect(decideLadder(baseLadder)).toEqual({ decision: "hold" });
   });
 
   test("a lease lost by the evaluation instant takes the lost-lease answer (C0b)", () => {
     expect(decideLadder({ ...baseLadder, holdPending: false, leaseOwned: false })).toEqual({
-      kind: "lose-lease",
+      decision: "lose-lease",
     });
   });
 
   test("the hold spent with the lease held runs the act (C0c)", () => {
-    expect(decideLadder({ ...baseLadder, holdPending: false })).toEqual({ kind: "act" });
+    expect(decideLadder({ ...baseLadder, holdPending: false })).toEqual({ decision: "act" });
   });
 
   test("a capable composition with no act answers the no-act arm and never restarts (C0g)", () => {
     expect(decideLadder({ ...baseLadder, holdPending: false, actAvailable: false })).toEqual({
-      kind: "no-act",
+      decision: "no-act",
     });
+  });
+
+  test("C0b precedes C0g: a lost lease wins even when no act is composed (DEC-18)", () => {
+    // The both-hold combination the review's F-5 names: the lease is lost AND
+    // the composition composes no act. DEC-18 makes the lease answer win.
+    expect(
+      decideLadder({
+        ...baseLadder,
+        holdPending: false,
+        actAvailable: false,
+        leaseOwned: false,
+      }),
+    ).toEqual({ decision: "lose-lease" });
   });
 
   test("after ANY act one re-read routes by the end's own outcome (C0d/C0e/C0f)", () => {
@@ -313,7 +333,7 @@ describe("TC-RBIND-010 the ladder's evaluation instant (Appendix B C)", () => {
         holdPending: false,
         afterAct: { confirmed: true, end: endedRun("interrupted") },
       }),
-    ).toEqual({ kind: "ladder", endedAt: END_AFTER, outcome: "interrupted" });
+    ).toEqual({ decision: "ladder", endedAt: END_AFTER, outcome: "interrupted" });
     // a run that finished on its own inside the act's window → completed-session
     for (const outcome of ["succeeded", "failed"] as const) {
       expect(
@@ -322,15 +342,15 @@ describe("TC-RBIND-010 the ladder's evaluation instant (Appendix B C)", () => {
           holdPending: false,
           afterAct: { confirmed: true, end: endedRun(outcome) },
         }),
-      ).toEqual({ kind: "completed-session", endedAt: END_AFTER, outcome });
+      ).toEqual({ decision: "completed-session", endedAt: END_AFTER, outcome });
     }
     // no published end → the act's own answer, confirmed or not
     expect(
       decideLadder({ ...baseLadder, holdPending: false, afterAct: { confirmed: true, end: null } }),
-    ).toEqual({ kind: "act-confirmed-no-end" });
+    ).toEqual({ decision: "act-confirmed-no-end" });
     expect(
       decideLadder({ ...baseLadder, holdPending: false, afterAct: { confirmed: false, end: null } }),
-    ).toEqual({ kind: "act-unconfirmed-no-end" });
+    ).toEqual({ decision: "act-unconfirmed-no-end" });
   });
 });
 

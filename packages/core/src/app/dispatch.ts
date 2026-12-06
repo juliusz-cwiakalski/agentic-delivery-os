@@ -74,6 +74,7 @@ import {
 } from "../domain/dispatch-comparison.js";
 import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
 import {
+  decideLadder,
   decideRunEnd,
   decideRunStart,
   resumeStartBudget,
@@ -1805,15 +1806,15 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
             sessionId,
             read,
           });
-          if (decision.kind === "started") {
+          if (decision.decision === "started") {
             iterationStartObserved = true;
             iterationStartedAt = decision.startedAt;
             break;
           }
-          if (decision.kind === "unobservable") {
+          if (decision.decision === "unobservable") {
             return notObservedAnswer("activity-unobservable");
           }
-          if (decision.kind === "not-started") {
+          if (decision.decision === "not-started") {
             return notObservedAnswer("not-started");
           }
           if (readIndex >= schedule.waits) {
@@ -2270,6 +2271,13 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       if (!evidenceResult.ok) {
         // A session existed but its evidence could not be read (Appendix G): the
         // attempt is recorded as unevaluable at exit 2, never returned unrecorded.
+        //
+        // GH-426 DM-5 (review F-7): on a resumed iteration that OBSERVED its
+        // run's start, collection failed and no run end was observed, so the
+        // terminal lane record is withheld exactly as on every other no-end arm;
+        // the lane stays `active` from its acquisition record. A fresh spawn and
+        // a pre-change composition keep the delivered record.
+        if (iterationStartObserved) suppressTerminalLaneRecord = true;
         const reads = staleReads();
         return record({
           token: su,
@@ -2308,11 +2316,11 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         for (;;) {
           const endRead = await readRunColumns(sessionId);
           const end = decideRunEnd({ sessionId, startedAt: iterationStartedAt, read: endRead });
-          if (end.kind === "ended") {
+          if (end.decision === "ended") {
             observedRun = end.run;
             break;
           }
-          if (end.kind === "unobservable") {
+          if (end.decision === "unobservable") {
             return notObservedAnswer("activity-unobservable");
           }
           if (waited >= holdBound) break;
@@ -2343,7 +2351,22 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
             // immediately before ANY act, never carried from the entry (DEC-18).
             await maybeRenewLease();
             evaluationReads = await ports.readTruth();
-            if (leaseLost) {
+            const gateTerminate = ports.harness.terminate;
+            const gateCapable = declaresTerminate(ports.harness);
+            // THE NORMATIVE TABLE (review F-5): the pure rule decides the arm and
+            // this block performs the effect it names, so the tested rule and the
+            // executed rule are one. C0b precedes C0g (DEC-18): a lease lost at
+            // the evaluation instant takes the lease answer even on a composition
+            // that composes no act.
+            const ladderDecision = decideLadder({
+              stallCurrent: true,
+              endObserved: null,
+              leaseOwned: !leaseLost,
+              holdPending: false,
+              actAvailable: gateTerminate !== undefined && gateCapable,
+              startObserved: true,
+            });
+            if (ladderDecision.decision === "lose-lease") {
               return record({
                 token: su,
                 outcome: O_FAILED,
@@ -2362,9 +2385,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 evidenceRefs: ["lease:not-owned", ...livenessRefs],
               });
             }
-            const gateTerminate = ports.harness.terminate;
-            const gateCapable = declaresTerminate(ports.harness);
-            if (gateTerminate === undefined || !gateCapable) {
+            if (ladderDecision.decision === "no-act") {
               // C0g: no act is available, so no re-read is owed. The delivered
               // restart-with-no-act is NOT taken; no ordinal, no record.
               suppressTerminalLaneRecord = true;
@@ -2388,10 +2409,11 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
               });
             }
             // C0c: the act, bounded by the delivered grace, then ONE re-read
-            // taken at the end of one full cadence (DEC-16).
+            // taken at the end of one full cadence (DEC-16). The no-act arm
+            // returned above, so the operation is composed here.
             let confirmed = false;
             try {
-              const terminated = await gateTerminate({
+              const terminated = await gateTerminate!({
                 handle: session.value,
                 graceMs: ports.killGraceMs ?? 20_000,
               });
@@ -2411,9 +2433,27 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
             if (reReadWait !== undefined) await reReadWait.promise;
             const reRead = await readRunColumns(sessionId);
             const postAct = decideRunEnd({ sessionId, startedAt: observedStart, read: reRead });
-            const published = postAct.kind === "ended" ? postAct.run : null;
+            const published = postAct.decision === "ended" ? postAct.run : null;
+            const postActDecision = decideLadder({
+              stallCurrent: true,
+              endObserved: null,
+              leaseOwned: true,
+              holdPending: false,
+              actAvailable: true,
+              startObserved: true,
+              afterAct: { confirmed, end: published },
+            });
             if (published === null) {
-              // C0f: no observed end — the act's own answer, no terminal record,
+              // C0f: no observed end. The rule must name one of the act's own
+              // answers here; a disagreement is a control-flow defect, not a
+              // silently drifted rule (review F-5).
+              if (
+                postActDecision.decision !== "act-confirmed-no-end" &&
+                postActDecision.decision !== "act-unconfirmed-no-end"
+              ) {
+                throw new Error("the ladder's arm disagrees with the decision rule");
+              }
+              // No observed end — the act's own answer, no terminal record,
               // no restart ordinal, the lane stays active.
               suppressTerminalLaneRecord = true;
               return record({
@@ -2440,8 +2480,13 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 ],
               });
             }
-            observedRun = published;
-            if (published.outcome !== "interrupted") {
+            observedRun = {
+              sessionId: published.sessionId,
+              startedAt: published.startedAt,
+              endedAt: published.endedAt,
+              outcome: published.outcome,
+            };
+            if (postActDecision.decision === "completed-session") {
               // C0e: the run finished on its own inside the act's window; the
               // completed-session path classifies from that end.
               routeCompletedSession();
