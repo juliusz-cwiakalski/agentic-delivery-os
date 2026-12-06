@@ -2685,3 +2685,51 @@ notes:
       and the human owner, and no phase 20 is appended by an agent.
     type: info
     date: "2026-12-05"
+  - text: >-
+      Plan phase 21 (plan v1.15, the single narrow round CEO-D-189 authorizes) is complete.
+      Commits: a6ec2b871 (the phase delta) and 3df97995a (the Biome formatting of five files
+      the first commit carried). The delivered commit primitive stages the whole pending tree
+      and offers no per-path staging, so the U-1..U-5 delta landed in one phase commit; the
+      group verify lines were run before it and the second commit changes formatting only.
+      U-1 CLOSED: packages/adapters/src/file/yaml-parser.ts keys the one parser's node budget
+      on the document it receives (`file` is `contract`), so a contract is sized to its
+      declared 256 KiB cap and the configuration file keeps 2,048 nodes, with no second
+      parser; packages/core/src/domain/contract-write.ts parses the exact canonical bytes a
+      write is about to land through `runtime.yaml.parse`, the port every reader uses, so an
+      unreadable document is refused `change.schema.invalid` (not_landed) before the
+      transaction commits. U-2 CLOSED: packages/core/src/domain/change-migrate.ts maps the
+      conversion's own `capsule.payload-cap` refusal to `change.budget.exceeded` with a hint
+      that states a conversion cannot be split by section. U-3 CLOSED: the doc-syncer's
+      feature-capsule.md and feature-result-contract.md row edits are kept, feature-contract.md
+      names the payload-cap surface in its two over-cap statements, and the machine
+      change.budget.exceeded row in packages/core/src/contracts/error-table.ts moved with the
+      documented row in the same commit (NFR-15), which keeps the row-sync suite green; those
+      two paths (feature-result-contract.md, error-table.ts) are added to phase 21's declared
+      scope because the page edit requires the machine row. The same row on
+      doc/spec/features/feature-change-write-transaction.md:142, a page this phase does not
+      declare, is a named follow-up for @pm, not a silent omission. U-4 CLOSED: the shipped
+      history reader's comment at packages/cli/src/production.ts now says an applied event
+      names only the identifiers new to the history. U-5 CLOSED as the plan's own edit: phase
+      20's exit criterion 2 is reworded at v1.15 to the pre-round level with the residual
+      named, and @pm's follow-up decides what AC-F2-1's one pass must hold for, due before
+      the DoD check. Cases added: the read-side large contract (tests/checks/contract-bounds),
+      the handler-level large/over-cap pair (contract-write-budget), the pre-landing
+      unreadable-bytes refusal (contract-write-transaction), the command-path over-cap
+      refusal with the stored document readable (contract-cli-set), the conversion over the
+      capsule cap (state-migrate), and one composition case on each side of the 256 KiB limit
+      plus the conversion over the capsule cap (contract-production-composition). No delivered
+      assertion was weakened; no skip, todo or only was added. Verify lines: (1) the five
+      suites 33 pass / 0 fail; (2) contract-bounds 3 pass / 0 fail; (3) the production
+      composition 13 pass / 0 fail; (4) the same file with -t "past the declared cap" 1 pass /
+      0 fail, 12 filtered out; (5) state-migrate 6 pass / 0 fail; (6) tests/structure 2208
+      pass / 0 fail over 227 files; (7) typecheck exit 0; (8) check:boundaries exit 0 (585
+      modules, 1945 dependencies); (9) the range gate PASS over 107 commits; (10) git diff
+      --check clean; (11) plan validate valid (yaml:chg-GH-435-plan.yaml, 21 phases); (12)
+      lint plan exit 0; (13) the aggregate TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null
+      pnpm check exit 0 with every stage green (log tmp/tmpdir/phase21-pnpm-check2.log). The
+      composition large case stores 3,000 scope entries above the old 2,048-node budget; the
+      over-cap cases refuse at 256 KiB with the stored document byte-identical and readable.
+      Next: review iteration 8, scoped to this delta; a new high or any new medium stops the
+      lane for the CEO and the human owner, and no phase 22 is appended by an agent.
+    type: info
+    date: "2026-12-06"
