@@ -736,10 +736,15 @@ notes:
   - text: "Route B chosen by the owner under CEO-D-195, and executed as an
       authorized scope change. The CI-job wiring and the environment-bound
       add-ons, including AC-40, AC-41, their two proofs and tests, the new CI
-      job, the aggregate chain additions and the CI-topology pin surface, move
-      out of this change to ticket #467 (T3 follow-up: CI-job wiring and the
-      declared CI topology pin surface), which was minted with the
-      readiness-iteration-3 evidence. The CI owner gate (typed question ref 1)
+      job and the CI-topology pin surface, move out of this change to ticket #467
+      (T3 follow-up: CI-job wiring and the declared CI topology pin surface),
+      which was minted with the readiness-iteration-3 evidence. Correction to the
+      first form of this note: the two new checks keep their aggregate-chain
+      membership, because AC-29 still requires that a named check runs in CI
+      through the delivered ts-aggregate job that runs pnpm check, and the chain
+      membership is pinned by three files PH-13-S01 names; what left is the CI
+      job wiring, the exact job battery, the mutation battery, the topology edit
+      and the job-set pins that existed only for the new job. The CI owner gate (typed question ref 1)
       was withdrawn here and is not signed for this change; the open-items store
       is empty at revision 6 and the answer records the withdrawal and the
       destination. This change keeps T3's six parts and the non-CI extras. The
@@ -764,3 +769,53 @@ notes:
       chain gets a pre-contract pin inventory, or a split, at intake."
     type: retro
     date: "2026-12-06"
+  - text: "DoR pass 4 verdict on the narrowed artifact: NOT_READY with Pause Required:
+      yes (readiness-review/readiness-iter-4.md; 1 critical, 3 major, 3 minor, 1
+      nit). Facets PASS: spec_completeness, ac_quality, test_traceability,
+      decision_capture, plan_doc_update_coverage, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, system_spec_consistency, plan_code_area_coverage.
+      The narrowing is judged coherent and the iteration-3 critical is genuinely
+      dissolved: no declared path under .github, no job-set pin, no mutation
+      battery, and environment-bound removed twice over (flags.removed plus event
+      83) on a mechanically checkable VFACT-34. AC-29 is judged honest and
+      provable through the delivered ts-aggregate job, with the caveat recorded
+      that the two new checks ride the chain only. Four blockers remain, and three
+      of them are one bounded pass: (1, critical) the acceptance suite is declared
+      in no phase, so the acceptance author's admission commit would classify it
+      stray and refuse, which is the same seam that has now failed three passes
+      and which the PM independently suspected before the pass ran; (2) PROOF-36's
+      predicate requires one commit to hold both the suite and the criteria, which
+      is unsatisfiable because contract add lands its own commit; (3) the PH-11
+      toolsmith dispatch is not surfaced to the PM, because pm step 6 runs one
+      acceptance dispatch and one run-plan for all remaining phases and never
+      pauses at PH-11, and DEC-18's claim that the PM reads the contract at every
+      boundary is false; and (4) this very note claimed the aggregate chain
+      additions left with #467, which AC-29 contradicts, corrected above. The
+      minors: PROOF-43 still carries addedBy environment-bound after the flag left
+      (the lint escalates it); AC-42's audit at closeout names no auditor, since
+      pm-notes notes are free prose that closeout does not read, so the recording
+      home is real and the audit is not; and the tracker still carries blocked and
+      human-input-needed against an empty store and a withdrawn gate. The gate
+      states that a fifth remediation pass is the owner's call."
+    type: decision
+    date: "2026-12-06"
+  - text: "Status at the stop, after four readiness passes on this artifact and one
+      authorized fresh pass on the narrowed content. Phase state: clarify_scope,
+      specification, test_planning and delivery_planning complete; dor_check not
+      complete, delivery not started. Contract revision 41 with lint pass (one
+      escalation, PROOF-43's flag reference), preflight 7 of 7 with 77 commands
+      and 0 misses, plan validate valid with tier full and readyForDevelopment
+      true. Branch clean apart from two command-owned gate events and the
+      untracked iteration-4 verdict. Nothing pushed, no pull request. The
+      recommendation: one bounded fifth pass over the four blockers, all in
+      specification, test_planning and delivery_planning, with the accept-suite
+      path re-declared in PH-01, PROOF-36 rewritten to name the acceptance
+      author's commit and the base-run record separately, the PH-11 boundary
+      surfaced as a PM-read note or a pm-notes step, and PROOF-43's flag
+      reference and AC-42's auditor corrected. If the owner declines the fifth
+      pass, the alternative is to split the acceptance-admission seam into its own
+      small change, as the gate suggests, and deliver T3's remaining five parts
+      with a plain admission."
+    type: blocker
+    date: "2026-12-06"
+
