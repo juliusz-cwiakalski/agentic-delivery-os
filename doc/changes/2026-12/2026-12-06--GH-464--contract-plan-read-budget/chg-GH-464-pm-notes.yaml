@@ -9,23 +9,23 @@ phases:
   test_planning: { started: null, completed: 2026-12-06T15:13:01.766Z }
   delivery_planning: { started: null, completed: 2026-12-06T15:14:44.199Z }
   dor_check: { started: null, completed: 2026-12-06T15:23:23.751Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-06T16:56:42.667Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 notes:
-  - text: "State detection at session start. The change worktree sat on a
-      detached HEAD at
-      0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, exactly origin/main-tools after
-      one fetch (rev-list 0 0), with a clean tree. No fix/GH-464 branch existed,
-      no change folder existed, jaiship phase list GH-464 returned an empty
-      phases object over a verified registry read (37,318 records at first read,
-      37,319 at the second), jaiship dispatch status GH-464 reported
-      delivering=false, stale=false, marker=absent, pid=none, sessionId=none,
-      and no pull request exists for the change. No lane is recorded, so this
-      session starts the lifecycle rather than resuming one."
+  - text: "State detection at session start. The change worktree sat on a detached
+      HEAD at 0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, exactly
+      origin/main-tools after one fetch (rev-list 0 0), with a clean tree. No
+      fix/GH-464 branch existed, no change folder existed, jaiship phase list
+      GH-464 returned an empty phases object over a verified registry read
+      (37,318 records at first read, 37,319 at the second), jaiship dispatch
+      status GH-464 reported delivering=false, stale=false, marker=absent,
+      pid=none, sessionId=none, and no pull request exists for the change. No
+      lane is recorded, so this session starts the lifecycle rather than
+      resuming one."
     type: info
     date: "2026-12-06"
   - text: "Resume sync and branch: fix/GH-464/contract-plan-read-budget was created
@@ -159,13 +159,13 @@ notes:
       TC-03 and TC-05 failing and the plan-shaped control, TC-04 and TC-06
       green; S02 added the exported parseContractYaml seam over the one parser
       walk, made parseConfigYaml always pass MAX_NODES (no budget from a label
-      or a name), routed edge.ts#resolvePlanRead, production.ts#contractYamlParse
-      and production.ts#resolveAnchorInContent through the seam, and left the
-      projection re-parses at projectedTierOf and readPlanContext on
-      parseConfigYaml (NG-05); S03 moved the two above-budget test ports
-      (tests/checks/contract-bounds.test.ts, tests/fixtures/contract/write/
-      harness.ts) to the seam and added parseContractYaml to the executable
-      allowance. Focused evidence: bun test
+      or a name), routed edge.ts#resolvePlanRead,
+      production.ts#contractYamlParse and production.ts#resolveAnchorInContent
+      through the seam, and left the projection re-parses at projectedTierOf and
+      readPlanContext on parseConfigYaml (NG-05); S03 moved the two above-budget
+      test ports (tests/checks/contract-bounds.test.ts,
+      tests/fixtures/contract/write/ harness.ts) to the seam and added
+      parseContractYaml to the executable allowance. Focused evidence: bun test
       tests/behaviour/contract-plan-read-budget.test.ts 8 pass / 0 fail; the
       contract-bounds, register-seam, content-inventory and new behaviour files
       25 pass / 0 fail. Aggregate: pnpm check exit 0 with 15007 pass / 4 skip /
@@ -181,5 +181,32 @@ notes:
       verifies it; (b) this pm-notes carried an absolute user path that the
       privacy-literal guard refuses, and the path was replaced with a relative
       description (no other note content changed)."
+    type: info
+    date: "2026-12-06"
+  - text: "PH-02 complete (the plan-schema docs and the release record). Commit
+      df5c1219525d5ff5a6803d233203195f430b2fc2. S01 reconciled the four
+      current-truth pages with the two-budget rule: feature-plan-schema.md
+      gained the reader-side budget paragraph and an 'Above the configuration
+      node budget' edge case (a contract above 2,048 nodes is served under the
+      262,144-visit budget, a plan-shaped document keeps 2,048 and is refused
+      naming document, the projection stays within its own 2,048 bound);
+      feature-contract.md gained 'The reader-side node budget'; and
+      feature-config-layer.md plus the nonfunctional bounded-input control now
+      qualify 2048 nodes as the configuration-document budget with contract
+      documents at the 256 KiB-derived 262144 visits. The nonfunctional bullet
+      was rewritten to occupy its original line count because
+      tests/checks/operation-count-pages.test.ts pins two statement lines in
+      that page; the first draft shifted them and the gate caught it, and the
+      corrected bullet keeps lines 355/358 intact. S02's lockstep minor
+      changeset (.changeset/gh-464-contract-plan-read-budget-minor.md, five
+      packages, two-line description) was authored before PH-01's first gate run
+      as the changeset pre-check precondition, so this phase verifies it rather
+      than re-adding it: ts-publish-guard (bun test
+      tests/checks/publish-guard.test.ts) 4 pass / 0 fail. Evidence:
+      doc-distribution guard OK, 96 in-scope docs, no drift; doc-conformance 75
+      pass; operation-count-pages + doc-conformance 81 pass; error-table +
+      vocabulary-prose 169 pass; changeset-precheck satisfied (1 changeset, 19
+      changed paths); git diff --check clean. Aggregate: pnpm check exit 0 with
+      15007 pass / 4 skip / 0 fail over 1774 files, all 19 steps green."
     type: info
     date: "2026-12-06"
