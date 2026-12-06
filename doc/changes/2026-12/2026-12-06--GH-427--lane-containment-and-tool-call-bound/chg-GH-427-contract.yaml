@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 31
-generatedBy: "contract revise@0.1.0"
+revision: 32
+generatedBy: "contract add@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -67,7 +67,7 @@ facts:
   - {id: "VFACT-13", statement: "A dispatch lane spawns the `pm` identity with the deterministic `ticket-<REF>` title in its worktree.",
      check: {kind: "read", target: "doc/spec/features/feature-dispatch-engine.md#Spawn identity, title, and lifecycle prompt", observed: "A fresh spawn receives the caller agent identity `pm`, the resolved single-seat binding and the title `ticket-<REF>`, and a provisioned lane's spawn and resume carry the lane's worktree as the descriptor working directory."}}
   - {id: "VFACT-14", statement: "The committed acceptance fixture models the V2 permission ordering that bounds an external path, including an external glob or grep search path.",
-     check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, edit, glob and grep, naming the boundary; the header states the ordered last-match, wildcard and home-expansion semantics. The harness page documents the read/edit and shell-working-directory arms only, so the glob/grep search arm is an assumption whose live confirmation is PROOF-03."}}
+     check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, edit, glob, grep and list, naming the boundary (a file boundary for read and edit, a directory boundary for grep and list, and the pattern prefix for glob); the header states the ordered last-match, wildcard and home-expansion semantics. The harness page documents the read/edit and shell-working-directory arms only, so the glob/grep search arm is an assumption whose live confirmation is PROOF-03."}}
   - {id: "VFACT-15", statement: "Eight agent definitions declare their own permission lists, none declares an `external_directory` action, and four declare `edit *` allow.",
      check: {kind: "read", target: [".opencode/agents/ceo-assistant.md#permissions", ".opencode/agents/external-researcher.md#permissions", ".opencode/agents/image-generator.md#permissions", ".opencode/agents/pr-manager.md#permissions", ".opencode/agents/readiness-reviewer.md#permissions", ".opencode/agents/review-feedback-applier.md#permissions", ".opencode/agents/reviewer.md#permissions", ".opencode/agents/toolsmith.md#permissions"], observed: "Exactly these eight files carry `permissions:`; none declares an `external_directory` action or a bare `action: \"*\"` allow, and `readiness-reviewer`, `review-feedback-applier`, `reviewer` and `toolsmith` declare `{action: edit, resource: \"*\", effect: allow}`, which is appended after the global rules and overrides a global state-root edit deny for those four seats."}}
 decisions:
