@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 9
+revision: 10
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -153,6 +153,12 @@ facts:
      check: {kind: "read", target: "doc/spec/features/feature-result-contract.md#Exit-code projection", observed: "three exit values, projected from the one error table"}}
   - {id: "VFACT-30", statement: "The GH-436 change folder holds the pm-notes and the typed open items and no contract file.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers", observed: "chg-GH-436-pm-notes.yaml and chg-GH-436-open-items.yaml only"}}
+  - {id: "VFACT-31", statement: "The bounded contract show branch returns sections.counts and sections.omitted and no per-section array, and the human renderer reads neither, so every omitted section prints none.",
+     check: {kind: "read", target: "packages/cli/src/commands/contract.ts#showHandler", observed: "the over-bound return carries sections.counts and sections.omitted; renderContractShowText reads only sections[name]"}}
+  - {id: "VFACT-32", statement: "The classification rule adds a pre-code reader, a concurrency rehearsal and acceptance tests written first to data, and a pre-code reader and a consumer check to contract.",
+     check: {kind: "read", target: "doc/planning/concepts/structured-change-artifacts/15-classification-and-rounds.md#2. Risk flags", observed: "the data row names the pre-code reader, a concurrency rehearsal and acceptance tests written first; the contract row names the pre-code reader and a consumer check"}}
+  - {id: "VFACT-33", statement: "The five named consumer suites exist on the base and pass together in one command.",
+     check: {kind: "command", target: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], observed: "70 tests pass across the five files with 0 failures"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which section identifiers and envelope shape does a bundle carry?", choice: "The section names of the pack as identifiers, and the Markdown envelope with a one-block header per role",
