@@ -1,0 +1,254 @@
+change_id: GH-436
+title: "Read by bundle, state from events, handovers (structured change
+  artifacts, T3)"
+branch: feat/GH-436/read-by-bundle-state-from-events-handovers
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-06T12:12:37.184Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "State detection at session start, before any act. The GH-436 worktree
+      (/home/juliusz/git/jaiship/jaiship-GH-436) held a clean detached HEAD at
+      0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, which is the verified
+      origin/main-tools head (the GH-435 merge, PR #463, 2026-12-06T11:54:29Z).
+      No feat/GH-436 branch existed locally or on origin; there was no pull
+      request for GH-436 (open list empty, and the all-states search for GH-436
+      returned nothing); no change folder existed for GH-436; and jaiship phase
+      list GH-436 returned an empty phases object over a verified registry read
+      (36,619 records at first read). jaiship dispatch status GH-436 reported
+      delivering true, stale false, marker active, probe live, pid 1120908,
+      attempt attempt-GH-436-1796558502300-d64070a6-b13f-4267-ad9e-df89796b71e6,
+      iterationOrdinal 1, restartsConsumed 0, harness opencode, worktreePath
+      equal to this working directory, behind false, ownerStartedAt
+      2026-12-06T12:00:38.523Z. This session is therefore the first and only
+      attempt of a live dispatched lane: no second dispatch is started and no
+      earlier attempt is resumed."
+    type: info
+    date: "2026-12-06"
+  - text: "Resume sync and branch. The change branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers was created from
+      0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, the verified origin/main-tools
+      head, and jaiship sync GH-436 answered as the first act on it:
+      outcome=up-to-date, behind=false, baseRef=main-tools, baseHead=0f40b599d,
+      headBefore=0f40b599d, consumed=false, recorded=true, recordedAt
+      2026-12-06T12:03:06.459Z. Under the consumed-keyed rule the no-work arm
+      applies: consumed=false with outcome up-to-date, so no commit-range gate
+      re-run, no synced-head push and no CI read are owed at the pull request
+      phase for this start. They are owed only if a later sync answer carries
+      consumed=true while no pull request exists."
+    type: info
+    date: "2026-12-06"
+  - text: "Milestone is attached. GitHub issue GH-436 carries the existing milestone
+      'M6: Efficient change delivery' (milestone number 7, shared with epic #440
+      and the other T tickets). The milestone title is recorded verbatim and no
+      milestone is created, renamed or invented."
+    type: info
+    date: "2026-12-06"
+  - text: "Prerequisite verified delivered. T2 (#435, one contract, its lint and its
+      preflight) landed on main-tools as 0f40b599d via PR #463 on
+      2026-12-06T11:54:29Z; the master plan's A6 row requires A5, and the plan's
+      ordering constraint is satisfied. The concept pack
+      (doc/planning/concepts/structured-change-artifacts/) is on the tip (PR
+      #433). The owner's section-5 surface check of 2026-12-06 records that the
+      other live lane (#426, line B) touches the dispatch attempt/result records
+      while this lane writes change-lifecycle events, and that the two surfaces
+      are disjoint. The immediate prerequisite is met and the epic is in its
+      milestone."
+    type: info
+    date: "2026-12-06"
+  - text: "Scope, taken from the ticket body and the design pack's T3 row, in the
+      ticket's own order. (1) Bundles: a context bundle per role and phase over
+      the contract, with a missing list; a mandatory set per role that a
+      contract may add to and never remove; no fixed budget per role, the
+      removal test deciding content, and an over-large bundle warned and still
+      served (decision 65). (2) The PM brief as state plus typed open items,
+      with no timestamps, no durations, no token counts and no retrospective
+      notes, and step state as an event over a stable ID so that the contract is
+      never edited for progress and the state is a fold over the events. (3) The
+      handover, drafted by the tool from events and confirmed by the coder,
+      served to the next phase. (4) The commit subject and body derived from the
+      phase. (5) The finding life cycle: five statuses, the route by category,
+      review finding accept, and a definition of done that requires every
+      finding to be closed, withdrawn or accepted (decision 50). (6) state
+      apply, one transaction for a list of operations (decision 51; decision 59
+      gives it its name). Also in this ticket: no command is interactive and
+      every write prints the state and the next allowed command; workflow next
+      (the state, the next step, the guards, the bundle command, and the
+      question when judgment is needed); a reviewer outside a lane gets its
+      bundle with --ref (decision 52); the preflight runs again at admission to
+      delivery (decision 54); the workflow family (status, next, reopen) takes
+      the lifecycle commands from the phase family through a superseding
+      decision record and a code change (decision 60), with a reopen reason
+      accepting an RFIND- or a VFACT- reference (decision 74); the per-agent
+      memory map gains the row of the pre-code reader; read telemetry is
+      host-local. The owner's comment of 2026-12-02 adds two scope points to
+      part 2 and is binding: every event record carries its time, written by the
+      tool in UTC RFC 3339 with millisecond precision, and no agent types a date
+      or a time, the time of a note being the time of the event or of the commit
+      that recorded it."
+    type: info
+    date: "2026-12-06"
+  - text: "Out of scope, from the ticket's non-goals and the roadmap: classification
+      and earned rounds (T4, #437), recorded runs and the evidence vault (T5,
+      #438), the conflict verdict on declared paths (T6, #439), and read
+      telemetry as a committed event (it is recorded host-local and never
+      committed). Also not this change: any cloud or private-part surface."
+    type: info
+    date: "2026-12-06"
+  - text: "Process of its time. This change is itself delivered through the contract
+      (T2 delivered it at 0f40b599d): the contract's goal, criteria, facts,
+      decisions, proofs and work sections are the specification, test plan and
+      delivery plan, and the contract projection is the plan source (the
+      contract-as-scope bridge T2 delivered). The eleven lifecycle phase names
+      remain the lifecycle record for this change until the workflow family
+      lands inside it."
+    type: info
+    date: "2026-12-06"
+  - text: "Two binding procedural constraints carried by this ticket, both from the
+      pack and both recorded so the contract cannot drop them. (1) ODR-0003 C-6:
+      after M0 a rename of a locked command or family name requires a
+      superseding decision record AND a code change, never a documentation-only
+      edit; the ticket therefore carries the superseding decision record for the
+      workflow family and the code change, and until both land no document
+      claims the current family was renamed. (2) The roadmap's delivery handoff:
+      the migration reads every earlier shape and drops no content, the review
+      stays independent, and every quality gate of today still runs; a
+      per-ticket departure is recorded where it is taken."
+    type: decision
+    date: "2026-12-06"
+  - text: "Doc-risk inventory for phase 7, to be resolved by @doc-syncer. Affected
+      current-truth pages, by area: a new feature page for context bundles and
+      one for the workflow family/state fold (or an extension of
+      feature-delivery-lifecycle and
+      feature-pm-notes-lint-and-phase-transitions); feature-brief (the brief as
+      state plus typed open items); feature-capsule and feature-event-taxonomy
+      (any new event kind, the state generation, the RFC 3339 time and the
+      no-agent-typed-date rule); feature-open-items-store (the brief's
+      projection); feature-state-layer and the host-local store (read
+      telemetry); feature-contract (the bundle's source revision, the handover's
+      home if committed, the step events that never edit the contract);
+      feature-plan-schema and feature-ceremony-runner (the phase projection and
+      the commit subject/body derivation); feature-agents-and- commands and the
+      per-agent memory map (the pre-code reader row); the command reference
+      pages under doc/planning/oss-tooling/milestones/m6/ with their
+      forbidden-literals registry entries and help-coverage rows;
+      doc/00-index.md and .opencode/README.md rows; and
+      doc/guides/change-lifecycle.md."
+    type: risk
+    date: "2026-12-06"
+  - text: "Delivery hazards recorded at intake so the contract and the plan can
+      answer them, each learned from a recent lane in this epic. (1) Agent and
+      command definitions under .opencode/** are authored by @toolsmith and
+      never hand-edited; the generated .ados-claude/ tree is regenerated from
+      the source and never hand-edited. (2) The prompt-required command family
+      count and its tail member are pinned across many carriers; T2 moved the
+      set to 36 with sync last and its own intake found 43 carriers, so the plan
+      must derive every carrier by grepping the literal and verify each by
+      content, not by file name. (3) The two provider profiles each declare a
+      fixed number of per-agent seats and that count is pinned in tests and
+      fixtures; a new agent role moves both profiles and their pins in the same
+      change, and a seat inherits a binding instead of introducing a model
+      literal. (4) Any new TypeScript invariant check under scripts/checks/ must
+      be a named member of the aggregate pnpm check chain and of a CI job. (5)
+      Touching packages/** expects a changeset. (6) The suites in this
+      repository call handlers directly, so a green battery has never proved the
+      real entrypoint composition; T2's review found a critical defect that only
+      the shipped entrypoint exposed. The plan must prove the new command
+      surface through the real entrypoint, not only through handler-level
+      suites. (7) A commit that touches a declared path must be inside the
+      plan-declared scope; a contract-only change that adds files was T2's
+      second critical and was resolved by the contract-as-scope projection,
+      which this change must keep working."
+    type: risk
+    date: "2026-12-06"
+  - text: "System-spec cross-check for clarify_scope, verified against the tree at
+      0f40b599d rather than asserted. Pages read: feature-contract (the one
+      contract under change.contract.v1, seven typed sections, the contract
+      family, canonical emission, the projection), feature-preflight (the
+      preflight, the mechanical RFIND- in the envelope with no finding store),
+      feature-pm-notes-lint-and-phase-transitions (the phase family as the only
+      schema-validated write path, the nine-row idempotency matrix, atomic
+      completion staging the plan-phase scope union the change folder, the plan
+      source being the contract projection, the registry record kind
+      phase.transition, the derived phase-state projection, capsule append),
+      feature-commit-primitive (from-phase/message-source, the staging plan and
+      scopeSource, the atomic pair), feature-brief (delivery.brief.v1, the
+      owner's daily screen, no positionals, projected from the status
+      collector), feature-capsule, feature-event-taxonomy, feature-state-layer,
+      feature-open-items-store, feature-plan-schema, feature-agents-and-commands
+      and feature-command-policy. Delivered-surface facts established by
+      inspection: 40 CLI families of which 36 are prompt-required with sync as
+      the thirty-sixth and last; workflow, context, step, obligation, evidence
+      and review do not exist as families; state has exactly repair and migrate,
+      so state apply is new; brief has no subcommands and no positional, so the
+      ticket's PM brief is a new arm; no role context projection exists anywhere
+      in packages/**; no typed finding store exists and RFIND- is a
+      deterministic envelope-only identifier; the capsule's closed vocabulary is
+      thirteen kinds with five writers and already carries review.verdict
+      (closeout ingestion only) and phase.transition; the state generation is
+      the gen-<n> token with --expect-generation; the two provider profiles
+      declare 24 seats each over 24 agent files, pinned in nine named test
+      carriers; the per-agent memory map is
+      doc/planning/concepts/memory-autonomy-and-visibility.md with fifteen rows
+      and no pre-code-reader row. No page contradicts the ticket: every
+      capability it orders is absent today and additive, and every seam it
+      consumes (the contract, the preflight, the write transaction, the capsule,
+      the state layer, the commit primitive) is delivered."
+    type: info
+    date: "2026-12-06"
+  - text: "Three cross-artifact tensions found by the cross-check, each resolved by
+      a bounded PM reading so the contract is not blocked; each is reversible
+      and each stays visible at review. (T1) The locked phase name. ODR-0003 C-6
+      requires a superseding record plus a code change for a rename, and C-1
+      forbids two names for one meaning, so a compatibility alias is not the
+      default: workflow becomes the family that owns the lifecycle commands and
+      the phase name is retired in this change, with every caller updated in the
+      same change. The binding constraint the plan must honour is that the
+      repository's documented shell fallbacks (deliver-ticket.sh,
+      batch-delivery.sh, pm-liveness.sh, ceo-loop.sh) stay executable, so any
+      caller of the retired name among them is inventoried and updated, and the
+      superseding ODR records the disposition. (T2) The derived commit. Decision
+      2.4 says the phase title is the subject and the acceptance criteria and
+      the handover follow, and the relations table says an artifact or phase
+      commit carries no model call while a code commit keeps one; the ticket's
+      signal is stronger ('every commit subject on a change branch is derived').
+      PM reading: decision 2.4 governs, the derivation covers phase commits and
+      artifact commits, and the ticket's signal is met by making every commit
+      the lifecycle lands on a change branch one of those two kinds and proving
+      the derivation on them; the contract states which commit kinds exist on a
+      change branch and how the signal is tested. (T3) The pre-code reader. The
+      ticket orders the per-agent memory map to gain its row, while the pack
+      says the reader prompts and the mutation command are T4's. PM reading: T3
+      ships the role, its bundle role and its memory-map row, and until T4 lands
+      the readiness reviewer occupies the pre_code_read state, so this change
+      adds no agent definition and moves no seat (both profiles stay at 24) and
+      no roster pin moves; the agent definition, its seat and the reader prompts
+      are T4's."
+    type: decision
+    date: "2026-12-06"
+  - text: "Reversible choices left to the contract and its author, bounded by the
+      pack, so the PM does not stop the lane for a human answer. The bundle's
+      section identifiers and its emitted shape; the handover file's name,
+      shape, cap and whether it lives in the change folder; the state-apply
+      operation list's format; how the derived commit's body is composed from
+      the criteria and the handover; the brief change payload's shape and its
+      state and next-command fields; whether context get writes a host-local
+      read record per fetch and where that store's retention lives; the exact
+      guards of each workflow transition and the shape of the
+      next-allowed-command line; and the closed set of finding categories and
+      materialities with its route per category. Each is low blast radius and
+      reversible, each must be stated by the contract as a decision or an open
+      question with a default, and none may narrow the ticket's six parts or its
+      extras."
+    type: info
+    date: "2026-12-06"
