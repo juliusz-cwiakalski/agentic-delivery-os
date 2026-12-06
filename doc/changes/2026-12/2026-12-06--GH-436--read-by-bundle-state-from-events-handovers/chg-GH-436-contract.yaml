@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 20
-generatedBy: "contract add@0.1.0"
+revision: 21
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -353,7 +353,7 @@ work:
     - id: "PH-02"
       title: "Build and serve the context bundle with its measures"
       goal: "A role is served its mandatory sections with a missing list, a warning line and a host-local fetch record."
-      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-32", "AC-38"]
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-32", "AC-38", "AC-39"]
       paths:
         - {path: "packages/core/src/domain/context-bundle.ts", edit: "add"}
         - {path: "packages/core/src/domain/bundle-measures.ts", edit: "add"}
@@ -380,6 +380,9 @@ work:
           verify: [{cite: "prompt-inventory"}]
         - id: "PH-02-S04"
           action: "Fix the bounded human render: every section a machine-bounded read omitted prints its total and one omission line naming the bound, and an under-bound contract renders unchanged"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S05"
+          action: "Read the plan source of a contract as a contract: the plan read applies the contract's node budget, and a plan-shaped document keeps the configuration budget"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
