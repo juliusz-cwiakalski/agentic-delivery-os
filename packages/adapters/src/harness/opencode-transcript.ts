@@ -10,7 +10,7 @@
  * 512 characters, redact, or mark: that composition belongs to the query, so no
  * cut can precede redaction.
  */
-import type { HarnessKind } from "@delivery-os/core/contracts";
+import type { DispatchTranscriptRun, HarnessKind, HarnessRunOutcome } from "@delivery-os/core/contracts";
 import { DISPATCH_TRANSCRIPT_READ_CAP_CHARS } from "@delivery-os/core/contracts";
 import {
   type HarnessOpenedStore,
@@ -31,8 +31,30 @@ export type OpencodeTranscriptOptions = {
 export type OpencodeTranscriptAbsence = "session-unknown" | "no-message" | "unreadable";
 
 export type OpencodeTranscriptResult =
-  | { readonly ok: true; readonly message: string; readonly recordedAt: string | null }
-  | { readonly ok: false; readonly reason: OpencodeTranscriptAbsence };
+  | {
+      readonly ok: true;
+      readonly message: string;
+      readonly recordedAt: string | null;
+      /**
+       * GH-426 DM-6: the session row's run-lifecycle facts. `null` when the row
+       * carries no run-lifecycle columns (the recorded 13-column generation).
+       */
+      readonly run: DispatchTranscriptRun | null;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: OpencodeTranscriptAbsence;
+      /** Present on `no-message`: the run facts are columns of the row. */
+      readonly run?: DispatchTranscriptRun | null;
+    };
+
+/** The closed run-outcome vocabulary the store's `idle_outcome` may carry. */
+const RUN_OUTCOMES: readonly HarnessRunOutcome[] = ["succeeded", "failed", "interrupted"];
+
+const runOutcomeOf = (value: unknown): HarnessRunOutcome | null =>
+  typeof value === "string" && (RUN_OUTCOMES as readonly string[]).includes(value)
+    ? (value as HarnessRunOutcome)
+    : null;
 
 /** The bounded statement texts, so a case can assert the read-only posture. */
 export const TRANSCRIPT_STATEMENT_LIMIT = 20;
@@ -93,16 +115,39 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
       if (!opened.ok) return { ok: false, reason: "unreadable" };
       try {
         const current = hasCurrentTables(opened);
-        const sessionSql = current
-          ? "SELECT id, time_updated FROM session_v2 WHERE id = ? LIMIT 1"
-          : "SELECT id, time_updated FROM session WHERE id = ? LIMIT 1";
+        const table = current ? "session_v2" : "session";
+        // GH-426 DM-6: the run-lifecycle columns ride the same one bounded,
+        // query-only read. A row without them (the recorded 13-column
+        // generation) answers `run: null`, so the extended select is tried first
+        // and the delivered select is the closed-absence fallback.
+        const runSessionSql = `SELECT id, time_updated, time_busy, time_idle, idle_outcome FROM ${table} WHERE id = ? LIMIT 1`;
+        const sessionSql = `SELECT id, time_updated FROM ${table} WHERE id = ? LIMIT 1`;
         let session: HarnessSqliteRow | undefined;
+        let runColumnsPresent = true;
         try {
-          session = opened.handle.query(sessionSql, [input.sessionId])[0];
+          session = opened.handle.query(runSessionSql, [input.sessionId])[0];
         } catch {
-          return { ok: false, reason: "unreadable" };
+          runColumnsPresent = false;
+          try {
+            session = opened.handle.query(sessionSql, [input.sessionId])[0];
+          } catch {
+            return { ok: false, reason: "unreadable" };
+          }
         }
         if (session === undefined) return { ok: false, reason: "session-unknown" };
+        // The run facts: `time_busy` is the run start, `time_idle` with
+        // `idle_outcome` is the run end and its closed outcome. A row with no
+        // start publishes no run fact at all.
+        const runStartedAt = runColumnsPresent ? isoOf(session.time_busy) : null;
+        const runEndedAt = runColumnsPresent ? isoOf(session.time_idle) : null;
+        const run: DispatchTranscriptRun | null =
+          runStartedAt === null
+            ? null
+            : {
+                startedAt: runStartedAt,
+                endedAt: runEndedAt,
+                outcome: runEndedAt === null ? null : runOutcomeOf(session.idle_outcome),
+              };
 
         const messageSql = current
           ? "SELECT data, time_created FROM session_message WHERE session_id = ? AND type = 'assistant' ORDER BY seq DESC LIMIT ?"
@@ -117,9 +162,11 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
           const text = textOf(row.data);
           if (text === undefined || text.length === 0) continue;
           const bounded = text.length > cap ? text.slice(0, cap) : text;
-          return { ok: true, message: bounded, recordedAt: isoOf(row.time_created) };
+          return { ok: true, message: bounded, recordedAt: isoOf(row.time_created), run };
         }
-        return { ok: false, reason: "no-message" };
+        // `no-message` never suppresses the run facts: they are columns of the
+        // session row, not of a message (DM-6).
+        return { ok: false, reason: "no-message", run };
       } catch {
         return { ok: false, reason: "unreadable" };
       } finally {

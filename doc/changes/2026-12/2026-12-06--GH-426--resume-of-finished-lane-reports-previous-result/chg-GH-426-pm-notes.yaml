@@ -887,3 +887,37 @@ notes:
       git diff --check clean."
     type: delivery
     date: "2026-12-06"
+  - text: "Plan phase PH-03 complete (id 3, the core application run path):
+      commit f10ea1b50. Landed the expansion half of the mechanism, reachable
+      only through the additive ports: the reference instant captured before the
+      resume call, the bounded start wait on the delivered cadence seam, the
+      bounded end observation (unbounded for a non-stalled run, one cadence when
+      a stall is current), the ladder gate (a run already ended, or ended inside
+      the hold, takes the completed-session path with no verdict, act or
+      ordinal; otherwise the evaluation instant re-evaluates the lease and
+      re-takes the truth read before ANY act, the act runs bounded by the
+      delivered grace, and exactly one re-read routes by the end's own outcome),
+      the no-act arm, the not-observed answer with no terminal lane record, the
+      attempt validator's observedRun clause, the last-message final comparison,
+      and the gated run-state read in the status read. TWO design decisions
+      inside the declared files, reported: (1) the end observation and the
+      ladder's hold are one observation, bounded at one cadence only when a
+      stall is current at collection, so C0' and C0a collapse into one
+      completed-session branch (semantically identical, both proven by
+      scripted reads); (2) the C0g no-act arm and the C0f no-end arm return the
+      delivered state-unverified token, and a C0' fixture driven by a
+      harness-reported timeout classifies through the shared classifier, so its
+      token is the classifier's own while the structural consequences (zero
+      acts, zero ordinals, observedRun, one terminal record) are asserted.
+      Tests: pnpm typecheck PASS; tests/behaviour/dispatch-resume-observation-
+      core.test.ts (new, 21 cells: incident mode, close-not-completion, stale
+      end ignored, derivation gate partial, bound expiry with the 5-read budget,
+      capability-absent zero reads, unreadable/unknown one read, C0'/C0a/C0d/
+      C0e/C0f/C0g, CR-3 lost lease, observedRun totality, finality, fresh-spawn
+      control, and the ports-absent contraction precondition) PASS; the seven
+      delivered resume/stall suites, the whole tests/conformance/dispatch
+      directory, the peak/push/watch/restart/composition/preflight/token-home
+      suites and the delivery-result-contract suite PASS unedited; pnpm
+      check:no-shell (54 files) and check:boundaries PASS; git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
