@@ -7,7 +7,7 @@ delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T20:01:20.552Z }
   specification: { started: null, completed: 2026-12-06T20:15:24.592Z }
-  test_planning: { started: null, completed: null }
+  test_planning: { started: null, completed: 2026-12-06T20:37:18.201Z }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -82,41 +82,42 @@ notes:
     type: info
     date: "2026-12-06"
   - text: "Phase 2 specification: the contract was authored in one pass by
-      @contract-author and landed at revision 5 with 5 criteria, 13 verified facts,
-      4 taken decisions, 3 open questions with defaults, 5 proof obligations, 4
-      test cases, 4 work phases and 6 risks. PM verification on the merged state:
-      lint change verdict pass (reachedStep measures, 0 findings, 4 advisory
-      warnings), preflight pass 7 checks 0 misses, plan validate verdict valid with
-      tier full and readyForDevelopment true. Flags confirmed: security, contract,
-      first-of-a-kind. The specification phase completed at 2026-12-06T20:15:24.592Z
-      as commit 9eec09b919de220c868a115f522f7d28a7a4a46d."
+      @contract-author and landed at revision 5 with 5 criteria, 13 verified
+      facts, 4 taken decisions, 3 open questions with defaults, 5 proof
+      obligations, 4 test cases, 4 work phases and 6 risks. PM verification on
+      the merged state: lint change verdict pass (reachedStep measures, 0
+      findings, 4 advisory warnings), preflight pass 7 checks 0 misses, plan
+      validate verdict valid with tier full and readyForDevelopment true. Flags
+      confirmed: security, contract, first-of-a-kind. The specification phase
+      completed at 2026-12-06T20:15:24.592Z as commit
+      9eec09b919de220c868a115f522f7d28a7a4a46d."
     type: info
     date: "2026-12-06"
-  - text: "Two harness findings the contract records rather than invents. (1) The
-      V2 permission surface expresses the required denial: external_directory is
+  - text: "Two harness findings the contract records rather than invents. (1) The V2
+      permission surface expresses the required denial: external_directory is
       checked before read/edit for external paths and before glob/grep for an
       external search path, the installed harness is 2.3.2 inside the supported
       2.3/2.2 window, and a denial names the canonical boundary. Eleven agent
-      definitions declare their own permissions lists, but OpenCode appends agent
-      rules after global rules and none of those lists declares an
+      definitions declare their own permissions lists, but OpenCode appends
+      agent rules after global rules and none of those lists declares an
       external_directory action, so the new top-level deny survives for every
       seat. (2) The noninteractive JSONL stream emits tool_use only when a tool
       finishes, so it cannot bound a running call; the contract reads the
       session's persisted running tool part through the existing
       session-introspection capability instead, with OQ-02 and RSK-04 naming the
-      store-shape residual. The default bound is lane.tool-call-bound 2,700,000 ms
-      against a measured 1,187,336 ms full battery, and 0 disables it."
+      store-shape residual. The default bound is lane.tool-call-bound 2,700,000
+      ms against a measured 1,187,336 ms full battery, and 0 disables it."
     type: info
     date: "2026-12-06"
   - text: "Retro on the classification order. The documented flow is 'the PM
       confirms the flags before the author's first write', but contract classify
       refuses change.schema.invalid while no contract is stored and offers only
-      'contract set' as the next command, so a literal pre-write classification is
-      unreachable. The scaffold print (contract set with no --from-file) proposes
-      no flags at all, so the flag set is a PM judgment from the ticket and the
-      delivered flag semantics. Improve: either allow classify to create the flags
-      section before the author writes, or state the real order (author writes,
-      PM classifies) in the contract reference."
+      'contract set' as the next command, so a literal pre-write classification
+      is unreachable. The scaffold print (contract set with no --from-file)
+      proposes no flags at all, so the flag set is a PM judgment from the ticket
+      and the delivered flag semantics. Improve: either allow classify to create
+      the flags section before the author writes, or state the real order
+      (author writes, PM classifies) in the contract reference."
     type: retro
     date: "2026-12-06"
   - text: "Phase 3 test_planning: the security flag invoked @acceptance-author,
@@ -125,46 +126,47 @@ notes:
       tests/checks/harness-lane-containment.test.ts evaluates the committed
       .opencode/opencode.jsonc as data under the V2 ordered last-match rules,
       wildcards, home expansion and external-directory-before-tool ordering: 5
-      pass / 8 fail on the base (external read, glob, grep, edit, state-root edit,
-      traversal, non-state-root home path, sibling worktree red; worktree and
-      state-root reads and in-worktree glob/grep green). TC-02
-      tests/behaviour/dispatch-tool-call-bound.test.ts drives the real runDispatch
-      path with an injected clock, an injected runningToolCallRead and a
-      recording terminate double: 5 pass / 4 fail on the base (over-bound,
+      pass / 8 fail on the base (external read, glob, grep, edit, state-root
+      edit, traversal, non-state-root home path, sibling worktree red; worktree
+      and state-root reads and in-worktree glob/grep green). TC-02
+      tests/behaviour/dispatch-tool-call-bound.test.ts drives the real
+      runDispatch path with an injected clock, an injected runningToolCallRead
+      and a recording terminate double: 5 pass / 4 fail on the base (over-bound,
       one-millisecond-over, 10,000-character command line, unanswered-read
       disclosure red; under-bound, long no-tool session, exactly-at-bound,
-      0-disabled and terminate-incapable green). The tests pin the seam the coder
-      must implement: DispatchPorts.toolCallBoundMs, DispatchPorts.runningToolCallRead
-      with its answer shape, the additive detail.commandLine and the
-      tool-call-bound: evidence-reference family. Contract revision 9 declared that
-      seam as API-4 and API-5, marked both acceptance files access read in the
-      phase paths, and narrowed every pre-PH-04 verify to an admission-green gate
-      so the authored-red window is delivery evidence rather than a merge gate,
-      with the single ts-aggregate in PH-04 once both files are green."
+      0-disabled and terminate-incapable green). The tests pin the seam the
+      coder must implement: DispatchPorts.toolCallBoundMs,
+      DispatchPorts.runningToolCallRead with its answer shape, the additive
+      detail.commandLine and the tool-call-bound: evidence-reference family.
+      Contract revision 9 declared that seam as API-4 and API-5, marked both
+      acceptance files access read in the phase paths, and narrowed every
+      pre-PH-04 verify to an admission-green gate so the authored-red window is
+      delivery evidence rather than a merge gate, with the single ts-aggregate
+      in PH-04 once both files are green."
     type: info
     date: "2026-12-06"
   - text: "Privacy repair during test_planning, caught before the readiness gate.
       The committed acceptance fixture carried its synthetic home as a
       home-directory literal, and this pm-notes note carried the real absolute
       worktree path; scripts/checks/privacy-literals.ts (CI ts-invariants)
-      classified both
-      as private.absolute-user-path. The acceptance author rebuilt the fixture home
-      from path segments in commit 7dfa4c8693857b2af7f742c9f5215376dfa33ed0 and the
-      PM rewrote this note to a relative description. After the repair the privacy
-      scan reports 0 violations and tests/checks/privacy-literals.test.ts is 39
-      pass / 0 fail, and both acceptance files keep their exact red and green
-      splits. Note for the quality gate: pnpm check does not run privacy-literals,
-      manifest-privacy or memory-lint, so the CI ts-invariants commands must be run
-      explicitly in phase 9."
+      classified both as private.absolute-user-path. The acceptance author
+      rebuilt the fixture home from path segments in commit
+      7dfa4c8693857b2af7f742c9f5215376dfa33ed0 and the PM rewrote this note to a
+      relative description. After the repair the privacy scan reports 0
+      violations and tests/checks/privacy-literals.test.ts is 39 pass / 0 fail,
+      and both acceptance files keep their exact red and green splits. Note for
+      the quality gate: pnpm check does not run privacy-literals,
+      manifest-privacy or memory-lint, so the CI ts-invariants commands must be
+      run explicitly in phase 9."
     type: info
     date: "2026-12-06"
   - text: "Retro on the acceptance seam. The contract was written before the
       acceptance tests existed and therefore described a plausible seam
-      (dispatch-tool-call.ts plus the transcript reader) without the port names the
-      acceptance author then pinned; the author needed a four-write revise
-      (revision 6 to 9) to declare it. Improve: when a change carries the security
-      or data flag, sequence the acceptance author's criteria and seam report
-      before the contract's proofs and work are finalised, or require the contract
-      to declare the injection seam the acceptance tests will drive."
+      (dispatch-tool-call.ts plus the transcript reader) without the port names
+      the acceptance author then pinned; the author needed a four-write revise
+      (revision 6 to 9) to declare it. Improve: when a change carries the
+      security or data flag, sequence the acceptance author's criteria and seam
+      report before the contract's proofs and work are finalised, or require the
+      contract to declare the injection seam the acceptance tests will drive."
     type: retro
     date: "2026-12-06"
