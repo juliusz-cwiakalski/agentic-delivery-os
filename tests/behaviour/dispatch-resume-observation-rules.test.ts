@@ -9,7 +9,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { DispatchTranscriptRun } from "../../packages/core/src/contracts/index";
-import { messageIsFinal, sessionActivityOf } from "../../packages/core/src/domain/dispatch-operator-view";
+import {
+  messageIsFinal,
+  sessionActivityOf,
+} from "../../packages/core/src/domain/dispatch-operator-view";
 import {
   decideLadder,
   decideRunEnd,
@@ -200,7 +203,11 @@ describe("TC-RBIND-001/004 the start step (Appendix B A)", () => {
       run: null,
     });
     expect(
-      runObservationOf({ ok: false, reason: "no-message", run: { startedAt: START_LATER, endedAt: null, outcome: null } }),
+      runObservationOf({
+        ok: false,
+        reason: "no-message",
+        run: { startedAt: START_LATER, endedAt: null, outcome: null },
+      }),
     ).toEqual({ readable: true, run: { startedAt: START_LATER, endedAt: null, outcome: null } });
     expect(runObservationOf({ ok: false, reason: "session-unknown" })).toEqual({ readable: false });
     expect(runObservationOf({ ok: false, reason: "unreadable" })).toEqual({ readable: false });
@@ -248,14 +255,18 @@ describe("TC-RBIND-004 the end step (Appendix B B)", () => {
   test("an in-flight row is working and a settled row is not", () => {
     expect(isRunInFlight({ startedAt: START_LATER, endedAt: null, outcome: null })).toBe(true);
     expect(
-      isRunInFlight({ startedAt: START_LATER, endedAt: "2026-12-06T10:00:01.000Z", outcome: "failed" }),
+      isRunInFlight({
+        startedAt: START_LATER,
+        endedAt: "2026-12-06T10:00:01.000Z",
+        outcome: "failed",
+      }),
     ).toBe(true);
     expect(isRunInFlight({ startedAt: START_LATER, endedAt: START_LATER, outcome: "failed" })).toBe(
       false,
     );
-    expect(isRunInFlight({ startedAt: START_LATER, endedAt: END_AFTER, outcome: "succeeded" })).toBe(
-      false,
-    );
+    expect(
+      isRunInFlight({ startedAt: START_LATER, endedAt: END_AFTER, outcome: "succeeded" }),
+    ).toBe(false);
     expect(isRunInFlight(null)).toBe(false);
   });
 });
@@ -282,9 +293,11 @@ describe("TC-RBIND-010 the ladder's evaluation instant (Appendix B C)", () => {
   });
 
   test("a run already ended at the entry takes the completed-session path (C0')", () => {
-    expect(
-      decideLadder({ ...baseLadder, endObserved: endedRun("succeeded") }),
-    ).toEqual({ decision: "completed-session", endedAt: END_AFTER, outcome: "succeeded" });
+    expect(decideLadder({ ...baseLadder, endObserved: endedRun("succeeded") })).toEqual({
+      decision: "completed-session",
+      endedAt: END_AFTER,
+      outcome: "succeeded",
+    });
     expect(decideLadder({ ...baseLadder, endObserved: endedRun("failed") })).toEqual({
       decision: "completed-session",
       endedAt: END_AFTER,
@@ -349,7 +362,11 @@ describe("TC-RBIND-010 the ladder's evaluation instant (Appendix B C)", () => {
       decideLadder({ ...baseLadder, holdPending: false, afterAct: { confirmed: true, end: null } }),
     ).toEqual({ decision: "act-confirmed-no-end" });
     expect(
-      decideLadder({ ...baseLadder, holdPending: false, afterAct: { confirmed: false, end: null } }),
+      decideLadder({
+        ...baseLadder,
+        holdPending: false,
+        afterAct: { confirmed: false, end: null },
+      }),
     ).toEqual({ decision: "act-unconfirmed-no-end" });
   });
 });

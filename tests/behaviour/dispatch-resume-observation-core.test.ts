@@ -10,7 +10,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import { runDispatch, type DispatchPorts } from "../../packages/core/src/app/dispatch";
-import { readDispatchAttempts, readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  readDispatchAttempts,
+  readDispatchLanes,
+} from "../../packages/core/src/app/dispatch-ledger";
 import { readDispatchLastMessage } from "../../packages/core/src/app/dispatch-last-message";
 import {
   type DispatchTranscriptResult,
@@ -115,10 +118,7 @@ const createFixture = (options: {
     classify: (input) => classifyHarnessEvidence(input),
     liveness: async () => {
       livenessPolls += 1;
-      if (
-        options.collectAfterPolls !== undefined &&
-        livenessPolls >= options.collectAfterPolls
-      ) {
+      if (options.collectAfterPolls !== undefined && livenessPolls >= options.collectAfterPolls) {
         resolveCollect?.();
       }
       return {
@@ -177,8 +177,7 @@ const createFixture = (options: {
     ...(options.composeRead === false
       ? {}
       : {
-          sessionActivityRead: async () =>
-            toResult(readSequence()) as DispatchTranscriptResult,
+          sessionActivityRead: async () => toResult(readSequence()) as DispatchTranscriptResult,
           supportsSessionIntrospection: () => options.capability ?? true,
         }),
     resumeStartBoundMs: options.startBoundMs ?? 120_000,
@@ -188,9 +187,12 @@ const createFixture = (options: {
       const promise = Promise.resolve().then(() => {
         if (!cancelled) nowMs += cadenceMs;
       });
-      return { promise, cancel: () => {
-        cancelled = true;
-      } };
+      return {
+        promise,
+        cancel: () => {
+          cancelled = true;
+        },
+      };
     },
   };
   let truth = (): ReturnType<typeof readsFrom> =>
@@ -761,10 +763,7 @@ describe("TC-RBIND-006/F-7 the resumed collect-failed arm writes no terminal rec
     const state = createDispatchState("gh426-collect-failed");
     try {
       const fixture = createFixture({
-        reads: [
-          PREVIOUS_ROW,
-          { startedAt: NEW_START, endedAt: null, outcome: null },
-        ],
+        reads: [PREVIOUS_ROW, { startedAt: NEW_START, endedAt: null, outcome: null }],
         collectFails: true,
       });
       const result = await runDispatch(withStore(fixture, state.store));

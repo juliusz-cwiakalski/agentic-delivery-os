@@ -8,7 +8,10 @@
  * identically (NFR-1, NFR-2).
  */
 import { describe, expect, test } from "bun:test";
-import type { DispatchTranscriptRead, DispatchTranscriptRun } from "../../packages/core/src/contracts/index";
+import type {
+  DispatchTranscriptRead,
+  DispatchTranscriptRun,
+} from "../../packages/core/src/contracts/index";
 import { DISPATCH_NOW } from "../fixtures/dispatch/harness";
 import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
@@ -49,9 +52,7 @@ const seedFinishedLane = (harness: ReturnType<typeof createParityHarness>): void
  * second after T0 is always later than the reference instant, whatever the
  * waits spent.
  */
-const observe = (
-  reads: readonly (DispatchTranscriptRun | null)[],
-): DispatchTranscriptRead => {
+const observe = (reads: readonly (DispatchTranscriptRun | null)[]): DispatchTranscriptRead => {
   let calls = 0;
   return () => {
     const value = reads[Math.min(calls, reads.length - 1)] ?? null;
@@ -84,7 +85,10 @@ describe("TC-RBIND-001/008 the incident mode and its normal-mode pair", () => {
       // The seeded terminal record precedes the run's own acquisition and terminal
       // records: the tail is this invocation's.
       expect(
-        observation.lanes.filter((lane) => lane.ref === REF).map((lane) => lane.state).slice(-2),
+        observation.lanes
+          .filter((lane) => lane.ref === REF)
+          .map((lane) => lane.state)
+          .slice(-2),
       ).toEqual(["active", "terminal"]);
     } finally {
       harness.dispose();
@@ -155,7 +159,10 @@ describe("TC-RBIND-010 the ladder gate over the composed program", () => {
       // The seeded terminal record precedes the run's own acquisition and terminal
       // records: the tail is this invocation's.
       expect(
-        observation.lanes.filter((lane) => lane.ref === REF).map((lane) => lane.state).slice(-2),
+        observation.lanes
+          .filter((lane) => lane.ref === REF)
+          .map((lane) => lane.state)
+          .slice(-2),
       ).toEqual(["active", "terminal"]);
     } finally {
       harness.dispose();
@@ -178,7 +185,10 @@ describe("TC-ROBS-002 an unobservable source mints no run identity", () => {
       expect(observation.attempts[0]?.observedRun).toBeUndefined();
       // The lane stays active: no terminal record was appended.
       expect(
-        observation.lanes.filter((lane) => lane.ref === REF).map((lane) => lane.state).slice(-1),
+        observation.lanes
+          .filter((lane) => lane.ref === REF)
+          .map((lane) => lane.state)
+          .slice(-1),
       ).toEqual(["active"]);
     } finally {
       harness.dispose();

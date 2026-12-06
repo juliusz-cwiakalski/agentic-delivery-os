@@ -837,8 +837,7 @@ export const resolveLaneSettings = (
   if (typeof ciWait !== "number" || !Number.isInteger(ciWait) || ciWait < 0) {
     return laneFailure("config.value.invalid", origins, "lane.ci-wait");
   }
-  const resumeStartBound =
-    branch["resume-start-bound"] ?? LANE_DEFAULTS.resumeStartBoundMs;
+  const resumeStartBound = branch["resume-start-bound"] ?? LANE_DEFAULTS.resumeStartBoundMs;
   if (
     typeof resumeStartBound !== "number" ||
     !Number.isInteger(resumeStartBound) ||

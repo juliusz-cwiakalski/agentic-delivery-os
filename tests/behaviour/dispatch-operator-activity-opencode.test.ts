@@ -10,7 +10,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
-import { ROOT_SESSION, buildCorruptStore, buildOpencodeStore } from "../fixtures/harness/opencode-store/build";
+import {
+  ROOT_SESSION,
+  buildCorruptStore,
+  buildOpencodeStore,
+} from "../fixtures/harness/opencode-store/build";
 import { createRealTranscriptRead } from "../fixtures/dispatch/operator/transcript";
 
 const OPERATOR_REF = "GH-426";
@@ -90,10 +94,12 @@ describe("TC-SACT-006 step 3 the closed absences never fabricate an instant", ()
   test("an unknown session and a corrupt store answer their closed absences", () => {
     const store = buildOpencodeStore({ runLifecycle: RUN });
     const read = createRealTranscriptRead({ storePath: store.path });
-    expect(read({ harnessKind: "opencode", sessionId: "ses-not-here", ref: OPERATOR_REF })).toEqual({
-      ok: false,
-      reason: "session-unknown",
-    });
+    expect(read({ harnessKind: "opencode", sessionId: "ses-not-here", ref: OPERATOR_REF })).toEqual(
+      {
+        ok: false,
+        reason: "session-unknown",
+      },
+    );
     const corrupt = buildCorruptStore();
     const corruptRead = createRealTranscriptRead({ storePath: corrupt.path });
     expect(
@@ -161,7 +167,12 @@ describe("TC-SACT-006 step 6 the real reader behind one end-to-end status answer
       harness.seedLane({ ref: OPERATOR_REF, state: "active", sessionId: ROOT_SESSION });
       const result = await harness.run(["dispatch", "status", OPERATOR_REF, "--json"]);
       const data = result.envelope?.data as
-        | { readonly sessionActivity?: { readonly state?: string; readonly lastActivityAt?: string | null } }
+        | {
+            readonly sessionActivity?: {
+              readonly state?: string;
+              readonly lastActivityAt?: string | null;
+            };
+          }
         | undefined;
       expect(data?.sessionActivity).toEqual({
         state: "working",

@@ -10,7 +10,11 @@
  * 512 characters, redact, or mark: that composition belongs to the query, so no
  * cut can precede redaction.
  */
-import type { DispatchTranscriptRun, HarnessKind, HarnessRunOutcome } from "@delivery-os/core/contracts";
+import type {
+  DispatchTranscriptRun,
+  HarnessKind,
+  HarnessRunOutcome,
+} from "@delivery-os/core/contracts";
 import { DISPATCH_TRANSCRIPT_READ_CAP_CHARS } from "@delivery-os/core/contracts";
 import {
   type HarnessOpenedStore,

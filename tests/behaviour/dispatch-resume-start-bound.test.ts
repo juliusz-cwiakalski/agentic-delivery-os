@@ -8,7 +8,10 @@
  * dispatch-resume-observation-rules.test.ts (the formula is the same code).
  */
 import { describe, expect, test } from "bun:test";
-import type { DispatchTranscriptRead, DispatchTranscriptRun } from "../../packages/core/src/contracts/index";
+import type {
+  DispatchTranscriptRead,
+  DispatchTranscriptRun,
+} from "../../packages/core/src/contracts/index";
 import { DISPATCH_NOW } from "../fixtures/dispatch/harness";
 import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
@@ -65,7 +68,10 @@ describe("TC-RSTART-001/005 the bound expires and the answer is the named outcom
             readonly result?: string;
             readonly outcome?: string;
             readonly lastMessage?: string;
-            readonly error?: { readonly code?: string; readonly detail?: { readonly reason?: string } };
+            readonly error?: {
+              readonly code?: string;
+              readonly detail?: { readonly reason?: string };
+            };
           }
         | undefined;
       expect(data?.result).toBe("partial");
@@ -78,7 +84,10 @@ describe("TC-RSTART-001/005 the bound expires and the answer is the named outcom
       expect(observation.attempts[0]?.observedRun).toBeUndefined();
       // No terminal lane record: the lane stays active.
       expect(
-        observation.lanes.filter((lane) => lane.ref === REF).map((lane) => lane.state).slice(-1),
+        observation.lanes
+          .filter((lane) => lane.ref === REF)
+          .map((lane) => lane.state)
+          .slice(-1),
       ).toEqual(["active"]);
       // The read budget: ceil(120000 / 30000) + 1 = 5 reads at the defaults.
       expect(counting.calls()).toBe(5);

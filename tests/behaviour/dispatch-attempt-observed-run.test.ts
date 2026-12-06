@@ -4,7 +4,10 @@
  * rule.
  */
 import { describe, expect, test } from "bun:test";
-import type { DispatchTranscriptRead, DispatchTranscriptRun } from "../../packages/core/src/contracts/index";
+import type {
+  DispatchTranscriptRead,
+  DispatchTranscriptRun,
+} from "../../packages/core/src/contracts/index";
 import { DISPATCH_NOW } from "../fixtures/dispatch/harness";
 import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
@@ -72,10 +75,7 @@ const resumedAttempt = async (
 
 describe("TC-ROBS-001 the observed-run identity is present exactly on an observed resume", () => {
   test("the record names the recorded session and the run's own start and end", async () => {
-    const { attempt } = await resumedAttempt(
-      "gh426-robs-001",
-      sequence([IN_FLIGHT, ENDED, ENDED]),
-    );
+    const { attempt } = await resumedAttempt("gh426-robs-001", sequence([IN_FLIGHT, ENDED, ENDED]));
     expect(attempt?.observedRun).toEqual({
       sessionId: "ses-426",
       startedAt: at(1_000),
@@ -95,10 +95,7 @@ describe("TC-ROBS-002 identity totality per attempt", () => {
 
 describe("TC-ROBS-003 the record's bounds and content", () => {
   test("the identity holds identifiers, instants and one closed token, single line", async () => {
-    const { attempt } = await resumedAttempt(
-      "gh426-robs-003",
-      sequence([IN_FLIGHT, ENDED, ENDED]),
-    );
+    const { attempt } = await resumedAttempt("gh426-robs-003", sequence([IN_FLIGHT, ENDED, ENDED]));
     const observed = attempt?.observedRun;
     expect(observed).toBeDefined();
     if (observed === undefined) return;
@@ -121,10 +118,7 @@ describe("TC-ROBS-004 the identity is the terminal iteration's run", () => {
       endedAt: at(12_000),
       outcome: "failed",
     };
-    const { attempt } = await resumedAttempt(
-      "gh426-robs-004",
-      sequence([IN_FLIGHT, later, later]),
-    );
+    const { attempt } = await resumedAttempt("gh426-robs-004", sequence([IN_FLIGHT, later, later]));
     // The start is the one this iteration observed; the end is the published
     // one (the end columns are rewritten at the run's end, the start is not).
     expect(attempt?.observedRun?.startedAt).toBe(at(1_000));

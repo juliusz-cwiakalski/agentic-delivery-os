@@ -298,7 +298,10 @@ export type DispatchResumeMode = (typeof DISPATCH_RESUME_MODES)[number];
  * cannot answer at all. One vocabulary serves the one error identity; it is
  * never a second identity and never a comparison reason.
  */
-export const DISPATCH_RESUME_NOT_STARTED_REASONS = ["not-started", "activity-unobservable"] as const;
+export const DISPATCH_RESUME_NOT_STARTED_REASONS = [
+  "not-started",
+  "activity-unobservable",
+] as const;
 
 export type DispatchResumeNotStartedReason = (typeof DISPATCH_RESUME_NOT_STARTED_REASONS)[number];
 

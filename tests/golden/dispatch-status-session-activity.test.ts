@@ -13,7 +13,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderDispatchStatusText } from "../../packages/cli/src/output/dispatch-text";
-import type { DispatchSessionActivity, DispatchStatusData } from "../../packages/core/src/contracts/index";
+import type {
+  DispatchSessionActivity,
+  DispatchStatusData,
+} from "../../packages/core/src/contracts/index";
 
 const GOLDEN = join(process.cwd(), "tests/golden");
 const readGolden = (name: string): string => readFileSync(join(GOLDEN, name), "utf8");
@@ -42,7 +45,8 @@ const statusFor = (sessionActivity?: DispatchSessionActivity): string =>
     ...(sessionActivity === undefined ? {} : { sessionActivity }),
   } as DispatchStatusData);
 
-const lines = (text: string): readonly string[] => text.split("\n").filter((line) => line.length > 0);
+const lines = (text: string): readonly string[] =>
+  text.split("\n").filter((line) => line.length > 0);
 
 describe("GH-426 TC-SACT-004 the session-activity renderings", () => {
   test("the fact-absent rendering emits no additive line and the preserved golden is unedited", () => {
@@ -58,9 +62,9 @@ describe("GH-426 TC-SACT-004 the session-activity renderings", () => {
   });
 
   test("the working rendering equals its committed golden", () => {
-    expect(
-      statusFor({ state: "working", lastActivityAt: "2026-12-06T10:00:02.000Z" }),
-    ).toBe(readGolden("status-session-activity-working.txt"));
+    expect(statusFor({ state: "working", lastActivityAt: "2026-12-06T10:00:02.000Z" })).toBe(
+      readGolden("status-session-activity-working.txt"),
+    );
   });
 
   test("the idle rendering equals its committed golden", () => {
@@ -71,7 +75,9 @@ describe("GH-426 TC-SACT-004 the session-activity renderings", () => {
 
   test("each new golden differs from the absent rendering by exactly two lines", () => {
     const absent = lines(statusFor());
-    const working = lines(statusFor({ state: "working", lastActivityAt: "2026-12-06T10:00:02.000Z" }));
+    const working = lines(
+      statusFor({ state: "working", lastActivityAt: "2026-12-06T10:00:02.000Z" }),
+    );
     const idle = lines(statusFor({ state: "idle", lastActivityAt: "2026-12-06T10:00:40.000Z" }));
     expect(working.length - absent.length).toBe(2);
     expect(idle.length - absent.length).toBe(2);
@@ -86,7 +92,10 @@ describe("GH-426 TC-SACT-004 the session-activity renderings", () => {
     const absent = lines(statusFor());
     expect(unknown.length - absent.length).toBe(2);
     expect(unknown.slice(0, absent.length)).toEqual(absent);
-    expect(unknown.slice(absent.length)).toEqual(["sessionActivity=unknown", "sessionActivityAt=none"]);
+    expect(unknown.slice(absent.length)).toEqual([
+      "sessionActivity=unknown",
+      "sessionActivityAt=none",
+    ]);
   });
 
   test("the machine payload with the fact present is not byte-equal to the one without it", () => {
@@ -102,8 +111,8 @@ describe("GH-426 TC-SACT-004 the session-activity renderings", () => {
       sessionId: "session-426",
       lane: null,
     };
-    expect(JSON.stringify({ ...base, sessionActivity: { state: "working", lastActivityAt: null } })).not.toBe(
-      JSON.stringify(base),
-    );
+    expect(
+      JSON.stringify({ ...base, sessionActivity: { state: "working", lastActivityAt: null } }),
+    ).not.toBe(JSON.stringify(base));
   });
 });

@@ -2403,8 +2403,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 falseSuccess: false,
                 prUrl: "",
                 urlResolved: false,
-                lastMessage:
-                  "liveness stalled; no terminate act is composed for the resumed run",
+                lastMessage: "liveness stalled; no terminate act is composed for the resumed run",
                 evidenceRefs: [...carriedStallRefs, ...livenessRefs],
               });
             }
@@ -2420,7 +2419,8 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
               if (terminated.ok && terminated.value.terminated) {
                 confirmed = true;
                 iterationTerminationRefs.push("terminate:terminated");
-                if (terminated.value.escalated) iterationTerminationRefs.push("terminate:escalated");
+                if (terminated.value.escalated)
+                  iterationTerminationRefs.push("terminate:escalated");
                 if (terminated.value.reaped) iterationTerminationRefs.push("terminate:reaped");
               } else {
                 iterationTerminationRefs.push("terminate:failed");
@@ -2473,11 +2473,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 lastMessage: confirmed
                   ? "liveness stalled; the terminate act published no run end"
                   : "liveness stalled; the termination was not confirmed and published no run end",
-                evidenceRefs: [
-                  ...carriedStallRefs,
-                  ...livenessRefs,
-                  ...iterationTerminationRefs,
-                ],
+                evidenceRefs: [...carriedStallRefs, ...livenessRefs, ...iterationTerminationRefs],
               });
             }
             observedRun = {

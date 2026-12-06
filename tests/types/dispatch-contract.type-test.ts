@@ -257,7 +257,12 @@ const withoutObservedRun: DispatchAttemptRecord = {
   handoverState: "dual-run",
   outcome: "completed",
   token: "pr-open",
-  comparison: { class: "not-applicable", token: "pr-open", outcome: "not-applicable", reason: "dispatch-session-family" },
+  comparison: {
+    class: "not-applicable",
+    token: "pr-open",
+    outcome: "not-applicable",
+    reason: "dispatch-session-family",
+  },
   falseSuccess: false,
   corroboration: { pmNotes: "not-applicable", tracker: "not-applicable", ci: "not-applicable" },
   evidenceRefs: [],

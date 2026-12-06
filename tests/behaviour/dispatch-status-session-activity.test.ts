@@ -13,7 +13,11 @@ type Activity = { readonly state?: string; readonly lastActivityAt?: string | nu
 
 const statusActivity = async (input: {
   readonly label: string;
-  readonly run: { readonly startedAt: string; readonly endedAt: string | null; readonly outcome: "succeeded" | "failed" | "interrupted" | null } | null;
+  readonly run: {
+    readonly startedAt: string;
+    readonly endedAt: string | null;
+    readonly outcome: "succeeded" | "failed" | "interrupted" | null;
+  } | null;
   readonly capability?: boolean;
   /** GH-426 review F-6: the row has the columns and has never started a run. */
   readonly neverStarted?: boolean;
@@ -26,7 +30,9 @@ const statusActivity = async (input: {
   const harness = createOperatorHarness({
     label: input.label,
     transcriptRead: transcript.read,
-    ...(input.capability === false ? { supportsIntrospection: () => false } : { supportsIntrospection: () => true }),
+    ...(input.capability === false
+      ? { supportsIntrospection: () => false }
+      : { supportsIntrospection: () => true }),
   });
   try {
     harness.seedLane({ ref: OPERATOR_REF, state: "terminal", sessionId: "ses-426" });
@@ -42,7 +48,11 @@ describe("TC-SACT-001 working: a run in flight is working without its wrapper", 
   test("a terminal record whose session shows a run in flight answers working", async () => {
     const { activity } = await statusActivity({
       label: "gh426-sact-001",
-      run: { startedAt: "2026-12-06T10:00:02.000Z", endedAt: "2026-12-06T09:00:00.000Z", outcome: "failed" },
+      run: {
+        startedAt: "2026-12-06T10:00:02.000Z",
+        endedAt: "2026-12-06T09:00:00.000Z",
+        outcome: "failed",
+      },
     });
     expect(activity).toEqual({
       state: "working",
@@ -55,7 +65,11 @@ describe("TC-SACT-002 idle: a settled run is idle with its published end", () =>
   test("a completed run answers idle with the published end as lastActivityAt", async () => {
     const { activity } = await statusActivity({
       label: "gh426-sact-002",
-      run: { startedAt: "2026-12-06T10:00:02.000Z", endedAt: "2026-12-06T10:00:40.000Z", outcome: "succeeded" },
+      run: {
+        startedAt: "2026-12-06T10:00:02.000Z",
+        endedAt: "2026-12-06T10:00:40.000Z",
+        outcome: "succeeded",
+      },
     });
     expect(activity).toEqual({ state: "idle", lastActivityAt: "2026-12-06T10:00:40.000Z" });
   });
@@ -63,7 +77,11 @@ describe("TC-SACT-002 idle: a settled run is idle with its published end", () =>
   test("an end equal to the start is idle (the exact boundary)", async () => {
     const { activity } = await statusActivity({
       label: "gh426-sact-002b",
-      run: { startedAt: "2026-12-06T10:00:02.000Z", endedAt: "2026-12-06T10:00:02.000Z", outcome: "failed" },
+      run: {
+        startedAt: "2026-12-06T10:00:02.000Z",
+        endedAt: "2026-12-06T10:00:02.000Z",
+        outcome: "failed",
+      },
     });
     expect(activity).toEqual({ state: "idle", lastActivityAt: "2026-12-06T10:00:02.000Z" });
   });

@@ -24,7 +24,11 @@ const at = (offsetMs: number): string => new Date(T0_MS + offsetMs).toISOString(
 
 /** One recording read of a fixed run row. */
 const readOf = (
-  row: { readonly startedAt: string; readonly endedAt: string | null; readonly outcome: "succeeded" | "failed" | "interrupted" | null } | null,
+  row: {
+    readonly startedAt: string;
+    readonly endedAt: string | null;
+    readonly outcome: "succeeded" | "failed" | "interrupted" | null;
+  } | null,
 ): { readonly read: DispatchTranscriptRead; readonly calls: () => number } => {
   let calls = 0;
   return {
@@ -48,7 +52,7 @@ const seedActiveLaneWithMissingWorktree = (
     ref: REF,
     sessionId: "ses-426",
     state: "active",
-    ...(true ? { worktreePath: missing, baseRef: "main-tools" } : {}),
+    ...{ worktreePath: missing, baseRef: "main-tools" },
   });
   return missing;
 };

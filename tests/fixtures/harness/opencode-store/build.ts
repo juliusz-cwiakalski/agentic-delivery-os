@@ -364,11 +364,7 @@ const seed = (
     if (runLifecycle !== undefined) {
       // The run-lifecycle columns belong to the lane's own session only.
       if (identity === ROOT_SESSION) {
-        row.push(
-          runLifecycle.startedAt,
-          runLifecycle.endedAt,
-          runLifecycle.outcome,
-        );
+        row.push(runLifecycle.startedAt, runLifecycle.endedAt, runLifecycle.outcome);
       } else {
         row.push(null, null, null);
       }

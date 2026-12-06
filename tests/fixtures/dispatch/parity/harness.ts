@@ -509,9 +509,12 @@ lane:
       const promise = Promise.resolve().then(() => {
         if (!cancelled) clock.advanceMs(cadenceMs);
       });
-      return { promise, cancel: () => {
-        cancelled = true;
-      } };
+      return {
+        promise,
+        cancel: () => {
+          cancelled = true;
+        },
+      };
     },
     clock: { nowMs: clock.nowMs, nowIso: clock.nowIso },
     ...(options.ownerProbe === undefined ? {} : { ownerProbe: options.ownerProbe }),

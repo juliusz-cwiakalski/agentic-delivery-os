@@ -6,7 +6,10 @@
  * construction time, so a fixture cannot assert an impossible row (test plan
  * R-5). This module composes no scenario of its own beyond the one registry row.
  */
-import type { DispatchTranscriptRead, DispatchTranscriptRun } from "../../../../packages/core/src/contracts/index";
+import type {
+  DispatchTranscriptRead,
+  DispatchTranscriptRun,
+} from "../../../../packages/core/src/contracts/index";
 import type { ParityObservation } from "./harness";
 import { createParityHarness } from "./harness";
 import { seedDispatchLane } from "./lane";

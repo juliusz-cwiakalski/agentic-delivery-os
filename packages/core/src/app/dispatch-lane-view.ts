@@ -175,7 +175,9 @@ export const readOperatorStatus = async (input: {
   // composition declares the capability for this lane's harness (the posture
   // battery's zero-transcript-call pin depends on it).
   const capabilityDeclared =
-    record === undefined ? false : input.supportsSessionIntrospection?.(record.harnessKind) === true;
+    record === undefined
+      ? false
+      : input.supportsSessionIntrospection?.(record.harnessKind) === true;
   const sessionActivity =
     record === undefined ||
     record.sessionId.length === 0 ||

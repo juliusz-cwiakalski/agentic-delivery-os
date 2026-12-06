@@ -382,7 +382,11 @@ describe("GH-426 the resume binding's ledger arms", () => {
   const at = (offsetMs: number): string =>
     new Date(Date.parse("2026-11-08T10:00:00.000Z") + offsetMs).toISOString();
   const sequence = (
-    rows: readonly { readonly startedAt: string; readonly endedAt: string | null; readonly outcome: "succeeded" | "failed" | "interrupted" | null }[],
+    rows: readonly {
+      readonly startedAt: string;
+      readonly endedAt: string | null;
+      readonly outcome: "succeeded" | "failed" | "interrupted" | null;
+    }[],
   ) => {
     let calls = 0;
     return () => {
@@ -418,7 +422,10 @@ describe("GH-426 the resume binding's ledger arms", () => {
       expect(observation.attempts).toHaveLength(1);
       expect(observation.attempts[0]?.observedRun?.endedAt).toBe(at(9_000));
       expect(
-        observation.lanes.filter((lane) => lane.ref === "GH-347").map((lane) => lane.state).slice(-2),
+        observation.lanes
+          .filter((lane) => lane.ref === "GH-347")
+          .map((lane) => lane.state)
+          .slice(-2),
       ).toEqual(["active", "terminal"]);
     } finally {
       h.dispose();
@@ -440,7 +447,10 @@ describe("GH-426 the resume binding's ledger arms", () => {
       expect(observation.attempts).toHaveLength(1);
       expect(observation.attempts[0]?.observedRun).toBeUndefined();
       expect(
-        observation.lanes.filter((lane) => lane.ref === "GH-347").map((lane) => lane.state).slice(-1),
+        observation.lanes
+          .filter((lane) => lane.ref === "GH-347")
+          .map((lane) => lane.state)
+          .slice(-1),
       ).toEqual(["active"]);
     } finally {
       h.dispose();

@@ -6566,7 +6566,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       supportsSessionIntrospection:
         facts.runObservationCapability ??
         facts.operatorSupportsIntrospection ??
-        ((kind) => harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
+        ((kind) =>
+          harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
       waitForCadence,
       // The lane resolver seam (GH-347 API-3, AC-F9-2): the one function that
       // resolves the newest recorded lane carrying a session identity.

@@ -62,9 +62,7 @@ export const createTranscriptDouble = (options: TranscriptDoubleOptions = {}): T
       });
       const run = options.runs?.[input.sessionId];
       const runMember =
-        options.neverStarted?.includes(input.sessionId) === true
-          ? {}
-          : { run: run ?? null };
+        options.neverStarted?.includes(input.sessionId) === true ? {} : { run: run ?? null };
       if (options.absence !== undefined) {
         return {
           ok: false,
