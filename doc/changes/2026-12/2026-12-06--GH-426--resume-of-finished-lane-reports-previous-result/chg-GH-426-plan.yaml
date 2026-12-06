@@ -3385,3 +3385,49 @@ phases:
     # boundaries, no-shell and the doc gates), recorded in the pm-notes; the
     # plan schema admits only mergeRequestUrl, pipelineId, deployedEnvironment
     # and trackerTransition, none of which this remediation produces.
+
+  - id: 9
+    title: "Second base-merge resolution: #465's plan-read fix, on the two doc pages it conflicts with"
+    kind: delivery
+    summary: "merge origin/main-tools at 1abb8187 (the V-1 plan-read fix) into the branch and resolve the two conflicting doc pages as the union of both sides' frontmatter and prose, then re-prove both changes' suites and the shared pins"
+    weightClass: standard
+    # PH-09. APPENDED AFTER PR #466 went DIRTY when #465 landed. The CEO extended
+    # the CEO-D-194 staging exception to this sync: the merge, the semantic
+    # resolution, git add on the resolved paths, and the conventional merge commit
+    # were authorised here, with -X ours, -X theirs, --force and any rewrite still
+    # forbidden.
+    # The run differs from PH-08 in kind: the second merge conflicted on exactly
+    # TWO doc pages, both in frontmatter only, and moved no count home, because the
+    # V-1 fix adds no error identity (its plan-shaped refusal reuses a delivered
+    # one) and no configuration leaf (its budget is a constant, not a key). So the
+    # re-measurement here is a confirmation, not a movement.
+    # TC ownership: none directly; the phase's evidence is that every suite the two
+    # changes own still passes on the merged tree.
+    #
+    # WHAT WAS RESOLVED, and what each side kept:
+    #   - doc/spec/features/feature-config-layer.md: the related_changes line is
+    #     the union (GH-426 and GH-464); this change's lane.resume-start-bound row,
+    #     its "all ten keys" sentence and its 120000 default stand beside the V-1
+    #     fix's two-entry-point yaml-parser description.
+    #   - doc/spec/nonfunctional.md: the same union, with the V-1 fix's 262144-visit
+    #     contract budget paragraph kept in full and this change's rows untouched.
+    #   - No count moved: ERROR_TABLE 203, delivered rows 202, allowlist 77,
+    #     BASELINE_ROWS.length + 169, dispatch 7, contract baseline 203/101 - all
+    #     re-measured from the merged tree and unchanged from the first resolution.
+    #
+    # Verify: the V-1 fix's own suites (contract-plan-read-budget, contract-bounds,
+    # content-inventory), this change's own suites, the fourteen shared pins from
+    # PH-08, the whole tests/checks set, typecheck, boundaries, no-shell, the doc
+    # gates, the aggregate pnpm check, and the commit-range gate over the merged
+    # range. git diff --check clean.
+    scope:
+      files:
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/nonfunctional.md
+    # interactions: none. The phase edits two doc pages only; the V-1 fix's
+    # yaml-parser module is the subject the pages describe, not a path this phase
+    # touches, and the plan schema requires every interaction target to be declared
+    # by the phase scope.
+    # doneArtifacts: none, for the same schema reason as PH-08: this phase produces
+    # no pull request, pipeline or tracker transition of its own; its evidence is
+    # the verify line above, recorded in the pm-notes.
