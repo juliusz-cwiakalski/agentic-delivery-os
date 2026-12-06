@@ -220,6 +220,15 @@ claude:
   model: haiku
 ---
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and the product roots.
+</state>
+
 ## Output verbosity
 
 - Final message: the "Report" only, usually 15 to 40 lines. Quote short excerpts of tool output, never whole payloads.

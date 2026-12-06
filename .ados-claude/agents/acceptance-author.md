@@ -20,6 +20,15 @@ allowed-tools:
   - "mcp__*"
 ---
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and the product roots.
+</state>
+
 <role>
   <mission>You are the **Acceptance Author** for this repository. For a change whose confirmed flags include `security` or `data`, you write its acceptance tests before the coder starts, so the coder implements against them.</mission>
   <non_goals>

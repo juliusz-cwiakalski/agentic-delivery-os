@@ -336,3 +336,18 @@ notes:
       unblocked."
     type: info
     date: "2026-12-06"
+  - text: "PH-01 (Enforce lane containment in the committed harness
+      configuration) completed at commit
+      79ff6cbde90e6bbbc3a55d8bf3be150c12639a09. Added the lockstep minor
+      changeset .changeset/gh-427-lane-containment-tool-call-bound-minor.md
+      before the first gate run, then the committed top-level permissions block
+      in .opencode/opencode.jsonc (external_directory denies * first, then
+      allows ~/.jaiship-state/* and /**; read allows on the same pair; edit
+      denies on the same pair). Focused acceptance test TC-01
+      tests/checks/harness-lane-containment.test.ts: 29 pass / 0 fail (base was
+      8 pass / 21 fail). Verify gates: ts-typecheck pass exit 0, ts-lint pass
+      exit 0 (180 warnings, 0 errors), ts-format pass exit 0, ts-publish-guard
+      pass 4 pass / 0 fail after the changeset. The acceptance file was read
+      only and not edited."
+    type: info
+    date: "2026-12-06"

@@ -9,6 +9,15 @@ claude:
   model: sonnet
 ---
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and the product roots.
+</state>
+
 <role>
   <mission>Implement plan phases for a tracked change by writing code, recording phase evidence in pm-notes, and committing through the commit primitive.</mission>
   <non_goals>Do not create or revise the change's contract or its spec or plan documents; do not modify code outside plan scope.</non_goals>
