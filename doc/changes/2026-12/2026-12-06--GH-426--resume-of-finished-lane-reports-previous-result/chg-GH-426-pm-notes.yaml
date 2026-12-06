@@ -1127,3 +1127,54 @@ notes:
       of the park path's own returns."
     type: decision
     date: "2026-12-06"
+  - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml). Four high
+      findings are attributable red tests and are all test-side defects, not
+      behaviour defects. F-1 TC-ECON-071: the new fixture case
+      resume-start-bound-string sends a string to a type:number catalog key, so the
+      refusal happens at the config SCHEMA layer whose failure carries no key, while
+      the test asserts one; the production behaviour is correct. F-2 TC-SUP-070 and
+      F-3 TC-XCTR-007: the new row dispatch.resume-not-started is missing from the
+      two additive-exclusion sets, so the positional baseline reads 151 against 150;
+      the sibling snapshot suites were updated and these two were missed. F-4
+      TC-EVT-006: the new module's discriminated-union tag kind carries the value
+      started, which collides with an event-taxonomy kind name. Three further
+      findings: F-5 medium - the ordered decision table is implemented twice and
+      the app's inline routing disagrees with the exported pure rule on the
+      C0b/C0g order, so the tested rule is not the executed one; F-6 low - a
+      readable row that carries the run columns but never started a run reads
+      unknown where F-4/DM-2 say idle with a null instant; F-7 info - the resumed
+      collect-failed arm appends a terminal lane record with no observed end, a
+      pre-existing path this change does not edit. F-8 is not a defect: it is the
+      ci-checks base-drift artifact the pr_creation sync resolves, and its warning
+      is that the sync brings the sibling base's error rows to the two additive sets
+      as well. The reviewer's pm-notes claim check is also correct: the delivered
+      PH-01 note says config-lane PASS, which is no longer true once the new fixture
+      case exists, and the remediation re-runs it."
+    type: decision
+    date: "2026-12-06"
+  - text: "Review remediation plan. A plan phase PH-08 is appended - the GH-416
+      precedent for a review that finds attributable defects - rather than reopening
+      a delivered phase, because the fixes are new work against a settled design.
+      It closes F-1 to F-4 as pin and fixture corrections, F-5 by making the
+      executed routing the tested one and aligning the C0b/C0g order with DEC-18,
+      F-6 by distinguishing columns-absent from columns-present-no-start in the
+      adapter read and deriving idle for the latter, and F-7 by suppressing the
+      resumed collect-failed arm's terminal record and stating its record condition
+      on the dispatch-engine page. The additive sets are extended again after the
+      base merge, because the sync brings the sibling's rows; the gate is re-run
+      after the merge, never before. PH-08 was authored by PM because the
+      plan-writer seat is budget-exhausted; it declares exact paths, its TC
+      ownership and its verify line, and it carries the review's own diagnosis per
+      finding. Iteration limit: three reviews; escalation to the owner on a fourth."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the coder's per-phase test selection missed four structural pins and
+      one fixture-layer distinction, and its phase notes recorded 'config-lane PASS'
+      for a suite that the new fixture case breaks. The pattern is the one this
+      change exists to remove: a claim about what a test proves, made from a partial
+      run. The review found it by running the whole sweep. Lesson already recorded
+      twice in this lane and still not applied at the coder boundary: a phase's
+      evidence is the suite the change touches PLUS the structural suites that pin
+      the surface it grew, run together, never a subset chosen by the phase."
+    type: retro
+    date: "2026-12-06"

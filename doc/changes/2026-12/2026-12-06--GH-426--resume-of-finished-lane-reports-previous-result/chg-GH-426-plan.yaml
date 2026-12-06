@@ -3,9 +3,18 @@
 # before the resumed run begins (M4)
 #
 # Plan revision v2.2 (2026-12-06), the CURRENT revision: authored from spec
-# v2.3 (840 lines) and test plan v2.4 (34 cases). Three revisions are
+# v2.3 (840 lines) and test plan v2.4 (34 cases). Four revisions are
 # recorded below in order: v2.0, the re-declaration; v2.1, the first targeted
-# delta, for spec v2.2; and v2.2, this delta, for spec v2.3.
+# delta, for spec v2.2; v2.2, the delta for spec v2.3; and v2.3, the
+# remediation phase PH-08 appended after code-review iteration 1.
+#
+# Plan revision v2.3 (2026-12-06): APPENDED PH-08, the code-review iteration 1
+# remediation. The review (code-review/review-iter-1.yaml) returned FAIL with
+# four attributable red tests - all test-side, none a behaviour defect - and
+# three further findings (a duplicated decision rule, a never-started-run
+# status arm, and a pre-existing collect-failed terminal record). PH-08 closes
+# F-1 to F-7 and leaves F-8, the base-drift artifact, to the pr_creation sync.
+# Phases 1 to 7 and every earlier scope entry are unchanged.
 #
 # Plan revision v2.0 (2026-12-06), RE-DECLARED after the Definition of Ready
 # gate returned NOT_READY at iteration 1 (readiness-review/readiness-iter-1.md)
@@ -3278,3 +3287,101 @@ phases:
     doneArtifacts:
       mergeRequestUrl: "the GH-426 pull request against main-tools, open for review and carrying the release note and TDR-0088 for the owner's acceptance"
       pipelineId: "the CI pipeline of the GH-426 pull request (the aggregate pnpm check green with every suite executed)"
+
+  - id: 8
+    title: "Code-review iteration 1 remediation: the four attributable red tests, the duplicated decision rule, the never-started-run status arm, and the collect-failed terminal record"
+    kind: delivery
+    summary: "green the four tests code review found red, make the executed ladder routing the tested one, derive idle for a readable row whose run never started, and stop the resumed collect-failed arm writing a terminal record without an observed end, plus the post-merge additive sets the base brings"
+    weightClass: standard
+    # PH-08. APPENDED AT CODE-REVIEW ITERATION 1 (FAIL), the GH-416 precedent: a
+    # review that finds attributable defects appends a remediation phase rather
+    # than reopening a delivered phase, because the fixes are new work against a
+    # design that is settled and gated.
+    # Findings: code-review/review-iter-1.yaml F-1 to F-7. F-8 is not work: it
+    # is the base drift the pr_creation sync resolves, and its warning that the
+    # sync surfaces the sibling base's error rows to the two snapshot tests is
+    # the last bullet below.
+    # TC ownership: TC-ECON-071 (F-1), TC-SUP-070 (F-2), TC-XCTR-007 (F-3),
+    # TC-EVT-006 (F-4), the new rules cell for the both-hold combination (F-5),
+    # TC-SACT-001's never-started arm (F-6), and the collect-failed arm's
+    # terminal-record assertion (F-7).
+    #
+    # THE FIXES, each with the review's own diagnosis:
+    #   - F-1 (high): the new fixture case resume-start-bound-string sends a
+    #     string to a `type: "number"` catalog key, so it is refused at the config
+    #     SCHEMA layer whose failure carries no `key`; the test asserts a key.
+    #     Regroup it as a schema-layer refusal with no key (or drop it, keeping
+    #     zero/negative/non-integer which prove the semantic key) and correct the
+    #     fixture comment.
+    #   - F-2 (high) and F-3 (high): the new row dispatch.resume-not-started is
+    #     missing from the two additive-exclusion sets - NEW_GH426_CODES in
+    #     tests/structure/supervision-error-family.test.ts and the `additive` set
+    #     in tests/structure/cross-repository-contract.test.ts - so the positional
+    #     baseline reads 151 against 150. Add it where GH-413's and GH-412's rows
+    #     already are.
+    #   - F-4 (high): the new pure module's discriminated-union tag `kind` carries
+    #     the value `started`, which is an event-taxonomy kind name, so
+    #     TC-EVT-006 flags it. Rename the discriminant (the review's cleaner fix)
+    #     rather than allowlisting the module, and keep the taxonomy invariant
+    #     meaningful.
+    #   - F-5 (medium): the ordered decision table is implemented twice. The
+    #     exported decideLadder/observeRunStart are used only by the rules suite,
+    #     while the run path re-implements the routing inline and the two disagree
+    #     on C0b/C0g order. Drive the run path from the pure rule (or delete the
+    #     unused pure ladder and declare the inline logic the rule), align the
+    #     order with DEC-18 in both places, and add the rules cell for the
+    #     both-hold combination.
+    #   - F-6 (low): a readable current-generation row that carries the run
+    #     columns but never started a run reads `unknown` where F-4/DM-2 say
+    #     `idle` with a null instant. Distinguish "columns absent" from "columns
+    #     present, no start" in the adapter read and derive `idle` for the latter,
+    #     with a cell on the status suite and on the real-store arm.
+    #   - F-7 (info): on a resumed iteration whose start was observed but whose
+    #     collection then failed, the delivered collect-failed arm returns
+    #     state-unverified and appends a terminal lane record with no observed end.
+    #     Set the suppression on that resumed arm so the lane stays `active` like
+    #     every other not-observed-with-no-end arm, and state the arm's record
+    #     condition on the dispatch-engine page.
+    #   - AFTER THE BASE IS MERGED (F-8's warning): the pr_creation sync brings the
+    #     sibling base's error rows, so the two additive sets above must exclude
+    #     those rows too; the gate is re-run after the merge, never before.
+    #
+    # Verify: the four named suites green individually, then the whole checks and
+    # conformance sweep green except the base-drift artifact F-8 records; typecheck;
+    # check:boundaries; check:no-shell; the doc gates for the one edited page;
+    # git diff --check clean.
+    scope:
+      files:
+        - doc/spec/features/feature-dispatch-engine.md
+        - packages/adapters/src/harness/opencode-transcript.ts
+        - packages/core/src/app/dispatch.ts
+        - packages/core/src/domain/dispatch-operator-view.ts
+        - packages/core/src/domain/dispatch-resume-observation.ts
+        - tests/behaviour/config-lane.test.ts
+        - tests/behaviour/dispatch-operator-activity-opencode.test.ts
+        - tests/behaviour/dispatch-resume-observation-core.test.ts
+        - tests/behaviour/dispatch-resume-observation-rules.test.ts
+        - tests/behaviour/dispatch-status-session-activity.test.ts
+        - tests/fixtures/config/lane.ts
+        - tests/structure/cross-repository-contract.test.ts
+        - tests/structure/event-taxonomy-single-source.test.ts
+        - tests/structure/supervision-error-family.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/dispatch-resume-observation.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/app/dispatch.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/adapters/src/harness/opencode-transcript.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/dispatch-operator-view.ts
+        role: consumer
+    # doneArtifacts: none. This phase's evidence is its verify line (the four
+    # attributable suites green individually, then the whole checks and
+    # conformance sweep green except the base-drift artifact, with typecheck,
+    # boundaries, no-shell and the doc gates), recorded in the pm-notes; the
+    # plan schema admits only mergeRequestUrl, pipelineId, deployedEnvironment
+    # and trackerTransition, none of which this remediation produces.
