@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { collectContractIdentifiers } from "@delivery-os/core";
 import {
+  CHANGE_REF,
   CONTRACT_V1,
   createHarness,
   type Harness,
@@ -119,5 +120,99 @@ describe("TC-NFR-002 twenty identical replay writes produce one revision, one ev
     for (const id of collectContractIdentifiers(storedContract(target))) {
       expect(union.has(id)).toBe(true);
     }
+  });
+});
+
+/** One valid contract at revision 1 storing AC-01, PH-01 and `count` tests. */
+const contractWithTests = (count: number): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${CHANGE_REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the probe change"',
+    'kind: "feature"',
+    "goal:",
+    '  statement: "the probe change"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs:",
+    "  obligations: []",
+    "  tests:",
+    ...Array.from(
+      { length: count },
+      (_, index) =>
+        `    - {id: "TC-${String(index + 1).padStart(3, "0")}", path: "tests/behaviour/probe.test.ts", case: "case ${String(index + 1)}"}`,
+    ),
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"],',
+    "       dependsOn: [], verify: [], steps: [],",
+    "       handover: {required: false, nextInputs: []}}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+describe("TC-NFR-002 a write above the stored-identifier ceiling lands when nothing is new (T-3)", () => {
+  test("a non-minting write on a contract above 430 stored identifiers lands with an empty delta", async () => {
+    const target = createHarness();
+    harness = target;
+    // The stored contract carries 502 identifiers; the history records them in
+    // two applied events, each under the 4 KiB payload cap, exactly as many
+    // earlier writes would have.
+    target.writeContractFile(contractWithTests(500));
+    const testIds = (from: number, to: number): readonly string[] =>
+      Array.from(
+        { length: to - from },
+        (_, index) => `TC-${String(from + index + 1).padStart(3, "0")}`,
+      );
+    const seeds: readonly (readonly string[])[] = [
+      [...testIds(0, 250), "AC-01", "PH-01"],
+      testIds(250, 500),
+    ];
+    for (const [index, storedIds] of seeds.entries()) {
+      const appended = target.runtime.capsule.append({
+        changeRef: CHANGE_REF,
+        kind: "contract.written",
+        eventKey: `seed-history-${String(index)}`,
+        payload: {
+          revision: 1,
+          sections: ["proofs"],
+          reason: "seed the identifier history",
+          throughCommand: "set",
+          storedIds,
+        },
+      });
+      expect(appended.ok).toBe(true);
+    }
+
+    // A non-minting revise stores no identifier, so its delta is empty and the
+    // payload does not grow with the 502 stored identifiers.
+    const revised = await write(target, {
+      verb: "revise",
+      itemId: "AC-01",
+      reason: "tighten the first criterion",
+      idempotencyKey: "idem-11111111111111111111111111111114",
+      form: { item: { type: "example", statement: "the first criterion, tightened" } },
+    });
+    expect(revised.ok).toBe(true);
+    if (!revised.ok) return;
+    expect(revised.report.revisionAfter).toBe(2);
+    expect(storedContract(target).proofs.tests).toHaveLength(500);
+
+    const applied = target
+      .events()
+      .filter((event) => event.kind === "contract.written")
+      .at(-1);
+    expect(applied?.payload.allocations).toBeUndefined();
+    expect(applied?.payload.storedIds).toBeUndefined();
+    expect(JSON.stringify(applied?.payload).length).toBeLessThan(1000);
   });
 });
