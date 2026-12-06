@@ -10,7 +10,7 @@
  * verdict.
  */
 import { describe, expect, test } from "bun:test";
-import { parseConfigYaml } from "@delivery-os/adapters/file";
+import { parseContractYaml } from "@delivery-os/adapters/file";
 import { type PreflightReport, parseContractDocument } from "@delivery-os/core";
 import { CONTRACT_MAX_BYTES, type ContractYamlPort } from "@delivery-os/core/contracts";
 import {
@@ -31,10 +31,10 @@ const PHASES = 30;
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
-/** The delivered parser, wired as the production composition wires it. */
+/** The delivered parser, wired with the contract seam the write path composes. */
 const yaml: ContractYamlPort = {
   parse: (text) => {
-    const parsed = parseConfigYaml(text, "repository-committed", "contract");
+    const parsed = parseContractYaml(text, "repository-committed", "contract");
     return parsed.ok ? { ok: true, value: parsed.facts.values } : { ok: false, reason: "parse" };
   },
 };

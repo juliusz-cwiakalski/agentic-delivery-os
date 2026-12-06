@@ -43,6 +43,7 @@ import {
   type ProviderMigrateSourceSkip,
   parseCeremonyNoteText,
   parseConfigYaml,
+  parseContractYaml,
   planTierOf,
   type RuntimePlatform,
   readCeremonyDeclarationDocument,
@@ -943,7 +944,9 @@ const planPhasesOf = (values: Record<string, unknown>): readonly CommitPlanPhase
  *
  * The projected read returns the contract's own file name as the artifact path
  * and always names `contract-projection`, so every consumer can tell the
- * projection from `plan-phase`/`plan-absent` without re-deriving it.
+ * projection from `plan-phase`/`plan-absent` without re-deriving it. The stored
+ * contract is read under the contract node budget, so a contract above the
+ * 2,048-node configuration budget is still served (GH-464, AC-01).
  */
 const resolvePlanRead = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
@@ -977,7 +980,7 @@ const resolvePlanRead = (
   } catch {
     return { ok: false, reason: "unreadable", workItemRef: changeRef, path: contractPath };
   }
-  const parsed = parseConfigYaml(text, "repository-committed", contractFile);
+  const parsed = parseContractYaml(text, "repository-committed", contractFile);
   const contract = parsed.ok ? parseContractValue(parsed.facts.values) : undefined;
   if (contract === undefined || !contract.ok) {
     return { ok: false, reason: "unreadable", workItemRef: changeRef, path: contractPath };
