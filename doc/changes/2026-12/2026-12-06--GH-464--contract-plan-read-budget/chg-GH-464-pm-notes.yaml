@@ -202,7 +202,22 @@ notes:
       is present rather than its red exit)."
     type: retro
     date: "2026-12-06"
-  - text: "Documentation impact to reconcile in phase 7: the plan-schema page's
+  - text: "Phase 10 DoD: PASS. The RSK-05 gap was closed by reopening
+      delivery_planning, revising the contract to revision 18 (work.commands
+      cmd-01 expect.exit 1 -> 0, the S01 action and the intermediate-red-window
+      note updated to the post-fix admission truth, and doc/00-index.md declared
+      in PH-02 paths so the phase-7 doc-sync row is in scope), and re-completing
+      delivery_planning at 17:44:16Z. Re-admission: preflight 7/7 with 0 misses
+      (both cmd-01 citations exit 0), lint GH-464 conforms, plan validate valid
+      and readyForDevelopment. All ten lifecycle phases through dod_check are
+      completed; PH-01 and PH-02 each carry a pm-notes evidence entry naming the
+      plan phase id, commit hash and test result; all seven criteria were
+      verified by the reviewer (spec_compliance and plan_compliance PASS); the
+      doc-syncer reported no residual documentation gap. dod_check landed at
+      17:47:28Z. Only pr_creation remains."
+    type: info
+    date: "2026-12-06"
+  - text: "Documentation impact to reconcile in phase 7: the plan-schema page's"
       artifact-precedence and edge-case text should state that a contract
       projection is read under the contract's own node budget while a
       plan-shaped document keeps the configuration budget; the contract page
