@@ -944,3 +944,43 @@ notes:
       generation diff prints nothing; git diff --check clean."
     type: delivery
     date: "2026-12-06"
+  - text: "Plan phase PH-05 PARTIALLY complete (id 5, CLI composition and the
+      recovery arm): commit cb315e46c. DELIVERED: the run path's composition in
+      production.ts — lane.resumeStartBoundMs read once beside the restart bound
+      and the cadence, and the run-lifecycle read plus the declared capability
+      ALWAYS composed (the injected fact when the embedder supplies one,
+      otherwise the delivered opencode reader over the resolved store path, with
+      no fabricated instant); the edge.ts DispatchComposition members and their
+      forwarding to runDispatch; the DEC-10 recovery arm at the provisioning
+      seam (one gated run-state read; re-creates the recorded worktree at the
+      recorded path from the lane's recorded base when the run is not in flight,
+      keeps the delivered refusal while it is or when unobservable, appends no
+      lane record); the default observed-run seam declared in the golden and
+      parity composition homes (derived from the injected clock, never the wall
+      clock; the scripted session-port home composes no ports of its own, so it
+      carries none — a declared deviation); and the two dispatch-composition
+      cells re-declared for the contraction (a resume with no observation source
+      answers dispatch.resume-not-started / activity-unobservable at exit 1).
+      NOT DELIVERED, and reported as a GAP rather than claimed: the five declared
+      new suites (dispatch-resume-observation.test.ts,
+      dispatch-resume-start-bound.test.ts, dispatch-attempt-observed-run.test.ts,
+      dispatch-resume-recovery.test.ts, dispatch-resume-clock.test.ts), the
+      parity resume-observation fixture and its one cases.ts registry row, the
+      parity-battery 46 -> 47 pin, the extended lane-resume and stall-loop
+      conformance rows for the evaluation instant, and the two control-suite
+      re-declarations (dispatch-peak-resume scripted columns, the stall-loop
+      resume cells). A composed-program suite written against the parity home
+      could not be validated inside this run (that home's cadence seam does not
+      advance its virtual clock, so the start wait never expires) and was
+      removed rather than committed red; the same arms are proven at the
+      runDispatch level by tests/behaviour/dispatch-resume-observation-core.test.ts
+      and the rules suite. Tests: pnpm typecheck PASS; the whole
+      tests/conformance/dispatch directory (190 cells), the core observation
+      suites (21 + 25 cells), dispatch-composition, the delivered
+      resume/peak/watch/restart/push/economics/admission suites, the golden text
+      and byte-identical controls, content-inventory, cli-edge-seam,
+      dispatch-preflight-contract, dispatch-token-home, event-state-additivity
+      and dispatch-bash-authority all PASS; pnpm check:no-shell (54 files) and
+      check:boundaries PASS; git diff --check clean. PH-06 was NOT started."
+    type: blocker
+    date: "2026-12-06"
