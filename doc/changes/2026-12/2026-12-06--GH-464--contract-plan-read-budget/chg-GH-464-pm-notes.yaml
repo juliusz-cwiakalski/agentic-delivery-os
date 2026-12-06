@@ -11,7 +11,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-06T15:23:23.751Z }
   delivery: { started: null, completed: 2026-12-06T16:56:42.667Z }
   system_spec_update: { started: null, completed: 2026-12-06T17:01:05.868Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-06T17:04:59.268Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -154,6 +154,17 @@ notes:
       93 pass, doc-distribution no drift over 96 docs. No residual documentation
       gap; the only edge left undocumented is the deliberate
       node-budget-vs-byte-cap boundary, which no page claims otherwise."
+    type: info
+    date: "2026-12-06"
+  - text: "Phase 8 review_fix, iteration 1: PASS (spec_compliance PASS,
+      plan_compliance PASS). Verdict file: code-review/review-iter-1.yaml. Two
+      non-blocking findings: F-1 (low, plan-compliance) the doc/00-index.md row
+      updated by the doc-syncer is not declared in goal.docs or PH-02 paths — a
+      benign index consequence of the reconciled pages, accepted; F-2 (info,
+      code-quality) production.ts:2591 recompiles CONTRACT_FILE_PATTERN per
+      anchor call — correct and negligible, optional hoist, no action. All seven
+      ACs verified with their proofs; no remaining production caller passes a
+      contract to parseConfigYaml. No remediation needed."
     type: info
     date: "2026-12-06"
   - text: "Documentation impact to reconcile in phase 7: the plan-schema page's
