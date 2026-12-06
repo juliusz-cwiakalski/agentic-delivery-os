@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 11
+revision: 12
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -295,6 +295,10 @@ proofs:
     - {id: "TC-32", path: "tests/behaviour/bundle-measures-amplification.test.ts", case: "the fetch rate is reported and amplification stays at or below 5"}
     - {id: "TC-33", path: "tests/checks/retired-phase-callers.test.ts", case: "no live caller outside frozen history names phase"}
     - {id: "TC-34", path: "tests/checks/definition-surface.test.ts", case: "no definition instructs a typed phase completion and the plugin is current"}
+    - {id: "TC-35", path: "tests/behaviour/event-append-concurrency-rehearsal.test.ts", case: "two writers behind one fence land whole and the refused writer retries to a landing"}
+    - {id: "TC-36", path: "tests/acceptance/change-surface.acceptance.test.ts", case: "each acceptance criterion at the change's edges holds after delivery"}
+    - {id: "TC-37", path: "tests/checks/retired-consumer-inventory.test.ts", case: "the four fallbacks and the envelope consumers survive the retirement and the v3 bump"}
+    - {id: "TC-38", path: "tests/behaviour/contract-show-bounded-render.test.ts", case: "a machine-bounded read renders each omitted section as its count and never none"}
 work:
   phases:
     - id: "PH-01"
