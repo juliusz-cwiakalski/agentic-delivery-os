@@ -44,7 +44,7 @@ const exitOf = (token: string): number | undefined => {
 };
 
 describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
-  test("the lane branch carries the delivered keys plus the GH-404 worktree settings and the GH-413 peak-pausing setting", () => {
+  test("the lane branch carries the delivered keys plus the GH-404 worktree settings, the GH-413 peak-pausing setting, and the GH-426 resume-start bound", () => {
     expect(Object.keys(LANE_BRANCH.fields)).toEqual([
       "liveness-interval",
       "restart-budget",
@@ -55,6 +55,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "min-paid-balance-per-lane",
       "paid-balance",
       "ci-wait",
+      "resume-start-bound",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);
@@ -128,6 +129,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     expect(codes("dispatch.")).toEqual([
       "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
+      "dispatch.resume-not-started",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",
       "dispatch.session.spawn-failed",
@@ -188,6 +190,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "dispatch.state-unverified": "platform-provider",
       "dispatch.resume-parked": "platform-provider",
       "dispatch.multi-repository-unsupported": "user-validation",
+      "dispatch.resume-not-started": "user-validation",
     });
     expect(projections("queue.single-flight")).toEqual({
       "queue.single-flight": "user-validation",
@@ -255,7 +258,8 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
   });
 
   test("no error-table row, token, attempt schema, or corroboration source grew", () => {
-    // The delivered dispatch identity set is unchanged (no new error identity).
+    // The dispatch identity set carries the delivered six plus GH-426's one
+    // declared not-observed resume refusal; no second identity is added.
     const codes = (prefix: string): readonly string[] =>
       ERROR_TABLE.filter((row) => row.code.startsWith(prefix))
         .map((row) => row.code)
@@ -263,6 +267,7 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     expect(codes("dispatch.")).toEqual([
       "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
+      "dispatch.resume-not-started",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",
       "dispatch.session.spawn-failed",

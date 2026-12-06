@@ -66,7 +66,10 @@ export const LANE_KEYS = [
   "seats",
 ] as const;
 
-/** The attempt record key set (the delivered field set; no field may be added). */
+/**
+ * The attempt record key set. Exactly one additive field may be added on top of
+ * the delivered set: GH-426's `observedRun` (DM-1); no other field is admitted.
+ */
 export const ATTEMPT_KEYS = [
   "schema",
   "attemptId",
@@ -85,6 +88,8 @@ export const ATTEMPT_KEYS = [
   "evidenceRefs",
   "recordedAt",
   "sessionIds",
+  // GH-426 DM-1: the observed run, additive and optional.
+  "observedRun",
 ] as const;
 
 export const CONTRACT_BASELINE: ContractBaseline = {
@@ -102,7 +107,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 186,
+  errorRowCount: 187,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
@@ -160,7 +165,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, and the eight per-style keys). GH-404 DM-3/DM-4: the two
   // additive lane worktree worker settings grow it by two more leaf keys.
   // GH-413 DM-6: the peak-pausing exception grows it by one more leaf key.
-  configurationKeyCount: 98,
+  configurationKeyCount: 99,
   opencode: {
     supportedOperations: [
       "spawn",

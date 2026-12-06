@@ -48,10 +48,10 @@ const SCAN_TARGETS = [
 ] as const;
 
 describe("TC-ATTEMPT-017 taxonomy closure", () => {
-  test("the registry holds exactly 186 identities and six dispatch rows", () => {
+  test("the registry holds exactly 187 identities and seven dispatch rows", () => {
     const entries = ERROR_TABLE as readonly ErrorTableEntry[];
-    expect(entries).toHaveLength(186);
-    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(6);
+    expect(entries).toHaveLength(187);
+    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(7);
     expect(entries.some((entry) => entry.code.startsWith("attempts."))).toBe(false);
     expect(entries.map((entry) => entry.code)).toContain("queue.reason-missing");
     expect(entries.map((entry) => entry.code)).toContain("queue.single-flight");

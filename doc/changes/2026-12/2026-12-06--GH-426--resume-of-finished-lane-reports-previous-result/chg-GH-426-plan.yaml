@@ -3,7 +3,7 @@
 # before the resumed run begins (M4)
 #
 # Plan revision v2.2 (2026-12-06), the CURRENT revision: authored from spec
-# v2.3 (840 lines) and test plan v2.0 (34 cases). Three revisions are
+# v2.3 (840 lines) and test plan v2.4 (34 cases). Three revisions are
 # recorded below in order: v2.0, the re-declaration; v2.1, the first targeted
 # delta, for spec v2.2; and v2.2, this delta, for spec v2.3.
 #

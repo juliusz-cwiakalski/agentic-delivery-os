@@ -205,6 +205,10 @@ export const RESERVED_TWO_SEGMENT_CODES = new Set([
   "queue.budget-unmet",
   "queue.sync-budget-exhausted",
   "dispatch.multi-repository-unsupported",
+  // GH-426 pins the not-observed resume refusal exactly; it is a kind-first
+  // two-segment code beside the delivered `dispatch.resume-parked`, so it joins
+  // the exact allowlist with no wildcard.
+  "dispatch.resume-not-started",
   // GH-238 pins the eight resident-daemon identities exactly.
   "daemon.already-running",
   "daemon.takeover-refused",

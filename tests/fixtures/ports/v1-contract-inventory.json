@@ -1075,7 +1075,10 @@
       "DispatchStopData",
       "DispatchSeatVerification",
       "DispatchSeatFacts",
-      "DispatchSeatFactsPort"
+      "DispatchSeatFactsPort",
+      "DISPATCH_SESSION_ACTIVITY_STATES",
+      "DispatchSessionActivity",
+      "DispatchSessionActivityState"
     ],
     "dispatch.ts": [
       "ATTEMPTS_DEFAULT_LIMIT",
@@ -1263,7 +1266,11 @@
       "SeatBindingBasis",
       "DispatchSeatsTruncation",
       "DispatchLaneSeats",
-      "boundedLaneSeats"
+      "boundedLaneSeats",
+      "DISPATCH_RESUME_NOT_STARTED_REASONS",
+      "DISPATCH_RESUME_START_BOUND_KEY",
+      "DispatchObservedRun",
+      "DispatchResumeNotStartedReason"
     ],
     "doctor.ts": [
       "DOCTOR_AREAS",
@@ -1574,7 +1581,10 @@
       "HarnessVersionProbeOutcome",
       "HarnessVersionVerdict",
       "HarnessVersionWarning",
-      "normalizeStoredHarnessVersion"
+      "normalizeStoredHarnessVersion",
+      "DispatchTranscriptRun",
+      "HARNESS_RUN_OUTCOMES",
+      "HarnessRunOutcome"
     ],
     "index.ts": [
       "ACTION_AGING_BASIS",
@@ -4917,7 +4927,17 @@
       "retroEvidenceArtifactName",
       "retroEvidenceLockPath",
       "retroEvidencePath",
-      "validateTaxonomy"
+      "validateTaxonomy",
+      "DISPATCH_RESUME_NOT_STARTED_REASONS",
+      "DISPATCH_RESUME_START_BOUND_KEY",
+      "DISPATCH_SESSION_ACTIVITY_STATES",
+      "DispatchObservedRun",
+      "DispatchResumeNotStartedReason",
+      "DispatchSessionActivity",
+      "DispatchSessionActivityState",
+      "DispatchTranscriptRun",
+      "HARNESS_RUN_OUTCOMES",
+      "HarnessRunOutcome"
     ],
     "install.ts": [
       "INSTALL_DEFINITIONS_CONDITIONS",
@@ -6818,7 +6838,9 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": ["CredentialPort"],
+  "credentialPort": [
+    "CredentialPort"
+  ],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",

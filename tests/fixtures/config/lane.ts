@@ -206,7 +206,41 @@ export const INVALID_LANE_CASES: readonly InvalidLaneCase[] = [
     code: "config.value.invalid",
     key: "lane.max-concurrent-lanes",
   },
+  // GH-426 DM-4 (TC-RCLOSE-005 step 3): the resume-start bound is an integer
+  // greater than zero; a string, a zero, a negative, and a non-integer are each
+  // refused at its own key in the delivered ConfigFailure shape.
+  {
+    id: "resume-start-bound-string",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "resume-start-bound": "120000" },
+    code: "config.value.invalid",
+    key: "lane.resume-start-bound",
+  },
+  {
+    id: "resume-start-bound-zero",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "resume-start-bound": 0 },
+    code: "config.value.invalid",
+    key: "lane.resume-start-bound",
+  },
+  {
+    id: "resume-start-bound-negative",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "resume-start-bound": -1 },
+    code: "config.value.invalid",
+    key: "lane.resume-start-bound",
+  },
+  {
+    id: "resume-start-bound-non-integer",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "resume-start-bound": 1.5 },
+    code: "config.value.invalid",
+    key: "lane.resume-start-bound",
+  },
 ] as const;
+
+/** A valid raised resume-start bound (GH-426 DM-4). */
+export const RESUME_START_BOUND_RAISED_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "resume-start-bound": 240000,
+});
 
 /** A resolvable zero bound: the positive control proving budget 0 is valid (D-12). */
 export const ZERO_BUDGET_SOURCE: ConfigSourceFacts = laneSource({
