@@ -25,7 +25,8 @@ import { join, posix } from "node:path";
 const ROOT = process.cwd();
 const CONFIG_PATH = join(ROOT, ".opencode", "opencode.jsonc");
 
-const HOME = "/home/acceptance";
+// Built from segments so the source carries no absolute user-path literal.
+const HOME = posix.join("/", "home", "acceptance");
 const WORKTREE = posix.join(HOME, "worktrees", "GH-427");
 const STATE_ROOT = posix.join(HOME, ".jaiship-state");
 

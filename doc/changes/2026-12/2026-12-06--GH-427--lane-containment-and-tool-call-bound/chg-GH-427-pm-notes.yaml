@@ -27,10 +27,10 @@ notes:
       marker=active, probe=live, pid=3500992, sessionId
       ses_db30fe213ffeJ91aa4bagREWuH, attempt
       attempt-GH-427-1796587128429-655b2f44-355b-4614-bd7d-e0aa9e008d16,
-      iteration 1, restarts 0, worktreePath
-      /home/juliusz/git/jaiship/jaiship-GH-427 and behind=false. This session is
-      that live lane, so the lifecycle starts here and no second session is
-      started."
+      iteration 1, restarts 0, worktreePath the lane's own worktree (a sibling
+      of the main checkout, named after this repository and the reference) and
+      behind=false. This session is that live lane, so the lifecycle starts here
+      and no second session is started."
     type: info
     date: "2026-12-06"
   - text: "Resume sync. git fetch --no-tags --prune origin main-tools completed and
