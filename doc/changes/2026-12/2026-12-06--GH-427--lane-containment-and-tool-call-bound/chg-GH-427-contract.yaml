@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -139,7 +139,7 @@ work:
           paths:
             - ".ados-claude/"
           verify: [{gate: "verify-claude-build"}]
-      verify: [{gate: "ts-aggregate"}, {gate: "verify-claude-build"}]
+      verify: [{gate: "ts-aggregate"}, {gate: "ts-invariants"}, {gate: "verify-claude-build"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
