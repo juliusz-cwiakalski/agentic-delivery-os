@@ -10,7 +10,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-06T12:52:07.670Z }
   delivery_planning: { started: null, completed: 2026-12-06T12:19:21.906Z }
   dor_check: { started: null, completed: 2026-12-06T12:53:40.972Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -827,9 +827,9 @@ notes:
       needed."
     type: decision
     date: "2026-12-06"
-  - text: "Plan phase PH-01 complete (id 1, contracts + catalog key + error
-      identity + changeset): commit 247c2dad2. Staged the additive-optional
-      attempt member observedRun (with its closed run-outcome vocabulary in
+  - text: "Plan phase PH-01 complete (id 1, contracts + catalog key + error identity
+      + changeset): commit 247c2dad2. Staged the additive-optional attempt
+      member observedRun (with its closed run-outcome vocabulary in
       contracts/harness.ts), the sessionActivity status fact, the introspection
       read's run member, the widened envelope detail (kind dispatch + closed
       reason) and the one error identity dispatch.resume-not-started with its
@@ -856,21 +856,22 @@ notes:
       decision-record, forbidden-literals, id-prefix-register*,
       changeset-additivity, privacy-release, dispatch-token-home,
       dispatch-contract, delivery-result-contract, event-state-additivity,
-      dispatch-preflight-contract all PASS; scripts/checks/forbidden-literals.ts,
-      id-prefix-register.ts, error-table-sync.ts, changeset-precheck.ts
-      (satisfied) and test-doc-distribution.sh PASS; pnpm check:boundaries,
-      check:no-shell PASS; git diff --check clean."
+      dispatch-preflight-contract all PASS;
+      scripts/checks/forbidden-literals.ts, id-prefix-register.ts,
+      error-table-sync.ts, changeset-precheck.ts (satisfied) and
+      test-doc-distribution.sh PASS; pnpm check:boundaries, check:no-shell PASS;
+      git diff --check clean."
     type: delivery
     date: "2026-12-06"
-  - text: "Plan phase PH-02 complete (id 2, pure domain rules): commit
-      e7823f7e6. Landed the one failure-classification row
-      (DISPATCH_FAILURE_KINDS six, row resume-not-started: partial /
-      premature-end / user-validation / one attempt / dispatch-session-family,
-      no corroboration; every delivered row byte-identical), the new pure module
+  - text: "Plan phase PH-02 complete (id 2, pure domain rules): commit e7823f7e6.
+      Landed the one failure-classification row (DISPATCH_FAILURE_KINDS six, row
+      resume-not-started: partial / premature-end / user-validation / one
+      attempt / dispatch-session-family, no corroboration; every delivered row
+      byte-identical), the new pure module
       packages/core/src/domain/dispatch-resume-observation.ts (the start step A1
-      to A3, the end step B1 to B3 with the previous run's stale end ignored, the
-      in-flight predicate, the read/wait budget, and the ladder decision C0' to
-      C0g routed by the end's own outcome after ANY act), the sessionActivity
+      to A3, the end step B1 to B3 with the previous run's stale end ignored,
+      the in-flight predicate, the read/wait budget, and the ladder decision C0'
+      to C0g routed by the end's own outcome after ANY act), the sessionActivity
       predicate and the last-message final comparison in
       dispatch-operator-view.ts, the domain and package export surfaces, the
       no-shell static surface, the source inventory and the new unit suite. One
@@ -882,14 +883,14 @@ notes:
       tests/behaviour/dispatch-resume-observation-rules.test.ts (new, 25 cells)
       PASS; dispatch-contract-invariance, dispatch-additive-stability,
       dispatch-token-closure, dispatch-token-home, dispatch-contract,
-      delivery-result-contract, content-inventory, no-shell-dispatch PASS;
-      pnpm check:no-shell (54 surface files) and check:boundaries PASS;
-      git diff --check clean."
+      delivery-result-contract, content-inventory, no-shell-dispatch PASS; pnpm
+      check:no-shell (54 surface files) and check:boundaries PASS; git diff
+      --check clean."
     type: delivery
     date: "2026-12-06"
-  - text: "Plan phase PH-03 complete (id 3, the core application run path):
-      commit f10ea1b50. Landed the expansion half of the mechanism, reachable
-      only through the additive ports: the reference instant captured before the
+  - text: "Plan phase PH-03 complete (id 3, the core application run path): commit
+      f10ea1b50. Landed the expansion half of the mechanism, reachable only
+      through the additive ports: the reference instant captured before the
       resume call, the bounded start wait on the delivered cadence seam, the
       bounded end observation (unbounded for a non-stalled run, one cadence when
       a stall is current), the ladder gate (a run already ended, or ended inside
@@ -903,26 +904,27 @@ notes:
       inside the declared files, reported: (1) the end observation and the
       ladder's hold are one observation, bounded at one cadence only when a
       stall is current at collection, so C0' and C0a collapse into one
-      completed-session branch (semantically identical, both proven by
-      scripted reads); (2) the C0g no-act arm and the C0f no-end arm return the
-      delivered state-unverified token, and a C0' fixture driven by a
-      harness-reported timeout classifies through the shared classifier, so its
-      token is the classifier's own while the structural consequences (zero
-      acts, zero ordinals, observedRun, one terminal record) are asserted.
-      Tests: pnpm typecheck PASS; tests/behaviour/dispatch-resume-observation-
-      core.test.ts (new, 21 cells: incident mode, close-not-completion, stale
-      end ignored, derivation gate partial, bound expiry with the 5-read budget,
+      completed-session branch (semantically identical, both proven by scripted
+      reads); (2) the C0g no-act arm and the C0f no-end arm return the delivered
+      state-unverified token, and a C0' fixture driven by a harness-reported
+      timeout classifies through the shared classifier, so its token is the
+      classifier's own while the structural consequences (zero acts, zero
+      ordinals, observedRun, one terminal record) are asserted. Tests: pnpm
+      typecheck PASS; tests/behaviour/dispatch-resume-observation- core.test.ts
+      (new, 21 cells: incident mode, close-not-completion, stale end ignored,
+      derivation gate partial, bound expiry with the 5-read budget,
       capability-absent zero reads, unreadable/unknown one read, C0'/C0a/C0d/
       C0e/C0f/C0g, CR-3 lost lease, observedRun totality, finality, fresh-spawn
       control, and the ports-absent contraction precondition) PASS; the seven
       delivered resume/stall suites, the whole tests/conformance/dispatch
       directory, the peak/push/watch/restart/composition/preflight/token-home
       suites and the delivery-result-contract suite PASS unedited; pnpm
-      check:no-shell (54 files) and check:boundaries PASS; git diff --check clean."
+      check:no-shell (54 files) and check:boundaries PASS; git diff --check
+      clean."
     type: delivery
     date: "2026-12-06"
-  - text: "Plan phase PH-04 complete (id 4, the adapter run-lifecycle read):
-      commit 087aa134f. The delivered opencode transcript reader now selects the
+  - text: "Plan phase PH-04 complete (id 4, the adapter run-lifecycle read): commit
+      087aa134f. The delivered opencode transcript reader now selects the
       session row's three observed run-lifecycle columns (time_busy, time_idle,
       idle_outcome) in the same one bounded, query-only read and publishes them
       as the declared run member on the ok arm and the no-message arm; a row
@@ -938,7 +940,8 @@ notes:
       query-only, store bytes and mtime unchanged, all three closed absences,
       the column-less run: null arm, no-message carrying the run facts, the run
       member's exact three keys) PASS; the delivered transcript suite (its three
-      exact-shape arms moved for the added run member) and the harness/acquisition/
+      exact-shape arms moved for the added run member) and the
+      harness/acquisition/
       attach/resume-propagation/operator-message/harness-classification/
       content-inventory suites PASS; pnpm check:boundaries PASS; the recorded
       generation diff prints nothing; git diff --check clean."
@@ -961,22 +964,23 @@ notes:
       carries none — a declared deviation); and the two dispatch-composition
       cells re-declared for the contraction (a resume with no observation source
       answers dispatch.resume-not-started / activity-unobservable at exit 1).
-      NOT DELIVERED, and reported as a GAP rather than claimed: the five declared
-      new suites (dispatch-resume-observation.test.ts,
-      dispatch-resume-start-bound.test.ts, dispatch-attempt-observed-run.test.ts,
-      dispatch-resume-recovery.test.ts, dispatch-resume-clock.test.ts), the
-      parity resume-observation fixture and its one cases.ts registry row, the
-      parity-battery 46 -> 47 pin, the extended lane-resume and stall-loop
-      conformance rows for the evaluation instant, and the two control-suite
-      re-declarations (dispatch-peak-resume scripted columns, the stall-loop
-      resume cells). A composed-program suite written against the parity home
-      could not be validated inside this run (that home's cadence seam does not
-      advance its virtual clock, so the start wait never expires) and was
-      removed rather than committed red; the same arms are proven at the
-      runDispatch level by tests/behaviour/dispatch-resume-observation-core.test.ts
-      and the rules suite. Tests: pnpm typecheck PASS; the whole
-      tests/conformance/dispatch directory (190 cells), the core observation
-      suites (21 + 25 cells), dispatch-composition, the delivered
+      NOT DELIVERED, and reported as a GAP rather than claimed: the five
+      declared new suites (dispatch-resume-observation.test.ts,
+      dispatch-resume-start-bound.test.ts,
+      dispatch-attempt-observed-run.test.ts, dispatch-resume-recovery.test.ts,
+      dispatch-resume-clock.test.ts), the parity resume-observation fixture and
+      its one cases.ts registry row, the parity-battery 46 -> 47 pin, the
+      extended lane-resume and stall-loop conformance rows for the evaluation
+      instant, and the two control-suite re-declarations (dispatch-peak-resume
+      scripted columns, the stall-loop resume cells). A composed-program suite
+      written against the parity home could not be validated inside this run
+      (that home's cadence seam does not advance its virtual clock, so the start
+      wait never expires) and was removed rather than committed red; the same
+      arms are proven at the runDispatch level by
+      tests/behaviour/dispatch-resume-observation-core.test.ts and the rules
+      suite. Tests: pnpm typecheck PASS; the whole tests/conformance/dispatch
+      directory (190 cells), the core observation suites (21 + 25 cells),
+      dispatch-composition, the delivered
       resume/peak/watch/restart/push/economics/admission suites, the golden text
       and byte-identical controls, content-inventory, cli-edge-seam,
       dispatch-preflight-contract, dispatch-token-home, event-state-additivity
@@ -985,38 +989,39 @@ notes:
     type: blocker
     date: "2026-12-06"
   - text: "PM decision on the PH-05/PH-06 stop (recorded here because the lane-arm
-      decision-needed channel stores only a choice, not a rationale). The coder asked
-      whether to continue a lane or re-declare PH-05 and PH-06; the answer given was
-      continue-a-lane, and the reasoning is: the remaining work is already declared
-      in the plan, so a re-declaration would be a planning act for delivery work,
-      not a scope change. The four parts of the decision. (1) Complete PH-05's
-      declared proof surface and PH-06, then run phase complete GH-426 delivery.
-      (2) The parity harness's cadence seam is inside PH-05's declared scope (the
-      parity home is named there): fix it so its virtual clock advances by the
-      recorded delay, then restore the composed-program suite that was removed
-      rather than committed red. (3) Only if that seam cannot be made to advance
-      within the phase's declared scope: deliver the runDispatch-level proof and
-      record the substitution as a declared residual, never a weakened pin and
-      never a red suite. (4) The allowlist arithmetic is 76 to 77, because
-      dispatch.resume-not-started carries two segments like dispatch.resume-parked;
-      the plan is corrected in place. Also recorded: the coder's own two PH-01
-      deviations are accepted as measured scope drift, the allowlist figure and
-      scripts/checks/error-table-sync.ts (the allowlist mirror's home), and its
-      PH-02 placement of the final comparison in dispatch-operator-view.ts is
-      accepted as the operator-read home."
+      decision-needed channel stores only a choice, not a rationale). The coder
+      asked whether to continue a lane or re-declare PH-05 and PH-06; the answer
+      given was continue-a-lane, and the reasoning is: the remaining work is
+      already declared in the plan, so a re-declaration would be a planning act
+      for delivery work, not a scope change. The four parts of the decision. (1)
+      Complete PH-05's declared proof surface and PH-06, then run phase complete
+      GH-426 delivery. (2) The parity harness's cadence seam is inside PH-05's
+      declared scope (the parity home is named there): fix it so its virtual
+      clock advances by the recorded delay, then restore the composed-program
+      suite that was removed rather than committed red. (3) Only if that seam
+      cannot be made to advance within the phase's declared scope: deliver the
+      runDispatch-level proof and record the substitution as a declared
+      residual, never a weakened pin and never a red suite. (4) The allowlist
+      arithmetic is 76 to 77, because dispatch.resume-not-started carries two
+      segments like dispatch.resume-parked; the plan is corrected in place. Also
+      recorded: the coder's own two PH-01 deviations are accepted as measured
+      scope drift, the allowlist figure and scripts/checks/error-table-sync.ts
+      (the allowlist mirror's home), and its PH-02 placement of the final
+      comparison in dispatch-operator-view.ts is accepted as the operator-read
+      home."
     type: decision
     date: "2026-12-06"
-  - text: "PH-05 remainder complete (id 5, second commit): the parity home's
-      cadence seam now advances THIS home's virtual clock by the waited amount
-      through a new `runCadenceWait` composition fact (production leaves it
-      absent and binds the real timer, so no instant is fabricated), which is the
-      declared fix; the composed-program suite
+  - text: "PH-05 remainder complete (id 5, second commit): the parity home's cadence
+      seam now advances THIS home's virtual clock by the waited amount through a
+      new `runCadenceWait` composition fact (production leaves it absent and
+      binds the real timer, so no instant is fabricated), which is the declared
+      fix; the composed-program suite
       tests/behaviour/dispatch-resume-observation.test.ts is restored and green
-      (incident mode, close-not-completion, non-vacuity twin, the gate row on the
-      shipped composition, the unobservable-source row). Also delivered:
+      (incident mode, close-not-completion, non-vacuity twin, the gate row on
+      the shipped composition, the unobservable-source row). Also delivered:
       tests/behaviour/dispatch-resume-start-bound.test.ts (bound expiry and the
-      5-read budget, the identical-fixture pair, the two unobservable sources and
-      their costs), tests/behaviour/dispatch-attempt-observed-run.test.ts
+      5-read budget, the identical-fixture pair, the two unobservable sources
+      and their costs), tests/behaviour/dispatch-attempt-observed-run.test.ts
       (presence, totality, bounds and content, the terminal iteration's run),
       tests/behaviour/dispatch-resume-recovery.test.ts (the recovery arm's
       decision predicate and that provisioning writes no lane record),
@@ -1035,18 +1040,18 @@ notes:
       over the composition's own predicate, not through a real git worktree; (3)
       TC-RSTART-006's raised-bound arm is proven at rule level (the budget
       formula), not through a checkout configuration document. Tests: pnpm
-      typecheck PASS; the whole tests/conformance/dispatch directory (203 cells),
-      the four new behaviour suites, the core and rules suites, the
+      typecheck PASS; the whole tests/conformance/dispatch directory (203
+      cells), the four new behaviour suites, the core and rules suites, the
       no-wall-clock pin and dispatch-composition all PASS; pnpm check:no-shell
       clean."
     type: delivery
     date: "2026-12-06"
   - text: "Plan phase PH-06 complete (id 6, the sessionActivity fact end to end):
-      the operator runtime's status call site now passes the gated run-state read
-      and the declared capability (mapped from the composition's transcript seam),
-      the renderer appends the two additive lines for a PRESENT fact only (all
-      three states, `unknown` included; a null instant renders `none`), and the
-      gate fails closed when no capability is declared. Delivered: the two
+      the operator runtime's status call site now passes the gated run-state
+      read and the declared capability (mapped from the composition's transcript
+      seam), the renderer appends the two additive lines for a PRESENT fact only
+      (all three states, `unknown` included; a null instant renders `none`), and
+      the gate fails closed when no capability is declared. Delivered: the two
       explicitly captured goldens (status-session-activity-working/idle, each
       differing from the preserved page by exactly its two lines and distinct
       from each other), the golden suite (six cells: the fact-absent arm adds
@@ -1056,21 +1061,21 @@ notes:
       including the exact end==start boundary, unknown with a null instant, an
       undeclared capability failing closed with zero reads, and the one gated
       read), and the end-to-end cell that derives `working` from a REAL built
-      store's run columns through the operator harness. Two pin moves, disclosed:
-      dispatch-operator-posture's transcript-call pins now state the NFR-3 truth
-      (one gated status read plus last-message's own read) because this home
-      declares the capability by default, so the plan's 'the posture pin stays
-      green unedited' is stale; and dispatch-operator-grammar's status key set
-      gains the one additive `sessionActivity` member. Tests: pnpm typecheck
-      PASS; tests/golden, the whole tests/conformance/dispatch directory, the
-      two new suites, dispatch-status-park, dispatch-additive-stability,
-      dispatch-operator-latency, dispatch-doc-conformance,
-      operator-contract-invariance, delivery-result-contract,
-      dispatch-bash-authority and dispatch-token-home PASS (642 cells);
-      pnpm check:no-shell clean; git diff --check clean. Figures asserted as the
-      spec states them: the 60 000 ms withhold is the delivered hand-off and not
-      the ladder's cost, the ladder's own wait is 80 000 ms on a capable
-      composition and 30 000 ms where no act is available or composed, and 140
-      000 ms is the aggregate from collection resolution."
+      store's run columns through the operator harness. Two pin moves,
+      disclosed: dispatch-operator-posture's transcript-call pins now state the
+      NFR-3 truth (one gated status read plus last-message's own read) because
+      this home declares the capability by default, so the plan's 'the posture
+      pin stays green unedited' is stale; and dispatch-operator-grammar's status
+      key set gains the one additive `sessionActivity` member. Tests: pnpm
+      typecheck PASS; tests/golden, the whole tests/conformance/dispatch
+      directory, the two new suites, dispatch-status-park,
+      dispatch-additive-stability, dispatch-operator-latency,
+      dispatch-doc-conformance, operator-contract-invariance,
+      delivery-result-contract, dispatch-bash-authority and dispatch-token-home
+      PASS (642 cells); pnpm check:no-shell clean; git diff --check clean.
+      Figures asserted as the spec states them: the 60 000 ms withhold is the
+      delivered hand-off and not the ladder's cost, the ladder's own wait is 80
+      000 ms on a capable composition and 30 000 ms where no act is available or
+      composed, and 140 000 ms is the aggregate from collection resolution."
     type: delivery
     date: "2026-12-06"
