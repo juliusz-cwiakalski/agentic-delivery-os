@@ -351,3 +351,16 @@ notes:
       only and not edited."
     type: info
     date: "2026-12-06"
+  - text: "PH-02 (Declare where state lives in every seat prompt) completed at
+      commit 4d24441a75c2e2615276e4e988a53a9a6005f5f9. Added the additive state
+      stanza to all 24 .opencode/agents/*.md definitions through @toolsmith and
+      the matching State detection sentence to buildLifecyclePrompt, then
+      regenerated .ados-claude (24 agents, 18 skills). Added TC-03
+      tests/checks/seat-prompts-name-state.test.ts: focused run 5 pass / 0 fail
+      over every definition and the built prompt. Verify gates: ts-typecheck
+      pass exit 0; verify-claude-build pass (a second regeneration is a
+      byte-for-byte no-op); ts-invariants pass (21 static checks, prompt-
+      conformance 16 prompts clean, v1-frontmatter 42 definitions 0 violations,
+      seat-binding 0 findings over 24 agents)."
+    type: info
+    date: "2026-12-06"

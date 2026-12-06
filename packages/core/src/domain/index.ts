@@ -607,6 +607,11 @@ export {
   planDispatchResume,
 } from "./dispatch-resume.js";
 export {
+  type DispatchToolCallBoundDecision,
+  type DispatchToolCallBoundInput,
+  evaluateDispatchToolCallBound,
+} from "./dispatch-tool-call.js";
+export {
   DISPATCH_TRACKER_EXHAUSTED_IDENTITY,
   DISPATCH_TRACKER_LADDER_ATTEMPTS,
   DISPATCH_TRACKER_LADDER_BASE_MS,

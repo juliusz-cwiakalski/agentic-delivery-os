@@ -1295,6 +1295,7 @@ export {
   type DispatchDivergenceBlock,
   type DispatchDivergenceRecord,
   type DispatchEnvelopeData,
+  type DispatchEnvelopeDetail,
   type DispatchEnvelopeError,
   type DispatchEnvelopePushBlock,
   type DispatchEpisodeFact,
@@ -1631,6 +1632,9 @@ export {
 // descriptor. Data and types only; evaluation lives in the core domain tier.
 export {
   DEFAULT_HARNESS_MODE,
+  type DispatchRunningToolCall,
+  type DispatchRunningToolCallRead,
+  type DispatchRunningToolCallReadResult,
   type DispatchTranscriptRead,
   type DispatchTranscriptResult,
   type DispatchTranscriptRun,
