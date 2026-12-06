@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 46
-generatedBy: "contract revise@0.1.0"
+revision: 47
+generatedBy: "contract set@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -817,4 +817,4 @@ flags:
 notes:
   - {name: "verify-on-base", readBy: ["coder"], text: "Every verify command is an existing repository gate, because the preflight executes each cited command on the base before delivery starts. A verify command that names a file this change creates would fail the preflight and the admission guard. Put the new tests in the proofs section, not in a verify slot. A step action may still run a command outside the repository allowlist, and pnpm build must run as one: this worktree's jaiship launcher runs packages/cli/bin/jaiship.ts and resolves @delivery-os/* to packages/*/dist, which is gitignored, so after any step that adds or changes an exported symbol run pnpm build before the next jaiship call in the lane, and never cite it as a verify command because pnpm build is not on the allowlist and would be refused change.command.not-allowed."}
   - {name: "rename-disposition", readBy: ["coder", "reviewer"], text: "The phase family is retired here with ODR-0008 and no alias. Frozen are a historical change folder, a superseded changeset, a delivered decision record and a milestone snapshot pack; they are never rewritten. Not frozen, and therefore in scope, are a definition, a live guide, a current-truth page, a reference page, a registry row and code."}
-  - {name: "contention", readBy: ["coder", "pm"], text: "The project state store is shared with the other live lane. A write may be refused state.lock.busy, reported as fallback.internal on a change-arm write. Retry the same write with a bounded backoff and re-read the revision; never hand-edit a store to get past it."}
+  - {name: "dispatch-order", readBy: ["pm"], text: "This change is delivered in segments, not one uninterrupted run. The order is: @acceptance-author commits the acceptance suite at admission; the coder runs PH-01 through PH-10; the PM dispatches @toolsmith to author the PH-11 definitions before the coder is invoked for PH-11; @doc-syncer runs PH-12; the coder runs PH-13. Read this note with the PM notes before delivery: the acceptance admission and the @toolsmith dispatch each happen at their seam rather than inside a run-plan invocation."}
