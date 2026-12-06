@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
 revision: 5
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -206,7 +206,7 @@ work:
         required: false
         nextInputs: []
 flags:
-  active: []
+  active: ["security", "contract", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The external-directory deny could block a legitimate read of the harness's managed tool output or a host temp path.", mitigation: "Allow the state root, exercise a normal and a large tool-output read in the manual lane check, and extend the allowlist only for a declared path the check proves necessary."}
