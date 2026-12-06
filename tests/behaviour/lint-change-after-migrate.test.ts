@@ -372,8 +372,8 @@ const documentOf = (bytes: string) => {
   return parsed.document;
 };
 
-describe("TC-MIGRATE-003 a converted plan with a verify list passes the lint the documented flow runs next", () => {
-  test("state migrate writes the compact form and lint change exits 0 on it", async () => {
+describe("TC-MIGRATE-003 a converted plan with a verify list reaches the lint's proof join with only the true coverage miss", () => {
+  test("state migrate writes the compact form and lint change reaches the proof join", async () => {
     fixture = createFixture(plan(["bun test tests/behaviour/probe.test.ts"]));
 
     const applied = await fixture.migrate();
