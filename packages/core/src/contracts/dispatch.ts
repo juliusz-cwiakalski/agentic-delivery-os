@@ -16,6 +16,7 @@ import type {
   HarnessMode,
   HarnessModeOrigin,
   HarnessOutcome,
+  HarnessRunOutcome,
   HarnessSeatBinding,
   HarnessSessionHandle,
   HarnessVersionVerdict,
@@ -290,6 +291,33 @@ export const DISPATCH_RESUME_MODES = ["attach-continue", "resume-prompt-reentry"
 
 export type DispatchResumeMode = (typeof DISPATCH_RESUME_MODES)[number];
 
+/**
+ * The closed reasons a resume's not-observed outcome carries (GH-426 DM-3,
+ * DM-7, DEC-13): `not-started` when the bound expired with no run start later
+ * than the reference instant, `activity-unobservable` when the run source
+ * cannot answer at all. One vocabulary serves the one error identity; it is
+ * never a second identity and never a comparison reason.
+ */
+export const DISPATCH_RESUME_NOT_STARTED_REASONS = [
+  "not-started",
+  "activity-unobservable",
+] as const;
+
+export type DispatchResumeNotStartedReason = (typeof DISPATCH_RESUME_NOT_STARTED_REASONS)[number];
+
+/**
+ * The run one resumed iteration observed from start to end (GH-426 DM-1,
+ * DEC-5, DEC-12): the recorded session identity, the persisted run start
+ * instant (later than the iteration's reference instant), the persisted run end
+ * instant (at or after that start), and the run's closed outcome.
+ */
+export type DispatchObservedRun = {
+  readonly sessionId: string;
+  readonly startedAt: string;
+  readonly endedAt: string;
+  readonly outcome: HarnessRunOutcome;
+};
+
 /** The closed increment variants carried on the phase ledger (the plan variants). */
 export const DISPATCH_LEDGER_VARIANTS = ["full", "lite", "unknown"] as const;
 
@@ -344,6 +372,16 @@ export type DispatchAttemptRecord = {
   /** The selected integration mode, and its origin (DEC-2, TDR-0042). */
   readonly mode?: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /**
+   * The run this attempt's terminal iteration observed from its start to its
+   * end (GH-426 DM-1, DEC-5, DEC-12). Present exactly when the terminal
+   * evidence came from a resumed run whose start and end were both observed;
+   * absent on the not-observed arms, on a fresh-spawn terminal iteration, and
+   * on every pre-change record, never null and never an empty object. A reader
+   * never infers it from the previous lane record. Identifiers, instants, and
+   * one closed token only, single line.
+   */
+  readonly observedRun?: DispatchObservedRun;
   readonly evidenceRefs: readonly DispatchEvidenceReference[];
   readonly recordedAt: string;
 };
@@ -418,12 +456,18 @@ export type DispatchPhaseLedger = {
  * plus an additive bounded detail carrying the underlying harness failure
  * identity. The detail is optional because non-spawn dispatch error rows do not
  * carry one; on the pre-session spawn path it is always present.
+ *
+ * GH-426 DM-7 widens `kind` to admit `"dispatch"` and adds the additive-optional
+ * `reason`, present exactly on `dispatch.resume-not-started` with one member of
+ * `DISPATCH_RESUME_NOT_STARTED_REASONS`. It is absent on every other row, so
+ * every delivered detail rendering is byte-identical.
  */
 export type DispatchEnvelopeError = CommandResultError & {
   readonly detail?: {
-    readonly kind: "harness" | "config";
+    readonly kind: "harness" | "config" | "dispatch";
     readonly code: string;
     readonly field?: string;
+    readonly reason?: DispatchResumeNotStartedReason;
   };
 };
 
@@ -644,6 +688,15 @@ export const DISPATCH_FLOOR_CONSECUTIVE_DATES = 7 as const;
 /** The default liveness cadence name; the value comes from configuration. */
 export const DISPATCH_LIVENESS_INTERVAL_KEY = "lane.liveness-interval" as const;
 export const DISPATCH_RESTART_BUDGET_KEY = "lane.restart-budget" as const;
+
+/**
+ * The resume-start bound name (GH-426 DM-4), co-located with the delivered
+ * `lane.*` keys and read once at composition: how long a resumed iteration
+ * awaits the resumed run's start, in integer milliseconds greater than zero.
+ * The shipped default lives in the config catalog's `LANE_DEFAULTS`; the
+ * observation path never looks the key up per read.
+ */
+export const DISPATCH_RESUME_START_BOUND_KEY = "lane.resume-start-bound" as const;
 
 /**
  * The worker settings keys for worktree lanes (GH-404 DM-3, DM-4); additive,

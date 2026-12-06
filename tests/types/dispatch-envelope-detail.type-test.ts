@@ -1,7 +1,9 @@
 /**
  * TC-HDA-029 type half — `DispatchEnvelopeError` is additive on the dispatch
- * envelope only: `detail` is optional and narrow, `kind` is the two-value
- * union, and the shared `CommandResultError` stays at six fields.
+ * envelope only: `detail` is optional and narrow, `kind` is the closed union
+ * (the two delivered values plus GH-426's `"dispatch"`), `reason` is the
+ * two-member not-observed vocabulary, and the shared `CommandResultError` stays
+ * at six fields.
  *
  * Compiled by `pnpm typecheck` (`tests/types/tsconfig.json`), not run by Bun.
  */
@@ -113,9 +115,29 @@ const asEnvelopeError: NonNullable<DispatchEnvelopeData["error"]> = harnessDetai
 const rejectedKind: DispatchEnvelopeError = {
   ...shared,
   detail: {
-    // @ts-expect-error — `kind` is exactly "harness" | "config".
+    // @ts-expect-error — `kind` is exactly "harness" | "config" | "dispatch".
     kind: "network",
     code: "synthetic.code",
+  },
+};
+
+/** GH-426: the not-observed resume refusal carries its closed reason. */
+const resumeNotStartedDetail: DispatchEnvelopeError = {
+  ...shared,
+  detail: {
+    kind: "dispatch",
+    code: "dispatch.resume-not-started",
+    reason: "not-started",
+  },
+};
+
+const rejectedResumeReason: DispatchEnvelopeError = {
+  ...shared,
+  detail: {
+    kind: "dispatch",
+    code: "dispatch.resume-not-started",
+    // @ts-expect-error — the reason vocabulary is closed at two members.
+    reason: "unobservable-timeout",
   },
 };
 
@@ -166,7 +188,9 @@ export {
   rejectedHarnessVerdict,
   rejectedKind,
   rejectedSharedField,
+  rejectedResumeReason,
   rejectedSharedWidening,
+  resumeNotStartedDetail,
   shared,
   sharedKeys,
   withoutDetail,

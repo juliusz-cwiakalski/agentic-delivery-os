@@ -33,9 +33,11 @@ import {
   type HarnessEvidence,
   type HarnessExecutionEnvironmentDescriptor,
   type HarnessFailure,
+  type HarnessKind,
   type HarnessLivenessReport,
   type HarnessSessionPort,
   type ProviderProfilePeakRules,
+  type DispatchTranscriptRead,
   type QueueParkPreservation,
   type QueueParkRecord,
   type StateStorePort,
@@ -76,6 +78,25 @@ export type CommandRun = {
       };
     };
   };
+};
+
+/**
+ * GH-426 PM ruling P-2: the default observed-run seam. The run's start is one
+ * injected second after the read instant (strictly later than the iteration's
+ * reference instant, which is captured at or before it) and its end one second
+ * after the start, so the delivered resume cells keep their answers. Derived
+ * from the injected clock only — never the wall clock.
+ */
+export const defaultRunObservationRead = (nowIso: () => string): DispatchTranscriptRead => {
+  const base = Date.parse(nowIso());
+  const at = (offsetMs: number): string =>
+    new Date(Number.isFinite(base) ? base + offsetMs : offsetMs).toISOString();
+  return async () => ({
+    ok: true,
+    message: "",
+    recordedAt: null,
+    run: { startedAt: at(1_000), endedAt: at(2_000), outcome: "succeeded" },
+  });
 };
 
 export type CommandScenarioOptions = {
@@ -156,6 +177,16 @@ export type CommandScenarioOptions = {
   readonly store?: (store: StateStorePort) => StateStorePort;
   /** The pre-claim multi-repository refusal (GH-412 F-8, DM-9). */
   readonly multiRepositoryRefusal?: DispatchCommandRuntime["multiRepositoryRefusal"];
+  /**
+   * GH-426 PM ruling P-2: the default observed-run seam. This home models the
+   * session each scenario already scripts — a run whose start is one injected
+   * second after the resume's reference instant and whose end is published one
+   * second later with outcome `succeeded` — so a delivered resume cell keeps its
+   * delivered assertions unedited. A suite that exists to prove the rule scripts
+   * every run column explicitly and never relies on this default.
+   */
+  readonly runObservationRead?: DispatchTranscriptRead;
+  readonly runObservationCapability?: (kind: HarnessKind) => boolean;
 };
 
 export type CommandScenario = {
@@ -304,6 +335,8 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
     ...(options.restartCount === undefined
       ? {}
       : { restartCount: () => options.restartCount ?? 0 }),
+    runObservationRead: options.runObservationRead ?? defaultRunObservationRead(nowIso),
+    runObservationCapability: options.runObservationCapability ?? (() => true),
     ...(options.livenessIntervalMs === undefined
       ? {}
       : {

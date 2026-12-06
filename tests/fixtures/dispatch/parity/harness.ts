@@ -211,6 +211,9 @@ export type ParityHarnessOptions = {
   readonly artifactFs?: DispatchLogFileSystem;
   /** The injected transcript read (GH-354 API-9). */
   readonly transcriptRead?: DispatchTranscriptRead;
+  /** GH-426 PM ruling P-2: the default observed-run seam (see the golden home). */
+  readonly runObservationRead?: DispatchTranscriptRead;
+  readonly runObservationCapability?: (kind: HarnessKind) => boolean;
   /** The adapter capability the transcript read is gated by (GH-354 DM-3). */
   readonly supportsIntrospection?: (kind: HarnessKind) => boolean;
   /**
@@ -497,12 +500,43 @@ lane:
       : { dispatchPushTimeoutMs: options.pushTimeoutMs }),
     processId: options.processId ?? 4242,
     dispatchDelay: delay,
+    // GH-426: the run path's cadence wait advances THIS home's virtual clock by
+    // the waited amount, exactly as the delivered golden home's seam does, so a
+    // resume's bounded observation terminates deterministically without a real
+    // timer and without the wall clock.
+    runCadenceWait: (cadenceMs: number) => {
+      let cancelled = false;
+      const promise = Promise.resolve().then(() => {
+        if (!cancelled) clock.advanceMs(cadenceMs);
+      });
+      return {
+        promise,
+        cancel: () => {
+          cancelled = true;
+        },
+      };
+    },
     clock: { nowMs: clock.nowMs, nowIso: clock.nowIso },
     ...(options.ownerProbe === undefined ? {} : { ownerProbe: options.ownerProbe }),
     ...(options.artifactRoot === undefined ? {} : { dispatchLogFamilyRoot: options.artifactRoot }),
     ...(options.artifactFs === undefined ? {} : { dispatchLogFileSystem: options.artifactFs }),
     ...(options.secrets === undefined ? {} : { registeredSecrets: options.secrets }),
     ...(options.transcriptRead === undefined ? {} : { operatorTranscript: options.transcriptRead }),
+    // GH-426 PM ruling P-2: the run path's observed-run seam, derived from the
+    // injected clock only. A resume cell therefore keeps its delivered answer.
+    runObservationRead:
+      options.runObservationRead ??
+      (async () => {
+        const base = clock.nowMs();
+        const at = (offsetMs: number): string => new Date(base + offsetMs).toISOString();
+        return {
+          ok: true as const,
+          message: "",
+          recordedAt: null,
+          run: { startedAt: at(1_000), endedAt: at(2_000), outcome: "succeeded" as const },
+        };
+      }),
+    runObservationCapability: options.runObservationCapability ?? (() => true),
     ...(options.supportsIntrospection === undefined
       ? {}
       : { operatorSupportsIntrospection: options.supportsIntrospection }),

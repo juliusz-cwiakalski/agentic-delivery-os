@@ -371,3 +371,89 @@ describe("TC-RESUME-102 an operator resume consumes no ordinal in either mode", 
     });
   }
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-426 — the resume binding's conformance arms over the real ledger: the   */
+/* terminal record and the attempt at an observed end, and neither on a        */
+/* not-observed answer.                                                       */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-426 the resume binding's ledger arms", () => {
+  const at = (offsetMs: number): string =>
+    new Date(Date.parse("2026-11-08T10:00:00.000Z") + offsetMs).toISOString();
+  const sequence = (
+    rows: readonly {
+      readonly startedAt: string;
+      readonly endedAt: string | null;
+      readonly outcome: "succeeded" | "failed" | "interrupted" | null;
+    }[],
+  ) => {
+    let calls = 0;
+    return () => {
+      const value = rows[Math.min(calls, rows.length - 1)];
+      calls += 1;
+      return { ok: true as const, message: "", recordedAt: null, run: value };
+    };
+  };
+
+  const seed = (h: ReturnType<typeof createParityHarness>): void => {
+    seedDispatchLane(h.store, {
+      ref: "GH-347",
+      sessionId: "ses-347",
+      state: "terminal",
+      lastToken: "pr-open",
+    });
+  };
+
+  test("an observed resume appends exactly one terminal lane record and one attempt with observedRun", async () => {
+    const h = createParityHarness({
+      label: "gh426-conformance-observed",
+      runObservationRead: sequence([
+        { startedAt: at(-3_600_000), endedAt: at(-1_800_000), outcome: "succeeded" },
+        { startedAt: at(1_000), endedAt: null, outcome: null },
+        { startedAt: at(1_000), endedAt: at(9_000), outcome: "succeeded" },
+      ]),
+    });
+    try {
+      seed(h);
+      const run = await h.run(["dispatch", "GH-347", "--resume-prompt", "go", "--json"]);
+      expect(run.exit).toBe(0);
+      const observation = h.observe();
+      expect(observation.attempts).toHaveLength(1);
+      expect(observation.attempts[0]?.observedRun?.endedAt).toBe(at(9_000));
+      expect(
+        observation.lanes
+          .filter((lane) => lane.ref === "GH-347")
+          .map((lane) => lane.state)
+          .slice(-2),
+      ).toEqual(["active", "terminal"]);
+    } finally {
+      h.dispose();
+    }
+  });
+
+  test("a not-observed resume appends one attempt and no terminal lane record", async () => {
+    const h = createParityHarness({
+      label: "gh426-conformance-unobserved",
+      runObservationRead: sequence([
+        { startedAt: at(-3_600_000), endedAt: at(-1_800_000), outcome: "succeeded" },
+      ]),
+    });
+    try {
+      seed(h);
+      const run = await h.run(["dispatch", "GH-347", "--resume-prompt", "go", "--json"]);
+      expect(run.exit).toBe(1);
+      const observation = h.observe();
+      expect(observation.attempts).toHaveLength(1);
+      expect(observation.attempts[0]?.observedRun).toBeUndefined();
+      expect(
+        observation.lanes
+          .filter((lane) => lane.ref === "GH-347")
+          .map((lane) => lane.state)
+          .slice(-1),
+      ).toEqual(["active"]);
+    } finally {
+      h.dispose();
+    }
+  });
+});

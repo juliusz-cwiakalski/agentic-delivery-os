@@ -219,3 +219,80 @@ export type Gh386Probes = [
   PushParityIsBoolean,
   ComparisonReasonUnionIsExact,
 ];
+
+/* GH-426: the observed-run attempt fact is additive-optional and closed. */
+
+import type {
+  DispatchObservedRun,
+  DispatchResumeNotStartedReason,
+} from "../../packages/core/src/contracts/dispatch";
+import type { HarnessRunOutcome } from "../../packages/core/src/contracts/harness";
+
+type ObservedRunIsOptional = Expect<
+  Equal<DispatchAttemptRecord["observedRun"], DispatchObservedRun | undefined>
+>;
+type ObservedRunMembersAreClosed = Expect<
+  Equal<keyof DispatchObservedRun, "sessionId" | "startedAt" | "endedAt" | "outcome">
+>;
+type ObservedRunOutcomeIsClosed = Expect<
+  Equal<DispatchObservedRun["outcome"], "succeeded" | "failed" | "interrupted">
+>;
+type ObservedRunOutcomeRejectsAFourth = Expect<
+  Equal<"abandoned" extends HarnessRunOutcome ? true : false, false>
+>;
+type ResumeNotStartedReasonIsClosed = Expect<
+  Equal<DispatchResumeNotStartedReason, "not-started" | "activity-unobservable">
+>;
+
+/** A record without the member stays assignable (pre-change reads unchanged). */
+const withoutObservedRun: DispatchAttemptRecord = {
+  schema: "delivery.dispatch.attempt.v1",
+  attemptId: "attempt-0001",
+  repository: "owner/name",
+  ref: "GH-426",
+  harness: "opencode",
+  evidenceClass: "pilot",
+  startedAt: "2026-12-06T00:00:00.000Z",
+  finishedAt: "2026-12-06T00:00:01.000Z",
+  handoverState: "dual-run",
+  outcome: "completed",
+  token: "pr-open",
+  comparison: {
+    class: "not-applicable",
+    token: "pr-open",
+    outcome: "not-applicable",
+    reason: "dispatch-session-family",
+  },
+  falseSuccess: false,
+  corroboration: { pmNotes: "not-applicable", tracker: "not-applicable", ci: "not-applicable" },
+  evidenceRefs: [],
+  recordedAt: "2026-12-06T00:00:02.000Z",
+};
+
+const withObservedRun: DispatchAttemptRecord = {
+  ...withoutObservedRun,
+  observedRun: {
+    sessionId: "ses_0001",
+    startedAt: "2026-12-06T00:00:03.000Z",
+    endedAt: "2026-12-06T00:00:04.000Z",
+    outcome: "succeeded",
+  },
+};
+
+const rejectedFourthOutcome: DispatchObservedRun = {
+  sessionId: "ses_0001",
+  startedAt: "2026-12-06T00:00:03.000Z",
+  endedAt: "2026-12-06T00:00:04.000Z",
+  // @ts-expect-error — the run outcome vocabulary is closed at three.
+  outcome: "abandoned",
+};
+
+export type Gh426Probes = [
+  ObservedRunIsOptional,
+  ObservedRunMembersAreClosed,
+  ObservedRunOutcomeIsClosed,
+  ObservedRunOutcomeRejectsAFourth,
+  ResumeNotStartedReasonIsClosed,
+];
+
+export { rejectedFourthOutcome, withObservedRun, withoutObservedRun };

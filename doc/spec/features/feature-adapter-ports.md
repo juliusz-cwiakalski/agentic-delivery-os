@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-ADAPTER-PORTS
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-04
+last_updated: 2026-12-06
 owners: ["engineering"]
 service: delivery-os
 summary: "The adapter-era contract substrate: nine typed provider-agnostic primitive ports in core ./contracts with capability/gap and carrier-kind declarations, the ten-operation closed adapter set including the provider-side landing and the milestone close, the additive HarnessInstance/HarnessSession/execution-environment port family, the additive optional DeliveryRequest.headSha merged-head identity and DeliveryRequest.title provider-asserted subject evaluated and, when non-compliant, normalized or refused as the landing subject, the additive optional DeliveryThread root-author facts (login, normalized author kind, author association), the additive optional PipelineJob start and completion timestamps, the four optional verify-gates facts, resolve-delivery-thread, merge-delivery-request and close-milestone operations, the bounded adapter-local milestone read that adds no operation and no capability flag, the additive optional harness environment-variable marker, one credential-resolution port over the closed four-style source vocabulary (literal, environment-prefixed, command, harness-store) behind the strategy resolver at adapters ./credentials, the failure variant's three additive optional projection fields (source, reason, remedy) over the closed ten-member reason set, one-shot memoized resolution over the closed command allowlist, the live redaction registry with register-on-materialize, the provider engine's credential-port-only quota authorization, the binding secret-read boundary invariant, the read-only SessionStorePort and mutating SessionAdminPort implemented over the opencode-CLI-backed adapters ./session subpath, the dedicated git seam covering branch, checkout, precise staging, and commit-object creation plus the dispatch engine's bounded pushes over the seam whose push remote a single bounded local configuration read resolves (the seam family's remote-write acts) and the lane's one bounded base fetch (the seam family's first remote-read act), the append-only sync merge declared on the merge seam's closed operation union, the declared inference network edge behind the commit primitive's transport seam, the bounded GitHub deploy-job trace, log-excerpt, and thread-discussion reads behind the existing ports, the push seam's closed eight-token refusal-cause vocabulary on its detail member over the one shared safe-ref predicate in the dispatch contract module, and the delivery.metadata.v1 embedded-envelope data contract with its adapter-internal codec, required injected content policy, fail-closed content-policy failure, and visible graceful degradation."
 links:
-  related_changes: ["GH-174", "GH-179", "GH-180", "GH-181", "GH-182", "GH-183", "GH-184", "GH-188", "GH-189", "GH-178", "GH-227", "GH-231", "GH-225", "GH-233", "GH-240", "GH-238", "GH-277", "GH-279", "GH-335", "GH-338", "GH-339", "GH-350", "GH-386", "GH-394", "GH-412", "GH-416", "GH-445", "GH-337"]
-  related_decisions: ["ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0008", "ADR-0010", "ADR-0013", "ADR-0014", "TDR-0005", "TDR-0008", "TDR-0019", "TDR-0021", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0036", "TDR-0040", "TDR-0043", "TDR-0076", "TDR-0080", "TDR-0085", "ODR-0005"]
+  related_changes: ["GH-174", "GH-179", "GH-180", "GH-181", "GH-182", "GH-183", "GH-184", "GH-188", "GH-189", "GH-178", "GH-227", "GH-231", "GH-225", "GH-233", "GH-240", "GH-238", "GH-277", "GH-279", "GH-335", "GH-338", "GH-339", "GH-350", "GH-386", "GH-394", "GH-412", "GH-416", "GH-445", "GH-337", "GH-426"]
+  related_decisions: ["ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0008", "ADR-0010", "ADR-0013", "ADR-0014", "TDR-0005", "TDR-0008", "TDR-0019", "TDR-0021", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0036", "TDR-0040", "TDR-0043", "TDR-0076", "TDR-0080", "TDR-0085", "ODR-0005", "TDR-0088"]
   contracts:
     - "packages/core/src/contracts/credentials.ts"
     - "packages/core/src/contracts/envelope.ts"
@@ -113,6 +113,23 @@ compiling; the agent member's absence is the role-less `no-agent` state, never a
 empty string. `HarnessEnvironmentBuilder` takes an additive optional per-spawn
 context carrying the declared record map: a record value wins for a declared name
 and an undeclared name changes nothing. The port family itself is unchanged.
+
+### Harness run lifecycle and the transcript read's run facts (GH-426)
+
+`HarnessSession.collect` resolves at the client process's close, and that close is
+not the session run's end: the harness server can keep working after the client
+exits, so a completion that waits on the client can be written mid-run. The run's
+own lifecycle is the recorded session row's persisted run start, persisted run end,
+and one closed outcome (`succeeded`, `failed`, `interrupted`); a run is in flight
+exactly while the stored end is absent or older than the stored start, because the
+end columns are rewritten only at a run's end and never cleared at a run's start.
+The adapter-owned transcript read's result carries those facts as the additive
+optional `run` member (`{startedAt, endedAt, outcome}`): present on the `ok` and
+`no-message` arms, `null` on a row that carries no run-lifecycle columns, and
+absent on the arms where no row was read. The seam, its closed absences, and its
+consumers are specified in [Harness Adapters](feature-harness-adapters.md). The
+port family, the closed operation set, the lifecycle-capability declarations, and
+the adapter-contract version are unchanged.
 
 ### Additive v1 contract extensions
 

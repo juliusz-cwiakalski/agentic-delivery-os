@@ -11,6 +11,13 @@
  * The ladder is closed and ordered: `no-lane` -> `capability-gap` ->
  * `session-unknown` -> `no-message` -> `unreadable`. An unreadable LANE STORE
  * keeps the store's own typed identity instead of a closed reason.
+ *
+ * GH-426 DEC-11 (NG-4): the key set, the ladder, the read seam and the absence
+ * arms are unchanged; only the truth of `final` on the message-bearing arm
+ * changes — it is true only when the newest lane record is terminal AND the
+ * stored message's own instant is later than the acquisition instant of that
+ * record's attempt. A terminal record whose attempt has no acquisition record
+ * (a seeded or pre-change record) keeps the delivered lane-derived rule.
  */
 import {
   type DispatchLastMessageData,
@@ -21,7 +28,7 @@ import {
   type StateStorePort,
 } from "#contracts";
 import { composeDispatchMessage } from "../domain/dispatch-message.js";
-import { operatorLaneFor } from "../domain/dispatch-operator-view.js";
+import { messageIsFinal, operatorLaneFor } from "../domain/dispatch-operator-view.js";
 import { readDispatchLanes } from "./dispatch-ledger.js";
 
 export type { DispatchTranscriptRead, DispatchTranscriptResult };
@@ -73,6 +80,22 @@ export const readDispatchLastMessage = async (input: {
   });
   if (!read.ok) return { ok: true, data: absent(input.ref, read.reason, final) };
 
+  // The acquisition instant of the terminal record's attempt: the `active`
+  // record the same attempt appended at acquisition. Absent for a seeded or
+  // pre-change terminal record, where the delivered rule stands.
+  const acquisition = lanes.records.find(
+    (entry) =>
+      entry.state === "active" &&
+      entry.repository === input.repository &&
+      entry.ref === input.ref &&
+      entry.attemptId === record.attemptId,
+  );
+  const messageFinal = messageIsFinal({
+    laneTerminal: final,
+    messageRecordedAt: read.recordedAt,
+    acquisitionRecordedAt: acquisition?.recordedAt ?? null,
+  });
+
   const composed = composeDispatchMessage({ text: read.message, secrets: input.secrets });
   return {
     ok: true,
@@ -80,7 +103,7 @@ export const readDispatchLastMessage = async (input: {
       query: "last-message",
       ref: input.ref,
       available: true,
-      final,
+      final: messageFinal,
       message: composed.message,
       truncated: composed.truncated,
       recordedAt: read.recordedAt,

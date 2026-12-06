@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422"]
-  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426"]
+  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
     - "packages/core/src/contracts/economics.ts"
@@ -45,6 +45,18 @@ stream until the process exits. A handle therefore exists before a long session
 completes, `collect` returns completion-scoped evidence, and no fixed
 whole-session process cap bounds the lifecycle. The Claude Code headless spawn
 keeps its bounded one-shot invocation.
+
+The client's close is not the run's end. `collect` resolves at the client
+process's close, and that close is not the session run's end: the harness server
+can still be working after the client exits, so a completion that waits on the
+client can be written while the session keeps editing. The run's own lifecycle is
+the recorded session row's persisted run start, persisted run end, and closed run
+outcome, published by the harness server on its own session events and read
+through the transcript seam's `run` facts ([Transcript read seam](#transcript-read-seam));
+a resume in the dispatch run path awaits the run's persisted start before it
+accepts anything as a completion and accepts it only at the run's persisted end
+([Dispatch Engine](feature-dispatch-engine.md)). The acquisition and close
+contract above is unchanged.
 
 The adapter also owns the only way a session ends. The port's optional
 `terminate` operation is capability-gated by the declaration carried on the port
@@ -239,7 +251,25 @@ query composes redact → flatten → bound → mark, so no cut can precede reda
 The seam is the content use of an existing declaration, not a new capability: an
 adapter either already supports `session-introspection` or already declares it as
 a gap, and the read is bounded by the adapter's own storage read cap
-(262,144 characters) rather than by any message bound. The consuming query and its
+(262,144 characters) rather than by any message bound.
+
+The read also carries the recorded session row's run-lifecycle facts as its
+additive `run` member: `{startedAt, endedAt, outcome}`, where `startedAt` is the
+persisted run start, `endedAt` the persisted run end or `null` while the run is in
+flight, and `outcome` one of `succeeded`, `failed`, or `interrupted` (or `null`
+when no end has been published). A run is in flight exactly while the stored end
+is absent or older than the stored start, because the end columns are rewritten
+only at a run's end and are never cleared at a run's start. Because these are
+columns of the session row and not of a message, the member rides the `ok` answer
+and the `no-message` answer — `no-message` never suppresses it — and is `null` on
+a row that carries no run-lifecycle columns; it is absent on `session-unknown` and
+`unreadable`, where no row was read, and a consumer treats absent and `null` alike.
+The columns are selected by the same single bounded, query-only statement, and a
+row without them falls back to the delivered select, so an older store answers
+`run: null` rather than failing the read. A store written by the `2.2.x` line
+publishes the same three columns; that the same edition wrote them is inferred
+from the shared column lineage rather than proven, and the inference is a declared
+residual. The supported window stays `2.3.x` plus `2.2.x`. The consuming query and its
 closed absence ladder are specified in [Dispatch Engine](feature-dispatch-engine.md);
 the design is recorded in [TDR-0058](../../decisions/TDR-0058-dispatch-session-output-artifacts-and-transcript-read-seam.md).
 

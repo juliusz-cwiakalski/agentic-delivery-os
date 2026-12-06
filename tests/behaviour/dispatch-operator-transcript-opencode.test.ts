@@ -55,7 +55,13 @@ describe("TC-MSG the opencode transcript reader", () => {
     const userRead = createRealTranscriptRead({ storePath: userOnly.path });
     expect(
       userRead({ harnessKind: "opencode", sessionId: ROOT_SESSION, ref: OPERATOR_REF }),
-    ).toEqual({ ok: false, reason: "no-message" });
+    ).toEqual({
+      ok: false,
+      reason: "no-message",
+      // GH-426 DM-6: the run facts ride the row-read arms; the recorded
+      // 13-column generation carries none.
+      run: null,
+    });
 
     // An unknown session and a corrupt store are closed absences, never crashes.
     const unknown = createRealTranscriptRead({ storePath: userOnly.path });

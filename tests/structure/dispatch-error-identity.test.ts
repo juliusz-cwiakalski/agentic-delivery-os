@@ -87,13 +87,24 @@ const NEW_ROWS = [
     projectionClass: "user-validation",
     summary: "The work item declares more than one member repository.",
   },
+  {
+    code: "dispatch.resume-not-started",
+    domainKind: "dispatch",
+    category: "user",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Check `dispatch status` for `sessionActivity`; re-issue the resume only once it reads `idle`, and raise `lane.resume-start-bound` for a provider start slower than the declared bound.",
+    projectionClass: "user-validation",
+    summary: "A resume was returned before the resumed run's start was observed.",
+  },
 ] as const;
 
 describe("TC-ERR-003 dispatch error identities", () => {
-  test("dispatch declares exactly six rows in order after the queue kind", () => {
+  test("dispatch declares exactly seven rows in order after the queue kind", () => {
     expect(DOMAIN_KINDS).toContain("dispatch");
     const dispatch = entries.filter((entry) => entry.domainKind === "dispatch");
-    expect(dispatch).toHaveLength(6);
+    expect(dispatch).toHaveLength(7);
     expect(dispatch.map((entry) => entry.code)).toEqual([
       ...DELIVERED_ROWS.map((row) => row.code),
       ...NEW_ROWS.map((row) => row.code),
@@ -123,13 +134,13 @@ describe("TC-ERR-003 dispatch error identities", () => {
     expect(() => classifyDomainKind("dispatch", "dispatch.unknown")).toThrow();
   });
 
-  test("kind-only dispatch resolution never picks one of five rows", () => {
+  test("kind-only dispatch resolution never picks one of seven rows", () => {
     expect(() => classifyDomainKind("dispatch")).toThrow();
     expect(EXACT_CODE_DOMAIN_KINDS).not.toContain("dispatch");
     expect(FALLBACK_INTERNAL_CODE).toBe("fallback.internal");
   });
 
-  test("the three added identities are the only dispatch additions", () => {
+  test("the added identities are the only dispatch additions", () => {
     const codes = entries
       .filter((entry) => entry.domainKind === "dispatch")
       .map((entry) => entry.code);
@@ -138,6 +149,7 @@ describe("TC-ERR-003 dispatch error identities", () => {
       "dispatch.state-unverified",
       "dispatch.resume-parked",
       "dispatch.multi-repository-unsupported",
+      "dispatch.resume-not-started",
     ]);
   });
 });

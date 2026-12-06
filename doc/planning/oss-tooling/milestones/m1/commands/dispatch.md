@@ -72,12 +72,46 @@ record. One invocation owns the whole loop and appends exactly one attempt
 record, so the one-shot command never leaves a stalled session running beside a
 second one.
 
-Every session acquisition appends one active `dispatch.lane` record and the final
-classification appends one terminal record carrying the token and outcome. The
-record is append-only and the latest record for the ref is the lane, so a
+A resume reports the run it started. Each resumed iteration captures a reference
+instant from the injected clock immediately before the harness resume call, waits
+within `lane.resume-start-bound` (integer milliseconds greater than `0`, default
+`120 000` ms) for the recorded session row to publish a run start later than that
+instant, and accepts a completion only at that run's own persisted end, carrying its
+closed outcome (`succeeded`, `failed`, or `interrupted`). A client-process close is
+never a completion, so a client that exits while the session works does not end the
+observation, and the previous run's end (older than this run's start) is never this
+run's end. A run that does not start within the bound, and a run source that cannot
+answer (no declared `session-introspection`, no session identity, an unreadable
+store, an unknown session, or a row without the run-lifecycle columns), are one
+classified outcome: `partial` with the typed failure `dispatch.resume-not-started`,
+one closed reason (`not-started` or `activity-unobservable`) in `detail.reason`,
+exactly one attempt record, no terminal lane record, no restart ordinal, and no
+signal to the session — the lane stays `active`. Re-issue the resume once `dispatch
+status` reads `sessionActivity=idle`, and raise `lane.resume-start-bound` when the
+provider's start is genuinely slower than the declared bound. A later resume of
+that active lane re-creates a missing recorded worktree at its recorded path from
+the lane's recorded base, but only when the recorded session shows no run in
+flight; while the run is in flight or its state cannot be observed, the delivered
+`lane-worktree-missing` refusal stands. On a resumed iteration the stall ladder is
+admitted only once the run's start is observed, is entered behind the delivered
+park hand-off withhold, and is evaluated at the run's observed end: a run already
+ended at that entry, or ended inside the hold, is classified by the ordinary
+derivation with no ladder verdict, no terminate act, and no restart ordinal, and a
+terminate act is an act and not an end — one bounded re-read follows it, and only a
+published `interrupted` end is the ladder's.
+
+Every session acquisition appends one active `dispatch.lane` record, and the final
+classification appends one terminal record carrying the token and outcome — on a
+resumed iteration only at that run's own published end, so a not-observed answer, a
+stall-ladder answer without an observed end, and an answer after an act that
+published none append no terminal record and leave the lane `active`. The record is
+append-only and the latest record for the ref is the lane, so a
 recorded attempt — including a `pr-open` attempt — is the resumable artifact
-rather than a fresh spawn. A pre-session refusal appends no lease, lane, attempt,
-or queue record.
+rather than a fresh spawn. A resume's attempt record also names the run it observed
+in the additive `observedRun` member (the session identity, the run's start and end
+instants, and the closed outcome), present exactly when its terminal iteration
+observed that run from start to end. A pre-session refusal appends no lease, lane,
+attempt, or queue record.
 
 The dispatch claim decides the admission verdict inside the claim, in one fixed
 order: a live lease
@@ -208,9 +242,11 @@ existing `tracker.credential-unavailable` check keeps parity through tests.
   resume records the resume mode and prefill cost. An unknown session is a
   classified failure, never a silent fresh spawn; with no recorded lane the text
   is an explicit fresh spawn. An operator resume is admitted regardless of the
-  persisted restart bound and consumes no restart ordinal. There is no new flag:
-  the agent identity (`pm`), the deterministic `ticket-<REF>` title, and the
-  lifecycle prompt are internal composition facts, and the grammar is unchanged.
+  persisted restart bound and consumes no restart ordinal, and its completion is
+  the resumed run's own persisted start and end (see DESCRIPTION). There is no new
+  flag: the agent identity (`pm`), the deterministic `ticket-<REF>` title, and the
+  lifecycle prompt are internal composition facts, and the grammar is unchanged;
+  `lane.resume-start-bound` is a configuration value, not a flag.
 - `--repo <repo>` - repository identity for `dual-run summary` and `handover`.
 - `--note <text>` - bounded resolution note for `dual-run resolve`.
 - `--revert` - revert a recorded handover to dual-run.
@@ -295,6 +331,18 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
   pre-change lane whose set was resolved from the current configuration and is
   disclosed rather than recorded. A lane with neither a recorded set nor a
   nomination answers no seat member at all.
+  It carries the additive `sessionActivity` fact — `{state, lastActivityAt}` with
+  `state` `working`, `idle`, or `unknown`, rendered as `sessionActivity=<state>`
+  and `sessionActivityAt=<instant|none>` only when present. `working` is a run in
+  flight on the recorded session's own row (a published start with the end absent
+  or older) and the instant is that start; `idle` is a readable row with no run in
+  flight and the instant is the published end; `unknown` is an absent
+  `session-introspection` declaration, an unreadable store, an unknown session, or
+  a row without the run-lifecycle columns, with the instant `none`. The fact is
+  absent for an absent reference, and it is the discriminator the owner probe
+  cannot be: the probe reads the wrapper, so a session still working after its
+  wrapper returned reads `working`. Its read is taken only when the lane carries a
+  session identity and the harness declares the capability.
   The read costs at most one bounded identity-only store projection and no
   account figure is carried ([dispatch engine](../../../../../spec/features/feature-dispatch-engine.md#lane-view)).
 - `is-delivering` answers a boolean: `ref` set for the per-ref form (no `refs`
@@ -331,7 +379,10 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
   `unreadable`. The message is the session's final assistant text, composed
   `redact -> flatten -> bound(512) -> mark` (registered credential values are
   replaced first, so a credential straddling the cut cannot survive as a
-  prefix), and `final` is true exactly for a terminal lane. `capability-gap`
+  prefix), and `final` is true exactly for a terminal lane whose stored message is
+  itself later than the acquisition instant of that record's attempt — an older
+  message belongs to an earlier run, so a resumed run that ends without writing
+  assistant text answers not final. `capability-gap`
   means the lane's harness declares the existing `session-introspection`
   capability as a gap (Claude Code, `headless-mode-limitation`); it is never
   produced for opencode. Human output is the key set `available`, `final`,
@@ -341,8 +392,10 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
 All four queries are read-only and shell-free: zero ledger appends, zero fence
 acquisitions, zero lane rewrites, zero identity-marker writes, zero process
 starts, zero network reads, and zero deletions inside the artifact family; a
-`status` answer takes one bounded lane read, one bounded park-record read, and one
-bounded lane-push-record read. They
+`status` answer takes one bounded lane read, one bounded park-record read, one
+bounded lane-push-record read, and — only when the lane carries a session identity
+and the harness declares `session-introspection` — one bounded read of the recorded
+session's run columns. They
 read no shell-owned path, so the shell's marker, PID, stdout, and last-message
 files can never steer a typed answer.
 
@@ -418,7 +471,8 @@ $ <binary> dispatch stop GH-354 --cause peak-window --until 2026-11-12T10:00:00Z
 `provider.payload.invalid`, `input.value.rejected`,
 `dispatch.session.spawn-failed`, `dispatch.restart-budget-exceeded`,
 `dispatch.resume-uneconomical`, `dispatch.state-unverified`,
-`dispatch.resume-parked`, `dispatch.multi-repository-unsupported`. The `dispatch.multi-repository-unsupported` row refuses a work item
+`dispatch.resume-parked`, `dispatch.multi-repository-unsupported`,
+`dispatch.resume-not-started`. The `dispatch.multi-repository-unsupported` row refuses a work item
 whose plan declares two or more member repository keys, at exit `1`, projection
 `user-validation`, category `user`, non-retryable, consequence `not_landed`,
 after one bounded local plan read. The `dispatch.resume-parked` row is the pre-session
@@ -426,7 +480,15 @@ refusal of a resume or re-dispatch whose lane's standing peak-window park has
 not expired: exit `2`, projection `platform-provider`, category `transient`,
 retryable, consequence `not_landed`, with a remediation to resume after the
 park's recorded `until` (the park stands and nothing was written); the summary
-names the park's cause and `until`. The operator
+names the park's cause and `until`. The `dispatch.resume-not-started` row is the
+not-observed resume outcome: `partial` / `premature-end`, exit `1`, projection
+`user-validation`, category `user`, retryable, consequence `not_landed`, carrying
+one closed reason (`not-started` or `activity-unobservable`) in `detail.reason`
+with `detail.kind: "dispatch"`. It records exactly one attempt and no terminal lane
+record, takes no ladder act, consumes no restart ordinal, and leaves the lane
+`active`; the remediation is to re-issue the resume once `dispatch status` reads
+`sessionActivity=idle`, raising `lane.resume-start-bound` when the provider's start
+is genuinely slower than the declared bound. The operator
 queries add no error-table row: `no-lane`, `no-log`, `capability-gap`,
 `session-unknown`, `no-message`, and `unreadable` are DATA facts on the payload,
 not error identities — `capability-gap` applies exactly when the lane's harness

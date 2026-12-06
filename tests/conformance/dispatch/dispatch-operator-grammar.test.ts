@@ -129,6 +129,10 @@ describe("TC-GRAMMAR the family grammar", () => {
           "ref",
           "repository",
           "sessionId",
+          // GH-426 DM-2: the one additive status fact, present because this
+          // lane carries a session identity and the home declares the
+          // capability.
+          "sessionActivity",
           "stale",
         ].sort(),
       );

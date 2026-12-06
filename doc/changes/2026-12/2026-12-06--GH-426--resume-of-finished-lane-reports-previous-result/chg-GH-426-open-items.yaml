@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-426"
+revision: 3
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-5e395a11c4a2a129610f787b13db201b"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "GH-426 cannot complete: the declared sync refused outcome=conflicted on 17 paths because GH-435 landed 0f40b599d and restructured the same contract artifacts (the two additive snapshot sets, the error table and its counters, the contract baseline, the attempts-taxonomy and verify-gates pins, the ceremony suites and nine doc pages). consumed=false, nothing merged, tree clean. The lane cannot stage a resolved merge: the commit and sync primitives cannot mark an unmerged path resolved and raw git add is forbidden, and neither -X ours nor -X theirs is correct (ours would drop GH-435's landed additions, theirs would drop this change's seventh error row, config key and status fact). Phases 1-8 are complete and the review passed; quality_gates, dod_check and pr_creation are blocked on this."
+    owner: "owner"
+    askedAt: "2026-12-06T15:39:45.661Z"
+    expires: "2026-12-11T13:53:15Z"
+    default: "Resolve the merge where GH-435 is final, re-measure every shared count home, then re-run sync, the gate and the tail in this lane."
+decisions: []

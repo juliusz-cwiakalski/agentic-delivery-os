@@ -28,6 +28,8 @@ export const PARITY_PROCESS_ROWS = [
   "admission-same-ref-race",
   "resume-pr-open-lane",
   "resume-no-lane",
+  // GH-426: the observed-run resume row drives one resume invocation.
+  "resume-observed-run",
   "resume-unknown-session",
   "spawn-fresh",
   "spawn-resume",

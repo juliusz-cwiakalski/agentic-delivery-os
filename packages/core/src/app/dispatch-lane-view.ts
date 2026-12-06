@@ -18,6 +18,7 @@ import type {
   DispatchProbeVerdict,
   DispatchSeatFactsPort,
   DispatchStatusData,
+  DispatchTranscriptRead,
   DispatchStatusLanePushFact,
   DispatchStatusParkFact,
   QueueParkRecord,
@@ -30,7 +31,9 @@ import {
   buildStatusData,
   operatorLaneFor,
   operatorLanesInRepository,
+  sessionActivityOf,
 } from "../domain/dispatch-operator-view.js";
+import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import { readDispatchLanePushes, readDispatchLanes } from "./dispatch-ledger.js";
 import { readQueueParks } from "./queue.js";
 
@@ -123,6 +126,16 @@ export const readOperatorStatus = async (input: {
    * the clock; absent keeps every delivered answer byte-identical.
    */
   readonly seatFacts?: DispatchSeatFactsPort;
+  /**
+   * GH-426 DM-2, DEC-6: the run-lifecycle read over the delivered
+   * `session-introspection` family. Taken only when the addressed lane carries a
+   * session identity AND the harness declares the capability — the gate
+   * precedes the read, so an absent member keeps every delivered answer
+   * byte-identical and costs zero reads.
+   */
+  readonly sessionActivityRead?: DispatchTranscriptRead;
+  /** GH-426: the adapter's declared `session-introspection` support, as data. */
+  readonly supportsSessionIntrospection?: (kind: DispatchLaneRecord["harnessKind"]) => boolean;
 }): Promise<OperatorStatusRead> => {
   const read = readDispatchLanes(input.store);
   if (!read.ok) return { ok: false, code: read.code, path: read.path };
@@ -152,6 +165,49 @@ export const readOperatorStatus = async (input: {
     input.readBehind === undefined || record === undefined
       ? undefined
       : await input.readBehind({ records: read.records, record });
+  // GH-426 DM-2: one gated bounded read of the recorded session's run columns.
+  // The gate (an identity and a declared capability) is evaluated BEFORE any
+  // read; the fact is absent when either fails, and `unknown` when the read
+  // cannot answer. The state-store read budget is untouched: this is the
+  // introspection seam, not a state-store read.
+  const sessionActivityRead = input.sessionActivityRead;
+  // An uncomposed capability FAILS CLOSED: the fact is produced only when the
+  // composition declares the capability for this lane's harness (the posture
+  // battery's zero-transcript-call pin depends on it).
+  const capabilityDeclared =
+    record === undefined
+      ? false
+      : input.supportsSessionIntrospection?.(record.harnessKind) === true;
+  const sessionActivity =
+    record === undefined ||
+    record.sessionId.length === 0 ||
+    sessionActivityRead === undefined ||
+    !capabilityDeclared
+      ? undefined
+      : await (async () => {
+          try {
+            const result = await sessionActivityRead({
+              harnessKind: record.harnessKind,
+              sessionId: record.sessionId,
+              ref: input.ref,
+            });
+            const observation = runObservationOf(result);
+            return sessionActivityOf({
+              sessionId: record.sessionId,
+              readable: observation.readable,
+              run: observation.readable ? observation.run : null,
+              ...(observation.readable && observation.neverStarted === true
+                ? { neverStarted: true }
+                : {}),
+            });
+          } catch {
+            return sessionActivityOf({
+              sessionId: record.sessionId,
+              readable: false,
+              run: null,
+            });
+          }
+        })();
   return {
     ok: true,
     data: buildStatusData({
@@ -166,6 +222,7 @@ export const readOperatorStatus = async (input: {
       ...(seatFacts?.seatVerification === undefined
         ? {}
         : { seatVerification: seatFacts.seatVerification }),
+      ...(sessionActivity === undefined ? {} : { sessionActivity }),
     }),
   };
 };

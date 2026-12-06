@@ -12,6 +12,7 @@
  */
 import {
   DISPATCH_MAX_DELIVERING_REFS,
+  type DispatchTranscriptRun,
   type DispatchDeliveringData,
   type DispatchLaneRecord,
   type DispatchLaneSeats,
@@ -22,10 +23,12 @@ import {
   type DispatchOperatorRefsTruncation,
   type DispatchProbeVerdict,
   type DispatchSeatVerification,
+  type DispatchSessionActivity,
   type DispatchStatusData,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
 } from "#contracts";
+import { isRunInFlight, laterThan } from "./dispatch-resume-observation.js";
 
 /** The marker name derived from a lane state; absent when no record exists. */
 export const operatorMarkerOf = (state: DispatchMarkerState): DispatchOperatorMarker =>
@@ -117,6 +120,69 @@ export const boundDeliveringRefs = (
   };
 };
 
+/**
+ * Derive the additive `sessionActivity` fact from the recorded session row's
+ * run-lifecycle facts (GH-426 DM-2, DEC-6).
+ *
+ * `working` iff a run is in flight (a start is published, the end absent or
+ * older than it); `idle` iff the row is readable with no run in flight (an end
+ * at or after the start, or the run already settled); `unknown` iff the source
+ * could not answer, the row carries no run-lifecycle columns, or no session
+ * identity stands. `lastActivityAt` is the in-flight start when `working`, the
+ * published end when `idle`, and `null` when `unknown` or when no run has
+ * started. The instant is echoed verbatim, never re-derived from the record or
+ * a clock. The boundary is exact: an end equal to a start is `idle`.
+ */
+export const sessionActivityOf = (input: {
+  readonly sessionId: string | null;
+  readonly readable: boolean;
+  readonly run: DispatchTranscriptRun | null;
+  /** GH-426 F-4/DM-2 (review F-6): the row has the columns and no start. */
+  readonly neverStarted?: boolean;
+}): DispatchSessionActivity => {
+  if (input.sessionId === null || input.sessionId.length === 0) {
+    return { state: "unknown", lastActivityAt: null };
+  }
+  if (input.readable && input.run === null && input.neverStarted === true) {
+    // A readable row with no run in flight because no run has started: `idle`
+    // with a null instant, exactly as F-4/DM-2 state.
+    return { state: "idle", lastActivityAt: null };
+  }
+  if (!input.readable || input.run === null) {
+    return { state: "unknown", lastActivityAt: null };
+  }
+  if (isRunInFlight(input.run)) {
+    return { state: "working", lastActivityAt: input.run.startedAt };
+  }
+  if (input.run.endedAt === null || input.run.outcome === null) {
+    // A published start with no published end is in flight by definition, so
+    // this branch is unreachable; it is written closed rather than assumed.
+    return { state: "unknown", lastActivityAt: null };
+  }
+  return { state: "idle", lastActivityAt: input.run.endedAt };
+};
+
+/**
+ * The truth of `dispatch last-message`'s `final` (GH-426 DEC-11, NG-4).
+ *
+ * `final` is true iff the newest lane record is terminal AND the stored
+ * message's own recorded instant is strictly later than the acquisition instant
+ * of that terminal record's attempt, so a text-less run never presents the
+ * previous run's message as final. A terminal record whose attempt carries no
+ * acquisition instant (a pre-change or seeded record) keeps the delivered
+ * lane-derived rule. Absent message instants keep the delivered answer.
+ */
+export const messageIsFinal = (input: {
+  readonly laneTerminal: boolean;
+  readonly messageRecordedAt: string | null;
+  readonly acquisitionRecordedAt: string | null;
+}): boolean => {
+  if (!input.laneTerminal) return false;
+  if (input.acquisitionRecordedAt === null) return true;
+  if (input.messageRecordedAt === null) return false;
+  return laterThan(input.messageRecordedAt, input.acquisitionRecordedAt);
+};
+
 /** Build one `status` payload from an already-read lane record and its probe. */
 export const buildStatusData = (input: {
   readonly ref: string;
@@ -131,6 +197,8 @@ export const buildStatusData = (input: {
   readonly seats?: DispatchLaneSeats;
   /** GH-422 DM-8: the live comparison, when a set could be compared. */
   readonly seatVerification?: DispatchSeatVerification;
+  /** GH-426 DM-2: the session activity, when a gated read produced it. */
+  readonly sessionActivity?: DispatchSessionActivity;
 }): DispatchStatusData => {
   const record = input.record;
   const verdict = operatorLaneVerdictOf(record?.state, input.probe);
@@ -161,6 +229,9 @@ export const buildStatusData = (input: {
     // a zero-count "all matched".
     ...(input.seats === undefined ? {} : { seats: input.seats }),
     ...(input.seatVerification === undefined ? {} : { seatVerification: input.seatVerification }),
+    // GH-426 DM-2: the additive session-activity fact; absent renders exactly
+    // as today, and `unknown` is a PRESENT fact that only adds its two lines.
+    ...(input.sessionActivity === undefined ? {} : { sessionActivity: input.sessionActivity }),
   };
 };
 
