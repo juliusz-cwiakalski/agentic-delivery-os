@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -576,7 +576,7 @@ work:
           verify: [{cite: "schema-examples"}]
         - id: "PH-09-S04"
           action: "Run the live-consumer inventory over the MCP read mirror, verify change, spend, the retro chain, closeout and the four shell fallbacks"
-          verify: [{cite: "structure-suite"}]
+          verify: [{cite: "cmd-01"}]
       verify: [{cite: "typecheck"}, {cite: "structure-suite"}]
       dependsOn: ["PH-04", "PH-08"]
       handover:
