@@ -1,0 +1,1887 @@
+# ---------------------------------------------------------------------------
+# GH-426: M4-S54: A resume of a finished lane reports the previous result
+# before the resumed run begins (M4)
+#
+# Plan revision v1.0 (2026-12-06), authored from spec v1.0 and test plan v1.0.
+# No plan existed for this change; there is no legacy markdown plan.
+#
+# Sources, read in full before this plan was authored (the single source of
+# truth for every phase, test case, and path below):
+#   chg-GH-426-spec.md (v1.0, 551 lines: F-1..F-5 and section 5.1, DM-1..DM-5,
+#   NFR-1..NFR-9, RSK-1..RSK-11, DEC-1..DEC-7, AC-F1-1..AC-F5-1, sections 7,
+#   8, 9, 14, 16, 17, 18, 22, Appendix A the code-truth basis, Appendix B the
+#   normative observation rule, Appendix C the not-observed answer shape,
+#   Appendix D the additive surfaces, Appendix E the ticket readings);
+#   chg-GH-426-test-plan.md (v1.0, 1118 lines: 29 cases in six families,
+#   TC-RBIND-001..007, TC-RSTART-001..006, TC-ROBS-001..003,
+#   TC-SACT-001..006, TC-RCLOSE-001..006, TC-RGATE-001; the fixture names of
+#   section 6; the automation table of section 7; the gate-evidence plan of
+#   section 7.2; the declared boundaries CB-1..CB-3);
+#   chg-GH-426-pm-notes.yaml (the intake decisions, the doc-risk inventory,
+#   the four PM rulings on the specification's precedent-bearing points, the
+#   delivery constraints).
+# Precedent plans read for shape and for pinned-surface discipline:
+#   chg-GH-416-plan.yaml (v1.7: the header fences, the per-phase comments, the
+#   commit-staging declaration discipline, a planning finalize phase);
+#   chg-GH-434-plan.yaml (the last lane that moved the error-table identity
+#   total: its one-commit edit-set of pin suites and count-bearing pages).
+#   chg-GH-382-plan.yaml (its record of the sibling lane GH-435's declared
+#   surface, and the delivery-phase documentation write versus the
+#   documentation-phase residual split).
+#
+# PHASE IDS. The delivery.plan.v1 schema takes a positive integer `id`
+# (doc/spec/features/feature-plan-schema.md: "Positive integer; defaults to
+# the phase's 1-based position"), so every phase below carries an integer id
+# and the PH-NN label in the first line of its comment block. The mapping is
+# fixed: PH-01 is id 1 through PH-07 is id 7 (finding P-13).
+#
+# What each phase declares, and where it lives
+#   id, title, kind, summary, weightClass, scope, interactions, and the typed
+#   done-artifact slots are schema keys. Everything the schema keeps out of
+#   the document is a YAML comment, the established home in the precedent
+#   plans: the objective is the one-line `summary` (the commit path consumes
+#   it as the plan-phase message context, so each summary leads with the
+#   phase's act); the AC and TC ids the phase satisfies are the `# AC:` and
+#   `# TC ownership:` comments; the verification commands are the `# Verify:`
+#   comments; the exit criteria are the `# Exit criteria:` comments; the
+#   documentation each phase reconciles is its `# Doc update:` comment. The
+#   plan records no progress: that is a pm-notes `notes:` entry per plan phase
+#   (id, commit hash, test result). The weight tier is the same on every
+#   phase: no phase runs the whole battery, so none is judged heavy.
+#
+# Code truth this plan restates, each with the location it was read from:
+#   - packages/core/src/app/dispatch.ts: :447 DispatchPorts, :523 the optional
+#     livenessIntervalMs, :974 runDispatch, :1320 the terminal lane record,
+#     :1379 the attempt's resumeMode, :1536 ports.harness.resume, :1611 the
+#     active lane record at acquisition, :1653 ports.harness.collect, and
+#     :1665-1668 the liveness evaluation at cadenceMs ports.livenessIntervalMs
+#     ?? 30_000. Spec Appendix A adds :1523-1553 (the resume arm), :2334 (the
+#     shared classifier) and :2360 (the derivation).
+#   - packages/core/src/app/dispatch-ledger.ts: :150-170 isAttemptRecord
+#     checks each optional member explicitly (:170 the sessionIds clause);
+#     :313-319 appendDispatchAttempt refuses a record the validator rejects.
+#     A contract-legal member the validator does not admit is refused on
+#     append, so the validator moves with the member (PH-03).
+#   - packages/core/src/contracts/dispatch.ts: :30 the attempt payload schema
+#     delivery.dispatch.attempt.v1; :302-336 DispatchAttemptRecord with the
+#     delivered optional members resumeMode, prefillCostAcknowledged,
+#     providerProfile, sessionIds and binding; :422 DispatchEnvelopeError;
+#     :645 DISPATCH_LIVENESS_INTERVAL_KEY = "lane.liveness-interval"; :913
+#     DISPATCH_LANE_CI_WAIT_KEY = "lane.ci-wait" (the lane key constants are
+#     co-located in this module).
+#   - packages/core/src/contracts/dispatch-operator.ts: :217-252
+#     DispatchStatusData with the delivered optional members behind, park,
+#     lanePush, seats and seatVerification.
+#   - packages/core/src/contracts/harness.ts: :179 the premature-end outcome;
+#     :198 its projection to partial; :214 HarnessEvidence; :498-504 the
+#     transcript result whose ok arm carries message and recordedAt only;
+#     :506-510 DispatchTranscriptRead.
+#   - packages/adapters/src/harness/opencode-transcript.ts: :96-98 the reader
+#     selects the session row's time_updated in both recorded generations and
+#     discards it; :120 it returns the latest assistant message's text and
+#     time_created; :122 a session with no text answers no-message.
+#   - packages/adapters/src/harness/opencode.ts: :305-319 the stream
+#     accumulator reads the step_finish reason and the tool state and ignores
+#     the frame's own instant; :322-338 evidenceFrom builds the evidence with
+#     completionMarker, exitStatus, timedOut, spawnRefused, failureReported
+#     and toolFailure; :340-345 the acquisition's completion promise.
+#   - packages/cli/src/production.ts: :1055 the optional dispatchDelay fact;
+#     :1177-1178 operatorTranscript and operatorSupportsIntrospection; :5774-
+#     5779 the run path's lane policy (restartBudget and livenessIntervalMs
+#     from the resolved lane section); :5933-5961 the operator runtime
+#     composition, which composes the transcript read and the capability.
+#   - packages/cli/src/edge.ts: :8386-8409 DispatchOperatorComposition (the
+#     transcript read is composed for the last-message surface only);
+#     :8431-8454 the status read calls readOperatorStatus with the store,
+#     the repository, the reference, the probe, and the optional behind and
+#     seatFacts seams, and with no transcript read; :8402-8408 the seatFacts
+#     precedent: an absent seam keeps every delivered answer byte-identical.
+#   - packages/core/src/config/catalog.ts: :494-498 LANE_DEFAULTS, declared
+#     once; :500-513 LANE_BRANCH with exactly nine keys; :722-825
+#     resolveLaneSettings (the key allowlist at :728-742, the integer-domain
+#     validation, the worktree guard).
+#   - packages/core/src/config/defaults.ts: :77-87 the defaults layer's lane
+#     branch; the shipped additive defaults are derived from LANE_DEFAULTS.
+#   - package.json: :13 typecheck (pretypecheck at :26 runs pnpm build); :23
+#     the check chain (changeset-precheck before the battery, then the
+#     invariant checks); :26-27 the build pre-hooks. The build regenerates the
+#     packed config artifacts the two readers compare; a bare bun test runs
+#     no hook.
+#   - tests/fixtures/dispatch/operator/contract-baseline.ts: :70-88
+#     ATTEMPT_KEYS (seventeen members, a literal list); :105 errorRowCount 186;
+#     :163 configurationKeyCount 98; :201-225 captureLiveContract re-derives
+#     the error-row count from ERROR_TABLE.length and the key count from
+#     catalogPaths(PRODUCTION_CATALOG).length, and copies attemptKeys from
+#     the constant itself.
+#   - tests/checks/error-table-sync.test.ts: :1087-1088, :1168 and :1191 the
+#     BASELINE_ROWS.length + 152 arithmetic and :1888 the page-phrase
+#     assertion of the same arithmetic; :1120 the kind histogram's
+#     dispatch: 6; :1803-1804 and :1877-1878 the 186 totals; :1881 the
+#     delivered-rows metric 185; :2004-2005 FLOOR_IDENTITY_TOTAL 186 and
+#     FLOOR_DELIVERED_TOTAL 185.
+#   - tests/structure/error-table.test.ts: :2771-2787 APPENDIX_D_FILES (the
+#     eleven files a total movement edits as one set); :3169-3175
+#     IDENTITY_TOTAL 186, DELIVERED_TOTAL 185, ALLOWLIST_TOTAL 76 and
+#     LIVE_ARITHMETIC; :3188-3196 the seven IDENTITY_PIN_SITES; :3198-3201
+#     the two IDENTITY_COUNT_PAGES; :3315-3322 the seven-site scan that fails
+#     a site still carrying the outgoing total; :1759-1871 TC-ECON-003's
+#     DISPATCH_ROWS table, which matches the machine row and the documented
+#     row column for column, and :1870 the page phrase it pins.
+#   - tests/checks/doc-conformance.test.ts: :840-857 the result-contract
+#     page's phrase row; :916-926 the metrics row; :1122-1155 the
+#     result-contract row of the second table; :1156-1168 the ceremony row;
+#     :1169-1192 the metrics row of the second table; :1193-1207 the
+#     install-lifecycle row. Each row lists the phrases that are stale and
+#     the phrases that are required.
+#   - tests/checks/dispatch-contract-invariance.test.ts: :48-58 the nine
+#     LANE_BRANCH fields in order; :128-135 and :263-270 the six dispatch
+#     codes; :184-191 the projections of the dispatch rows; :210-216 the five
+#     DISPATCH_FAILURE_KINDS.
+#   - tests/structure/dispatch-error-identity.test.ts: :93-101 exactly six
+#     dispatch rows in table order; :132-142 the list of dispatch additions.
+#   - The identity total's remaining sites: tests/structure/
+#     dispatch-attempts-taxonomy.test.ts:51-53 (186 identities and six
+#     dispatch rows), tests/checks/seat-binding-vocabulary.test.ts:32, tests/
+#     checks/supervision-error-socialization.test.ts:60-61, tests/structure/
+#     verify-gates-suite-map-contract.test.ts:149-150, tests/structure/
+#     ceremony-contract.test.ts:113-119, tests/behaviour/
+#     ceremony-nonregression.test.ts:60.
+#   - The count-bearing pages: doc/spec/features/feature-result-contract.md
+#     (:9, :61, :333 and :534 state six dispatch rows; :333 states 186, 186,
+#     185 and the + 152 arithmetic), feature-metrics.md (:262, :350, :392),
+#     feature-ceremony-runner.md, feature-install-lifecycle.md, and
+#     doc/quality/test-specs/test-spec-merge-verify-deploy.md:31 (a statement
+#     carrier no suite pins; the GH-434 readiness review caught it).
+#   - tests/behaviour/config-lane.test.ts: :87 and :278 the lane key lists;
+#     :205-206 the invalid case ids; :234 a default origin; :238-248 the
+#     assertion that each additive default is derived from LANE_DEFAULTS.
+#     tests/behaviour/config-schema.test.ts:240 the lane key list.
+#     tests/fixtures/config/lane.ts: :185-195 the ci-wait invalid cases (the
+#     pattern a new key follows) and :277-296 the valid sources.
+#   - tests/fixtures/dispatch/parity/harness.ts: :213-215 the transcriptRead
+#     and supportsIntrospection options; :505-508 they are composed into the
+#     operator facts only, never into the run path; :406-418 the fixed clock
+#     and the recording delay; :499 dispatchDelay; :731 the resume
+#     observation.
+#   - tests/fixtures/dispatch/parity/lane.ts: :178-193 resumeOverPrOpen and
+#     :215-258 the two push-parity resume variants resume a terminal pr-open
+#     lane with no activity seam scripted.
+#   - tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts:
+#     :247-319 the delivered resume cells assert exit 0, one resume, zero
+#     spawns, the lane states terminal, active, terminal, and (for the two
+#     GH-386 rows) the token pr-open.
+#   - tests/conformance/dispatch/dispatch-parity-battery.test.ts:152 pins the
+#     closed parity registry at 46 rows.
+#   - tests/conformance/dispatch/dispatch-operator-status.test.ts:380-457
+#     (TC-STATUS-007) and tests/behaviour/dispatch-status-park.test.ts:116
+#     pin three state-store reads per status answer.
+#   - tests/golden/dispatch-status-worktree.test.ts: :19-20 one committed
+#     tests/golden/status-NAME.txt per cell; :102-118 the context-less
+#     golden as the exception-mode pin with a zero-byte delta, never
+#     regenerated.
+#   - tests/checks/engine-first-doc-reconciliation.test.ts pins no sentence
+#     this change alters (the peak-pausing, handover, projects and merge
+#     phrases), so the page reconciliations of PH-07 leave it green.
+#   - .dependency-cruiser.cjs: :17-21 core imports no adapters, cli, mcp or
+#     opencode module; :125-130 domain imports contracts only; :143-148
+#     config imports contracts only; :157-163 app imports domain, config and
+#     contracts, never branding or state.
+#   - doc/planning/concepts/id-prefix-register.yaml: :261 the identifier
+#     lint scans doc/changes; :349 a TC-FEATURE-nnn identifier is scoped to
+#     the change, so the test plan's six new families need no allocation.
+#
+# Phase order, and why it is exactly this
+#   PH-01 contracts, the config catalog key, the error identity with the pin
+#         movement it forces, and the changeset (every later phase consumes
+#         them; the changeset exists before any gate can run);
+#   PH-02 the pure domain rules (the one failure-classification row, the
+#         observation rule, the status predicate);
+#   PH-03 the core application use case, landed as an expansion: additive
+#         ports and an observation reachable only through them;
+#   PH-04 the adapters (the two facts the observation reads, exposed
+#         additively);
+#   PH-05 the CLI composition of the run path, landed as the contraction that
+#         removes the delivered resume flow, with the resume-binding proofs;
+#   PH-06 the status fact end to end (the operator runtime, the renderer, the
+#         goldens, the proofs);
+#   PH-07 the release and reconciliation declaration.
+#   The order is the dependency matrix: a phase imports only what an earlier
+#   or the same phase created (contracts in PH-01; domain in PH-02; app in
+#   PH-03, over contracts and domain only; adapters in PH-04, over contracts
+#   only; cli in PH-05 and PH-06, over all of them). Core never imports an
+#   adapters module.
+#   WHY PH-03 AND PH-05 ARE TWO HALVES OF ONE MECHANISM. The use case changes
+#   the answer of every resume, and a resume is driven through the composed
+#   production program, whose run-path composition is cli territory. If PH-03
+#   made the observation mandatory, every delivered resume cell (the parity
+#   resume rows, the stall-loop restarts, the post-park resumes) would answer
+#   the not-observed outcome at the PH-03 and PH-04 boundaries, because the
+#   activity read is composed only in PH-05 and the completion attribution
+#   only in PH-04: two red boundaries. So PH-03 expands and PH-05 contracts:
+#     - PH-03: DispatchPorts gains the optional activity read and the bound;
+#       with the port absent the run path is byte-identical to its delivered
+#       self, which is what every delivered resume suite re-run unedited
+#       proves; with the port present the observed path runs, which the
+#       core-level suite proves.
+#     - PH-05: the production composition always supplies the read and the
+#       bound, and the delivered resume flow is deleted from the run path,
+#       so a resume that cannot be observed answers activity-unobservable and
+#       nothing else (F-2). The exit criterion of PH-05 forbids the delivered
+#       flow surviving the contraction.
+#   No scaffolding phase: no package or module tree is created. No
+#   product-surface phase: the specification states that no agent
+#   definition, command definition, lifecycle prompt, or AGENTS.md statement
+#   describes a resume outcome (section 22: AGENTS.md needs no edit), so no
+#   product surface must state the rule; those paths are also the sibling
+#   lane's (below). No code-review phase is declared up front: the
+#   lifecycle's review_fix phase appends one when a review fails.
+#
+# Test plan alignment: the plan is the authority for phase numbering. Each of
+# the 29 cases is owned by exactly one phase; a case whose steps span two
+# phases names the phase that completes it as its owner, and the other half
+# is named where it lands:
+#   PH-01  TC-RCLOSE-003, TC-RCLOSE-005 (the catalog half), TC-ROBS-002
+#          (step 5, the type boundary), TC-RGATE-001 (the changeset half)
+#   PH-02  TC-RCLOSE-001, TC-RCLOSE-002
+#   PH-03  none in full: the use-case arms of TC-RBIND-001..006 and
+#          TC-RSTART-001..006, proved at the runDispatch level by the phase's
+#          own suite and completed over the composed program in PH-05
+#   PH-04  TC-SACT-006
+#   PH-05  TC-RBIND-001, TC-RBIND-002, TC-RBIND-003, TC-RBIND-004,
+#          TC-RBIND-005, TC-RBIND-006, TC-RBIND-007, TC-RSTART-001,
+#          TC-RSTART-002, TC-RSTART-003, TC-RSTART-004, TC-RSTART-005,
+#          TC-RSTART-006, TC-ROBS-001, TC-ROBS-002, TC-ROBS-003,
+#          TC-RCLOSE-005 (the read-once-at-composition half, step 5)
+#   PH-06  TC-SACT-001, TC-SACT-002, TC-SACT-003, TC-SACT-004, TC-SACT-005,
+#          TC-RCLOSE-004
+#   PH-07  TC-RCLOSE-006 (manual, after the lifecycle's documentation phase),
+#          TC-RGATE-001 (the gate half)
+#   AC map, by the phase that proves each criterion:
+#     AC-F1-1  PH-05 (TC-RBIND-001, 004, 005, 006; TC-ROBS-001)
+#     AC-F1-2  PH-05 (TC-RBIND-002, 006)
+#     AC-F1-3  PH-05 (TC-RBIND-003, 005; TC-ROBS-001)
+#     AC-F2-1  PH-05 (TC-RSTART-001, 005; TC-RBIND-006)
+#     AC-F2-2  PH-05 (TC-RSTART-002, 006)
+#     AC-F2-3  PH-05 (TC-RSTART-003, 004, 005; TC-ROBS-002)
+#     AC-F3-1  PH-05 (TC-ROBS-001, 002, 003; TC-RBIND-001; TC-RSTART-001),
+#              with the type boundary in PH-01
+#     AC-F4-1  PH-06 (TC-SACT-001, 002, 003) and PH-04 (TC-SACT-006)
+#     AC-F4-2  PH-06 (TC-SACT-004, 005)
+#     AC-F5-1  PH-01 and PH-02 (the counted growth: TC-RCLOSE-001..005),
+#              PH-06 (the untouched surfaces: TC-RCLOSE-004), PH-07 (the
+#              reconciliation: TC-RCLOSE-006), and the gate (TC-RGATE-001)
+#
+# Test plan landing, and the assumptions this plan still makes
+#   - The activity seam's shape is not stated by the specification (test plan
+#     risk R-1). The fixtures drive the delivered seam by name (`transcriptRead`
+#     and `supportsIntrospection`), so the primary declaration is an
+#     additive-optional activity fact on the delivered read's ok arm; the
+#     declared alternative is a sibling activity read over the same
+#     `session-introspection` family. Both homes are PH-01's and PH-04's
+#     (finding P-5).
+#   - The completion fact's attribution carriage is not named by the
+#     specification's growth list (finding P-6). It is declared as an
+#     additive-optional member of the collected evidence.
+#   - The reason's carriage on the not-observed answer is not named either
+#     (finding P-7). It is declared as an additive-optional member beside the
+#     error row.
+#   - The default activity seam. Every delivered fixture that resumes through
+#     the run path scripts no activity seam: the parity resume rows, the
+#     stall-loop restarts and the post-park resumes. Under the rule such a
+#     resume answers activity-unobservable unless a seam is composed, which
+#     contradicts the test plan's status column for
+#     tests/conformance/dispatch/dispatch-parity-stall-loop.test.ts and
+#     tests/behaviour/dispatch-peak-resume.test.ts (both marked re-run with
+#     no change). The plan declares the fit in the three shared harness
+#     homes: a default seam that models the session each harness already
+#     scripts, a run that begins after the acquisition instant and ends with
+#     a completion attributable to it, so every delivered resume cell keeps
+#     its delivered assertions (finding P-8). A suite that builds its ports
+#     inline is declared conditionally in PH-05.
+#   - One committed golden cannot equal two different renderings (test plan
+#     TC-SACT-004 step 3). tests/golden/status-session-activity.txt is the
+#     `working` capture; the `idle` and `unknown` renderings are proven
+#     against it as exactly the two additive lines changed, or captured in
+#     the two conditional goldens PH-06 declares (finding P-3).
+#   - How `unknown` renders. Test plan TC-SACT-003 step 4 and the
+#     specification (section 8.1 and Appendix D: the instant is an iso value
+#     or none, rendered only when the fact is present) agree that `unknown`
+#     is a present fact and renders sessionActivity=unknown with
+#     sessionActivityAt=none, the `park` lines' own precedent
+#     (packages/cli/src/output/dispatch-text.ts:212-215). Test plan TC-SACT-004
+#     step 2, its expected outcome, and Definition of Done item 4 say instead
+#     that `unknown` renders byte-identically to the preserved golden. The
+#     specification is the source of truth, so PH-06 declares its reading;
+#     the zero-byte-delta pin binds the fact-ABSENT rendering (finding P-2).
+#   - The dispatch reference page. The test plan names an M4 dispatch
+#     reference page; no such page exists. The page is
+#     doc/planning/oss-tooling/milestones/m1/commands/dispatch.md (finding
+#     P-4).
+#   - New file names are declared expectations, in the families they join: a
+#     sibling name is declared drift: this plan is updated and the file is
+#     never renamed silently.
+#
+# Declaration discipline
+#   - The commit primitive stages an untracked (new) file only inside the
+#     declared scope and reports the rest as untrackedNotStaged, blocking only
+#     when nothing else is staged. So every new file is declared by exact
+#     path in the phase that creates it: an undeclared golden, fixture, or
+#     module is a locally-green, fresh-checkout-red commit. A tracked file
+#     edited outside the declared scope is still staged, with its drift
+#     disclosed.
+#   - A pinned surface moves in the same commit as the code it pins (the
+#     GH-413 rule): the error-table total and the `dispatch` kind's count move
+#     with the machine row in PH-01, the lane key list with the catalog key in
+#     PH-01, the parity registry count with the new row in PH-05. Each is
+#     declared beside its code with its authorising test case.
+#   - A file whose edit is conditional says so beside it. A conditional file
+#     left untouched is an `undeclared-missing` observation in `plan diff`,
+#     never a failure.
+#   - `@doc-syncer` reconciles documentation in lifecycle phase 7 and modifies
+#     no source, test files included. So a document statement a test pins
+#     moves with its pin in a delivery phase (the count-bearing pages in
+#     PH-01), and only the unpinned reconciliation is left to PH-07.
+#   - Every new source file is governed by the new-code naming check from
+#     birth, joins the committed source inventory, and, when it is a
+#     dispatch-named module, the declared static no-shell surface
+#     (scripts/checks/no-shell-dispatch.ts and
+#     tests/checks/no-shell-dispatch.test.ts, edited together because the
+#     declared-equality rule needs the two lists equal).
+#   - Every new export of a contracts module joins the fail-closed contract
+#     inventory twice (tests/fixtures/ports/v1-contract-inventory.json: the
+#     module's list and the index.ts barrel list), and every new executable
+#     export joins the per-file allowance of
+#     tests/structure/content-inventory.test.ts.
+#
+# DOC-UPDATE DECLARATION (the DoR facet), by the phase that lands the truth
+#   PH-01 (pinned statements, in the same commit as the machine row):
+#     - doc/spec/features/feature-result-contract.md: the documented
+#       `dispatch.resume-not-started` row exactly once; the totals (187
+#       identities and documented rows, 186 delivered rows, the arithmetic
+#       `BASELINE_ROWS.length + 153`); the `dispatch` kind's row count from
+#       six to seven at :9, :61, :333 and :534, with the exact phrase
+#       tests/structure/error-table.test.ts:1870 pins.
+#     - doc/spec/features/feature-metrics.md, feature-ceremony-runner.md and
+#       feature-install-lifecycle.md: the three count-bearing pages of the
+#       identity total.
+#     - doc/quality/test-specs/test-spec-merge-verify-deploy.md: the
+#       statement carrier of the same total.
+#   PH-07 (the documentation phase, `@doc-syncer`, declaration only):
+#     - doc/spec/features/feature-dispatch-engine.md: the terminal-record
+#       rule; the not-observed outcome with its closed reasons and its exit;
+#       the failure-classification row; `observedRun` in the attempt
+#       inventory; `sessionActivity` with its derivation and read budget; the
+#       last-message finality as narrowed rather than changed; the six
+#       dispatch rows at :1518.
+#     - doc/spec/features/feature-harness-adapters.md: resume acquisition
+#       versus the run's persisted end.
+#     - doc/spec/features/feature-adapter-ports.md: the resume and collect
+#       contract where it states the close semantics.
+#     - doc/spec/features/feature-result-contract.md: beyond what PH-01
+#       lands.
+#     - doc/quality/test-specs/test-spec-dispatch-engine.md: the six coverage
+#       classes and the six `dispatch` error rows at :23.
+#     - doc/guides/engine-first-operations.md and
+#       doc/planning/oss-tooling/milestones/m1/commands/dispatch.md: the new
+#       setting, its default, and what an operator does on the not-observed
+#       outcome.
+#     - Reach this plan names beyond the specification's section 22 list, so
+#       the reconciliation's edit is not undisclosed drift: the three pages
+#       that enumerate the lane keys (feature-config-layer.md:290,
+#       m1/commands/config.md:61, feature-session-lifecycle-economics.md:177)
+#       and the conditional reach of doc/00-index.md, the glossary, the
+#       architecture overview (:529 states the run path) and
+#       doc/spec/nonfunctional.md.
+#   AGENTS.md is OUTSIDE every scope: the specification states its phase
+#   table describes no resume outcome, so it needs no edit.
+#   DECLARED TRANSIENT, one. Between PH-01 and PH-07 two unpinned statements
+#   read six dispatch rows while the table reads seven
+#   (feature-dispatch-engine.md:1518 and test-spec-dispatch-engine.md:23); no
+#   phrase row pins either, nothing is red in the gap, and PH-07 closes it.
+#
+# SIBLING LANE GH-435 (in flight; its plan is not readable from this
+# checkout, so its surface is taken from the brief and from what this
+# checkout records). GH-435 owns the change-contract command family, the lint
+# change target, the change preflight, the change write transaction
+# (packages/core/src/domain/change* and packages/core/src/contracts/
+# change.ts), identifier allocation (the identifier register and its loader),
+# the agent definitions (.opencode/**), the generated plugin
+# (.ados-claude/**), the tool inventory, the per-agent memory map
+# (.ai/memory/**), and the change-lifecycle guide
+# (doc/guides/change-lifecycle.md). This plan declares NONE of them. The
+# pin files both lanes need are shared, not owned: packages/core/src/
+# config/catalog.ts, packages/core/src/contracts/index.ts, tests/fixtures/
+# ports/v1-contract-inventory.json, tests/structure/content-inventory.test.ts,
+# tests/checks/doc-conformance.test.ts, and pages under
+# doc/spec/features (the chg-GH-382 plan records GH-435's plan v1.8 declaring
+# them, and the GH-415 specification records that GH-435 shares the CLI
+# registry and the install destinations). `plan overlap` will answer
+# run-in-sequence on them; the PM sequences the lanes, and whichever lane
+# lands second re-reads every shared file before the phase that edits it.
+# If GH-435 also grows the error table, the identity total is re-measured at
+# PH-01 of the second lane: the arithmetic is measured, never assumed.
+#
+# Fences binding every phase (spec sections 4.2, 5.1, 7.2, 8, 9, 12, 18, 21)
+#   - Owner delivery constraints (pm-notes): add the change's changeset
+#     before the first gate run; run only the tests a phase affects while
+#     working and the whole battery once, at the gate; gate evidence uses
+#     TMPDIR=$PWD/tmp/tmpdir (with tmp/tmpdir present); commits go through
+#     the commit primitive; the pull request targets `main-tools` and stays
+#     open; the zero-byte debris file named `&1` at the repository root is
+#     never staged.
+#   - DEC-1 and NG-1: scripts/deliver-ticket.sh and every bash wrapper are
+#     not edited. The defect is closed on the typed dispatch path only, and
+#     the shell's residual is declared (RSK-10, test plan CB-3).
+#   - DEC-2 and Appendix B (the normative rule): the reference instant is the
+#     acquisition record's; the first step is a persisted post-resume
+#     activity fact for the recorded session, read through the delivered
+#     `session-introspection` seam, never a client-stream frame; a client
+#     process's close is neither sufficient nor necessary; a completion is
+#     accepted only when its own recorded instant or part identity is later
+#     than the reference instant; the end fallback is the delivered
+#     two-observation no-advance rule at the delivered cadence, reused
+#     unchanged; the artifact-first derivation is reached only by an observed
+#     run end and is itself unchanged.
+#   - DEC-3: the not-observed answer is the delivered `partial` token with
+#     outcome `premature-end`, the one identity
+#     `dispatch.resume-not-started`, and one closed reason (`not-started` or
+#     `activity-unobservable`); it is never `pr-open`, it appends exactly one
+#     attempt record, and it appends no terminal lane record (F-2, Appendix
+#     C). The eleven tokens are unchanged.
+#   - DEC-4 and NFR-6: one terminal `dispatch.lane` record exactly on an
+#     observed run end, none otherwise; the acquisition record stands; a lane
+#     is never frozen as stopped by an invocation that did not observe its
+#     end. Nothing is rewritten, repaired, or migrated (NG-7).
+#   - DEC-5 and NFR-7: `observedRun` is present exactly when the run was
+#     observed to begin on the attempt's own resume, absent on the
+#     not-observed arms, on a fresh spawn, and on every pre-change record,
+#     and never inferred from the previous lane record.
+#   - DEC-6 and NFR-3: `sessionActivity` is the discriminator; the four
+#     delivered derived members (`marker`, `probe`, `delivering`, `stale`)
+#     keep their delivered meaning and bytes (NG-3). Per status answer: zero
+#     network calls, zero process starts, zero fences, zero appends, zero
+#     deletions, and at most one additional bounded read, taken only when the
+#     lane carries a session identity and the harness declares
+#     `session-introspection`.
+#   - DEC-7: no decision record is authored.
+#   - NFR-1 and NFR-2: the bound and the cadence are measured only on the
+#     injected clock and the injected delay and cadence seams; the wait
+#     equals the bound exactly; at most ceil(bound / cadence) + 1
+#     persisted-activity reads for the start wait (five at the defaults) and
+#     one per cadence until the observed end; zero network calls, zero extra
+#     process starts, zero extra record kinds.
+#   - NFR-4: the `dispatch` four-key text and machine envelope shapes, the
+#     last-message key set, and the eleven tokens are unchanged; no `dispatch`
+#     text golden is regenerated for this change.
+#   - NFR-5 and NG-2: the growth is exactly one error identity, one
+#     additive-optional attempt field, one additive-optional status fact, and
+#     one `lane.*` setting.
+#   - NFR-8: no script path, no `shell: true`, no new child process, and no
+#     network on the added reads.
+#   - NFR-9: `observedRun` and `sessionActivity` are single-line, identifiers
+#     and instants only, within the delivered record bounds.
+#   - NG-4: `dispatch last-message` keeps its key set, ladder, and answers;
+#     only the truth of `final` follows from the terminal-record rule.
+#   - NG-5 and NG-8: the daemon lane executor's classification and lane states
+#     are untouched; a bound-expiry answer does not retry, does not force a
+#     fresh spawn, and consumes no restart ordinal.
+#   - CB-1 (the narrow reading is declared): `dispatch attempts` keeps its
+#     payload and human bounds; `observedRun` is read from the attempt
+#     RECORD through the delivered readDispatchAttempts. A projection into
+#     the digest is a declared growth the review must accept, never a silent
+#     one.
+#   - The aggregate gate runs ONCE, at the lifecycle quality_gates phase,
+#     never in a plan phase:
+#       TMPDIR=$PWD/tmp/tmpdir pnpm check
+#       TMPDIR=$PWD/tmp/tmpdir ./scripts/lint-commit-range.sh --base origin/main-tools
+#     A plan phase runs only what it touches. A command that did not run is
+#     never reported as passing. Every verify line is offline: the injected
+#     clock, delay, and introspection double are the only time and store
+#     sources, and the single real artefact is the built SQLite store of
+#     TC-SACT-006, a temp-directory file read query-only.
+#
+# Findings reported to the PM, found while authoring this plan
+#   P-1 The identity total is a pinned count. One new error identity moves
+#       186 to 187 identities and documented rows, 185 to 186 delivered rows,
+#       and `BASELINE_ROWS.length + 152` to `+ 153`, across the seven
+#       IDENTITY_PIN_SITES, the two IDENTITY_COUNT_PAGES, two further
+#       count-bearing pages, one statement carrier, the operator contract
+#       baseline, tests/checks/seat-binding-vocabulary.test.ts, and the
+#       phrase rows of tests/checks/doc-conformance.test.ts. TC-RCLOSE-003
+#       names only the four homes of the `dispatch` kind's own count, and
+#       neither artifact enumerates the total's carriers. Declared: the
+#       GH-434 edit-set in PH-01, one commit. Route: PM (test-plan wording).
+#   P-2 `unknown` rendering contradicts inside the test plan (TC-SACT-003
+#       step 4 against TC-SACT-004 step 2, its expected outcome, and
+#       Definition of Done item 4). The specification sides with the first.
+#       Declared: the specification's reading in PH-06. Route: PM ruling,
+#       then test-plan-writer.
+#   P-3 One golden cannot equal both the `working` and the `idle` rendering
+#       (TC-SACT-004 step 3). Declared: one `working` golden and two
+#       conditional goldens. Route: test-plan-writer.
+#   P-4 The M4 dispatch reference page does not exist; the page is
+#       doc/planning/oss-tooling/milestones/m1/commands/dispatch.md.
+#       Declared: the real path in PH-07. Route: test-plan-writer.
+#   P-5 The activity seam's shape is unspecified (test plan R-1), and NG-4
+#       forbids changing the last-message read seam while section 16 says the
+#       instant is exposed through the delivered introspection read.
+#       Declared: both homes, with last-message byte-identical as the
+#       control. Route: PM ruling if contested.
+#   P-6 The completion fact's attribution carriage is required by F-1 and
+#       section 12 and absent from the growth list of Appendix D and section
+#       16; the accumulator ignores the frame instant today. Declared: an
+#       additive-optional evidence member, outside NFR-5's four. Route: PM.
+#   P-7 The reason's carriage on the not-observed answer is unnamed
+#       (Appendix C says beside the closed reason; TC-RSTART-005 step 3 says
+#       not free text). Declared: an additive-optional member beside the
+#       error row. Route: PM.
+#   P-8 Every delivered resume fixture scripts no activity seam, so the test
+#       plan's re-run-with-no-change statuses are reachable only through a
+#       default seam in the three shared harness homes; the automation table
+#       names neither those homes nor the inline-port suites. Declared: the
+#       three homes in PH-05 and the inline-port suites conditionally. Route:
+#       PM (accept the default seam), test-plan-writer (status column).
+#   P-9 The position of the new key in LANE_BRANCH.fields is undeclared
+#       (TC-RCLOSE-005 says in the declared order). Declared: appended as the
+#       tenth and last member, the precedent of every additive lane key.
+#   P-10 The failure-kind literal is not a specification identifier. Declared:
+#       one kind mirroring the identity's final segment, as every delivered
+#       failure row does. Route: none unless contested.
+#   P-11 The sibling lane's declared surface could not be read from this
+#       checkout; the shared pin files are listed above and are
+#       sequence-bound. Route: PM.
+#   P-12 ATTEMPT_KEYS is compared with itself in captureLiveContract and
+#       already omits delivered optional members (resumeMode,
+#       prefillCostAcknowledged, binding, providerProfile). The plan moves it
+#       by exactly one for the record and relies on the type test and
+#       TC-ROBS-001 for the live proof; nothing is relaxed. Route: PM
+#       (advisory).
+#   P-13 The brief's PH-NN phase ids are not representable in the schema
+#       (integer ids only); carried as labels. Route: none.
+#   P-14 Three pages enumerate the lane keys and none is in the
+#       specification's section 22 list. Declared: plan-named reach in PH-07.
+#   P-15 doc/spec/features/feature-supervise.md is in APPENDIX_D_FILES and
+#       carries no identity total. Declared: conditional in PH-01.
+# No finding blocks a phase: each is declared with the reading delivery
+# applies. A ruling that changes a reading reopens this plan, not the spec.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-426
+tier:
+  name: full
+  escalationTriggers:
+    - "A twelfth delivery-result token, a new derivation arm, corroboration source, durable record kind, comparison reason or comparison class, a second error identity, a second attempt-record field, a second status fact, or a second lane setting appears (NG-2, NFR-5, AC-F5-1, TC-RCLOSE-001, TC-RCLOSE-002, TC-RCLOSE-003, TC-RCLOSE-005): stop and report; the growth is exactly one error identity, one additive-optional attempt field, one additive-optional status fact, and one setting."
+    - "scripts/deliver-ticket.sh or any bash wrapper is edited, or a shell lane's resume behaviour changes (NG-1, DEC-1, RSK-10, TC-RCLOSE-004): stop and report; the typed dispatch path is the target and the shell fallback's residual is declared, not closed."
+    - "A resume answers the previous run's pr-open or last message, appends a terminal dispatch.lane record without an observed run end, or reaches an artifact-first derivation arm on a not-observed arm (AC-F1-1, AC-F1-2, AC-F1-3, AC-F2-1, AC-F2-3, DEC-2, DEC-4, DM-5, NFR-6): stop and report; this is the defect rebuilt in a new shape and it is the worst outcome of the change."
+    - "The start bound, the observation cadence, or the end rule reads the wall clock, a real timer, a sleep, the network, a real child process, or the home directory, or a fixture waits on real time (NFR-1, NFR-2, NFR-8, AC-F2-2, TC-RSTART-002, TC-RSTART-006): stop and report; both are measured on the injected clock and the injected delay and cadence seams only."
+    - "A not-observed resume appends a terminal lane record, an observed run end appends other than exactly one, or a delivered lane, attempt, or store record is rewritten, repaired, or migrated (DEC-4, DM-5, NFR-6, NG-7, TC-RBIND-006): stop and report."
+    - "An attempt carries both observedRun and a not-observed answer, carries neither on a resume, carries observedRun on a fresh spawn or a pre-change record, or a reader infers it from the previous lane record (NFR-7, F-3, DEC-5, TC-ROBS-001, TC-ROBS-002): stop and report."
+    - "observedRun or sessionActivity carries message text, a prompt, a transcript, a diff, a credential, or any multi-line value, or exceeds the delivered record bounds (NFR-9, spec section 20, TC-ROBS-003, TC-SACT-005): stop and report; identifiers and instants only."
+    - "dispatch status makes a network call, starts a process, takes a fence, appends, deletes, or takes more than one additional bounded read, or reads the activity when the lane carries no session identity or the harness declares no session-introspection (NFR-3, AC-F4-2, DEC-6, TC-SACT-003, TC-SACT-005): stop and report."
+    - "A delivered dispatch status member or human line changes when sessionActivity is absent, a delivered status golden (tests/golden/status-context-less.txt, status-worktree.txt, status-lane-push.txt, status-behind.txt) is edited or regenerated, or the new golden is captured by a blanket rewrite (NG-3, NFR-4, AC-F4-2, TC-SACT-004, test plan R-3): stop and report; the context-less golden is the zero-byte-delta pin and the new golden is captured by one explicit command, once."
+    - "dispatch last-message changes its key set, ladder, answers, or unreadable arms, or tests/conformance/dispatch/dispatch-operator-message.test.ts needs an edit (NG-4, TC-RCLOSE-004): stop and report; only the truth of final follows from the terminal-record rule."
+    - "dispatch attempts projects observedRun, or its payload or human bounds change, or packages/core/src/domain/dispatch-attempts.ts or packages/core/src/app/dispatch-attempts.ts is edited (CB-1, spec section 8.5, TC-RCLOSE-004): stop and report; the narrow reading is declared and a widening is a declared growth the review must accept."
+    - "The error-table arithmetic disagrees with the measured movement, 186 to 187 identities and documented rows, 185 to 186 delivered rows, the two-segment allowlist unchanged at 76, BASELINE_ROWS.length + 152 to + 153, the dispatch kind six to seven, the catalog leaf count 98 to 99, or any pin site, suite, or page still states an outgoing total as a current one (TC-RCLOSE-003, TC-RCLOSE-005, DM-3, DM-4): stop and report; the numbers are measured, never assumed."
+    - "A pin is weakened, deleted, or made vacuous to go green, a delivered cell is edited beyond the declared activity-seam fit, or a delivered resume row's assertion changes (test plan section 7.1, TC-RBIND-007, TC-RCLOSE-004): stop and report."
+    - "The daemon lane executor's classification or lane record states change, the shared adapter's acquisition and collection contracts change, or the fresh-spawn path's completion semantics change (NG-5, spec section 7.2, TC-RBIND-007, RSK-8): stop and report."
+    - "A bound-expiry answer retries, forces a fresh spawn, consumes a restart ordinal, or appends an economics.restart record (NG-8, F-2, TC-RSTART-001, TC-RSTART-005): stop and report; the answer is terminal for that invocation and the lane is left active."
+    - "A core module imports an adapters, cli, mcp, or opencode module, a domain module imports app, config, or state, a phase imports from a layer a later phase creates, or the boundary check is red (.dependency-cruiser.cjs, ADR-0003 DEC-2): stop and report."
+    - "A new golden, fixture, module, or suite lands outside the declared scope, so a commit is green locally and red on a fresh checkout (the staging rule of packages/core/src/domain/commit-staging.ts): stop and declare it in the owning phase before committing."
+    - "A script path, shell: true, a new child process, or a network call enters the observation or the status path, or a new dispatch-named module is missing from the declared static surface (NFR-8, TC-RCLOSE-004): stop and report."
+    - "A phase edits a path the sibling lane GH-435 owns: .opencode/**, .ados-claude/**, .ai/memory/**, doc/guides/change-lifecycle.md, the change-contract command family, packages/cli/src/commands/lint.ts, the change preflight, packages/core/src/domain/change*, packages/core/src/contracts/change.ts, or the identifier register and its loader: stop and report; this plan declares none of them, and every shared pin file is re-read before the phase that edits it."
+    - "The full battery is started before the change's changeset exists, a gate is reported green while a check was skipped or did not run, a selective iteration run is recorded as the gate, or a pre-existing changeset, a package version field, or the lockfile is edited (TC-RGATE-001, TC-RELEASE-001): stop and report."
+    - "A page outside the declared reconciliation set is rewritten to satisfy a pin, a required phrase row moves without its page, or AGENTS.md is edited (TC-RCLOSE-006, spec section 22): stop and report."
+    - "Delivery searches the file system outside the checkout and the change folder, or evidence is recorded for a command that did not run: stop and report."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Contracts, the `lane.resume-start-bound` catalog key, the `dispatch.resume-not-started` identity with its pin movement, and the changeset"
+    kind: delivery
+    summary: "declare the contracts every later phase consumes and add the changeset first: the additive optional observedRun attempt member, the sessionActivity status fact, the not-observed reason vocabulary, the dispatch.resume-not-started identity with its documented row and its pin movement across every site and page that states the error table's totals, and the lane.resume-start-bound key in the lane branch of the config catalog"
+    weightClass: standard
+    # PH-01.
+    # AC: AC-F5-1 (the counted growth: DM-3, DM-4); AC-F2-1 and AC-F2-3
+    # (contract basis: DM-3); AC-F3-1 (contract basis: DM-1); AC-F4-1
+    # (contract basis: DM-2); AC-F1-1 (contract basis: DM-5).
+    # TC ownership: TC-RCLOSE-003, TC-RCLOSE-005 (the catalog half: the key,
+    # its default, its validation, its single home; its read-once half, step
+    # 5, is PH-05's), TC-ROBS-002 step 5 (the additive-optional type
+    # boundary), TC-RGATE-001 (the changeset half; its gate half is PH-07's).
+    # Scope: spec F-2 "The bound" (the key, its default, and its validation
+    # only), F-3 "The fact", F-4 "The fact", F-5 "The closure", DM-1, DM-2,
+    # DM-3, DM-4, NFR-5, NFR-9, NG-2, section 7.1, section 8.1, section 8.3,
+    # section 12, section 16, section 18, Appendix C, Appendix D; test plan
+    # section 3.2 and TC-RCLOSE-003, TC-RCLOSE-005, TC-RGATE-001.
+    #
+    # THE CONTRACTS (packages/core/src/contracts/dispatch.ts):
+    #   - DispatchAttemptRecord (:302-336) gains the additive-optional
+    #     `observedRun = { sessionId, activityAt, activityId? }` (DM-1,
+    #     DEC-5): the recorded session identity, the first post-resume
+    #     persisted activity instant as an ISO-8601 string strictly later than
+    #     the reference instant, and the harness's own activity identifier
+    #     only when its read publishes one (omitted, never null and never an
+    #     empty string: TC-ROBS-003 step 5). Identifiers and instants only,
+    #     single-line members (NFR-9). DISPATCH_ATTEMPT_PAYLOAD_SCHEMA (:30)
+    #     is byte-unchanged.
+    #   - the not-observed reason vocabulary as ONE closed constant with
+    #     exactly two members, `not-started` and `activity-unobservable`
+    #     (F-2, DEC-3). The reason is data beside one identity, never a second
+    #     identity: TC-RCLOSE-002 step 5.
+    #   - the reason's carriage on the answer: an additive-optional member
+    #     beside the `data.error` row (Appendix C). The specification names
+    #     the vocabulary and not the member, so the member's name is the
+    #     coder's (finding P-7); it is never free text (TC-RSTART-005 step 3)
+    #     and it adds no top-level key (TC-RSTART-005 step 1).
+    #   - the `lane.resume-start-bound` key constant, co-located with the
+    #     delivered lane key constants DISPATCH_LIVENESS_INTERVAL_KEY (:645)
+    #     and DISPATCH_LANE_CI_WAIT_KEY (:913): the GH-404 co-location pattern.
+    # packages/core/src/contracts/dispatch-operator.ts: DispatchStatusData
+    # (:217-252) gains the additive-optional `sessionActivity` (DM-2, DEC-6):
+    # a closed three-member state vocabulary `working | idle | unknown`, and
+    # `lastActivityAt`, a string for `working` and `idle` and `null` for
+    # `unknown`. The four derived members and every delivered optional member
+    # are untouched (NG-3).
+    # packages/core/src/contracts/harness.ts:
+    #   - the transcript result's ok arm (:498-504) gains the activity fact
+    #     the reader already selects and discards (finding P-5): the
+    #     recorded session's persisted activity instant, and the harness's own
+    #     activity identifier when its read publishes one. PRIMARY
+    #     DECLARATION: the delivered read's ok arm is widened additively,
+    #     which is what the test plan's fixtures assume (they drive
+    #     `transcriptRead` by name, risk R-1) and what spec section 16 states.
+    #     DECLARED ALTERNATIVE, if the coder keeps DispatchTranscriptRead
+    #     byte-identical for NG-4: a sibling activity read type in this same
+    #     module over the same `session-introspection` family. Whichever shape
+    #     lands, `dispatch last-message`'s answer, key set, ladder, and
+    #     unreadable arms are byte-identical: TC-RCLOSE-004 step 2 and
+    #     tests/conformance/dispatch/dispatch-operator-message.test.ts are the
+    #     controls, and neither is edited.
+    #   - HarnessEvidence (:214) gains an additive-optional carriage of the
+    #     completion fact's own recorded instant or part identity (F-1
+    #     "Accepting a completion", section 12; finding P-6). No new stream
+    #     frame field is declared. The carriage is a member of the collected
+    #     evidence, so it is not a token, derivation arm, corroboration
+    #     source, record kind, comparison reason, or class, and NFR-5's count
+    #     is untouched.
+    #   - `premature-end` (:179) and its `partial` projection (:198) are
+    #     reused as delivered; the closed outcome set is unchanged.
+    #
+    # THE CONFIG CATALOG KEY (DM-4, TC-RCLOSE-005):
+    #   - packages/core/src/config/catalog.ts: LANE_BRANCH.fields (:500-513)
+    #     gains `resume-start-bound` appended as the tenth and last member,
+    #     the nine delivered members keeping their positions (the precedent of
+    #     every additive lane key; the spec declares the family and not the
+    #     position: finding P-9). LANE_DEFAULTS (:494-498) gains the shipped
+    #     default 120000, declared once. LaneSettings gains the typed member.
+    #     resolveLaneSettings (:722-825) admits the key in its allowlist
+    #     (:728-742) and validates an integer greater than 0: a non-number, a
+    #     zero, a negative, and a non-integer are each refused with the
+    #     delivered `config.value.invalid` naming `lane.resume-start-bound`
+    #     (step 3). `lane.liveness-interval` is untouched and the two settings
+    #     are independent (step 2). The branch comment's "All nine keys"
+    #     sentence states ten.
+    #   - packages/core/src/config/defaults.ts: the defaults layer's lane
+    #     branch (:77-87) gains the entry derived from LANE_DEFAULTS, the
+    #     single-home pattern tests/behaviour/config-lane.test.ts:238-248
+    #     asserts.
+    #   - The packed config artifacts are generated by `pnpm build`, which
+    #     `pnpm typecheck` runs through its pre-hook; a bare `bun test` runs
+    #     no hook, so the two artifact readers run after the typecheck line.
+    #
+    # THE ERROR IDENTITY AND ITS MEASURED MOVEMENT (DM-3, TC-RCLOSE-003).
+    # packages/core/src/contracts/error-table.ts gains exactly one row,
+    # `dispatch.resume-not-started`, appended as the `dispatch` kind's seventh
+    # and last row (the order tests/structure/dispatch-error-identity.test.ts
+    # :93-101 pins): category `user`, retryable `true`, consequence
+    # `not_landed`, projection `user-validation` (exit 1 through the
+    # projection, never a literal digit: the exit-code-literals scan stays
+    # green unedited). The summary is one bounded sentence; the remediation
+    # names the bound and the re-resume (RSK-2, RSK-6, step 5).
+    # The row's hint and summary are IDENTICAL in the four homes that compare
+    # every column: the machine row, the documented row, DISPATCH_ROWS in
+    # tests/structure/error-table.test.ts, and NEW_ROWS in
+    # tests/structure/dispatch-error-identity.test.ts.
+    # The arithmetic is measured, never assumed (GH-434's rule): 186 -> 187
+    # identities and documented rows, 185 -> 186 delivered rows, the
+    # two-segment allowlist unchanged at 76 (the new code has three segments),
+    # `BASELINE_ROWS.length + 152` -> `+ 153`, the `dispatch` kind six ->
+    # seven, the catalog leaf count 98 -> 99. Every site moves by exactly
+    # one, in this one commit (finding P-1):
+    #   - tests/fixtures/dispatch/operator/contract-baseline.ts: errorRowCount
+    #     186 -> 187; configurationKeyCount 98 -> 99; ATTEMPT_KEYS gains
+    #     exactly `observedRun` (its comment's "no field may be added" is
+    #     restated for the one additive member: finding P-12).
+    #   - tests/checks/error-table-sync.test.ts: the kind histogram's
+    #     `dispatch: 6` -> 7 (:1120); the arithmetic at :1087, :1088, :1168,
+    #     :1191 and the page-phrase assertion at :1888; the totals at :1803,
+    #     :1804, :1877 and :1878; the delivered-rows metric at :1881;
+    #     FLOOR_IDENTITY_TOTAL and FLOOR_DELIVERED_TOTAL (:2004-2005).
+    #   - tests/structure/error-table.test.ts: IDENTITY_TOTAL, DELIVERED_TOTAL
+    #     and LIVE_ARITHMETIC with its compact twin (:3169-3175) and every
+    #     literal they stand for; DISPATCH_ROWS gains the row; the page phrase
+    #     at :1870 moves to seven identities; the suite's own convention for a
+    #     moved total is followed, so the outgoing 186, 185 and `+ 152` join
+    #     its stale sets and its leftover-pin scan.
+    #   - tests/structure/dispatch-attempts-taxonomy.test.ts (:51-53): the
+    #     registry holds 187 identities and seven dispatch rows.
+    #   - tests/checks/supervision-error-socialization.test.ts (:60-61),
+    #     tests/checks/seat-binding-vocabulary.test.ts (:32),
+    #     tests/structure/verify-gates-suite-map-contract.test.ts (:149-150),
+    #     tests/structure/ceremony-contract.test.ts (:113-119), and
+    #     tests/behaviour/ceremony-nonregression.test.ts (:60): 186 -> 187.
+    #   - tests/structure/dispatch-error-identity.test.ts: six -> seven rows
+    #     (:93-101); the row joins NEW_ROWS; the additions list (:132-142).
+    #   - tests/checks/dispatch-contract-invariance.test.ts: the two
+    #     `dispatch.` code lists (:128-135, :263-270) gain the code in sorted
+    #     position; the projections map (:184-191) gains its `user-validation`;
+    #     LANE_BRANCH.fields (:48-58) reads the ten keys in order. Its
+    #     DISPATCH_FAILURE_KINDS arm (:210-216) is PH-02's.
+    #   - tests/checks/doc-conformance.test.ts: each phrase row's stale list
+    #     gains the outgoing phrases and its required list the incoming ones
+    #     (the result-contract, ceremony-runner, metrics and install-lifecycle
+    #     rows of both tables), so a row never requires a phrase its page
+    #     lost and a page never keeps a phrase a row lists as stale.
+    #   - The pages, in the same commit (the sync check is bidirectional, so
+    #     a machine row without its documented row is red):
+    #     doc/spec/features/feature-result-contract.md (the documented row
+    #     exactly once; the totals at :333; six -> seven dispatch rows at :9,
+    #     :61, :333 and :534, with the exact phrase
+    #     tests/structure/error-table.test.ts:1870 pins),
+    #     doc/spec/features/feature-metrics.md (:262, :350, :392),
+    #     doc/spec/features/feature-ceremony-runner.md,
+    #     doc/spec/features/feature-install-lifecycle.md, and
+    #     doc/quality/test-specs/test-spec-merge-verify-deploy.md (:31).
+    #   - Decision records that state the total are history and are never
+    #     edited. doc/spec/features/feature-supervise.md is in APPENDIX_D_FILES
+    #     and carries no identity total: conditional, only if a discovery read
+    #     finds one.
+    #
+    # THE CONFIG PINS (TC-RCLOSE-005): tests/behaviour/config-lane.test.ts
+    # (the key lists at :87 and :278, the invalid case ids at :205-206, the
+    # default origin at :234, the single-home assertion at :238-248),
+    # tests/behaviour/config-schema.test.ts (:240), and
+    # tests/fixtures/config/lane.ts (one invalid case each for a string, a
+    # zero, a negative, and a non-integer, and one valid raised bound,
+    # following the ci-wait cases at :185-195).
+    #
+    # THE INVENTORIES: every new export of a contracts module joins
+    # tests/fixtures/ports/v1-contract-inventory.json twice (the module's list
+    # and the index.ts barrel list; the suite
+    # tests/structure/port-contract-inventory.test.ts reads the fixture and
+    # is not edited). tests/structure/content-inventory.test.ts and
+    # tests/structure/inventory.json are conditional: only if a new
+    # executable export or a new module lands in this phase (none is
+    # expected).
+    #
+    # CONDITIONAL, ONLY IF an additive assertion is wanted:
+    # tests/checks/operator-contract-invariance.test.ts re-derives the closed
+    # surface and compares it with the moved baseline, so it needs no edit to
+    # stay green (TC-RCLOSE-005 names it as the baseline's reader).
+    # READ-ONLY CONTROLS (never edited): tests/checks/exit-code-literals.test.ts,
+    # tests/structure/dispatch-token-home.test.ts,
+    # tests/structure/dispatch-contract.test.ts,
+    # tests/structure/delivery-result-contract.test.ts, and
+    # tests/structure/event-state-additivity.test.ts: no record kind is
+    # added, so tests/fixtures/events/state-additivity-baseline.json is
+    # untouched.
+    #
+    # THE CHANGESET (TC-RGATE-001, the TC-RELEASE-001 refusal): exactly one
+    # new file naming the five fixed-group packages (@delivery-os/core,
+    # @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp,
+    # @delivery-os/opencode) at minor, @delivery-os/testkit absent, with a
+    # non-empty body and no pre-existing changeset modified. Its body is the
+    # release note: the resume bound to the run it started, the named
+    # not-observed outcome, observedRun on the attempt, the sessionActivity
+    # status fact, and the one new lane setting. No package version field and
+    # no lockfile is edited.
+    #
+    # Doc update (pinned statements, in this commit): the four count-bearing
+    # pages and the statement carrier named above, with the doc-conformance
+    # phrase rows.
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/error-table-sync.test.ts tests/structure/error-table.test.ts tests/checks/doc-conformance.test.ts tests/checks/supervision-error-socialization.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/ceremony-contract.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/behaviour/ceremony-nonregression.test.ts tests/checks/seat-binding-vocabulary.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/dispatch-error-identity.test.ts tests/checks/dispatch-contract-invariance.test.ts tests/checks/operator-contract-invariance.test.ts tests/checks/exit-code-literals.test.ts
+    # Verify (the catalog: after the typecheck line, which rebuilds the packed artifacts):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/config-lane.test.ts tests/behaviour/config-schema.test.ts tests/checks/config-default-positions.test.ts tests/checks/packed-config.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/port-contract-inventory.test.ts tests/structure/content-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/error-table-sync.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/id-prefix-register.ts
+    # Verify (read-only controls in this phase, never edited):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/dispatch-token-home.test.ts tests/structure/dispatch-contract.test.ts tests/structure/delivery-result-contract.test.ts tests/structure/event-state-additivity.test.ts
+    # Verify (the two release suites, run early and never edited):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/privacy-release.test.ts tests/structure/changeset-additivity.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the attempt record, the status data, the transcript result, and the
+    #     collected evidence each gained only their declared additive-optional
+    #     members, and the payload schemas, the eleven tokens, and the closed
+    #     outcome set are byte-unchanged;
+    #   - `lane.resume-start-bound` is the tenth lane key, resolves to 120000
+    #     by default with the defaults origin, refuses a string, a zero, a
+    #     negative, and a non-integer at its own key, and leaves
+    #     `lane.liveness-interval` at 30000;
+    #   - THE ERROR-TABLE PIN SET MOVED AS ONE SET, proven by execution: the
+    #     table and its documented rows read 187, the delivered-rows metric
+    #     186, the allowlist 76, the arithmetic `+ 153`, the `dispatch` kind
+    #     seven, the catalog leaf count 99; the seven-site scan and the
+    #     leftover-pin scan report nothing, and the sync check prints its one
+    #     OK line;
+    #   - the new row resolves through the exact-code path, carries no exit
+    #     digit, and matches its documented row and both test tables column
+    #     for column;
+    #   - exactly one changeset exists for the change, five packages, all
+    #     minor, and the two release suites are green without edit;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - .changeset/gh-426-resume-of-finished-lane-reports-previous-result-minor.md
+        - doc/quality/test-specs/test-spec-merge-verify-deploy.md
+        - doc/spec/features/feature-ceremony-runner.md
+        - doc/spec/features/feature-install-lifecycle.md
+        - doc/spec/features/feature-metrics.md
+        - doc/spec/features/feature-result-contract.md
+        - doc/spec/features/feature-supervise.md
+        - packages/core/src/config/catalog.ts
+        - packages/core/src/config/defaults.ts
+        - packages/core/src/contracts/dispatch-operator.ts
+        - packages/core/src/contracts/dispatch.ts
+        - packages/core/src/contracts/error-table.ts
+        - packages/core/src/contracts/harness.ts
+        - packages/core/src/contracts/index.ts
+        - tests/behaviour/ceremony-nonregression.test.ts
+        - tests/behaviour/config-lane.test.ts
+        - tests/behaviour/config-schema.test.ts
+        - tests/checks/dispatch-contract-invariance.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - tests/checks/error-table-sync.test.ts
+        - tests/checks/operator-contract-invariance.test.ts
+        - tests/checks/seat-binding-vocabulary.test.ts
+        - tests/checks/supervision-error-socialization.test.ts
+        - tests/fixtures/config/lane.ts
+        - tests/fixtures/dispatch/operator/contract-baseline.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/structure/ceremony-contract.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/dispatch-attempts-taxonomy.test.ts
+        - tests/structure/dispatch-error-identity.test.ts
+        - tests/structure/error-table.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/verify-gates-suite-map-contract.test.ts
+        - tests/types/dispatch-contract.type-test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/dispatch.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/dispatch-operator.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/harness.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/error-table.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/config/catalog.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/index.ts
+        role: consumer
+
+  - id: 2
+    title: "Pure domain rules: the one failure-classification row, the resume observation rule, and the `sessionActivity` predicate"
+    kind: delivery
+    summary: "write the pure rules: one failure-classification row for the not-observed resume over the unchanged eleven tokens and derivation arms, the resume observation rule as a pure decision over injected observations (the reference instant, the first step, the attributable completion, the two-observation no-advance end, and the single expiry decision), and the sessionActivity predicate as one strict comparison"
+    weightClass: standard
+    # PH-02.
+    # AC: AC-F5-1 (the structural growth closed and counted); AC-F2-1 and
+    # AC-F2-3 (rule basis: DM-3); AC-F4-1 (rule basis: DM-2); AC-F1-1
+    # (rule basis: Appendix B).
+    # TC ownership: TC-RCLOSE-001, TC-RCLOSE-002. The unit suite re-proves
+    # the pure arms of TC-RBIND-004, TC-RBIND-005 and TC-SACT-001..003 without
+    # taking their ownership (PH-05 and PH-06 own them).
+    # Scope: spec F-1 "Accepting a completion" and "The artifact-first
+    # derivation is reached only by an observed run end", F-2 "The expiry" and
+    # "Determinism", F-4 "The semantics", F-5 "The closure", DM-2, DM-3,
+    # DEC-2, DEC-3, DEC-6, NFR-1, NFR-5, NG-2, section 16, Appendix B;
+    # test plan section 4 (the unit row) and TC-RCLOSE-001, TC-RCLOSE-002.
+    #
+    # THE ONE FAILURE-CLASSIFICATION ROW (packages/core/src/domain/
+    # dispatch-result.ts; DM-3, TC-RCLOSE-002). DISPATCH_FAILURE_KINDS grows
+    # from five members to six and classifyDispatchFailure answers the new
+    # kind with the pinned row of the delivered table shape: code
+    # `dispatch.resume-not-started`, token `partial`, outcome `premature-end`,
+    # projectionClass `user-validation` (exit 1 only through the projection),
+    # attemptRecords 1, comparisonReason `dispatch-session-family`. One kind
+    # serves both closed reasons: no second row is added for `not-started`
+    # and `activity-unobservable` (step 5). The kind's literal is not a
+    # specification identifier; it mirrors the identity's final segment as
+    # every delivered failure row does (finding P-10). Every delivered member
+    # and its row are byte-identical (step 1). Unchanged: the eleven tokens,
+    # the derivation arms and their fixed `pr-open` messages, the three
+    # corroboration sources, the four read-failure sources, and the three
+    # comparison reasons (TC-RCLOSE-001).
+    #
+    # THE OBSERVATION RULE (a new pure module,
+    # packages/core/src/domain/dispatch-resume-observation.ts; Appendix B as
+    # a decision over injected observations). Pure: no clock, no store, no
+    # process, no delay; every instant and every read result arrives as data
+    # (the layering rule: domain imports contracts only). The rule decides,
+    # and only decides:
+    #   - the start wait: given the reference instant, the current injected
+    #     instant, the bound, and one persisted-activity read result, either
+    #     an unreadable source (the `activity-unobservable` arm), an expired
+    #     bound with no activity later than the reference instant (the
+    #     `not-started` arm), a first step later than the reference instant
+    #     (the `observedRun` fact), or keep observing;
+    #   - after the first step: a completion fact whose own recorded instant
+    #     or own part identity is later than the reference instant is a run
+    #     end that admits the delivered derivation; a replayed fact at or
+    #     before it ends nothing; the delivered two-observation no-advance
+    #     rule over the persisted activity is the end fallback, reused
+    #     UNCHANGED from packages/core/src/domain/dispatch-liveness.ts (spec
+    #     Appendix A cites :92), so that module is outside every scope; a run
+    #     end with no attributable completion is the run's own
+    #     `partial` / `premature-end`;
+    #   - exactly one expiry decision per resume (NFR-1).
+    # A client-stream close is not an input of the rule: it can never end a
+    # run (DEC-2).
+    # CONDITIONAL, ONLY IF the named change happens: the rules may instead
+    # stay pure helpers of packages/core/src/app/dispatch.ts, in which case
+    # this module, its two index files, the static-surface entries, and the
+    # inventory rows are untouched and the unit suite imports the helpers from
+    # the app module.
+    #
+    # THE STATUS PREDICATE (packages/core/src/domain/dispatch-operator-view.ts;
+    # DM-2, DEC-6). One pure derivation: `working` iff the reported activity
+    # instant is strictly later than the addressed lane's newest record
+    # instant; `idle` iff the activity is readable and not later (an instant
+    # EQUAL to the record's is `idle`: the boundary is strict); `unknown` iff
+    # the capability is declared absent, the read answers its closed
+    # `unreadable` absence, or the lane carries no session identity. The
+    # instant is echoed verbatim, never re-derived from the record or a
+    # clock. buildStatusData carries the fact verbatim, and the four derived
+    # members keep their delivered code untouched (NG-3).
+    #
+    # THE UNIT SUITE (tests/behaviour/dispatch-resume-observation-rules.test.ts,
+    # new). The test plan's section 4 unit row places direct unit arms over the
+    # pure derivations in tests/behaviour without naming a file; this plan
+    # declares the name. It proves, with no harness: each arm of the start
+    # wait, including that the bound is never exceeded and that two identical
+    # observation sequences yield identical decisions (NFR-1); the first step
+    # strictly later than the reference instant and never at it; the
+    # attribution of a post-reference completion against a replayed one; one
+    # held observation as not an end and two as an end at the declared
+    # cadence; and the three status states with their strict boundary.
+    # Read-only controls in this phase (not edited here):
+    # tests/behaviour/dispatch-token-closure.test.ts,
+    # tests/structure/dispatch-contract.test.ts,
+    # tests/structure/delivery-result-contract.test.ts, and
+    # tests/structure/dispatch-token-home.test.ts.
+    # Doc update: none (the failure-classification table is reconciled on the
+    # dispatch-engine page in PH-07; no test pins its row there).
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-resume-observation-rules.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/dispatch-contract-invariance.test.ts tests/behaviour/dispatch-additive-stability.test.ts
+    # Verify (read-only controls in this phase, never edited):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-token-closure.test.ts tests/structure/dispatch-token-home.test.ts tests/structure/dispatch-contract.test.ts tests/structure/delivery-result-contract.test.ts
+    # Verify (the new module joins the declared static surface; both lists are
+    # edited together):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/content-inventory.test.ts
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - DISPATCH_FAILURE_KINDS holds exactly six members with every
+    #     delivered row byte-identical, and the new row carries the pinned
+    #     token, outcome, attempt count, projection, and comparison reason;
+    #   - the pure rule decides each arm of Appendix B from injected data
+    #     alone, never exceeds the bound, decides an expiry exactly once, and
+    #     reproduces identical decisions for identical observation sequences;
+    #   - the status predicate is total over its three states with the strict
+    #     boundary, and the four derived members' code is untouched;
+    #   - the zeros hold: eleven tokens, three corroboration sources, four
+    #     read-failure sources, three comparison reasons, four record kinds,
+    #     the unchanged attempt payload schema and derivation-arm set, and no
+    #     new evidence-reference family;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/core/src/domain/dispatch-operator-view.ts
+        - packages/core/src/domain/dispatch-resume-observation.ts
+        - packages/core/src/domain/dispatch-result.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - scripts/checks/no-shell-dispatch.ts
+        - tests/behaviour/dispatch-additive-stability.test.ts
+        - tests/behaviour/dispatch-resume-observation-rules.test.ts
+        - tests/checks/dispatch-contract-invariance.test.ts
+        - tests/checks/no-shell-dispatch.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/dispatch-result.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/dispatch-resume-observation.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/dispatch-operator-view.ts
+        role: producer
+
+  - id: 3
+    title: "Core application use case: the resume observation in the run path, the derivation gate, the terminal-record rule, and the gated status read"
+    kind: delivery
+    summary: "expand the core use case additively: the resume observation in the run path (the reference instant from the acquisition record, the bounded start wait on the injected clock, the gate that admits the delivered derivation only on an observed run end, the terminal-record rule, and observedRun on the attempt), the attempt validator's optional member, and the gated activity read in the status read, with an uncomposed port keeping every delivered answer byte-identical"
+    weightClass: standard
+    # PH-03. THE EXPANSION HALF of the mechanism whose contraction half is
+    # PH-05 (see the header: why PH-03 and PH-05 are two halves).
+    # AC: AC-F1-1, AC-F1-2, AC-F1-3, AC-F2-1, AC-F2-2, AC-F2-3, AC-F3-1,
+    # AC-F4-1, AC-F4-2 (use-case arms, completed over the composed program in
+    # PH-05 and PH-06); DM-5, NFR-6, NFR-7.
+    # TC ownership: none in full. The use-case arms of TC-RBIND-001..006 and
+    # TC-RSTART-001..006 are proved at the runDispatch level by this phase's
+    # own suite; PH-05 owns the cases over the composed program.
+    # Scope: spec F-1 (the reference instant, accepting a completion, the
+    # derivation gate, the terminal lane record, which resumes), F-2 (the
+    # bound and its expiry), F-3 "The rule", F-4 "The source", DM-1, DM-5,
+    # DEC-2, DEC-4, DEC-5, DEC-6, NFR-1, NFR-2, NFR-3, NFR-6, NFR-7, RSK-7,
+    # section 7.1, section 21; flows 1, 2, 3 and 5 of section 6.
+    #
+    # THE RUN PATH (packages/core/src/app/dispatch.ts):
+    #   - DispatchPorts (:447) gains the optional observation inputs: the
+    #     persisted-activity read over the delivered `session-introspection`
+    #     family (typed by the PH-01 contract member), the harness's declared
+    #     introspection capability (injected as data, the pattern of
+    #     `supportsIntrospection` in packages/core/src/app/
+    #     dispatch-last-message.ts:55), and the start bound. The delivered
+    #     cadence input livenessIntervalMs (:523) is reused as the
+    #     observation cadence; no second cadence input is added (DM-4).
+    #   - WITH THE PORT ABSENT the run path is byte-identical to its
+    #     delivered self: the resume arm (:1523-1553), the acquisition record
+    #     (:1611), the collection (:1653), the liveness watch (:1665-1668),
+    #     the classification (:2334) and the derivation (:2360) run as today.
+    #     That is what keeps every delivered resume suite green and unedited
+    #     at this boundary.
+    #   - WITH THE PORT PRESENT a resume runs the observation: the reference
+    #     instant is the instant of the `active` `dispatch.lane` record this
+    #     invocation appends at acquisition (:1611); the run waits for the
+    #     resumed run's first step within the bound, measured only on the
+    #     injected clock and the injected delay seam, at one
+    #     persisted-activity read per cadence; the collected evidence's
+    #     completion is accepted only when it is attributable to the run (its
+    #     own recorded instant or part identity later than the reference
+    #     instant), and otherwise the run's persisted activity is observed at
+    #     the cadence until the delivered two-observation no-advance end; the
+    #     client stream's close is neither sufficient nor necessary, so when
+    #     the client closes and the activity keeps advancing the invocation
+    #     keeps observing, holding the lane lease at the delivered renewal
+    #     cadence (section 21);
+    #   - the gate: the artifact-first derivation (:2360) is entered only
+    #     after an observed run end, and runs unchanged (the ladder is gated,
+    #     not narrowed); a run that ended without an attributable completion
+    #     classifies as its own `partial` / `premature-end` through the shared
+    #     classifier, never through an artifact arm;
+    #   - the terminal-record rule (DM-5, DEC-4): exactly one terminal
+    #     `dispatch.lane` record (:1320) at the final classification of an
+    #     observed run end; NONE on a not-observed arm, the acquisition record
+    #     standing and the lane left `active`;
+    #   - the not-observed answer (F-2, Appendix C): the delivered `partial`
+    #     token, outcome `premature-end`, the `dispatch.resume-not-started`
+    #     error row beside the closed reason, exit 1 through the
+    #     `user-validation` projection, exactly one attempt record, no
+    #     observedRun, no retry, no fresh spawn, no restart ordinal, no
+    #     `economics.restart` record (NG-8);
+    #   - the attempt record (:1379) carries `observedRun` exactly when the
+    #     run was observed to begin on a resume (DM-1); a fresh spawn carries
+    #     none and its path is untouched;
+    #   - which resumes: every resume in the run path (an operator resume, an
+    #     in-process restart, a post-park resume); the recorded-attempt resume
+    #     admission is unchanged and a recorded `pr-open` attempt remains
+    #     resumable.
+    # The daemon lane executor composes its own lane path and is untouched
+    # (NG-5).
+    #
+    # THE ATTEMPT VALIDATOR (packages/core/src/app/dispatch-ledger.ts): the
+    # validator (:150-170) admits the optional `observedRun` with its own
+    # clause, identifiers and instants only, single-line, within the
+    # delivered record bound (NFR-9); without it a carrying record would be
+    # refused on append (:313-319). Every pre-change record decodes and reads
+    # unchanged (NG-7). The record kinds, their payload schemas, and their
+    # key prefixes are untouched.
+    #
+    # THE STATUS READ (packages/core/src/app/dispatch-lane-view.ts):
+    # readOperatorStatus takes one optional gated activity read, composed
+    # only when the lane carries a session identity and the harness declares
+    # `session-introspection` (the gate precedes the read: TC-SACT-005 step
+    # 3), and carries the PH-02 predicate's fact. An uncomposed read keeps
+    # the fact absent and every delivered answer byte-identical (the seatFacts
+    # precedent, packages/cli/src/edge.ts:8402-8408). The state-store read
+    # budget is untouched: the activity read is the introspection seam, not a
+    # state-store read.
+    #
+    # THE CORE-LEVEL SUITE (tests/behaviour/dispatch-resume-observation-core.
+    # test.ts, new) drives runDispatch directly over the scripted harness and
+    # a scripted activity read, the pattern of tests/behaviour/
+    # dispatch-lane-push-fold.test.ts. It proves the observed path with the
+    # port present: the first step later than the reference instant; the
+    # close-is-not-a-completion arm (observation continues past the
+    # collection's resolution while the scripted activity advances); the
+    # bound expiry on the injected clock with one attempt, no terminal
+    # record, and the lane left active; the unobservable arm with zero
+    # activity reads when the capability is declared absent; the gate (no
+    # artifact arm on a not-observed or completion-less run); the terminal
+    # record exactly once on an observed end; `observedRun` present exactly
+    # on an observed resume and absent otherwise; and the fresh-spawn control
+    # (no observation, the delivered token). And it proves the contraction
+    # precondition: with the port absent, the same fixtures answer exactly as
+    # delivered.
+    #
+    # CONDITIONAL, ONLY IF the named change happens:
+    #   - tests/structure/dispatch-preflight-contract.test.ts (:65): it reads
+    #     the source of the resume call site, which this phase edits;
+    #   - packages/core/src/app/index.ts and packages/core/src/index.ts, when
+    #     an edited module's export surface changes;
+    #   - scripts/checks/no-shell-dispatch.ts and
+    #     tests/checks/no-shell-dispatch.test.ts, when a new dispatch-named
+    #     module joins the static surface;
+    #   - tests/structure/content-inventory.test.ts and
+    #     tests/structure/inventory.json, for the same reason.
+    # Read-only controls in this phase (not edited here): every suite that
+    # resumes through the composed production program and must stay green
+    # with the port uncomposed (the parity resume rows, the stall-loop
+    # restarts, the post-park resume, the push-parity resume variants, and
+    # the inline-port resume arms), and the status suites, which must stay
+    # byte-identical with the read uncomposed.
+    # Doc update: none.
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-resume-observation-core.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/dispatch-preflight-contract.test.ts tests/structure/dispatch-token-home.test.ts
+    # Verify (read-only controls, never edited: the delivered resume cells and
+    # the byte-identical precondition of PH-05):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts tests/conformance/dispatch/dispatch-parity-stall-loop.test.ts tests/conformance/dispatch/dispatch-parity-push.test.ts tests/behaviour/dispatch-peak-resume.test.ts tests/behaviour/dispatch-push-parity.test.ts tests/behaviour/dispatch-push-evidence.test.ts tests/behaviour/dispatch-lane-push-fold.test.ts
+    # Verify (read-only controls, never edited: the status surface with the
+    # read uncomposed):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch/dispatch-operator-status.test.ts tests/conformance/dispatch/dispatch-operator-posture.test.ts tests/behaviour/dispatch-status-park.test.ts tests/golden/dispatch-status-worktree.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - with the port present: a resume's answer is produced only after the
+    #     run's observed end, a client close is never a completion, a
+    #     not-observed resume appends one attempt and no terminal record and
+    #     leaves the lane active, an observed end appends exactly one
+    #     terminal record, and observedRun is present exactly on an observed
+    #     resume;
+    #   - with the port absent: every delivered resume cell and every status
+    #     answer is byte-identical to its delivered self, proven by the
+    #     control suites without one edit;
+    #   - no wall clock, timer, network, or child process entered the run
+    #     path: the bound and the cadence are read only from the injected
+    #     clock and delay;
+    #   - the artifact-first derivation's code is unchanged and is reachable
+    #     on a resume only after an observed run end;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/core/src/app/dispatch-lane-view.ts
+        - packages/core/src/app/dispatch-ledger.ts
+        - packages/core/src/app/dispatch.ts
+        - packages/core/src/app/index.ts
+        - packages/core/src/index.ts
+        - scripts/checks/no-shell-dispatch.ts
+        - tests/behaviour/dispatch-resume-observation-core.test.ts
+        - tests/checks/no-shell-dispatch.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/dispatch-preflight-contract.test.ts
+        - tests/structure/inventory.json
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/app/dispatch.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/app/dispatch-ledger.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/app/dispatch-lane-view.ts
+        role: consumer
+
+  - id: 4
+    title: "Adapters: the persisted activity instant through the introspection read and the completion fact's own instant on the collected evidence"
+    kind: delivery
+    summary: "expose through the opencode adapter the two facts the observation reads: the recorded session's persisted activity instant through the delivered introspection read in both recorded store generations, proven against a built store, and the completion fact's own recorded instant or part identity on the collected evidence, with spawn, acquisition, collection, classify, and terminate unchanged"
+    weightClass: standard
+    # PH-04.
+    # AC: AC-F4-1 (the real read); AC-F1-1 (the attributable completion:
+    # TC-RBIND-004's adapter half, completed in PH-05).
+    # TC ownership: TC-SACT-006.
+    # Scope: spec F-1 "Accepting a completion", F-4 "The source", section 7.1
+    # (the adapter's surface: a read of the recorded session's persisted
+    # activity instant, and no change to the spawn path), section 12 (the
+    # frames publish their own instant and part identity), section 16, section
+    # 21, Appendix A; NFR-3, NFR-8, RSK-11; test plan section 1.2 (the one
+    # declared real-artefact arm) and TC-SACT-006.
+    #
+    # THE ACTIVITY INSTANT (packages/adapters/src/harness/
+    # opencode-transcript.ts). The reader already selects the session row's
+    # time_updated in both recorded generations (:96-98) and discards it; it
+    # now publishes it as the activity instant, in the shape PH-01 declared
+    # (finding P-5), beside the latest assistant message's instant it already
+    # returns (:120). The read stays one bounded, query-only store read in
+    # both generations (the current `session_v2` tables and the legacy
+    # `session` tables, the delivered fallback at :95-98); an unknown session
+    # and a corrupt or absent store keep their closed absences
+    # (`session-unknown`, `unreadable`), which the run path maps to
+    # `activity-unobservable` and the status read to `unknown`, never a
+    # fabricated instant (RSK-11). No message text is added to the activity
+    # answer. The `dispatch last-message` reader's behaviour is byte-identical
+    # (NG-4): tests/behaviour/dispatch-operator-transcript-opencode.test.ts
+    # is the control.
+    #
+    # THE COMPLETION FACT (packages/adapters/src/harness/opencode.ts). The
+    # stream accumulator (:305-319) records, for the completion fact, its own
+    # recorded instant or its own part identity from the frame the fixture
+    # tests/fixtures/harness/stream/opencode-v2.2.5.jsonl already carries, and
+    # evidenceFrom (:322-338) places it in the additive-optional carriage PH-01
+    # declared (finding P-6). No new frame field is parsed into a contract
+    # (section 12); a frame that publishes no attributable instant or identity
+    # yields no carriage, so it is not a completion (F-1). UNCHANGED: the
+    # acquisition from the first identified stream line, the resume argv, the
+    # completion promise resolving at the client process's close (:340-345),
+    # `collect`, the classifier inputs, `terminate`, the spawn path, and the
+    # four exported names of each module.
+    #
+    # THE REAL-ARTEFACT SUITE (tests/behaviour/
+    # dispatch-operator-activity-opencode.test.ts, new; TC-SACT-006, the
+    # TC-MSG-010 precedent). It drives the real reader through
+    # createRealTranscriptRead over buildOpencodeStore from
+    # tests/fixtures/harness/opencode-store/build.ts, over a built SQLite
+    # store in a temp directory, in each recorded generation: the reported
+    # instant equals the fixture's declared stored instant exactly;
+    # `PRAGMA query_only` is the first statement and every statement is a
+    # bounded SELECT or that pragma, with the file's bytes and mtime unchanged
+    # after the read; an unknown session and a corrupt store answer the closed
+    # absence; wired into the operator harness, one `dispatch status` answer
+    # derives `sessionActivity` from the real instant (a `working` row whose
+    # activity is later than the seeded record instant); and the read is
+    # bounded with no message text returned by the activity read. It starts no
+    # child process and opens no socket.
+    # THE DOUBLE (tests/fixtures/dispatch/operator/transcript.ts): the
+    # transcript double publishes the activity fact, scripted per call so a
+    # case declares what the store publishes at each observation, and
+    # createRealTranscriptRead gains the activity arm.
+    # CONDITIONAL, ONLY IF the named change happens:
+    #   - tests/fixtures/harness/opencode-store/build.ts,
+    #     current-generation.ts and legacy-generation.ts, when the built store
+    #     needs a session row whose activity instant is a declared fixture
+    #     value the builder does not already write;
+    #   - packages/adapters/src/harness/index.ts, when an edited module's
+    #     re-exported names change;
+    #   - tests/structure/content-inventory.test.ts and
+    #     tests/structure/inventory.json, for a new module or export.
+    # Read-only controls in this phase (not edited here):
+    # tests/behaviour/dispatch-operator-transcript-opencode.test.ts,
+    # tests/structure/harness-stream-contract.test.ts,
+    # tests/behaviour/dispatch-harness-acquisition.test.ts,
+    # tests/behaviour/harness-attach.test.ts,
+    # tests/behaviour/harness-resume-propagation.test.ts, and
+    # tests/conformance/dispatch/dispatch-operator-message.test.ts.
+    # Doc update: none (the adapter pages are reconciled in PH-07).
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-operator-activity-opencode.test.ts
+    # Verify (read-only controls in this phase, never edited):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-operator-transcript-opencode.test.ts tests/structure/harness-stream-contract.test.ts tests/behaviour/dispatch-harness-acquisition.test.ts tests/behaviour/harness-attach.test.ts tests/behaviour/harness-resume-propagation.test.ts tests/conformance/dispatch/dispatch-operator-message.test.ts
+    # Verify (the harness adapter I/O subpath keeps its exact-path allowance):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/content-inventory.test.ts
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the real reader publishes the declared stored instant exactly, in
+    #     both generations, query-only, with the store file unchanged;
+    #   - an unknown session and a corrupt store answer the closed absence,
+    #     never a fabricated instant and never a crash;
+    #   - the collected evidence carries the completion fact's own instant or
+    #     identity when the stream publishes one and nothing when it does not;
+    #   - the spawn, acquisition, collection, classify, and terminate
+    #     behaviour is byte-identical, the last-message reader's suite is
+    #     green without edit, and no new child process or network call exists;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/adapters/src/harness/index.ts
+        - packages/adapters/src/harness/opencode-transcript.ts
+        - packages/adapters/src/harness/opencode.ts
+        - tests/behaviour/dispatch-operator-activity-opencode.test.ts
+        - tests/fixtures/dispatch/operator/transcript.ts
+        - tests/fixtures/harness/opencode-store/build.ts
+        - tests/fixtures/harness/opencode-store/current-generation.ts
+        - tests/fixtures/harness/opencode-store/legacy-generation.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+    interactions:
+      - kind: contract-file
+        target: packages/adapters/src/harness/opencode-transcript.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/harness/opencode.ts
+        role: producer
+
+  - id: 5
+    title: "CLI composition of the run path and the resume-binding proofs over the composed program"
+    kind: delivery
+    summary: "compose the run path and prove the binding over the composed program: the lane.resume-start-bound setting read once at composition from the resolved lane section, the activity seam on the run path so the delivered resume flow is replaced by the observed one, the three shared harness homes fitted with a default observed-run seam, and the resume-binding, bound-expiry, and observed-run suites over the parity harness on the injected clock and delay"
+    weightClass: standard
+    # PH-05. THE CONTRACTION HALF of the mechanism whose expansion half is
+    # PH-03 (see the header: why PH-03 and PH-05 are two halves).
+    # AC: AC-F1-1, AC-F1-2, AC-F1-3, AC-F2-1, AC-F2-2, AC-F2-3, AC-F3-1;
+    # DM-1, DM-3, DM-5, NFR-1, NFR-2, NFR-6, NFR-7, NFR-8.
+    # TC ownership: TC-RBIND-001, TC-RBIND-002, TC-RBIND-003, TC-RBIND-004,
+    # TC-RBIND-005, TC-RBIND-006, TC-RBIND-007, TC-RSTART-001, TC-RSTART-002,
+    # TC-RSTART-003, TC-RSTART-004, TC-RSTART-005, TC-RSTART-006, TC-ROBS-001,
+    # TC-ROBS-002, TC-ROBS-003, TC-RCLOSE-005 (the read-once-at-composition
+    # half, step 5).
+    # Scope: spec F-1 (the whole capability over the real command path), F-2
+    # (the whole capability), F-3 "What it proves", F-5 "The daemon path"
+    # (the residual), section 6 flows 1, 2 and 3, section 8.1 (the resume
+    # answer), section 8.2, section 8.5, section 12, Appendix B, Appendix C,
+    # Appendix E; test plan section 6 (the three ticket fixtures and the
+    # fixture vocabulary) and section 7.1 (the test-quality rules).
+    #
+    # THE COMPOSITION (packages/cli/src/production.ts):
+    #   - the run path's lane policy (:5774-5779) gains the start bound read
+    #     ONCE at composition from the resolved `lane` section, beside
+    #     restartBudget and livenessIntervalMs: the observation path holds no
+    #     raw `resume-start-bound` lookup (TC-RCLOSE-005 step 5, a source-level
+    #     assertion in the bound suite); a composition that does not supply
+    #     the setting uses the declared default (section 8.5);
+    #   - the run path's ports gain the persisted-activity read and the
+    #     harness's declared introspection capability, ALWAYS composed: the
+    #     injected fact when the embedder supplies one (the harness seam
+    #     option of tests/fixtures/dispatch/parity/harness.ts:213-215), and
+    #     otherwise the delivered opencode reader over the resolved store
+    #     path, exactly as the operator runtime composes it (:5945-5958);
+    #   - the contraction: with the read always composed, the delivered
+    #     resume flow (the collection resolves, then classify) is no longer
+    #     reachable on a resume, so it is deleted from
+    #     packages/core/src/app/dispatch.ts if PH-03 left it as the port's
+    #     absent arm. That file is declared here conditionally for exactly
+    #     that deletion and nothing else; every other edit to it stays PH-03's.
+    #     After the contraction a resume that cannot be observed answers
+    #     `activity-unobservable` and nothing else (F-2). The core-level suite
+    #     of PH-03, tests/behaviour/dispatch-resume-observation-core.test.ts,
+    #     is declared here for the one edit the contraction forces: its
+    #     absent-port precondition cell (an uncomposed port answering as
+    #     delivered) flips to the contracted truth, an uncomposed read
+    #     answering `activity-unobservable`; every other cell of that suite
+    #     stands.
+    #   - `dispatch last-message`, `dispatch attempts`, `dispatch log`,
+    #     `dispatch is-delivering`, and the `dispatch` four-key text and
+    #     machine envelope keep their compositions (CB-1, NG-3, NG-4, NFR-4).
+    # packages/cli/src/edge.ts is conditional: when the run-path runtime
+    # assembly must pass the new facts explicitly.
+    # packages/cli/src/commands/dispatch.ts is conditional: when the
+    # not-observed answer's error row and closed reason need a carriage edit
+    # in the command definition; the grammar is unchanged (an unknown flag and
+    # a malformed reference keep their delivered refusal: TC-RSTART-005 step
+    # 6).
+    #
+    # THE DEFAULT ACTIVITY SEAM (finding P-8). Three shared harness homes
+    # drive every resume fixture:
+    #   - tests/fixtures/dispatch/parity/harness.ts (createParityHarness: the
+    #     parity battery, the lane-resume conformance cells, the new suites);
+    #   - tests/fixtures/dispatch/golden/harness.ts (createCommandScenario and
+    #     createPeakScenario: the stall-loop restarts, the post-park resumes,
+    #     the resume-economics and admission suites);
+    #   - tests/fixtures/dispatch/harness.ts (createScriptedHarness: the
+    #     inline-port suites).
+    # Each gains the run-path activity seam, and a DEFAULT that models the
+    # session it already scripts: a run that begins after the acquisition
+    # instant and ends with a completion attributable to it. With the default,
+    # every delivered resume cell keeps its delivered assertions unedited
+    # (exit 0, one resume, zero spawns, the lane states terminal, active,
+    # terminal, the token pr-open on the two GH-386 rows). A case that needs
+    # another sequence scripts it per call (test plan section 6: "nothing
+    # later than the reference instant", "advancing", "held still"). The
+    # default itself is asserted by one cell of the binding suite, so it is a
+    # declared fact and not a hidden constant.
+    # CONDITIONAL, ONLY IF the named change happens:
+    #   - tests/fixtures/dispatch/operator/streams.ts and
+    #     tests/fixtures/dispatch/parity/process-runner.ts, when the scripted
+    #     session's completion must publish its own recorded instant for the
+    #     default seam to attribute it;
+    #   - a delivered suite that builds its run-path ports inline and resumes
+    #     through them, which must take the activity read or it answers
+    #     `activity-unobservable`: tests/behaviour/dispatch-push-evidence.test.ts
+    #     (:74), tests/behaviour/dispatch-lane-push-fold.test.ts (:57, :123),
+    #     tests/behaviour/dispatch-watch.test.ts (:181),
+    #     tests/behaviour/dispatch-restart-budget.test.ts,
+    #     tests/behaviour/dispatch-push-parity.test.ts (:514, :545). Each is
+    #     edited for the seam fit only: a delivered assertion never changes
+    #     (the escalation trigger on pins). A further such suite found during
+    #     delivery is declared drift: this plan is updated before its commit.
+    #   - tests/structure/dispatch-composition.test.ts, when its composition
+    #     pins must name the new run-path facts;
+    #   - tests/types/dispatch-contract.type-test.ts, only to extend the
+    #     additive-optional type assertion;
+    #   - tests/structure/cli-edge-seam.test.ts, tests/structure/
+    #     content-inventory.test.ts and tests/structure/inventory.json, when a
+    #     new cli module or a new export lands;
+    #   - scripts/checks/no-shell-dispatch.ts and
+    #     tests/checks/no-shell-dispatch.test.ts, likewise.
+    #
+    # THE SUITES (test plan section 7; all over one composed production
+    # program per run, the fixed clock, the recording delay, and the scripted
+    # introspection read):
+    #   - tests/behaviour/dispatch-resume-observation.test.ts (new):
+    #     TC-RBIND-001 (the ticket's AC-1 fixture, resumeObservedRunCompletes),
+    #     TC-RBIND-002, TC-RBIND-003 (the twin), TC-RBIND-004, TC-RBIND-005,
+    #     the behaviour arms of TC-RBIND-006 and TC-RBIND-007;
+    #   - tests/behaviour/dispatch-resume-start-bound.test.ts (new):
+    #     TC-RSTART-001 (the ticket's AC-2 fixture, resumeStartBoundExpiry),
+    #     TC-RSTART-002 (the pair), TC-RSTART-003, TC-RSTART-004,
+    #     TC-RSTART-005, TC-RSTART-006 (the read and cost budget, with a
+    #     raised bound set through the checkout's own `lane` configuration
+    #     document, a fixture-only option and never a production seam);
+    #   - tests/behaviour/dispatch-attempt-observed-run.test.ts (new):
+    #     TC-ROBS-001 (the ticket's AC-3 fixture, resumeObservedRunAttempt),
+    #     TC-ROBS-002, TC-ROBS-003 (the bounds, with a planted canary);
+    #   - tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts
+    #     (extended): the conformance arms of TC-RBIND-006, TC-RBIND-007,
+    #     TC-RSTART-005 and TC-ROBS-002 over the real ledger appends and the
+    #     counted lane read; its delivered cells are never edited;
+    #   - tests/fixtures/dispatch/parity/cases.ts: ONE row in the closed
+    #     registry's existing `resume` group (the bound-expiry conformance
+    #     row), declaring an existing proven seam; no new group and no new
+    #     seam, so PARITY_PROOF_BOUNDARY stays at nine proven and six
+    #     not-proven and tests/fixtures/dispatch/parity/evidence.ts is
+    #     untouched;
+    #   - tests/conformance/dispatch/dispatch-parity-battery.test.ts: the
+    #     registry's count pin moves from 46 to 47, by exactly the one row;
+    #   - the fixtures of test plan section 6 land in
+    #     tests/fixtures/dispatch/parity/lane.ts or in the sibling
+    #     resume-observation.ts beside it that the test plan names; that
+    #     sibling is declared by exact path, and no other file of the parity
+    #     fixture folder is in this phase's scope.
+    # EVERY NEGATIVE FIXTURE ASSERTS ITS NON-VACUITY (test plan R-2): the open
+    # pull request resolves and the heads are equal, so "not pr-open" is
+    # attributable to the observation and not to the fixture; the pr-open /
+    # partial twin pair (TC-RBIND-001 against TC-RBIND-003) differs in one
+    # input and in the answer.
+    # Read-only controls in this phase (not edited here): the `dispatch` text
+    # goldens (tests/golden/dispatch-text.test.ts; no golden is regenerated
+    # for this change), tests/structure/dispatch-push-envelope.test.ts,
+    # tests/behaviour/dispatch-peak-byte-identical.test.ts, and
+    # tests/structure/event-state-additivity.test.ts.
+    # Doc update: none.
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-resume-observation.test.ts tests/behaviour/dispatch-resume-start-bound.test.ts tests/behaviour/dispatch-attempt-observed-run.test.ts tests/behaviour/dispatch-resume-observation-core.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts tests/conformance/dispatch/dispatch-parity-battery.test.ts tests/conformance/dispatch/dispatch-parity-stall-loop.test.ts tests/conformance/dispatch/dispatch-parity-push.test.ts tests/conformance/dispatch/dispatch-parity-spawn.test.ts
+    # Verify (the delivered resume-driving suites; edited only where a
+    # conditional above applies):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-peak-resume.test.ts tests/behaviour/dispatch-peak-preservation.test.ts tests/behaviour/dispatch-resume.test.ts tests/behaviour/dispatch-resume-economics.test.ts tests/behaviour/dispatch-restart-budget.test.ts tests/behaviour/dispatch-watch.test.ts tests/behaviour/dispatch-push-parity.test.ts tests/behaviour/dispatch-push-evidence.test.ts tests/behaviour/dispatch-lane-push-fold.test.ts tests/behaviour/dispatch-admission-preflight.test.ts tests/behaviour/dispatch-divergence.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch
+    # Verify (read-only controls in this phase, never edited: the four-key
+    # text and its goldens are unchanged):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/dispatch-composition.test.ts tests/structure/dispatch-push-envelope.test.ts tests/golden/dispatch-text.test.ts tests/behaviour/dispatch-peak-byte-identical.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/dispatch-contract-invariance.test.ts tests/structure/dispatch-token-home.test.ts tests/structure/event-state-additivity.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/content-inventory.test.ts tests/structure/cli-edge-seam.test.ts
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the ticket's three fixtures are green over the composed program: a
+    #     resumed session that begins working reports its own result and its
+    #     own last message with final true (TC-RBIND-001); a session that
+    #     does not begin within the bound answers partial, premature-end and
+    #     dispatch.resume-not-started with reason not-started, one attempt, no
+    #     terminal record, and the lane active (TC-RSTART-001); the attempt
+    #     of an observed resume carries observedRun with an activityAt later
+    #     than the reference instant and distinct from the previous run's,
+    #     and a not-started attempt carries none (TC-ROBS-001);
+    #   - a client close before any post-resume activity while the session
+    #     works ends nothing, and no answer reports the previous run's
+    #     pr-open or last message (TC-RBIND-002, TC-RBIND-004);
+    #   - two identical bound-expiry fixtures yield identical answers, the
+    #     sum of the recorded waits equals lane.resume-start-bound exactly
+    #     (120000 at the default), every wait is lane.liveness-interval, and
+    #     the wall clock is never consulted (TC-RSTART-002, TC-RSTART-006);
+    #   - an undeclared capability, an unreadable store, and a session-less
+    #     lane each answer activity-unobservable, with zero activity reads on
+    #     the first and the third (TC-RSTART-003, TC-RSTART-004);
+    #   - the not-observed answer is the Appendix C shape exactly: the
+    #     delivered data keys, the error row's five fields, the closed reason
+    #     present exactly once and not free text, exit 1, and the four-key
+    #     text with no fifth key (TC-RSTART-005);
+    #   - the terminal record appears exactly once on an observed end and
+    #     never on a not-observed arm, and `final` follows it (TC-RBIND-006);
+    #   - the operator resume, the in-process restart, and the post-park
+    #     resume all run under the rule with the budget, the stall ladder, and
+    #     the ordinal accounting unchanged, and the recorded pr-open attempt
+    #     stays resumable (TC-RBIND-007);
+    #   - every resume attempt carries exactly one of observedRun or the
+    #     not-observed answer, a fresh spawn carries neither, and a pre-change
+    #     record reads unchanged (TC-ROBS-002);
+    #   - the parity registry reads 47 rows with the proof boundary unchanged
+    #     at nine and six;
+    #   - no delivered resume flow survives: the run path classifies a resume
+    #     only after an observed run end;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/cli/src/commands/dispatch.ts
+        - packages/cli/src/edge.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/app/dispatch.ts
+        - scripts/checks/no-shell-dispatch.ts
+        - tests/behaviour/dispatch-attempt-observed-run.test.ts
+        - tests/behaviour/dispatch-lane-push-fold.test.ts
+        - tests/behaviour/dispatch-push-evidence.test.ts
+        - tests/behaviour/dispatch-push-parity.test.ts
+        - tests/behaviour/dispatch-restart-budget.test.ts
+        - tests/behaviour/dispatch-resume-observation-core.test.ts
+        - tests/behaviour/dispatch-resume-observation.test.ts
+        - tests/behaviour/dispatch-resume-start-bound.test.ts
+        - tests/behaviour/dispatch-watch.test.ts
+        - tests/checks/no-shell-dispatch.test.ts
+        - tests/conformance/dispatch/dispatch-parity-battery.test.ts
+        - tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts
+        - tests/fixtures/dispatch/golden/harness.ts
+        - tests/fixtures/dispatch/harness.ts
+        - tests/fixtures/dispatch/operator/streams.ts
+        - tests/fixtures/dispatch/parity/cases.ts
+        - tests/fixtures/dispatch/parity/harness.ts
+        - tests/fixtures/dispatch/parity/lane.ts
+        - tests/fixtures/dispatch/parity/process-runner.ts
+        - tests/fixtures/dispatch/parity/resume-observation.ts
+        - tests/structure/cli-edge-seam.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/dispatch-composition.test.ts
+        - tests/structure/inventory.json
+        - tests/types/dispatch-contract.type-test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/production.ts
+        role: consumer
+      - kind: contract-file
+        target: tests/fixtures/dispatch/parity/harness.ts
+        role: producer
+      - kind: contract-file
+        target: tests/fixtures/dispatch/parity/lane.ts
+        role: producer
+      - kind: contract-file
+        target: tests/fixtures/dispatch/parity/cases.ts
+        role: producer
+
+  - id: 6
+    title: "The `dispatch status` `sessionActivity` fact: the operator runtime, the additive lines, the goldens, and the status proofs"
+    kind: delivery
+    summary: "carry the session activity to the operator: the status runtime's gated read passed from the operator composition, two additive human lines rendered only when the fact is present, one explicitly captured golden with the context-less golden preserved as the zero-byte-delta pin, and the counted read posture unchanged at three state-store reads"
+    weightClass: standard
+    # PH-06.
+    # AC: AC-F4-1, AC-F4-2, AC-F5-1 (the untouched delivered surfaces).
+    # TC ownership: TC-SACT-001, TC-SACT-002, TC-SACT-003, TC-SACT-004,
+    # TC-SACT-005, TC-RCLOSE-004.
+    # Scope: spec F-4 (the whole capability), DEC-6, DM-2, NG-3, NG-4, NFR-3,
+    # NFR-4, NFR-9, RSK-4, RSK-11, section 8.1 (the status answer), section
+    # 8.5, section 10, section 20, section 22, Appendix D; section 6 flow 4;
+    # test plan section 7 and TC-SACT-001..005, TC-RCLOSE-004.
+    #
+    # THE CHAIN, each link the `park` and `lanePush` facts' precedent:
+    #   - packages/cli/src/edge.ts: DispatchOperatorComposition (:8386-8409)
+    #     already carries the transcript read and the declared capability for
+    #     the last-message surface; the status read (:8431-8454) now passes
+    #     them, when both are composed, into readOperatorStatus's gated
+    #     activity read (PH-03). An uncomposed read keeps the fact absent and
+    #     every delivered answer byte-identical (the seatFacts precedent at
+    #     :8402-8408). packages/cli/src/production.ts already composes both
+    #     (:5945-5958) and is not edited.
+    #   - packages/core/src/app/dispatch-lane-view.ts is conditional: only if
+    #     the gated read's wiring needs its final adjustment here.
+    #   - packages/cli/src/output/dispatch-text.ts: renderDispatchStatusText
+    #     (:180) appends two additive lines after the delivered block, only
+    #     when the fact is present: a `sessionActivity=` line carrying the
+    #     state, and a `sessionActivityAt=` line carrying the iso instant or
+    #     the word none, in the `park` lines' own pattern
+    #     (:209-215, where a null member renders `none`).
+    # HOW `unknown` RENDERS (finding P-2). The specification is the source of
+    # truth: `unknown` is a PRESENT fact (DM-2: the fact is absent only for an
+    # absent reference) and renders sessionActivity=unknown with
+    # sessionActivityAt=none (section 8.1, Appendix D, TC-SACT-003 step 4).
+    # The zero-byte-delta pin binds the fact-ABSENT rendering. Test plan
+    # TC-SACT-004 step 2, its expected outcome, and Definition of Done item 4
+    # say otherwise; they are reported to the PM, and a ruling that reverses
+    # the reading reopens this plan before the phase runs.
+    # ABSENCE IS AN ABSENT KEY, never null and never an empty object: an
+    # absent reference carries no `sessionActivity` member at all, not
+    # `unknown` (TC-SACT-004 step 4), and the machine and human forms agree
+    # about presence.
+    # A SNAPSHOT, NEVER A LIVE COMPARISON: the fact names the persisted
+    # activity instant the store published; it is echoed verbatim and never
+    # re-derived from the record or the clock (TC-SACT-001 step 5).
+    # THE READ POSTURE (NFR-3, TC-SACT-005): zero network calls, zero process
+    # starts, zero fences, zero appends, zero deletions; the state-store read
+    # count is unchanged from the delivered three (the activity read is the
+    # introspection seam, not a state-store read), so TC-STATUS-007 and the
+    # park suite's read-count pins stay at three UNEDITED; the activity seam
+    # is called zero times when the capability or the identity gate fails and
+    # exactly once when both pass, never twice; the human answer stays within
+    # the delivered 40-line and 8192-byte bounds, and two key-insertion orders
+    # of one payload render identical bytes.
+    #
+    # GOLDENS (TC-SACT-004; test plan R-3). The host is
+    # tests/golden/dispatch-status-session-activity.test.ts (new), in the
+    # delivered pattern of tests/golden/dispatch-status-worktree.test.ts: it
+    # builds the status object inline and reads committed
+    # tests/golden/status-NAME.txt files.
+    #   - tests/golden/status-context-less.txt is NEVER edited: the
+    #     fact-absent rendering equals it byte for byte, a zero-byte delta
+    #     against the preserved pre-change golden. The other three delivered
+    #     status goldens (status-worktree.txt, status-lane-push.txt,
+    #     status-behind.txt) are likewise never edited.
+    #   - tests/golden/status-session-activity.txt (new) is the `working`
+    #     rendering, captured ONCE by an explicit capture command, never by a
+    #     blanket rewrite, and never regenerated afterwards; it differs from
+    #     the preserved golden by exactly the two additive lines
+    #     (finding P-3).
+    #   - CONDITIONAL: tests/golden/status-session-activity-idle.txt and
+    #     tests/golden/status-session-activity-unknown.txt, only if the `idle`
+    #     and `unknown` renderings are captured as goldens of their own
+    #     instead of being proven as the `working` golden with exactly the two
+    #     additive lines' values changed. Either way the delta is exactly two
+    #     lines.
+    #
+    # THE SUITES:
+    #   - tests/behaviour/dispatch-status-session-activity.test.ts (new) over
+    #     createOperatorHarness and its counted store: TC-SACT-001 (`working`,
+    #     on both a terminal and an active record, with a dead probe on the
+    #     active one: the working-without-wrapper lane is now
+    #     distinguishable), TC-SACT-002 (`idle`, with an instant equal to the
+    #     record's and one earlier), TC-SACT-003 (`unknown`, three sources),
+    #     TC-SACT-005 (the counted posture on all four arms);
+    #   - tests/fixtures/dispatch/operator/harness.ts: the recorded transcript
+    #     seam carries the activity fact and its call recorder;
+    #   - tests/conformance/dispatch/dispatch-operator-status.test.ts
+    #     (extended): the conformance assertion of TC-SACT-001; its delivered
+    #     three-read cells still read three and are never edited;
+    #   - tests/conformance/dispatch/dispatch-operator-posture.test.ts and
+    #     tests/conformance/dispatch/dispatch-operator-message.test.ts:
+    #     re-run, never edited (the zero-posture battery and the last-message
+    #     contract: TC-RCLOSE-004).
+    # CONDITIONAL, ONLY IF the named change happens:
+    #   - tests/behaviour/dispatch-status-park.test.ts, when its read-count
+    #     cell needs the fact composed (the count stays three);
+    #   - tests/behaviour/dispatch-additive-stability.test.ts, when the
+    #     stability rule's input set gains the fact;
+    #   - tests/fixtures/dispatch/operator/transcript.ts, when the double's
+    #     activity arm needs its final adjustment here.
+    # Read-only controls in this phase (not edited here):
+    # tests/golden/dispatch-status-worktree.test.ts,
+    # tests/golden/dispatch-status-seats.test.ts,
+    # tests/behaviour/dispatch-status-lane-push.test.ts,
+    # tests/behaviour/dispatch-status-behind.test.ts,
+    # tests/behaviour/dispatch-peak-byte-identical.test.ts,
+    # tests/behaviour/dispatch-operator-latency.test.ts,
+    # tests/checks/dispatch-doc-conformance.test.ts,
+    # tests/structure/delivery-result-contract.test.ts, and
+    # tests/structure/dispatch-bash-authority.test.ts (TC-RCLOSE-004 steps 4
+    # and 5: the shell fallback's token tuple and authority region hold in the
+    # current tree; the no-edit claim itself is a review-time statement over
+    # the change's diff, never a permanent suite).
+    # Doc update: none (the status pages are reconciled in PH-07).
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-status-session-activity.test.ts tests/golden/dispatch-status-session-activity.test.ts tests/behaviour/dispatch-operator-activity-opencode.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch/dispatch-operator-status.test.ts tests/conformance/dispatch/dispatch-operator-posture.test.ts tests/conformance/dispatch/dispatch-operator-message.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-status-park.test.ts tests/behaviour/dispatch-status-lane-push.test.ts tests/behaviour/dispatch-status-behind.test.ts tests/behaviour/dispatch-additive-stability.test.ts
+    # Verify (read-only controls in this phase, never edited: the preserved
+    # goldens, including the zero-byte-delta pin):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/golden/dispatch-status-worktree.test.ts tests/golden/dispatch-status-seats.test.ts tests/golden/dispatch-text.test.ts
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-peak-byte-identical.test.ts tests/behaviour/dispatch-operator-latency.test.ts tests/checks/dispatch-doc-conformance.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/operator-contract-invariance.test.ts tests/structure/delivery-result-contract.test.ts tests/structure/dispatch-bash-authority.test.ts tests/structure/dispatch-token-home.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - `working` answers on a terminal and on an active record when the
+    #     persisted activity is strictly later than the record's instant,
+    #     `idle` when readable and not later (an equal instant is `idle`), and
+    #     `unknown` with a null instant on each of its three sources
+    #     (TC-SACT-001, TC-SACT-002, TC-SACT-003);
+    #   - the four delivered members are unchanged on every arm, the fact is
+    #     absent for an absent reference, and the fact-absent rendering is
+    #     byte-identical to the preserved golden, which is unedited;
+    #   - the new golden differs from the preserved one by exactly the two
+    #     additive lines, was captured by one explicit command, and the
+    #     machine payload with the key present is not byte-equal to the
+    #     payload without it (TC-SACT-004);
+    #   - one answer costs zero network calls, zero process starts, zero
+    #     fences, zero appends, and zero deletions, exactly one activity read
+    #     under the gate and none outside it, and the state-store reads stay
+    #     at three (TC-SACT-005);
+    #   - `dispatch last-message`'s key set and ladder, the `dispatch` four-key
+    #     text, the four status members, and the shell fallback's pins are
+    #     unchanged, and no suite of theirs was edited (TC-RCLOSE-004);
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/cli/src/edge.ts
+        - packages/cli/src/output/dispatch-text.ts
+        - packages/core/src/app/dispatch-lane-view.ts
+        - tests/behaviour/dispatch-additive-stability.test.ts
+        - tests/behaviour/dispatch-status-park.test.ts
+        - tests/behaviour/dispatch-status-session-activity.test.ts
+        - tests/conformance/dispatch/dispatch-operator-status.test.ts
+        - tests/fixtures/dispatch/operator/harness.ts
+        - tests/fixtures/dispatch/operator/transcript.ts
+        - tests/golden/dispatch-status-session-activity.test.ts
+        - tests/golden/status-session-activity-idle.txt
+        - tests/golden/status-session-activity-unknown.txt
+        - tests/golden/status-session-activity.txt
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/edge.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/cli/src/output/dispatch-text.ts
+        role: producer
+
+  - id: 7
+    title: "Finalize and release: the documentation reconciliation input, the gate, and the pull request"
+    kind: planning
+    summary: "declare the release and the spec-reconciliation obligations without performing them: the current-truth pages the lifecycle's documentation phase reconciles, the dispatch-engine test specification and its six coverage classes, the manual divergence check, the gate, and the pull request against main-tools"
+    weightClass: standard
+    # PH-07.
+    # TC ownership: TC-RCLOSE-006 (the manual content check, after the
+    # lifecycle's documentation phase) and TC-RGATE-001 (the gate half).
+    # Declaration only: owned by `@doc-syncer` in lifecycle phase 7 and by the
+    # `@pr-manager` in lifecycle phase 11. Delivery authors none of these
+    # files in this phase; the pages PH-01 already moved are named with what
+    # remains for them.
+    # Scope: spec F-5 "The closure", G-5, AC-F5-1, NFR-5, section 18, section
+    # 22; test plan TC-RCLOSE-006, TC-RGATE-001, section 7.2.
+    #
+    # Doc update (the phase 7 input, one reason per page):
+    #   - doc/spec/features/feature-dispatch-engine.md: the terminal-record
+    #     rule (one terminal `dispatch.lane` record only on an observed run
+    #     end); the not-observed outcome with its closed reasons and its exit;
+    #     the failure-classification row; `observedRun` in the attempt-record
+    #     inventory; `sessionActivity` with its derivation and its read budget;
+    #     the last-message finality as narrowed rather than changed; the
+    #     one-shot run-order steps the resume observation inserts; the
+    #     reserved-evidence note; the six dispatch rows at :1518.
+    #   - doc/spec/features/feature-harness-adapters.md: resume acquisition
+    #     versus the run's persisted end, without altering the acquisition and
+    #     close contract text.
+    #   - doc/spec/features/feature-adapter-ports.md: the resume and collect
+    #     contract where it states the close semantics.
+    #   - doc/spec/features/feature-result-contract.md: the `dispatch` kind's
+    #     narrative, beyond the rows and totals PH-01 lands.
+    #   - doc/quality/test-specs/test-spec-dispatch-engine.md: the coverage
+    #     map gains the six declared classes (resume-binding, bound-expiry,
+    #     unobservable-source, observed-run, terminal-record, status-activity)
+    #     naming the suites PH-04, PH-05 and PH-06 create or extend; the six
+    #     `dispatch` error rows at :23.
+    #   - doc/guides/engine-first-operations.md and
+    #     doc/planning/oss-tooling/milestones/m1/commands/dispatch.md (the
+    #     dispatch reference page, which lives in the M1 command root: finding
+    #     P-4): the new setting, its default, and what an operator does when a
+    #     resume answers the not-observed outcome.
+    #   - Reach this plan names beyond the specification's section 22 list, so
+    #     the reconciliation's edit is not undisclosed drift (finding P-14):
+    #     doc/spec/features/feature-config-layer.md (:290, the lane branch row;
+    #     a key table row for the new setting),
+    #     doc/planning/oss-tooling/milestones/m1/commands/config.md (:61, the
+    #     key table), and, conditionally,
+    #     doc/spec/features/feature-session-lifecycle-economics.md (:177, its
+    #     lane configuration table), doc/overview/glossary.md (the section 23
+    #     terms), doc/overview/architecture-overview.md (:529, the run path's
+    #     description), doc/spec/nonfunctional.md, and doc/00-index.md (a row
+    #     that summarises a reconciled page).
+    # AGENTS.md is OUTSIDE every scope: the specification states its phase
+    # table describes no resume outcome, so it needs no edit.
+    # CONDITIONAL, ONLY IF the reconciliation reaches it:
+    #   - tests/checks/doc-conformance.test.ts, when the reconciled pages'
+    #     statements are pinned as phrase rows; a required phrase moves only
+    #     with its page.
+    # tests/checks/engine-first-doc-reconciliation.test.ts pins no sentence
+    # this change alters and is a read-only control.
+    # No decision record is authored (DEC-7).
+    # TC-RCLOSE-006 is a manual content check (traceability review, markdown
+    # and link review, `git diff --check`, the `ados_distribution` drift guard
+    # for any changed redistributable page) whose result is recorded as a
+    # pm-notes `notes:` entry.
+    # The gate, once, at the lifecycle quality_gates phase (never in a plan
+    # phase; the changeset has existed since PH-01):
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check
+    #   TMPDIR=$PWD/tmp/tmpdir ./scripts/lint-commit-range.sh --base origin/main-tools
+    # TC-RGATE-001 reads its result: exactly one added changeset, the five
+    # fixed-group packages, all minor, no hand-edited version, an unchanged
+    # lockfile. Each command's exit status and a one-line summary go into the
+    # pm-notes `notes:` evidence; the selective declaration
+    # (`bun run scripts/gate/battery-durations.ts affected --base REF`, with
+    # REF the change's base reference) is
+    # used while working and a selective run is never recorded as the gate; a
+    # command that did not run is never reported as passing.
+    # Release (spec section 18): the pull request against `main-tools`, open
+    # for review; merge authority stays with the owner; no repository flip,
+    # no handover record, and no merge-authority change. Post-merge, the next
+    # resumed lane whose run begins and ends reports its own result and its
+    # own message, a resume whose run does not start answers the named
+    # outcome, and a lane working after its wrapper returns is visible on
+    # `dispatch status`; the observation is recorded in the delivering lane's
+    # pm-notes.
+    # Exit criteria: the consolidated Definition of Done (test plan section
+    # 1.3). What dod_check verifies, each from evidence rather than assertion:
+    #   - all ten ACs are proven by their mapped cases (the test plan's
+    #     section 3.1 and this plan's AC map);
+    #   - each of the three ticket fixtures is a named case (TC-RBIND-001,
+    #     TC-RSTART-001, TC-ROBS-001) beside its not-observed twin and the
+    #     paired non-vacuity argument;
+    #   - the closure is counted, not asserted: seven `dispatch` identities,
+    #     one failure-classification row, one attempt member, one status fact,
+    #     and one `lane.*` key, each in a named case;
+    #   - every plan phase is complete with its pm-notes `notes:` evidence;
+    #   - the changeset is present: exactly one new lockstep changeset, five
+    #     packages, all minor, added before the first gate run (PH-01);
+    #   - the gate battery is green with every suite executed
+    #     (TMPDIR=$PWD/tmp/tmpdir pnpm check);
+    #   - the commit-range gate returned PASS (its SKIP verdict, with its
+    #     reason recorded, is its one documented alternative; an unresolved
+    #     ERROR is never a pass);
+    #   - the phase 7 documentation reconciliation input has been handed over
+    #     and is complete: every page named above is current, the test-spec
+    #     coverage map included, and `@doc-syncer` reports no unresolved gap;
+    #   - the manual divergence check (TC-RCLOSE-006) is recorded.
+    scope:
+      files:
+        - doc/00-index.md
+        - doc/guides/engine-first-operations.md
+        - doc/overview/architecture-overview.md
+        - doc/overview/glossary.md
+        - doc/planning/oss-tooling/milestones/m1/commands/config.md
+        - doc/planning/oss-tooling/milestones/m1/commands/dispatch.md
+        - doc/quality/test-specs/test-spec-dispatch-engine.md
+        - doc/spec/features/feature-adapter-ports.md
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/features/feature-dispatch-engine.md
+        - doc/spec/features/feature-harness-adapters.md
+        - doc/spec/features/feature-result-contract.md
+        - doc/spec/features/feature-session-lifecycle-economics.md
+        - doc/spec/nonfunctional.md
+        - tests/checks/doc-conformance.test.ts
+    doneArtifacts:
+      mergeRequestUrl: "the GH-426 pull request against main-tools, open for review and carrying the release note"
+      pipelineId: "the CI pipeline of the GH-426 pull request (the aggregate pnpm check green with every suite executed)"

@@ -8,7 +8,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
   specification: { started: null, completed: 2026-12-06T07:25:53.362Z }
   test_planning: { started: null, completed: 2026-12-06T07:32:21.156Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-06T08:09:11.457Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -221,4 +221,79 @@ notes:
       8.5 keeps the dispatch attempts contract unchanged; the plan pins both
       readings so a widening is visible in review rather than silent."
     type: risk
+    date: "2026-12-06"
+  - text: "Implementation plan accepted: chg-GH-426-plan.yaml, 7 phases
+      (PH-01..PH-07; six delivery, one planning finalize). `jaiship plan
+      validate GH-426` answers verdict=valid, tier=full,
+      readyForDevelopment=true, and `jaiship lint plan GH-426` answers valid
+      with no errors. Phase shape: 1 contracts, the lane.resume-start-bound
+      catalog key, the one error identity with its pin movement, and the
+      changeset (34 paths); 2 pure domain rules (12); 3 the core use case, the
+      derivation gate, the terminal-record rule and the gated status read, as an
+      expansion (11); 4 adapters: the persisted activity instant and the
+      completion fact's own instant (10); 5 CLI composition of the run path and
+      the resume-binding proofs, as the contraction (30); 6 the dispatch status
+      sessionActivity fact end to end (13); 7 finalize and release with the
+      reconciliation input, the gate and the pull request (15). Every declared
+      scope entry is an exact path, never a folder. The GH-435 surface is
+      declared in no phase, and the shared files (config catalog, contracts
+      barrel, content inventory, doc-conformance, ports v1 contract inventory)
+      are declared shared with a run-in-sequence expectation rather than assumed
+      exclusive."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-1 (how `unknown` renders). The sessionActivity fact is
+      present for all three states, so `unknown` renders its additive lines
+      (sessionActivity=unknown / sessionActivityAt=none) exactly as DM-2,
+      AC-F4-1 and Appendix D state. AC-F4-2's byte-identity requirement is read
+      as it is written - every DELIVERED member and DELIVERED human line stays
+      byte-identical when the fact is absent or unknown - and the additive lines
+      are not delivered members. The 0-byte-delta golden therefore binds the arm
+      where the fact is absent (an absent reference, or a composition with no
+      read supplied, the seatFacts precedent), not the arm where it reads
+      `unknown`. No spec reopen: TC-SACT-003 and TC-SACT-004 are reconciled by
+      this reading at delivery, and the plan's declared reading is accepted."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-2 (the default activity seam in shared fixtures). Accepted
+      with three constraints. (1) The default seam is a test-harness default
+      only: it is declared in the parity and operator harness homes and named in
+      the affected suites' own comments, and no production composition may
+      fabricate an activity instant - production composes the real read or
+      answers `unknown`/ `activity-unobservable`. (2) The suites that exist to
+      prove the observation rule (TC-RBIND-*, TC-RSTART-*) must script their
+      activity explicitly and must never rely on the default. (3) TC-RBIND-007
+      must prove the operator resume, the in-process restart and the post-park
+      resume under the real rule with scripted activity, so the default cannot
+      hide the rule on those paths. With those constraints the delivered suites
+      whose concern is unchanged (push parity, stall loop, peak resume) keep
+      their assertions unedited, which is the intent of the ruling."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-3 (GH-435 sequencing). The error-table and dispatch-kind
+      counts are measured against this change's base tip (main-tools cf545753f),
+      and GH-435 is in flight on another worktree. If both lanes grow the same
+      count homes, the lane that lands second re-measures every home rather than
+      assuming the delta; the shared files are listed in the plan as shared with
+      a run-in-sequence expectation, and no phase claims exclusive ownership of
+      them. This is a merge hazard to re-check at the pull request, not a
+      blocker."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan-author findings accepted as declared readings at delivery, not spec
+      reopens, with one naming correction. Corrected naming: the dispatch
+      reference page is
+      doc/planning/oss-tooling/milestones/m1/commands/dispatch.md, not an M4
+      page (the plan and the phase-7 handoff use the real path). Declared
+      readings delivery applies: the identity total moves 186 to 187 across
+      seven pin sites plus the count pages and the operator baseline (the test
+      plan names only the four dispatch-count homes); the parity registry count
+      moves 46 to 47 with the new resume-group row; one golden cannot equal both
+      the working and the idle rendering, so one working golden and two
+      conditional ones are declared; the completion fact's own instant needs an
+      additive-optional evidence member outside NFR-5's four, declared as such;
+      and the not-observed answer carries its reason on a named member. These
+      are recorded so the review reads them as declared growth, not silent
+      drift."
+    type: info
     date: "2026-12-06"
