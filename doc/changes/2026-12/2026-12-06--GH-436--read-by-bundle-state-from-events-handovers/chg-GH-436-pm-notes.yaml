@@ -489,3 +489,87 @@ notes:
       path."
     type: retro
     date: "2026-12-06"
+  - text: "Reconciled with the merged upstream fix and closed the planning gates. The
+      V-1 plan-read defect was delivered outside this change as ticket #464, PR
+      #465, squash 1abb8187, and the product is at build 1abb818, so the contract
+      now records AC-39 as a guard whose PROOF-40 runs the merged
+      tests/behaviour/contract-plan-read-budget.test.ts as definition cmd-02 with
+      expectedOnBase green, TC-39 cites the merged case as suiteId TC-01, step
+      PH-02-S05 is deleted, and DEC-28 cites #464 and states why the fix is not
+      repeated. The bounded human render stays in scope as AC-38, PROOF-39, TC-38
+      and PH-02-S04, because #464's tests assert exit 0 and echoed fields and
+      never counts or omitted, and the renderer at contract-output line 334 still
+      prints none for a bounded branch. Contract revision 28, commit 0dc94f04e,
+      lint change pass with 0 findings, preflight 7 of 7, plan validate valid with
+      tier full and readyForDevelopment true."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 1 verdict: NOT_READY with Pause Required: yes
+      (readiness-review/readiness-iter-1.md). Facets PASS: spec_completeness,
+      ac_quality, test_traceability, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, decision_capture, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. 1 critical, 5 major, 4
+      minor, 2 nit, 12 findings, each verified against the tree by grep or by
+      running the cited command. The critical: the coder and run-plan prompts
+      execute plan phases in id order and never reorder (coder.md lines 89 and
+      123, run-plan.md lines 67 and 76), so PH-14, the acceptance-author phase
+      on which every implementation phase depends, would run last; AC-36 and the
+      data flag's acceptance-tests-first add-on are therefore unachievable as
+      planned. The five majors: AC-21 is owned by no phase; the testkit
+      conformance registry file that must gain the two new kinds is declared by
+      no phase and is asserted by a bijection test; the retirement inventory
+      misses four live guides that still instruct phase complete, list and
+      reopen, which makes AC-33 unsatisfiable; the flags judgment is wrong
+      because the plan adds a CI job and decision 61 both earns environment-bound
+      and makes a CI workflow on an obligation's watchlist an owner gate, and the
+      open-items store was empty; and no step plans the pnpm build the lane needs
+      after a phase changes an exported symbol, because the launcher reads
+      packages dist. The minors and nits: decision 56 defers contextFor and the
+      contract adds it without citing the reversal; goal.docs omits
+      feature-event-taxonomy; the PM notes name batch-delivery.sh where the file
+      is scripts/batch-deliver.sh; broad folder declarations hide undeclared
+      edits; the final prompt-required count and its tail are unspecified; and
+      events.jsonl carries two command-owned uncommitted events. The gate
+      confirmed as sound: the #464 guard is honest (the merged suite ran green on
+      the base), the capsule wire counts are right (13 and 5 to 15 and 7, fold
+      stays 10 with the two t3Only rows), AC-38 is testable through the real
+      entrypoint and correctly placed, the contract consumer check names files
+      that all exist, the four shell fallbacks invoke no CLI verb, and no planned
+      path reaches the #426 surface."
+    type: decision
+    date: "2026-12-06"
+  - text: "DoR remediation, iteration cap 3, iteration 2 next. Reopened in reverse
+      order and to be re-completed in forward order: specification (findings 5,
+      7, 8), test_planning (the re-trace of AC-36, PROOF-36, the new
+      environment-bound obligations and the retirement cases), delivery_planning
+      (findings 1, 2, 3, 4, 6, 10, 11). The critical is solved by making the
+      acceptance work run first in the order the coder actually follows, that is
+      either as the first step of PH-01 executed by the acceptance author under
+      the DEC-18 delegation pattern or by moving the acceptance phase to the head
+      of the work array, whichever the author proves against coder.md and
+      run-plan.md; re-deriving PROOF-36 to assert execution order rather than
+      only the graph edge. The flags judgment is corrected by confirming
+      environment-bound with its three add-ons and by publishing the owner gate
+      decision 61 requires for the CI workflow edit; the PM does not remove the
+      flag and does not sign the gate. The rebuild hazard is closed by a build
+      action in every phase that changes an exported symbol, with the reason
+      recorded, or by a single declared build step the later phases depend on."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the readiness gate earned its keep again, and the same class of
+      defect reached it twice in this epic. The critical was not a missing
+      requirement but an unexamined assumption about execution order: the contract
+      expressed the acceptance-first dependency as a dependsOn edge, the tool
+      validated the graph, and the coder prompt orders by id and never reorders,
+      so a valid graph produced the wrong order. T2's own gate failed on the same
+      seam in a different form (a rule read from the wrong source). Lesson for the
+      next contract author and for the DoR brief: a plan must state the order the
+      executor actually follows, and every ordering claim must be checked against
+      the executor prompt, not against the schema. The second lesson is about
+      flags: the PM confirmed two flags from the surface and reasoned itself out
+      of environment-bound because the CI edit adds a check rather than weakening
+      one, which addresses the owner gate's purpose but not the flag's definition;
+      a flag is earned by the surface a change touches, and the add-on cost is not
+      an argument to drop it."
+    type: retro
+    date: "2026-12-06"

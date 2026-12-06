@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-436"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-9975bda2303c5a8befc90e453ff6c0ff"
+  key: "idem-894dc240172031818d47e6edddcffff0"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Owner signature required for the CI workflow edit in this change. The plan adds one job to .github/workflows/ci.yml for a new invariant check and adds that check to the aggregate pnpm check chain, and decision 61 makes a CI workflow or test configuration on an obligation watchlist an owner gate. The readiness gate (iteration 1, finding 5) found no signature recorded and no environment-bound flag. The PM confirms environment-bound with its add-ons and does not remove it and does not sign. Sign by answering this gate as the owner; silence never clears it."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-06T20:27:01.981Z"
 decisions: []
