@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 15
-generatedBy: "contract add@0.1.0"
+revision: 16
+generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -98,7 +98,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case, the small-contract byte guard and the production read case; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048); the step verify runs the file and requires exit 1, so S01 proves the test authored red."
+          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case, the small-contract byte guard and the production read case; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048); the step verify runs the file and now requires it green (exit 0) after the fix, and the authored-red run is recorded in the PH-01 delivery evidence."
           paths:
             - {path: "tests/behaviour/contract-plan-read-budget.test.ts", edit: "add"}
           verify: [{cite: "cmd-01"}]
