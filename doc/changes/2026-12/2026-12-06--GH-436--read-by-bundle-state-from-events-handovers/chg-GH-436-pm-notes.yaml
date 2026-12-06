@@ -294,3 +294,41 @@ notes:
       authoring; otherwise park until the 2026-12-11T13:53:15Z reset."
     type: blocker
     date: "2026-12-06"
+  - text: "The blocker is published through the typed channel and the tracker. The
+      change-arm question is chg-GH-436-open-items.yaml question ref 1, revision
+      1, owner juliusz-cwiakalski, askedAt 2026-12-06T12:21:44.885Z, expires
+      2026-12-11T13:53:15Z, default 'park the lane until the
+      2026-12-11T13:53:15Z reset and resume the contract authoring then; no seat
+      is re-bound and no gate is skipped by the agent', landed as commit
+      2aea2c273 with receipt idem-565e0087a620819c2a5b08ec4b7880d3 and outcome
+      applied. A plain blocker record was also committed as 4652a6800 before the
+      typed write, so the lane's durable state is on the branch at 2aea2c273 and
+      the tree is clean. Publishing cost three failures: five consecutive
+      state.lock.busy refusals in one window and one more before the successful
+      attempt, all of the form fallback.internal with summary state.lock.busy and
+      zero bytes written. The contender was identified read-only with pgrep: the
+      parallel line-B lane GH-426 is live in this repository's other worktree
+      (dispatch GH-426, pid 151601, and its own pm session), and it writes the
+      same project-scoped state ledger, so the fence is genuinely shared and not
+      stale. The lesson recorded in the retro above holds and is now measured:
+      allow a patient backoff of at least eight attempts at thirty seconds for a
+      change-arm write while a second lane is in flight, and re-read
+      blockers list to confirm the revision before claiming a write landed."
+    type: info
+    date: "2026-12-06"
+  - text: "The lane stops here, parked, with nothing partial. Phase state: only
+      clarify_scope is complete (2026-12-06T12:12:37.184Z). The contract state
+      has not started and cannot start while the contract-author seat is
+      unavailable; no phase was reopened and no gate was marked complete on a
+      skipped step. Branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers carries three
+      commits over 0f40b599d: 840ed8759 (clarify_scope completion), 4652a6800
+      (the blocker and retro notes) and 2aea2c273 (the typed open-items write).
+      Nothing is pushed; the branch does not exist on origin. Resume by answering
+      question ref 1 with blockers answer GH-436 1 once the seats are available,
+      then delegating the contract authoring to @contract-author with the same
+      brief this session prepared: the ticket with its comments, this file, the
+      design pack, the delivered spec pages, the delivered code seams, and the
+      three bounded PM readings plus the six hard constraints."
+    type: info
+    date: "2026-12-06"
