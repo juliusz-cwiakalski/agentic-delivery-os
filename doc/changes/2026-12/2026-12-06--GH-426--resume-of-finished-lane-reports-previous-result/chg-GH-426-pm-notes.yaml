@@ -13,7 +13,7 @@ phases:
   delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
   system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
   review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
-  quality_gates: { started: null, completed: 2026-12-06T17:43:39.511Z }
+  quality_gates: { started: null, completed: 2026-12-06T19:21:51.253Z }
   dod_check: { started: null, completed: 2026-12-06T17:46:06.227Z }
   pr_creation: { started: null, completed: 2026-12-06T18:14:49.052Z }
 notes:
@@ -1463,12 +1463,12 @@ notes:
       change's are kept in full: config-layer keeps this change's tenth lane key
       `lane.resume-start-bound` (its table row, the 'all ten keys are
       policy-as-data' sentence and the 120000 default) AND the V-1 fix's
-      `parseConfigYaml` description for the two-entry-point parser; nonfunctional
-      keeps the V-1 fix's rewritten parser paragraph (the separate 262,144-visit
-      contract budget derived from the 256 KiB cap, so the configuration budget
-      is never widened) with this change's untouched rows around it.
-      `related_changes` on both pages become the UNION: config-layer gains
-      GH-426 and GH-464, nonfunctional gains GH-426 and GH-464.
+      `parseConfigYaml` description for the two-entry-point parser;
+      nonfunctional keeps the V-1 fix's rewritten parser paragraph (the separate
+      262,144-visit contract budget derived from the 256 KiB cap, so the
+      configuration budget is never widened) with this change's untouched rows
+      around it. `related_changes` on both pages become the UNION: config-layer
+      gains GH-426 and GH-464, nonfunctional gains GH-426 and GH-464.
       RE-MEASURED FROM THE MERGED TREE: ERROR_TABLE 203 rows, the `dispatch`
       kind 7, the delivered-rows metric 202, the two-segment allowlist 77, the
       sync arithmetic BASELINE_ROWS.length + 169; contract baseline live and
@@ -1477,15 +1477,46 @@ notes:
       key, so the count is unchanged by this merge). The V-1 fix adds NO error
       identity (its plan-shaped refusal reuses the delivered identity), so every
       count home and every additive snapshot set is unchanged from the first
-      merge resolution and no exclusion set needed a new row. Both sides' content
-      survives; no -X strategy, no force, no rewrite. Suites: the V-1 fix's own
-      suites (contract-plan-read-budget, contract-bounds, content-inventory) 23
-      pass; this change's suites 160 pass; the parity/conformance battery 192
-      pass; the fourteen shared-pin suites 490 pass; tests/checks 2068 pass;
-      tests/structure plus tests/conformance 2776 pass; tests/behaviour 9611 pass
-      with the single pre-commit index-state artifact (TC-WRITE-006, green after
-      the commit); pnpm typecheck 0 errors; check:boundaries and check:no-shell
-      clean; the doc gates 95 pass; doc distribution no drift; git diff --check
-      clean."
+      merge resolution and no exclusion set needed a new row. Both sides'
+      content survives; no -X strategy, no force, no rewrite. Suites: the V-1
+      fix's own suites (contract-plan-read-budget, contract-bounds,
+      content-inventory) 23 pass; this change's suites 160 pass; the
+      parity/conformance battery 192 pass; the fourteen shared-pin suites 490
+      pass; tests/checks 2068 pass; tests/structure plus tests/conformance 2776
+      pass; tests/behaviour 9611 pass with the single pre-commit index-state
+      artifact (TC-WRITE-006, green after the commit); pnpm typecheck 0 errors;
+      check:boundaries and check:no-shell clean; the doc gates 95 pass; doc
+      distribution no drift; git diff --check clean."
     type: delivery
+    date: "2026-12-06"
+  - text: "Quality gates re-run on the twice-merged tree (head 670b578, PH-09
+      appended, TMPDIR=$PWD/tmp/tmpdir pnpm check): exit 0 in about 20.4
+      minutes. Every stage passed - lint over 3824 files, format:check over
+      3676, build, typecheck including tests/types, changeset-precheck satisfied
+      with 1 changeset over 103 changed paths, test 15112 pass / 4 skip / 0 fail
+      across 1784 files, boundaries, allowlist-tripwire, memory,
+      forbidden-literals 7/7, new-code-naming 2886 files, vocabulary-prose,
+      namespace-tree, id-prefix-register, harness-seat-binding,
+      prompt-conformance 16, v1-frontmatter 42, help-guide-coverage,
+      contract-schema-examples and exports-parity. The two more tests than the
+      first run are the V-1 fix's own plan-read and bounds cells."
+    type: info
+    date: "2026-12-06"
+  - text: "Commit-range gate re-run on the twice-merged range: VERDICT PASS - 39
+      commits in range, 0 offending, 0 distinct rules hit, mode none, base
+      origin/main-tools with merge-base 1abb8187, head 670b578fe, commitlint
+      from the repository-local node_modules/.bin. The range now includes the
+      second merge commit 8ad6789fb and PH-09's plan commit, and every commit
+      satisfies the configuration."
+    type: info
+    date: "2026-12-06"
+  - text: "DoD re-check after the second merge: the plan now carries nine phases and
+      all are complete (PH-01..PH-06 delivery, PH-07 declaration, PH-08 review
+      remediation, PH-09 the second merge resolution), each with its evidence in
+      this file; the ten ACs are unchanged and still proven by the review's PASS
+      and the green aggregate; the phase-7 documentation reconciliation still
+      holds, with PH-09's two page unions keeping both changes' prose; and
+      verify change is re-run after the phase completions to confirm finished.
+      Nothing is reopened for a gap."
+    type: decision
     date: "2026-12-06"
