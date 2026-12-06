@@ -1290,3 +1290,59 @@ notes:
       a shared contract stops at the same wall."
     type: retro
     date: "2026-12-06"
+  - text: "CEO-D-194: the conflict is resolved in this worktree. The CEO authorised,
+      one time and scoped to this conflict, an exception to the no-raw-git rule -
+      run the merge against origin/main-tools, resolve every path semantically,
+      stage the resolved paths with git add, and create the merge commit with a
+      conventional message - with -X ours, -X theirs, --force and any history
+      rewrite still forbidden, and with the normal commit primitive resuming after
+      the merge. The resolution rules are: keep BOTH sides' content (every additive
+      row and set GH-435 landed AND this change's seventh error row
+      dispatch.resume-not-started, lane.resume-start-bound, the sessionActivity
+      status fact, observedRun and every config key it added); re-measure every
+      shared count home the conflict touches from the merged tree rather than
+      guessing; and stop with the exact path list rather than invent a resolution
+      for a path that cannot be resolved confidently. The evidence (which side kept
+      what, the re-measured counts) is recorded in this file and in the pull
+      request body. The review's two low notes and the three proof narrowings stay
+      declared and are not fixed here."
+    type: decision
+    date: "2026-12-06"
+  - text: "Base merge resolution (CEO-D-194), merge commit 106cb04a9 with parents
+      f441cbc48 and 0f40b599d (GH-435). `git merge-tree --write-tree HEAD
+      origin/main-tools` named exactly the seventeen declared paths and no other.
+      Both sides' content is kept everywhere. RE-MEASURED FROM THE MERGED TREE,
+      never guessed: ERROR_TABLE.length 203 (base 202 + this change's one
+      dispatch.resume-not-started), the delivered-rows metric 202 (203 minus the
+      single spend row), the two-segment allowlist 77 (GH-435's sixteen change
+      rows are all three-segment, so the allowlist moves only by this change's
+      one two-segment row), the sync-suite arithmetic BASELINE_ROWS.length + 169
+      (BASELINE_ROWS has 34 entries; 34 + 169 = 203; base was +168 = 202, this
+      branch +153 = 187), the dispatch kind 7 and the change kind 25,
+      configurationKeyCount 101 (base's commandPolicy.allow leaf 100 plus this
+      change's lane.resume-start-bound), errorRowCount 203, and ATTEMPT_KEYS
+      unchanged at the merged set (base added none; this change's observedRun
+      stays). Per path: the five ceremony/attempts/seat/socialization/taxonomy
+      pins carry the merged 203 and the seven dispatch rows (with base's
+      structural additions kept); error-table-sync carries +169/203/202/77 and
+      both changes' legacy-token sets, and the bare 169 token RETIRES from
+      LEGACY_TOKENS exactly as 168 retired at GH-435, with LEGACY_ENTRY_202/201
+      forms and LEGACY_ARITHMETIC_GH426_PREVIOUS=+168 added; error-table keeps
+      base's whole table (its GH-435 legacy sets and the whole-change-kind
+      exclusion in the captured-baseline filter) and adds DISPATCH_ROWS' new row,
+      the seven-row phrases, the gh426Additive set and the 202/201/+168 stale
+      forms; cross-repository-contract's additive set unions this change's row
+      with GH-435's sixteen; supervision-error-family gains NEW_GH426_CODES
+      beside the base's own additions; doc-conformance's phrase rows carry the
+      merged required values and both sides' stale coverage, and the supervise
+      row moves 76 -> 77-member; contract-baseline carries 203/101; the nine doc
+      pages take base's GH-435 prose (sixteen rows, twenty-five change rows,
+      family count 36) and this change's seventh dispatch row, the resumed-run
+      paragraph and the 203/202/77/+169 arithmetic, with the documented
+      dispatch.resume-not-started row kept beside GH-435's sixteen change rows.
+      One path OUTSIDE the seventeen conflicted but inside the merge's count
+      obligation was re-measured and moved: tests/checks/contract-error-table.test.ts
+      (a GH-435 suite pinning 202) reads 203. No -X strategy, no force, no
+      rewrite; both sides' content survives."
+    type: delivery
+    date: "2026-12-06"
