@@ -1,0 +1,215 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-427"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
+kind: "feature"
+milestone: "M4: Jaiship-native delivery"
+goal:
+  statement: "A lane's resolved harness configuration refuses a read, search or write outside its checkout, its worktree, the product's state root and its temporary directory with a refusal that names the directory, every seat prompt names where its state lives so no seat searches for it, and a tool call that runs past `lane.tool-call-bound` ends the lane's run as a classified timeout that carries the command line."
+  docs:
+    - "doc/spec/features/feature-harness-adapters.md"
+    - "doc/spec/features/feature-dispatch-engine.md"
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/guides/engine-first-operations.md"
+  scope:
+    in:
+      - "The committed `.opencode/opencode.jsonc` top-level `permissions` block that denies the external-directory boundary first and allows the product's state root, beside the resolved-configuration fixture that proves the denial names the directory."
+      - "The `lane.tool-call-bound` policy key and the dispatch liveness-watch read of the session's running tool call that terminates the run as a `timed-out` outcome carrying the command line."
+      - "A compact state-location stanza in every agent definition and in the built lifecycle prompt's State detection section, with the regenerated Claude plugin."
+      - "The harness-adapters, dispatch-engine and state-layer current-truth pages and the operator note, plus the lockstep minor changeset."
+    interfaces:
+      - {id: "API-01", surface: ".opencode/opencode.jsonc top-level permissions", impact: "added", contract: "An ordered V2 rule set: `external_directory` denies `*` first and then allows `~/.jaiship-state/*` and `~/.jaiship-state/**`; `read` under an allowed boundary is allowed, `edit` to the state root is denied, and a denial names the canonical external directory boundary."}
+      - {id: "API-02", surface: "lane.tool-call-bound configuration key", impact: "added", contract: "A non-negative integer in milliseconds; the shipped default is 2,700,000 and 0 disables the bound; an absent key resolves to the default."}
+      - {id: "API-03", surface: "dispatch terminal timed-out machine envelope detail.commandLine", impact: "added", contract: "The over-bound run's machine envelope and human summary carry the bounded command line; the delivery token stays `max-restarts` and no error identity is added."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change sets no network egress policy; `webfetch` and `websearch` keep the base policy and are out of scope."}
+    - {id: "NG-02", statement: "This change adds no generated per-lane sandbox document and no wider harness sandbox design; that is a product-level containment contract for `@decision-advisor`."}
+    - {id: "NG-03", statement: "This change adds no tool-call bound to the Claude Code adapter; its one-shot invocation keeps its delivered timeout."}
+    - {id: "NG-04", statement: "This change rewrites no unrelated prompt wording; the seat edit is the additive state stanza only."}
+    - {id: "NG-05", statement: "This change does not alter the stall ladder's restart ordering or the delivered `timed-out` token; the over-bound call is a new terminal input to the delivered arm."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a path outside a lane's checkout, worktree, state root and temporary directory, when the lane's resolved harness configuration evaluates a read, glob or grep, then the call is denied and the refusal names the external directory; a path inside the worktree or under `~/.jaiship-state/**` is allowed, and an edit outside or to the state root is denied."}
+  - {id: "AC-02", type: "example", statement: "Given a running tool call older than `lane.tool-call-bound`, when the dispatch liveness watch evaluates on its injected cadence, then the session is terminated through the capability-gated terminate and the lane's run ends `timed-out` with the `max-restarts` token, carrying the call's command line in the machine envelope and the human summary, while a call under the bound and a long non-tool session leave the run continuing."}
+  - {id: "AC-03", type: "example", statement: "Given a lane running in a worktree at the change branch tip on the reference host, when it attempts a search of the home directory, then the search is refused with the directory named and the lane continues; the observation is recorded on the pull request."}
+  - {id: "AC-04", type: "property", statement: "Given every seat's prompt and the built lifecycle prompt, when they are read together, then each names where the state it may need lives and none instructs a filesystem search for state."}
+  - {id: "AC-05", type: "property", statement: "Given the declared default `lane.tool-call-bound` and the measured full-battery duration of 1,187,336 ms, when the default is evaluated, then it exceeds that duration with the stated headroom so an ordinary gate run is never terminated, and a value of 0 disables the bound."}
+facts:
+  - {id: "VFACT-01", statement: "The committed lane harness configuration declares no permission block today.",
+     check: {kind: "read", target: ".opencode/opencode.jsonc", observed: "The file declares `$schema`, `default_agent`, `mcp`, `tools` and an `agent` model-reference block, and carries no `permissions` key."}}
+  - {id: "VFACT-02", statement: "The installed harness is inside the supported window and its V2 permission surface is the ordered action/resource/effect model.",
+     check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_SUPPORTED_VERSION_WINDOW", observed: "The window is `2.3` plus one previous minor `2.2`; the installed `opencode --version` answers `2.3.2`, inside the window, and V2 orders permission rules by `action`, `resource`, `effect` with `external_directory` as the external boundary."}}
+  - {id: "VFACT-03", statement: "The product's default state root is derived from the brand as `~/.jaiship-state`, and a linked worktree resolves one clone identity.",
+     check: {kind: "read", target: "packages/core/src/branding/index.ts#stateDirectoryName", observed: "`stateDirectoryName` is `dotDir(effectiveName)` plus `-state`, so the working name `jaiship` derives `.jaiship-state` under the home directory; the state-layer page states a linked worktree opens the same store."}}
+  - {id: "VFACT-04", statement: "The opencode adapter decodes `tool_use` frames only for a reported tool failure, so it observes no running call.",
+     check: {kind: "read", target: "packages/adapters/src/harness/opencode.ts#accumulate", observed: "The `tool_use` branch reads `part.state` and sets `toolFailure` only when `state.status === 'error'`; it captures no start instant and no tool input."}}
+  - {id: "VFACT-05", statement: "The observed current session store carries a part table with a type, timestamps and a JSON data column.",
+     check: {kind: "read", target: "tests/fixtures/harness/opencode-store/current-generation.ts#CURRENT_PART_DDL", observed: "`session_part` carries `message_id`, `session_id`, `ordinal`, `type`, `call_id`, `time_created`, `time_updated` and a JSON `data` column."}}
+  - {id: "VFACT-06", statement: "The dispatch run path polls progress-based liveness and has no tool-call bound.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch.ts#observeLiveness", observed: "The run path evaluates the harness liveness report on `lane.liveness-interval` and records the verdict trail; it reads no running tool call and applies no per-call bound."}}
+  - {id: "VFACT-07", statement: "The shared classifier maps a timeout to `timed-out` and the delivery token `max-restarts`.",
+     check: {kind: "read", target: "doc/spec/features/feature-harness-adapters.md#Classification", observed: "The classification table maps `timed-out` (bounded invocation timed out) to the token `max-restarts`; no other timeout input exists."}}
+  - {id: "VFACT-08", statement: "The `lane` policy branch declares ten keys and no tool-call bound, and defaults `ci-wait` to 1,800,000 ms.",
+     check: {kind: "read", target: "packages/core/src/config/catalog.ts#LANE_DEFAULTS", observed: "`LANE_DEFAULTS` carries `maxConcurrentLanes`, `minPaidBalancePerLane`, `ciWaitMs: 1_800_000` and `resumeStartBoundMs`; `LANE_BRANCH` declares ten fields and none is a tool-call bound."}}
+  - {id: "VFACT-09", statement: "The first full battery run measured 1,618 files and 1,187,336 ms total.",
+     check: {kind: "read", target: "scripts/gate/affected-tests.yaml#budgetMs", observed: "The header records the first full battery run on 2026-12-01: 1 618 files, 1 187 336 ms total, median 23 ms; `budgetMs` is 5000 and is report-only."}}
+  - {id: "VFACT-10", statement: "The seat-binding invariant reads the committed harness configuration and asserts only the model-reference block.",
+     check: {kind: "read", target: "scripts/checks/harness-seat-binding.ts#DISCOVERED_CONFIGURATIONS", observed: "`DISCOVERED_CONFIGURATIONS` is `.opencode/opencode.jsonc` and `.opencode/opencode.json`; the invariant asserts the committed agent model-reference block and reads no `permissions` block."}}
+  - {id: "VFACT-11", statement: "CI regenerates the Claude plugin and fails when the generated tree is stale.",
+     check: {kind: "read", target: ".github/workflows/ci.yml#jobs.verify-claude-build", observed: "The `verify-claude-build` job runs `./scripts/build-claude-plugin.sh --verbose`, stages `.ados-claude/` and fails with the stale-plugin error when the tree differs."}}
+  - {id: "VFACT-12", statement: "The prompt-conformance scan reads a committed inventory of lifecycle prompts and their required and forbidden literals.",
+     check: {kind: "read", target: "scripts/checks/prompt-conformance.ts#PROMPT_INVENTORY_PATH", observed: "`PROMPT_INVENTORY_PATH` is `tests/fixtures/prompt-inventory/lifecycle.json`; the inventory lists the lifecycle prompts including `pm.md`, `coder.md`, `contract-author.md`, `reviewer.md` and `runner.md`."}}
+  - {id: "VFACT-13", statement: "A dispatch lane spawns the `pm` identity with the deterministic `ticket-<REF>` title in its worktree.",
+     check: {kind: "read", target: "doc/spec/features/feature-dispatch-engine.md#Spawn identity, title, and lifecycle prompt", observed: "A fresh spawn receives the caller agent identity `pm`, the resolved single-seat binding and the title `ticket-<REF>`, and a provisioned lane's spawn and resume carry the lane's worktree as the descriptor working directory."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where does the lane containment live, and how is the denial expressed?", choice: "A top-level `permissions` block in the committed `.opencode/opencode.jsonc`, which the lane loads from its worktree: `external_directory` denies `*` first, then allows `~/.jaiship-state/**`; `read`/`edit`/`glob`/`grep` external paths are checked against `external_directory` before their own rules, and a denial names the boundary; the worktree's `tmp/**` is inside the Location.",
+   why: "The committed file is the lane's resolved harness configuration, no per-lane document is generated today, and V2 applies `external_directory` to glob and grep search paths before their own rules, so the search class is covered.", consequences: ["The global rule applies to every seat, including subagents.", "The state root is readable but not editable from tools; product writes go through the CLI.", "Network egress is unchanged and declared a non-goal.", "The manual reference-host check runs in a worktree at the change branch tip because the lane's own worktree is at the base."], status: "accepted"}
+  - {id: "DEC-02", question: "How is a tool call bounded, where is the bound declared, and what is its default?", choice: "`lane.tool-call-bound` (ms, default 2,700,000, 0 disables) is evaluated by the dispatch liveness watch from a bounded read-only read of the session's persisted running tool part through the existing `session-introspection` capability, because the JSONL stream emits `tool_use` only at completion.",
+   why: "The stream exposes no running tool state, the store is the only harness-native source of a running call's input and start, and 2,700,000 ms is more than twice the measured 1,187,336 ms full battery so an ordinary gate run is never terminated.", consequences: ["The bound applies to opencode, the only adapter declaring both `session-introspection` and `terminate`.", "A store that cannot answer leaves the bound absent rather than fabricating a call.", "A repository raises the key for a legitimate call longer than the default; 0 disables it."], status: "accepted"}
+  - {id: "DEC-03", question: "Which classified outcome identifies an over-bound call, and where does its command line ride?", choice: "The delivered `timed-out` outcome with the `max-restarts` token; the engine terminates the session through the capability-gated terminate, adds no restart ordinal, and carries the bounded command line in the machine envelope's additive `detail.commandLine` and the human summary.",
+   why: "The ticket asks for a classified outcome carrying the command line and no new identity; the classifier already owns the timeout arm.", consequences: ["An over-bound call is terminal; the operator re-dispatches after fixing the cause.", "The envelope gains one additive detail field, not a new token or error row.", "A terminate-incapable composition composes no bound."], status: "accepted"}
+  - {id: "DEC-04", question: "How does every seat learn where its state lives?", choice: "One compact state stanza in every agent definition and one State detection sentence in the built lifecycle prompt, naming the change folder's typed stores, `~/.jaiship-state/**`, `.ai/memory/**` and `.ai/local/**`, and stating that state is never searched for.",
+   why: "Required behaviour 2 says no seat searches for state and each seat's prompt names where the state it may need lives; a shared additive stanza is the smallest edit that covers every seat.", consequences: ["All 24 agent definitions change, and `.ados-claude/` is regenerated in the same phase.", "A deterministic property test pins the stanza and the no-search instruction.", "Unrelated prompt wording is untouched."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the containment become a product-level contract covering network egress and generated per-lane sandboxes?",
+   default: "No in this change; a wider containment contract sets precedent beyond this ticket and is a new product-level decision that consults `@decision-advisor`, while this change keeps the committed rule block and declares network egress a non-goal."}
+  - {id: "OQ-02", question: "Does every supported harness generation persist a running tool part the bound can read?",
+   default: "Proceed on the observed `session_part` shape; a generation that cannot answer leaves the bound absent and disclosed rather than fabricated, and the manual reference-host check records the observed answer."}
+  - {id: "OQ-03", question: "Where and when is the reference-host manual check performed, given the lane's own worktree is at the base?",
+   default: "On a scratch worktree at the change branch tip that carries the new permission block, recorded on the pull request as the ticket asks; it is not a merge gate and the lane's live worktree is not the check target."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The committed lane configuration refuses an external read, glob or grep with the directory named and allows the worktree and state root.", observable: "The verdict the committed `.opencode/opencode.jsonc` permission rules produce for a set of absolute paths, evaluated with the V2 last-match, wildcard, home-expansion and external-directory-before-tool ordering.", predicate: "A read, glob or grep path outside the worktree and state root is denied and the refusal resource names that external directory; a path inside the worktree or under `~/.jaiship-state/**` is allowed; an edit outside or to the state root is denied; a read of a worktree file is allowed.", method: "test", notProven: "It does not run the real harness binary; it evaluates the committed configuration's rules, and the manual check covers the live session.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "An over-bound running tool call ends the run as a classified timeout carrying the command line, and an under-bound call or a long non-tool session continues.", observable: "The dispatch run result and machine envelope over an injected running-tool-call read, an injected clock and a terminate double.", predicate: "At an observed call age above `lane.tool-call-bound` the result is terminal `timed-out` with token `max-restarts` and `detail.commandLine` equal to the fixture command, one terminate call is made and no restart ordinal is consumed; at an age below the bound and for a long session with no running call the run continues and no terminate is made.", method: "test", notProven: "It does not read the live harness store; the running-tool read is injected, and the live shape is the declared residual.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "On the reference host a home-directory search is refused and the lane continues.", observable: "A lane session in a scratch worktree at the change tip that attempts a home-directory search, and the lane's continued run.", predicate: "The search is refused with the external directory named, no home-directory result is returned, and the session continues to its next action; the observation is recorded on the pull request.", method: "manual", notProven: "A manual reference-host check is a reviewer obligation, not a gate; it depends on the change's committed block being present in the worktree.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Every seat prompt and the built lifecycle prompt name where state lives and none instructs a filesystem search for state.", observable: "Every file under `.opencode/agents/` and the built lifecycle prompt text, scanned for the state stanza and for a search instruction.", predicate: "Every agent definition and the built prompt carries the stanza naming the change folder, `~/.jaiship-state`, `.ai/memory` and `.ai/local`, states that state is never searched for, and no scanned prompt instructs a filesystem search for a state file.", method: "test", notProven: "It checks the prompt text, not a model's compliance; the containment rules and the bound are the mechanical backstops.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The default bound exceeds the measured full battery with headroom and 0 disables it.", observable: "The resolved `lane.tool-call-bound` default, the measured full-battery duration recorded in `scripts/gate/affected-tests.yaml`, and the resolved value for a declared 0.", predicate: "The default is greater than 1,187,336 ms by at least a 2x margin, a 0 resolves to a disabled bound that never fires, and the declared default equals the shipped value.", method: "test", notProven: "It proves the declared default against one measured run, not every host's gate duration; a slower host is the declared risk.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/checks/harness-lane-containment.test.ts", case: "the committed lane configuration denies external read/glob/grep paths naming the directory, allows the worktree and ~/.jaiship-state, and denies external and state-root edits"}
+    - {id: "TC-02", path: "tests/behaviour/dispatch-tool-call-bound.test.ts", case: "an over-bound running tool call ends the run timed-out/max-restarts with the command line, one terminate and no restart, while an under-bound call and a long non-tool session continue"}
+    - {id: "TC-03", path: "tests/checks/seat-prompts-name-state.test.ts", case: "every agent definition and the built lifecycle prompt carries the state stanza and no prompt instructs a filesystem search for state"}
+    - {id: "TC-04", path: "tests/checks/tool-call-bound-default.test.ts", case: "the declared default bound exceeds the measured full-battery duration with the stated headroom and 0 disables the bound"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Enforce lane containment in the committed harness configuration"
+      goal: "Add the lockstep changeset first, then the committed permissions block and the resolved-configuration fixture that pins the denial and its named directory."
+      criteria: ["AC-01"]
+      paths:
+        - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
+        - ".opencode/opencode.jsonc"
+        - {path: "tests/checks/harness-lane-containment.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the lockstep minor changeset for the five fixed packages before the first gate run, as release precondition F-10 requires."
+          paths:
+            - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
+          verify: [{gate: "ts-publish-guard"}]
+        - id: "PH-01-S02"
+          action: "Add the top-level permissions block to the committed harness configuration and the resolved-configuration fixture that asserts the external denial names the directory, the worktree and state root are allowed, and external and state-root edits are denied."
+          paths:
+            - ".opencode/opencode.jsonc"
+            - {path: "tests/checks/harness-lane-containment.test.ts", edit: "add"}
+          verify: [{gate: "ts-test"}]
+      verify: [{gate: "ts-aggregate"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Declare where state lives in every seat prompt"
+      goal: "Add the state stanza to every agent definition and the built lifecycle prompt, pin it with a property test, and regenerate the Claude plugin."
+      criteria: ["AC-04"]
+      paths:
+        - ".opencode/agents/"
+        - ".ados-claude/"
+        - "packages/core/src/domain/dispatch-prompt.ts"
+        - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the no-search instruction."
+          paths:
+            - ".opencode/agents/"
+            - "packages/core/src/domain/dispatch-prompt.ts"
+            - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
+          verify: [{gate: "ts-test"}]
+        - id: "PH-02-S02"
+          action: "Regenerate the Claude plugin from the edited definitions so the generated tree is current."
+          paths:
+            - ".ados-claude/"
+          verify: [{gate: "verify-claude-build"}]
+      verify: [{gate: "ts-aggregate"}, {gate: "verify-claude-build"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Bound a tool call in the dispatch liveness watch"
+      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour and the default."
+      criteria: ["AC-02", "AC-05"]
+      paths:
+        - "packages/core/src/config/catalog.ts"
+        - "packages/core/src/contracts/harness.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/core/src/domain/dispatch-tool-call.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/adapters/src/harness/opencode-transcript.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "add"}
+        - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Declare `lane.tool-call-bound` with its 2,700,000 ms default and the 0-disabled rule, and add the pure over-bound decision."
+          paths:
+            - "packages/core/src/config/catalog.ts"
+            - "packages/core/src/domain/dispatch-tool-call.ts"
+            - "packages/core/src/domain/index.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Read the session's running tool call through the transcript reader, evaluate the bound in the liveness watch, terminate through the capability-gated terminate, and carry the command line in the terminal timed-out result and envelope without a restart ordinal."
+          paths:
+            - "packages/core/src/contracts/harness.ts"
+            - "packages/core/src/contracts/index.ts"
+            - "packages/core/src/app/dispatch.ts"
+            - "packages/adapters/src/harness/opencode-transcript.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S03"
+          action: "Add the injected-clock behaviour test and the default-headroom test."
+          paths:
+            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "add"}
+            - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
+          verify: [{gate: "ts-test"}]
+      verify: [{gate: "ts-aggregate"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Reconcile the current-truth docs and record the release"
+      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+      paths:
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/guides/engine-first-operations.md"
+      steps:
+        - id: "PH-04-S01"
+          action: "State the permission block and its boundary on the harness-adapters page, the tool-call-bounded terminal arm on the dispatch-engine page, the state locations on the state-layer page and the operator note, and keep every page's `ados_distribution` marker current."
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "containment-mechanism", readBy: ["coder", "reviewer"], text: "The lane's resolved harness configuration is the committed `.opencode/opencode.jsonc`, which the lane loads from its worktree; no per-lane document is generated today. The installed harness is 2.3.2, inside the supported 2.3/2.2 window. V2 permissions are ordered `action`/`resource`/`effect` rules with last-match precedence; `external_directory` is the canonical external boundary and is checked before `read`/`edit` for external paths and before `glob`/`grep` for an external search path, so a search is covered by the same rule. Author it as `{action: 'external_directory', resource: '*', effect: 'deny'}`, then `{action: 'external_directory', resource: '~/.jaiship-state/*', effect: 'allow'}` and the same for `/**`, then `{action: 'read', resource: '~/.jaiship-state/*', effect: 'allow'}` and `/**`, then `{action: 'edit', resource: '~/.jaiship-state/*', effect: 'deny'}` and `/**`. The worktree's `tmp/**` is inside the Location and needs no rule. A denial names the external directory (`<dir>/*`). Network egress is unchanged and declared a non-goal; external edits are denied by the same boundary. Source: https://opencode.ai/docs/permissions and https://opencode.ai/docs/config. The manual reference-host check runs in a scratch worktree at the change branch tip, not in this lane's base worktree."}
+  - {name: "tool-call-bound-mechanism", readBy: ["coder", "reviewer"], text: "The `--format json` stream emits `tool_use` only when a tool finishes; the v2.3.2 noninteractive renderer skips running tool parts and the pinned capture in `tests/fixtures/harness/stream/README.md` carries only a final tool part. The only running-call source is the harness's persisted `session_part` row (`type`, `time_created`/`time_updated`, JSON `data` with `state.status` and `state.input`), read read-only through the existing `session-introspection` capability. Evaluate the bound in the dispatch liveness watch at `lane.liveness-interval`; on an age above `lane.tool-call-bound`, terminate through the capability-gated terminate with the delivered `coordinator.kill-grace`, classify the terminal attempt `timed-out` with the `max-restarts` token, add no restart ordinal, and carry a bounded command line (bash `input.command`, otherwise a rendered tool plus its input) in `detail.commandLine` and the summary. The default 2,700,000 ms is more than twice the measured 1,187,336 ms full battery; `0` disables the bound, and a slower host raises the key. The bound applies to opencode only because Claude Code declares both `session-introspection` and `terminate` as gaps. A store that cannot answer leaves the bound absent and disclosed."}
+  - {name: "seat-state-locations", readBy: ["coder", "reviewer"], text: "Add one compact stanza to every file under `.opencode/agents/` and one sentence to the State detection section of `buildLifecyclePrompt`. The stanza names the change folder's typed state (`chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/`), the clone state root `~/.jaiship-state/**` opened only through the typed command that owns it, memory under `.ai/memory/**` and scratch under `.ai/local/**`, and states that a state file is never searched for. Keep the edit additive: no unrelated prompt wording changes. Regenerate `.ados-claude/` with `scripts/build-claude-plugin.sh` in the same phase; the `verify-claude-build` gate fails a stale generated tree, and `ts-test`/`ts-aggregate` run the prompt-conformance and V1-frontmatter invariants."}
