@@ -862,3 +862,28 @@ notes:
       check:no-shell PASS; git diff --check clean."
     type: delivery
     date: "2026-12-06"
+  - text: "Plan phase PH-02 complete (id 2, pure domain rules): commit
+      e7823f7e6. Landed the one failure-classification row
+      (DISPATCH_FAILURE_KINDS six, row resume-not-started: partial /
+      premature-end / user-validation / one attempt / dispatch-session-family,
+      no corroboration; every delivered row byte-identical), the new pure module
+      packages/core/src/domain/dispatch-resume-observation.ts (the start step A1
+      to A3, the end step B1 to B3 with the previous run's stale end ignored, the
+      in-flight predicate, the read/wait budget, and the ladder decision C0' to
+      C0g routed by the end's own outcome after ANY act), the sessionActivity
+      predicate and the last-message final comparison in
+      dispatch-operator-view.ts, the domain and package export surfaces, the
+      no-shell static surface, the source inventory and the new unit suite. One
+      placement note, reported: the plan allows the final comparison 'in one of
+      this phase's two edited domain modules'; it lives in
+      dispatch-operator-view.ts beside the status predicate (the operator-read
+      home) rather than in dispatch-result.ts, and the phase's declared file set
+      is unchanged. Tests: pnpm typecheck PASS;
+      tests/behaviour/dispatch-resume-observation-rules.test.ts (new, 25 cells)
+      PASS; dispatch-contract-invariance, dispatch-additive-stability,
+      dispatch-token-closure, dispatch-token-home, dispatch-contract,
+      delivery-result-contract, content-inventory, no-shell-dispatch PASS;
+      pnpm check:no-shell (54 surface files) and check:boundaries PASS;
+      git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
