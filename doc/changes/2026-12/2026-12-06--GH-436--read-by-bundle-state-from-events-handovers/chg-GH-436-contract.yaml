@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 27
+revision: 28
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -506,7 +506,6 @@ work:
       paths:
         - {path: "packages/core/src/domain/state-apply.ts", edit: "add"}
         - "packages/cli/src/commands/state.ts"
-        - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/"
       steps:
