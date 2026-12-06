@@ -8,7 +8,7 @@ phases:
   specification: { started: null, completed: 2026-12-06T15:11:55.367Z }
   test_planning: { started: null, completed: 2026-12-06T15:13:01.766Z }
   delivery_planning: { started: null, completed: 2026-12-06T15:14:44.199Z }
-  dor_check: { started: null, completed: null }
+  dor_check: { started: null, completed: 2026-12-06T15:23:23.751Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
@@ -129,6 +129,19 @@ notes:
       decision about where a check lives must be written in the same terms as
       the proof's observable. Caught before implementation; no code rework."
     type: retro
+    date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: READY (10/10 facets pass; 0 critical, 0 major, 0
+      minor, 2 non-blocking nits). Verdict file:
+      readiness-review/readiness-iter-3.md. The two majors from iteration 2 are
+      closed: AC-07/PROOF-07/TC-06 prove the production composition reads the
+      above-2,048-node contract through contract show and contract ids, and
+      DEC-04 now places the basename test inside resolveAnchorInContent. The
+      residual risks are non-blocking: RSK-05 (S01's authored-red expect-exit-1
+      is admitted correctly when PH-01 and PH-02 run in one invocation) and
+      PROOF-07's green-on-base preservation claim. Nits: the tool-allocated
+      API-01/API-2 id width and PROOF-07's base-leg import caveat. Delivery is
+      unblocked."
+    type: info
     date: "2026-12-06"
   - text: "Documentation impact to reconcile in phase 7: the plan-schema page's
       artifact-precedence and edge-case text should state that a contract
