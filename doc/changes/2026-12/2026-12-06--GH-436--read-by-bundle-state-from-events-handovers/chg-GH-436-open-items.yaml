@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-436"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-565e0087a620819c2a5b08ec4b7880d3"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "The contract-author seat cannot run: the zai-coding-plan provider answers Weekly/Monthly Limit Exhausted, reset 2026-12-11T13:53:15Z. In the declared delivery profile the same provider serves contract-author, readiness-reviewer, reviewer, toolsmith, decision-advisor and ceo, so contract authoring, the Definition of Ready gate, the independent review, any advisor decision record and the agent-definition phase are unavailable. The paid profile declares every seat on deepseek and the preference chain is delivery with paid as its fallback, but this dispatch session bound the delivery seats into the harness at start and the CLI availability probe is park-only, so a mid-session subagent cannot re-resolve. Recommendation: re-bind the six zai seats to deepseek as CEO-D-177 and CEO-D-178 did for GH-435, or start the lane session under the paid profile, then resume the contract authoring. Nothing is lost or skipped: the branch head is 4652a6800 with clarify_scope complete and the blocker recorded in pm-notes, no contract byte was authored, and no gate was bypassed."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-06T12:21:44.885Z"
+    expires: "2026-12-11T13:53:15Z"
+    default: "park the lane until the 2026-12-11T13:53:15Z reset and resume the contract authoring then; no seat is re-bound and no gate is skipped by the agent"
+decisions: []
