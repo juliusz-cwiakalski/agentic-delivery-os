@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-436"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-6838032006b8b84523abe1021c4bc2fd"
+  key: "idem-9975bda2303c5a8befc90e453ff6c0ff"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "The plan reader cannot read this change's contract, so delivery planning cannot pass and delivery cannot stage a new file. jaiship plan validate GH-436 exits 1 with plan.schema.invalid field=artifact, detail unreadable plan artifact; the contract itself is valid, because contract show and contract ids parse it. Cause: packages/adapters/src/file/yaml-parser.ts line 187 keys the node budget on the document name and uses the contract budget only when the name is exactly contract, while packages/cli/src/edge.ts line 980, inside resolvePlanRead, passes the contract's full path instead, so the plan read is budgeted at 2048 nodes and this 3887-node contract is refused; packages/cli/src/production.ts line 8590 passes the name and parses the same file fine. Consequence confirmed by commit --dry-run: degradedScope plan-absent and a staged set of the change folder alone, so no new file can be committed and delivery is impossible. The fix is already declared in this change as AC-39, PROOF-40, TC-39, DEC-28 and step PH-02-S05: read the plan source of a contract as a contract. Decision needed: A, recommended, authorize landing that one-line change as this change's first code commit, which is stageable today as a tracked modification in declared scope, then rebuild and install the product from this branch so the lane's own plan read works, reversible with install rollback and realigned to main-tools at the next lane start; or B, deliver the fix as its own small ticket first, merge it, let the standard upgrade bring the host product to the tip, then resume this lane from b391e3a14. A waiver is not offered: with plan-absent staging the lane cannot add a file."
-    owner: "juliusz-cwiakalski"
-    askedAt: "2026-12-06T13:50:01.219Z"
-    expires: "2026-12-13T00:00:00Z"
-    default: "park the lane at delivery planning and report, with no host install and no code commit, until the owner chooses route A or route B"
+questions: []
 decisions: []
