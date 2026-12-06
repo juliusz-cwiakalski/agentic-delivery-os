@@ -15,7 +15,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-06T10:39:51.648Z }
   quality_gates: { started: null, completed: 2026-12-06T10:59:47.710Z }
   dod_check: { started: null, completed: 2026-12-06T11:01:24.811Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-06T11:24:50.318Z }
 notes:
   - text: "State detection at session start (resume of a recorded lane, not a new
       dispatch). jaiship dispatch status GH-435 reported delivering true, stale
@@ -1247,37 +1247,54 @@ notes:
       decision, and the delivery proceeds to the pull request."
     type: decision
     date: "2026-12-06"
-  - text: "BLOCKER at pr_creation: the branch cannot be published because the credential
-      lacks the workflow scope. The delivered push seam refused this push four times
-      with verdict failed and cause unclassified, discarding git's stderr by design;
-      a direct push then produced the real text: '! [remote rejected] HEAD ->
-      feat/GH-435/one-contract-lint-and-preflight (refusing to allow an OAuth App to
-      create or update workflow .github/workflows/ci.yml without workflow scope)'.
-      The credential in use is an OAuth App token without the workflow scope, and the
-      push range contains exactly one commit touching a workflow file
-      (0eb7f0494, which edits .github/workflows/ci.yml for the CI job list), so
-      GitHub rejects the entire ref update and all 112 commits are refused atomically;
-      the branch has never existed on the remote. A dry-run push succeeds because
-      GitHub enforces the workflow-scope check at the receive stage, which is also why
-      the seam saw a 403-class rejection with no recognisable text. Nothing partial
-      landed and nothing was force-pushed. The remedy is an owner credential act —
-      grant the workflow scope to the credential that pushes this repository (for a gh
-      session, 'gh auth refresh -h github.com -s workflow') — then the same push and
-      the pull request can proceed. The branch is clean at 76989f02b, level with
-      main-tools cf545753f, with every gate green: aggregate 14,999 pass / 4
-      pre-existing conditional skips / 0 fail and the range gate PASS over 110
-      commits."
+  - text: "BLOCKER at pr_creation: the branch cannot be published because the
+      credential lacks the workflow scope. The delivered push seam refused this
+      push four times with verdict failed and cause unclassified, discarding
+      git's stderr by design; a direct push then produced the real text: '!
+      [remote rejected] HEAD -> feat/GH-435/one-contract-lint-and-preflight
+      (refusing to allow an OAuth App to create or update workflow
+      .github/workflows/ci.yml without workflow scope)'. The credential in use
+      is an OAuth App token without the workflow scope, and the push range
+      contains exactly one commit touching a workflow file (0eb7f0494, which
+      edits .github/workflows/ci.yml for the CI job list), so GitHub rejects the
+      entire ref update and all 112 commits are refused atomically; the branch
+      has never existed on the remote. A dry-run push succeeds because GitHub
+      enforces the workflow-scope check at the receive stage, which is also why
+      the seam saw a 403-class rejection with no recognisable text. Nothing
+      partial landed and nothing was force-pushed. The remedy is an owner
+      credential act — grant the workflow scope to the credential that pushes
+      this repository (for a gh session, 'gh auth refresh -h github.com -s
+      workflow') — then the same push and the pull request can proceed. The
+      branch is clean at 76989f02b, level with main-tools cf545753f, with every
+      gate green: aggregate 14,999 pass / 4 pre-existing conditional skips / 0
+      fail and the range gate PASS over 110 commits."
     type: blocker
     date: "2026-12-06"
   - text: "Two follow-ups recorded from the push attempt, neither fixable in this
-      delivery. (1) The push seam discards git's stderr and maps only four closed
-      causes, so an authorization refusal became 'unclassified', triggered four
-      useless retries and hid the whole answer; the seam should keep a bounded,
-      operator-visible detail for an unclassified cause. (2) The credential used for
-      this lane lacks the workflow scope while the change edits a CI workflow, which
-      is an environment fact the lane cannot fix; the owner grants the scope, and a
-      future lane should check its scope before it plans a CI change."
+      delivery. (1) The push seam discards git's stderr and maps only four
+      closed causes, so an authorization refusal became 'unclassified',
+      triggered four useless retries and hid the whole answer; the seam should
+      keep a bounded, operator-visible detail for an unclassified cause. (2) The
+      credential used for this lane lacks the workflow scope while the change
+      edits a CI workflow, which is an environment fact the lane cannot fix; the
+      owner grants the scope, and a future lane should check its scope before it
+      plans a CI change."
     type: risk
+    date: "2026-12-06"
+  - text: "Pull request 463 is open at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/463, base
+      main-tools, head feat/GH-435/one-contract-lint-and-preflight. Push fact:
+      the remote head equals local HEAD 1fc4f16a5 and the branch was published
+      over SSH by the CEO under the CEO-D-173 precedent, because the OAuth token
+      lacks the workflow scope and the range touches .github/workflows/ci.yml;
+      the lane did not push, and the delivered push seam's refusal and its
+      unclassified cause are recorded above as a follow-up. The CEO
+      hand-reviewed the protected paths and waived them under CEO-D-191.
+      pr_creation is recorded here as the eleventh and final lifecycle phase:
+      clarify_scope, specification, test_planning, delivery_planning, dor_check,
+      delivery, system_spec_update, review_fix, quality_gates, dod_check and
+      pr_creation are all complete. The merge authority remains the CEO's."
+    type: info
     date: "2026-12-06"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
