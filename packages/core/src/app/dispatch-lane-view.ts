@@ -135,7 +135,7 @@ export const readOperatorStatus = async (input: {
    */
   readonly sessionActivityRead?: DispatchTranscriptRead;
   /** GH-426: the adapter's declared `session-introspection` support, as data. */
-  readonly supportsSessionIntrospection?: boolean;
+  readonly supportsSessionIntrospection?: (kind: DispatchLaneRecord["harnessKind"]) => boolean;
 }): Promise<OperatorStatusRead> => {
   const read = readDispatchLanes(input.store);
   if (!read.ok) return { ok: false, code: read.code, path: read.path };
@@ -171,8 +171,11 @@ export const readOperatorStatus = async (input: {
   // cannot answer. The state-store read budget is untouched: this is the
   // introspection seam, not a state-store read.
   const sessionActivityRead = input.sessionActivityRead;
+  // An uncomposed capability FAILS CLOSED: the fact is produced only when the
+  // composition declares the capability for this lane's harness (the posture
+  // battery's zero-transcript-call pin depends on it).
   const capabilityDeclared =
-    input.supportsSessionIntrospection ?? sessionActivityRead !== undefined;
+    record === undefined ? false : input.supportsSessionIntrospection?.(record.harnessKind) === true;
   const sessionActivity =
     record === undefined ||
     record.sessionId.length === 0 ||

@@ -8461,6 +8461,16 @@ export const createDispatchOperatorRuntime = (
           probe: composition.probe,
           ...(composition.behind === undefined ? {} : { readBehind: composition.behind }),
           ...(composition.seatFacts === undefined ? {} : { seatFacts: composition.seatFacts }),
+          // GH-426 DM-2, DEC-6: the gated run-state read, passed only when both
+          // the read and the declared capability are composed. An uncomposed
+          // read keeps the fact absent and every delivered answer byte-identical
+          // (the seatFacts precedent).
+          ...(composition.transcript === undefined
+            ? {}
+            : { sessionActivityRead: composition.transcript }),
+          ...(composition.supportsIntrospection === undefined
+            ? {}
+            : { supportsSessionIntrospection: composition.supportsIntrospection }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
         return { ok: true as const, data: read.data };

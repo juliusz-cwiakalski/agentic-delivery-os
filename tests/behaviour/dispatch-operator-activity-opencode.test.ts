@@ -142,3 +142,33 @@ describe("TC-SACT-006 step 7 the read bound and the content face", () => {
     expect(Object.keys(result.run ?? {}).sort()).toEqual(["endedAt", "outcome", "startedAt"]);
   });
 });
+
+describe("TC-SACT-006 step 6 the real reader behind one end-to-end status answer", () => {
+  test("a working row derives sessionActivity from the real run columns", async () => {
+    const { createOperatorHarness, OPERATOR_REF } = await import(
+      "../fixtures/dispatch/operator/harness"
+    );
+    const { createRealTranscriptRead } = await import("../fixtures/dispatch/operator/transcript");
+    const store = buildOpencodeStore({
+      runLifecycle: { startedAt: 1_700_000_010_000, endedAt: null, outcome: null },
+    });
+    const harness = createOperatorHarness({
+      label: "gh426-sact-006-e2e",
+      transcriptRead: createRealTranscriptRead({ storePath: store.path }),
+      supportsIntrospection: () => true,
+    });
+    try {
+      harness.seedLane({ ref: OPERATOR_REF, state: "active", sessionId: ROOT_SESSION });
+      const result = await harness.run(["dispatch", "status", OPERATOR_REF, "--json"]);
+      const data = result.envelope?.data as
+        | { readonly sessionActivity?: { readonly state?: string; readonly lastActivityAt?: string | null } }
+        | undefined;
+      expect(data?.sessionActivity).toEqual({
+        state: "working",
+        lastActivityAt: iso(1_700_000_010_000),
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+});

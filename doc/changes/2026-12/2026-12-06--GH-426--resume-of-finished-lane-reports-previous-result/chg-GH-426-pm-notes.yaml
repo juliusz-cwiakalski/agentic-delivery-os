@@ -1041,3 +1041,36 @@ notes:
       clean."
     type: delivery
     date: "2026-12-06"
+  - text: "Plan phase PH-06 complete (id 6, the sessionActivity fact end to end):
+      the operator runtime's status call site now passes the gated run-state read
+      and the declared capability (mapped from the composition's transcript seam),
+      the renderer appends the two additive lines for a PRESENT fact only (all
+      three states, `unknown` included; a null instant renders `none`), and the
+      gate fails closed when no capability is declared. Delivered: the two
+      explicitly captured goldens (status-session-activity-working/idle, each
+      differing from the preserved page by exactly its two lines and distinct
+      from each other), the golden suite (six cells: the fact-absent arm adds
+      nothing and the preserved golden is unedited, both new renderings, the
+      two-line delta, `unknown` as preserved-plus-two, the machine payload's
+      byte difference), the status-activity behaviour suite (working, idle
+      including the exact end==start boundary, unknown with a null instant, an
+      undeclared capability failing closed with zero reads, and the one gated
+      read), and the end-to-end cell that derives `working` from a REAL built
+      store's run columns through the operator harness. Two pin moves, disclosed:
+      dispatch-operator-posture's transcript-call pins now state the NFR-3 truth
+      (one gated status read plus last-message's own read) because this home
+      declares the capability by default, so the plan's 'the posture pin stays
+      green unedited' is stale; and dispatch-operator-grammar's status key set
+      gains the one additive `sessionActivity` member. Tests: pnpm typecheck
+      PASS; tests/golden, the whole tests/conformance/dispatch directory, the
+      two new suites, dispatch-status-park, dispatch-additive-stability,
+      dispatch-operator-latency, dispatch-doc-conformance,
+      operator-contract-invariance, delivery-result-contract,
+      dispatch-bash-authority and dispatch-token-home PASS (642 cells);
+      pnpm check:no-shell clean; git diff --check clean. Figures asserted as the
+      spec states them: the 60 000 ms withhold is the delivered hand-off and not
+      the ladder's cost, the ladder's own wait is 80 000 ms on a capable
+      composition and 30 000 ms where no act is available or composed, and 140
+      000 ms is the aggregate from collection resolution."
+    type: delivery
+    date: "2026-12-06"

@@ -193,7 +193,11 @@ describe("TC-RO the read-only posture", () => {
       // GH-413 + GH-416: one lane read, one park read, and one lane-push read.
       expect(h.counters.readRecords - statusBefore).toBe(3);
       expect(logFs.records.filter((record) => record.op === "list")).toHaveLength(0);
-      expect(transcript.calls).toHaveLength(0);
+      // GH-426 DM-2, NFR-3: the ONE gated run-state read. The lane carries a
+      // session identity and this home declares `session-introspection`, so the
+      // status answer takes exactly one bounded transcript read — the state
+      // store's three reads above are unchanged by it.
+      expect(transcript.calls).toHaveLength(1);
 
       const logBefore = h.counters.readRecords;
       logFs.clear();
@@ -202,7 +206,9 @@ describe("TC-RO the read-only posture", () => {
       expect(h.counters.readRecords - logBefore).toBe(0);
       expect(logFs.records.filter((record) => record.op === "list")).toHaveLength(1);
       expect(logFs.records.filter((record) => record.op === "read").length).toBeLessThanOrEqual(2);
-      expect(transcript.calls).toHaveLength(0);
+      // `log` performs no run-state read: the one call above belongs to the
+      // status answer, and this query takes none.
+      expect(transcript.calls).toHaveLength(1);
 
       const deliveringBefore = h.counters.readRecords;
       await h.run(["dispatch", "is-delivering", "--json"]);
@@ -211,7 +217,9 @@ describe("TC-RO the read-only posture", () => {
       const messageBefore = h.counters.readRecords;
       await h.run(["dispatch", "last-message", OPERATOR_REF, "--json"]);
       expect(h.counters.readRecords - messageBefore).toBe(1);
-      expect(transcript.calls).toHaveLength(1);
+      // `last-message` takes its own one transcript read; the running total is
+      // the status answer's gated read plus this one.
+      expect(transcript.calls).toHaveLength(2);
     } finally {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
