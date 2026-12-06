@@ -1106,6 +1106,44 @@ notes:
       way."
     type: blocker
     date: "2026-12-06"
+  - text: "Review iteration 8 verdict: FAIL, and the stop condition occurred on one new
+      medium, V-1 (code-review/review-iter-8.yaml; V-1 medium, V-2 and V-3 low; no
+      high, no critical). U-1 is closed on the contract family and verified through
+      the shipped path: one parser keyed on the document label, a one-pass set at
+      3,081 nodes, section writes landing at 262,138 bytes and refused typed at
+      262,168, over-budget writes on set, add and revise leaving HEAD, stored bytes,
+      capsule and tree unchanged, and the round-trip guard refusing at iteration 7's
+      pre-fix budget the very write that landed then. But the phase's claim that
+      every stored contract is read under the new budget is false for the plan
+      family: edge.ts:980 (with :1017, :1033 and :3873) reads the stored contract
+      under the 2,048-node budget. On one change, before and after a legal section
+      write, plan validate goes valid to invalid ('unreadable plan artifact'), lint
+      plan goes 0 to exit 2, and the commit primitive's disclosed scope goes
+      contract-projection to plan-absent with its declared path as scope drift, while
+      contract show, lint change and preflight all pass; every commit still lands, so
+      the harm is the two plan gates, a false plan-absent disclosure and a lost plan
+      phase in the commit skeleton. The reviewer rated it medium by this series' own
+      calibration. U-2 is closed (the 480-identifier conversion now answers
+      change.budget.exceeded with not_landed and lands nothing), U-3, U-4 and U-5 read
+      true, and no residual is left without a named follow-up. V-2 is the one
+      non-fail-closed residue: a conversion projecting to 459,845 bytes lands and
+      commits and every reader refuses it, rated low because it is beyond the corpus
+      (0 of 87 real changes convert at all) and recoverable through contract set. V-3
+      is one over-stated sentence on the capsule page. Phase 21's verify lines are
+      all green and the range gate PASSes over 108 commits."
+    type: blocker
+    date: "2026-12-06"
+  - text: "Escalation to the CEO and the human owner under CEO-D-189: no phase 22 was
+      appended and the lane stops. The finding is one line of composition: the plan
+      family's read of the stored contract must use the same document-keyed budget
+      the contract family now uses, which would close V-1 and, done the same way,
+      V-2. Three ledger records are also owed before any DoD: the owner-proposal note
+      for T-1, T-2, T-5 and T-8, phase 20's missing completion note, and a due point
+      for the write-transaction page-row follow-up. The branch is clean at 38f463c35,
+      level with main-tools cf545753f, with the aggregate green (14,999 pass / 4
+      pre-existing skips / 0 fail) and the range gate passing, so nothing is lost."
+    type: blocker
+    date: "2026-12-06"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
