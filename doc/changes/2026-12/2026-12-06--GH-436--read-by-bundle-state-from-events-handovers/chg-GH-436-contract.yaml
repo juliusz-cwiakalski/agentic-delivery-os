@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 41
-generatedBy: "contract classify@0.1.0"
+revision: 42
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -352,6 +352,7 @@ work:
       goal: "The typed seams the rest of the change consumes exist, the acceptance-order check that proves the admission act lands with them, and the envelope is v3."
       criteria: ["AC-01", "AC-02", "AC-27", "AC-30", "AC-35", "AC-36"]
       paths:
+        - {path: "tests/acceptance/change-surface.acceptance.test.ts", edit: "add"}
         - {path: "tests/checks/acceptance-first-order.test.ts", edit: "add"}
         - {path: "packages/core/src/contracts/context-bundle.ts", edit: "add"}
         - {path: "packages/core/src/contracts/step.ts", edit: "add"}
