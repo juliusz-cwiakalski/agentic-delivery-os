@@ -6,9 +6,9 @@ branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
-  specification: { started: null, completed: 2026-12-06T07:25:53.362Z }
-  test_planning: { started: null, completed: 2026-12-06T07:32:21.156Z }
-  delivery_planning: { started: null, completed: 2026-12-06T08:09:11.457Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -296,4 +296,73 @@ notes:
       are recorded so the review reads them as declared growth, not silent
       drift."
     type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 1 verdict: NOT_READY
+      (readiness-review/readiness-iter-1.md): 9 blocking findings (3 critical, 6
+      major), 11 advisory, 6 plan-routed. Blocking: B1 critical - the run-end
+      rule contradicts itself, so the ticket's AC-1 fixture is unsatisfiable:
+      Appendix B's two-observation no-advance end closes the run at the first
+      held read, and an attributable completion marker would instead answer
+      partial at exit 1, collapsing the twin pair; in the incident's own mode no
+      post-resume completion frame can exist, so the design as written always
+      answers partial for a successful correction run. B2 critical - the
+      no-advance rule is not a real end signal: the cited delivered rule is the
+      stall ladder's input over harness liveness readings that production does
+      not inject, and the live store shows 21 of 25 recent successful runs
+      containing a quiet window longer than the 60 s end window, while 3839 of
+      3845 current-generation sessions already carry time_idle and idle_outcome
+      (succeeded/failed/interrupted) - the end signal the spec deferred as 'if
+      the store ever publishes one'. B3 critical - the stall ladder runs between
+      collection and classification, its short-circuit answers pr-open from an
+      open pull request, and every ladder arm appends a terminal lane record
+      with no observed end; the spec gates only the derivation and never names
+      the ladder. B4 major - leaving the lane active after a not-observed resume
+      wedges the next dispatch, because active-record provisioning refuses a
+      missing worktree before acquisition. B5 major - 'its own last message' is
+      not guaranteed when the observed end carried no new text, because final
+      derives from lane state alone. B6 major - the activity instant is declared
+      on the transcript ok arm only, which is reached only when the session has
+      text, and 'first' is defined against a store that publishes the latest. B7
+      major - the not-observed answer's reason member, text form, attempt
+      evidence class and evidence refs are unnamed. B8 major - the observedRun
+      totality rule is ill-defined for one attempt spanning an operator resume
+      plus in-process restarts and a post-park resume. B9 major - PM ruling P-1
+      is not propagated: five test-plan statements still assert the opposite
+      reading."
+    type: decision
+    date: "2026-12-06"
+  - text: "Remediation plan for DoR iteration 1. All three artifact-creation phases
+      are reopened in order - specification first, then test_planning, then
+      delivery_planning - because the findings are spec-rooted (B1 to B5, B7,
+      B8), test-plan-rooted (the B1 fixtures, B5, B9) and plan-rooted (the
+      re-declaration), and because the chain is strictly sequential: each author
+      consumes the corrected predecessor. The six plan-routed findings (PR-1..
+      PR-6) are handed to the plan author in the same round so they land without
+      a further gate iteration: harness contract suites in PH-01's verify lines,
+      the stall-ladder, lane-worktree and shell statements added to PH-07's doc
+      list with the corrected line citations, a composition pin for ruling P-2
+      constraint 1 extended to the completion stamp, a source-level
+      no-wall-clock assertion for TC-RSTART-002, the 13-versus-32 column
+      generation gap declared at TC-SACT-006, and the stall-loop suite named in
+      PH-05's conditional list. If the B3 resolution is that the stall ladder is
+      not entered on a resumed iteration, that is a system decision and a
+      TDR-0051/TDR-0052 amendment goes to @decision-advisor before the gate
+      re-runs; the spec author declares which resolution it takes and whether it
+      amends a record. Iteration limit: three; escalation to the owner on a
+      fourth. The pull request's final message names the iteration count."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the spec reasoned about the end signal from the delivered prose
+      and the transcript reader, and never inspected the store's own schema,
+      which already publishes an idle instant and an idle outcome for 3839 of
+      3845 current-generation sessions. It also gated the derivation without
+      naming the stall ladder that runs between collection and classification,
+      and it defined a success arm (an attributable completion fact) that cannot
+      arise in the incident's own mode. Three artifacts inherited the gap
+      because each consumed the previous one faithfully. Lesson: when a design
+      needs an end-of-run signal, open the store's schema and count the columns
+      before declaring a heuristic, and enumerate every consumer that runs
+      between the act and the classification, not only the one the change
+      edits."
+    type: retro
     date: "2026-12-06"
