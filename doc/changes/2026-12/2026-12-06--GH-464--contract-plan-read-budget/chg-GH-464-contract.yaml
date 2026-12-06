@@ -1,0 +1,170 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-464"
+revision: 18
+generatedBy: "contract revise@0.1.0"
+title: "Serve the plan read of a contract under the contract node budget"
+kind: "fix"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "The plan read of a contract identifies the document as a contract, so an above-2,048-node contract is served under the derived node budget (262,144 visits from the 256 KiB cap) by `plan validate`, `lint plan`, `plan diff`, the commit scope and the preflight anchor resolution, while a plan-shaped or other configuration document read by the same seam keeps the 2,048-node configuration budget."
+  docs:
+    - "doc/spec/features/feature-plan-schema.md"
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/spec/nonfunctional.md"
+  scope:
+    in:
+      - "A typed `parseContractYaml` seam in the file adapter whose node budget is the document kind, beside a `parseConfigYaml` that keeps the configuration budget and never selects one from a label or a file name."
+      - "The plan read in `packages/cli/src/edge.ts`, and the contract read and the anchor reader in `packages/cli/src/production.ts`, routed through that seam."
+      - "An at-the-cap behaviour test over a generated above-2,048-node contract whose extra nodes sit outside `work`, with a plan-shaped control, an anchor case, a production contract-read case, and the two existing above-budget parser ports moved to the seam."
+      - "The plan-schema, contract, configuration-layer and nonfunctional pages reconciled with the two-budget rule, and the lockstep changeset."
+    interfaces:
+      - {id: "API-01", surface: "`@delivery-os/adapters/file` `parseContractYaml`", impact: "added", contract: "Parses one YAML 1.2 document under the contract node budget and returns the unchanged `ParsedConfig` shape; `parseConfigYaml` keeps the configuration budget and infers no budget from a label or a name."}
+      - {id: "API-2", surface: "`@delivery-os/adapters/file` `parseConfigYaml`", impact: "modified", contract: "Always applies the configuration node budget (2,048 nodes); no document label or file name selects a budget, and a caller that needs the contract budget calls `parseContractYaml`."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change does not widen the configuration parser's 2,048-node budget or any global parser bound."}
+    - {id: "NG-02", statement: "This change does not alter the contract schema, the CLI grammar, an exit code or an error identity."}
+    - {id: "NG-03", statement: "This change does not touch the bundle, state or handover surface of #436 beyond the plan read this fix needs."}
+    - {id: "NG-04", statement: "This change does not change how a plan-shaped document is budgeted, validated or read."}
+    - {id: "NG-05", statement: "The plan family's re-parse of the emitted projection at `projectedTierOf` and `readPlanContext` deliberately stays on the configuration/plan budget: the input is synthesized plan text, not the stored contract, so a projection above 2,048 nodes is out of this change's scope, which owns the stored-contract read."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a contract whose YAML carries more value nodes than the configuration budget, with its extra nodes outside `work`, when `plan validate` reads its plan source through the contract projection, then the contract is accepted under the same derived node budget (262,144 visits) the contract reader applies to the same bytes, the emitted projection stays within its own 2,048-node configuration budget, and a plan-shaped document read by the same seam is refused above 2,048 nodes."}
+  - {id: "AC-02", type: "example", statement: "Given the same above-2,048-node contract, when `lint plan` and `plan diff` read it through the plan runtime with its injected diff port, then `lint plan` reports valid and `plan diff` returns the `within` verdict with no `plan.schema.invalid` error, and neither reports the document unreadable."}
+  - {id: "AC-03", type: "example", statement: "Given the same above-2,048-node contract in a change folder with declared work paths, when the commit primitive resolves the change scope in a dry run, then `degradedScope` is `contract-projection` and the staged set carries the declared work paths, not only the change folder."}
+  - {id: "AC-04", type: "property", statement: "Given a contract below the configuration node budget, when the plan read, the plan validation and the commit scope run, then their output is byte-identical to the base output, whose expected bytes are inline in the test file."}
+  - {id: "AC-05", type: "example", statement: "Given a citation whose anchor targets a path inside an above-2,048-node contract, when preflight resolves the anchor, then the anchor resolves because a target whose basename matches `CONTRACT_FILE_PATTERN` is parsed under the contract node budget, while an anchor inside an above-2,048-node non-contract YAML document stays unresolved under the configuration budget."}
+  - {id: "AC-06", type: "property", statement: "Given the four current-truth pages `feature-plan-schema.md`, `feature-contract.md`, `feature-config-layer.md` and `nonfunctional.md`, when they are read together, then the configuration budget (2,048 nodes for configuration documents) and the contract/derived budget (262,144 visits from the 256 KiB cap) are stated distinctly and consistently, and no flat 2,048 parser bound is left contradicting the contract budget."}
+  - {id: "AC-07", type: "example", statement: "Given the above-2,048-node contract in a scratch checkout, when the production composition reads it through `contract show` and `contract ids`, then both exit 0 and echo the contract under the contract node budget, not as an unreadable document."}
+facts:
+  - {id: "VFACT-01", statement: "The one YAML parser selects its node budget from the document label rather than the document kind.",
+     check: {kind: "read", target: "packages/adapters/src/file/yaml-parser.ts#parseConfigYaml", observed: "The budget is set from the label `contract` alone; MAX_NODES is 2,048 and CONTRACT_NODE_BUDGET is CONTRACT_MAX_BYTES (262,144), and no other document reaches the contract budget."}}
+  - {id: "VFACT-02", statement: "The plan read passes the contract's full path, so the contract is budgeted as a configuration document.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#resolvePlanRead", observed: "The read passes the contract's full path to `parseConfigYaml`, so an above-2,048-node contract reads unreadable."}}
+  - {id: "VFACT-03", statement: "The production contract read labels the same bytes `contract` and parses them under the contract budget.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#contractYamlParse", observed: "The read passes the label `contract` and parses the same bytes under CONTRACT_NODE_BUDGET."}}
+  - {id: "VFACT-04", statement: "An unreadable plan read is classified by the plan validator, never crashed on.",
+     check: {kind: "read", target: "packages/core/src/domain/plan-validate.ts#validatePlan", observed: "An unreadable read becomes `plan.schema.invalid` field `artifact` with detail `unreadable plan artifact <path>`."}}
+  - {id: "VFACT-05", statement: "The plan read looks for the contract file by the declared suffix.",
+     check: {kind: "read", target: "packages/core/src/contracts/contract.ts#CONTRACT_FILE_SUFFIX", observed: "The suffix is `-contract.yaml`, so the plan read builds `chg-<ref>-contract.yaml` in the change folder."}}
+  - {id: "VFACT-06", statement: "The current-truth page states the contract projection is the plan source and names its origin.",
+     check: {kind: "read", target: "doc/spec/features/feature-plan-schema.md#Artifact precedence and legacy transition", observed: "The page states the contract projection carries `origin: contract-projection` and names `chg-<ref>-contract.yaml` as the artifact."}}
+  - {id: "VFACT-07", statement: "The plan family re-parses the emitted projection by the contract path and keeps the configuration budget.",
+     check: {kind: "read", target: ["packages/cli/src/edge.ts#projectedTierOf", "packages/cli/src/edge.ts#readPlanContext"], observed: "Both call `parseConfigYaml(read.text, ..., read.artifact.path)` on `emitProjectedPlan` output; the input is synthesized plan text, not the stored contract, so it keeps MAX_NODES."}}
+  - {id: "VFACT-08", statement: "The anchor reader parses a citation target by path under the configuration budget.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#resolveAnchorInContent", observed: "A YAML or `yml` target is parsed with `parseConfigYaml(text, \"repository-committed\", path)` and a JSON target with `JSON.parse`, so an anchor inside an above-2,048-node contract misses silently."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Does the plan read of a contract apply the contract node budget?", choice: "Yes; the read identifies the document as a contract and parses it under CONTRACT_NODE_BUDGET, while a plan-shaped document keeps MAX_NODES.",
+   why: "AC-39 and DEC-28 require the projection to be served as the contract reader serves the same bytes without widening the configuration budget.", consequences: ["plan validate, lint plan, plan diff and the commit scope serve an above-2,048-node contract.", "The configuration and plan-shaped budgets stay at 2,048 nodes."], status: "accepted"}
+  - {id: "DEC-02", question: "How does the parser identify a contract?", choice: "An exported `parseContractYaml` seam selects the contract node budget from the document kind; `parseConfigYaml` keeps MAX_NODES and never selects a budget from a label or a file name.",
+   why: "One parser, one budget rule keyed on the document type; a file name or path can never select the budget.", consequences: ["The plan read, the production contract read and the anchor reader route through the seam.", "Two existing test parser ports that parse an above-budget contract move to the seam.", "`parseConfigYaml`'s label input no longer selects a budget; a caller that needs the contract budget calls `parseContractYaml`."], status: "accepted"}
+  - {id: "DEC-03", question: "Which changeset bump does this fix take?", choice: "A minor bump on the five fixed packages, in one changeset.",
+   why: "Every existing changeset in this repository is minor and the five packages version in lockstep.", consequences: ["The release note lists a minor for core, adapters, cli, mcp and opencode."], status: "accepted"}
+  - {id: "DEC-04", question: "How does the preflight anchor reader identify a contract citation target?", choice: "`resolveAnchorInContent` itself tests the target basename against `CONTRACT_FILE_PATTERN` and calls `parseContractYaml` for a contract target and `parseConfigYaml` otherwise; the parser still infers nothing from a name.",
+   why: "The ticket extends the fix to any sibling reader that labels a contract by path, and an anchor inside an above-2,048-node contract would otherwise miss silently.", consequences: ["A contract citation resolves its anchor under the contract budget.", "A non-contract YAML target keeps the configuration budget.", "The basename test lives in the reader, so a direct call to `resolveAnchorInContent` observes it."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Do the current-truth pages keep a flat 2,048-node statement for the YAML parser?",
+   default: "No; the configuration page and the nonfunctional bounded-input control are qualified as the configuration-document budget (2,048 nodes), and both state the contract-document budget as the 256 KiB-derived 262,144 visits. Both pages are in `goal.docs` and PH-02 writes the qualification."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "`plan validate` serves a contract above the configuration node budget through the projection, and the plan-shaped control keeps the configuration budget.", observable: "The seam read `createPlanCommandRuntime(...).readPlan(ref)` and its `origin` for a generated contract above 2,048 nodes, beside the `plan validate` payload's `artifact` and the plan-shaped control's verdict.", predicate: "The seam read returns ok with `origin` `contract-projection` and artifact `{kind: \"yaml\", path: \"chg-<ref>-contract.yaml\"}` for the fixture ref; `plan validate` exits 0 with the same artifact; the fixture asserts the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048); the plan-shaped document of the same node count is refused `plan.schema.invalid` field `document`, never by the `unreadable` artifact path.", method: "test", notProven: "It does not prove the production contract read over the same bytes; PROOF-07 owns that read.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "`lint plan` and `plan diff` classify the above-budget contract instead of reporting it unreadable.", observable: "The `lint plan` verdict and the `plan diff` envelope for the same generated contract, read through `createPlanCommandRuntime` with an injected `readDiff` port that returns the fixture's base-diff paths as `{ok: true, paths}`.", predicate: "`lint plan` is valid with exit 0; `plan diff` returns verdict `within` and carries no `plan.schema.invalid` error; neither reports the document unreadable.", method: "test", notProven: "It does not run the shipped CLI's diff path, which composes no `readDiff` and returns `input.value.rejected`; the test injects the port.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The commit scope resolves the contract projection for the above-budget contract.", observable: "The commit dry-run envelope's `degradedScope` and `stagedFiles` over the contract change fixture.", predicate: "`degradedScope` is `contract-projection` and the staged set carries the declared work paths, not only the change folder.", method: "test", notProven: "It does not create a commit; the dry run is the observable.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A small contract's plan projection, validation and commit scope are byte-identical to the base output.", observable: "The projection text, the `plan validate` payload and the commit scope for a contract below 2,048 nodes.", predicate: "Every captured byte equals the base output.", method: "test", notProven: "It does not read a committed golden; the expected bytes are inline in the test file, so no golden path is declared.", test: "TC-04", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "An anchor inside an above-2,048-node contract resolves because the contract target is parsed under the contract budget.", observable: "The preflight anchor outcome from `resolveAnchorInContent` for a citation targeting an anchor inside the generated contract, beside the same anchor inside an above-2,048-node non-contract YAML document.", predicate: "The contract target resolves the anchor; the non-contract target of the same node count does not resolve.", method: "test", notProven: "It does not run a full preflight over a ticket; the anchor reader is the observable.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The four current-truth pages state the configuration budget and the contract/derived budget distinctly and consistently.", observable: "The four pages read side by side: `feature-plan-schema.md`, `feature-contract.md`, `feature-config-layer.md` and `nonfunctional.md`.", predicate: "Each page states the configuration budget (2,048 nodes for configuration documents) and the contract/derived budget (262,144 visits from the 256 KiB cap) distinctly, and no page leaves a flat 2,048 parser bound contradicting the contract budget.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the doc-distribution guard runs in PH-02's step verify.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The production contract read serves an above-2,048-node contract, so the five `contractYamlParse` ports in `packages/cli/src/production.ts` keep the contract budget once label-based selection is removed.", observable: "The `contract show` and `contract ids` envelopes from `runEntrypoint` composed by `createProductionComposer` over a scratch checkout holding the above-2,048-node contract, the shape `tests/fixtures/entrypoint/prior-identity/harness.ts#runThroughComposition` runs.", predicate: "Both commands exit 0; `contract show` echoes the contract revision and title and `contract ids` echoes its identifiers; neither reports `change.schema.invalid` nor refuses the document as unparseable.", method: "test", notProven: "It does not run the full preflight and does not drive each of the five ports; the contract command pair proves the read seam and the parse.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the seam read serves an above-2,048-node contract with origin contract-projection and plan validate echoes its artifact, while the plan-shaped control is refused; the fixture asserts stored nodes > 2,048 and projection nodes <= 2,048"}
+    - {id: "TC-02", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "lint plan reports valid and plan diff returns verdict within with no plan.schema.invalid error for the above-2,048-node contract through an injected readDiff port"}
+    - {id: "TC-03", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "commit dry-run resolves contract-projection scope and stages the declared work paths"}
+    - {id: "TC-04", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "a small contract's projection and commit scope are byte-identical to the base output, whose expected bytes are inline in the test file"}
+    - {id: "TC-05", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "an anchor inside the above-2,048-node contract resolves while the same anchor inside an above-2,048-node non-contract YAML document does not"}
+    - {id: "TC-06", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the production composition serves an above-2,048-node contract through contract show and contract ids with exit 0, its revision and title echoed, and no change.schema.invalid"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Fix the plan-read contract node budget"
+      goal: "Land the typed seam, route the plan read, the contract read and the anchor reader through it, and pin the readers with the at-the-cap test."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-07"]
+      paths:
+        - "packages/adapters/src/file/yaml-parser.ts"
+        - "packages/adapters/src/file/index.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/contract-plan-read-budget.test.ts", edit: "add"}
+        - "tests/checks/contract-bounds.test.ts"
+        - "tests/fixtures/contract/write/harness.ts"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case, the small-contract byte guard and the production read case; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048); the step verify runs the file and now requires it green (exit 0) after the fix, and the authored-red run is recorded in the PH-01 delivery evidence."
+          paths:
+            - {path: "tests/behaviour/contract-plan-read-budget.test.ts", edit: "add"}
+          verify: [{cite: "cmd-01"}]
+        - id: "PH-01-S02"
+          action: "Add `parseContractYaml` over one shared parser walk, make `parseConfigYaml` stop selecting a budget from a label, and route the plan read and the production contract read through the seam, with the anchor reader testing its own target basename against `CONTRACT_FILE_PATTERN`."
+          paths:
+            - "packages/adapters/src/file/yaml-parser.ts"
+            - "packages/adapters/src/file/index.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S03"
+          action: "Move the two above-budget parser ports to the seam and register the export in the executable allowance."
+          paths:
+            - "tests/checks/contract-bounds.test.ts"
+            - "tests/fixtures/contract/write/harness.ts"
+            - "tests/structure/content-inventory.test.ts"
+          verify: [{gate: "ts-test"}]
+      verify: [{gate: "ts-aggregate"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile the plan-schema docs and record the release"
+      goal: "State the reader-side budget rule and the two-budget qualification on the four current-truth pages, and add the lockstep changeset."
+      criteria: ["AC-06"]
+      paths:
+        - "doc/spec/features/feature-plan-schema.md"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/nonfunctional.md"
+        - "doc/00-index.md"
+        - {path: ".changeset/gh-464-contract-plan-read-budget-minor.md", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "State the reader-side budget rule on the plan-schema and contract pages, and qualify the configuration page and the nonfunctional bounded-input control as the configuration-document budget, with contract documents at the 256 KiB-derived budget."
+          paths:
+            - "doc/spec/features/feature-plan-schema.md"
+            - "doc/spec/features/feature-contract.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/nonfunctional.md"
+            - "doc/00-index.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-02-S02"
+          action: "Add the lockstep minor changeset for the five fixed packages."
+          paths:
+            - {path: ".changeset/gh-464-contract-plan-read-budget-minor.md", edit: "add"}
+          verify: [{gate: "ts-publish-guard"}]
+      verify: [{gate: "ts-aggregate"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/behaviour/contract-plan-read-budget.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "A sibling call site that labels a contract by path keeps the bug.", mitigation: "The at-the-cap test exercises plan validate, lint plan, plan diff and the commit scope, not only one reader."}
+    - {id: "RSK-02", statement: "The at-the-cap fixture could drift below the configuration budget or above the 256 KiB cap.", mitigation: "The test generates the contract deterministically and asserts its node count and byte size before reading it."}
+    - {id: "RSK-03", statement: "Removing the label-based budget could strand a test parser port that parses an above-budget contract.", mitigation: "The two above-budget ports move to the seam in the same phase, and the aggregate gate runs them."}
+    - {id: "RSK-04", statement: "The new seam adds an executable export the repository inventory does not allow.", mitigation: "The executable allowance is updated in the same phase and the inventory check runs in the aggregate gate."}
+    - {id: "RSK-05", statement: "The S01 authored-red verify declares `expect.exit: 1` on the new behaviour file, so any preflight admission that runs after the fix turns the file green reports a miss.", mitigation: "The pre-delivery and the PH-01 admissions read the file absent or red; run PH-01 and PH-02 in one `/run-plan` invocation, and when a lane must resume at PH-02 the author revises S01's expectation to green before that admission."}
+notes:
+  - {name: "seam-and-fixture", readBy: ["coder", "reviewer"], text: "The seam is one parser walk with the budget chosen by document kind: parseContractYaml passes CONTRACT_NODE_BUDGET and parseConfigYaml passes MAX_NODES; no code consults a label or a file name for the budget. Generate the at-the-cap contract deterministically, above 2,048 nodes and below 256 KiB, with its extra nodes outside work, and assert its stored node count (> 2,048) and the emitted projection's node count (<= 2,048) before reading it. The plan-shaped control is a chg-<ref>-plan.yaml document of the same node count read through the same plan runtime. The anchor case targets an anchor inside the generated contract through preflight's resolveAnchorInContent and asserts it resolves, beside an above-budget non-contract target that stays unresolved. The small-contract guard compares bytes with the base output, whose expected bytes are inline in the test file."}
+  - {name: "migrated-test-ports", readBy: ["reviewer"], text: "The contract-bounds suite and the write harness parse an above-2,048-node contract through their yaml port; both ports move to parseContractYaml. The show, examples, lint and preflight test ports parse small contracts and stay on parseConfigYaml, so their behaviour is unchanged."}
+  - {name: "intermediate-red-window", readBy: ["coder", "reviewer"], text: "PH-01-S01 authored the at-the-cap behaviour test red; that authored-red run is recorded in the PH-01 delivery evidence, taken before S02 routed the readers through the seam. The step verify is `bun test tests/behaviour/contract-plan-read-budget.test.ts` and now requires the file green (exit 0) at admission, so a lane resuming at PH-02 is admitted on a green file and never on a red one. The expected-red set the window carried is TC-01, TC-02, TC-03, TC-05 and the two migrated parser ports `tests/checks/contract-bounds.test.ts:37` and `tests/fixtures/contract/write/harness.ts:80`, and only those: the four red behaviour tests stayed red from S01 until S02 routed the readers through the seam, and the two ports turned red at S02 and closed at S03, which moved them to `parseContractYaml`. The window opened at S01 and closed when S03 landed, and it is now closed. TC-04 and TC-06 are green on the base and must stay green. A red outside that set was a defect to stop on, not a window member. `ts-test` runs at S03; PH-01 `ts-aggregate` must be green after S03."}

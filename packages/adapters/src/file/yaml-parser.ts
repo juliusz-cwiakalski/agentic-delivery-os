@@ -26,8 +26,9 @@ const MAX_NODES = 2_048;
 /**
  * The contract document's node budget (GH-435 U-1): one visit per byte of the
  * declared 256 KiB contract cap, so the cap the spec names is the binding limit
- * rather than the configuration file's 2,048-node budget. The configuration and
- * every other document keep MAX_NODES.
+ * rather than the configuration file's 2,048-node budget. Only
+ * `parseContractYaml` applies it; the configuration and every other document
+ * keep MAX_NODES.
  */
 const CONTRACT_NODE_BUDGET = CONTRACT_MAX_BYTES;
 const MAX_DEPTH = 64;
@@ -163,13 +164,15 @@ export const parseYamlValue = (text: string): ParsedYamlValue => {
 };
 
 /**
- * Parse one YAML 1.2 document into plain facts. Parser exceptions, messages and
- * snippets stay inside this function; callers receive constructed codes only.
+ * Parse one YAML 1.2 document into plain facts under one node budget. Parser
+ * exceptions, messages and snippets stay inside this function; callers receive
+ * constructed codes only.
  */
-export const parseConfigYaml = (
+const parseBoundedYaml = (
   text: string,
   layer: ConfigFileLayer,
   file: string,
+  nodeBudget: number,
 ): ParsedConfig => {
   // Guard the actual host switches before constructing a parser. Never mutate
   // the host environment or intercept a global stream.
@@ -180,11 +183,6 @@ export const parseConfigYaml = (
     };
   }
   if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return malformed(layer, file);
-
-  // U-1: the one parser's node budget is keyed on the document it receives. A
-  // contract is sized to its declared 256 KiB cap; every other document keeps
-  // the configuration file's 2,048-node budget. No second parser is composed.
-  const nodeBudget = file === "contract" ? CONTRACT_NODE_BUDGET : MAX_NODES;
 
   try {
     const lines = new LineCounter();
@@ -287,3 +285,24 @@ export const parseConfigYaml = (
     return malformed(layer, file);
   }
 };
+
+/**
+ * Parse one configuration document: always the 2,048-node configuration budget.
+ *
+ * The document kind selects the budget, never a label or a file name. A caller
+ * that reads a contract calls `parseContractYaml`.
+ */
+export const parseConfigYaml = (text: string, layer: ConfigFileLayer, file: string): ParsedConfig =>
+  parseBoundedYaml(text, layer, file, MAX_NODES);
+
+/**
+ * Parse one contract document under the contract node budget (GH-464, DEC-02).
+ *
+ * Same parser walk, same facts shape and same refusals as `parseConfigYaml`; the
+ * 256 KiB-derived budget lets a contract carry the identifiers its cap allows.
+ */
+export const parseContractYaml = (
+  text: string,
+  layer: ConfigFileLayer,
+  file: string,
+): ParsedConfig => parseBoundedYaml(text, layer, file, CONTRACT_NODE_BUDGET);
