@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
 revision: 28
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -715,7 +715,7 @@ work:
     - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-02", spec: {argv: ["bun", "test", "tests/behaviour/contract-plan-read-budget.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "contract"]
+  active: ["data", "contract", "environment-bound"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The shared project state store refuses a write with state.lock.busy while the other live lane writes.", mitigation: "Retry the same write with a bounded backoff and re-read the revision; never hand-edit a store."}
