@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 7
+revision: 8
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -197,6 +197,8 @@ decisions:
    why: "A stale bundle must be visible and a bundle must be rebuildable from its five inputs", consequences: ["The hash covers no volatile field", "The header carries no clock value"], status: "accepted"}
   - {id: "DEC-23", question: "Where does the definition of done rule live?", choice: "In the dod projection of brief change, computed from the review.finding and round.decision inputs and the recorded proofs",
    why: "The PM reads the rule's verdict in one place, and no status is written to an artifact", consequences: ["An open finding fails the definition of done", "An acceptance carries its reason, its expiry and its authority"], status: "accepted"}
+  - {id: "DEC-24", question: "Which role occupies the pre_code_read state until T4 lands?", choice: "The readiness reviewer; this change ships the pre-code reader's role, its bundle set and its memory row, and adds no agent definition or reader prompt",
+   why: "The ticket orders the memory-map row, and the reader prompts and their seat are T4's", consequences: ["Both provider profiles and the agent file set stay at 24", "A reader round still runs on a flagged or phased change, through the readiness reviewer"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Does context bundle print the bundle fetch rate, or only brief change?",
    default: "brief change prints the rate and context bundle prints the size measures only"}
