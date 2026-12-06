@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 17
+revision: 18
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -216,6 +216,8 @@ decisions:
    why: "The contract method vocabulary admits test, command and manual and no rehearsal value, so the rehearsal is declared as a test whose observable is the rehearsing run, and the acceptance-first order is a dependency edge rather than an identifier order.", consequences: ["PH-14 is numbered after PH-13 and runs first by dependsOn, and nothing is renumbered", "The acceptance suite is red on the base and green once the implementation phases land", "The rehearsal's refused writer reads state.lock.busy and lands on its retry, so contention is proven, not asserted"], status: "accepted"}
   - {id: "DEC-27", question: "How is the contract flag's consumer check discharged?", choice: "One command definition runs the five live consumer suites (the MCP read mirror, verify change, spend's phase attribution, the retro chain and closeout); one new check inventories the four shell fallbacks and the envelope consumer set.",
    why: "The five suites exist and pass on the base, so the check is a regression gate rather than a new oracle, and the fallbacks have no runnable entry in CI, so their survival is read statically.", consequences: ["The preflight runs the consumer command on the base and it passes", "A consumer that names the retired family or reads only v2 fails the new check", "The consumer command is defined once, in the obligation that cites it"], status: "accepted"}
+  - {id: "DEC-28", question: "Why is the plan read's node budget fixed here, and what deliberately stays out?", choice: "The plan read of a contract identifies the document as a contract, so the plan source gets the same node budget the contract reader already applies to the same bytes; a plan-shaped document keeps the configuration budget and no other reader changes.",
+   why: "This change's plan source is its contract, an implementation phase cannot start until plan validate reads that source, and at this revision the contract reader accepts the file while the plan read refuses it as unreadable.", consequences: ["plan validate of a contract succeeds wherever the contract reader succeeds", "A plan-shaped document above the configuration node budget is still refused, so the bound is kept rather than globally widened", "The rendered human output and the machine envelope are separate fixes, and neither touches a stored byte"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Does context bundle print the bundle fetch rate, or only brief change?",
    default: "brief change prints the rate and context bundle prints the size measures only"}
