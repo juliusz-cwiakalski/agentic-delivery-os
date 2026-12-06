@@ -14,7 +14,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
   review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
   quality_gates: { started: null, completed: 2026-12-06T17:43:39.511Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-06T17:46:06.227Z }
   pr_creation: { started: null, completed: null }
 notes:
   - text: "State detection at session start (2026-12-06). `dispatch status GH-426`
@@ -1407,4 +1407,26 @@ notes:
       106cb04a9 and the two remediation commits, and every one satisfies the
       configuration."
     type: info
+    date: "2026-12-06"
+  - text: "DoD check, each item verified from evidence rather than asserted. (1)
+      Phases 1 to 9 are complete in the registry and in the document:
+      clarify_scope, specification, test_planning, delivery_planning, dor_check,
+      delivery, system_spec_update, review_fix, quality_gates. (2) Every plan
+      phase is complete and evidenced in this file by id, commit and test
+      result: PH-01 247c2dad2, PH-02 e7823f7e6, PH-03 f10ea1b50, PH-04
+      087aa134f, PH-05 cb315e46c plus 941496b9c, PH-06 be751d539, PH-07
+      declaration-only (it authors no files by design), PH-08 717886d80. (3) All
+      ten ACs are satisfied: the review's PASS at iteration 2 audited each one
+      against the code and the suite that proves it, and the aggregate gate is
+      green at 15104 pass with 0 fail. (4) Current-truth documentation is
+      complete: phase 7 reconciled sixteen pages plus the index and reported no
+      residual gap, and the gates that read them are green. (5) No plan TODO is
+      open; the declared residuals (the three proof narrowings, the two low
+      review notes, and the inert recovery fixture) are recorded as declarations
+      for the owner, not as unfinished plan work. (6) verify change GH-426 reads
+      result=partial, variant=full, missing=dod_check,pr_creation - which is the
+      expected state at this boundary: it names only the two phases that by
+      construction follow this check, and it is re-run after pr_creation to
+      confirm finished. No gap is reopened; nothing is waived."
+    type: decision
     date: "2026-12-06"
