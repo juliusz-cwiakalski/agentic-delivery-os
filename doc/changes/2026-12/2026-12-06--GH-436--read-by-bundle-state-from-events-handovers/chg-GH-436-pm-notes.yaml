@@ -252,3 +252,45 @@ notes:
       extras."
     type: info
     date: "2026-12-06"
+  - text: "retro: the state-store fence blocked the first clarify_scope completion.
+      jaiship phase complete GH-436 clarify_scope returned exit 2,
+      commit.atomic-abort with summary state.lock.busy, and landed nothing; the
+      same command thirty seconds later landed it as 840ed8759. The state store
+      is shared across the repository's worktrees and the parallel lane GH-426 is
+      live, so a write can lose the fence to another lane. Lesson for every lane
+      of this epic: treat state.lock.busy as contention and retry the same write
+      with a bounded backoff; never read it as a phase verdict, never reopen a
+      phase or hand-edit state because of it, and expect the same on
+      contract/step/state writes while a second lane is in flight."
+    type: retro
+    date: "2026-12-06"
+  - text: "BLOCKER at the contract state: the contract-author seat is unavailable, so
+      the contract cannot be authored and no artifact phase after intake can run.
+      The @contract-author launch returned immediately with 'Weekly/Monthly Limit
+      Exhausted. Your limit will reset at 2026-12-11 13:53:15'. In the declared
+      delivery profile (.jaiship/config.yaml
+      provider.profiles.profiles.delivery) the zai-coding-plan provider serves
+      six seats besides it: contract-author, readiness-reviewer, reviewer,
+      toolsmith, decision-advisor and ceo. So the same exhaustion also blocks the
+      Definition of Ready gate, the independent review, the agent-definition
+      phase and any decision record authored by the advisor, not only the
+      authoring. The paid profile declares every seat on deepseek and the
+      preference chain is base delivery with paid as its fallback, but the
+      fallback does not engage mid-session: dispatch bound the delivery profile's
+      seats into the harness environment at session start (dispatch status
+      reports contract-author recorded zai-coding-plan/glm-5.4 and binding
+      zai-coding-plan/glm-5.4, verdict matched), and the CLI eligibility probe is
+      deliberately synchronous and park-only, so an exhausted provider that no
+      park records simply refuses at the provider. This is the class GH-435 hit
+      on the readiness-reviewer, reviewer and toolsmith seats and resolved on the
+      owner's authorization by re-binding those seats (CEO-D-177, CEO-D-178).
+      Nothing is lost: the branch is clean at 840ed8759 with clarify_scope
+      complete and the change folder holding this file; the failed authoring left
+      no contract byte, event or ledger entry. Nothing is skipped: the gate is
+      not bypassed and the PM does not author the contract, because only the
+      contract-author role may write the proofs section. The remedy is the
+      owner's: bind the six zai seats to deepseek as CEO-D-177 did, or let the
+      lane start a session under the paid profile, then resume the contract
+      authoring; otherwise park until the 2026-12-11T13:53:15Z reset."
+    type: blocker
+    date: "2026-12-06"
