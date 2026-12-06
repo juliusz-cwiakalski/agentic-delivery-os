@@ -6,9 +6,9 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T12:12:37.184Z }
-  specification: { started: null, completed: 2026-12-06T13:50:22.797Z }
-  test_planning: { started: null, completed: 2026-12-06T13:52:03.026Z }
-  delivery_planning: { started: null, completed: 2026-12-06T18:30:09.660Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -215,7 +215,7 @@ notes:
       the phase name is retired in this change, with every caller updated in the
       same change. The binding constraint the plan must honour is that the
       repository's documented shell fallbacks (deliver-ticket.sh,
-      batch-delivery.sh, pm-liveness.sh, ceo-loop.sh) stay executable, so any
+      batch-deliver.sh, pm-liveness.sh, ceo-loop.sh) stay executable, so any
       caller of the retired name among them is inventoried and updated, and the
       superseding ODR records the disposition. (T2) The derived commit. Decision
       2.4 says the phase title is the subject and the acceptance criteria and
@@ -489,19 +489,19 @@ notes:
       path."
     type: retro
     date: "2026-12-06"
-  - text: "Reconciled with the merged upstream fix and closed the planning gates. The
-      V-1 plan-read defect was delivered outside this change as ticket #464, PR
-      #465, squash 1abb8187, and the product is at build 1abb818, so the contract
-      now records AC-39 as a guard whose PROOF-40 runs the merged
-      tests/behaviour/contract-plan-read-budget.test.ts as definition cmd-02 with
-      expectedOnBase green, TC-39 cites the merged case as suiteId TC-01, step
-      PH-02-S05 is deleted, and DEC-28 cites #464 and states why the fix is not
-      repeated. The bounded human render stays in scope as AC-38, PROOF-39, TC-38
-      and PH-02-S04, because #464's tests assert exit 0 and echoed fields and
-      never counts or omitted, and the renderer at contract-output line 334 still
-      prints none for a bounded branch. Contract revision 28, commit 0dc94f04e,
-      lint change pass with 0 findings, preflight 7 of 7, plan validate valid with
-      tier full and readyForDevelopment true."
+  - text: "Reconciled with the merged upstream fix and closed the planning gates.
+      The V-1 plan-read defect was delivered outside this change as ticket #464,
+      PR #465, squash 1abb8187, and the product is at build 1abb818, so the
+      contract now records AC-39 as a guard whose PROOF-40 runs the merged
+      tests/behaviour/contract-plan-read-budget.test.ts as definition cmd-02
+      with expectedOnBase green, TC-39 cites the merged case as suiteId TC-01,
+      step PH-02-S05 is deleted, and DEC-28 cites #464 and states why the fix is
+      not repeated. The bounded human render stays in scope as AC-38, PROOF-39,
+      TC-38 and PH-02-S04, because #464's tests assert exit 0 and echoed fields
+      and never counts or omitted, and the renderer at contract-output line 334
+      still prints none for a bounded branch. Contract revision 28, commit
+      0dc94f04e, lint change pass with 0 findings, preflight 7 of 7, plan
+      validate valid with tier full and readyForDevelopment true."
     type: info
     date: "2026-12-06"
   - text: "DoR iteration 1 verdict: NOT_READY with Pause Required: yes
@@ -520,22 +520,22 @@ notes:
       no phase and is asserted by a bijection test; the retirement inventory
       misses four live guides that still instruct phase complete, list and
       reopen, which makes AC-33 unsatisfiable; the flags judgment is wrong
-      because the plan adds a CI job and decision 61 both earns environment-bound
-      and makes a CI workflow on an obligation's watchlist an owner gate, and the
-      open-items store was empty; and no step plans the pnpm build the lane needs
-      after a phase changes an exported symbol, because the launcher reads
-      packages dist. The minors and nits: decision 56 defers contextFor and the
-      contract adds it without citing the reversal; goal.docs omits
-      feature-event-taxonomy; the PM notes name batch-delivery.sh where the file
-      is scripts/batch-deliver.sh; broad folder declarations hide undeclared
-      edits; the final prompt-required count and its tail are unspecified; and
-      events.jsonl carries two command-owned uncommitted events. The gate
-      confirmed as sound: the #464 guard is honest (the merged suite ran green on
-      the base), the capsule wire counts are right (13 and 5 to 15 and 7, fold
-      stays 10 with the two t3Only rows), AC-38 is testable through the real
-      entrypoint and correctly placed, the contract consumer check names files
-      that all exist, the four shell fallbacks invoke no CLI verb, and no planned
-      path reaches the #426 surface."
+      because the plan adds a CI job and decision 61 both earns
+      environment-bound and makes a CI workflow on an obligation's watchlist an
+      owner gate, and the open-items store was empty; and no step plans the pnpm
+      build the lane needs after a phase changes an exported symbol, because the
+      launcher reads packages dist. The minors and nits: decision 56 defers
+      contextFor and the contract adds it without citing the reversal; goal.docs
+      omits feature-event-taxonomy; the PM notes name batch-delivery.sh where
+      the file is scripts/batch-deliver.sh; broad folder declarations hide
+      undeclared edits; the final prompt-required count and its tail are
+      unspecified; and events.jsonl carries two command-owned uncommitted
+      events. The gate confirmed as sound: the #464 guard is honest (the merged
+      suite ran green on the base), the capsule wire counts are right (13 and 5
+      to 15 and 7, fold stays 10 with the two t3Only rows), AC-38 is testable
+      through the real entrypoint and correctly placed, the contract consumer
+      check names files that all exist, the four shell fallbacks invoke no CLI
+      verb, and no planned path reaches the #426 surface."
     type: decision
     date: "2026-12-06"
   - text: "DoR remediation, iteration cap 3, iteration 2 next. Reopened in reverse
@@ -545,8 +545,8 @@ notes:
       (findings 1, 2, 3, 4, 6, 10, 11). The critical is solved by making the
       acceptance work run first in the order the coder actually follows, that is
       either as the first step of PH-01 executed by the acceptance author under
-      the DEC-18 delegation pattern or by moving the acceptance phase to the head
-      of the work array, whichever the author proves against coder.md and
+      the DEC-18 delegation pattern or by moving the acceptance phase to the
+      head of the work array, whichever the author proves against coder.md and
       run-plan.md; re-deriving PROOF-36 to assert execution order rather than
       only the graph edge. The flags judgment is corrected by confirming
       environment-bound with its three add-ons and by publishing the owner gate
@@ -558,18 +558,18 @@ notes:
     date: "2026-12-06"
   - text: "retro: the readiness gate earned its keep again, and the same class of
       defect reached it twice in this epic. The critical was not a missing
-      requirement but an unexamined assumption about execution order: the contract
-      expressed the acceptance-first dependency as a dependsOn edge, the tool
-      validated the graph, and the coder prompt orders by id and never reorders,
-      so a valid graph produced the wrong order. T2's own gate failed on the same
-      seam in a different form (a rule read from the wrong source). Lesson for the
-      next contract author and for the DoR brief: a plan must state the order the
-      executor actually follows, and every ordering claim must be checked against
-      the executor prompt, not against the schema. The second lesson is about
-      flags: the PM confirmed two flags from the surface and reasoned itself out
-      of environment-bound because the CI edit adds a check rather than weakening
-      one, which addresses the owner gate's purpose but not the flag's definition;
-      a flag is earned by the surface a change touches, and the add-on cost is not
-      an argument to drop it."
+      requirement but an unexamined assumption about execution order: the
+      contract expressed the acceptance-first dependency as a dependsOn edge,
+      the tool validated the graph, and the coder prompt orders by id and never
+      reorders, so a valid graph produced the wrong order. T2's own gate failed
+      on the same seam in a different form (a rule read from the wrong source).
+      Lesson for the next contract author and for the DoR brief: a plan must
+      state the order the executor actually follows, and every ordering claim
+      must be checked against the executor prompt, not against the schema. The
+      second lesson is about flags: the PM confirmed two flags from the surface
+      and reasoned itself out of environment-bound because the CI edit adds a
+      check rather than weakening one, which addresses the owner gate's purpose
+      but not the flag's definition; a flag is earned by the surface a change
+      touches, and the add-on cost is not an argument to drop it."
     type: retro
     date: "2026-12-06"
