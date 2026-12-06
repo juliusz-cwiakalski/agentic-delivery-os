@@ -14,7 +14,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-06T17:04:59.268Z }
   quality_gates: { started: null, completed: 2026-12-06T17:34:31.091Z }
   dod_check: { started: null, completed: 2026-12-06T17:47:28.067Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-06T17:53:34.531Z }
 notes:
   - text: "State detection at session start. The change worktree sat on a detached
       HEAD at 0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, exactly
@@ -218,8 +218,8 @@ notes:
     type: info
     date: "2026-12-06"
   - text: "Phase 11 pr_creation: pull request opened at
-      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/465
-      (PR #465), title 'fix(GH-464): serve the plan read of a contract under the
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/465 (PR
+      #465), title 'fix(GH-464): serve the plan read of a contract under the
       contract node budget', base main-tools, head
       fix/GH-464/contract-plan-read-budget. Existence was checked first (none),
       the branch was published at e2468323e through the push seam after a PASS
