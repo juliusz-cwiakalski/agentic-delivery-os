@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 23
+revision: 24
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -308,7 +308,7 @@ proofs:
     - {id: "TC-36", path: "tests/acceptance/change-surface.acceptance.test.ts", case: "each acceptance criterion at the change's edges holds after delivery"}
     - {id: "TC-37", path: "tests/checks/retired-consumer-inventory.test.ts", case: "the four fallbacks and the envelope consumers survive the retirement and the v3 bump"}
     - {id: "TC-38", path: "tests/behaviour/contract-show-bounded-render.test.ts", case: "a machine-bounded read renders each omitted section as its count and never none"}
-    - {id: "TC-39", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "a contract over the configuration node budget projects as a plan and a plan document keeps its budget"}
+    - {id: "TC-39", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the seam read names contract-projection and plan validate echoes the contract artifact", suiteId: "TC-01"}
 work:
   phases:
     - id: "PH-01"
