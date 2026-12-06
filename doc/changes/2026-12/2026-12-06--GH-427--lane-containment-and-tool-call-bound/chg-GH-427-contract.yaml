@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 11
-generatedBy: "contract set@0.1.0"
+revision: 12
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -32,11 +32,11 @@ goal:
     - {id: "NG-04", statement: "This change rewrites no unrelated prompt wording; the seat edit is the additive state stanza only."}
     - {id: "NG-05", statement: "This change does not alter the stall ladder's restart ordering or the delivered `timed-out` token; the over-bound call is a new terminal input to the delivered arm."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a path outside a lane's checkout, worktree, state root and temporary directory, when the lane's resolved harness configuration evaluates a read, glob or grep, then the call is denied and the refusal names the external directory; a path inside the worktree or under `~/.jaiship-state/**` is allowed, and an edit outside or to the state root is denied."}
-  - {id: "AC-02", type: "example", statement: "Given a running tool call older than `lane.tool-call-bound`, when the dispatch liveness watch evaluates on its injected cadence, then the session is terminated through the capability-gated terminate and the lane's run ends `timed-out` with the `max-restarts` token, carrying the call's command line in the machine envelope and the human summary, while a call under the bound and a long non-tool session leave the run continuing."}
-  - {id: "AC-03", type: "example", statement: "Given a lane running in a worktree at the change branch tip on the reference host, when it attempts a search of the home directory, then the search is refused with the directory named and the lane continues; the observation is recorded on the pull request."}
-  - {id: "AC-04", type: "property", statement: "Given every seat's prompt and the built lifecycle prompt, when they are read together, then each names where the state it may need lives and none instructs a filesystem search for state."}
-  - {id: "AC-05", type: "property", statement: "Given the declared default `lane.tool-call-bound` and the measured full-battery duration of 1,187,336 ms, when the default is evaluated, then it exceeds that duration with the stated headroom so an ordinary gate run is never terminated, and a value of 0 disables the bound."}
+  - {id: "AC-01", type: "example", statement: "Given a path outside a lane's checkout, worktree, default state root and temporary directory, when the lane's resolved harness configuration evaluates a read, glob, grep or edit, or a shell command whose external working directory or scanner-inferred directory is external, then the call is denied with the external directory named; a path inside the worktree, its `tmp` or under the default `~/.jaiship-state/**` is allowed to read and search; a state-root edit is denied by the committed rules except for the four seats whose own list allows `edit *` (a declared limitation); an unanalyzable shell command is a declared residual."}
+  - {id: "AC-02", type: "example", statement: "Given a running tool call older than `lane.tool-call-bound`, when the dispatch liveness watch evaluates on its injected cadence, then the session is terminated through the capability-gated terminate and the lane's run ends `timed-out` with the `max-restarts` token, carrying the call's command line in the machine envelope and the human summary, while a call under the bound, a long non-tool session and an unanswered running-call read leave the run continuing, with the unanswered read disclosed and the bound absent."}
+  - {id: "AC-03", type: "example", statement: "Given a scratch-worktree session at the change-branch tip on the reference host, when it exercises a `glob`/`grep` tool search of an external directory and a shell `find` whose scanner-inferred directory is external, then each is refused with the external directory named, no external result is returned, and the session continues to its next action; the observation and the exercised mechanisms are recorded in pm-notes and the pull-request body."}
+  - {id: "AC-04", type: "property", statement: "Given every seat's prompt and the built lifecycle prompt, when they are read together, then each carries the state stanza naming the change folder's typed stores, the default state root, memory and scratch, and none instructs a search for state outside the change folder's declared discovery path and the product roots; the existing `doc/changes/**` change-folder discovery instructions are inside the checkout and stay."}
+  - {id: "AC-05", type: "property", statement: "Given the declared default `lane.tool-call-bound` of 2,700,000 ms and the measured full-battery duration of 1,187,336 ms, when the default is evaluated, then it exceeds that duration by at least a 2x margin (2,700,000 is greater than 2 x 1,187,336), so an ordinary gate run is never terminated, and a value of 0 disables the bound."}
 facts:
   - {id: "VFACT-01", statement: "The committed lane harness configuration declares no permission block today.",
      check: {kind: "read", target: ".opencode/opencode.jsonc", observed: "The file declares `$schema`, `default_agent`, `mcp`, `tools` and an `agent` model-reference block, and carries no `permissions` key."}}
