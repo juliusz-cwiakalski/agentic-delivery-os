@@ -13,7 +13,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-06T17:01:05.868Z }
   review_fix: { started: null, completed: 2026-12-06T17:04:59.268Z }
   quality_gates: { started: null, completed: 2026-12-06T17:34:31.091Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-06T17:47:28.067Z }
   pr_creation: { started: null, completed: null }
 notes:
   - text: "State detection at session start. The change worktree sat on a detached
