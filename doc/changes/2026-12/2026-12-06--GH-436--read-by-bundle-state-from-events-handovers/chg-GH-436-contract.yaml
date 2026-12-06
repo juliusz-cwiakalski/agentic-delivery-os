@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -683,7 +683,7 @@ work:
       goal: "The acceptance suite exists and is recorded red on the base before any implementation phase starts."
       criteria: ["AC-36"]
       paths:
-        - "tests/acceptance/"
+        - {path: "tests/acceptance/", edit: "add"}
       steps:
         - id: "PH-14-S01"
           action: "Select the acceptance criteria at the change's edges and write one case per criterion in the repository's own test framework"
