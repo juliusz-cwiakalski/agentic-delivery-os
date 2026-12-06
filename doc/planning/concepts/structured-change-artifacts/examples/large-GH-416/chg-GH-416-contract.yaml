@@ -1,22 +1,16 @@
-# Worked example: the contract of GH-416 as the design holds it at its last revision.
-# It validates against ../../schemas/contract.schema.json. The comments are for
-# this example; a file the tool emits carries none. The criteria of the real
-# specification keep their wording and take the numbers AC-01 to AC-07 in the
-# order of its table. A decision record keeps the register of the repository,
-# so DEC-07 names it in words. Path lists are shortened.
-schemaVersion: change.contract.v1
-changeRef: GH-416
+schemaVersion: "change.contract.v1"
+changeRef: "GH-416"
 revision: 7
-generatedBy: contract revise@0.1.0
-title: A lane pushes its own last evidence commit before it stops
-kind: feature
+generatedBy: "contract revise@0.1.0"
+title: "A lane pushes its own last evidence commit before it stops"
+kind: "feature"
 goal:
   statement: "When the lifecycle ends, the lane itself has pushed its last evidence commit, recorded the outcome and named any refusal, whether or not its dispatch wrapper is alive."
   docs:
-    - AGENTS.md
-    - doc/guides/change-lifecycle.md
-    - doc/spec/features/feature-quality-gates-and-pr.md
-    - doc/quality/test-specs/test-spec-dispatch-engine.md
+    - "AGENTS.md"
+    - "doc/guides/change-lifecycle.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/quality/test-specs/test-spec-dispatch-engine.md"
   scope:
     in:
       - "A prompt-required `push <ref>` command: one fast-forward push of the invocation checkout's HEAD to the change branch, authoring and amending nothing, on a branch resolved from the declaration and the convention read."
@@ -25,491 +19,165 @@ goal:
       - "The `pr_creation` tail and the final-message rule on the two agent surfaces, and a decision record that amends the push ownership."
       - "The standing lockstep changeset: five fixed-group packages at minor."
     interfaces:
-      - id: API-PUSH
-        surface: "`push <ref>`"
-        impact: added
-        contract: "One positional reference; the answer carries ref, repository and lanePush (verdict, branch, head, cause when failed, recorded, recordedAt); exit 0 on pushed and 1 on a refused act."
-      - id: API-DISPATCH_STATUS
-        surface: "`dispatch status <ref>`"
-        impact: modified
-        contract: "An additive optional lanePush fact carried verbatim from the newest matching record; every delivered member and line is byte-identical when it is absent; it costs at most one bounded record read."
-      - id: API-PUSH_SEAM
-        surface: "The push seam's outcome detail and argv"
-        impact: modified
-        contract: "detail carries one closed cause token instead of an exit-code string; the argv is `git push <remote> HEAD:refs/heads/<branch>`; the outcome union and the four exported names are unchanged."
+      - {id: "API-PUSH", surface: "`push <ref>`", impact: "added", contract: "One positional reference; the answer carries ref, repository and lanePush (verdict, branch, head, cause when failed, recorded, recordedAt); exit 0 on pushed and 1 on a refused act."}
+      - {id: "API-DISPATCH_STATUS", surface: "`dispatch status <ref>`", impact: "modified", contract: "An additive optional lanePush fact carried verbatim from the newest matching record; every delivered member and line is byte-identical when it is absent; it costs at most one bounded record read."}
+      - {id: "API-PUSH_SEAM", surface: "The push seam's outcome detail and argv", impact: "modified", contract: "detail carries one closed cause token instead of an exit-code string; the argv is `git push <remote> HEAD:refs/heads/<branch>`; the outcome union and the four exported names are unchanged."}
   nonGoals:
-    - id: NG-01
-      statement: "No force push, no history rewrite, no refspec but HEAD to the change branch, and no destination but the resolved push remote."
-    - id: NG-02
-      statement: "No new result token, error identity, error-table row, comparison reason, derivation arm or attempt-record field."
-    - id: NG-03
-      statement: "No change to the machine envelope of `dispatch <ref>`: its `push` block stays the parity block and carries no lane fact."
-    - id: NG-04
-      statement: "No delivered push removed, reordered or narrowed; the argv correction applies to the engine's act too, which is the same seam."
-    - id: NG-05
-      statement: "The rule that the session-side convention stays unchanged is not kept: the session-side act becomes a typed, durable, reported step, and the engine's act stays the backstop."
-    - id: NG-06
-      statement: "No merge capability, and no change to merge authority."
-    - id: NG-07
-      statement: "No credential resolution, storage or transport change."
-    - id: NG-08
-      statement: "No retry ladder and no automatic re-push by the lane."
-    - id: NG-09
-      statement: "No pm-notes schema change: the `branch:` declaration stays an optional opaque key."
-    - id: NG-10
-      statement: "No change to the bash wrappers' push behavior or retirement status."
-    - id: NG-11
-      statement: "No changeset outside the standing lockstep invariant."
+    - {id: "NG-01", statement: "No force push, no history rewrite, no refspec but HEAD to the change branch, and no destination but the resolved push remote."}
+    - {id: "NG-02", statement: "No new result token, error identity, error-table row, comparison reason, derivation arm or attempt-record field."}
+    - {id: "NG-03", statement: "No change to the machine envelope of `dispatch <ref>`: its `push` block stays the parity block and carries no lane fact."}
+    - {id: "NG-04", statement: "No delivered push removed, reordered or narrowed; the argv correction applies to the engine's act too, which is the same seam."}
+    - {id: "NG-05", statement: "The rule that the session-side convention stays unchanged is not kept: the session-side act becomes a typed, durable, reported step, and the engine's act stays the backstop."}
+    - {id: "NG-06", statement: "No merge capability, and no change to merge authority."}
+    - {id: "NG-07", statement: "No credential resolution, storage or transport change."}
+    - {id: "NG-08", statement: "No retry ladder and no automatic re-push by the lane."}
+    - {id: "NG-09", statement: "No pm-notes schema change: the `branch:` declaration stays an optional opaque key."}
+    - {id: "NG-10", statement: "No change to the bash wrappers' push behavior or retirement status."}
+    - {id: "NG-11", statement: "No changeset outside the standing lockstep invariant."}
 criteria:
-  - id: AC-01
-    type: example
-    statement: "Given a change whose lifecycle reaches pr_creation, a push transport that accepts a fast-forward push and no wrapper alive, when the lane records the pull request URL, lands the phase completion commit and runs the push, then the transport's branch head equals the lane's branch head when the session ends, exactly one push act was performed for that head, and no commit was authored or amended by the act."
-  - id: AC-02
-    type: property
-    statement: "Given a declaration and a convention read that disagree, a convention read that matches no branch or more than one, or a resolved name that fails the safe-ref predicate, when the push runs, then it refuses with a typed input refusal naming the observed state, performs no act, appends no record, and never pushes a guessed, ambiguous or unsafe ref."
-  - id: AC-03
-    type: example
-    statement: "Given a branch whose head is already on the remote, when a push runs again and the dispatch classifies at the pr-open arm, then the repeat act is accepted with no error, the classification derives pr-open with zero engine push invocations and push:clean evidence, and no delivered push path was removed, reordered or turned into an error."
-  - id: AC-04
-    type: example
-    statement: "Given a refused push recorded by the lane, when the dispatch reaches terminal classification for that attempt, then the attempt record carries lane-push:failed and lane-push-cause:<cause> inside the 16-reference budget while no result token, error identity, failure row or attempt field is added, and a record of another attempt or an unreadable store contributes no reference."
-  - id: AC-05
-    type: example
-    statement: "Given a transport that refuses the push with a named cause, when the lane runs the push at pr_creation and finishes, then the command's answer names the cause, the lane's final message names the pull request URL and states that the branch push was refused with that cause (and, when its record did not land, that its record did not land; on an accepted push whose record did not land, that the push landed without its record), the message never claims the branch is on the remote, and the attempt record carries the same cause."
-  - id: AC-06
-    type: example
-    statement: "Given a lane whose newest matching lane-push record is pushed, or failed with a cause, when dispatch status answers, then the answer carries the additive lanePush fact verbatim, the human form renders additive lines only when the fact is present, every delivered member and line is byte-identical when it is absent, and the query makes no network call, starts no process, takes no fence, appends nothing and takes at most one additional bounded record read."
-  - id: AC-07
-    type: property
-    statement: "Given the shipped bash wrappers, the engine's ensure-push and the new command, when the documentation reconciliation lands, then the dispatch-engine, quality-gates, delivery-lifecycle and agents-and-commands pages and the operations guide declare that the session-side push is a surface of the tool reachable from typed and shell lanes, that the wrappers' push and the engine's backstop are unchanged, and that a lane running no pr_creation step keeps the merge bar as its backstop."
+  - {id: "AC-01", type: "example", statement: "Given a change whose lifecycle reaches pr_creation, a push transport that accepts a fast-forward push and no wrapper alive, when the lane records the pull request URL, lands the phase completion commit and runs the push, then the transport's branch head equals the lane's branch head when the session ends, exactly one push act was performed for that head, and no commit was authored or amended by the act."}
+  - {id: "AC-02", type: "property", statement: "Given a declaration and a convention read that disagree, a convention read that matches no branch or more than one, or a resolved name that fails the safe-ref predicate, when the push runs, then it refuses with a typed input refusal naming the observed state, performs no act, appends no record, and never pushes a guessed, ambiguous or unsafe ref."}
+  - {id: "AC-03", type: "example", statement: "Given a branch whose head is already on the remote, when a push runs again and the dispatch classifies at the pr-open arm, then the repeat act is accepted with no error, the classification derives pr-open with zero engine push invocations and push:clean evidence, and no delivered push path was removed, reordered or turned into an error."}
+  - {id: "AC-04", type: "example", statement: "Given a refused push recorded by the lane, when the dispatch reaches terminal classification for that attempt, then the attempt record carries lane-push:failed and lane-push-cause:<cause> inside the 16-reference budget while no result token, error identity, failure row or attempt field is added, and a record of another attempt or an unreadable store contributes no reference."}
+  - {id: "AC-05", type: "example", statement: "Given a transport that refuses the push with a named cause, when the lane runs the push at pr_creation and finishes, then the command's answer names the cause, the lane's final message names the pull request URL and states that the branch push was refused with that cause (and, when its record did not land, that its record did not land; on an accepted push whose record did not land, that the push landed without its record), the message never claims the branch is on the remote, and the attempt record carries the same cause."}
+  - {id: "AC-06", type: "example", statement: "Given a lane whose newest matching lane-push record is pushed, or failed with a cause, when dispatch status answers, then the answer carries the additive lanePush fact verbatim, the human form renders additive lines only when the fact is present, every delivered member and line is byte-identical when it is absent, and the query makes no network call, starts no process, takes no fence, appends nothing and takes at most one additional bounded record read."}
+  - {id: "AC-07", type: "property", statement: "Given the shipped bash wrappers, the engine's ensure-push and the new command, when the documentation reconciliation lands, then the dispatch-engine, quality-gates, delivery-lifecycle and agents-and-commands pages and the operations guide declare that the session-side push is a surface of the tool reachable from typed and shell lanes, that the wrappers' push and the engine's backstop are unchanged, and that a lane running no pr_creation step keeps the merge bar as its backstop."}
 facts:
-  - id: VFACT-01
-    statement: "The commit primitive never pushes, and the engine's push runs only when a dispatch invocation reaches terminal classification, so a lane whose wrapper is gone keeps its last two evidence commits local."
-    check:
-      kind: read
-      target: packages/cli/src/production.ts#createProductionComposer
-      observed: "The parity port pushes at one arm of the engine's run and consumes only the outcome; no lifecycle command pushes."
-  - id: VFACT-02
-    statement: "The delivered seam's argv is not a git invocation: push has no `--ff-only` option and reads a lone refspec as the repository argument, so no push ever left the seam."
-    check:
-      kind: read
-      target: packages/adapters/src/git/push.ts#createGitPushSeam
-      observed: "The runner receives push, --ff-only and the refspec; probed on git 2.53.0 over a local bare remote, that form exits 129 before any transport work."
-  - id: VFACT-03
-    statement: "The reserved disclosure block ahead of the evidence slice holds five delivered references, so the two lane-push references leave the maximum at seven of sixteen."
-    check:
-      kind: read
-      target: packages/core/src/app/dispatch.ts#runDispatch
-      observed: "lane:append-failed, lease:not-owned, lease:renewal-failed, park:recovery-append-failed and push:<verdict> are reserved before the slice."
-  - id: VFACT-04
-    statement: "No delivered test runs the seam's default runner against git: every proof of an accepted, up-to-date or refused push injects a runner that returns scripted text."
-    check:
-      kind: command
-      target:
-        - git
-        - grep
-        - -n
-        - createGitPushSeam
-        - tests
-      observed: "Two hits, neither a run of git: a seam inventory row and an export allowance."
-  - id: VFACT-05
-    statement: "The push seam resolves no credential: it spawns git with one fixed argv, git reads the ambient credential chain of the checkout, and no module of authentication, authorization, session or secret handling is among the declared paths."
-    check:
-      kind: read
-      target: packages/adapters/src/git/push.ts#createGitPushSeam
-      observed: "The seam checks the branch name, spawns git and classifies the exit; it reads no credential, token or session, and the declared paths name none."
+  - {id: "VFACT-01", statement: "The commit primitive never pushes, and the engine's push runs only when a dispatch invocation reaches terminal classification, so a lane whose wrapper is gone keeps its last two evidence commits local.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#createProductionComposer", observed: "The parity port pushes at one arm of the engine's run and consumes only the outcome; no lifecycle command pushes."}}
+  - {id: "VFACT-02", statement: "The delivered seam's argv is not a git invocation: push has no `--ff-only` option and reads a lone refspec as the repository argument, so no push ever left the seam.",
+     check: {kind: "read", target: "packages/adapters/src/git/push.ts#createGitPushSeam", observed: "The runner receives push, --ff-only and the refspec; probed on git 2.53.0 over a local bare remote, that form exits 129 before any transport work."}}
+  - {id: "VFACT-03", statement: "The reserved disclosure block ahead of the evidence slice holds five delivered references, so the two lane-push references leave the maximum at seven of sixteen.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch.ts#runDispatch", observed: "lane:append-failed, lease:not-owned, lease:renewal-failed, park:recovery-append-failed and push:<verdict> are reserved before the slice."}}
+  - {id: "VFACT-04", statement: "No delivered test runs the seam's default runner against git: every proof of an accepted, up-to-date or refused push injects a runner that returns scripted text.",
+     check: {kind: "command", target: ["git", "grep", "-n", "createGitPushSeam", "tests"], observed: "Two hits, neither a run of git: a seam inventory row and an export allowance."}}
+  - {id: "VFACT-05", statement: "The push seam resolves no credential: it spawns git with one fixed argv, git reads the ambient credential chain of the checkout, and no module of authentication, authorization, session or secret handling is among the declared paths.",
+     check: {kind: "read", target: "packages/adapters/src/git/push.ts#createGitPushSeam", observed: "The seam checks the branch name, spawns git and classifies the exit; it reads no credential, token or session, and the declared paths name none."}}
 decisions:
   taken:
-    - id: DEC-01
-      question: "Where does the session-side push live?"
-      choice: "In a new prompt-required command, `push <ref>`, thin over the delivered push seam."
-      why: "The lane, not the wrapper, must own the act, and an injected seam is the only form a fixture can drive."
-      consequences:
-        - "The composition grows to 29 commands, and help, coverage, the reference page and the parity pins grow by one."
-      status: accepted
-    - id: DEC-02
-      question: "How does a refusal reach the attempt record, which the engine writes?"
-      choice: "Through one new append-only record kind, read once at classification and folded into the reserved evidence."
-      why: "The session cannot write the attempt, and a dead wrapper writes nothing."
-      consequences:
-        - "Exactly one record kind is added, and the engine still writes the attempt."
-      status: accepted
-    - id: DEC-03
-      question: "How does `dispatch status` learn the fact?"
-      choice: "From the recorded record, through one additional bounded read."
-      why: "The read posture forbids a network call and a process start."
-      consequences:
-        - "The read count widens to the lane, the park record and the lane-push record, and the answer is a recorded snapshot."
-      status: accepted
-    - id: DEC-04
-      question: "How is a refusal cause named?"
-      choice: "By a closed vocabulary of eight tokens produced inside the seam; the seam's `detail` member carries the token."
-      why: "The ticket names three classes, and git's text must not leave the seam."
-      consequences:
-        - "`protected-ref` keeps its delivered literal, and the engine consumes the outcome only."
-      status: accepted
-    - id: DEC-05
-      question: "Does the classification vocabulary grow?"
-      choice: "No; the delivered `push-parity-unmet` row stays the only consequence of a head that is not on the remote."
-      why: "A recorded refusal is a disclosure, and the engine evaluates parity itself."
-      consequences:
-        - "No result token, error identity or failure row is added."
-      status: accepted
-    - id: DEC-06
-      question: "In which order does `pr_creation` run?"
-      choice: "Pull request, its URL on the delivery request, the phase completion commit, `push <ref>`, final message, stop."
-      why: "The push must carry the phase completion commit, which is the lane's last commit."
-      consequences:
-        - "The `no commit` directive suppresses the commit, not the push, and on a refusal the lane neither retries, forces, authors a commit nor reopens a phase."
-      status: accepted
-    - id: DEC-07
-      question: "Is a decision record required?"
-      choice: "Yes: one record amends the push ownership of the record that authorizes the engine's first remote write."
-      why: "That record declares the session-side convention unchanged, and this change makes the convention a typed surface."
-      consequences:
-        - "One new decision record ships with the change and is authored inside it."
-      record: "The next free number of the technical decision register, amending record 76 of that register"
-      status: accepted
+  - {id: "DEC-01", question: "Where does the session-side push live?", choice: "In a new prompt-required command, `push <ref>`, thin over the delivered push seam.",
+   why: "The lane, not the wrapper, must own the act, and an injected seam is the only form a fixture can drive.", consequences: ["The composition grows to 29 commands, and help, coverage, the reference page and the parity pins grow by one."], status: "accepted"}
+  - {id: "DEC-02", question: "How does a refusal reach the attempt record, which the engine writes?", choice: "Through one new append-only record kind, read once at classification and folded into the reserved evidence.",
+   why: "The session cannot write the attempt, and a dead wrapper writes nothing.", consequences: ["Exactly one record kind is added, and the engine still writes the attempt."], status: "accepted"}
+  - {id: "DEC-03", question: "How does `dispatch status` learn the fact?", choice: "From the recorded record, through one additional bounded read.",
+   why: "The read posture forbids a network call and a process start.", consequences: ["The read count widens to the lane, the park record and the lane-push record, and the answer is a recorded snapshot."], status: "accepted"}
+  - {id: "DEC-04", question: "How is a refusal cause named?", choice: "By a closed vocabulary of eight tokens produced inside the seam; the seam's `detail` member carries the token.",
+   why: "The ticket names three classes, and git's text must not leave the seam.", consequences: ["`protected-ref` keeps its delivered literal, and the engine consumes the outcome only."], status: "accepted"}
+  - {id: "DEC-05", question: "Does the classification vocabulary grow?", choice: "No; the delivered `push-parity-unmet` row stays the only consequence of a head that is not on the remote.",
+   why: "A recorded refusal is a disclosure, and the engine evaluates parity itself.", consequences: ["No result token, error identity or failure row is added."], status: "accepted"}
+  - {id: "DEC-06", question: "In which order does `pr_creation` run?", choice: "Pull request, its URL on the delivery request, the phase completion commit, `push <ref>`, final message, stop.",
+   why: "The push must carry the phase completion commit, which is the lane's last commit.", consequences: ["The `no commit` directive suppresses the commit, not the push, and on a refusal the lane neither retries, forces, authors a commit nor reopens a phase."], status: "accepted"}
+  - {id: "DEC-07", question: "Is a decision record required?", choice: "Yes: one record amends the push ownership of the record that authorizes the engine's first remote write.",
+   why: "That record declares the session-side convention unchanged, and this change makes the convention a typed surface.", consequences: ["One new decision record ships with the change and is authored inside it."], record: "The next free number of the technical decision register, amending record 76 of that register", status: "accepted"}
   openQuestions:
-    - id: OQ-01
-      question: "Does `dispatch status` answer whether the branch head is on the remote, or report the lane's recorded push?"
-      default: "It reports the recorded push: a live equality needs a network read or a process start, and the read posture forbids both."
-    - id: OQ-02
-      question: "May `push <ref>` refuse a checkout that is not on the resolved branch?"
-      default: "No. Until the owner answers, the lane-worktree rule stays an instruction and RSK-09 carries the residual."
+  - {id: "OQ-01", question: "Does `dispatch status` answer whether the branch head is on the remote, or report the lane's recorded push?",
+   default: "It reports the recorded push: a live equality needs a network read or a process start, and the read posture forbids both."}
+  - {id: "OQ-02", question: "May `push <ref>` refuse a checkout that is not on the resolved branch?",
+   default: "No. Until the owner answers, the lane-worktree rule stays an instruction and RSK-09 carries the residual."}
 proofs:
   obligations:
-    - id: PROOF-01
-      criterion: AC-01
-      establishes: "With no wrapper alive, the lane's own push puts its last commit on the remote."
-      observable: "The head the fake remote stores for the change branch, and the commit ledger, after `push <ref>` runs on a temporary checkout."
-      predicate: "The stored head equals the checkout's branch head, exactly one push act ran, and the ledger holds no commit authored or amended by the act."
-      method: test
-      notProven: "The transport is a fake remote keyed by ref; git itself is run only by PROOF-09."
-      test: TC-LPUSH-001
-      expectedOnBase: red
-      requiredForMerge: true
-    - id: PROOF-02
-      criterion: AC-02
-      establishes: "An unresolvable branch is a typed refusal before any act."
-      observable: "The runner's invocation count, the store's records and the answer when the declaration and the convention read disagree."
-      predicate: "A typed input refusal names both values, zero child invocations occur and no record exists."
-      method: test
-      notProven: "The no-match, ambiguous and unsafe-name arms are TC-LRES-002, TC-LRES-003 and TC-LRES-004 in the same suite."
-      test: TC-LRES-001
-      expectedOnBase: red
-      requiredForMerge: true
-    - id: PROOF-03
-      criterion: AC-03
-      establishes: "A classification that follows a successful lane push performs no engine act."
-      observable: "The engine push runner's counter in the composed program, and the attempt's evidence references, after another pusher has equalized the heads."
-      predicate: "The counter reads zero through a live runner, the classification is pr-open, and push:clean and lane-push:pushed appear each exactly once."
-      method: test
-      notProven: "The repeat act at the lane is TC-LPUSH-002; the wrappers' own push is covered by documentation only."
-      test: TC-LPUSH-003
-      expectedOnBase: red
-      requiredForMerge: true
-      addedBy: data
-    - id: PROOF-04
-      criterion: AC-04
-      establishes: "A recorded refusal reaches the attempt's reserved evidence."
-      observable: "The attempt record's evidence references after one classification per recordable cause, with a full 16-reference slice."
-      predicate: "lane-push:failed and lane-push-cause:<cause> sit in the reserved block, each once and never truncated, and the attempt's key set is unchanged."
-      method: test
-      notProven: "The accepted fold, the no-fabrication arms and the disclosure rule are TC-LFOLD-002, TC-LFOLD-003 and TC-LFOLD-004 in the same suite."
-      test: TC-LFOLD-001
-      expectedOnBase: red
-      requiredForMerge: true
-    - id: PROOF-05
-      criterion: AC-05
-      establishes: "The cause is one closed token on the answer and the record, and never on the engine."
-      observable: "The command's answer and the lane-push record for each of the seven recordable causes, and the engine's verdict for two different causes."
-      predicate: "Each cause is one token with verdict failed and one record, and the engine's verdict, evidence and envelope are identical and carry no cause."
-      method: test
-      notProven: "The leak check on git's failure text is TC-LCAUSE-002; the lane's final message is PROOF-06."
-      test: TC-LCAUSE-001
-      expectedOnBase: red
-      requiredForMerge: true
-    - id: PROOF-06
-      criterion: AC-05
-      establishes: "Both agent surfaces carry the ordered tail and the final-message rule."
-      observable: "The pr_creation step of the pm agent definition and the built lifecycle prompt."
-      predicate: "Each carries the tail in order and the rule, and a planted retry or force instruction fails the suite."
-      method: test
-      notProven: "A session's own final message is not machine-observable; the rule is judged through the two surfaces that instruct it."
-      test: TC-LMSG-001
-      expectedOnBase: red
-      requiredForMerge: true
-    - id: PROOF-07
-      criterion: AC-06
-      establishes: "The status answer is byte-identical without the fact and additive with it."
-      observable: "The machine answer and the human lines of `dispatch status <ref>` with no matching record and with one."
-      predicate: "Without a record the answer equals the delivered golden byte for byte; with a record the fact is verbatim and the human form gains lines only."
-      method: test
-      notProven: "The verbatim arms for pushed and failed are TC-LSTATUS-001; the read posture is TC-LSTATUS-003."
-      test: TC-LSTATUS-002
-      expectedOnBase: red
-      requiredForMerge: true
-      addedBy: contract
-    - id: PROOF-08
-      criterion: AC-07
-      establishes: "The pages that state the command and its count carry the new statements under their pins."
-      observable: "The exit codes of the documentation conformance, the help-guide coverage and the reference-page parity suites."
-      predicate: "Each suite exits 0 with the `push` reference page, its coverage entry and the moved phrase rows."
-      method: command
-      notProven: "The declared divergence in the five reconciled pages is read by the reviewer; no suite pins its prose."
-      command:
-        argv:
-          - pnpm
-          - test
-          - tests/checks/doc-conformance.test.ts
-          - tests/checks/help-guide-coverage.test.ts
-          - tests/checks/reference-page-parity.test.ts
-        cwd: .
-        expect:
-          exit: 0
-        origin: author
-      expectedOnBase: green
-      requiredForMerge: true
-    - id: PROOF-09
-      criterion: AC-01
-      establishes: "Git accepts the seam's argv and moves the remote ref."
-      observable: "The ref of a local bare remote after the seam's default runner pushes a temporary checkout's HEAD."
-      predicate: "The remote ref equals the checkout's HEAD, a repeat push is accepted with the ref unmoved, and a moved remote is refused non-fast-forward."
-      method: test
-      notProven: "It covers the seam alone; the command that calls it is PROOF-01."
-      test: TC-LGIT-001
-      expectedOnBase: red
-      requiredForMerge: true
-      addedBy: thin-coverage
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "With no wrapper alive, the lane's own push puts its last commit on the remote.", observable: "The head the fake remote stores for the change branch, and the commit ledger, after `push <ref>` runs on a temporary checkout.", predicate: "The stored head equals the checkout's branch head, exactly one push act ran, and the ledger holds no commit authored or amended by the act.", method: "test", notProven: "The transport is a fake remote keyed by ref; git itself is run only by PROOF-09.", test: "TC-LPUSH-001", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "An unresolvable branch is a typed refusal before any act.", observable: "The runner's invocation count, the store's records and the answer when the declaration and the convention read disagree.", predicate: "A typed input refusal names both values, zero child invocations occur and no record exists.", method: "test", notProven: "The no-match, ambiguous and unsafe-name arms are TC-LRES-002, TC-LRES-003 and TC-LRES-004 in the same suite.", test: "TC-LRES-001", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "A classification that follows a successful lane push performs no engine act.", observable: "The engine push runner's counter in the composed program, and the attempt's evidence references, after another pusher has equalized the heads.", predicate: "The counter reads zero through a live runner, the classification is pr-open, and push:clean and lane-push:pushed appear each exactly once.", method: "test", notProven: "The repeat act at the lane is TC-LPUSH-002; the wrappers' own push is covered by documentation only.", test: "TC-LPUSH-003", expectedOnBase: "red", requiredForMerge: true, addedBy: "data"}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A recorded refusal reaches the attempt's reserved evidence.", observable: "The attempt record's evidence references after one classification per recordable cause, with a full 16-reference slice.", predicate: "lane-push:failed and lane-push-cause:<cause> sit in the reserved block, each once and never truncated, and the attempt's key set is unchanged.", method: "test", notProven: "The accepted fold, the no-fabrication arms and the disclosure rule are TC-LFOLD-002, TC-LFOLD-003 and TC-LFOLD-004 in the same suite.", test: "TC-LFOLD-001", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The cause is one closed token on the answer and the record, and never on the engine.", observable: "The command's answer and the lane-push record for each of the seven recordable causes, and the engine's verdict for two different causes.", predicate: "Each cause is one token with verdict failed and one record, and the engine's verdict, evidence and envelope are identical and carry no cause.", method: "test", notProven: "The leak check on git's failure text is TC-LCAUSE-002; the lane's final message is PROOF-06.", test: "TC-LCAUSE-001", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-05", establishes: "Both agent surfaces carry the ordered tail and the final-message rule.", observable: "The pr_creation step of the pm agent definition and the built lifecycle prompt.", predicate: "Each carries the tail in order and the rule, and a planted retry or force instruction fails the suite.", method: "test", notProven: "A session's own final message is not machine-observable; the rule is judged through the two surfaces that instruct it.", test: "TC-LMSG-001", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-06", establishes: "The status answer is byte-identical without the fact and additive with it.", observable: "The machine answer and the human lines of `dispatch status <ref>` with no matching record and with one.", predicate: "Without a record the answer equals the delivered golden byte for byte; with a record the fact is verbatim and the human form gains lines only.", method: "test", notProven: "The verbatim arms for pushed and failed are TC-LSTATUS-001; the read posture is TC-LSTATUS-003.", test: "TC-LSTATUS-002", expectedOnBase: "red", requiredForMerge: true, addedBy: "contract"}
+    - {id: "PROOF-08", criterion: "AC-07", establishes: "The pages that state the command and its count carry the new statements under their pins.", observable: "The exit codes of the documentation conformance, the help-guide coverage and the reference-page parity suites.", predicate: "Each suite exits 0 with the `push` reference page, its coverage entry and the moved phrase rows.", method: "command", notProven: "The declared divergence in the five reconciled pages is read by the reviewer; no suite pins its prose.", command: {cite: "cmd-06"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-01", establishes: "Git accepts the seam's argv and moves the remote ref.", observable: "The ref of a local bare remote after the seam's default runner pushes a temporary checkout's HEAD.", predicate: "The remote ref equals the checkout's HEAD, a repeat push is accepted with the ref unmoved, and a moved remote is refused non-fast-forward.", method: "test", notProven: "It covers the seam alone; the command that calls it is PROOF-01.", test: "TC-LGIT-001", expectedOnBase: "red", requiredForMerge: true, addedBy: "thin-coverage"}
   tests:
-    - id: TC-LPUSH-001
-      path: tests/behaviour/dispatch-lane-push.test.ts
-      case: "no wrapper alive: one act, the remote head equals the checkout head, nothing authored"
-    - id: TC-LRES-001
-      path: tests/behaviour/dispatch-lane-push-resolution.test.ts
-      case: "the refusal names both values, performs no act, and appends no record"
-    - id: TC-LPUSH-003
-      path: tests/behaviour/dispatch-lane-push-fold.test.ts
-      case: "equal heads: a live recording runner counts zero engine push acts"
-    - id: TC-LFOLD-001
-      path: tests/behaviour/dispatch-lane-push-fold.test.ts
-      case: "each of the seven recordable causes folds lane-push:failed plus its own cause"
-    - id: TC-LCAUSE-001
-      path: tests/behaviour/dispatch-lane-push-causes.test.ts
-      case: "two different rejection causes leave the engine's verdict and evidence identical"
-    - id: TC-LMSG-001
-      path: tests/checks/lane-push-surfaces.test.ts
-      case: "the prohibition is pinned as a sentence and a planted retry instruction fails"
-    - id: TC-LSTATUS-002
-      path: tests/golden/dispatch-status-worktree.test.ts
-      case: "the delivered goldens are unchanged when the fact is absent"
-    - id: TC-LGIT-001
-      path: tests/behaviour/dispatch-lane-push-real-git.test.ts
-      case: "a first push is accepted and the bare remote holds the checkout head"
+    - {id: "TC-LPUSH-001", path: "tests/behaviour/dispatch-lane-push.test.ts", case: "no wrapper alive: one act, the remote head equals the checkout head, nothing authored"}
+    - {id: "TC-LRES-001", path: "tests/behaviour/dispatch-lane-push-resolution.test.ts", case: "the refusal names both values, performs no act, and appends no record"}
+    - {id: "TC-LPUSH-003", path: "tests/behaviour/dispatch-lane-push-fold.test.ts", case: "equal heads: a live recording runner counts zero engine push acts"}
+    - {id: "TC-LFOLD-001", path: "tests/behaviour/dispatch-lane-push-fold.test.ts", case: "each of the seven recordable causes folds lane-push:failed plus its own cause"}
+    - {id: "TC-LCAUSE-001", path: "tests/behaviour/dispatch-lane-push-causes.test.ts", case: "two different rejection causes leave the engine's verdict and evidence identical"}
+    - {id: "TC-LMSG-001", path: "tests/checks/lane-push-surfaces.test.ts", case: "the prohibition is pinned as a sentence and a planted retry instruction fails"}
+    - {id: "TC-LSTATUS-002", path: "tests/golden/dispatch-status-worktree.test.ts", case: "the delivered goldens are unchanged when the fact is absent"}
+    - {id: "TC-LGIT-001", path: "tests/behaviour/dispatch-lane-push-real-git.test.ts", case: "a first push is accepted and the bare remote holds the checkout head"}
 work:
   phases:
-    - id: PH-01
-      title: Declare the lane-push contracts, correct the push seam and add the push command
-      goal: Give the lane one typed act that pushes its last commit, with the record and vocabularies it rests on and a seam git accepts.
-      criteria:
-        - AC-01
-        - AC-02
-        - AC-03
-        - AC-05
+    - id: "PH-01"
+      title: "Declare the lane-push contracts, correct the push seam and add the push command"
+      goal: "Give the lane one typed act that pushes its last commit, with the record and vocabularies it rests on and a seam git accepts."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-05"]
       paths:
-        - path: packages/core/src/contracts/dispatch.ts
-          access: write
-          edit: modify
-        - path: packages/adapters/src/git/push.ts
-          access: write
-          edit: modify
-        - path: packages/adapters/src/git/push-remote.ts
-          access: write
-          edit: add
-        - path: packages/cli/src/commands/push.ts
-          access: write
-          edit: add
-        - path: tests/behaviour/dispatch-lane-push*.test.ts
-          access: write
-          edit: add
+        - "packages/core/src/contracts/dispatch.ts"
+        - "packages/adapters/src/git/push.ts"
+        - {path: "packages/adapters/src/git/push-remote.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/push.ts", edit: "add"}
+        - {path: "tests/behaviour/dispatch-lane-push*.test.ts", edit: "add"}
       steps:
-        - id: PH-01-S01
-          action: Declare the record kind, the cause vocabulary, the evidence-reference builders and the safe-ref predicate, and add the changeset.
+        - id: "PH-01-S01"
+          action: "Declare the record kind, the cause vocabulary, the evidence-reference builders and the safe-ref predicate, and add the changeset."
           paths:
-            - path: packages/core/src/contracts/dispatch.ts
-              access: write
-              edit: modify
-          verify:
-            - argv:
-                - pnpm
-                - test
-                - tests/checks/dispatch-contract-invariance.test.ts
-              cwd: .
-              expect:
-                exit: 0
-              origin: author
-        - id: PH-01-S02
-          action: Give the seam its closed cause, its valid argv and its push remote, add the command over injected ports, and mount it with every count and tail pin moved.
+            - "packages/core/src/contracts/dispatch.ts"
+          verify: [{cite: "cmd-01"}]
+        - id: "PH-01-S02"
+          action: "Give the seam its closed cause, its valid argv and its push remote, add the command over injected ports, and mount it with every count and tail pin moved."
           paths:
-            - path: packages/adapters/src/git/push.ts
-              access: write
-              edit: modify
-          verify:
-            - argv:
-                - pnpm
-                - test
-                - tests/behaviour/dispatch-lane-push-real-git.test.ts
-              cwd: .
-              expect:
-                exit: 0
-              origin: author
-      verify:
-        - argv:
-            - pnpm
-            - typecheck
-          cwd: .
-          expect:
-            exit: 0
-          origin: author
+            - "packages/adapters/src/git/push.ts"
+          verify: [{cite: "cmd-02"}]
+      verify: [{gate: "pnpm typecheck"}]
       dependsOn: []
       handover:
         required: true
-        nextInputs:
-          - "The command appends one record per act, bound to the lane's attempt identity; that record is the only input of the fold and of the status fact."
-    - id: PH-02
-      title: Read the lane's push at classification and on dispatch status
-      goal: Make the lane's own act visible in the attempt's reserved evidence and in the operator's answer, from the record and from nothing else.
-      criteria:
-        - AC-04
-        - AC-06
+        nextInputs: ["The command appends one record per act, bound to the lane's attempt identity; that record is the only input of the fold and of the status fact."]
+    - id: "PH-02"
+      title: "Read the lane's push at classification and on dispatch status"
+      goal: "Make the lane's own act visible in the attempt's reserved evidence and in the operator's answer, from the record and from nothing else."
+      criteria: ["AC-04", "AC-06"]
       paths:
-        - path: packages/core/src/app/dispatch.ts
-          access: write
-          edit: modify
-        - path: packages/core/src/app/dispatch-lane-view.ts
-          access: write
-          edit: modify
-        - path: tests/behaviour/dispatch-lane-push-fold.test.ts
-          access: write
-          edit: add
-        - path: tests/golden/status-lane-push.txt
-          access: write
-          edit: add
-        - path: tests/golden/dispatch-status-worktree.test.ts
-          access: write
-          edit: modify
-        - path: packages/core/src/contracts/dispatch.ts
-          access: read
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/core/src/app/dispatch-lane-view.ts"
+        - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", edit: "add"}
+        - {path: "tests/golden/status-lane-push.txt", edit: "add"}
+        - "tests/golden/dispatch-status-worktree.test.ts"
+        - {path: "packages/core/src/contracts/dispatch.ts", access: "read"}
       steps:
-        - id: PH-02-S01
-          action: Fold the newest matching record into the reserved evidence at classification, and carry it verbatim as the additive fact of the status answer.
+        - id: "PH-02-S01"
+          action: "Fold the newest matching record into the reserved evidence at classification, and carry it verbatim as the additive fact of the status answer."
           paths:
-            - path: packages/core/src/app/dispatch.ts
-              access: write
-              edit: modify
-          verify:
-            - argv:
-                - pnpm
-                - test
-                - tests/behaviour/dispatch-lane-push-fold.test.ts
-              cwd: .
-              expect:
-                exit: 0
-              origin: author
-      verify:
-        - argv:
-            - pnpm
-            - test
-            - tests/golden/dispatch-status-worktree.test.ts
-          cwd: .
-          expect:
-            exit: 0
-          origin: author
-      dependsOn:
-        - PH-01
+            - "packages/core/src/app/dispatch.ts"
+          verify: [{cite: "cmd-04"}]
+      verify: [{cite: "cmd-03"}]
+      dependsOn: ["PH-01"]
       handover:
         required: true
-        nextInputs:
-          - "The status answer and the attempt carry the cause from the record; neither carries a cause from the engine."
-    - id: PH-03
-      title: Instruct the push on the two agent surfaces and record the decision
-      goal: Make every lane run the ordered tail and report a refusal honestly, and amend the record that owns the push.
-      criteria:
-        - AC-05
-        - AC-07
+        nextInputs: ["The status answer and the attempt carry the cause from the record; neither carries a cause from the engine."]
+    - id: "PH-03"
+      title: "Instruct the push on the two agent surfaces and record the decision"
+      goal: "Make every lane run the ordered tail and report a refusal honestly, and amend the record that owns the push."
+      criteria: ["AC-05", "AC-07"]
       paths:
-        - path: .opencode/agent/pm.md
-          access: write
-          edit: modify
-        - path: packages/core/src/domain/dispatch-prompt.ts
-          access: write
-          edit: modify
-        - path: tests/checks/lane-push-surfaces.test.ts
-          access: write
-          edit: add
-        - path: doc/decisions/*-lane-push-amends-tdr-0076.md
-          access: write
-          edit: add
+        - ".opencode/agent/pm.md"
+        - "packages/core/src/domain/dispatch-prompt.ts"
+        - {path: "tests/checks/lane-push-surfaces.test.ts", edit: "add"}
+        - {path: "doc/decisions/*-lane-push-amends-tdr-0076.md", edit: "add"}
       steps:
-        - id: PH-03-S01
-          action: Write the ordered tail and the final-message rule into the agent step and the built prompt, and author the amending decision record with its index row.
+        - id: "PH-03-S01"
+          action: "Write the ordered tail and the final-message rule into the agent step and the built prompt, and author the amending decision record with its index row."
           paths:
-            - path: .opencode/agent/pm.md
-              access: write
-              edit: modify
-          verify:
-            - argv:
-                - pnpm
-                - test
-                - tests/checks/lane-push-surfaces.test.ts
-              cwd: .
-              expect:
-                exit: 0
-              origin: author
-      verify:
-        - argv:
-            - pnpm
-            - check:prompt
-          cwd: .
-          expect:
-            exit: 0
-          origin: author
-      dependsOn:
-        - PH-02
+            - ".opencode/agent/pm.md"
+          verify: [{cite: "cmd-05"}]
+      verify: [{gate: "pnpm check:prompt"}]
+      dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
+  commands:
+    - {name: "cmd-01", spec: {argv: ["pnpm", "test", "tests/checks/dispatch-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-02", spec: {argv: ["pnpm", "test", "tests/behaviour/dispatch-lane-push-real-git.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-03", spec: {argv: ["pnpm", "test", "tests/golden/dispatch-status-worktree.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-04", spec: {argv: ["pnpm", "test", "tests/behaviour/dispatch-lane-push-fold.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-05", spec: {argv: ["pnpm", "test", "tests/checks/lane-push-surfaces.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-06", spec: {argv: ["pnpm", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/reference-page-parity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active:
-    - data
-    - contract
-    - first-of-a-kind
-    - protected-path
-    - thin-coverage
+  active: ["data", "contract", "first-of-a-kind", "protected-path", "thin-coverage"]
   removed:
-    - flag: security
-      reason: "VFACT-05: the seam resolves no credential and the declared paths name no module of authentication, authorization or secret handling; the act reuses the checkout's ambient credential chain, and the leak check on git's failure text is TC-LCAUSE-002 under PROOF-05. Removed on the owner's answer to the gate the PM published."
+    - {flag: "security", reason: "VFACT-05: the seam resolves no credential and the declared paths name no module of authentication, authorization or secret handling; the act reuses the checkout's ambient credential chain, and the leak check on git's failure text is TC-LCAUSE-002 under PROOF-05. Removed on the owner's answer to the gate the PM published."}
   risks:
-    - id: RSK-01
-      statement: "The lane's push, a wrapper's push and the engine's push interleave on one branch."
-      mitigation: "Every act is a fast-forward push with one attempt; a losing interleave is a named rejection recorded as failed, and PROOF-03 is the rehearsal."
-    - id: RSK-09
-      statement: "A session-side push runs from a checkout that is not the lane's worktree and pushes its head."
-      mitigation: "Resolution refuses a ref, never a checkout; the lifecycle runs the step in the lane's worktree, and the recorded head names what was pushed."
-    - id: RSK-10
-      statement: "A pre-act refusal appends no record, so with no wrapper alive nothing durable exists."
-      mitigation: "The final message is the declared disclosure; the merge bar and the engine's push remain the backstops."
+    - {id: "RSK-01", statement: "The lane's push, a wrapper's push and the engine's push interleave on one branch.", mitigation: "Every act is a fast-forward push with one attempt; a losing interleave is a named rejection recorded as failed, and PROOF-03 is the rehearsal."}
+    - {id: "RSK-09", statement: "A session-side push runs from a checkout that is not the lane's worktree and pushes its head.", mitigation: "Resolution refuses a ref, never a checkout; the lifecycle runs the step in the lane's worktree, and the recorded head names what was pushed."}
+    - {id: "RSK-10", statement: "A pre-act refusal appends no record, so with no wrapper alive nothing durable exists.", mitigation: "The final message is the declared disclosure; the merge bar and the engine's push remain the backstops."}
 notes:
-  - name: phase-map
-    readBy:
-      - pm
-      - reviewer
-    text: |-
-      PH-01 merges the real phases 1, 2, 3 and 9: the contracts, the seam's
-      cause vocabulary, the command and the review's argv correction serve one
-      act. PH-02 merges the real phases 4 and 5, the two readers of one record.
-      PH-03 merges the real phases 6 and 7, the instruction and the record of
-      its decision. The real phase 8 has no phase: its pages are docs, and the
-      gate and the pull request are states. The review's remediation is the
-      reopened step PH-01-S02 in the event log.
+  - {name: "phase-map", readBy: ["pm", "reviewer"], text: "PH-01 merges the real phases 1, 2, 3 and 9: the contracts, the seam's\ncause vocabulary, the command and the review's argv correction serve one\nact. PH-02 merges the real phases 4 and 5, the two readers of one record.\nPH-03 merges the real phases 6 and 7, the instruction and the record of\nits decision. The real phase 8 has no phase: its pages are docs, and the\ngate and the pull request are states. The review's remediation is the\nreopened step PH-01-S02 in the event log."}

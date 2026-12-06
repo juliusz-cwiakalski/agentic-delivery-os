@@ -204,7 +204,7 @@ summary: "Short one-line summary of the decision"
 owners: ["team-platform"]
 service: "delivery-os"       # Primary impacted service or domain
 links:
-  related_changes: []        # workItemRef identifiers (e.g., GH-32)
+  related_changes: ["GH-435", ]        # workItemRef identifiers (e.g., GH-32)
   supersedes: []             # Decision IDs this record replaces
   superseded_by: []          # Decision IDs that replace this record
   spec: []                   # Paths to related specs
@@ -335,15 +335,14 @@ The `@decision-advisor` agent owns the decision workflow for all decision types 
 
 - Create decision records via the `/plan-decision` + `/write-decision` workflow
 - Scan `doc/decisions/` for existing records to inform new decisions
-- Link decision records to change specs
+- Link decision records to the change contract
 
 In `/plan-decision`, hard requirements (constraints) are elicited as a **distinct factor class, separate from decision drivers**, with overlap detection that warns when the same factor appears in both buckets and requires the author to categorize it into exactly one. The captured constraints flow into a `hard_requirements:` field in the planning summary (distinct from `decision_drivers:`), which `/write-decision` then renders as the *Constraints (Hard Requirements)* section. See §6.1 for the authoring discipline.
 
 ### Other Agents
 
 - `@pm`: Routes decision-requiring situations to `@decision-advisor`
-- `@spec-writer`: References decision records in change spec `links.decisions`
-- `@plan-writer`: References decision records as context for implementation plans
+- `@contract-author`: Records a decision the change takes as a `DEC-` in the contract's `decisions` section, with its rationale, and cites the governing decision record where one exists
 
 ### Repository-local conventions
 

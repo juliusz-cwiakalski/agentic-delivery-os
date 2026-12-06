@@ -68,7 +68,9 @@ standalone commit may stage the change folder; unrelated strays are never
 staged. The pm-notes transition is written before the commit act and the
 pre-write bytes are restored if the act fails. The commit domain is five rows.
 `plan validate` accepts and echoes an optional non-empty `phases[].summary`;
-omission stays valid.
+omission stays valid. When a change carries a contract and no plan artifact,
+the plan source is the contract projection and the artifact `plan validate`
+echoes is `chg-<ref>-contract.yaml`.
 
 ### See
 

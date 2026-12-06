@@ -187,10 +187,10 @@ populate_destination() {
 }
 
 # Create a mock global install holding BOTH layouts at once:
-#   opencode/agents/    the 25 product files + custom-agent.md
-#   opencode/commands/  the 20 product files + custom-command.md
-#   opencode/agent/     the prior singular layout, 25 product files + prior-agent.md
-#   opencode/command/   the prior singular layout, 20 product files + prior-command.md
+#   opencode/agents/    the 24 product files + custom-agent.md
+#   opencode/commands/  the 18 product files + custom-command.md
+#   opencode/agent/     the prior singular layout, 24 product files + prior-agent.md
+#   opencode/command/   the prior singular layout, 18 product files + prior-command.md
 #   ados-home/repo      the ADOS home
 create_mock_global_install() {
   local -r base="$1"
@@ -475,7 +475,7 @@ test_global_uninstall_removes_agents() {
     "${mock}/opencode/agents" "${REPO_ROOT}/.opencode/agents" "custom-agent.md"
   assert_product_files_removed_and_custom_kept \
     "${mock}/opencode/agent" "${REPO_ROOT}/.opencode/agents" "prior-agent.md"
-  assert_contains "${output}" "Done — 90 files removed" "both layouts should lose all 90 product files"
+  assert_contains "${output}" "Done — 84 files removed" "both layouts should lose all 84 product files"
 }
 
 test_global_uninstall_removes_commands() {
@@ -528,10 +528,10 @@ test_global_uninstall_lists_equal_delivered_basenames() {
     "ADOS_AGENT_FILES should equal the delivered agent basenames"
   assert_eq "$(delivered_command_files)" "${commands}" \
     "ADOS_COMMAND_FILES should equal the delivered command basenames"
-  assert_eq "25" "$(printf '%s\n' "${ADOS_AGENT_FILES[@]}" | wc -l | tr -d ' ')" \
-    "the agent list should carry 25 names"
-  assert_eq "20" "$(printf '%s\n' "${ADOS_COMMAND_FILES[@]}" | wc -l | tr -d ' ')" \
-    "the command list should carry 20 names"
+  assert_eq "24" "$(printf '%s\n' "${ADOS_AGENT_FILES[@]}" | wc -l | tr -d ' ')" \
+    "the agent list should carry 24 names"
+  assert_eq "18" "$(printf '%s\n' "${ADOS_COMMAND_FILES[@]}" | wc -l | tr -d ' ')" \
+    "the command list should carry 18 names"
 }
 
 test_global_uninstall_removes_ados_home() {

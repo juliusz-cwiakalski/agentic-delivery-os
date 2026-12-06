@@ -44,6 +44,15 @@ export const COMMIT_ERROR_CODES = [
 ] as const;
 export type CommitErrorCode = (typeof COMMIT_ERROR_CODES)[number];
 
+/**
+ * Whether a refusal code belongs to the delivered commit primitive (F-3).
+ *
+ * The contract write maps a primitive refusal to this code's own domain kind so
+ * the declared identity and detail reach the envelope instead of being
+ * contained as `fallback.internal`.
+ */
+export const isCommitRefusalCode = (code: string): boolean => code.startsWith("commit.");
+
 /** Conventional types the deterministic validation admits (DEC-4). */
 export const COMMIT_TYPES = [
   "feat",
@@ -148,8 +157,16 @@ export const COMMIT_FILE_STATUSES = [
 ] as const;
 export type CommitFileStatus = (typeof COMMIT_FILE_STATUSES)[number];
 
-/** The declared staging scopes: plan phase, union of phases, or absent plan. */
-export const COMMIT_SCOPE_SOURCES = ["plan-phase", "plan-union", "plan-absent"] as const;
+/**
+ * The declared staging scopes: plan phase, the union of phases, an absent plan,
+ * or a plan projected from the change's contract (GH-435 DM-10, DEC-22).
+ */
+export const COMMIT_SCOPE_SOURCES = [
+  "plan-phase",
+  "plan-union",
+  "plan-absent",
+  "contract-projection",
+] as const;
 export type CommitScopeSource = (typeof COMMIT_SCOPE_SOURCES)[number];
 
 /** The plan phase kinds `delivery.plan.v1` declares (the lifecycle mapping input). */
@@ -398,7 +415,12 @@ export type CommitEnvelopeData = {
   readonly commitSkipped?: "skipped-no-pending-work";
   readonly safety: { readonly completed: boolean; readonly findings: readonly string[] };
   readonly telemetry: { readonly emitted: boolean; readonly detail?: string };
-  readonly degradedScope?: "plan-absent";
+  /**
+   * The degraded-scope disclosure (DM-10): `plan-absent` when no plan resolved,
+   * `contract-projection` when the plan came from the contract. The envelope
+   * carries no `scopeSource`.
+   */
+  readonly degradedScope?: "plan-absent" | "contract-projection";
 };
 
 /** The `phase complete` commit extension (DM-3). */
@@ -407,6 +429,13 @@ export type PhaseCommitData = {
   readonly atomic: boolean;
   /** `no-op` is envelope-only and never written to a durable record. */
   readonly commitSkipped?: CommitIntentBasis | "no-op" | "interrupted-atomic-no-pending-work";
+  /**
+   * The scope source the completion passed to the act (GH-435 DM-10). The
+   * landed branch flattens its commit evidence, so the same disclosure rides
+   * here; the recovered branch carries it inside `commit` beside the block the
+   * spec names.
+   */
+  readonly scopeSource?: CommitScopeSource;
   readonly reconciliation?: {
     readonly completed: "commit" | "transition" | "intentional-no-op" | "existing-completion";
     readonly basis?: CommitIntentBasis;
@@ -420,6 +449,8 @@ export type PhaseCommitData = {
     readonly transport: CommitTransport;
     readonly safety: CommitEnvelopeData["safety"];
     readonly telemetry: CommitEnvelopeData["telemetry"];
+    /** The scope source the completion passed to the act (GH-435 DM-10). */
+    readonly scopeSource?: CommitScopeSource;
   };
 };
 

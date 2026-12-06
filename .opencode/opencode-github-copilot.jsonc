@@ -38,7 +38,7 @@
     "decision-critic":         { "model": "github-copilot/claude-opus-4.6" },
     "bootstrapper":            { "model": "github-copilot/claude-opus-4.6" },
     "reviewer":                { "model": "github-copilot/claude-opus-4.6" },
-    "plan-writer":             { "model": "github-copilot/claude-opus-4.6" },
+    "contract-author":         { "model": "github-copilot/claude-opus-4.6" },
     "pm":                      { "model": "github-copilot/claude-opus-4.6" },
     "review-feedback-applier": { "model": "github-copilot/claude-opus-4.6" },
     "doc-syncer":              { "model": "github-copilot/claude-opus-4.6" },
@@ -47,8 +47,7 @@
     // --- Tier 2 (1.0x) — core work: orchestration, code, plans, specs, fixing ---
     "coder":                   { "model": "github-copilot/gpt-5.3-codex" },
     "fixer":                   { "model": "github-copilot/gpt-5.3-codex" },
-    "spec-writer":             { "model": "github-copilot/gpt-5.3-codex" },
-    "test-plan-writer":        { "model": "github-copilot/gpt-5.3-codex" },
+    "acceptance-author":       { "model": "github-copilot/gpt-5.3-codex" },
     "designer":                { "model": "github-copilot/gemini-2.5-pro" },
     "pr-manager":              { "model": "github-copilot/gpt-5.3-codex" },
     "editor":                  { "model": "github-copilot/gemini-2.5-pro" },

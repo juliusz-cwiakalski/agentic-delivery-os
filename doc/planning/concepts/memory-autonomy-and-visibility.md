@@ -105,9 +105,8 @@ Three channels of self-improvement, in increasing strength:
 | coder | Heavy | Yes (the heaviest private user) | Build and test incantations, environment traps, conventions in use, the verification loop that works | Repo lessons; AGENTS.md kernel candidates |
 | reviewer | Yes | **No episodic memory** (independence) | Recurring finding classes, escape analysis | Shared review checklists - the checklist learns, not the critic |
 | fixer | Yes | Moderate | Root-cause patterns per repo, flaky classes | Trap catalogs, shared lessons |
-| spec-writer | Yes | Light | Recurring ticket ambiguity | Spec and clarification templates |
-| test-plan-writer | Yes | Light | Escaped-defect classes | Test-plan template, coverage map |
-| plan-writer | Yes | Light | Plan anti-patterns (tasks that broke down) | Plan template |
+| contract-author | Yes | Light | Recurring ticket ambiguity; criteria and proof anti-patterns; work sections that broke down | Contract form and schema guidance, clarification templates |
+| acceptance-author | Yes | Light | Escaped-defect classes | Acceptance-test patterns, coverage map |
 | readiness-reviewer | Yes | No episodic memory | DoR escape patterns | DoR checklist |
 | decision-critic | Yes | **None** (strictest independence) | Challenge technique | Decision-review checklist |
 | decision-advisor | Reads heavily | Light | Framing patterns | Decision templates; cites the shared decision archive |

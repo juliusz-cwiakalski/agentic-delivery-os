@@ -74,6 +74,9 @@ export const computeStagingPlan = (input: CommitStagingInput): CommitStagingPlan
     scopeDrift: sortedUnique(scopeDrift),
     untrackedNotStaged: sortedUnique(untrackedNotStaged),
     scopeSource: input.scopeSource,
-    scopeDegraded: input.scopeSource === "plan-absent",
+    // A projected plan is a resolved plan, never a fully resolved scope: the
+    // contract projection degrades exactly as an absent plan does (DM-10).
+    scopeDegraded:
+      input.scopeSource === "plan-absent" || input.scopeSource === "contract-projection",
   };
 };

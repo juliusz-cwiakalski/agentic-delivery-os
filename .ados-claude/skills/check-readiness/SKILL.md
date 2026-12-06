@@ -21,7 +21,7 @@ allowed-tools:
 ---
 
 <purpose>
-Run the Definition of Ready gate for change `<workItemRef>`: delegate to `@readiness-reviewer` to adversarially critique the spec + test-plan + plan against the source ticket before delivery.
+Run the Definition of Ready gate for change `<workItemRef>`: delegate to `@readiness-reviewer` to adversarially critique the change's artifacts — its contract, or its spec + test-plan + plan on the earlier shape — against the source ticket before delivery.
 </purpose>
 
 <inputs>

@@ -37,6 +37,8 @@ change:
 
 # CHANGE SPECIFICATION
 
+> **Earlier-shape reference.** This template structures a change specification a change on the earlier shape carries as `chg-<workItemRef>-spec.md`. The current change artifact is the tool-written contract `chg-<workItemRef>-contract.yaml` under `change.contract.v1` ([Change Contract](../spec/features/feature-contract.md)); a change in flight on the earlier files stays readable through the compatibility projection, and `state migrate` is the one conversion. Use this template only for such a change.
+
 > **PURPOSE**: <!-- One-sentence purpose statement describing what this change achieves and why it matters -->
 
 ## 1. SUMMARY

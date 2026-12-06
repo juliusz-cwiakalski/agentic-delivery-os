@@ -11,36 +11,35 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ProviderComposition } from "@delivery-os/core/contracts";
 import { parse as parseYaml } from "yaml";
 import { nodeFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { readLocalPmContext } from "../../packages/adapters/src/file/pm-context";
-import type { ProviderComposition } from "@delivery-os/core/contracts";
+import { createConfigProgram, createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
-import { createConfigProgram } from "../../packages/cli/src/edge";
-import { createProductionComposer } from "../../packages/cli/src/production";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import { evaluateBudgets } from "../../packages/core/src/provider/budgets";
-import { nominateProviderProfile } from "../../packages/core/src/provider/engine";
-import { selectProfile } from "../../packages/core/src/provider/profile";
-import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
-import {
-  buildProfileEnvRecord,
-  validateEnvRecord,
-} from "../../packages/core/src/provider/profile-env-record";
 import {
   ENV_RECORD_MAX_BYTES,
   ENV_RECORD_MAX_RECORDS,
 } from "../../packages/core/src/contracts/provider-profile";
 import {
+  evaluateModelExpressibility,
+  resolveBinding,
+} from "../../packages/core/src/domain/harness-profile-propagation";
+import { evaluateBudgets } from "../../packages/core/src/provider/budgets";
+import { nominateProviderProfile } from "../../packages/core/src/provider/engine";
+import { selectProfile } from "../../packages/core/src/provider/profile";
+import {
+  buildProfileEnvRecord,
+  validateEnvRecord,
+} from "../../packages/core/src/provider/profile-env-record";
+import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProfileConfiguration,
 } from "../../packages/core/src/provider/validate";
-import {
-  evaluateModelExpressibility,
-  resolveBinding,
-} from "../../packages/core/src/domain/harness-profile-propagation";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();
@@ -638,7 +637,7 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
 
 /* -------------------------------- SEAT-001 ------------------------------- */
 
-describe("GH-374 TC-POL-SEAT-001 all 25 roles resolve a base seat and a binding", () => {
+describe("GH-374 TC-POL-SEAT-001 all 24 roles resolve a base seat and a binding", () => {
   test("25/25 roles resolve on delivery and bind their declared model", async () => {
     const composed = harness({ label: "seat001" });
     try {
@@ -677,7 +676,7 @@ describe("GH-374 TC-POL-SEAT-001 all 25 roles resolve a base seat and a binding"
     }
   });
 
-  test("a removed seat surfaces as a 24-entry record and an unassigned binding", async () => {
+  test("a removed seat surfaces as a 23-entry record and an unassigned binding", async () => {
     const documents = readDocuments();
     const provider = asRecord(documents.provider);
     const profiles = asRecord(provider.profiles);
@@ -700,9 +699,9 @@ describe("GH-374 TC-POL-SEAT-001 all 25 roles resolve a base seat and a binding"
       expect(result.exitCode).toBe(0);
       const entries = asRecord(asRecord(asRecord(result.data).envRecord)).entries;
       if (!Array.isArray(entries)) throw new Error("expected the env-record entries");
-      // One role lost its seat: the record carries 24 entries and the per-spawn
+      // One role lost its seat: the record carries 23 entries and the per-spawn
       // binding for that role is `unassigned`.
-      expect(entries).toHaveLength(24);
+      expect(entries).toHaveLength(23);
       const missing = asRecord(asRecord(asRecord(documents.provider).profiles).profiles);
       const mutatedDelivery = asRecord(asRecord(missing).delivery);
       const binding = resolveBinding(
@@ -722,7 +721,7 @@ describe("GH-374 TC-POL-SEAT-001 all 25 roles resolve a base seat and a binding"
 
 /* -------------------------------- SEAT-002 ------------------------------- */
 
-describe("GH-374 TC-POL-SEAT-002 all 25 roles bind on the paid profile", () => {
+describe("GH-374 TC-POL-SEAT-002 all 24 roles bind on the paid profile", () => {
   test("the paid profile binds every role on the paid model and repeats the seat set", () => {
     const profiles = declaredProfileConfig();
     const delivery = profiles.profiles.delivery;
@@ -764,7 +763,7 @@ describe("GH-374 TC-POL-SEAT-003 the --for-spawn env record is valid data-v1 and
       const record = asRecord(asRecord(result.data).envRecord);
       const entries = record.entries;
       if (!Array.isArray(entries)) throw new Error("expected the env-record entries");
-      expect(entries).toHaveLength(25);
+      expect(entries).toHaveLength(24);
       const delivery = declaredProfileConfig().profiles.delivery;
       if (delivery === undefined) throw new Error("expected the delivery profile");
       const seats = Object.keys(delivery.seats).sort();
@@ -901,35 +900,34 @@ describe("GH-374 TC-POL-SEAT-005 the per-seat model and pacing map is the record
     expect(full).toEqual([
       "bootstrapper",
       "ceo",
+      "contract-author",
       "decision-advisor",
       "decision-critic",
       "designer",
       "image-reviewer",
-      "plan-writer",
       "readiness-reviewer",
       "reviewer",
       "toolsmith",
     ]);
     expect(flash).toEqual(["editor", "pm"]);
-    expect(paidModels).toHaveLength(13);
+    expect(paidModels).toHaveLength(12);
     const judgment = Object.entries(delivery.seats)
       .filter(([, seat]) => seat.pacingClass === "judgment")
       .map(([seat]) => seat)
       .sort();
     expect(judgment).toEqual([
+      "acceptance-author",
       "bootstrapper",
       "ceo",
       "coder",
+      "contract-author",
       "decision-advisor",
       "decision-critic",
       "fixer",
-      "plan-writer",
       "pm",
       "readiness-reviewer",
       "review-feedback-applier",
       "reviewer",
-      "spec-writer",
-      "test-plan-writer",
       "toolsmith",
     ]);
     expect(
@@ -1678,7 +1676,7 @@ describe("GH-374 TC-POL-NOM-003 no real dispatch and the typed-attempt substitut
 /* -------------------------------- NOM-004 -------------------------------- */
 
 describe("GH-374 TC-POL-NOM-004 nomination, resolve and the env record agree for all 25 roles", () => {
-  test("25/25 roles agree on profile, seat and model across the three surfaces", async () => {
+  test("24/24 roles agree on profile, seat and model across the three surfaces", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const delivery = profiles.profiles.delivery;

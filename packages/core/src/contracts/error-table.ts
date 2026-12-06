@@ -2201,4 +2201,188 @@ export const ERROR_TABLE = [
     projectionClass: "user-validation",
     summary: "The open-items file is already canonical.",
   },
+  {
+    code: "change.ref.unresolved",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Point the citation at an identifier the change declares, then re-run `lint change`; an unresolved reference writes no artifact byte.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 2: a cited identifier resolves to nothing in the change.",
+  },
+  {
+    code: "change.id.duplicate",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Keep one declaration of the identifier and let the tool mint the rest through the typed write, then re-run `lint change`; no number is reused.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 2: an identifier is minted twice or a change-local number is reused.",
+  },
+  {
+    code: "change.coverage.missing",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Give the named criterion a `proofs` obligation, or give the named phase or step a path and a verify command, then re-run `lint change`.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 3: a criterion has no obligation, or a phase or step has no path or verify command.",
+  },
+  {
+    code: "change.obligation.unpinned",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Name the obligation's observable and its predicate, or resolve it to a test or an allowed command, then re-run `lint change`.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 3: an obligation names no observable or no predicate.",
+  },
+  {
+    code: "change.phase.title.invalid",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Rewrite the named phase title as a verb phrase with an object, then re-run `lint change`; the title is never repaired automatically.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 3: a phase title is not a verb phrase with an object.",
+  },
+  {
+    code: "change.paths.out-of-scope",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Declare the diff's path in the change's work section, or revert the undeclared edit, then re-run `lint change`; the diff never widens its own scope.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 4: the diff touches a path outside the change's declared scope.",
+  },
+  {
+    code: "change.paths.unmodified",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Write the declared path, or narrow the declaration to the paths the change actually touches, then re-run `lint change`.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 4: a declared write path is unchanged in the diff.",
+  },
+  {
+    code: "change.map.protected",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Declare the protected-path flag and its sign-off once T4's surface map exists; until then the map read is verified-empty and the row is unreachable.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 4 (declared T4 deferral): the diff touches the surface map or another protected path without its flag or sign-off.",
+  },
+  {
+    code: "change.map.narrowed",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Restore the declared surface-map pattern once T4's surface map exists; until then the map read is verified-empty and the row is unreachable.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 4 (declared T4 deferral): the diff narrows a surface-map pattern.",
+  },
+  {
+    code: "change.command.not-allowed",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Cite a command whose argument vector matches the merge-base allowlist and which names a known gate or an existing test path; nothing runs until it does.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 5, `preflight` and the command policy: a cited command is off the allowlist or names no known gate or existing test path.",
+  },
+  {
+    code: "change.secret.detected",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Remove the credential value from the named field and record the fact without the value; the refusal names the field and never echoes the secret.",
+    projectionClass: "user-validation",
+    summary: "`lint change` step 6 and every contract write: a persisted string holds a secret.",
+  },
+  {
+    code: "change.provenance.missing",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Commit the stored file through the delivered `commit` primitive with its trailer, or name a shipped command in `generatedBy`, then re-run `lint change`.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 8: a commit touched a stored file without its trailer, or `generatedBy` is absent or names no shipped command.",
+  },
+  {
+    code: "change.budget.exceeded",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Reduce the named file below its cap (256 KiB for the contract, 128 KiB for the open items), or shrink the capsule event the write appends below the capsule's 4 KiB payload cap, and retry; nothing is truncated and a refused write lands nothing.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 1, every write, and every event a write appends: a file is over its byte cap, a handover entry is over 1 KB, or the event a typed change-folder write (`contract set`, `contract add`, `contract revise`) or a `state migrate` conversion appends is over the capsule's 4 KiB payload cap.",
+  },
+  {
+    code: "change.role.forbidden",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Run the write with the role that owns the section (`contract-author` for `proofs`) and retry; the refused write lands zero bytes and no event.",
+    projectionClass: "user-validation",
+    summary:
+      "The contract write transaction's role check: the role may not write the named section.",
+  },
+  {
+    code: "change.file.legacy",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Read the earlier file through the compatibility projection and write the contract instead; the earlier files stay until the change in flight lands.",
+    projectionClass: "user-validation",
+    summary:
+      "The contract write transaction: a write targets an earlier-shape file a change in flight carries.",
+  },
+  {
+    code: "change.migrate.loss",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Move the named fact into a section the contract declares, then re-run `state migrate`; the migration changes no value and drops no content.",
+    projectionClass: "user-validation",
+    summary: "`state migrate`: the migration would drop a fact that has no home in the contract.",
+  },
 ] as const satisfies readonly ErrorTableEntry[];

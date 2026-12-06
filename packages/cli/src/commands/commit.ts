@@ -9,10 +9,10 @@
  */
 
 import {
-  capsuleDisclosureOf,
   type CommitActOutcome,
   type CommitActRequest,
   type CommitTransportPorts,
+  capsuleDisclosureOf,
   resolveCommitSkeleton,
   templateCommitMessage,
 } from "@delivery-os/core";
@@ -24,8 +24,10 @@ import {
   type CommitPlanPhaseContext,
   type CommitPlanPhaseKind,
   type CommitRefSource,
+  type CommitScopeSource,
   type CommitSessionFacts,
   type CommitTransportAvailability,
+  type PlanArtifactOrigin,
   type StateJsonValue,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
@@ -40,6 +42,13 @@ export type CommitContext = {
   readonly currentPhaseId?: string;
   readonly planPresent: boolean;
   readonly phases: readonly CommitPlanPhaseContext[];
+  /**
+   * The resolved plan's provenance (GH-435 DM-10). Absent reads
+   * `plan-artifact`; a contract projection always names `contract-projection`
+   * and the `scopeSource`/`degradedScope` derivations read it from here rather
+   * than inferring it from `planPresent`.
+   */
+  readonly origin?: PlanArtifactOrigin;
 };
 
 /** The injected commit surface runtime; all I/O and time are ports. */
@@ -136,7 +145,7 @@ const dataFor = (source: {
   readonly act: Extract<CommitActOutcome, { kind: "landed" | "dry-run" }>;
   readonly atomic: boolean;
   readonly ledgerTransition?: StateJsonValue;
-  readonly degradedScope?: boolean;
+  readonly degradedScope?: "plan-absent" | "contract-projection";
 }): CommitEnvelopeData => ({
   changeRef: source.changeRef,
   subject: source.act.message.subject,
@@ -151,7 +160,7 @@ const dataFor = (source: {
   ...(source.act.kind === "dry-run" ? { dryRun: true } : {}),
   safety: source.act.safety,
   telemetry: source.act.telemetry,
-  ...(source.degradedScope === true ? { degradedScope: "plan-absent" } : {}),
+  ...(source.degradedScope === undefined ? {} : { degradedScope: source.degradedScope }),
 });
 
 /**
@@ -325,7 +334,15 @@ export const createCommitCommandDefinition = (
     const phaseId = phaseIdFlag ?? context.currentPhaseId;
     const planPhase = phaseContextOf(context, phaseId);
     const phaseCentric = phaseIdFlag !== undefined;
-    const degradedScope = !context.planPresent || (phaseCentric && planPhase === undefined);
+    // The projection is a resolved plan with a degraded scope, not a fully
+    // resolved one (DM-10): the derivation reads the provenance, never
+    // `planPresent`, so a projection discloses `contract-projection`.
+    const projected = context.planPresent && context.origin === "contract-projection";
+    const degradedScope: "plan-absent" | "contract-projection" | undefined = projected
+      ? "contract-projection"
+      : !context.planPresent || (phaseCentric && planPhase === undefined)
+        ? "plan-absent"
+        : undefined;
 
     if (phaseIdFlag !== undefined && runtime.phase !== undefined && !dryRun) {
       const completed = await runPhaseCompleteForCommit(
@@ -384,13 +401,15 @@ export const createCommitCommandDefinition = (
               (entry): entry is string => entry !== undefined,
             ),
           ];
-    const scopeSource = !context.planPresent
-      ? "plan-absent"
-      : phaseCentric
-        ? planPhase === undefined
-          ? "plan-absent"
-          : "plan-phase"
-        : "plan-union";
+    const scopeSource: CommitScopeSource = projected
+      ? "contract-projection"
+      : !context.planPresent
+        ? "plan-absent"
+        : phaseCentric
+          ? planPhase === undefined
+            ? "plan-absent"
+            : "plan-phase"
+          : "plan-union";
     const skeleton = resolveCommitSkeleton({
       ref: changeRef,
       refSource: resolved.refSource,
@@ -430,7 +449,7 @@ export const createCommitCommandDefinition = (
             commitSkipped: "skipped-no-pending-work",
             safety: { completed: true, findings: [] },
             telemetry: { emitted: false },
-            ...(degradedScope ? { degradedScope: "plan-absent" } : {}),
+            ...(degradedScope === undefined ? {} : { degradedScope }),
           } satisfies CommitEnvelopeData,
         };
       }
@@ -447,7 +466,7 @@ export const createCommitCommandDefinition = (
           ...(phaseIdFlag === undefined
             ? {}
             : { ledgerTransition: { phase: phaseIdFlag, noOp: true } }),
-          ...(degradedScope ? { degradedScope: true } : {}),
+          ...(degradedScope === undefined ? {} : { degradedScope }),
         }),
       };
     }
@@ -464,7 +483,7 @@ export const createCommitCommandDefinition = (
       ...(phaseIdFlag === undefined
         ? {}
         : { ledgerTransition: { phase: phaseIdFlag, noOp: true } }),
-      ...(degradedScope ? { degradedScope: true } : {}),
+      ...(degradedScope === undefined ? {} : { degradedScope }),
     });
     return { data: disclosure === undefined ? envelope : { ...envelope, capsule: disclosure } };
   },

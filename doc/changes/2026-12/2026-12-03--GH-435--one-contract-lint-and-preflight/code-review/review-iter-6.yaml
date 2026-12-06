@@ -1,0 +1,767 @@
+# GH-435 code review, iteration 6 (local mode), the decisive round of CEO-D-187.
+# Written by the reviewer; the only file it writes. `S-<n>` keeps the identifiers
+# of iteration 5; `T-<n>` is new in this iteration.
+# Probes and logs: tmp/gh435-r6 (ignored scratch; nothing there reaches a delivered file).
+#
+# THE HARD RULE (plan v1.13, phase 19, its last two exit criteria; the brief):
+#   a NEW HIGH, or any NEW MEDIUM IN THE CORE (the canonical stored form, the
+#   identifier no-reuse rule, the milestone truth), stops the lane for the CEO
+#   and the human owner; there is no phase 20. Lows and infos do not stop it,
+#   provided each is dispositioned (fixed, or deferred with a named follow-up).
+version: 1
+iteration: 6
+mode: local
+work_item_ref: GH-435
+branch: feat/GH-435/one-contract-lint-and-preflight
+head: c44bc64387f6aa2801cd60105cfe1f7bc64b3b99
+head_matches_expected: true
+base_branch: main-tools
+base_commit: cf545753f075b51117baaefacf4659956a240f76
+base_merge_commit: 15a520e10
+iteration_5_head: 2b27b91d2a2d31f2d22b7fdfb700e681ee26a040
+status: FAIL
+hard_rule_triggered: true
+hard_rule_reading: >-
+  Triggered: T-3 is a new medium in the identifier no-reuse mechanism, introduced
+  by the round that closed S-3. It sits in the member that makes the no-reuse
+  history the document's (the `storedIds` list on every `contract.written`
+  payload) and it regresses the contract write. A reader who takes "in the
+  core" to mean only a breach of one of the three rules would answer no: no
+  identifier is reused, the stored form is canonical and no milestone fact is
+  misstated. On that reading the Status is still FAIL, because a new medium
+  needs code, no agent may open a phase 20, and no earlier iteration passed a
+  medium by deferral. The decision between the two readings and between a fix
+  and an accepted residual is the CEO's; this record forces nothing else.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 7
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+compliance_facets_note: >-
+  One medium and seven lows. The criterion groups iteration 5 found unmet are
+  met for the behaviour they name: DM-1, AC-F1-8 and AC-F10-3 for the stored
+  form (S-1); DEC-21, NFR-5 and AC-F1-1 for the milestone truth (S-2); NFR-12
+  and RSK-4 for no reuse as a rule (S-3). What keeps the two facets at FAIL is
+  listed under criteria_unsatisfied.
+criteria_unsatisfied:
+  - "AC-F2-1 (the author-owned sections are written in one pass), AC-F1-3 and NFR-8 in letter beyond measured ceilings, and the contract family's refusal contract: every contract.written payload now carries every stored identifier against the capsule's 4 KiB event-payload cap, so the one-pass `contract set` refuses a contract that mints about 98 identifiers (about 120 before the round), the budget of a write keeps falling as the document grows, and above about 430 stored identifiers no write lands; the refusal is a platform code with consequence unknown (T-3, medium)"
+  - "NFR-12, in one edge: two hand-named steps under one identifier in one set form land, and the lint refuses change.id.duplicate afterwards (T-7, low)"
+  - "phase 19 exit criterion 2, its letter: `lint change exits 0 on a converted contract ... through the new suite and through the production composition` is true only after the author's proof obligations (T-1, low)"
+  - "phase 19 exit criterion 5, its second clause in the same edge as T-7: one identifier can name two steps in a landed document"
+  - "phase 19's `No finding is silently ignored`: S-9's fourth residue has no disposition (T-5, low)"
+  - "phase 19 exit criterion 8: the comment half's follow-up is named but not carried to the owner's act (T-6, low)"
+  - "phase 19 exit criterion 7, its purpose: one evidence sentence is false and two annotations do not name edits the round made (T-8, low)"
+remediation_range: >-
+  0cb2821a8..c44bc6438. 0cb2821a8 carries review-iter-5.yaml and the stop notes.
+  15a520e10 is the merge of main-tools (cf545753f, GH-375) into the branch, made
+  BEFORE the round's first commit; ten files were changed on both sides and the
+  merge resolves them (combined-diff hunks in ten files): every line either side
+  added since the old base cb7bea322 is in the merge except the hand-merged
+  lines of two, the provider row of cli-command-registry.md (their per-source
+  verdict text plus our inventory of 36) and the `related_changes` and
+  `last_updated` front matter of feature-result-contract.md (the union
+  GH-375 + GH-435, the later date). The round itself is f38accdd6 (plan v1.12,
+  phase 19, S-7), b2410d241 (S-1, S-2), 944c9e7bc (S-3, S-4, S-5), 21b5c3fe2
+  (S-9, the S-6 note, two pages, the spec's history rows), a32bb82da, c0b08bae3,
+  cae8c38b8, 9441f0364 (plan v1.13 and the third key-set pin) and c44bc6438
+  (the evidence note). The plan's header reads v1.13; the spec's history ends at
+  v1.12 with a row for the in-place amendment.
+summary: >-
+  FAIL, so the lane stops for the CEO and the human owner as the hard rule
+  provides. S-1, S-2 and S-3 are closed against behaviour through the real
+  entrypoint and the production composition: the conversion writes the compact
+  form and the lint no longer refuses the file the tool wrote; a `none` ledger
+  converts, is written, linted and preflighted with no rule on an unread fact
+  while a known expectation still refuses a wrong milestone; a dropped
+  identifier, author-named or tool-minted, is never minted again and `contract
+  ids` reports the first store. S-1's residual is true and acceptable, not a
+  core medium: the lint's proof join asks for one obligation per criterion, the
+  earlier shape carries none, and the conversion invents no value. The FAIL is
+  one new medium, T-3, which the S-3 closure introduced: every write event now
+  lists every stored identifier against the capsule's 4 KiB payload cap, so the
+  one-pass `contract set` refuses a contract that mints about 98 identifiers
+  (about 120 before the round; by a lower-bound estimate 26 of this
+  repository's 141 changes are newly refused and 62 of 141 in all), the proofs
+  write of a 78-criterion change is refused, and above about 430 stored
+  identifiers no write lands, each time with a platform code and consequence
+  unknown. No facet an earlier iteration passed regresses. The lows and infos
+  of iteration 5 are dispositioned, two incompletely (S-8's comment, S-9's
+  fourth residue). Seven findings are new and low: the plan's own exit-0 letter
+  and two test titles that overstate it; a dry-run mapping that no longer names
+  where a verify string lands; a shipped history reader no suite drives; two
+  dispositions to complete and one evidence sentence to correct; and one
+  author-duplicated step identifier the write still lands. No phase 20 is
+  appended and nothing is dispatched by this review.
+closure:
+  - id: S-1
+    severity_at_5: medium
+    verdict: closed against behaviour; the residual is true and acceptable, not a core medium
+    evidence: >-
+      Static: mapLegacyChange compacts the projected document with
+      compactContract(parsed.document, { gateNames }) before it emits and before
+      the transaction (change-migrate.ts:486-499); the production migrate runtime
+      composes gateNames: ciGateNames() (production.ts:8938), the same function
+      the contract write (:8712, :8772) and the lint (:3868, :3970) compose;
+      runChangeMigrate is composed at one site only (production.ts:8885), so no
+      second composition writes the non-compact form. Real entrypoint,
+      tmp/gh435-r6/s1.sh (GH-998, a plan declaring a verify list on two phases):
+      `state migrate` exits 0 with one commit whose parent is the earlier-shape
+      commit, writtenBytes 1663 equal to the stored file's 1663 bytes; the stored
+      form is `verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]` on both phases over
+      `commands: [{name: "cmd-01", spec: {argv: ["git","diff","--check"], ...}},
+      {name: "cmd-02", ...}]`, each vector defined once (AC-F1-8), zero
+      occurrences of `origin: author` in a slot; a second run answers
+      alreadyMigrated true with 0 bytes and no commit; `--dry-run` prints 21
+      mapping entries and writes nothing. s1gate.sh (GH-995): a verify string
+      that names the declared CI gate stores as `{gate: "pnpm check"}` and adds
+      no definition. `lint change` on the converted contract: parse-and-schema
+      PASS, identifiers PASS, proof-join FAIL with `change.coverage.missing` for
+      AC-01 and AC-02 ("the criterion AC-01 has no proof obligation"),
+      remediationHint "Give the named criterion a `proofs` obligation, or give
+      the named phase or step a path and a verify command, then re-run `lint
+      change`" — never `change.canonical.diverges`. After the author adds the
+      two obligations through `contract add --section proofs`: `lint change`
+      exits 0, verdict pass, reachedStep measures, all nine steps pass (the
+      warnings are the true ci-mirror-missing pair and
+      change.paths.not-started); `preflight` exits 0 with six checks pass;
+      `contract ids` reports every converted identifier at revision 1. The
+      production composition (compose-migrate.ts GH-940, GH-945; the composition
+      case) reaches proof-join with the single coverage code. The residual: the
+      proof join (lint-change.ts:289-299, AC-F4-2) requires one obligation per
+      criterion, the earlier shape carries none (its test plan has a file and a
+      case per TC and no obligation fields), and the conversion invents no value
+      (AC-F10-3 "changes no value", DEC-20, DM-7). A converted contract
+      therefore fails the lint's third step with a TRUE finding until the author
+      writes the proofs, which is the lint's specified job and is not S-1's harm
+      (a false refusal blaming a file the tool wrote). No spec criterion asks
+      the lint to exit 0 on a converted contract; only phase 19's own exit
+      criterion does, in its letter (T-1). Not a medium: the canonical stored
+      form is right, no rule runs on an unread fact, no identifier is reused,
+      and the one refusal is true and actionable. The compaction cannot fail on
+      anything the projection accepts (its two refusal classes need facts,
+      decisions or differing exits, none of which a conversion produces).
+  - id: S-2
+    severity_at_5: medium
+    verdict: closed against behaviour
+    evidence: >-
+      Static: resolveMilestoneExpectation returns undefined for a pm-notes
+      milestone equal to CONTRACT_MILESTONE_NONE when the tracker is unreadable
+      and { required: false } when it was read (production.ts:3545-3547); the
+      literal is no longer an expected title. One resolver serves all four sites
+      (production.ts:3427 the lint, :3971 the preflight, :8698 the write, :8884
+      the migrate); validateMilestone's logic is unchanged and only its comment
+      moved (contract-document.ts). Real entrypoint, mig.sh G4 (no credential):
+      a `none` ledger converts, header `milestone: none`. Production composition
+      over an injected transport: compose-migrate.ts — GH-944 (500), GH-946
+      (404) and GH-949 (401) convert with the ledger `none` (all three refused at
+      iteration 5); GH-943 (observed, no milestone) converts, the exemption.
+      compose-none-write.ts — W1 (500; header `none`), W2 (500; header omitted),
+      W3 (404), W5 (500; ledger without a milestone) and W6 land through
+      `contract set` and pass the lint with the disclosure "the milestone source
+      is unreadable; the milestone rule was not applied"; W4 (a contract landed
+      under a tracker asserting no milestone) still passes the lint, takes an
+      `add` and is disclosed by the preflight once the tracker goes dark.
+      tmp/gh435-r6/s2-known.ts — K10: `none` ledger, tracker 500: the write
+      lands, the lint and the preflight pass, each with the disclosure; M2 and
+      M3: `state migrate` converts with the tracker unreadable and with a
+      tracker observed carrying none. A known expectation still refuses a wrong
+      milestone, each refusal stating a fact that was read: K1 (tracker observed
+      carrying a milestone; ledger `none`; header `none`) "the `none` exemption
+      applies only when the ticket carries none"; K2 (header omitted) "the
+      ticket carries a milestone; the header must name it"; K3 (header names it)
+      lands; K4 (tracker observed carrying none; header names a milestone) "the
+      ticket carries no milestone; only the `none` exemption is allowed"; K6 to
+      K8 (tracker unreadable; ledger carries a milestone) refuse an omitted,
+      another and a `none` header on the ledger's declared value; K9 lands it
+      verbatim; M1 (`state migrate`, tracker observed carrying a milestone;
+      ledger `none`) refuses change.migrate.loss "the ledger's milestone is not
+      the tracker milestone title verbatim"; GH-941, GH-942 and GH-948 refuse as
+      at iteration 5. n14.sh A, B and C re-run green: no disclosure when the
+      expectation is known and met, the disclosure when the source is unread.
+  - id: S-3
+    severity_at_5: medium
+    verdict: closed against behaviour as a rule; the mechanism that closes it regresses the write (T-3, medium)
+    evidence: >-
+      Static: the applied `contract.written` payload carries the optional
+      `storedIds` from set (two return points), add, revise (contract-write.ts
+      :1058, :1441) and the conversion (change-migrate.ts:1005-1018), declared
+      once in each key-set table (capsule.ts:124, change.ts:281) and present
+      only when the revision stores identifiers; historicAllocationIds unions
+      the allocations and the stored identifiers of every applied event
+      (contract-write.ts:1532-1549) and feeds both the Q-14 refusal and the
+      allocator's high-water set (:1867). Real entrypoint, tmp/gh435-r6:
+      handnamed.sh — AC-02 named by the author at revision 2, dropped by a set
+      at 3, an id-less add at 4 allocates AC-03; s3.sh A — the dropped AC-02
+      named again is refused `change.ref.unresolved` "historic but no longer
+      stored" through `set`, and "unknown or stale" through `add` and `revise`;
+      B — `contract ids` reports the first store of an author-named identifier
+      (AC-01@1, AC-05 named at 2 reported at 2, AC-03 named at 4 reported at 4);
+      C — an author-named PH-01-S02 dropped, named again through `set` and
+      through `revise` is refused, and the next id-less step is S03 on both
+      paths (re-minted as S02 at iteration 5); s3d2 — a MIGRATED change: the
+      conversion's event carries storedIds [AC-01, AC-02, TC-01, PH-01], the
+      converted AC-02 is dropped by a set and the next id-less add allocates
+      AC-03; s3ph.sh — a dropped PH-02, tool-minted or author-named, is
+      followed by PH-03 and PH-03-S01, and a dropped author-named phase named
+      again is refused as historic; F — a stored step id carried forward through
+      `revise` and through `add --id` still lands. The payload member is on
+      every applied write (events listed per probe). What the closure does not
+      reach: the member's size against the capsule's payload cap, which is the
+      round's regression (T-3); the hand copy the handler suites read in place
+      of the shipped history reader (T-4); one identifier named twice by the
+      author in one form (T-7).
+dispositions:
+  - id: S-4
+    verdict: closed; acceptable
+    evidence: >-
+      q14step.sh at this head: a tool-minted PH-01-S02 dropped by a set and
+      named again in a `set --section work` form (GH-806) and in a `revise --id
+      PH-01` patch (GH-807) is refused `change.ref.unresolved` "the identifier
+      PH-01-S02 is historic but no longer stored; existing identifiers: AC-01,
+      VFACT-01, PROOF-01, TC-01, PH-01, PH-01-S01; next: contract ids" — the
+      top-level message — with HEAD unmoved and the capsule unchanged. s3.sh C
+      and s3ph.sh extend it to author-named steps and phases.
+  - id: S-5
+    verdict: closed for every tool allocation; one author-typed edge remains (T-7)
+    evidence: >-
+      q14step.sh H-02 (a hand-named S05 beside an id-less step: S06), H-03 (a
+      hand-named S03 after S06 was stored: S07) and C-02 (a hand-named S02 at
+      the next free group beside an id-less step: S03; S02 twice at iteration
+      5). The edge the fix does not reach is s3.sh E: the same hand-named id on
+      two steps of one form lands.
+  - id: S-6
+    verdict: acceptable as the CEO ruled it; the follow-ups exist as an owner proposal and in no tracker
+    evidence: >-
+      One pm-notes note (chg-GH-435-pm-notes.yaml:2480-2498) carries four
+      ready-to-paste proposals, each with its path and the behaviour re-run at
+      this head: Q-7's damage-integrity half (capsule.sh K1 to K3), Q-8 (glob.sh
+      g2, g3, g6), Q-9 (the passing preflight prints no human line, n14.sh
+      A-03), Q-13's help half (`jaiship state --help` prints the repair usage
+      and --file only). It names the owner act and the due point, before the
+      DoD check. GitHub, read-only: the newest issue is #458 of 2026-12-03 and
+      #459 to #462 are pull requests, so no agent minted a tracker item. The
+      risk is the carrier: a working file in the change folder that no tracker
+      counts. The DoD check is where the owner's act is due, and it is the
+      check that must confirm it happened.
+  - id: S-7
+    verdict: closed by declaration; the scope check holds with zero undeclared paths; annotation residue in T-8
+    evidence: >-
+      tmp/gh435-r6/scope-check.ts at this head: the whole branch (main-tools...
+      HEAD, cf545753f) changes 375 paths, 359 outside the change folder, 0
+      declared by no phase; phase 19's own range (15a520e10..HEAD) touches 28
+      paths, 24 outside the folder, 0 outside phase 19's scope, 0 declared
+      entries untouched; phase 18's range (e08757ec1..2b27b91d2) 15 outside, 0
+      undeclared. tests/behaviour/state-repair-trailers.test.ts is declared in
+      phase 18 with its reason, and the three annotations S-7 named now read
+      "access: read; verified unchanged". The plan's removed lines are the
+      header's version, the phase-id ledger and those annotation lines; nothing
+      else was reworded.
+  - id: S-8
+    verdict: the record half is closed; the comment half is deferred with a follow-up that is named and not carried (T-6)
+    evidence: >-
+      The spec's v1.11 row is corrected and a v1.12 row records the in-place
+      amendment (chg-GH-435-spec.md:783-784, authored by @spec-writer; the only
+      change to the spec in the round). The plan is v1.13.
+      packages/core/src/domain/preflight.ts:452 still reads "unique within one
+      command envelope" and is untouched, as the plan orders. Its follow-up is
+      the sentence "DEFERRED with a named follow-up (owner @pm to mint)" in the
+      plan and the evidence note: no due point, and not one of the four
+      proposals the owner is asked to mint, while no agent may mint in this
+      round. The owner's one act as proposed does not cover it.
+  - id: S-9
+    verdict: three of four residues closed; the fourth has no disposition (T-5)
+    evidence: >-
+      tests/behaviour/state-entrypoint.test.ts names TC-MIGRATE-003 and
+      TC-MIGRATE-001, both declared in the test plan, and mints no id; a `state
+      repair` refusal is proven through runCli (`change.repair.unsafe` on a
+      missing file); the debug print at state-migrate.test.ts:344 is gone. The
+      residue iteration 5 recorded under S-9 holds unchanged and is mentioned
+      by no disposition: a commit the primitive refuses on `state repair`
+      answers `fallback.internal`, exit 2, consequence `unknown`, "commit
+      failed", with HEAD unmoved and the file restored (repair2.sh).
+  - id: S-10
+    verdict: dispositioned; acceptable
+    evidence: >-
+      feature-capsule.md carries `storedIds` in the key-set table (:101), in
+      the producer bullet (:136) and names `jaiship state migrate` as a
+      `contract.written` producer (:136, :221); feature-contract.md's Events
+      bullet names it too (:218). The corpus observation is recorded as
+      ACCEPTED and left to the owner. Re-run read-only at this head
+      (real-ledgers.sh): 143 ledgers, 87 on the earlier shape, all 87 refused
+      `change.migrate.loss`, never for the milestone reason; the working tree's
+      status was identical before and after.
+regressions_checked: >-
+  Each surface the round touched, at HEAD, through the real entrypoint in
+  scratch repositories under tmp/gh435-r6 unless named otherwise. A second
+  path: none. runChangeMigrate has one composition; one resolver serves the
+  write, the lint, the preflight and the migrate; the payload member is built
+  at four sites (three in contract-write.ts, one in change-migrate.ts), a
+  duplication to keep in step but not a second path. A widened surface: two.
+  The first is the round's regression (T-3, medium). The `contract.written`
+  key set gains an optional member, and every `contract.written` payload grows
+  from this write's allocations to every stored identifier, against a capsule
+  appender that refuses a payload over 4 KiB and is unchanged by the round.
+  Measured: a one-pass `contract set` lands at 95 identifiers minted and is
+  refused at 101 (mixed kinds; 104 and 106 for criteria alone), where the same
+  writes carried 3,158 and 3,344 bytes before the round and landed (the ceiling
+  was about 120, 135 for criteria alone); the proofs write of a 78-criterion
+  change (78 obligations with 84 stored) is refused and lands in two writes; a
+  non-minting write crosses at about 430 to 441 stored criterion identifiers
+  (fewer where the stored identifiers carry longer prefixes) and no write lands
+  above it. Over this repository's 141 earlier-shape changes a one-pass
+  set is over the cap for 36 before the round and 62 after (26 newly), by a
+  lower-bound count of identifiers. Every refusal is `fallback.internal`, exit
+  2, consequence `unknown`, remediationHint "Inspect the diagnostics stream and
+  report the failure if it persists", with the file, the capsule and HEAD
+  untouched. The second widened surface is the production history reader, which
+  now synthesizes allocation records for author-named identifiers so `contract
+  ids` reports their first store; no suite drives it (T-4, low). A delivered
+  assertion weakened: none. The removed `expect` lines in the round are two
+  key-set pins that follow the declared key set with their cause
+  (contract-light-card.test.ts, tests/fixtures/contract/events/payload-keys.json)
+  and the state-migrate suite's stored verify slot, which asserted the inline
+  spec S-1 forbids and now asserts the citation and its definition. No skip,
+  todo or only was added; `tests/behaviour/change-write-*.test.ts` and
+  `tests/checks/change-write-determinism.test.ts` are byte-unchanged and pass
+  (31 over 7 files). A golden or pin moved without cause: none; the third pin
+  the battery found (contract-write-events.test.ts) is declared at v1.13. The
+  identifier history: the enlarged historic set reaches only the Q-14 refusal
+  and the allocator's high-water set, where a stored identifier is never
+  refused and a historic one is skipped or refused by design; replays are
+  unchanged (replay.sh, replay2.sh: immediate and stale, minting and not,
+  aliases returned, no second event). The step validation: a carried-forward
+  step id still lands through `revise` and `add --id` (s3.sh F); a new phase's
+  first step is S01; a dropped step group is never re-minted on the set, the
+  revise and the add path (steps.sh). The migrate conversion: one commit whose
+  parent is the backup, idempotent, dry-run writes nothing, a fact with no
+  home refuses with zero bytes and no commit (mig.sh G1, G3, G6, G7); a
+  stored contract that differs refuses `change.revision.stale`. Whether the
+  new suites drive the shipped path: the domain functions are the shipped ones
+  over real store, capsule and commit primitives, and no suite drives the
+  shipped appender with a write that meets the payload cap (else the aggregate
+  would be red), which is why T-3 is green there; the lint of the lint-after-migrate suite runs over a hand-wired
+  runtime and the composition case stops at the proof join, so exit 0 on a
+  converted contract is proven by no suite on the production composition
+  (T-1); the history reader the handler suites consult is a copy (T-4). The
+  base's behaviours re-run unchanged: N-14 (n14.sh A, B, C), N-8 (n8.sh A, E;
+  n8c.sh B, C, D2, E), Q-14 (stale.sh ST-03 to ST-05), R-5 (glob.sh), the
+  lint's path step (n1.sh), state repair (repair.sh R1 to R3), Q-7's deferred
+  half (capsule.sh K1 to K3), a typed write's commit on a dirty tree
+  (dirty2.sh). Two probes of earlier iterations were found never to have
+  reached their case (steps.sh E-03 and n8.sh F-03 left PH-02 stored); s3ph.sh
+  reaches it and the rule holds.
+facets: >-
+  No regression in the facets iterations 1 to 5 passed. Targeted runs on
+  c44bc6438 with GIT_CONFIG_GLOBAL=/dev/null (tmp/gh435-r6/run-targeted.sh;
+  logs under tmp/gh435-r6/targeted/, counts in targeted-summary.txt); the
+  aggregate was not re-run, as instructed, and its log was read instead
+  (14,984 pass / 4 skip / 0 fail, all stages). The bridge (AC-F7-5, DM-10):
+  contract-scope-bridge, commit-staging-scope, phase-staging-scope,
+  cross-repository-contract, the commit envelope golden and the commit act and
+  command suites 70 pass across seven files; contract-scope.ts, edge.ts,
+  phase.ts and commit-staging.ts are untouched by the round, and the three
+  production.ts hunks sit in the resolver, the history reader and the migrate
+  runtime. AC-F9-1..AC-F9-6: the roster and seat pins, the seat inheritance,
+  the plugin currency, the agent and prompt inventories and v1-frontmatter 78
+  pass; harness-seat-binding 0 findings over 24 roster agents. AC-G1-12:
+  contract-lifecycle-name and the twelve phase-family suites 95 pass across 13
+  files. NFR-9: id-prefix-register 27 rows, 33 grandfathered, 24 exemptions, 0
+  findings. NFR-15: error-table-sync (109 tests). NFR-16: `pnpm build` exits 0
+  and re-emits no file (1,650 dist files hash identically before and after,
+  twice), `tsc -p tests/types/tsconfig.json` exits 0, help-guide-coverage
+  `all prompt-required commands covered`, v1-frontmatter 42 files and 0
+  violations, prompt-conformance 16 prompts clean. The merged base beside
+  ours: base-install 178, base-gitlab 306, base-peak-days 164, base-entrypoint
+  78, all 0 fail; the two counts that moved since iteration 5 (305, 162) are
+  GH-375's suites arrived with the merge. Phase 19's own verify lines: state
+  family 16 pass; set, revise and the two idempotency suites 28 pass; lint,
+  lint-after-migrate and preflight-pass 15 pass; events, schema, light-card and
+  write-events 31 pass; the production composition 7 pass; tests/structure
+  2,202 pass; contract-schema-examples 2 valid and 1 negative refused;
+  forbidden-literals clean; typecheck exit 0; check:boundaries exit 0 (550
+  production files clean); `plan validate` valid (artifact
+  yaml:chg-GH-435-plan.yaml), `lint plan` valid; `git diff --check` clean on
+  the working tree; the range gate PASS over 99 commits. One line of the
+  battery script was wrong (a check script passed to the test runner: 0 tests,
+  exit 1); that check ran green on its own line.
+verification:
+  head: c44bc6438 (matches the expected head; `git status --porcelain` shows only this record)
+  entrypoint: >-
+    bun packages/cli/bin/jaiship.ts --json, which composes the HEAD source
+    through the production composer over the built dist of the core packages;
+    the dist was verified current by two rebuilds that re-emitted every file
+  scratch_repositories: >-
+    under tmp/gh435-r6, built by the probe scripts from iteration 5's library
+    with the scratch root changed, each mirroring the production inputs
+    (.jaiship/config.yaml with its allowlist, the CI workflow, the register and
+    a pm-notes file); directory names were reused across probes; each script
+    rebuilds its repositories from nothing when re-run
+  production_composition: >-
+    tmp/gh435-r6/compose-lib.ts, compose-migrate.ts, compose-none-write.ts and
+    s2-known.ts: createProductionComposer over a real temporary checkout with
+    only the network transport injected, driven through runCli
+  entrypoint_probes: >-
+    s1.sh, s1gate.sh (S-1), mig.sh (G1, G3, G4, G6, G7), handnamed.sh, s3.sh,
+    s3d.sh, s3d2.sh, s3ph.sh (S-3, S-4, S-5), q14step.sh, steps.sh, stale.sh
+    (iteration 5's step and Q-14 probes), cap.sh, cap2.sh, cap3.sh, cap4.sh,
+    cap4b.sh (T-3), s2-known.ts and compose-*.ts (S-2), repair.sh, repair2.sh,
+    capsule.sh, dirty2.sh, after-migrate.sh, replay.sh, replay2.sh, glob.sh,
+    n1.sh, n14.sh, n8.sh, n8c.sh (iteration 5's probes re-run); console logs
+    in r6-*.log
+  in_process_probes: >-
+    payload-size.ts (storedIds over the shipped examples), scope-check.ts (all
+    nineteen phases, phase 19's own range, phase 18's own range), and the
+    payload model of T-3, calibrated on the one landed write it can be compared
+    with (4,025 bytes as stored; 153 bytes of fixed members) and consistent with
+    the tool's four land-or-refuse decisions in cap4.sh and cap4b.sh; its
+    shares over the 141 changes are estimates to a few identifiers
+  real_corpus: >-
+    real-ledgers.sh: `state migrate --dry-run` over this repository's own
+    earlier-shape changes, read-only, with no credential and an empty HOME; the
+    working tree's status was identical before and after. The 141 earlier-shape
+    changes were also counted for T-3's reach (criteria, tests, one obligation
+    per criterion, decisions and risks: a lower bound on stored identifiers)
+  tracker: "gh issue list and gh pr list over juliusz-cwiakalski/agentic-delivery-os, read-only: the newest issue is #458 of 2026-12-03, #459 to #462 are merged pull requests, and no pull request exists for this branch"
+  targeted: see facets; tmp/gh435-r6/targeted-summary.txt
+  aggregate: not re-run; 14,984 pass / 4 skip / 0 fail at 9441f0364 per the caller's statement, confirmed by reading tmp/run-logs-runner/2026-12-05/191613-pnpm-check-aggregate.log
+  plan_validate: verdict valid, artifact yaml:chg-GH-435-plan.yaml; lint plan valid; the ledger still names 78 ACs and 82 TCs over 19 phases
+  working_tree: no delivered file was modified; nothing was committed; the only host write in the review's window is the running lane's own lease heartbeat
+plan_gaps:
+  OPEN_PHASES:
+    - "review_fix (lifecycle 8) is open in the host registry (`phase list GH-435` shows the seven earlier phases complete); this review is its content"
+    - "quality_gates, dod_check and pr_creation are pending, as the lifecycle stands before review_fix completes"
+    - "plan phases 15 to 19 record their completion in pm-notes notes that name their commits and verify results"
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+  exit_criteria_letter_unmet:
+    - "phase 19, criterion 4 (S-3 closes) is met in its letter, and meeting it this way regresses AC-F2-1: the member names every stored identifier on every write (T-3)"
+    - "phase 19, criterion 2: `lint change exits 0 on a converted contract` holds only after the author's proof obligations, and no suite proves it on the production composition (T-1)"
+    - "phase 19, criterion 5: one identifier can name two steps in a landed document when the author types the same hand-named id twice (T-7)"
+    - "phase 19, criterion 7: one evidence sentence is false and two annotations do not name edits the round made (T-8)"
+    - "phase 19, criterion 8: the comment half's follow-up is not carried to the owner's act (T-6)"
+    - "phase 19's `No finding is silently ignored`: S-9's fourth residue (T-5)"
+    - "phase 19, last criterion: a new medium in the identifier no-reuse mechanism at iteration 6 stops the lane for the CEO and the human owner"
+remediation:
+  appended_to_plan: false
+  reason: >-
+    The hard rule admits no phase 20 by an agent, and the caller instructed
+    that no delivered file be modified. T-3 changes code and is not closable by
+    a documented residual unless the CEO accepts it as one. Of the seven lows,
+    three are closed by a record edit in the change folder and the rest are
+    deferrable with a named follow-up in the owner-proposal note, which is the
+    disposition S-6 already carries.
+  option_set_for_the_ceo:
+    - "A. One bounded, CEO-authorized round inside phase 19's declared paths: record in each `contract.written` payload only the identifiers that are new to the history (the reader's union and the first-store report are unchanged; the payload stays proportional to the write); map the capsule refusal to a declared code with consequence not_landed and a hint to split the write; add one composition case with a contract above the old one-pass ceiling; and take T-1's titles, T-4's assertion and T-7's duplicate check in the same round. @plan-writer restates criterion 4 (the member names the identifiers new to the history). The round needs a review iteration 7."
+    - "B. Accept T-3 as a documented residual with a named follow-up minted before the DoD check, on the owner's explicit acceptance that the one-pass `contract set` refuses a contract minting about 98 identifiers or more with an untyped error. The seven lows then take their dispositions and the lane resumes at quality_gates."
+  what_each_open_item_needs:
+    - "T-3: option A or option B; the fix is about ten lines at the four sites plus the refusal mapping, all in packages/core/src/domain/contract-write.ts and change-migrate.ts and the contract arm's error mapping"
+    - "T-1: @plan-writer corrects criterion 2's wording to what the spec allows (exit 0 once the author supplies the obligations), or the exception is recorded; the two test titles are corrected through @coder inside phase 19's declared path if a round is authorized, else a named follow-up"
+    - "T-2: a named follow-up for the mapping's definition entries, and one sentence on the state(1) page through @doc-syncer if the page is authorized, else the same follow-up"
+    - "T-4: a named follow-up (one composition assertion for contract ids, or one pure reader both the harness and the production composition call; one `none` write through the composition)"
+    - "T-5: @pm records the residue's disposition in the owner-proposal note, or fixes it under an authorized path"
+    - "T-6: @pm adds the preflight.ts comment as the fifth proposal in the S-6 note, with its due point"
+    - "T-7: a named follow-up (refuse a step id the same form already carries under another step)"
+    - "T-8: @pm corrects the evidence sentence; @plan-writer names payload-keys.json and the lint harness under the folder entry and the S-3 history hunk in the production.ts annotation"
+findings:
+  - id: T-3
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:1071
+    violates:
+      - "AC-F2-1 (the author-owned sections are written in one pass)"
+      - "AC-F1-3 and NFR-8, in letter beyond the measured ceilings"
+      - "AC-F2-7 in its purpose and the contract family's refusal contract: a refusal that landed nothing answers with a platform code and consequence unknown"
+    evidence: >-
+      Every `contract.written` payload now lists every stored identifier
+      (contract-write.ts:1071 for set, :1441 for add and revise;
+      change-migrate.ts:1018 for the conversion). The capsule appender refuses a
+      payload over 4 KiB before it writes a line (packages/adapters/src/file/
+      capsule.ts:222, CAPSULE_MAX_EVENT_PAYLOAD_BYTES), and the append precedes
+      the commit, so the refusal rolls the write back. The flow is the product's
+      own: `.opencode/agents/contract-author.md:66` ("Write the seven sections
+      in one pass") and `:98` ("fill the author-owned sections in one pass"),
+      and `.opencode/commands/write-contract.md:13` ("in one pass ... through
+      the `contract` family"); no prompt, page or criterion mentions the event
+      payload cap or splitting the write. Real entrypoint, tmp/gh435-r6:
+      cap4b.sh — a one-pass `contract set` of a mixed contract
+      lands at 95 identifiers minted (4,089 bytes) and is refused at 101 (4,329
+      bytes); the same two writes carried 3,158 and 3,344 bytes before the
+      round, because the payload held allocations only, and landed; cap2.sh —
+      criteria alone: 104 lands, 106 refused (about 135 before). The one-pass
+      ceiling moved from about 120 to about 98 identifiers (criteria alone 135
+      to 106; proofs alone 112 to 85). cap3.sh — section-wise authoring of a
+      78-criterion change: the criteria write lands, the proofs write of 78
+      obligations is refused, and it lands as 40 plus 38. cap.sh — a change
+      grown ten at a time is refused at its 42nd write with 416 stored; sixty
+      at a time at its fifth with 246; computed from the landed payloads, a
+      non-minting write crosses at about 430 to 441 stored criterion
+      identifiers (fewer where the stored identifiers carry longer prefixes)
+      and no write lands above it. Reach: over this repository's 141 earlier-shape
+      changes a one-pass set of the contract (criteria, tests, one obligation
+      per criterion, decisions and risks, a lower bound) is over the cap for 36
+      (26%) before the round and 62 (44%) after, 26 (18%) newly; the lower-bound
+      identifier count has median 92, so the median change sits at the new
+      boundary. Every refusal is `fallback.internal`, exit 2, category
+      platform, consequence `unknown`, summary "the payload exceeds 4096
+      bytes", remediationHint "Inspect the diagnostics stream and report the
+      failure if it persists"; nothing tells the author to split the write. The
+      shipped examples store 19 and 62 identifiers and land with margin, and no
+      suite drives the shipped appender with a write that meets the cap, which
+      is why the aggregate is green. Rated medium by the calibration of iteration 5 (S-1
+      was medium at 3 of 86 plans): a regression the round introduces on the
+      documented first write, for a large class of contracts, fail-closed and
+      untyped. Not high: nothing lands half-way, small and medium contracts
+      land, and a workaround exists. In the core by its mechanism: the member
+      is the no-reuse history's carrier (S-3); none of the three rules is
+      breached.
+    message: >-
+      The S-3 closure makes every write event carry every stored identifier
+      against a fixed 4 KiB cap. The one-pass `contract set` now refuses a
+      contract that mints about 98 identifiers (about 120 before the round), a
+      write's budget keeps falling as the document grows, and above about 430
+      stored identifiers no write lands, each with a platform error that does
+      not say why or what to do.
+    suggestion: >-
+      Record in each event only the identifiers that are new to the history: the
+      reader unions the events as it does now, the first-store report is
+      unchanged, and the payload stays proportional to the write. Map the
+      capsule refusal to a declared code with consequence `not_landed` and a
+      hint to split the write. Add one composition case with a contract above
+      the old one-pass ceiling.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-1
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/lint-change-after-migrate.test.ts:376
+    violates:
+      - "phase 19 exit criterion 2, its letter (`lint change` exits 0 on a converted contract, through the new suite and through the production composition)"
+    evidence: >-
+      The suite's first test is titled "state migrate writes the compact form
+      and lint change exits 0 on it" and its describe "a converted plan with a
+      verify list passes the lint the documented flow runs next"; the body
+      asserts reachedStep proof-join and findings equal to
+      ["change.coverage.missing"], which is exit 1. Exit 0 is asserted only by
+      the second test, after an author write, on a hand-wired lint runtime. The
+      production composition case (contract-production-composition.test.ts
+      :729-751) pins the same refusal and never reaches exit 0. The behaviour
+      is right: through the real entrypoint (tmp/gh435-r6/s1.sh) the lint exits
+      0 once the author adds the obligations. The evidence note discloses the
+      residual honestly ("NOTE ON THE PLAN'S LETTER").
+    message: >-
+      The plan's S-1 criterion is unmet as written and two test titles claim
+      an outcome their bodies contradict. A converted contract cannot exit the
+      lint 0 before the author writes its proof obligations, because the
+      conversion invents no value (AC-F10-3) and the proof join asks for one
+      obligation per criterion (AC-F4-2).
+    suggestion: >-
+      Retitle the two to what they prove (the lint reaches the proof join with
+      only the true coverage miss) and have @plan-writer correct the criterion,
+      or record the exception; add one composition assertion for the exit-0
+      path when a follow-up is minted.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-2
+    severity: low
+    confidence: high
+    category: documentation
+    location: packages/core/src/domain/change-migrate.ts:499
+    violates:
+      - "AC-F10-3 (`--dry-run` prints the mapping), as an audit of where each carried value lands"
+      - "NFR-16 in its purpose (the current-truth page)"
+    evidence: >-
+      tmp/gh435-r6/s1.sh: the dry-run mapping has 21 entries; for a verify
+      string it reads `chg-<ref>-plan.yaml#phases[0].verify -> work.phases[0].
+      verify[0] (renamed): git diff --check`. The stored slot is `{cite:
+      "cmd-01"}`; the argument vector lives at `work.commands[0].spec.argv`,
+      and no mapping entry names `work.commands` or the tool-minted names
+      cmd-01 and cmd-02. Before the round the slot held the vector, so the
+      entry was exact. The state(1) page (state.md:69) still says "a verify
+      string becomes its argument vector". A gate citation keeps the string
+      visibly (s1gate.sh), so the gap is the definition form only. No value is
+      lost or changed.
+    message: >-
+      Since the compaction the dry-run mapping does not say where a verify
+      string is stored: it names a slot that holds a citation, and the
+      definitions the conversion writes appear in no entry and on no page.
+    suggestion: >-
+      Emit one mapping entry per command definition (source `phases[n].verify`,
+      form `renamed`, target `work.commands[k]`) and state the definition form
+      on the state(1) page through @doc-syncer.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-4
+    severity: low
+    confidence: high
+    category: testing
+    location: tests/fixtures/contract/write/harness.ts:306
+    violates:
+      - "phase 19 exit criterion 4 (`contract ids` reports the revision that first stored it): no suite drives the shipped reader"
+    evidence: >-
+      The shipped history reader (production.ts:8647-8695) gained the
+      first-store logic this round. No suite executes it: the composition case
+      runs no `contract ids`, and the handler suites
+      (contract-cli-set.test.ts, the S-3 cases) read a hand copy in the write
+      harness, whose comment says "mirror the production history read". The
+      two copies agree today; a divergence would pass every suite. The shipped
+      reader was verified through the real entrypoint (tmp/gh435-r6/s3.sh B:
+      AC-05 named at revision 2 reported at 2, AC-03 at 4 at 4; s3d2.sh: a
+      migrated change's identifiers at 1). The write path with a `none` ledger
+      through the composition has no suite either (compose-none-write.ts W1 to
+      W6 here); the one resolver is driven through the composition on the
+      migrate, lint and preflight paths only.
+    message: >-
+      The S-3 change to `contract ids` is pinned against a copy of the shipped
+      reader, so the suite proves the copy and not the code the user runs.
+    suggestion: >-
+      Add one composition case that asserts `contract ids` after an author-named
+      identifier, or extract the reader into one pure function that the harness
+      and the production composition both call.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-5
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-pm-notes.yaml:2558
+    violates:
+      - "phase 19's `No finding is silently ignored`"
+      - "the hard rule's proviso for a deferred low or info"
+    evidence: >-
+      Iteration 5's S-9 carried four residues. The plan's S-9 criterion and
+      the evidence note close three (the title, a refusal through runCli, the
+      debug print). The fourth, recorded in iteration 5's S-9 evidence, is
+      named by no disposition and holds at this head: tmp/gh435-r6/repair2.sh —
+      a commit the primitive refuses on `state repair` answers
+      `fallback.internal`, exit 2, consequence `unknown`, "commit failed", with
+      HEAD unmoved and the file restored. It is the class F-3 closed for the
+      contract family (a commit refusal masked as an internal error), on the
+      repair path. The owner-proposal note does not list it.
+    message: >-
+      S-9 is declared closed while one of its four residues was never fixed
+      and never declared deferred.
+    suggestion: >-
+      Record the residue's disposition in the owner-proposal note (owner act and
+      due point, as S-6's four), or fix the mapping under an authorized path.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-6
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-pm-notes.yaml:2480
+    violates:
+      - "the hard rule's proviso (deferred with a named follow-up), for S-8's comment half"
+    evidence: >-
+      The S-6 owner-proposal note lists four follow-ups and names the owner act
+      and the due point. The preflight.ts:452 comment's deferral is recorded
+      only as the sentence "DEFERRED with a named follow-up (owner @pm to
+      mint)" in the plan and the evidence note. No agent may mint a tracker item
+      in this round, so that owner is not an actor, the item has no due point,
+      and the owner's one act as proposed mints four items, not five. The
+      comment still contradicts DM-4 as restated (packages/core/src/domain/
+      preflight.ts:452).
+    message: >-
+      One deferral of iteration 5 lacks a follow-up that reaches the owner: it
+      is named, but it sits outside the only list the owner is asked to act on.
+    suggestion: >-
+      Add it as the fifth proposal in the S-6 note, with the same owner act and
+      due point; the description is one line.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-7
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:229
+    violates:
+      - "NFR-12 (0 duplicated stored identifiers), in one edge"
+      - "phase 19 exit criterion 5, its second clause"
+    evidence: >-
+      Real entrypoint, tmp/gh435-r6/s3.sh E (GH-825): a `set --section work`
+      form whose steps are PH-01-S01, a hand-named PH-01-S04, a second
+      hand-named PH-01-S04 and an id-less step lands at exit 0, revision 2; the
+      stored phase carries two steps under PH-01-S04, the event's storedIds
+      lists it twice, and the id-less step takes S05. `lint change` then refuses
+      `change.id.duplicate` at its identifiers step: "PH-01-S04 is stored more
+      than once (first at work.phases[0].steps[1].id)". The control (E2) shows
+      the top-level rule: a criterion named twice in one set form is refused by
+      the write (`AC-09 is stored more than once`). collectStepRequests pushes
+      each id into formStepIds for the allocator and never compares it with the
+      ids already collected. S-5's mechanism (the tool's own allocation) is
+      closed on every path probed; this edge needs the author to type the same
+      step id twice, which F-15 says is never written by hand, and the lint
+      names it at once.
+    message: >-
+      The write refuses a duplicated identifier for every kind but steps: two
+      hand-named steps under one identifier land, and only the next lint
+      refuses the document.
+    suggestion: >-
+      Refuse an id-carrying step whose identifier an earlier step of the same
+      form already carries, with the top-level duplicate message.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: T-8
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-pm-notes.yaml:2508
+    violates:
+      - "phase 19 exit criterion 7 in its purpose (the phase's record states what the round did)"
+    evidence: >-
+      (a) The evidence note says of cae8c38b8 that "the two harnesses outside
+      the phase's declared fixture list stay byte-unchanged";
+      tests/fixtures/contract/lint/harness.ts does not: b2410d241 reordered
+      three of its import lines (six changed lines; preflight/harness.ts is
+      byte-unchanged). (b) tests/fixtures/contract/events/payload-keys.json, a
+      golden the round moved, is covered only by the folder entry
+      tests/fixtures/contract declared `edit: add`, whose annotation says the
+      two named files are the ones modified individually. (c) production.ts's
+      annotation names the S-1 and S-2 hunks and not the S-3 history reader
+      944c9e7bc changed there. The scope check itself holds with zero
+      undeclared paths.
+    message: >-
+      The declaration that closes S-7 is accurate on paths and inaccurate in
+      three details of its own record.
+    suggestion: >-
+      Correct the sentence; have @plan-writer name the two fixture paths and
+      the S-3 hunk in the annotations.
+    suppressed: false
+    published_url: null
+    published_at: null
+observations_outside_this_change:
+  - "The allocations-only payload already refused a one-pass `contract set` above about 120 to 137 identifiers before the round (36 of this repository's 141 changes by the lower-bound count). No earlier iteration or suite reached it. It is the base's own gap in AC-F2-1, the same code and the same fix as T-3, and it stays after T-3 is fixed unless the follow-up decides what AC-F2-1's `one pass` must hold for."
+  - "The ledger keeps eight notes of type blocker, iteration 5's two among them, as the four earlier stops are kept; nothing marks them resolved."
+  - "The shipped large example's capsule (examples/large-GH-416/events.jsonl) predates storedIds: its seven contract.written events carry allocations only. It is a stored example, not a tool-written capsule."
+  - "A lint or preflight run appends its gate.outcome event and leaves it uncommitted in the working tree until the next typed write sweeps it in. The base's design, unchanged."
+  - "A retried write replays the earlier one and returns its original allocations even when that identifier is no longer stored (replayed true, revision unchanged). N-3 and R-7 as delivered; a caller must read the replayed flag."
+  - "The comment at packages/cli/src/commands/contract.ts:631 still says the minting revision is the write that recorded the identifier's current content; under no reuse it is the allocation or the first store. Untouched by the round."
+  - "The round's commits are typed docs(GH-435) although two carry production code; the range gate passes them, as iteration 5 observed of the round before."
+  - "The payload member is assembled at four sites with the same spread; a future field must be added four times."
+reviewed_at: 2026-12-05T19:21:10Z
+next_step: >-
+  STOP_FOR_CEO: FAIL at iteration 6 under the hard rule. @pm hands
+  review-iter-5.yaml and this record to the CEO, and to the human owner as the
+  rule provides, with T-3 (medium, new, introduced by the S-3 closure: every
+  write event carries every stored identifier against the 4 KiB capsule
+  payload cap, so the one-pass `contract set` refuses a contract that mints
+  about 98 identifiers and no write lands above about 430) and
+  remediation.option_set_for_the_ceo as the decision: A, one bounded round
+  that records the history's delta and maps the refusal, then review
+  iteration 7; or B, the owner's explicit acceptance of T-3 as a residual with
+  a follow-up minted before the DoD check, on which the seven lows take their
+  dispositions and the lane resumes at quality_gates. S-1, S-2 and S-3 are
+  closed as the record states and need no further round of their own. No
+  phase 20 is appended and no remediation is dispatched by this review.

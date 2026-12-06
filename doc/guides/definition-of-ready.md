@@ -9,14 +9,14 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable mirror of the Definition of Ready gate (dor_check) that runs before delivery."
 links:
-  related_changes: ["GH-226", "GH-418"]
+  related_changes: ["GH-226", "GH-418", "GH-435"]
 ---
 
 # Definition of Ready (DoR)
 
 > **The authoritative Definition of Ready lives in the `@readiness-reviewer` agent prompt (`.opencode/agents/readiness-reviewer.md`). This guide is a human-readable mirror; where they differ, the prompt wins.** Enforcement detail (facet rubrics, verdict record schema, severity taxonomy) is not duplicated here — see the prompt.
 
-The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the [change lifecycle](change-lifecycle.md)). Before any code is written, `@pm` delegates to `@readiness-reviewer`, which adversarially critiques the change's **spec + test-plan + plan together against the source ticket** and emits a `READY` or `NOT_READY` verdict. Its goal is to catch gaps, contradictions, and unstated assumptions early — when they are cheap to fix — rather than discovering them during delivery or review.
+The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the [change lifecycle](change-lifecycle.md)). Before any code is written, `@pm` delegates to `@readiness-reviewer`, which adversarially critiques the change's **contract against the source ticket** — or, for a change on the earlier shape, its specification, test plan and plan together — and emits a `READY` or `NOT_READY` verdict. Its goal is to catch gaps, contradictions, and unstated assumptions early — when they are cheap to fix — rather than discovering them during delivery or review.
 
 ## When it runs
 
@@ -25,25 +25,26 @@ The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the 
 | Phase | 5. `dor_check` |
 | Owner | `@pm` delegates to `@readiness-reviewer` |
 | Command | `/check-readiness <ref>` |
-| Inputs | source ticket + `chg-<ref>-spec.md` + `chg-<ref>-test-plan.md` + `chg-<ref>-plan.yaml` (or a legacy `chg-<ref>-plan.md`) + `chg-<ref>-pm-notes.yaml` + **existing system spec (`doc/spec/**`) and system/quality docs** (source code may be read to verify code-area coverage) |
+| Inputs | source ticket + `chg-<ref>-contract.yaml` (rendered with `contract show <ref>`) + `chg-<ref>-pm-notes.yaml` + **existing system spec (`doc/spec/**`) and system/quality docs** (source code may be read to verify code-area coverage). A change on the earlier shape supplies `chg-<ref>-spec.md`, `chg-<ref>-test-plan.md` and `chg-<ref>-plan.yaml` instead. |
+| Precondition | `lint change <ref>` and `preflight <ref>` exit `0`: the mechanical half of readiness is the tool's verdict, and the gate spends its rounds on judgement |
 | Output | `READY` or `NOT_READY` + a persisted readiness-review record under `<change_folder>/readiness-review/` |
 
 ## DoR facets
 
 `@readiness-reviewer` evaluates all facets together, prioritizing cross-artifact contradictions and missing AC coverage over style nits:
 
-- **spec_completeness** — Spec addresses every ticket requirement; no gaps.
-- **ac_quality** — Acceptance criteria are clear, testable, and non-overlapping.
-- **plan_coverage** — Plan covers all requirements and all acceptance criteria with phased work and declared scope.
-- **test_traceability** — Test plan traces to every acceptance criterion via a full traceability matrix.
-- **cross_artifact_consistency** — Ticket → spec → test-plan → plan align. This is the highest-value facet.
-- **decision_capture** — Decisions are captured in the right place: change-scoped in change docs; system-wide or precedent-setting in `doc/decisions/**`.
-- **system_spec_consistency** *(NEW)* — Spec is consistent with the **existing** system spec (`doc/spec/**`) and system/quality docs; no contradictions with current behavior or contracts.
-- **plan_doc_update_coverage** *(NEW)* — Plan lists the system docs to update during delivery (e.g. `doc/spec/**`, guides).
-- **plan_code_area_coverage** *(NEW)* — Plan lists the affected code areas (files/modules/classes) per phase.
-- **dod_defined** *(NEW)* — Spec defines a clear, testable Definition of Done for this change; no delivery without a DoD.
+- **spec_completeness** — The contract's `goal` and `criteria` address every ticket requirement; no gaps. (On the earlier shape: the specification.)
+- **ac_quality** — The `AC-` criteria are clear, testable, and non-overlapping.
+- **plan_coverage** — The `work` section covers all requirements and criteria with phased steps and declared scope.
+- **test_traceability** — Every `AC-` has a `PROOF-`, and every obligation names its observable and predicate. (On the earlier shape: the test plan's matrix.)
+- **cross_artifact_consistency** — The ticket, `goal`, `criteria`, `proofs` and `work` agree; a change on the earlier shape is checked ticket → spec → test plan → plan. This is the highest-value facet.
+- **decision_capture** — Decisions are captured in the right place: change-scoped in the contract's `decisions`, system-wide or precedent-setting in `doc/decisions/**`.
+- **system_spec_consistency** — The contract is consistent with the **existing** system spec (`doc/spec/**`) and system/quality docs; no contradiction with current behaviour or contracts.
+- **plan_doc_update_coverage** — `goal.docs` names the current-truth documents the change reconciles, or is `none` where the rule allows it.
+- **plan_code_area_coverage** — The `work` section lists the affected paths per phase.
+- **dod_defined** — The contract's criteria and proofs define a clear, testable Definition of Done; no delivery without it.
 
-> A change cannot enter delivery without a clear, testable Definition of Done defined in its spec (`dod_defined`). The DoR gate verifies the DoD exists; see [Definition of Done](definition-of-done.md).
+> A change cannot enter delivery without a clear, testable Definition of Done defined in its contract (`dod_defined`). The DoR gate verifies the DoD exists; see [Definition of Done](definition-of-done.md).
 
 > **Feature spec coverage is advisory, not a DoR facet.** Spec coverage is tracked at intake (`@pm` clarify_scope records whether touched feature areas have a `doc/spec/features/feature-<slug>.md`) and **reported** post-delivery by `@doc-syncer` (`spec_coverage_gaps` in phase 7, `system_spec_update`). It is **deliberately not** a hard DoR facet here — making it a hard pre-delivery gate (`spec_coverage`) is a deferred option (see change spec GH-78 §7.3, OQ-1) that would require a `@decision-advisor` decision.
 
@@ -71,7 +72,7 @@ Decisions surfaced at the gate are classified and routed:
 
 ## Reopening
 
-On `NOT_READY`, `@pm` reopens the relevant **artifact-creation** phase — `specification`, `test_planning`, or `delivery_planning` — and re-delegates to the matching author agent, then re-runs the gate. DoR findings **never reopen `delivery`**. The loop repeats until `READY` or human escalation on stalemate.
+On `NOT_READY`, `@pm` reopens the relevant **artifact-creation** phase — `specification` (goal, criteria, facts, decisions), `test_planning` (proofs) or `delivery_planning` (work) — and re-delegates to `@contract-author`, which corrects the contract through `contract revise`, then re-runs the gate. DoR findings **never reopen `delivery`**. The loop repeats until `READY` or human escalation on stalemate.
 
 ## DoR / DoD pairing
 
@@ -82,7 +83,7 @@ The lifecycle has two gated acceptance checks that mirror each other, bracketing
 | **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | this guide (mirror); `.opencode/agents/readiness-reviewer.md` is authoritative |
 | **Definition of Done** (after code) | `dod_check` | `@reviewer` (review) → `@pm` (final check) | `/review` | [definition-of-done.md](definition-of-done.md) (mirror); `.ai/agent/code-review-instructions.md` extends it repository-locally |
 
-DoR critiques **artifacts vs the ticket** before implementation; DoD verifies **implementation vs the spec/plan** after implementation. Together they make the workflow deterministic: gaps are caught at the cheapest moment.
+DoR critiques **the contract vs the ticket** before implementation; DoD verifies **implementation vs the contract** after implementation. Together they make the workflow deterministic: gaps are caught at the cheapest moment.
 
 ## Related
 

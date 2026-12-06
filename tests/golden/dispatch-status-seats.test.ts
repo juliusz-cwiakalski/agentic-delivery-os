@@ -102,9 +102,9 @@ const statusData = () =>
   });
 
 describe("TC-SEATB-VIEW-001 the recorded lane's seats and verification", () => {
-  test("the seat list is the 25-entry roster order with agent, seat, model and variable", () => {
+  test("the seat list is the 24-entry roster order with agent, seat, model and variable", () => {
     const data = statusData();
-    expect(data.seats?.entries).toHaveLength(25);
+    expect(data.seats?.entries).toHaveLength(24);
     expect(data.seats?.truncation).toBeUndefined();
     const agents = (data.seats?.entries ?? []).map((entry) => entry.agent);
     expect(agents).toEqual([...agents].sort());

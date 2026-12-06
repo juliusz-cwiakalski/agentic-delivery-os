@@ -1,0 +1,273 @@
+/**
+ * TC-INV-005 (plugin, roster and plan half) — the generated Claude plugin is
+ * current (a regeneration changes no byte and leaves the live index alone),
+ * carries the 24-agent roster, is reported stale by CI when it drifts, and a
+ * one-line source change reaches it; both rosters name the new roles and not
+ * the retired writers; the milestone prompt check reads `contract-author.md`,
+ * whose rule keeps its delivered meaning while PDR-0005 carries no routed
+ * amendment; and plan phase 11 declares the five prompt surfaces required
+ * (GH-435 F-9, F-7, AC-F9-5, AC-F7-5, AC-G1-11, NFR-13, DEC-21).
+ */
+import { describe, expect, test } from "bun:test";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
+
+const ROOT = process.cwd();
+const PLUGIN = ".ados-claude";
+const BUILD = "scripts/build-claude-plugin.sh";
+const WORKFLOW = ".github/workflows/ci.yml";
+const PLAN =
+  "doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml";
+const MILESTONE_CHECK = "tests/checks/milestone-prompts.test.ts";
+const CONTRACT_AUTHOR = ".opencode/agents/contract-author.md";
+const INVENTORY = "tests/fixtures/contract/inventory/roster.json";
+const PLANTED_SOURCE = "tests/fixtures/contract/negative/stale-plugin-source.txt";
+const PDR = "doc/decisions/PDR-0005-milestone-first-planning-and-delivery.md";
+
+/** The five phase-11 prompt surfaces (AC-F7-5). */
+const SURFACES = [
+  ".opencode/agents/pm.md",
+  ".opencode/agents/coder.md",
+  ".opencode/commands/run-plan.md",
+  ".opencode/agents/reviewer.md",
+  ".opencode/agents/doc-syncer.md",
+] as const;
+
+const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
+const stems = (directory: string): readonly string[] =>
+  readdirSync(join(ROOT, directory))
+    .filter((entry) => entry.endsWith(".md"))
+    .map((entry) => entry.slice(0, -3))
+    .sort();
+
+const git = (args: readonly string[]): string =>
+  spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
+
+/** Path, size and content digest of every file under one generated tree. */
+const treeDigest = (relative: string): readonly string[] => {
+  const walk = (current: string): readonly string[] =>
+    readdirSync(join(ROOT, current), { withFileTypes: true })
+      .sort((left, right) => (left.name < right.name ? -1 : 1))
+      .flatMap((entry) => {
+        const next = `${current}/${entry.name}`;
+        return entry.isDirectory() ? walk(next) : [`${next}\u0000${read(next)}`];
+      });
+  return walk(relative);
+};
+
+const section = (text: string, start: string, end: string): string => {
+  const from = text.indexOf(start);
+  if (from < 0) return "";
+  const to = text.indexOf(end, from + start.length);
+  return to < 0 ? "" : text.slice(from, to + end.length);
+};
+
+describe("TC-INV-005 the generated Claude plugin is current", () => {
+  test("a regeneration changes no byte, the unstaged diff is empty and the live index is untouched", () => {
+    const before = treeDigest(PLUGIN);
+    const cachedBefore = git(["diff", "--cached", "--name-only", "--", PLUGIN]);
+    execFileSync(BUILD, [], { cwd: ROOT, stdio: "pipe" });
+    expect(treeDigest(PLUGIN)).toEqual(before);
+    // The local check is an unstaged diff: nothing under the generated tree
+    // differs from HEAD, and no file was staged by the build.
+    expect(git(["status", "--porcelain", "--", `${PLUGIN}/`])).toBe("");
+    expect(git(["diff", "--cached", "--name-only", "--", PLUGIN])).toBe(cachedBefore);
+  });
+
+  test("the generated tree carries 24 agent files and 18 skills: the new roles, not the retired ones", () => {
+    const files = readdirSync(join(ROOT, PLUGIN, "agents"));
+    const agents = files.map((entry) => entry.slice(0, -3)).sort();
+    expect(files).toHaveLength(24);
+    expect(agents).toEqual(stems(".opencode/agents"));
+    for (const name of ["contract-author", "acceptance-author"]) {
+      expect(agents, name).toContain(name);
+    }
+    for (const name of ["spec-writer", "plan-writer", "test-plan-writer"]) {
+      expect(agents, name).not.toContain(name);
+    }
+    const skills = readdirSync(join(ROOT, PLUGIN, "skills")).sort();
+    expect(skills).toHaveLength(18);
+    expect(skills).toEqual(stems(".opencode/commands"));
+    expect(skills).toContain("write-contract");
+    expect(skills).not.toContain("write-spec");
+    expect(skills).not.toContain("write-test-plan");
+    expect(skills).not.toContain("write-plan");
+    const manifest = JSON.parse(read(`${PLUGIN}/.claude-plugin/plugin.json`)) as {
+      readonly name?: unknown;
+    };
+    expect(manifest.name).toBe("ados");
+  });
+
+  test("each new generated file names its source and the regeneration command", () => {
+    const pairs = [
+      { generated: `${PLUGIN}/agents/contract-author.md`, source: CONTRACT_AUTHOR },
+      {
+        generated: `${PLUGIN}/agents/acceptance-author.md`,
+        source: ".opencode/agents/acceptance-author.md",
+      },
+      {
+        generated: `${PLUGIN}/skills/write-contract/SKILL.md`,
+        source: ".opencode/commands/write-contract.md",
+      },
+    ] as const;
+    for (const pair of pairs) {
+      const text = read(pair.generated);
+      expect(text, pair.generated).toContain("# GENERATED FILE — DO NOT EDIT DIRECTLY.");
+      expect(text, pair.generated).toContain(`# Source of truth: ${pair.source}`);
+      expect(text, pair.generated).toContain("# Regenerate with: scripts/build-claude-plugin.sh");
+      expect(text, pair.generated).toContain("Copyright (c) 2025-2026");
+    }
+  });
+
+  test("a one-line source change produces a plugin diff (non-vacuity control)", () => {
+    // The control runs on a copy, so the live sources and the live index are
+    // never touched: the restoration the control owes is the live tree's own
+    // status before and after, which must be identical.
+    const liveBefore = git(["status", "--porcelain", "--", ".opencode", PLUGIN]);
+    const root = mkdtempSync(join(tmpdir(), "gh435-plugin-control-"));
+    try {
+      cpSync(join(ROOT, ".opencode"), join(root, ".opencode"), { recursive: true });
+      mkdirSync(join(root, "scripts"), { recursive: true });
+      cpSync(join(ROOT, BUILD), join(root, BUILD));
+      // The copy sits inside this repository's ignored scratch root: a ceiling
+      // keeps the generator's ignore probe from resolving the outer repository.
+      const env = {
+        ...process.env,
+        GIT_CEILING_DIRECTORIES: join(root, ".."),
+      };
+      const build = (): string =>
+        spawnSync("bash", [BUILD], { cwd: root, encoding: "utf8", env }).stdout ?? "";
+      const generated = join(root, PLUGIN, "agents", "contract-author.md");
+      build();
+      const before = readFileSync(generated, "utf8");
+      expect(before).toContain("# Source of truth: .opencode/agents/contract-author.md");
+      const planted = read(PLANTED_SOURCE).trimEnd();
+      expect(planted.length).toBeGreaterThan(0);
+      appendFileSync(join(root, CONTRACT_AUTHOR), `${planted}\n`, "utf8");
+      build();
+      const after = readFileSync(generated, "utf8");
+      expect(after).not.toBe(before);
+      expect(after).toContain(planted);
+      expect(before).not.toContain(planted);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+    expect(git(["status", "--porcelain", "--", ".opencode", PLUGIN])).toBe(liveBefore);
+  });
+});
+
+describe("TC-INV-005 CI reports the plugin current, or stale by name", () => {
+  test("verify-claude-build rebuilds, stages the generated tree and fails on any diff, with no bypass", () => {
+    const job = section(read(WORKFLOW), "  verify-claude-build:", "\n  doc-distribution-guard:");
+    expect(job.length).toBeGreaterThan(0);
+    expect(job).toContain("./scripts/build-claude-plugin.sh");
+    expect(job).toContain("git add -A .ados-claude/");
+    expect(job).toContain("git diff --cached --exit-code .ados-claude/");
+    expect(job).toContain("Generated plugin is stale");
+    for (const bypass of ["continue-on-error", "|| true", "set +e", "exit 0"]) {
+      expect(job, bypass).not.toContain(bypass);
+    }
+  });
+});
+
+describe("TC-INV-005 both rosters name the new roles and not the retired writers", () => {
+  test("AGENTS.md and .opencode/README.md list contract-author and acceptance-author only", () => {
+    for (const path of ["AGENTS.md", ".opencode/README.md"]) {
+      const text = read(path);
+      expect(text, path).toContain("`contract-author`");
+      expect(text, path).toContain("`acceptance-author`");
+      expect(text, path).not.toMatch(/spec-writer|plan-writer|test-plan-writer/);
+      expect(text, path).not.toContain("/write-spec");
+      expect(text, path).not.toContain("/write-plan");
+      expect(text, path).toContain("/write-contract");
+    }
+  });
+});
+
+describe("TC-INV-005 the milestone carrier is contract-author.md", () => {
+  test("tests/checks/milestone-prompts.test.ts reads contract-author.md and not the retired definition", () => {
+    const source = read(MILESTONE_CHECK);
+    expect(source).toContain(`"${CONTRACT_AUTHOR}"`);
+    // No retired definition path is named: the retired names come from the
+    // committed inventory, so this suite never spells a retired path either.
+    const inventory = JSON.parse(read(INVENTORY)) as {
+      readonly retired: { readonly agents: readonly string[] };
+    };
+    expect(inventory.retired.agents).toHaveLength(3);
+    for (const retired of inventory.retired.agents) {
+      expect(source, retired).not.toContain(`.opencode/agents/${retired}.md`);
+    }
+  });
+
+  test("the milestone rule keeps its delivered meaning on the new carrier", () => {
+    const rule = section(read(CONTRACT_AUTHOR), "<milestone_rule>", "</milestone_rule>");
+    expect(rule.length).toBeGreaterThan(0);
+    expect(rule).toMatch(/tracker milestone title verbatim/);
+    expect(rule).toMatch(/equal to the pm-notes `milestone` value/);
+    expect(rule).toMatch(/When the ticket carries none/);
+    expect(rule).toMatch(/literal `none` is permitted only/);
+    expect(rule).toMatch(/Never invent a milestone/);
+  });
+
+  test("PDR-0005 is unchanged in its rule and no amendment is routed to it", () => {
+    const record = read(PDR);
+    const lines = record.split("\n");
+    const close = lines.indexOf("---", 1);
+    const front = parseYaml(lines.slice(1, close).join("\n")) as {
+      readonly status?: unknown;
+      readonly links?: { readonly superseded_by?: readonly unknown[] };
+    };
+    expect(["Proposed", "Accepted"], String(front.status)).toContain(front.status);
+    expect(front.links?.superseded_by).toEqual([]);
+    expect(record).not.toMatch(/^##+ .*\bAmendment\b/m);
+    expect(record).toMatch(/never create them/i);
+    expect(record).toMatch(/intake verifies attachment/i);
+    const records = readdirSync(join(ROOT, "doc/decisions")).filter(
+      (entry) => entry.endsWith(".md") && entry !== PDR.slice("doc/decisions/".length),
+    );
+    const routed = records.filter((entry) =>
+      /supersedes:\s*\[[^\]]*PDR-0005/s.test(read(`doc/decisions/${entry}`)),
+    );
+    expect(routed).toEqual([]);
+  });
+});
+
+describe("TC-INV-005 plan phase 11 declares the five prompt surfaces required", () => {
+  test("each surface is a required scope entry, never a conditional one, and the verify line names the suite", () => {
+    const plan = read(PLAN);
+    const phase = section(plan, "- id: 11\n", "- id: 12\n");
+    expect(phase.length).toBeGreaterThan(0);
+    for (const surface of SURFACES) {
+      const line = phase.split("\n").find((entry) => entry.includes(`- ${surface} `));
+      expect(line, surface).toBeDefined();
+      expect(line, surface).toContain("edit: modify");
+      expect(line, surface).not.toContain("conditional");
+    }
+    // The conditional set is exactly the five declared definitions, so neither
+    // reviewer.md nor doc-syncer.md (nor any other surface) is in it.
+    const conditional = phase
+      .split("\n")
+      .filter((entry) => /^\s*- (\.opencode|\.)[^#]*#.*conditional/.test(entry))
+      .map((entry) => /^\s*- (\S+)/.exec(entry)?.[1] ?? "");
+    expect(conditional).toEqual([
+      ".opencode/commands/sync-docs.md",
+      ".opencode/commands/review.md",
+      ".opencode/commands/review-deep.md",
+      ".opencode/commands/plan-decision.md",
+      ".opencode/commands/write-decision.md",
+    ]);
+    expect(phase).toContain("bun test tests/checks/contract-prompt-surfaces.test.ts");
+    expect(phase).toContain("@toolsmith");
+  });
+});

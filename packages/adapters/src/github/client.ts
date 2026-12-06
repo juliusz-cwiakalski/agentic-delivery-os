@@ -25,6 +25,7 @@ import {
   STATUS_SOURCE_PIPELINE_LIMIT,
   type WorkflowMap,
   type WorkItem,
+  type WorkItemComment,
 } from "@delivery-os/core/contracts";
 import type {
   ProviderReadResult,
@@ -150,6 +151,7 @@ export type GithubClient = {
   >;
   readonly readWorkItemObservation: (
     entityId: string,
+    options?: { readonly includeComments?: boolean },
   ) => Promise<CloseoutReadObservation<WorkItem>>;
   readonly findMergedDeliveryRequest: (input: {
     readonly workItemRef: string;
@@ -401,7 +403,76 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     }
   };
 
-  const readObservation = async (entityId: string): Promise<CloseoutReadObservation<WorkItem>> => {
+  /**
+   * Read one issue's comment bodies (F-22, R-4): every page up to a declared
+   * bound, so a block past the first hundred comments is read rather than
+   * reported absent. A refusal or a bound reached with a full page leaves the set
+   * absent, so a truncated read is never reported as a known-empty one.
+   */
+  const COMMENT_PAGE_SIZE = 100;
+  const COMMENT_MAX_PAGES = 10;
+  const readCommentBodies = async (
+    entityId: string,
+    headers: Readonly<Record<string, string>>,
+  ): Promise<readonly WorkItemComment[] | undefined> => {
+    const readPage = async (
+      page: number,
+    ): Promise<{ readonly status: number; readonly body: unknown } | undefined> => {
+      try {
+        return await transport.send({
+          url: `${baseUrl}${repositoryPath}/issues/${encodeURIComponent(entityId)}/comments?per_page=${String(COMMENT_PAGE_SIZE)}&page=${String(page)}`,
+          method: "GET",
+          headers,
+          timeoutMs,
+        });
+      } catch {
+        return undefined;
+      }
+    };
+    const comments: WorkItemComment[] = [];
+    for (let page = 1; page <= COMMENT_MAX_PAGES; page += 1) {
+      const response = await readPage(page);
+      if (response === undefined) return undefined;
+      if (response.status < 200 || response.status >= 300) return undefined;
+      if (!Array.isArray(response.body)) return undefined;
+      for (const entry of response.body) {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+        const record = entry as Record<string, unknown>;
+        const id = record.id;
+        const body = record.body;
+        if ((typeof id !== "string" && typeof id !== "number") || typeof body !== "string") {
+          continue;
+        }
+        const user =
+          typeof record.user === "object" && record.user !== null
+            ? (record.user as Record<string, unknown>)
+            : undefined;
+        const login = typeof user?.login === "string" ? user.login : "";
+        comments.push({ commentId: String(id), authorAccount: login, body });
+      }
+      if (response.body.length < COMMENT_PAGE_SIZE) return comments;
+    }
+    // The declared bound was reached with a full page: there may be more, so the
+    // set is unknown, never a known-complete one.
+    return undefined;
+  };
+
+  const withCommentBodies = async (
+    entityId: string,
+    observation: CloseoutReadObservation<WorkItem>,
+    headers: Readonly<Record<string, string>>,
+  ): Promise<CloseoutReadObservation<WorkItem>> => {
+    if (observation.observation !== "observed") return observation;
+    const comments = await readCommentBodies(entityId, headers);
+    return comments === undefined
+      ? observation
+      : { ...observation, value: { ...observation.value, comments } };
+  };
+
+  const readObservation = async (
+    entityId: string,
+    options?: { readonly includeComments?: boolean },
+  ): Promise<CloseoutReadObservation<WorkItem>> => {
     const headers = authorizedHeaders();
     if (!headers.ok) {
       return { observation: "invalid", detail: headers.code };
@@ -414,9 +485,15 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         timeoutMs,
       });
       const normalized = normalizeWorkItemObservation(response.body, context, response.status);
-      return normalized.observation === "observed"
-        ? withDependencyRelations(entityId, normalized, headers.value)
-        : normalized;
+      // F-22: comment bodies are fetched only when the caller asks for them, so
+      // a milestone or status read keeps its one request.
+      const observed =
+        options?.includeComments === true
+          ? await withCommentBodies(entityId, normalized, headers.value)
+          : normalized;
+      return observed.observation === "observed"
+        ? withDependencyRelations(entityId, observed, headers.value)
+        : observed;
     } catch (error: unknown) {
       const name = error instanceof Error ? error.name : "unknown error";
       return { observation: "invalid", detail: `GitHub request failed (${name})` };
@@ -473,8 +550,10 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         includeGateFacts: options?.includeGateFacts ?? false,
       });
     },
-    readWorkItemObservation: (entityId) =>
-      mapFailure === undefined ? readObservation(entityId) : Promise.resolve(invalidObservation()),
+    readWorkItemObservation: (entityId, options) =>
+      mapFailure === undefined
+        ? readObservation(entityId, options)
+        : Promise.resolve(invalidObservation()),
     findMergedDeliveryRequest: async (input) => {
       if (mapFailure !== undefined) return invalidObservation();
       const response = await get(

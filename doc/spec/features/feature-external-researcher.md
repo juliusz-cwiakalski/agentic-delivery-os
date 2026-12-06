@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-EXTERNAL-RESEARCHER
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
 summary: "MCP-driven external research: tool routing across context7/deepwiki/perplexity/web-search, untrusted-content handling, a research process, an output contract, and a bounded decision-evidence gathering mode for technical selections."
 links:
-  related_changes: ["GH-79", "GH-133", "GH-418"]
+  related_changes: ["GH-435", "GH-79", "GH-133", "GH-418"]
   guides:
     - "doc/guides/external-researcher-setup.md"
 ---
@@ -29,7 +29,7 @@ The `@external-researcher` agent gathers, synthesizes, and delivers external kno
 ### Problem Statement
 
 - **Problem:** Agents need current external knowledge (library docs, repo internals, web research) but (a) cannot fabricate it, (b) must route to the most authoritative source, and (c) must defend against prompt-injection in fetched content.
-- **Affected Users:** Other ADOS agents (PM, spec-writer, coder, decision-advisor) and humans who delegate research.
+- **Affected Users:** Other ADOS agents (PM, contract-author, coder, decision-advisor) and humans who delegate research.
 - **Business Impact:** Without disciplined external research, answers are stale, misrouted, or poisoned by injected instructions.
 
 ### Goals & Success Metrics

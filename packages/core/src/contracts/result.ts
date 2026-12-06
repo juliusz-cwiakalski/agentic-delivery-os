@@ -9,6 +9,7 @@
  * rendered into.
  */
 
+import type { CapsuleDisclosure } from "./capsule.js";
 import type { HarnessKind, HarnessMode, HarnessVersionVerdict } from "./harness.js";
 
 /** The only home of the v1 envelope schema identifier (DEC-8, DEC-9). */
@@ -61,10 +62,44 @@ export const COMMAND_FAILURE_DETAIL_MAX_CHARS = 128 as const;
  * characters) and never truncated. A future member is a declared addition with
  * its own bound and test; this never becomes an open key-value map.
  */
+/** The `detail.report` array bound (GH-435 N-10): a report is a summary, not a dump. */
+export const COMMAND_FAILURE_REPORT_MAX_ARRAY_ITEMS = 20 as const;
+/** The `detail.report` string bound (GH-435 N-10). */
+export const COMMAND_FAILURE_REPORT_MAX_STRING_CHARS = 512 as const;
+/** The `detail.report` depth bound (GH-435 N-10). */
+export const COMMAND_FAILURE_REPORT_MAX_DEPTH = 6 as const;
+
+/**
+ * The bounded `detail.report` projection (GH-435 N-10).
+ *
+ * The command's report shapes differ, so the members are the report's own
+ * declared keys; the projection caps every array, every string and the nesting
+ * depth and names its truncation in `truncated`. It is a projection, never the
+ * open map the envelope would otherwise carry whole.
+ */
+export type CommandResultReport = {
+  readonly [key: string]: unknown;
+  readonly truncated?: {
+    readonly reason: "detail-report-bound";
+    readonly omitted: number;
+  };
+};
+
 export type CommandResultDetail = {
   readonly holder?: string;
   readonly suiteBreadth?: readonly string[];
   readonly harness?: CommandFailureHarnessDetail;
+  /**
+   * The declared field a `lint change` or `preflight` refusal names (GH-435
+   * F-25): one single-line field path inside the bounded detail member.
+   */
+  readonly field?: string;
+  /** The deterministic mechanical `RFIND-` the refusal carries (GH-435 F-25). */
+  readonly finding?: string;
+  /** The bounded command-report projection, so a refusal is disclosed beside it (F-25, N-10). */
+  readonly report?: CommandResultReport;
+  /** The non-gating `gate.outcome` append disclosure (GH-435 F-25, F-32). */
+  readonly gateOutcome?: CapsuleDisclosure;
 };
 
 /** The bounded normalized-version member of the harness evidence slot (TDR-0041). */

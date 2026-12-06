@@ -1,0 +1,303 @@
+---
+ados_distribution: internal
+id: SPEC-CONTRACT
+status: Current
+created: 2026-12-04
+last_updated: 2026-12-04
+owners: ["engineering"]
+service: delivery-os
+summary: "The one change contract: `chg-<ref>-contract.yaml` under `change.contract.v1`, its seven typed sections, its closed header and at-most-three notes, the compact stored form as four enforceable rules, canonical emission, the 256 KiB cap, the draft-2020-12 machine schema and its CI example validation, the `contract` family (`set`, `add`, `revise`, `classify`, `show`, `ids`), tool allocation of every change-local identifier against the register with two-digit widths and `PH-<nn>-S<nn>` steps, the reuse of the typed change-folder write transaction, the `contract.written` and second `change.classified` capsule producers, `contract show` and the `.gitattributes` marking, and the earlier-shape compatibility read plus the non-lossy `state migrate` conversion."
+links:
+  related_changes: ["GH-435", "GH-434", "GH-441"]
+  decisions: ["ODR-0002", "ODR-0003"]
+  contracts:
+    - "schemas/contract.schema.json"
+    - "packages/core/src/contracts/contract.ts"
+    - "packages/core/src/domain/contract-document.ts"
+    - "packages/core/src/domain/contract-write.ts"
+    - "packages/core/src/domain/contract-identifiers.ts"
+    - "packages/core/src/domain/contract-compact-form.ts"
+    - "packages/core/src/domain/contract-compatibility.ts"
+    - "packages/core/src/domain/contract-scope.ts"
+    - "packages/core/src/domain/change-migrate.ts"
+    - "packages/cli/src/commands/contract.ts"
+    - "scripts/checks/contract-schema-examples.ts"
+---
+
+# Feature Specification: Change Contract
+
+> **Role of this Document:** Source of truth for the change contract artifact, its schema, its command family, its identifier allocation and its earlier-shape compatibility path. It describes the current system. The write protocol it reuses is [Change Write Transaction](feature-change-write-transaction.md); the checks a contract must survive before a reader sees it are [Preflight](feature-preflight.md) and the `lint change` target of [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md); the commands a contract cites are governed by [Command Policy](feature-command-policy.md).
+
+## 1. Overview
+
+A change has one contract: `chg-<ref>-contract.yaml` in the change folder, stored under the schema identifier `change.contract.v1`. The contract holds the whole change in seven typed sections — `goal`, `criteria`, `facts`, `decisions`, `proofs`, `work`, `flags` — behind a closed header and at most three declared notes. It is a tool-written file: the only writer is the `contract` command family, every write runs the delivered typed change-folder write transaction, and every creation is allocated its identifier by the tool against the repository's register rather than hand-minted.
+
+The file is the change's requirements, its verified facts, its decisions, its obligations, its delivery phases and its classification in one place. Readers consume it through `contract show` and `plan validate` (the `work` section is projected as the delivery plan, see [Plan Schema](feature-plan-schema.md)), while a machine consumes it through the same schema the CI example check validates. A change folder on the earlier three-document shape stays readable through a read-only compatibility projection and is never rewritten by the tool; `state migrate` is the one conversion and it refuses to drop content.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A change's requirements, its test plan and its delivery plan, when they are three separately authored documents, restate each other and drift; version-churn among the documents' own headers consumes readiness rounds. Nothing before a reader checks that a cited path, anchor, command or gate exists, and nothing allocates a change-local identifier, so a duplicate or off-grammar token reaches a gate.
+- **Affected Users:** `@contract-author` (the one author), `@pm` (which classifies and confirms flags), `@acceptance-author` (which writes acceptance criteria under `security` and `data`), `@readiness-reviewer`, `@reviewer`, `@doc-syncer` and every later reader; the delivery tooling that projects the contract's `work` section as the plan source.
+- **Business Impact:** One typed artifact with one author removes a class of drift and makes the mechanical half of readiness a tool verdict before a reader is invoked. Typed allocation removes hand-minted identifiers. A machine schema lets the file be validated in CI rather than read as prose.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** One contract per change, written only through the `contract` family, with every citation checkable and every criterion carrying an obligation.
+- **KPIs:** Contract files over the 256 KiB cap that are truncated: **0** (refused, never truncated). Contract writes that land without passing every validation step: **0**. Refused writes that leave bytes or append an event: **0**. Creations that carry a durable identifier before the write validates: **0**. Retried writes with the same idempotency key that allocate a second identifier: **0**. Contract identifiers preserved through a re-emitted example: **100%** (0 renumbered, 0 dropped). New identifier-lint findings after the register's contracts seam names the stored examples: **0**.
+
+## 3. User Experience & Functionality
+
+### 3.1 Capabilities
+
+- **One artifact, one schema identifier.** The file is `doc/changes/<YYYY-MM>/<YYYY-MM-DD>--<ref>--<slug>/chg-<ref>-contract.yaml` under `change.contract.v1`. A folder carries at most one contract for its own ref.
+- **A closed header.** `schemaVersion`, `changeRef`, `revision`, `generatedBy`, `title`, `kind` and an optional `milestone`. `kind` is one of `fix`, `feature`, `refactor`, `behavior-change`, `docs`, `infra`. `milestone` is required when the tracker ticket carries one, is the tracker milestone title verbatim, equals the pm-notes `milestone` value, and is the literal `none` only under the existing exemption when the ticket carries none; the contract author never invents one.
+- **Seven typed sections.** `goal` (one statement, `docs: none` or a list, scope in, interface items, non-goals); `criteria` (`AC-`, each an example, a property or a table with vectors); `facts` (`VFACT-`, each with `check.kind` `read`, `command` or `version` and its target and observed value); `decisions` (`DEC-` taken, each with its question, choice, why, consequences, status and optional record, and `OQ-` open questions with a default and an optional answer); `proofs` (`PROOF-` per criterion, each naming its observable, predicate, method, what it does not prove and its expected base result, plus the cited `TC-` tests); `work` (`PH-` phases and `PH-<nn>-S<nn>` steps, each phase with its goal, the criteria it serves, paths, verify commands, dependencies and handover, plus the optional `executor`, `leases`, `weightClass` and `doneArtifacts` fields); `flags` (the eight enumerated flags, the removed proposals with reasons, and `RSK-` statements).
+- **Bounded free text.** Free text lives only in at most three `notes`, each naming its reader (`readBy`) or declaring itself `archived`. There is no status field and no progress field: phase state is the `phase` family's and progress is a pm-notes `notes:` entry.
+- **Closed kind, flag and executor vocabularies.** The eight flags are `contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`, `security`, `data`, `irreversible`, `protected-path`. A phase `executor` is `coder` (the effective default when absent), `doc-syncer` or `acceptance-author`.
+- **The compact stored form.** Four enforceable rules keep the stored file close to its intent: a path is one line and a bare path means write with `edit: modify` (so `access: read`, `edit: add` or `edit: delete` appears only when it differs); a step takes its phase's paths unless it declares its own; a command is defined once — by name in the repository configuration when it is a standard gate, otherwise once in the contract — and cited elsewhere by name or identifier; and a verified fact or a decision takes two lines, with its check or choice as one inline mapping on the second line. Compaction changes how a path, a command and a fact are written, never which identifier an item has.
+- **Canonical emission.** The stored bytes are emitted deterministically from the parsed values: the same parsed document always produces the same bytes, so a stored file that does not re-emit byte for byte is a divergence the lint and the write refuse.
+- **A byte cap.** The contract cap is 256 KiB; an over-cap file is refused `change.budget.exceeded` with its size and the cap, and nothing is truncated. The delivered open-items cap stays 128 KiB. The `contract.written` event a typed write appends is separately bounded by the capsule's 4 KiB payload cap; an over-cap event is refused the same `change.budget.exceeded` identity with consequence `not_landed`, and the stored contract is unchanged.
+- **A machine schema and CI validation.** `schemas/contract.schema.json` is JSON Schema draft 2020-12 covering `change.contract.v1` only, with every object closed. The named check `scripts/checks/contract-schema-examples.ts` validates the two stored contract examples (`examples/small-GH-389` and `examples/large-GH-416`) against it and refuses each negative fixture under `tests/fixtures/contract/negative/` by the field it violates. The check is a member of the aggregate `pnpm check` chain and of a CI job.
+- **The `contract` family.** Six verbs and no interactive mode: `set`, `add`, `revise`, `classify`, `show`, `ids`.
+- **Tool allocation of identifiers.** Every creation is allocated by the tool against the register: `AC-`, `VFACT-`, `DEC-`, `OQ-`, `PROOF-`, `TC-`, `PH-`, `RSK-`, `API-`, `NG-` and scoped steps; an envelope-only mechanical `RFIND-` is minted by the lint and the preflight but is never stored in the contract. A change-local number has two digits, and a step is `PH-<nn>-S<nn>` cited in full with its parent and group as fields, so no code parses the string.
+- **`contract show` and the diff marking.** `contract show <ref>` renders the seven sections for a person, and `[--since-revision <n>]` adds the sections written and the classifications recorded since that revision. The rendering makes the compact form's defaults explicit — a path's effective access and edit, a step's inherited phase paths, a cited command's definition once — and changes no stored byte. The repository's `.gitattributes` marks the contract and the two stored examples `-diff` and `linguist-generated`, so a pull request collapses them and the rendered contract is the review surface; the capsule event log, the open-items file and the memory candidates stay diffable.
+- **The earlier-shape compatibility read.** A change in flight on a specification, test plan, plan and ledger is read through a read-only projection into the same read model the contract exposes. The projection never writes and has no removal date; it goes only when the tool reports that no open change uses the earlier files, and that removal is a later change with the report attached.
+- **`state migrate`.** `state migrate <ref> [--dry-run]` converts one change in flight in one commit after a backup commit, changes no value, is idempotent, and refuses to drop content with `change.migrate.loss` naming the fact that has no home. `--dry-run` prints the mapping and writes nothing.
+
+### 3.2 User Flows
+
+```mermaid
+flowchart TD
+    A["PM confirms flags: contract classify"] --> B["Author writes one pass: contract set --from-file"]
+    B --> C["Appends or revises: contract add / contract revise"]
+    C --> D["lint change: nine ordered steps"]
+    D -- fail --> E["Typed refusal; zero bytes"]
+    D -- pass --> F["preflight: citations, versions, gates, commands, literals, obligations"]
+    F -- miss --> G["Exit 1; mechanical RFIND-; the author revises"]
+    F -- pass --> H["Readers: contract show, plan validate, the readiness gate"]
+```
+
+**Flow 1: the author writes the contract.** The PM confirms the flags with `contract classify --confirm`. The contract author writes the goal, criteria, facts, decisions, proofs and work in one pass with `contract set --from-file <form>`, or appends items with `contract add` and writes a new revision with `contract revise`. Each write returns the state and the next allowed command.
+
+**Flow 2: `contract set` with no file.** With no `--from-file`, the command prints the form: the schema-derived template with the tool's proposals (the `doc/spec/**` documents the declared work paths touch) and the current base revision. The form carries no allocated identifier, lands under the local scratch root and never in the change folder, and nothing is written to the change.
+
+**Flow 3: two new items that reference each other.** The author writes one temporary alias for each creation and lets the two items reference each other. The tool validates the whole write atomically, allocates both identifiers and returns the alias-to-identifier mapping. A write that fails validation returns no mapping and writes zero bytes; no alias survives into a stored file.
+
+**Flow 4: a change in flight meets the contract.** The lane keeps reading its earlier files through the compatibility projection and records progress as capsule events; a write to an earlier file is refused `change.file.legacy`. If the change needs a new artifact revision, the PM runs `state migrate` at a state boundary.
+
+### 3.3 UI States & References
+
+No UI. The human surface is the command's text output: a landed write prints the ref, the revision, the role and the next allowed command; `contract show` prints the rendered sections; `contract ids` prints one identifier per line with its kind, status, home and revision. Machine consumers read the `delivery.result.v1` envelope (see [Result Contract](feature-result-contract.md)).
+
+The rendering is bounded: `contract show` human output stays within 200 lines and 32 768 UTF-8 bytes, and a truncation names the total without changing a stored byte.
+
+### 3.4 Edge Cases & Error Handling
+
+- **Undeclared role.** A write that carries no recognised `--role` is `change.schema.invalid` naming the field; the declared roles are `pm`, `owner`, `coder`, `contract-author` and `acceptance-author`.
+- **A role without rights over the section.** Only `contract-author` writes `proofs`; any other role is refused `change.role.forbidden`, and a refused `proofs` write returns a deterministic mechanical `RFIND-` in the command envelope without writing a finding store.
+- **Unknown or stale identifier.** An update that names an identifier the contract does not carry fails with the identifiers that exist and the next allowed command; no identifier is ever renumbered.
+- **Short or long number.** A change-local number must have two digits; an off-width identifier is a grammar finding, and a step is always cited as `PH-<nn>-S<nn>`.
+- **Over-cap contract.** A file over 256 KiB is refused `change.budget.exceeded` with its size and the cap; it is never truncated. The event a typed write appends is refused the same identity when its payload is over the capsule's 4 KiB cap, and the stored document keeps its previous bytes.
+- **A duplicate key, an undeclared field, free text outside a note, a fourth note, a note with neither `readBy` nor `archived`, or a one-line field carrying a newline.** Each is refused with the named field.
+- **A `behavior-change` with `docs: none`.** Refused as a missing document; a `fix` carries `docs: none` only when the documents were not wrong.
+- **A second inline copy of a command whose vector or expectation disagrees with its definition.** Refused by the compact-form rule.
+- **A write to an earlier-shape folder.** Refused `change.file.legacy`; the earlier files stay until the change lands.
+- **A migration that would drop content.** Refused `change.migrate.loss`, naming the source and the fact; the earlier files stay where they are and nothing is written or committed.
+- **A stale revision, a stale generation, a busy lock or a replay.** The write reports the observed revision or generation or the busy lock, the committed tree is unchanged, and an idempotent replay returns the recorded result with no second revision and no second event.
+- **A capsule refusal inside a write.** The whole write is refused with the classified capsule code and zero bytes; nothing is repaired or truncated.
+
+## 4. Technical Architecture & Codebase Map
+
+### 4.1 High-Level Design
+
+The contract's vocabulary and closed shapes are runtime-neutral contracts data. Parsing, validation, canonical emission, compact-form checks, allocation and the earlier-shape projection are pure domain functions that receive their inputs as values; YAML parsing arrives through an injected port. The `contract` CLI handler is I/O-free over an injected runtime and returns data or a classified failure; the composition edge supplies the store, the YAML port, the register grammar, the capsule producer, the commit primitive and the clock. Every write runs the delivered typed change-folder transaction with a contract hook set, so there is one write path and one schema.
+
+The contract is also a consumer of the delivered seams: the register loader supplies the grammar and the allowed widths, the capsule runtime receives the write's event, and the commit primitive lands the commit. Its `work` section is the input to the plan projection ([Plan Schema](feature-plan-schema.md)), so the change's delivery scope and the ceremony tier are read from the same file.
+
+### 4.2 Core Components & Directory Structure
+
+| Path | Component | Responsibility |
+|---|---|---|
+| `schemas/contract.schema.json` | Machine schema | Draft 2020-12, closed objects, covering `change.contract.v1` only. |
+| `packages/core/src/contracts/contract.ts` | Vocabulary | The schema identifier, header and section key sets, kinds, flags, fact check kinds, executors, the 256 KiB and 128 KiB caps, the note cap, the lint step ids, the compact rule ids, access/edit defaults, command origins, identifier prefixes and the document types. Types and `as const` data only. |
+| `packages/core/src/domain/contract-document.ts` | Parse and emit | The closed-shape parser, the milestone rule, the command-binding check, the note rules, the byte-cap check and canonical emission. |
+| `packages/core/src/domain/contract-compact-form.ts` | Compact form | The four rules: effective path defaults, step-inherited paths, a command defined once, and the two-line fact and decision shape; plus `compactContract`. |
+| `packages/core/src/domain/contract-identifiers.ts` | Allocation | Two-digit change-local allocation from the injected register grammar, `PH-<nn>-S<nn>` formatting and parsing, and the atomic alias-to-identifier mapping. |
+| `packages/core/src/domain/contract-write.ts` | Write path | The section-rights table, the four write verbs, the merge of a form into the document, the contract hook set for the delivery transaction, the mechanical `RFIND-` derivation, and the `contractNextCommand` disclosure. |
+| `packages/core/src/domain/contract-compatibility.ts` | Earlier-shape read | The read-only projection of a specification, test plan, plan and ledger into the one read model, plus the open-legacy report and the removal predicate. |
+| `packages/core/src/domain/contract-scope.ts` | Plan projection | The projection of `work` into the `delivery.plan.v1` read model and its canonical text. |
+| `packages/core/src/domain/change-migrate.ts` | Migration | The declared read set, the value-preserving mapping, the loss refusal and the one-commit conversion. |
+| `packages/core/src/domain/contract-light-card.ts` | Light card | The declared condition under which the PM writes a card instead of delegating. |
+| `packages/cli/src/commands/contract.ts` | Command family | The six verbs, their flag grammar, the role enum, and text rendering dispatch. |
+| `packages/cli/src/output/contract-text.ts` | Rendering | The form template, the rendered `show`, the `ids` listing, the explicit compact defaults and the bounded output. |
+| `packages/adapters/src/file/contract.ts` | Store port | Change-folder resolution, contract read, canonical atomic write and restore. |
+| `packages/adapters/src/file/contract-legacy.ts` | Earlier-shape reader | The read-only folder projection the compatibility path composes. |
+| `scripts/checks/contract-schema-examples.ts` | CI validation | Validates the two stored examples and refuses every negative fixture by field. |
+| `.gitattributes` | Diff marking | Marks the contract and the two stored examples `-diff` and `linguist-generated`. |
+
+### 4.3 Key Classes & Functions
+
+```ts
+parseContractDocument(text: string, options: ContractParseOptions): ContractParseResult
+parseContractValue(value: unknown, options?: ContractParseOptions): ContractParseResult
+emitContractDocument(document: ContractDocument): string
+checkContractBytes(text: string): ContractFailure | undefined
+
+compactContract(document: ContractDocument, options?: CompactOptions): CompactResult
+effectiveStepPaths(phase: ContractWorkPhase): readonly ContractPath[]
+gateNameOf(slot: ContractCommandSlot): string | undefined
+
+allocateIdentifiers(input: ContractAllocationInput): ContractAllocationResult
+formatContractIdentifier(prefix: string, value: number, width: number): string
+formatStepIdentifier(parent: string, group: number, width: number): string
+parseStepIdentifier(identifier: string): ContractStepIdentifier | undefined
+
+runContractWrite(runtime: ContractWriteRuntime, request: ContractWriteRequest): Promise<ContractWriteOutcome>
+contractSectionsOf(request: ContractWriteRequest): readonly ContractSection[]
+contractNextCommand(input: { verb: ContractWriteVerb; changeRef: string }): string
+
+mapLegacyChangeToReadModel(input: LegacyFolderInput): LegacyReadResult
+resolveChangeReadModel(change: ChangeFolderShape): ChangeReadModel
+mayRemoveCompatibilityReader(report: OpenLegacyReport): boolean
+
+deriveContractPlan(input: ContractScopeInput): PlanDocument
+emitProjectedPlan(document: PlanDocument): string
+
+mapLegacyChange(input: ChangeMigrateProjectionInput): ChangeMigrateProjection
+runChangeMigrate(runtime: ChangeMigrateRuntime, request: ChangeMigrateRequest): Promise<ChangeMigrateOutcome>
+```
+
+`ContractDocument` carries the header, the seven sections, the optional `milestone` and the optional `notes`. `ContractWriteOutcome` is either a report — the file, the revision and generation before and after, the commit SHA, the applied role, the written sections, the allocations, the alias mapping, the replay flag and the next allowed command — or a refusal with its code, its field and detail, and an optional mechanical `RFIND-` and observed revision or generation. A refusal always carries `writtenBytes: 0`.
+
+### 4.4 Data Architecture
+
+The stored document is one YAML file in the change folder. Its closed top-level key set is the seven header keys (`schemaVersion`, `changeRef`, `revision`, `generatedBy`, `title`, `kind`, optional `milestone`), the seven sections and `notes`. No other key is admitted; `additionalProperties` is false in the schema and the parser refuses an undeclared field with its name.
+
+The stored form is canonical and compact:
+
+```yaml
+schemaVersion: change.contract.v1
+changeRef: GH-000
+revision: 1
+generatedBy: <command@version>
+title: <one line>
+kind: feature
+milestone: <tracker milestone title, or none under the exemption>
+goal:
+  statement: <one line>
+  docs: none            # or a list of current-truth documents
+  scope:
+    in: [...]
+    interfaces: [...]
+  nonGoals: [{ id: NG-01, statement: ... }]
+criteria: [...]
+facts: [...]
+decisions: { taken: [...], openQuestions: [...] }
+proofs: { obligations: [...], tests: [...] }
+work: { phases: [...] }
+flags: { active: [...], removed: [...], risks: [...] }
+notes: [...]            # at most three, each with readBy or archived
+```
+
+Identifier prefixes and their widths come from the register, not from the contract module: prefix, width, scope values, forms and exemptions are loaded through `scripts/checks/id-prefix/register-loader.ts` and injected ([Identifier Register and Lint](feature-identifier-register.md)). The register's `scan.contracts` entry names the stored contract examples the identifier lint reads beside the design set.
+
+The earlier-shape read model is a derived value, never a stored one: it lists the artifacts present, the shape `"legacy"`, the plan source `"legacy"` and the read's warnings. The migration's mapping is likewise derived; each entry is `verbatim`, a declared `renamed` representation of the same reference (a plan phase `1` becomes `PH-01`) or a declared `default` the contract requires and the earlier shape never carried.
+
+### 4.5 API & Interface Contracts
+
+- **`jaiship contract set <ref> [--from-file <form>] [--section <id>] --role <role>`** — the author's one-pass write, or the printed form when no file is given. It writes the six author-owned sections when no `--section` names one.
+- **`jaiship contract add <ref> --section <id> --from-file <item or list> --role <role> [--id <id>]`** — appends one item or a list and returns the allocation; `--id` names an existing item and updates it without renumbering.
+- **`jaiship contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form> --role <role>`** — writes a new revision, keeps every identifier, marks an item that no longer applies `superseded` and records the reason.
+- **`jaiship contract classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>`** — writes only `flags` and raises no content revision. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate.
+- **`jaiship contract show <ref> [--since-revision <n>]`** — renders the contract and what changed since a revision; read-only.
+- **`jaiship contract ids <ref>`** — prints every identifier with its kind, status, home and revision; a projection, never a file.
+- **`jaiship state migrate <ref> [--dry-run]`** — the one conversion of an earlier-shape change.
+- **The lint's path step (step 4) and its warnings.** The six warning kinds are `change.paths.undeclared`, `change.paths.not-started`, `change.paths.capped`, `ci-mirror-missing`, `flag-escalation` and `measure`; a warning is non-gating and never changes the exit code. `change.paths.unmodified` applies only once delivery has started — at least one declared write path is in the diff; before then the run reports `change.paths.not-started` and passes. A capped path walk is `change.paths.capped`, and an exact-scope but unnamed diff path is `change.paths.undeclared`. An unreadable milestone source applies no milestone rule and is disclosed as `the milestone source is unreadable; the milestone rule was not applied`.
+- **Events.** Every write appends one capsule event: `contract.written` for `set`, `add` and `revise`, and `change.classified` for `classify`, each carrying the payload key set the capsule page declares for it. `jaiship state migrate` is also a producer of `contract.written` beside `set`, `add` and `revise`: a conversion that lands appends one event with `throughCommand: "state migrate"`, and a converted revision carries the same key set, including the optional `storedIds` that names the identifiers new to the change's history and is present only when the revision adds one. The writer identity is `contract` for both, and `change.classified` has exactly one other declared producer (the owner-signature path of the write transaction) ([Change Capsule](feature-capsule.md)).
+- **No model call.** Each write composes the milestone expectation, which resolves a credential and reads the tracker (once); an unknown expectation applies no milestone rule and is disclosed as `the milestone source is unreadable; the milestone rule was not applied`. The parse, the emission and the compatibility read remain deterministic.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security & Privacy
+
+- **The one author cannot be bypassed silently.** `proofs` is writable only by `contract-author`; another role is refused `change.role.forbidden` and the refusal is visible. A stored file that does not re-emit its committed bytes is `change.canonical.diverges`.
+- **Atomicity and attribution.** The write runs the delivered lock, expected revision, expected generation, idempotency, committed-blob comparison, canonical rename and stage-only-written rules; the commit trailer proves attribution by convention, not identity.
+- **Secret scan.** Every persisted string is scanned by the write; a hit refuses with `change.secret.detected`, names the field and never echoes the value. No absolute host path is written.
+- **The register is the only grammar.** The contract module and the lint hold no catalog constant, width, scope value or exemption; a second parse is a defect.
+- **Ambient access is bounded to the milestone read.** The write's milestone expectation resolves a credential and reads the tracker; the parse, the emission and the compatibility read resolve no credential and read no network; no path calls a model.
+
+### 5.2 Performance & Scalability
+
+A contract write completes in a p95 of at most 500 ms on the reference tree. A contract of 30 phases parses and emits in bounded time and no path is quadratic in the number of criteria. Identical input, an injected clock and an injected run id produce byte-identical files and identical reports; twenty identical runs differ in no byte.
+
+### 5.3 Localization & Accessibility
+
+No localization or accessibility surface is added. Identifiers, section names and error codes are stable ASCII contract data; human rendering is deterministic text within its declared bounds.
+
+## 6. Quality Assurance Strategy
+
+### 6.1 Testing Approach
+
+| Level | Location | Scope |
+|---|---|---|
+| Behaviour — document | `tests/behaviour/contract-schema.test.ts`, `contract-goal-docs.test.ts` | The header, the seven sections, the closed key set, the note cap and reader rule, the one-line rule, the milestone rule, the cap, the canonical round trip and the `docs:` rule. |
+| Behaviour — compact form | `tests/behaviour/contract-compact-form.test.ts` | Each of the four rules with a refusal and a clean control. |
+| Behaviour — identifiers | `tests/behaviour/contract-identifiers.test.ts`, `contract-identifier-width.test.ts`, `contract-identifier-alias.test.ts` | Two-digit allocation, step shape, alias mapping, failed-write mapping and no renumbering. |
+| Behaviour — family | `tests/behaviour/contract-cli-set.test.ts`, `contract-cli-add.test.ts`, `contract-cli-revise.test.ts`, `contract-cli-classify.test.ts`, `contract-cli-show.test.ts`, `contract-cli-refusals.test.ts` | `set` with and without a file, `add` item and list, `revise`, `classify`, `show`, `ids`, the role enum and the section rights. |
+| Behaviour — write | `tests/behaviour/contract-write-transaction.test.ts`, `contract-write-events.test.ts`, `contract-write-idempotency.test.ts`, `contract-write-refusals.test.ts`, `contract-write-budget.test.ts`, `contract-events.test.ts` | The reused transaction order, the two events, replay, refusal with zero bytes, the cap and the legacy-folder refusal. |
+| Behaviour — compatibility and migration | `tests/behaviour/contract-compatibility.test.ts`, `state-migrate.test.ts`, `contract-scope-bridge.test.ts` | The earlier-shape projection, the contract-wins rule, the value-preserving conversion with its loss refusal and idempotency, and the plan projection. |
+| Behaviour — rendering | `tests/behaviour/contract-show.test.ts`, `contract-show-defaults.test.ts` | The rendered sections, the sideness list and the explicit compact defaults with no stored-byte change. |
+| Checks | `tests/checks/contract-schema-examples.test.ts`, `contract-examples.test.ts`, `contract-example-lines.test.ts`, `contract-error-table.test.ts` | The two stored examples validate, every negative fixture is refused by field, identifiers survive re-emission, and the sixteen new rows are in the table. |
+| Checks — posture | `tests/checks/contract-atomicity.test.ts`, `contract-idempotency.test.ts`, `contract-determinism.test.ts`, `contract-offline.test.ts`, `contract-performance.test.ts`, `contract-privacy.test.ts`, `contract-bounds.test.ts` | Refused writes leave zero bytes, replays are byte-identical, output is deterministic, no model or network call is made, the p95 bounds hold and no host path or secret is persisted. |
+| Structure | `tests/checks/contract-register-seam.test.ts`, `tests/structure/contract-gitattributes.test.ts`, `contract-seat-inheritance.test.ts` | The register is the only grammar seam, the three marked patterns and no others, and the two inherited seats. |
+
+### 6.2 Test Data & Scenarios
+
+Fixtures live under `tests/fixtures/contract/`: one valid document per kind, one negative fixture per refusal with its expected field, the two stored examples, and a compact-form corpus with a refusal and a clean control per rule. Mutation tests copy the tree, plant one defect and assert the named refusal while the delivered tree stays green. The stored examples are real documents, so their validation is also a regression test of the schema.
+
+## 7. Operational & Support
+
+### 7.1 Configuration
+
+No feature flag is added. The contract's vocabulary, caps and step ids are compiled contracts data; the identifier rules are register data; the resolution of the change folder is the unified change convention. A change to a rule, a width, a section or an executor is a schema and data edit with a test and this page, never a second parser.
+
+### 7.2 Observability
+
+A write reports the ref, the file, the commit, the revision and generation before and after, the idempotency key, the allocated identifiers and the next allowed command; a refusal reports one typed code with its detail, the observed revision or generation, the identifiers that exist and the next allowed command. `contract classify` reports the proposed, confirmed and removed flags; its durable record is the `change.classified` event. No new telemetry exporter, metric emitter or background process is added.
+
+### 7.3 Cost & Infrastructure
+
+The family adds no service, dependency or scheduled job. It runs inside the existing CLI and the existing aggregate gate; the schema example check runs in `pnpm check` and a CI job. The two profile seat maps gain the two author seats by inheritance rather than a new model choice ([Provider Profiles](feature-provider-profiles.md)).
+
+## 8. Dependencies & Risks
+
+- **Depends on** the delivered typed change-folder write transaction ([Change Write Transaction](feature-change-write-transaction.md)) for the only write path, its lock, revision, generation, idempotency and commit primitive.
+- **Depends on** the identifier register and its single loader ([Identifier Register and Lint](feature-identifier-register.md)) for every prefix rule, width, scope value and exemption.
+- **Depends on** the delivered capsule runtime ([Change Capsule](feature-capsule.md)) for `contract.written` and `change.classified`.
+- **Depends on** the contract projection ([Plan Schema](feature-plan-schema.md)) for the `work` section to be the plan source of a contract-only change.
+- **Risk — a weaker contract than three specialists wrote:** mitigated by the closed schema, the compact form, the lint, the preflight, the readiness gate and the reviewer, which keep every check.
+- **Risk — a change in flight loses work:** mitigated by the read-only compatibility projection, the `change.file.legacy` refusal, the backup-then-convert migration and the loss refusal.
+- **Risk — a forked second parser or a forked write path:** mitigated by one contracts vocabulary, one register seam and the transaction's hook seam.
+- **Risk — the compatibility reader is removed too early:** it is removed only on a zero open-legacy report, by a later change.
+
+## 9. Glossary & References
+
+| Term | Definition |
+|---|---|
+| Contract | `chg-<ref>-contract.yaml` under `change.contract.v1`: one change's seven typed sections. |
+| Section | One of `goal`, `criteria`, `facts`, `decisions`, `proofs`, `work`, `flags`. |
+| Form | The schema-derived template `contract set` prints when given no file; it carries no identifier and is filled outside the change folder. |
+| Creation / update | A creation carries no durable identifier and returns one mapping after the write validates; an update names an existing identifier and is never renumbered. |
+| Temporary alias | One local label, valid only inside one atomic write, that lets two new items reference each other before allocation. |
+| Compact stored form | The four stored-shape rules: one line per path, a step inherits its phase's paths, a command is defined once, and a fact or decision takes two lines. |
+| Canonical emission | The deterministic stored bytes derived from the parsed values, so a divergent file is detectable. |
+| Compatibility reader | The read-only projection of an earlier change's specification, test plan, plan and ledger into the contract's read model. |
+| Earlier shape | A change folder carrying a specification, test plan, plan and pm-notes ledger instead of a contract; readable, never tool-written. |
+| Light card | The small contract the PM writes itself under the declared one-phase condition instead of delegating. |
+| `state migrate` | The one conversion of an earlier-shape change, in one commit after a backup commit, changing no value and refusing to drop content. |
+
+See also: [Change Write Transaction](feature-change-write-transaction.md), [Preflight](feature-preflight.md), [Command Policy](feature-command-policy.md), [Plan Schema](feature-plan-schema.md), [Change Capsule](feature-capsule.md), [Identifier Register and Lint](feature-identifier-register.md), [Result Contract and Error Table](feature-result-contract.md), the [contract reference page](../../planning/oss-tooling/milestones/m6/commands/contract.md), the [change lifecycle guide](../../guides/change-lifecycle.md), and the delivered contract examples under `doc/planning/concepts/structured-change-artifacts/examples/`.
+
+**Change record:** `doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/`.

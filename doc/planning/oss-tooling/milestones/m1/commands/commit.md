@@ -24,17 +24,19 @@ deterministic template marked `messageSource: template`. A repository with
 no configured transport still lands a marked template commit.
 
 Staging is precise: tracked pending work is staged and scope drift is
-disclosed; untracked files are staged only inside the declared plan scope
-(the plan phases the lifecycle phase maps to — `delivery` covers every
-delivery-kind phase, `delivery_planning` the planning-kind phases; a
-lifecycle phase with no correspondence degrades to `plan-absent` instead
-of borrowing another phase's scope); untracked material outside every
-declared scope is a stray and is never staged. The deterministic safety pass (secret scan on content and
+disclosed; the staging set is the mapped plan-phase scope union the change
+folder, and the plan source is the contract projection when the change
+carries a contract and the plan document only when no contract exists
+(`delivery` covers every delivery-kind phase, `delivery_planning` the
+planning-kind phases; a lifecycle phase with no correspondence degrades to
+`plan-absent` instead of borrowing another phase's scope); untracked
+material outside every declared scope is a stray and is never staged. The deterministic safety pass (secret scan on content and
 filenames, forbidden-path exclusions, binary size guard) runs before any
 transport is selected and before anything is staged, and it fails closed.
 
-The command never runs inside a delivery session. Use it from a plain
-shell, a script, or a subagent boundary.
+The commit surface runs inside a delivery session: a phase completion
+invokes the same atomic act from inside the lane, and a standalone `commit`
+runs from a plain shell, a script, or a subagent boundary.
 
 `phase complete` is the transition-centric entry to the same atomic act: it
 lands the ledger transition and the conventional commit together or
@@ -74,8 +76,9 @@ noOp: true }` when the phase-completion path is not composed or on a dry
 run), optional `dryRun`, optional `commitSkipped:
 "skipped-no-pending-work"` on a phase-mode dry run with nothing stageable,
 `safety` (`completed`, `findings`), `telemetry` (`emitted`, optional
-`detail`), and optional `degradedScope: "plan-absent"` when no plan
-artifact or no lifecycle-to-plan-phase correspondence supplied the scope.
+`detail`), and optional `degradedScope: "plan-absent" | "contract-projection"` when
+the staging set came from a degraded plan source (no plan artifact and no
+contract, or the contract projection) rather than a plan document.
 
 A phase-mode completion that lands the transition alone (nothing stageable
 is pending) or is an already-completed no-op returns success with no
@@ -86,7 +89,7 @@ the phase.
 
 0 committed (or dry-run ok, or the phase completion landed its transition
 alone); 1 staging blocked, commitlint failure, safety STOP (suspected
-secret), session-context refusal; 2 platform fault (safety scan
+secret); 2 platform fault (safety scan
 unavailable, atomic abort with neither side landed).
 
 ## EXAMPLES

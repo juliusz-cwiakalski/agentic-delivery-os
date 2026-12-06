@@ -1,0 +1,59 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-310"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Bridge fixture: a change delivered on a contract alone"
+kind: "fix"
+milestone: none
+goal:
+  statement: "A contract-only change resolves its declared scope from its work section."
+  docs: none
+  scope:
+    in:
+      - "The contract-as-scope projection and its staging rule."
+    interfaces: []
+  nonGoals: []
+criteria:
+  - { id: "AC-01", type: "property", statement: "The projection emits the DM-10 fields only." }
+facts: []
+decisions:
+  taken: []
+  openQuestions: []
+proofs:
+  obligations: []
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Stage the declared work paths"
+      goal: "One phase declares an added file and a modified file."
+      criteria: ["AC-01"]
+      paths:
+        - { path: "src/new-file.ts", edit: add }
+        - "src/existing.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Write the two declared paths."
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+    - id: "PH-02"
+      title: "Stage a step-only path"
+      goal: "The steps' paths are the phase's effective set when it declares none."
+      criteria: ["AC-01"]
+      paths: []
+      steps:
+        - id: "PH-02-S01"
+          action: "Write the step-only file and the package slice."
+          paths:
+            - { path: "src/step-only.ts", edit: add }
+            - "packages/fixture/**"
+          verify: [{ gate: "bun test" }]
+      verify: [{ gate: "bun test" }]
+      dependsOn: ["PH-01"]
+      handover: { required: false, nextInputs: [] }
+flags:
+  active: []
+  removed: []
+  risks: []

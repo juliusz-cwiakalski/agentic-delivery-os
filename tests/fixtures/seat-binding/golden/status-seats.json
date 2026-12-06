@@ -19,6 +19,12 @@
   "seats": {
     "entries": [
       {
+        "agent": "acceptance-author",
+        "seat": "acceptance-author",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL"
+      },
+      {
         "agent": "bootstrapper",
         "seat": "bootstrapper",
         "model": "zai-coding-plan/glm-5.4",
@@ -47,6 +53,12 @@
         "seat": "committer",
         "model": "deepseek/deepseek-flash",
         "variable": "OC_JAISHIP_AGENT_COMMITTER_MODEL"
+      },
+      {
+        "agent": "contract-author",
+        "seat": "contract-author",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL"
       },
       {
         "agent": "decision-advisor",
@@ -109,12 +121,6 @@
         "variable": "OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL"
       },
       {
-        "agent": "plan-writer",
-        "seat": "plan-writer",
-        "model": "zai-coding-plan/glm-5.4",
-        "variable": "OC_JAISHIP_AGENT_PLAN_WRITER_MODEL"
-      },
-      {
         "agent": "pm",
         "seat": "pm",
         "model": "zai-coding-plan/glm-5.3-flash",
@@ -151,18 +157,6 @@
         "variable": "OC_JAISHIP_AGENT_RUNNER_MODEL"
       },
       {
-        "agent": "spec-writer",
-        "seat": "spec-writer",
-        "model": "deepseek/deepseek-flash",
-        "variable": "OC_JAISHIP_AGENT_SPEC_WRITER_MODEL"
-      },
-      {
-        "agent": "test-plan-writer",
-        "seat": "test-plan-writer",
-        "model": "deepseek/deepseek-flash",
-        "variable": "OC_JAISHIP_AGENT_TEST_PLAN_WRITER_MODEL"
-      },
-      {
         "agent": "toolsmith",
         "seat": "toolsmith",
         "model": "zai-coding-plan/glm-5.4",
@@ -182,6 +176,14 @@
     "entries": [
       {
         "sessionId": "session-422",
+        "agent": "acceptance-author",
+        "seat": "acceptance-author",
+        "bindingModel": "deepseek/deepseek-flash",
+        "recordedModel": "deepseek/deepseek-flash",
+        "verdict": "matched"
+      },
+      {
+        "sessionId": "session-422",
         "agent": "bootstrapper",
         "seat": "bootstrapper",
         "bindingModel": "zai-coding-plan/glm-5.4",
@@ -194,14 +196,6 @@
         "seat": "ceo",
         "bindingModel": "zai-coding-plan/glm-5.4",
         "recordedModel": "zai-coding-plan/glm-5.4",
-        "verdict": "matched"
-      },
-      {
-        "sessionId": "session-422",
-        "agent": "ceo-assistant",
-        "seat": "ceo-assistant",
-        "bindingModel": "deepseek/deepseek-flash",
-        "recordedModel": "deepseek/deepseek-flash",
         "verdict": "matched"
       }
     ]

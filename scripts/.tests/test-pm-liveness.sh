@@ -477,7 +477,7 @@ test_validate_session_id() {
 # multi-signal design must NOT declare a session stalled when the DB has no
 # messages for it but the worktree/git signal shows recent activity. Models the
 # real-world case where the PM parent goes quiet while delegating to a child
-# (@coder / @spec-writer) — the parent's own message traffic is empty, yet the
+# (@coder / @contract-author) — the parent's own message traffic is empty, yet the
 # delivery is actively progressing (commits / doc writes). Mock _opencode to
 # return an EMPTY result for the session-tree query (no messages); the fresh
 # git commit keeps the session healthy.

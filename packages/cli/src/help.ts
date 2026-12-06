@@ -1461,7 +1461,46 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     ['<binary> decisions add GH-434 "Choose the lock path" --owner pm --due PH-03'],
   ),
-  // GH-412: the lane's sync before the pull request is the thirty-second and last.
+  // GH-435: the contract family documents itself in the M6 root, before the tail.
+  m6PageEntry("contract")(
+    ["contract"],
+    "Write and classify the change contract, and read it back as a projection",
+    [
+      "<binary> contract set <ref> [--from-file <form>] --role <role>",
+      "<binary> contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]",
+      "<binary> contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]",
+      "<binary> contract classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
+      "<binary> contract show <ref> [--since-revision <n>]",
+      "<binary> contract ids <ref>",
+    ],
+    [
+      ["--from-file <path>", "The form or item the write reads; never stdin"],
+      ["--section <id>", "The section the write addresses"],
+      ["--id <id>", "An existing identifier to update; never renumbered"],
+      ["--reason <text>", "Why the revision or the removal happened"],
+      ["--finding <RFIND-nn>", "The finding the revision addresses"],
+      ["--confirm <flags>", "Comma-separated flags the classification confirms"],
+      ["--remove <flag>", "The declared flag the classification removes"],
+      ["--role <role>", "The writing role: contract-author, acceptance-author, pm, owner or coder"],
+      ["--expect-revision <n>", "Refuse unless the stored content revision matches"],
+      ["--expect-generation <g>", "Refuse unless the observed state generation matches"],
+      ["--since-revision <n>", "Add the sections and classifications recorded after a revision"],
+    ],
+    [
+      "<binary> contract set GH-435 --from-file ./tmp/tmpdir/form.yaml --role contract-author",
+      "<binary> contract classify GH-435 --confirm contract --role pm",
+      "<binary> contract show GH-435 --since-revision 4",
+    ],
+  ),
+  // GH-435: the preflight documents itself in the M6 root, before the tail.
+  m6PageEntry("preflight")(
+    ["preflight"],
+    "Check every citation, version, command, gate, changed literal and obligation before any reader",
+    ["<binary> preflight <ref>"],
+    [],
+    ["<binary> preflight GH-435", "<binary> preflight GH-435 --json"],
+  ),
+  // GH-412: the lane's sync before the pull request is the thirty-sixth and last.
   m4PageEntry("sync")(
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",

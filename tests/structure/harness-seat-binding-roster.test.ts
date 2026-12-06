@@ -32,7 +32,7 @@ describe("TC-SEATB-BIND-003 the three-source roster", () => {
       .filter((entry) => entry.endsWith(".md"))
       .map((entry) => entry.slice(0, -3));
     expect([...injected].sort()).toEqual([...fromDirectory].sort());
-    expect(injected.length).toBe(25);
+    expect(injected.length).toBe(24);
   });
 
   test("every checkout identity is in the roster and the roster is ordered by byte order", () => {

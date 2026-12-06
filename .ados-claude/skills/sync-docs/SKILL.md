@@ -24,7 +24,7 @@ allowed-tools:
 
 <purpose>
 Implement the `/sync-docs <workItemRef>` command. When invoked:
-1. Load and understand the canonical change documentation (spec, plan, test plan, execution notes).
+1. Load and understand the canonical change documentation (the contract, or the spec, plan and test plan on the earlier shape, plus execution notes).
 2. Verify the change is implemented and in terminal state (Accepted/Completed) unless `force` directive supplied.
 3. Identify affected areas (features, API, NFRs, domain model, events, contracts, test specs).
 4. Update or create docs so `doc/spec/**` describes the system after the change.
@@ -55,22 +55,22 @@ Examples:
 
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
-<rule>If not found, search: `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Spec file: `chg-<workItemRef>-spec.md`; derive slug & change.type from frontmatter.</rule>
-<rule>Plan file: `chg-<workItemRef>-plan.yaml` (YAML wins when both plan formats exist); legacy `chg-<workItemRef>-plan.md` remains readable during the transition.</rule>
+<rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
+<rule>Contract: `contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
+<rule>Earlier shape: a change on it carries `chg-<workItemRef>-spec.md` (derive slug & change.type from its frontmatter) and `chg-<workItemRef>-test-plan.md`.</rule>
+<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise; once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 </discovery_rules>
 
 <preconditions>
-  <item>Spec file exists in change folder.</item>
-  <item>Plan file exists.</item>
+  <item>A change artifact exists in the change folder: a contract, or a spec file and a plan document.</item>
   <item>Branch `<change.type>/<workItemRef>/<slug>` merged OR current HEAD is on that branch.</item>
   <item>All plan phases completed unless `force` supplied.</item>
   <item>Spec status ∈ {Accepted, Approved} OR `force` used.</item>
 </preconditions>
 
 <source_extraction>
-From the change documentation folder for this change (at minimum the change spec and implementation plan, and when present the per-change test plan, execution notes, and `examples.json`):
+From the change documentation folder for this change (a contract's goal, criteria, facts, decisions, proofs and work, rendered by `contract show <workItemRef>`; or at minimum the change spec and implementation plan, and when present the per-change test plan, execution notes, and `examples.json`):
 
 - Functional capabilities (F-#) actually delivered (cross-check against acceptance criteria evidence AC-\* PASSED lines).
 - Interfaces (API-#, EVT-#, DM-#) with finalized contracts (omit speculative ones lacking acceptance evidence).
@@ -147,7 +147,7 @@ System documentation areas potentially updated:
 <error_handling>
 Abort with descriptive message if:
 
-- Spec or plan file missing.
+- Neither a contract nor a spec file and a plan document exists.
 - Unable to derive slug or change.type.
 - Preconditions fail and `force` absent.
 - OpenAPI/AsyncAPI parse error (present failing snippet lines).
@@ -172,13 +172,13 @@ User-visible summary MUST include:
    </output_contract>
 
 <safety>
-- Never modify change spec or plan files.
+- Never modify the change contract, spec or plan files.
 - No code files under src/** touched; strictly documentation artifacts.
 - No external network calls.
 </safety>
 
 <notes>
-- Resolve the implementation plan as `chg-<workItemRef>-plan.yaml` (YAML wins when both plan formats exist); legacy `chg-<workItemRef>-plan.md` remains readable during the transition.
+- Resolve the plan source through the projection: `plan validate <workItemRef>` names the artifact (the contract's `work` section for a contract, the plan document otherwise); never locate a plan file by name.
 - If the Documentation Handbook (at `doc/documentation-handbook.md`) expects `/doc/spec/**` but that folder is absent, create the `/doc/spec/` tree lazily with `features/`, `api/` leveraging the current repo structure.
 - When the Documentation Handbook file is present, treat it as the authoritative description of how documentation should be structured and updated; follow it in addition to the rules in this command.
 - This command is self-sufficient when the handbook is missing: it embeds the required spec conventions and still keeps `/doc/spec/**` as the coherent "current truth".
@@ -202,7 +202,7 @@ User-visible summary MUST include:
 - ID patterns: Feature specs `SPEC-<feature-kebab>`, Nonfunctional doc `SPEC-NONFUNCTIONAL`, API docs may use `SPEC-API-<resource>` if split; otherwise consolidated within feature spec referencing OpenAPI.
 - Write in present tense; describe current truth AFTER applying the change.
 - Cross-linking: add change ID (workItemRef such as `PDEV-123` or `GH-456`) to `links.related_changes`; add ADR IDs under `links.adr`; add contract path anchors under `links.contracts` where applicable.
-- Avoid planning artifacts (Phases, Tasks, Risks, Open Questions) in SPEC docs; such content belongs only in change spec or implementation plan.
+- Avoid planning artifacts (Phases, Tasks, Risks, Open Questions) in SPEC docs; such content belongs only in the change contract or the change spec and implementation plan.
 - Feature spec structure (recommended headings): `# <Feature Title>`, `## Overview`, `## Business Context`, `## User Experience & Functionality`, `## Technical Architecture & Codebase Map`, `## Non-Functional Requirements (NFRs)`, `## Quality Assurance Strategy`, `## Operational & Support`, `## Dependencies & Risks`, `## Glossary & References`.
 - Nonfunctional doc aggregates latency, throughput, error budgets, security/auth, privacy, accessibility; entries are quantitative (e.g., `P95 latency <= 300ms`).
 - Validation invariants: present tense; no unchecked placeholders; all IDs resolvable; arrays deduplicated; no duplicate heading names.

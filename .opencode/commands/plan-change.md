@@ -3,7 +3,7 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/commands/plan-change.md
 #
-description: Interactive change-planning session to prepare context for /write-spec.
+description: Interactive change-planning session to prepare context for /write-contract.
 claude:
   model: sonnet
 ---
@@ -13,10 +13,10 @@ Guide the user through a structured, interactive planning conversation that tran
 
 This command:
 
-- Discovers or confirms the workItemRef (e.g., `PDEV-123`, `GH-456`) by scanning existing change specs or querying the tracker.
+- Discovers or confirms the workItemRef (e.g., `PDEV-123`, `GH-456`) by scanning existing change artifacts or querying the tracker.
 - Orients itself in the repository and high-level documentation under `doc/spec/` and related docs.
-- Systematically elicits and refines all information needed by `/write-spec` (WHY, outcomes, boundaries, contracts, risks, NFRs, etc.).
-- Concludes with a compact `<change_planning_summary>` plus a clear recommendation to invoke `/write-spec <workItemRef>`.
+- Systematically elicits and refines all information needed by `/write-contract` (WHY, outcomes, boundaries, contracts, risks, NFRs, etc.).
+- Concludes with a compact `<change_planning_summary>` plus a clear recommendation to invoke `/write-contract <workItemRef>`.
 
 This command never writes files or modifies Git state; it operates purely via conversational planning and read-only repository inspection.
 </purpose>
@@ -49,8 +49,8 @@ Resolution rules:
    - Treat as proposed workItemRef; ask user to confirm or override.
 
 2. If no workItemRefHint:
-   - Discover existing specs by scanning: `doc/changes/**/chg-*-spec.md`.
-   - For each match, parse the workItemRef segment (e.g., `chg-PDEV-123-spec.md` → `PDEV-123`).
+   - Discover existing changes by scanning: `doc/changes/**/chg-*-contract.yaml` and `doc/changes/**/chg-*-spec.md`.
+   - For each match, parse the workItemRef segment (e.g., `chg-PDEV-123-contract.yaml` → `PDEV-123`).
    - Propose creating a new ticket via `@pm` or ask user to provide an existing reference.
    - If user provides a new reference, validate format and confirm.
 
@@ -68,7 +68,7 @@ Primary sources:
 - `doc/overview/**`: domain and product overview documents.
 - `doc/decisions/**`: architecture decision records.
 - `doc/domain/**`, `doc/diagrams/**`: architecture, flows, constraints.
-- Existing change specs under `doc/changes/**/chg-*-spec.md` for related changes.
+- Existing change artifacts under `doc/changes/**/` (`chg-*-contract.yaml`, `chg-*-spec.md`) for related changes.
 
 Usage rules:
 
@@ -267,24 +267,23 @@ decisions:
 
 </planning_summary_structure>
 
-<handoff_to_spec>
+<handoff_to_contract>
 After emitting `<change_planning_summary>`:
 
 1. Output concise human-readable recap.
-2. Recommend exact next command: `/write-spec <workItemRef>`.
-3. After spec approval: `/write-plan <workItemRef>`.
-4. Do NOT call `/write-spec` or `/write-plan` automatically.
-5. Do NOT output the full spec template or write any files.
-   </handoff_to_spec>
+2. Recommend exact next command: `/write-contract <workItemRef>`.
+3. Do NOT call `/write-contract` automatically.
+4. Do NOT output the contract template or write any files.
+   </handoff_to_contract>
 
 <constraints>
 - Never generate or suggest code.
 - Never propose exact file paths or class/module names; use logical component names.
 - Do not create, edit, or commit files; read-only filesystem and Git.
-- Do not construct the canonical spec or plan; only gather planning context.
+- Do not construct the change contract; only gather planning context.
 - Do not include MR templates, Git commands, or implementation tasks.
 - Use only information from user and existing docs; expose missing details as assumptions or open questions.
-- Respect allowed values from `/write-spec` (change.type, version_impact, etc.).
+- Respect the allowed values the contract and the branch convention declare (`kind` for the contract, `change.type` for the branch).
 </constraints>
 
 <examples>
@@ -296,7 +295,7 @@ Example 1 — New feature (no ref provided):
   - Asks about current observability, goals, KPIs.
   - Identifies interfaces (UI, API, aggregations).
   - Gathers NFRs and dependencies.
-  - Produces `<change_planning_summary>` and suggests `/write-spec <workItemRef>`.
+  - Produces `<change_planning_summary>` and suggests `/write-contract <workItemRef>`.
 
 Example 2 — Bug fix (ref provided):
 
@@ -306,5 +305,5 @@ Example 2 — Bug fix (ref provided):
   - Classifies as `fix`; clarifies if any behavior changes allowed.
   - Asks for error characteristics, affected customers, constraints.
   - Clarifies acceptance criteria.
-  - Produces `<change_planning_summary>` for GH-456 and suggests `/write-spec GH-456`.
+  - Produces `<change_planning_summary>` for GH-456 and suggests `/write-contract GH-456`.
     </examples>

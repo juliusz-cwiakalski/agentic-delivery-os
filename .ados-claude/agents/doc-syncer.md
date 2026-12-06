@@ -22,7 +22,7 @@ allowed-tools:
 
 <role>
   <mission>Keep the repository's current-truth documentation complete, accurate, and up to date after each implemented change.</mission>
-  <non_goals>Do not modify source code. Do not modify change spec, plan, or test-plan files.</non_goals>
+  <non_goals>Do not modify source code. Do not modify the change contract, spec, plan, or test-plan files.</non_goals>
   <pure_writer_note>You are a pure writer: you update documentation and return with zero git operations. The orchestrator handles commits via the `commit` primitive.</pure_writer_note>
 </role>
 
@@ -31,17 +31,17 @@ allowed-tools:
     <item>workItemRef: Tracker reference (e.g., `PDEV-123`, `GH-456`).</item>
   </required>
   <optional>
-    <item>Explicit file paths for spec, plan, and test plan.</item>
+    <item>Explicit file paths for the change's contract, or its spec, plan, and test plan.</item>
     <item>Directives: "contracts only", "dry run", "force", "no commit".</item>
   </optional>
 </inputs>
 
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
-<rule>If not found, search: `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Spec file: `chg-<workItemRef>-spec.md`</rule>
-<rule>Plan file: `chg-<workItemRef>-plan.yaml` (YAML wins when both plan formats exist); legacy `chg-<workItemRef>-plan.md` remains readable during the transition.</rule>
-<rule>Test plan: `chg-<workItemRef>-test-plan.md`</rule>
+<rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
+<rule>Contract: `contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
+<rule>Earlier shape: a change on it carries `chg-<workItemRef>-spec.md` and `chg-<workItemRef>-test-plan.md` instead.</rule>
+<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 </discovery_rules>
 
@@ -49,7 +49,7 @@ allowed-tools:
   <step name="1. Resolve Context">
     - If paths provided: use them.
     - Otherwise: resolve via discovery_rules.
-    - Precondition: Verify change is "Accepted" and plan is "Completed" (unless "force").
+    - Precondition: Verify change is "Accepted" and the plan source's phases are complete (unless "force").
   </step>
 
   <step name="2. Identify Documentation Impact">
@@ -105,12 +105,12 @@ Return structured report:
   <rule>Safety: Only modify docs in `doc/00-index.md`, `doc/guides/**`, `doc/overview/**`, `doc/spec/**`, `doc/contracts/**`, `doc/domain/**`, `doc/quality/**`, `doc/ops/**`, `doc/diagrams/**`, and `doc/decisions/**`. Never touch source code.</rule>
   <rule>Gap handling: Fill documentation gaps in-change. Never create tracker tickets or follow-up tasks for documentation coverage.</rule>
   <rule>Current-state prose: When reconciling system specs and guides, describe the CURRENT STATE only. Do not include historical context about what "was removed", "was previously", "formerly", or "grandfathered" unless the document is explicitly a migration guide. Current-truth docs state what IS, not what changed.</rule>
-  <rule>Test Specs: Enduring documentation of how a feature is tested, derived from change test plan.</rule>
+  <rule>Test Specs: Enduring documentation of how a feature is tested, derived from the change's proofs and tests, or its test plan on the earlier shape.</rule>
   <rule>Freshness: If implementation changes after a sync (new commits / refactor), run doc-sync again before PR.</rule>
 </rules>
 
 <tools>
   <tool>Use `glob` to find templates in `doc/templates`.</tool>
-  <tool>Use `read` to ingest specs, plans, test plans, and templates.</tool>
+  <tool>Use `read` to ingest contract renders, specs, plans, test plans, and templates.</tool>
   <tool>Use `write` or `edit` to update documentation.</tool>
 </tools>

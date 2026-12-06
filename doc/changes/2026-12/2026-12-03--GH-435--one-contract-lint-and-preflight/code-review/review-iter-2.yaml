@@ -1,0 +1,605 @@
+# GH-435 code review, iteration 2 (local mode). Written by the reviewer; the only file it writes.
+# `F-<n>` keeps an iteration-1 identifier (a finding still open, or open in part); `N-<n>` is new in this iteration.
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-435
+branch: feat/GH-435/one-contract-lint-and-preflight
+head: 8c36cbaa5d42bc2d2822777929435fecaf43c80c
+head_matches_expected: true
+base_branch: main-tools
+iteration_1_head: 608049776060bbf75b197b4d68885446170741ef
+status: FAIL
+summary: 'FAIL. Iteration 2 verifies the 38 iteration-1 findings through the real entrypoint (`bun packages/cli/bin/jaiship.ts --json`, the built dist verified equal to HEAD source) in scratch git repositories under tmp/gh435-r2 that mirror the production inputs (.jaiship/config.yaml with its allowlist, the CI workflow, the register, a pm-notes file), plus in-process probes over the HEAD source (tmp/gh435-r2/inproc.ts, inproc-23.ts, scope-check.ts). 29 of the 38 are closed and 9 are persistent in whole or in part (F-3, F-10, F-12, F-18, F-22, F-23, F-24, F-34, F-38). The remediation also introduced three high regressions: `lint change` now fails in the specification''s own pre-delivery flow (N-1) and again once HEAD is not the contract''s writing commit (N-2), and the new last-applied receipt makes a retried write that is not the latest allocate a second identifier and land a revision with no event (N-3). The critical F-1 is closed through the real entrypoint. This record carries 26 findings (3 high, 13 medium, 9 low, 1 info).'
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 13
+  low: 9
+  info: 1
+spec_compliance: FAIL
+plan_compliance: FAIL
+criteria_unsatisfied:
+- AC-F4-1, AC-G1-3, G-4 (the lint fails before delivery on every declared write path, N-1)
+- AC-F4-5 (the trailer is read from HEAD, not the stored-file commit, N-2)
+- AC-F7-3, AC-F3-3, NFR-2 (a retried write that is not the latest allocates a second identifier and lands a revision with no event, N-3; a replay returns no allocation for a phase, a step or an alias, F-10)
+- AC-F2-6, AC-F2-1 (a document-shaped `set --section` writes every section and bypasses the role check, F-12)
+- AC-F3-2 (the alias is substituted as a raw substring, N-5)
+- AC-F5-1 (test-case and heading anchors are misses; the stored example fails its preflight, N-6)
+- AC-F2-1..AC-F2-3, DEC-21 (a milestone change refuses every later write, N-7)
+- NFR-12, F-3 (a second `set` renumbers by position, N-8)
+- EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED, AC-F11-1 (the payload key sets were widened and the pins moved, N-9)
+- AC-F1-8 (two inline copies that disagree on the exit are accepted, F-18)
+- AC-F11-2 (the typed block is never read on the GitHub tracker, F-22)
+- AC-F5-4, DEC-9 (no changed code literal reaches the search, F-23)
+- NFR-6 (84,826 bytes of machine output with no truncation, F-24; an unbounded `detail.report` and an unbounded occurrence list, N-10)
+- AC-F2-5 (`contract ids` prints no step identifier, N-13)
+- AC-F10-3, DEC-16 (the record and the shipped reading disagree, F-34)
+criteria_judged_satisfied_by_real_entrypoint_or_probe:
+- 'AC-F2-1, AC-F2-2, AC-F2-4, AC-F2-5, AC-F2-7, AC-F8-1 and AC-G1-6 for the entrypoint itself: every verb exits 0 with its data and next command (F-1)'
+- 'AC-F7-2 and NFR-1 for a refused commit: zero bytes, no event, the index and the tree unchanged (F-2)'
+- AC-F7-1 and AC-G1-8 for the first write through the production composition (F-3, first half)
+- AC-F1-1's milestone rule on the write and the lint (F-5), AC-F2-4 for `set` never writing flags (F-7), AC-F3-1 and AC-F3-4 for allocation in `set` and the step (F-8, F-15), AC-F6-1 inside the write (F-11), AC-F2-6 for a bare `--section` body, AC-F4-3 against the merge-base allowlist (F-4), AC-F2-4's owner answer (F-27), AC-F4-6 and AC-F5-7's disclosure (F-25, F-32), AC-F3-5 (F-35)
+- 'AC-F7-5 and DM-10, AC-F9-1..AC-F9-6, AC-G1-12, NFR-9, NFR-13, NFR-15, NFR-16: unchanged by the remediation and re-run green (see `facets`)'
+closure:
+- id: F-1
+  status: closed
+  evidence: 'real entrypoint P1-01..P1-07: `set` (form), `set`, `add`, `revise`, `classify`, `show`, `ids` all exit 0 with data (revision, commitSha, sections, allocations, nextCommand); HEAD carries `Role: contract-author`; tests: contract-cli-entrypoint (runCli, one case per verb), contract-production-composition.'
+- id: F-2
+  status: closed
+  evidence: 'real entrypoint P2b-01..03: a commit the real primitive refuses leaves HEAD, the contract bytes, events.jsonl (2 -> 2), the index and the folder unchanged; the same command re-applies (`replayed: false`, AC-02) and then replays. Residuals are carried as F-3 (exit 2) and N-16 (absent document).'
+- id: F-3
+  status: persistent (in part)
+  evidence: 'the first `contract set` lands through the composed runtime in a folder that already carries pm-notes (P1-02; the composition suite); a commit-primitive refusal still exits 2 as `fallback.internal` (P2b-01, P2-11): the declared refusal code is not delivered. Carried as F-3 below.'
+- id: F-4
+  status: closed (its inputs)
+  evidence: 'real entrypoint P5c: the lint reads the merge-base allowlist (`change.command.not-allowed` once the base drops a prefix), the CI mirrors (`missing: []`), the gate names and the diff; verdict pass in the fixture state (P4d-02, P5c-02). Composing the diff and HEAD''s message is what introduces N-1 and N-2.'
+- id: F-5
+  status: closed
+  evidence: 'real entrypoint P4e, P4f: the write refuses a milestone on a milestone-less ticket, a wrong title, an omitted milestone and a misused `none`; the lint names `milestone` at step 1 (P4g-05). Residual carried as N-7.'
+- id: F-6
+  status: closed
+  evidence: 'real entrypoint P2-08..P2-10: confirm, remove, re-confirm: the re-confirm applies (`replayed: false`, flag active). The receipt rule''s side effects are carried as N-3 and N-4.'
+- id: F-7
+  status: closed
+  evidence: 'real entrypoint P3-01: a `set` form''s `flags` is not written (`active: []`), the report''s sections exclude flags; `set --section flags` is refused (contract-cli-set). The printed form template still shows a `flags:` block that `set` ignores.'
+- id: F-8
+  status: closed
+  evidence: real entrypoint P3-01 allocates in `set`; P3-02 refuses a duplicate explicit identifier `change.id.duplicate` with zero bytes and no events file. Residual carried as N-8.
+- id: F-9
+  status: closed
+  evidence: 'real entrypoint P3d-01/02: a list with the update first and one with the creation first both allocate (AC-02, AC-03) and update AC-01.'
+- id: F-10
+  status: persistent (regressed)
+  evidence: 'the key-order case replays (P2-03), but the replay of a write that minted a phase or a step returns `allocations: []` (P3e-02), as does an alias-carrying form (P3f-02); compaction on write broke the canonical comparison. Carried as F-10 below.'
+- id: F-11
+  status: closed
+  evidence: 'real entrypoint P5b-01/02: the write refuses `change.command.not-allowed` for a shell vector and for a cwd outside the worktree, zero bytes; P5c-03 the same once the base allowlist drops the prefix.'
+- id: F-12
+  status: persistent (in part)
+  evidence: 'closed for a bare section body (P3a-04: only `criteria`, role checked against it); a document-shaped form with `--section criteria` writes all six sections (P3-11), also for `acceptance-author` (P3a-01), and the idempotency key ignores `--section` (P3-12). Carried as F-12 below.'
+- id: F-13
+  status: closed
+  evidence: 'real entrypoint P2-12: `show --since-revision 1` lists the classifications; the classified payload carries `revision` (P8-gen-3); composition suite step 4.'
+- id: F-14
+  status: closed
+  evidence: 'real entrypoint P1-07: homes criteria, facts, proofs, work; minting revisions 1, 2, 1, 4, 1, 1, 1. Residual carried as N-13 (no step identifier).'
+- id: F-15
+  status: closed
+  evidence: 'real entrypoint P3-01: `alias: runs` -> `{runs: AC-01}` substituted in `phase.criteria`; a step minted `PH-01-S01`; P3f-01 aliases through `add`. Regression carried as N-5.'
+- id: F-16
+  status: closed
+  evidence: 'real entrypoint P8-30-2 and P5a (GH-960): `AC-99 is not a declared criterion`, `first is not a declared criterion` refused on write; contract-write-refusals.'
+- id: F-17
+  status: closed
+  evidence: contract-write-refusals now asserts the event count is unchanged after a refused commit and that the retry lands; P2b confirms the behaviour through production.
+- id: F-18
+  status: persistent (rule 3)
+  evidence: 'rule 2: the lint refuses a step whose own path is outside its phase (P6-r2-lint); the compact-form equality is in step 1. Rule 3: two inline copies that disagree on the exit are accepted by the write and passed by the lint (P6-r3-write, P7c-lint). Carried as F-18 below.'
+- id: F-19
+  status: closed
+  evidence: 'real entrypoint P8: dotted YAML and JSON paths resolve, a missing segment and a missing code symbol are misses, `function`, `class` and `const` declarations resolve; the pre-delivery preflight passes its citation (P1b-03). Regression carried as N-6.'
+- id: F-20
+  status: closed
+  evidence: 'real entrypoint P6-path: a matching glob passes, a non-matching glob is `change.ref.unresolved`, a folder prefix passes. Residual carried as N-15 (`?` glob).'
+- id: F-21
+  status: closed (as phase 15 states)
+  evidence: 'real entrypoint P6-title-lint-1: `Database migration and index cleanup` is refused `change.phase.title.invalid`. Residual carried as N-11.'
+- id: F-22
+  status: persistent
+  evidence: the composed read cannot find a block on the GitHub tracker (comments never populated), and a list-shaped block does not parse through the production port (in-process). Carried as F-22 below.
+- id: F-23
+  status: persistent
+  evidence: 'no changed code literal reaches the set for this change''s own diff (in-process): the cap is consumed by generated and documentation files, and a diff over 2 MiB yields no changed lines. Carried as F-23 below.'
+- id: F-24
+  status: persistent (in part)
+  evidence: 'real entrypoint P7a: 84,826 bytes of machine output, no truncation, because the bound is measured on another serialization. Carried as F-24 below.'
+- id: F-25
+  status: closed
+  evidence: 'real entrypoint P1b-02, P6-nocommit: failing `lint change` and `preflight` envelopes carry `detail: {field, finding, report, gateOutcome}`. Regression carried as N-10 (the `report` member is unbounded).'
+- id: F-26
+  status: closed
+  evidence: 'scope check by script: 350 changed paths outside the change folder, 0 undeclared by the fifteen phases. Residual carried as N-12 (nine paths outside phase 15''s own scope).'
+- id: F-27
+  status: closed
+  evidence: 'real entrypoint P5e-02..06: `blockers answer 1 --flag security` appends `change.classified:GH-973:security`; the removal is refused before it (`change.role.forbidden`) and lands after it.'
+- id: F-28
+  status: closed
+  evidence: 'real entrypoint P8-gen-1..3: `contract set@0.1.0`, then `contract add@0.1.0`, then `contract classify@0.1.0`.'
+- id: F-29
+  status: closed
+  evidence: 'real entrypoint P6-dup-show/ids: a duplicate key is refused naming `revision` (`a duplicate key is refused, never last-wins`); the lint reads the reason. A form with a duplicate key is still reported as `does not parse as YAML 1.2` (P6-dup-write).'
+- id: F-30
+  status: closed
+  evidence: 'real entrypoint P8-30-3: `the stored document does not satisfy its artifact''s declared schema`.'
+- id: F-31
+  status: closed
+  evidence: 'real entrypoint P8-gen-3: the classified payload carries `flags: ["contract"]` and `revision`, and its reason makes no tripwire claim. The widened payload key set is carried as N-9.'
+- id: F-32
+  status: closed
+  evidence: 'real entrypoint P6-nocommit: both commands carry `detail.gateOutcome: {appended: false, code: "capsule.append-skipped", detail: ...}` when HEAD is unreadable; the preflight summary names it.'
+- id: F-33
+  status: closed
+  evidence: 'real entrypoint P1b-03: the literals check reports `8 files read`; the code reports the 5,000-file cap, the 256 KiB skip and unreadable paths. New undisclosed caps are carried as N-15.'
+- id: F-34
+  status: persistent (record)
+  evidence: 'no code change: `backupSha` is HEAD before the conversion commit; the reading is defensible and the criterion still says otherwise. Carried as F-34 below; verdict in `f34_verdict`.'
+- id: F-35
+  status: closed
+  evidence: '`CONTRACT_IDENTIFIER_WIDTH` is removed; `widthOf` reads the register row (`allocationWidth ?? widths[0]`); register-seam, content-inventory and id-prefix checks pass (L04, L07, F02).'
+- id: F-36
+  status: closed (as stated)
+  evidence: 'the example''s first fact cites `provider.profiles.profiles.delivery.seats` and resolves (P1b-03 on the same path; P9: facts[0] is not the miss). No case was added to contract-examples.test.ts; the example fails on its fourth fact, carried as N-6.'
+- id: F-37
+  status: closed
+  evidence: the `.filter((line) => line.length > 0 || true)` in tests/fixtures/contract/policy/harness.ts is now `.filter((line) => line.length > 0)`.
+- id: F-38
+  status: persistent
+  evidence: the derivation collides (62 of 200 identifiers shared in the lint shape); the in-run renumbering contradicts DM-4 and is unstable across runs (in-process). Carried as F-38 below.
+closure_counts:
+  total: 38
+  closed: 29
+  persistent: 9
+extras_verdict:
+- extra: '`isLegacyFolder` no longer treats pm-notes as legacy evidence (packages/core/src/domain/contract-write.ts:1348)'
+  verdict: a correct narrowing, not a scope change
+  reason: AC-F10-1 defines the earlier shape as the specification, test plan, plan and ledger; the pm-notes file exists in both shapes. Under the old rule every change folder (each carries pm-notes from clarify_scope) read as earlier-shape, so no first `contract set` could land, which is F-3's class. The earlier files are still refused (contract-write-events) and a contract-shaped folder with a contract wins. NFR-14 and AC-F10-2 are untouched.
+- extra: 'reads no longer apply a synthetic `{ required: false }` milestone rule (packages/core/src/domain/contract-document.ts:339)'
+  verdict: a correct narrowing, not a scope change
+  reason: 'A read has no ticket fact. `{ required: false }` asserts that the ticket carries no milestone, so every read of a milestone-carrying contract was refused; that was F-5''s inversion on the read side and contrary to DEC-21''s meaning (unknown is not none). DEC-21''s rule is now enforced where the value is produced (the write) and checked (the lint, the preflight). AC-F1-5 is a parse-level rule in contract-document.ts:475 and never depended on the milestone expectation; AC-F10-1 is untouched. One consequence is carried as N-7: the write still validates the STORED document against the live expectation.'
+f34_verdict: Accepted as a reading of AC-F10-3 and DEC-16 in purpose, not yet as a record. The tool never rewrites or removes the earlier files, so the conversion commit's parent (HEAD before the conversion, recorded as `backupSha`) holds the complete pre-conversion state and nothing is lost that a separate empty commit would preserve; a new backup commit would add a commit with the same tree. But AC-F10-3, DEC-16, RSK-3, the phase 6 title and phase 15's own exit criterion all say a backup commit is created, phase 15 declares change-migrate.ts for it and did not touch the file, and the added test assertion reads the files a commit changed rather than the files its tree carries. The criterion's wording should move to the shipped reading through the contract's author; until then F-34 stays open as a record (low).
+facets: 'No regression in the facets iteration 1 passed. Targeted runs on 8c36cbaa5 with GIT_CONFIG_GLOBAL=/dev/null (tmp/gh435-r2/run-targeted.sh): the bridge (AC-F7-5, DM-10) is untouched by the remediation diff (contract-scope.ts, edge.ts, contracts/commit.ts, phase.ts and commit-staging.ts are not in it) and its suites re-run green (contract-scope-bridge, commit-staging-scope: 21 pass; cross-repository-contract and the commit envelope golden with it: 50 pass across 4 files); the phase family (AC-G1-12) re-runs green (12 suites, 99 pass; contract-lifecycle-name passes); the seven T1 change-write suites re-run unchanged (31 pass); AC-F9-1..F9-6: roster and seat pins 138 pass across six files, harness-seat-binding exit 0, the generated plugin current; NFR-9: id-prefix-register 27 rows, 0 findings; NFR-15: error-table-sync entries=202 documented=202; NFR-16: pnpm typecheck exit 0, help-guide-coverage exit 0, v1-frontmatter 42 files, 0 violations. Phase 15''s verify lines 1-9 and 11: 15, 24, 60, 10, 22, 31 and 117 pass, 0 fail; contract-schema-examples OK (2 valid, 1 negative refused by field); forbidden-literals 7/7 classes, 0 violations; boundaries clean (581 modules). The range gate reports PASS over 63 commits and `plan validate GH-435` is valid. The 20-minute aggregate was not re-run, as instructed.'
+verification:
+  head: 8c36cbaa5 (matches the expected head)
+  dist: the built dist was verified to carry every symbol the remediation added, and rebuilt by pnpm typecheck before the last confirmation run
+  targeted: see facets; logs under tmp/gh435-r2/targeted/
+  entrypoint_probes: tmp/gh435-r2/probe1.sh ... probe9.sh (output files out-*.json beside them)
+  in_process_probes: tmp/gh435-r2/inproc.ts (F-21, F-38, F-23, F-22), inproc-23.ts (F-23 over the real diff), scope-check.ts (F-26), measure-occurrences.ts (N-10)
+  aggregate: not re-run; 14,488 pass / 4 skip / 0 fail on this head per the caller's statement
+  plan_validate: verdict=valid, artifact yaml:chg-GH-435-plan.yaml, tier full
+  plan_diff: not usable in production (the tool's own diff read); the scope check was made by script
+  working_tree: git status --porcelain shows only this record; no delivered file was modified
+plan_gaps:
+  OPEN_PHASES:
+  - 'review_fix (lifecycle 8) is open in pm-notes (`started: null, completed: null`); this review is its content. Plan phases 14 and 15 carry no completion evidence in the change folder (events.jsonl holds `capsule.opened` and two `gate.outcome`); any completion record lives in the host state registry, which this review did not read. Phase 15''s own note names its commits and test results'
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION:
+  - 'nine paths the remediation range touched are outside phase 15''s own declared scope (declared by earlier phases): packages/core/src/contracts/change.ts, packages/core/src/index.ts, packages/adapters/src/file/index.ts, packages/cli/src/output/contract-text.ts, tests/behaviour/contract-compatibility.test.ts, tests/behaviour/preflight-pass.test.ts, tests/checks/contract-determinism.test.ts, tests/checks/contract-light-card.test.ts, tests/checks/contract-performance.test.ts (N-12)'
+  - 'declared and untouched: packages/core/src/domain/change-migrate.ts (F-34) and tests/checks/contract-examples.test.ts (F-36)'
+remediation:
+  appended_to_plan: false
+  reason: The caller instructed that no delivered file be modified, so the phase is proposed here for @pm to append as plan phase 16.
+  proposed_phase: 'Phase 16: Code Review Remediation (Iteration 2)'
+  tasks:
+  - 'N-1: make step 4''s unmodified check conditional on the delivery having started; add a composition case that lints in the pre-delivery state.'
+  - 'N-2: read the Role trailer from the commit that last wrote the contract file; add the two cases.'
+  - 'N-3: key the receipt by idempotency key for set, add and revise; scope the latest-applied rule to classify; add the retry-after-another-write case.'
+  - 'N-4, F-3, N-16: give a classification its own event per state change; map the primitive''s refusal to a declared code; make the replay arm total for an absent document.'
+  - 'F-12: project the named section out of a document-shaped form and bind `--section` into the idempotency key.'
+  - 'F-10: return the allocations the applied event carries.'
+  - 'N-5: substitute an alias only as a whole reference.'
+  - 'N-7: validate the milestone rule on the next document, not the stored one.'
+  - 'N-8: allocate above every identifier the contract has stored.'
+  - 'N-9: record the payload widening (or move the allocations out), restore the exact key-set assertion, reconcile feature-capsule.md.'
+  - 'F-18: refuse a second inline copy whose expectation differs, on write.'
+  - 'F-22: read the typed block through a carrier the tracker primitive returns; decide the unreadable-tracker state; prove a present block.'
+  - 'F-23, N-15: derive changed-line literals from code files, disclose the three caps, treat `?` as a glob.'
+  - 'F-24: bound the emitted envelope.'
+  - 'N-6: accept test-case ids and headings as anchors; run the production preflight over the stored examples'' facts.'
+  - 'N-10: bound `detail.report` and the occurrence list.'
+  - 'N-11, F-38, F-34, N-13, N-14, N-12, N-17: the low and informational corrections, each with its record updated through the proper owner.'
+findings:
+- id: N-1
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/lint-change.ts:872
+  violates:
+  - AC-F4-1
+  - AC-G1-3
+  - G-4
+  - the section 6 flow
+  evidence: 'real entrypoint P1b-02 and P1c-02: `contract set` then `lint change` on a branch whose only commits touch the change folder -> exit 1, `change.paths.unmodified at work.phases[0].paths[0]: the declared write path packages/core/src/domain/probe.ts is unchanged in the diff`; steps 1-3 pass, steps 5-9 are skipped; `preflight` passes on the same contract (P1b-03)'
+  message: '`lint change` cannot pass where the specification and the prompts place it. F-4''s fix now composes the merge-base diff into the lint, which makes step 4''s unmodified-write-path check reachable; before delivery no declared write path is in the diff, so every contract that declares one fails step 4 right after it is written. pm.md:340 and write-contract.md:48 require both commands to exit 0 before any reader is invoked, and contract-author.md:100 says to run the lint until it passes, so delivery_planning is blocked for every non-trivial contract.'
+  suggestion: 'Apply the unmodified check only when the delivery has started (for example when the diff already touches at least one declared write path, or behind an explicit end-of-delivery mode), and add a composition case that lints in the pre-delivery state: contract written, no implementation change on the branch.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-2
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/cli/src/production.ts:3528
+  violates:
+  - AC-F4-5
+  - AC-F4-1
+  evidence: 'real entrypoint P1b-04: declared path modified, HEAD a plain `git commit` without a trailer, the contract''s own writing commit (with `Role: contract-author`) at HEAD^ -> exit 1, `change.provenance.missing at <commit>: the commit that wrote the contract carries no tool trailer`; the same lint passes when HEAD is the writing commit (P4d-02, P5c-02). This branch''s own `commit`-primitive commits carry no body'
+  message: The provenance step reads HEAD's message (`git log -1 --format=%B HEAD`), not the commit that last wrote the contract file. AC-F4-5 names the stored-file commit. The check therefore fails a valid contract as soon as any later commit lacks a `Role:` trailer (every evidence, doc and merge commit in this repository), and passes a contract whose own writing commit lacks the trailer when a later commit happens to carry one.
+  suggestion: 'Read the trailer from the last commit that touched the contract file (one bounded `git log -1 --format=%B -- <contract path>` read on the existing seam) and add both cases: a later commit without a trailer must not fail the lint; a writing commit without a trailer must.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-3
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:1531
+  violates:
+  - AC-F7-3
+  - AC-F3-3
+  - NFR-2
+  - EVT-CONTRACT-WRITTEN
+  - 'the 4.1 metric `Retried writes with the same idempotency key that allocate a second identifier: 0`'
+  evidence: 'real entrypoint P2-04..P2-07: `add` A lands VFACT-02 (revision 3); `add` B lands (revision 4); the SAME command as A, same idempotency key -> exit 0, `replayed: false`, revision 5, `allocations: [VFACT-03]`, events.jsonl 5 -> 5; run once more -> VFACT-04, revision 6. The immediate replay still works (P2-03, P2b-03)'
+  message: 'The F-6 fix made the receipt the last applied event of the kind. A retry of any write that is not the latest one is therefore no longer recognised: it re-applies, allocates a second identifier for the same content, lands a new revision, and appends no event, because the capsule runtime deduplicates the repeated event key. Each further re-run adds another duplicate (an agent re-issuing a command sequence after a later failure duplicates every earlier item). Under iteration 1''s membership rule this was a replay.'
+  suggestion: 'Keep the receipt keyed by the idempotency key for `set`, `add` and `revise` (any applied key replays) and scope the latest-applied rule to `contract classify`, or include the pre-write state in the classify key; add a composition case that retries an earlier write after a later one and asserts `replayed: true`, one revision and one event.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-10
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:1283
+  violates:
+  - AC-F3-3
+  - NFR-2
+  evidence: 'real entrypoint P3e-01/02: `add --section work` returns `[PH-02, PH-01-S01]`; the same command again returns `replayed: true` with `allocations: []`; P3f-01/02: an alias-carrying `add` returns `[AC-02, AC-03]` then `[]`. The key-order case passes (P2-03)'
+  message: Persistent, regressed by a later remediation commit. The canonical comparison closed the key-order case, but the compaction on write added for F-18 (a3942a429) rewrites every phase with an inline command or step paths, so the stored item no longer equals the form item and the replay recovers nothing. A replay must return the same allocation (AC-F3-3, NFR-2).
+  suggestion: Return the allocations the applied `contract.written` event already carries (`allocations` is in its payload) instead of re-deriving them from the document, and add a replay case for a phase, a step and an alias-carrying item.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-10 (iteration 1)
+- id: F-12
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/cli/src/commands/contract.ts:311
+  violates:
+  - AC-F2-6
+  - AC-F2-1
+  - F-2
+  evidence: 'real entrypoint P3a-01: `contract set GH-940 --section criteria --from-file <six-section form> --role acceptance-author` -> exit 0, `sections: [goal, criteria, facts, decisions, proofs, work]`, commit body `Role: acceptance-author`; control P3a-02 (same form, no `--section`) -> `change.role.forbidden: the role acceptance-author has no rights over goal`. P3-11/12: the sectioned write and the whole-document command share one idempotency key. Closed for a bare section body (P3a-04)'
+  message: 'Persistent in part, and the fix opened a role bypass. With a document-shaped form the handler passes the whole form and the merge writes every author section present, while the role check covers only the `--section` value: a role that holds rights over `criteria` alone lands `proofs`, `goal`, `facts`, `decisions` and `work`, which AC-F2-6 refuses. That is also F-12''s original whole-document write. The idempotency key omits `--section`, so the whole-document command is later answered as a replay of the sectioned one.'
+  suggestion: Project the named section out of a document-shaped form in the handler (or refuse a form that carries any other section), and bind `--section` into the idempotency key; add the acceptance-author case with a six-section form.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-12 (iteration 1)
+- id: N-4
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:1413
+  violates:
+  - EVT-CHANGE-CLASSIFIED
+  - AC-F2-4
+  - AC-F7-3
+  - section 10
+  evidence: 'real entrypoint P2-08..P2-11: confirm, remove, re-confirm: the re-confirm lands (`replayed: false`, flag active) but events.jsonl holds only the confirm and the remove (the re-confirm repeats the first confirm''s event key and the capsule deduplicates it); the re-confirm run again -> exit 2 `fallback.internal` (`the primitive refused`), because it is neither a replay (the latest classification is the removal) nor a change (the flag is already active)'
+  message: A re-confirmation is never recorded, so the durable `change.classified` history says the flag was removed while the contract says it is active, and a plain retry of the last successful classification exits 2 instead of returning the recorded result.
+  suggestion: Give a classification's event key the state it leaves behind (or the flags it transitions from) so a re-confirm is a new event and becomes the receipt; a no-change classification should answer as a replay, never reach the commit primitive.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-5
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:777
+  violates:
+  - AC-F3-2
+  - DM-1
+  - NFR-12
+  evidence: 'real entrypoint P4b-01: a criterion aliased `sync` is stored as `statement: "the aAC-01hronous probe stays AC-01hronous"`; P5a (first run): an item aliased `one` turned the header `milestone: "M4: test milestone"` into a value the milestone rule then refused with `the milestone is not the tracker milestone title verbatim`'
+  message: The alias syntax added for F-15 substitutes the alias as a raw substring in every persisted string. Any alias that occurs inside a word (sync, auth, api, ui, run, test, one) corrupts prose, and can corrupt a path, a command token or the milestone header; the author gets either a silently corrupted contract or a refusal that names the wrong cause.
+  suggestion: Substitute an alias only where it stands as a whole reference (a string equal to the alias, or delimited by non-word characters), refuse an alias that is a substring of another alias, and add a case with an alias embedded in a word.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-6
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/cli/src/production.ts:3715
+  violates:
+  - AC-F5-1
+  - AC-F1-10
+  - DM-8
+  evidence: 'real entrypoint P9: the stored small example (examples/small-GH-389/chg-GH-389-contract.yaml) in a change folder, over the repository''s real cited files -> `preflight GH-389` exit 1, `the citations check raised change.ref.unresolved at facts[3].check.target: the anchor TC-LAYER-001 resolves to no symbol in tests/structure/namespace-layer.test.ts`. P8: a Markdown heading anchor (`feature-probe.md#Append discipline and locking`) is a miss; an index into a list (`commandPolicy.allow.0`) is a miss'
+  message: Regression introduced by the F-19 fix. The declaration-only regex resolves `function`, `class` and `const` names and dotted YAML/JSON paths, but no longer resolves a test-case id (`describe("TC-LAYER-001 ...")`) or a documentation heading, which the word search did resolve. Both are natural citations in this repository, and the card the plan says is re-verified now fails its own preflight on its fourth fact.
+  suggestion: Accept a test-case id and a heading as resolved anchors (a heading line equal to the anchor text; a test id as a declared token), decide and document index anchors, and make the example check run the production preflight over the stored examples' facts.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-7
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:1440
+  violates:
+  - AC-F2-1
+  - AC-F2-2
+  - AC-F2-3
+  - DEC-21
+  evidence: 'real entrypoint P4g: after `set` and a passing lint, the pm-notes milestone changes; `contract add` -> `change.schema.invalid: the stored document does not satisfy its artifact''s declared schema`; `contract set --from-file <form carrying the NEW milestone>` -> the same refusal; the lint fails at `milestone`; `contract show` still renders (reads impose no rule)'
+  message: The F-5 fix composes the live expectation into the transaction's parse of the STORED document (step 2), before any mutation. Once the ticket's milestone changes (or the pm-notes value is corrected, or the tracker becomes unreadable while pm-notes carries no milestone), every contract command that writes is refused, including the `set` or `revise` that would write the new milestone. The only way out is a hand edit, which the tool-only writer rule forbids.
+  suggestion: 'Validate the tracker rule on the next document only (the mutation output), and let the stored document parse under its own declared milestone; add the case: the ticket moves to another milestone, the author rewrites the header through the tool.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-8
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:212
+  violates:
+  - NFR-12
+  - F-3
+  - RSK-4
+  - G-3
+  evidence: 'real entrypoint P5a-01/02: a first `set` stores AC-01 = `the FIRST criterion`, AC-02 = `the SECOND criterion`; a second `set` with one new id-less criterion placed first stores AC-01 = `a NEW criterion placed first`, AC-02 = `the FIRST criterion`, AC-03 = `the SECOND criterion`, and the obligation now cites AC-02'
+  message: '`set` over an existing contract frees the identifiers of the lists it replaces before it allocates, so id-less items are numbered again by position: an existing criterion keeps its identifier only while it keeps its rank, and an identifier names different content in two revisions. F-3 says an update is never renumbered and NFR-12 allows no reused stored identifier across revisions.'
+  suggestion: Allocate above every identifier the contract has ever stored (do not subtract the replaced lists), so a second `set` mints AC-03 for the new criterion and leaves the others where the id-carrying form puts them; add the reordering case.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-9
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/contracts/capsule.ts:120
+  violates:
+  - EVT-CONTRACT-WRITTEN
+  - EVT-CHANGE-CLASSIFIED
+  - AC-F11-1
+  - section 8.5
+  evidence: 'static: capsule.ts:120,124 and change.ts:275,281 widen the delivered key sets (`change.classified` += `flags`, `revision`; `contract.written` += `allocations`); the pins moved: tests/behaviour/contract-events.test.ts:98-103 (exact key set -> containment), contract-write-events.test.ts:50, contract-light-card.test.ts:65 (`[]` -> `["allocations"]`), tests/fixtures/contract/events/payload-keys.json; doc/spec/features/feature-capsule.md:100-101 still prints `| `contract.written` | revision, sections, reason, throughCommand | - |`'
+  message: A delivered capsule contract was widened by a phase that declares the specification unedited truth. EVT-CONTRACT-WRITTEN names four payload members under the one declared key set and AC-F11-1 justifies the commit trailer by saying that payload is closed; the current-truth page still documents the closed sets, so the system spec no longer describes the code. TC-EVT-001's exact assertion was weakened to containment to let it pass.
+  suggestion: 'Record the widening where the contract lives: an amendment that states the two optional members and their producer (or move the allocations out of the payload), restore an exact key-set assertion, and reconcile doc/spec/features/feature-capsule.md.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-18
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/domain/lint-change.ts:687
+  violates:
+  - AC-F1-8
+  - AC-G1-13
+  evidence: 'real entrypoint P6-r3-write and P7c: a `set` carrying two inline copies of `git diff --check` expecting exits 0 and 1 is accepted and stored as `cmd-01` and `cmd-02` with `verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]`; `lint change` over those bytes -> exit 0, verdict pass. Rule 2 is enforced (P6-r2-lint: `change.paths.out-of-scope` at `work.phases[0].steps[0].paths[0]`)'
+  message: Persistent for rule 3. Neither the write nor the lint refuses two inline copies of one vector that disagree on the expected exit. The lint's check reads `spec` slots, and compaction has already turned every inline command into a definition, so the check cannot fire over bytes the tool wrote; the stored file carries two definitions of one command, which is what rule 3 forbids.
+  suggestion: Refuse in `compactContract` (or on write) a second inline copy whose vector equals an existing definition and whose expectation differs, and add the case through the write followed by the lint.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-18 (iteration 1)
+- id: F-22
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/cli/src/production.ts:3799
+  violates:
+  - AC-F11-2
+  - section 8.4
+  - F-11
+  evidence: 'in-process: `normalizeGithubIssue({... comments: 7 ...})` leaves the `comments` member ABSENT (normalize.ts:7 says so), so production passes `[]` and `typedBlockFactsOf([])` is `absent` for every GitHub issue; the composition suite asserts exactly that (`typed-block: skipped`). A ```typed-block YAML list is `malformed: the typed block does not parse` through the production YAML port; only a mapping with `checks:` reads'
+  message: 'Persistent. A tracker read is now composed, but it cannot find a block on this repository''s own tracker: the GitHub adapter never populates comment bodies, the ticket description is not searched, and the list-shaped block the code documents does not parse through the port it is given. The obligation check AC-F11-2 requires still never runs in production, and the closure evidence (`the typed block is read`) is false for the shipped path.'
+  suggestion: Read the comment set through a tracker primitive that returns bodies (or define the block's carrier in the ticket description), parse the list shape, decide what an unreadable tracker reports (today `absent`, which is not a visible degradation), and prove a present block through the composition with an injected tracker client.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-22 (iteration 1)
+- id: F-23
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/cli/src/production.ts:3779
+  violates:
+  - AC-F5-4
+  - DEC-9
+  - NFR-6
+  evidence: 'in-process over this change''s own diff (merge-base aaf901c): 2,882,518 bytes, over the adapter''s 2 MiB bound, so `changedDiffSince` returns nothing and no changed line reaches the derivation; with the cap removed, the 40 changed-line literals all come from `.ados-claude/**`, `.gitattributes`, `.github/**` and `README.md` (path order) and none of the identifiers the remediation introduced is searched'
+  message: 'Persistent. The mechanism exists but does not do what F-23 asked on a real change: the changed lines are not filtered to the change''s own files, the 40-literal cap is consumed by the first files in path order, and a diff over 2 MiB yields no changed lines at all. Neither cap is disclosed, which is the class F-33 closed.'
+  suggestion: Exclude the change folder from the changed lines, rank code files ahead of generated and documentation files (or derive literals per changed code file), raise or disclose the diff bound and the 40-literal cap, and test with a diff that contains a renamed constant in a file under packages/.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-23 (iteration 1)
+- id: F-24
+  severity: medium
+  confidence: high
+  category: spec-compliance
+  location: packages/cli/src/commands/contract.ts:526
+  violates:
+  - NFR-6
+  evidence: 'real entrypoint P7a: a 61,961-byte stored contract -> `contract show --json` prints 84,826 bytes with no `truncated` member (the human render is 83 lines, 32,345 bytes); the bound is computed on a compact `JSON.stringify({ data })` of 58,862 bytes'
+  message: Persistent in part. Contracts whose compact inner render is 45-64 KiB are no longer truncated, yet the machine output the command emits is the pretty-printed envelope, which is about 44% larger. NFR-6's 65,536-byte bound on the machine output is still exceeded with no truncation or disclosure; TC-NFR-005b measures the same smaller object the code measures.
+  suggestion: Measure the bound on the bytes the command emits (the serialized envelope) and truncate against that, or emit compact machine output; make the test read the printed envelope.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-24 (iteration 1)
+- id: N-10
+  severity: medium
+  confidence: medium
+  category: correctness
+  location: packages/cli/src/index.ts:384
+  violates:
+  - NFR-6
+  - TDR-0027 DP-3 guardrails
+  evidence: 'static: result.ts:76 declares `report?: Readonly<Record<string, unknown>>` and index.ts:384 projects any record whole, while the comment above promises that an over-bound value is never projected; the preflight report carries every literal occurrence (preflight.ts:667, no cap): for this change''s own literal set that is 54,788 occurrences, about 7.3 MB of JSON'
+  message: The F-25 carrier places an unbounded open map in the envelope's bounded `detail` member. TDR-0027 says a second detail member is added with its own bound and never as an open key-value map, and that path content is a privacy-boundary change rather than a detail member. A failing `preflight` on a change with many changed paths now emits the whole report, occurrences included, in `detail.report`.
+  suggestion: 'Bound `detail.report` (a declared, capped projection: the reached step, the counts and the first findings) and bound the preflight''s `occurrences` list with a named truncation; add a size case that reads the emitted envelope.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-3
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/cli/src/production.ts:8320
+  violates:
+  - AC-F2-7
+  - AC-G1-6
+  evidence: 'real entrypoint P2b-01 (a commit the primitive refuses): exit 2, `fallback.internal`, `commit failed; next: contract ids GH-921`; P2-11: exit 2, `fallback.internal`, `the primitive refused`. The first write itself lands (P1-02, P3-11)'
+  message: 'Persistent in part. The first `contract set` lands through the composed runtime, in a folder that already carries pm-notes. The other half of the remedy is not delivered: a commit-primitive refusal still passes its `commit.*` code under the `change` kind, so the edge answers exit 2 `fallback.internal` instead of a declared code, and phase 15''s exit criterion names that declared refusal code.'
+  suggestion: Map the primitive's refusal to a declared `change.*` (or the primitive's own) code with its detail, and add a case that forces a refused commit through the production composition.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-3 (iteration 1)
+- id: N-11
+  severity: low
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/domain/lint-change.ts:229
+  violates:
+  - AC-F4-2
+  evidence: 'real entrypoint P6-title-lint-2: `Install the dependencies and lockfile` -> `change.phase.title.invalid: a phase title starts with a verb from the declared list`; over the repository''s own 671 plan titles the list refuses `Finalize ...` (14), `merge`, `release`, `install`, `uninstall`, `resume`, `subscribe`, `dispatch`, `watch`, `mount`; in-process: `Test coverage for the allocator`, `Contract review and sign-off`, `Document control setup` are accepted'
+  message: 'F-21 is closed as phase 15 states it, but the list is a constant in the module: it is declared nowhere an author can read (AC-F4-2 still says `a verb phrase with an object`, contract-author.md:89 says the same, the refusal names no alternative), it refuses common delivery verbs, and it still accepts a noun phrase whose first word happens to be a listed verb.'
+  suggestion: Declare the rule where the spec and the contract author read it (AC-F4-2's wording, the prompt, and the refusal's remediation), widen or make the list configurable, and accept that the check is a first-word filter.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-12
+  severity: low
+  confidence: high
+  category: plan-compliance
+  location: chg-GH-435-plan.yaml:2974
+  violates:
+  - phase 15 exit criteria
+  - 'plan escalation trigger: a file declared by no phase''s scope'
+  evidence: 'scope check by script (tmp/gh435-r2/scope-check.ts): 350 changed paths outside the change folder, 0 undeclared by the fifteen phases (F-26 closes); 9 paths the remediation range touched sit outside phase 15''s own scope (packages/core/src/contracts/change.ts, packages/core/src/index.ts, packages/adapters/src/file/index.ts, packages/cli/src/output/contract-text.ts, tests/behaviour/contract-compatibility.test.ts, preflight-pass.test.ts, tests/checks/contract-determinism.test.ts, contract-light-card.test.ts, contract-performance.test.ts); 32 declared entries were not touched, among them packages/core/src/domain/change-migrate.ts and tests/checks/contract-examples.test.ts; pm-notes line 2 records 25 pass where the same nine files give 24'
+  message: 'Several exit criteria of phase 15 are not met as written: `the write validates ... the typed block is read`, `two inline copies ... are refused`, `state migrate creates the backup commit`, `two different misses cannot share an RFIND-`, `a declared refusal code`, the 65,536-byte machine bound (the findings above carry each). The plan declares change-migrate.ts for F-34 and a case in contract-examples.test.ts for F-36; neither file changed. The evidence note over-claims against its own criteria.'
+  suggestion: Re-state each unmet exit criterion against what the next phase will actually deliver, declare the nine paths in the remediation phase, and correct the counts in the evidence note.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-13
+  severity: low
+  confidence: medium
+  category: spec-compliance
+  location: packages/cli/src/commands/contract.ts:623
+  violates:
+  - AC-F2-5
+  - AC-F3-4
+  evidence: 'real entrypoint P1-07: `contract ids` prints AC-01, AC-02, VFACT-01, VFACT-02, PROOF-01, TC-01, PH-01 and their homes and minting revisions; the step `PH-01-S01` the tool minted in P3-01 is never printed; static: `collectContractIdentifiers` (contract-write.ts:556) walks no step list, so the `work` branch written for steps in `homeOf` is unreachable'
+  message: F-14 is closed for homes and minting revisions, but `contract ids` still prints no step identifier, although the tool allocates steps and AC-F2-5 says every identifier.
+  suggestion: Add the steps of every phase to `collectContractIdentifiers` (or a sibling used by `ids`) and assert a `PH-<nn>-S<nn>` row with kind, home `work` and its minting revision.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-14
+  severity: low
+  confidence: medium
+  category: spec-compliance
+  location: packages/cli/src/production.ts:3378
+  violates:
+  - NFR-4
+  - NFR-5
+  - NFR-7
+  - section 8.4
+  evidence: 'static: `apply` awaits `resolveMilestoneExpectation` (production.ts:8498) before the lock on every write, and the lint and the preflight do the same; each performs one tracker observation when a credential is configured; an unreadable tracker yields `{ required: false }` (the ticket carries no milestone) or a typed block of `absent` (P1b-03: `the ticket carries no typed block to check`)'
+  message: The F-5 and F-22 fixes make every contract write, the lint and the preflight depend on a tracker read. NFR-4 and NFR-5 count zero network calls for these commands and NFR-7 gives a write 500 ms; the record does not say the tracker primitive is the exception. An unreachable tracker is also reported as a known fact (`no milestone`, `no typed block`) rather than as an unreadable source, which is the opposite of `degrades visibly`.
+  suggestion: State the tracker-primitive exception in NFR-4, NFR-5 and NFR-7 (or source the milestone expectation from pm-notes alone), and give the unreadable-tracker outcome its own disclosed state in the typed-block check.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-15
+  severity: low
+  confidence: medium
+  category: correctness
+  location: packages/core/src/domain/preflight.ts:299
+  violates:
+  - NFR-6
+  - AC-F1-6
+  - AC-F5-1
+  evidence: 'static: MAX_CHANGED_LITERALS = 40 stops the derivation silently; production.ts:3784 bounds the changed-lines read at 2 MiB without a disclosure; production.ts:3498 stops the glob walk at 20,000 files without a disclosure; real entrypoint P6-path-lint-4: a `?` glob that matches (`packages/core/src/??obe.ts`) is `change.ref.unresolved ... exists nowhere`, although the scope classifier treats `?` as a glob; P8: an index into a list is a miss'
+  message: The fixes for F-20, F-23 and F-33 introduced three new undisclosed caps and left two shape gaps. A literal dropped by the 40-cap or a diff over 2 MiB is reported as searched; a glob over a large tree can be reported as missing.
+  suggestion: Disclose the three caps beside the literals and paths results, treat `?` as a glob in `pathOrGlobExists`, and document the anchor forms the resolver accepts.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: N-16
+  severity: low
+  confidence: medium
+  category: correctness
+  location: packages/core/src/domain/change-write-transaction.ts:281
+  violates:
+  - AC-F7-3
+  - AC-F7-2
+  evidence: 'real entrypoint P5d-02: the contract file removed by hand while its event stays; the same `contract set` again -> exit 2, `fallback.internal`, `The failure could not be classified.`'
+  message: 'The replay arm is not total for an absent document, which the remediation narrative says it made total: `hooks.revisionOf(replayDocument)` dereferences `current`, which is undefined when the capsule holds the key and the file does not. The transaction''s contract says every path returns an outcome.'
+  suggestion: Refuse with a declared code when the receipt matches and no document is stored, and add that case to the transaction suite.
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-34
+  severity: low
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/domain/change-migrate.ts:912
+  violates:
+  - AC-F10-3
+  - DEC-16
+  - RSK-3
+  evidence: 'static: `const backupSha = await runtime.headSha()`; no backup commit is created; packages/core/src/domain/change-migrate.ts is declared in phase 15''s scope and was not modified; the added assertion (state-migrate.test.ts:348) reads `git show --name-only <backupSha>`, which lists the files that commit changed, not the files its tree carries'
+  message: 'Persistent as a record. The shipped behaviour is defensible: the tool never rewrites or removes the earlier files, so the conversion commit''s parent holds the complete pre-conversion state. But AC-F10-3, DEC-16, RSK-3, the phase 6 title and phase 15''s exit criterion all say a backup commit is created, and the evidence note closes the finding under a different reading without the criterion moving.'
+  suggestion: Align AC-F10-3, DEC-16 and RSK-3 with the shipped reading through the contract's author (`backupSha` is the commit that holds the earlier-shape files), state the clean-tree precondition, and read the backup's tree with `git ls-tree` in the test.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-34 (iteration 1)
+- id: F-38
+  severity: low
+  confidence: high
+  category: spec-compliance
+  location: packages/core/src/domain/preflight.ts:387
+  violates:
+  - DM-4
+  - NFR-12
+  evidence: 'in-process: over 200 distinct subjects, 62 identifiers (lint shape) and 56 (preflight shape) are shared by different misses; with two colliding misses present the second is `RFIND-83`, alone the same miss is `RFIND-16`; the lint has no renumbering; mechanicalFinding is unchanged'
+  message: Persistent. The derivation still collides (a digest modulo 89). `uniqueFindings` makes the identifiers distinct inside one preflight report by renumbering, which DM-4 says is not the behaviour (`a collision ... is refused rather than renumbered`), and the same miss then carries a different identifier depending on which other misses are in the run, which DM-4 and the evidence note say cannot happen.
+  suggestion: Record the envelope-only derivation's collision behaviour in DM-4 as iteration 1 asked (NFR-12 already disclaims collision-freedom), and either drop the in-run renumbering or state it.
+  suppressed: false
+  published_url: null
+  published_at: null
+  carried_over: F-38 (iteration 1)
+- id: N-17
+  severity: info
+  confidence: high
+  category: plan-compliance
+  location: tests/structure/contract-production-composition.test.ts:158
+  violates:
+  - test quality
+  evidence: 'static: the composition suite drives the real `createProductionComposer` and `runCli` over a real checkout (it is the shipped path, not a restated harness), but its fixture modifies the declared write path before the lint (`so the declared write path is in the diff the lint reads`), so the pre-delivery state is never linted; its header names F-11, F-22, F-23, F-27, F-31 and F-32 while it asserts none of them (the typed block is asserted absent); its refused-write step claims `no contract and no event` and asserts only the exit code and HEAD; contract-cli-entrypoint.test.ts:163 compares a value with itself; the write harness carries its own copy of the production capsule snapshot, restore and last-applied receipt'
+  message: The two new suites are a real improvement and they catch the F-1 class. They are shaped around the state the fix passes in, and several closures the plan claims rest on assertions that are absent, tautological, or proved against a harness copy of the production code.
+  suggestion: Add the pre-delivery lint case, one negative composition case per claimed closure (a non-allowlisted command in the write, an owner answer through `blockers answer`, a refused commit with the zero-bytes assertion), and delete the tautology.
+  suppressed: false
+  published_url: null
+  published_at: null
+reviewed_at: '2026-12-05T04:56:03Z'
+next_step: CALL_CODER (EXECUTE_REMEDIATION_PHASE once @pm lands the proposed phase 16), then re-review iteration 3 through the real entrypoint

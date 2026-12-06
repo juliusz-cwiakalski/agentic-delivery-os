@@ -25,11 +25,13 @@
   // so a lane runs the models its nominated profile binds. The block is authored
   // once and committed; it carries references only, never a model literal.
   "agent": {
+    "acceptance-author": { "model": "{env:OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL}" },
     "bootstrapper": { "model": "{env:OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL}" },
     "ceo": { "model": "{env:OC_JAISHIP_AGENT_CEO_MODEL}" },
     "ceo-assistant": { "model": "{env:OC_JAISHIP_AGENT_CEO_ASSISTANT_MODEL}" },
     "coder": { "model": "{env:OC_JAISHIP_AGENT_CODER_MODEL}" },
     "committer": { "model": "{env:OC_JAISHIP_AGENT_COMMITTER_MODEL}" },
+    "contract-author": { "model": "{env:OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL}" },
     "decision-advisor": { "model": "{env:OC_JAISHIP_AGENT_DECISION_ADVISOR_MODEL}" },
     "decision-critic": { "model": "{env:OC_JAISHIP_AGENT_DECISION_CRITIC_MODEL}" },
     "designer": { "model": "{env:OC_JAISHIP_AGENT_DESIGNER_MODEL}" },
@@ -40,7 +42,6 @@
     "image-generator": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL}" },
     "image-reviewer": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL}" },
     "meeting-organizer": { "model": "{env:OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL}" },
-    "plan-writer": { "model": "{env:OC_JAISHIP_AGENT_PLAN_WRITER_MODEL}" },
     "pm": {
       "model": "{env:OC_JAISHIP_AGENT_PM_MODEL}",
       "tools": {
@@ -71,8 +72,6 @@
       }
     },
     "runner": { "model": "{env:OC_JAISHIP_AGENT_RUNNER_MODEL}" },
-    "spec-writer": { "model": "{env:OC_JAISHIP_AGENT_SPEC_WRITER_MODEL}" },
-    "test-plan-writer": { "model": "{env:OC_JAISHIP_AGENT_TEST_PLAN_WRITER_MODEL}" },
     "toolsmith": { "model": "{env:OC_JAISHIP_AGENT_TOOLSMITH_MODEL}" }
   }
 }

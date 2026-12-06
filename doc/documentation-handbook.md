@@ -190,12 +190,16 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
   /changes/                        # Proposed & accepted changes (evolution log)
     YYYY-MM/
       YYYY-MM-DD--<workItemRef>--<slug>/
-        chg-<workItemRef>-spec.md       # Canonical change spec (with front-matter)
-        chg-<workItemRef>-test-plan.md  # Per-change test plan (traceable to AC)
-        chg-<workItemRef>-plan.yaml      # Machine-readable implementation plan (delivery.plan.v1)
-        chg-<workItemRef>-plan.md        # Legacy markdown plan; readable during the transition
-        chg-<workItemRef>-pm-notes.yaml # PM progress + decisions + open questions
-        chg-<workItemRef>-notes.md      # Optional free-form notes
+        chg-<workItemRef>-contract.yaml  # The change contract (change.contract.v1), tool-written
+        chg-<workItemRef>-open-items.yaml # The typed working state, tool-written
+        events.jsonl                     # The append-only capsule event log
+        candidates/                      # Memory-promotion candidates
+        chg-<workItemRef>-spec.md        # Earlier shape only: canonical change spec
+        chg-<workItemRef>-test-plan.md   # Earlier shape only: per-change test plan
+        chg-<workItemRef>-plan.yaml      # Earlier shape only: delivery.plan.v1 plan
+        chg-<workItemRef>-plan.md        # Earlier shape only: markdown plan
+        chg-<workItemRef>-pm-notes.yaml  # PM progress + decisions + open questions
+        chg-<workItemRef>-notes.md       # Optional free-form notes
   /decisions/                      # Decision Records (ADR/PDR/TDR/BDR/ODR)
     ADR-0001-short-title.md        # Type-prefixed, zero-padded 4-digit number
   /contracts/
@@ -283,11 +287,14 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
   `/ops/runbooks` are for on-call procedures, `/guides` are for day-to-day development workflows.
 
 - **`/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`**:
-  - `chg-<workItemRef>-spec.md` (required): The proposal accepted change (CHANGE SPEC).
-  - `chg-<workItemRef>-test-plan.md` (recommended): Per-change test plan aligned to the CHANGE SPEC.
-  - `chg-<workItemRef>-plan.yaml` (recommended): Machine-readable implementation plan validated by `plan validate` (phases, declared scope, done-artifacts, leases, weight, interactions, tier).
-  - `chg-<workItemRef>-plan.md` (legacy transition): Readable markdown plan classified `plan.format.legacy-markdown`; the YAML plan wins when both exist.
-  - `chg-<workItemRef>-pm-notes.yaml` (recommended): PM progress + decisions + open questions.
+  - `chg-<workItemRef>-contract.yaml` (required): The change contract under `change.contract.v1` — goal, criteria, facts, decisions, proofs, work and flags — written only through the `contract` family and read with `contract show`.
+  - `chg-<workItemRef>-open-items.yaml` (optional): The typed working state, written only through the typed commands.
+  - `events.jsonl` and `candidates/` (optional): The append-only capsule event log and the memory-promotion candidates, both written by their owning commands.
+  - `chg-<workItemRef>-spec.md` (earlier shape only): The accepted change specification.
+  - `chg-<workItemRef>-test-plan.md` (earlier shape only): The per-change test plan aligned to the specification.
+  - `chg-<workItemRef>-plan.yaml` (earlier shape only): The `delivery.plan.v1` plan validated by `plan validate`; the plan source only when no contract exists.
+  - `chg-<workItemRef>-plan.md` (earlier shape only): Readable markdown plan classified `plan.format.legacy-markdown`.
+  - `chg-<workItemRef>-pm-notes.yaml` (required): PM progress + decisions + open questions.
   - `examples.json` (optional): Requests/responses, UI screenshots links.
 
 - **`/decisions/<TYPE>-<zeroPad4>-<slug>.md`**: Decision records (ADR/PDR/TDR/BDR/ODR). A change may produce 0..n decision records. Link them both ways:
@@ -353,6 +360,7 @@ last_updated: 2025-09-05
 owners: ["juliusz"]
 service: "recipes-service" # or "ui-app"
 links:
+  related_changes: ["GH-435"]
   adr: ["ADR-0021"]
   supersedes: []
   related_changes: ["GH-455"]
@@ -366,11 +374,10 @@ summary: "Unify units display across UI using unit IDs + i18n."
 
 - Folder: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`.
 - Filenames are stable and slug-free:
-  - `chg-<workItemRef>-spec.md`
-  - `chg-<workItemRef>-test-plan.md`
-  - `chg-<workItemRef>-plan.yaml`
-  - `chg-<workItemRef>-plan.md` (legacy transition format)
+  - `chg-<workItemRef>-contract.yaml`
   - `chg-<workItemRef>-pm-notes.yaml`
+  - `chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/` (tool-written)
+  - On the earlier shape: `chg-<workItemRef>-spec.md`, `chg-<workItemRef>-test-plan.md`, `chg-<workItemRef>-plan.yaml` and `chg-<workItemRef>-plan.md`
 - `workItemRef` is tracker-linked (e.g., `PDEV-123`, `GH-456`).
 - Decision records: `<TYPE>-<zeroPad4>-<slug>.md` (e.g., `ADR-0001-event-bus-selection.md`, `PDR-0001-free-tier-scope.md`).
 - Kebab-case filenames, short and descriptive.
@@ -379,14 +386,14 @@ summary: "Unify units display across UI using unit IDs + i18n."
 
 ## 6) Lifecycle: From Change → Decision Record → Spec → Contracts
 
-1. **Propose a change** in `/doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/chg-<workItemRef>-spec.md` (or via `/write-spec <workItemRef>`).
+1. **Propose a change** in `/doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/chg-<workItemRef>-contract.yaml` (or via `/write-contract <workItemRef>`); a change on the earlier shape writes `chg-<workItemRef>-spec.md` instead.
 2. **Discuss & revise** until Accepted/Rejected.
 3. **If the change settles a decision**, write a decision record under `/doc/decisions/` (or use `/plan-decision` + `/write-decision`) and link it from the change.
-4. **Create or update the per-change TEST PLAN** alongside the spec as `chg-<workItemRef>-test-plan.md` (or via `/write-test-plan <workItemRef>`).
-5. **Create or update the IMPLEMENTATION PLAN** alongside the spec as `chg-<workItemRef>-plan.yaml` (or via `/write-plan <workItemRef>`) and validate it with `plan validate <workItemRef>`.
+4. **Give every criterion an obligation**: the contract's `proofs` section carries one `PROOF-` per criterion (or, on the earlier shape, the per-change TEST PLAN is `chg-<workItemRef>-test-plan.md`).
+5. **Write the contract's work section** (or, on the earlier shape, a `chg-<workItemRef>-plan.yaml` document), then run `lint change <workItemRef>`, `preflight <workItemRef>` and `plan validate <workItemRef>`.
 6. **Update `/doc/spec/`** to reflect the _final_, coherent behavior (ideally via `/sync-docs <workItemRef>`).
 7. **Update `/doc/contracts/`** (OpenAPI/AsyncAPI/schemas) if any external surface changes.
-8. **Align test specs** under `/doc/quality/test-specs/` with the per-change TEST PLAN.
+8. **Align test specs** under `/doc/quality/test-specs/` with the change contract's criteria and proofs (or the earlier-shape test plan).
 9. **Implementation**: code + tests, referencing the change ID in commit/PR titles.
 10. **Release notes**: Use `/doc/prompts/` to generate drafts, then publish.
 
@@ -414,11 +421,12 @@ criteria, and pivot criteria.
 
 ## 8) How AI Agents Use the Docs
 
-- **Plan & Implement:** load the current Change spec, referenced decision records, impacted Spec sections, Contracts, and testing strategy per
+- **Plan & Implement:** load the change contract (`contract show <ref>`), referenced decision records, impacted Spec sections, Contracts, and testing strategy per
   `AGENTS.md` and `.opencode/commands/*.md`.
 - **Write artifacts to the right place:**
-  - Implementation plan -> `/doc/changes/**/chg-<workItemRef>-plan.yaml` (or via `/write-plan <workItemRef>`; a legacy `chg-<workItemRef>-plan.md` stays readable during the transition)
-  - Per-change TEST PLAN -> `/doc/changes/**/chg-<workItemRef>-test-plan.md` (or via `/write-test-plan <workItemRef>`)
+  - Change contract -> `/doc/changes/**/chg-<workItemRef>-contract.yaml` (via `contract set`/`add`/`revise`; the plan source is its `work` section)
+  - Earlier-shape implementation plan -> `/doc/changes/**/chg-<workItemRef>-plan.yaml` (only for a change on the earlier shape)
+  - Earlier-shape per-change TEST PLAN -> `/doc/changes/**/chg-<workItemRef>-test-plan.md` (only for a change on the earlier shape)
   - PM progress notes -> `/doc/changes/**/chg-<workItemRef>-pm-notes.yaml`
   - Broader test specs -> `/doc/quality/test-specs/`
   - Updated OpenAPI/AsyncAPI -> `/doc/contracts/**`
@@ -513,10 +521,9 @@ The table below indicates what is **shared across repos** (kept identical or cen
 
 ### New Feature/Change
 
-- [ ] Create `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/chg-<workItemRef>-spec.md` from template or via `/write-spec <workItemRef>`.
-- [ ] Add front-matter; link related ADRs/contracts.
-- [ ] Create/Update per-change TEST PLAN as `chg-<workItemRef>-test-plan.md` (or via `/write-test-plan <workItemRef>`), then align broader test specs under `/doc/quality/test-specs/` to it.
-- [ ] Create/Update IMPLEMENTATION PLAN as `chg-<workItemRef>-plan.yaml` (or via `/write-plan <workItemRef>`) and run `plan validate <workItemRef>`.
+- [ ] Write the change contract at `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/chg-<workItemRef>-contract.yaml` via `/write-contract <workItemRef>` (or `contract set`); a change on the earlier shape creates `chg-<workItemRef>-spec.md` from the template instead.
+- [ ] Give every criterion an obligation in the contract's `proofs` section; align broader test specs under `/doc/quality/test-specs/`.
+- [ ] Write the contract's work section, then run `lint change <workItemRef>`, `preflight <workItemRef>` and `plan validate <workItemRef>`.
 - [ ] Update `/doc/contracts/**` if surfaces change; bump version.
 - [ ] Update `/doc/spec/**` to reflect final behavior (ideally via `/sync-docs <workItemRef>`).
 - [ ] If a docs validation entry point exists, run it. If absent, run `git diff --check` + manual docs review and record follow-up.

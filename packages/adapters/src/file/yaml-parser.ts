@@ -1,9 +1,10 @@
-import type {
-  ConfigFailure,
-  ConfigFileLayer,
-  ConfigOrigin,
-  ConfigSourceFacts,
-  ConfigValue,
+import {
+  CONTRACT_MAX_BYTES,
+  type ConfigFailure,
+  type ConfigFileLayer,
+  type ConfigOrigin,
+  type ConfigSourceFacts,
+  type ConfigValue,
 } from "@delivery-os/core/contracts";
 import {
   isAlias,
@@ -22,6 +23,13 @@ export type ParsedConfig =
 
 const MAX_SOURCE_BYTES = 1_048_576;
 const MAX_NODES = 2_048;
+/**
+ * The contract document's node budget (GH-435 U-1): one visit per byte of the
+ * declared 256 KiB contract cap, so the cap the spec names is the binding limit
+ * rather than the configuration file's 2,048-node budget. The configuration and
+ * every other document keep MAX_NODES.
+ */
+const CONTRACT_NODE_BUDGET = CONTRACT_MAX_BYTES;
 const MAX_DEPTH = 64;
 const MAX_ALIASES = 100;
 const CORE_TAG_PREFIX = "tag:yaml.org,2002:";
@@ -34,6 +42,47 @@ const ALLOWED_TAGS = new Set([
   `${CORE_TAG_PREFIX}seq`,
   `${CORE_TAG_PREFIX}map`,
 ]);
+
+/**
+ * The field name of the first duplicate key in one YAML source, or `undefined`.
+ *
+ * The contract port surfaces `duplicate-key` with the named field (GH-435
+ * F-29): the pinned parser refuses the document, and this read names the key
+ * that repeated so the refusal is not a bare "does not parse".
+ */
+export const duplicateKeyField = (text: string): string | undefined => {
+  if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return undefined;
+  try {
+    const lineCounter = new LineCounter();
+    const documents = parseAllDocuments(text, {
+      version: "1.2",
+      schema: "core",
+      uniqueKeys: true,
+      merge: false,
+      logLevel: "silent",
+      lineCounter,
+    });
+    for (const document of documents) {
+      for (const error of document.errors) {
+        const code = (error as { readonly code?: unknown }).code;
+        if (code !== "DUPLICATE_KEY") continue;
+        const quoted = /"([^"]+)"/u.exec(error.message);
+        if (quoted?.[1] !== undefined) return quoted[1];
+        // The message names the position, not the key: read the key from the
+        // source line the parser points at.
+        const position = (error as { readonly pos?: readonly [number, number] }).pos;
+        if (position === undefined) return undefined;
+        const line = lineCounter.linePos(position[0]).line;
+        const source = text.split("\n")[line - 1] ?? "";
+        const match = /^\s*(?:-\s+)?([^\s:#][^:#]*?)\s*:/u.exec(source);
+        return match?.[1]?.replace(/^["']|["']$/gu, "");
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * UTF-8 byte length computed from code points: a surrogate pair is one 4-byte
@@ -77,6 +126,42 @@ const isJsonScalar = (value: unknown): value is string | number | boolean | null
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
 
+/** One permissive YAML document read: a sequence root is accepted. */
+export type ParsedYamlValue =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly reason: "parse" };
+
+/**
+ * Parse one bounded YAML 1.2 document of any root shape (GH-435 F-22).
+ *
+ * A ticket's typed block may be a YAML list, which the strict config parser
+ * refuses because a configuration file must be a mapping. This read keeps the
+ * same parser, byte bound and silent failure, and accepts a sequence root. It
+ * exposes no parser message, stack or snippet.
+ */
+export const parseYamlValue = (text: string): ParsedYamlValue => {
+  if (parserHostSwitchBlocked()) return { ok: false, reason: "parse" };
+  if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return { ok: false, reason: "parse" };
+  try {
+    const documents = parseAllDocuments(text, {
+      version: "1.2",
+      schema: "core",
+      uniqueKeys: true,
+      merge: false,
+      logLevel: "silent",
+      prettyErrors: false,
+    });
+    if (documents.length !== 1) return { ok: false, reason: "parse" };
+    const document = documents[0];
+    if (!document || document.errors.length > 0 || document.warnings.length > 0) {
+      return { ok: false, reason: "parse" };
+    }
+    return { ok: true, value: document.toJS({ maxAliasCount: MAX_ALIASES }) };
+  } catch {
+    return { ok: false, reason: "parse" };
+  }
+};
+
 /**
  * Parse one YAML 1.2 document into plain facts. Parser exceptions, messages and
  * snippets stay inside this function; callers receive constructed codes only.
@@ -95,6 +180,11 @@ export const parseConfigYaml = (
     };
   }
   if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return malformed(layer, file);
+
+  // U-1: the one parser's node budget is keyed on the document it receives. A
+  // contract is sized to its declared 256 KiB cap; every other document keeps
+  // the configuration file's 2,048-node budget. No second parser is composed.
+  const nodeBudget = file === "contract" ? CONTRACT_NODE_BUDGET : MAX_NODES;
 
   try {
     const lines = new LineCounter();
@@ -126,7 +216,7 @@ export const parseConfigYaml = (
 
     const walk = (node: Node, path: string, depth: number): ConfigValue => {
       visited += 1;
-      if (visited > MAX_NODES || depth > MAX_DEPTH) throw new Error("node limit");
+      if (visited > nodeBudget || depth > MAX_DEPTH) throw new Error("node limit");
       if (ancestors.has(node)) throw new Error("cyclic node");
       if (isAlias(node)) {
         aliases += 1;

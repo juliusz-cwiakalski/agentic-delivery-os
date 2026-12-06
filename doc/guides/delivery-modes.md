@@ -16,7 +16,7 @@ references:
   - "Delivery vehicle: #142"
   - "Related change: GH-146"
 links:
-  related_changes: ["GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365"]
   decisions: ["TDR-0002", "TDR-0056", "TDR-0057"]
 ---
 
@@ -518,7 +518,7 @@ activity, the session is healthy:
    session. The probe queries the current message store across the
    **recursive session tree** (it traverses `session.parent_id`), so traffic
    from child sessions counts too: when the PM delegates to `@coder` /
-   `@spec-writer` (and the parent goes quiet itself), that is NOT a false stall.
+   `@contract-author` (and the parent goes quiet itself), that is NOT a false stall.
    On the reference opencode 1.19.3 schema messages live in `message` and parts
    in `part`; `session_message` is a legacy table that is empty on the reference
    store and is not the current source. The delivered `scripts/pm-liveness.sh`

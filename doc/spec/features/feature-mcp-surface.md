@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MCP-SURFACE
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-21
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
 summary: "The minimal read-only MCP surface: a thin Node-hosted stdio JSON-RPC 2.0 server in packages/mcp, exactly three branding-projected tools mirroring the status digest, verify-change, and verify-gates engines, CLI data-shape and error-table payload parity with no envelope or exit-code leakage, single-flight calls, the {0, 1, 2} server lifecycle exit vocabulary owned by the lifecycle module, the shared single-document `verify.suite-map` read that makes the `gate-report` mirror refuse a narrowed declaration with the same identity and summary as the CLI, runtime-neutral composition with the documented serve-root allowances, and untrusted-input plus inert-content handling."
 links:
-  related_changes: ["GH-231", "GH-236", "GH-286", "GH-288", "GH-300", "GH-365"]
+  related_changes: ["GH-231", "GH-236", "GH-286", "GH-288", "GH-300", "GH-365", "GH-435"]
   related_decisions: ["ADR-0003", "TDR-0005"]
   contracts:
     - "packages/mcp/src/commands/catalog.ts"
@@ -23,7 +23,7 @@ links:
 
 The MCP surface is the local, read-only tool interface to the delivery engines. It is one Node-hosted process that speaks a newline-delimited JSON-RPC 2.0 subset over stdio, advertises exactly three tools, and returns the same core result and classified error payloads the CLI returns for the same inputs. The surface is owned by `@delivery-os/mcp`.
 
-The package root (`@delivery-os/mcp`) exports the pure surface: the closed tool catalog, the toolset seam, and the payload contract types. The process entry is the declared `./serve` subpath; importing it starts the protocol loop at module load. The package declares no `bin` and registers nothing with the installer.
+The package root (`@delivery-os/mcp`) exports the pure surface: the closed tool catalog, the toolset seam, and the payload contract types. The process entry is the declared `./serve` subpath; importing it starts the protocol loop at module load. The package declares no `bin` and registers nothing with the installer. The catalog stays at three tools: the `contract` and `preflight` families are CLI surfaces, and a contract or preflight payload reaches a machine consumer through the CLI envelope, not through a new MCP tool.
 
 Mirror parity is the payload contract. A successful tool result carries the engine data by reference from `@delivery-os/core/contracts`: the `delivery.status.v1` digest, the verify-change success data, or the `delivery.verify-gates.v1` report. A failed tool result carries the CLI `CommandResultError` field set — `code`, `category`, `retryable`, `consequence`, and `remediationHint`, with the optional non-identifying `summary` — resolved against the shared `ERROR_TABLE` data. No `CommandResult` envelope field crosses the boundary: no `runId`, `exitCode`, or `timing`, and no `delivery.result.v1` wrapper. Envelope rendering and the CLI `{0, 1, 2}` exit projection remain CLI-owned.
 

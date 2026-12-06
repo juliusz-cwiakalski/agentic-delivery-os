@@ -10,11 +10,23 @@
  * conformance checks pass: each ledger-backed canonical phase's document
  * `completed` must equal the verified fold's, and the first divergence is
  * `lint.phases.divergent`. Detection never repairs a document.
+ *
+ * `lint change <ref>` (GH-435 F-4) is the additive target over one stored
+ * contract: nine ordered steps, the first failure short-circuits, a warning
+ * never changes the exit, and either verdict appends one non-gating
+ * `gate.outcome` under the `verify` writer. The whole-change target keeps its
+ * verdict and stays the last validation, never the first.
  */
 import {
   canonicalOpenItemsBytes,
+  capsuleDisclosureOf,
+  capsuleGateEventKey,
   comparedPhaseCount,
   firstPhaseDivergence,
+  LINT_CHANGE_GATE_SET,
+  lintChange,
+  type LintChangeReport,
+  type LintChangeRuntime,
   lintPmNotes,
   parseOpenItemsValue,
   type PhaseDivergence,
@@ -22,6 +34,8 @@ import {
   validatePlan,
 } from "@delivery-os/core";
 import {
+  type CapsuleDisclosure,
+  type CapsuleProducerPort,
   DIVERGENT_VALUE_BOUND,
   LINT_DOCUMENT_UNREADABLE_CODE,
   type PhaseStateProjection,
@@ -83,6 +97,17 @@ export type LintCommandRuntime = {
   /** The additive open-items target: the tool-written change-folder store. */
   readonly readOpenItems?: (changeRef: string) => LintOpenItemsRead;
   readonly parseYaml?: PlanYamlParser;
+  /**
+   * The additive `change` target (GH-435 F-4): the nine ordered steps over one
+   * stored contract. Absent refuses the target as unconfigured without touching
+   * a byte. A provider resolves the runtime's per-change facts (the milestone
+   * expectation) before the run; a static object is used as it arrives.
+   */
+  readonly change?: LintChangeRuntime | ((changeRef: string) => Promise<LintChangeRuntime>);
+  /** The head SHA the `gate.outcome` records; absent appends no event. */
+  readonly readHeadSha?: () => Promise<string | undefined>;
+  /** The delivered capsule producer the non-gating `gate.outcome` appends through. */
+  readonly capsule?: CapsuleProducerPort;
 };
 
 type TargetSuccess = { readonly ok: true; readonly data: Record<string, unknown> };
@@ -340,13 +365,124 @@ const openItemsTarget = (
   return { ok: true, data: { target: "open-items", changeRef, verdict: "valid", file: read.file } };
 };
 
+/**
+ * Append the one non-gating `gate.outcome` a `lint change` run records
+ * (EVT-GATE-OUTCOME, AC-F4-6): the delivered `verify` writer, the delivered
+ * `gateSet`/`headSha`/`gates` payload and no new kind. The append never changes
+ * the run's verdict; a refusal is disclosed beside it.
+ */
+const appendLintGate = async (
+  runtime: LintCommandRuntime,
+  changeRef: string,
+  report: LintChangeReport | undefined,
+): Promise<CapsuleDisclosure | undefined> => {
+  if (runtime.capsule === undefined || runtime.readHeadSha === undefined) return undefined;
+  if (report === undefined) return undefined;
+  const headSha = (await runtime.readHeadSha()) ?? "";
+  if (headSha.length === 0) {
+    // F-32: the skip is disclosed beside the verdict, never silent.
+    return {
+      appended: false,
+      eventKey: "",
+      code: "capsule.append-skipped",
+      detail: "the head SHA is unreadable, so no gate.outcome was appended",
+    };
+  }
+  const eventKey = capsuleGateEventKey(LINT_CHANGE_GATE_SET, headSha);
+  const gates = report.steps.map((step) => ({
+    gateId: step.id,
+    verdict: step.status,
+    reason: step.findings[0]?.code ?? (step.warnings.length > 0 ? "warn" : "clean"),
+  }));
+  try {
+    return capsuleDisclosureOf(
+      runtime.capsule.append({
+        changeRef,
+        writer: "verify",
+        kind: "gate.outcome",
+        eventKey,
+        payload: { gateSet: LINT_CHANGE_GATE_SET, headSha, gates },
+      }),
+      eventKey,
+    );
+  } catch {
+    return {
+      appended: false,
+      eventKey,
+      code: "capsule.append-failed",
+      detail: "the capsule append threw",
+    };
+  }
+};
+
+/**
+ * The `change` target (GH-435 F-4, AC-F4-1..AC-F4-6): the nine ordered steps
+ * over the one stored contract, the report echoed on success, the first code as
+ * the classified failure and the one non-gating `gate.outcome` on either
+ * verdict. It writes no artifact byte: the event is the capsule's, not an
+ * artifact.
+ */
+const changeTarget = async (
+  runtime: LintCommandRuntime,
+  changeRef: string,
+): Promise<
+  | { readonly ok: true; readonly data: Record<string, unknown> }
+  | { readonly ok: false; readonly error: Record<string, unknown> }
+> => {
+  if (runtime.change === undefined) {
+    return {
+      ok: false,
+      error: {
+        kind: "lint",
+        code: LINT_DOCUMENT_UNREADABLE_CODE,
+        summary: "the change target is not configured",
+      },
+    };
+  }
+  const changeRuntime =
+    typeof runtime.change === "function" ? await runtime.change(changeRef) : runtime.change;
+  const outcome = lintChange(changeRuntime, changeRef);
+  const disclosure = await appendLintGate(runtime, changeRef, outcome.report);
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: outcome.code,
+        summary: [
+          outcome.detail,
+          ...(outcome.finding === undefined ? [] : [`finding ${outcome.finding}`]),
+        ].join("; "),
+        detail: {
+          ...(outcome.field === undefined ? {} : { field: outcome.field }),
+          ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
+          ...(outcome.report === undefined ? {} : { report: outcome.report }),
+          ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+        },
+      },
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      ...outcome.report,
+      ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+    },
+  };
+};
+
 export const createLintCommandDefinition = (runtime: LintCommandRuntime): CommandDefinition => ({
   flags: ["--pm-notes", "--registry", "--open-items"],
   positionals: { max: 2 },
   humanSuccess: true,
   exitProjection: (data) => {
     if (typeof data !== "object" || data === null || Array.isArray(data)) return "success";
-    const record = data as { readonly target?: unknown; readonly documents?: unknown };
+    const record = data as {
+      readonly target?: unknown;
+      readonly documents?: unknown;
+      readonly verdict?: unknown;
+    };
+    if (record.verdict === "fail") return "user-validation";
     if (record.target !== "plan" || !Array.isArray(record.documents)) return "success";
     const verdicts = record.documents
       .filter(
@@ -357,7 +493,7 @@ export const createLintCommandDefinition = (runtime: LintCommandRuntime): Comman
     if (verdicts.includes("unreadable")) return "platform-provider";
     return verdicts.includes("invalid") ? "user-validation" : "success";
   },
-  handler: ({ flags, positionals }) => {
+  handler: async ({ flags, positionals }) => {
     if (positionals[0] === "plan") {
       if (positionals.length !== 2) {
         return invocationError("lint plan requires exactly one change ref");
@@ -366,6 +502,20 @@ export const createLintCommandDefinition = (runtime: LintCommandRuntime): Comman
         return invocationError("lint plan cannot be combined with another target");
       }
       return planTarget(runtime, positionals[1] as string);
+    }
+    if (positionals[0] === "change") {
+      if (positionals.length !== 2) {
+        return invocationError("lint change requires exactly one change ref");
+      }
+      if (
+        flags["--registry"] === true ||
+        flags["--pm-notes"] === true ||
+        flags["--open-items"] === true
+      ) {
+        return invocationError("lint change cannot be combined with another target");
+      }
+      const result = await changeTarget(runtime, positionals[1] as string);
+      return result.ok ? { data: result.data } : { error: result.error };
     }
     if (positionals.length !== 1) {
       return invocationError("lint requires exactly one change ref");

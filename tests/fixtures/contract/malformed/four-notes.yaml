@@ -1,0 +1,11 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-999"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Four notes"
+kind: "fix"
+notes:
+  - { name: "one", readBy: ["coder"], text: "one" }
+  - { name: "two", readBy: ["coder"], text: "two" }
+  - { name: "three", readBy: ["coder"], text: "three" }
+  - { name: "four", readBy: ["coder"], text: "four" }

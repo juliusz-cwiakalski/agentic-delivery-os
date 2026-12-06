@@ -9,7 +9,7 @@ created: 2026-11-16
 owners: ["engineering"]
 summary: "Operator guide to the ceremony runner: the four verbs, the declaration document and its closed vocabularies, a worked project declaration, notes and windows, dry-run and --apply, catch-up, the tier mapping, artifact homes, and the measurement record."
 links:
-  related_changes: ["GH-296", "GH-287", "GH-299", "GH-365"]
+  related_changes: ["GH-296", "GH-287", "GH-299", "GH-365", "GH-435"]
 ---
 
 # Ceremony Runner Guide
@@ -245,7 +245,7 @@ Two declarations already exist in a change, and the ceremony layer maps them onc
 
 | Source | What it supplies |
 |---|---|
-| Plan `tier` (`chg-<ref>-plan.yaml`) | Declared intent: `name` (`full`\|`lite`), optional integer `phases`, optional `escalationTriggers` |
+| Plan-source `tier` | Declared intent from the change's plan source: the contract projection when the change carries a contract, the `chg-<ref>-plan.yaml` document only when no contract exists. It supplies `name` (`full`\|`lite`), optional integer `phases`, optional `escalationTriggers`; a projected tier derives `name` from the recorded variant and carries canonical 1..11 indices |
 | pm-notes `variant` | Recorded lifecycle truth: `full`\|`lite` (absent means `full`), with the pinned per-variant required phase sets |
 
 The mapping:
@@ -255,14 +255,14 @@ The mapping:
 | `full` | the eleven canonical phases | `PM_NOTES_REQUIRED_PHASES_BY_VARIANT.full` |
 | `lite` | `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` | `PM_NOTES_REQUIRED_PHASES_BY_VARIANT.lite` |
 
-- **The recorded variant governs.** If the plan says `full` and pm-notes records `lite` (or the reverse), the variant's set is effective and the verdict reports a `tier-mismatch` finding naming both. Delivery is never blocked and neither document is rewritten.
+- **The recorded variant governs.** If the plan source says `full` and pm-notes records `lite` (or the reverse), the variant's set is effective and the verdict reports a `tier-mismatch` finding naming both. A contract projection never raises that finding, because it derives its name from the same recorded variant. Delivery is never blocked and neither document is rewritten.
 - **Plan `phases` narrow.** Declared integer phase numbers resolve against the canonical eleven; resolved ids narrow the set, and an id that does not resolve is reported as `unresolved-phase` and not applied.
 - **Escalations are evidence-gated.** Only `phase-reopen`, `dor-rework`, `review-rework`, `gate-failure`, and `owner-escalation` are evaluated against recorded evidence; a match escalates the effective tier to `full` and records the trigger with its evidence. A trigger string outside that vocabulary is reported verbatim as `unevaluated` — never silently false, never dropped.
 - **The lever.** `lite` omits exactly `test_planning`, `delivery_planning`, and `dor_check`, three of the seven phases `MET-CEREMONY-SHARE` counts as ceremony, so a lighter tier reduces ceremony obligation without touching work phases.
 
 Each ceremony declaration names the `tiers` it serves, so a change's effective tier decides which ceremonies carry an obligation; an explicit `ceremony run` is always allowed regardless of obligation.
 
-> **Composed intake.** The shipped runtime evaluates the verdict per invocation. It selects the checkout's delivery change from the recorded `phase.transition` ledger truth (the change with the newest recorded transition timestamp; ties break on the greatest ref), reads that change's committed pm-notes (`variant`, `blockers`) and plan (`tier`), and maps recorded reopens to the closed trigger facts: any reopen is `phase-reopen`; a reopen of `review_fix` is `review-rework`; of `quality_gates` is `gate-failure`; of `dor_check` is `dor-rework`; an open pm-notes blocker entry is `owner-escalation`. `ceremony list` carries the verdict as `data.tier` with a per-ceremony `obligated` flag; `ceremony run` and `catch-up` record the tier facts each run consumed, and catch-up replays only obligated ceremonies. A checkout with no recorded lifecycle history resolves no verdict, keeps the delivered default tier facts, and obligates nothing beyond the full set.
+> **Composed intake.** The shipped runtime evaluates the verdict per invocation. It selects the checkout's delivery change from the recorded `phase.transition` ledger truth (the change with the newest recorded transition timestamp; ties break on the greatest ref), reads that change's committed pm-notes (`variant`, `blockers`) and its plan source (`tier`), and maps recorded reopens to the closed trigger facts: any reopen is `phase-reopen`; a reopen of `review_fix` is `review-rework`; of `quality_gates` is `gate-failure`; of `dor_check` is `dor-rework`; an open pm-notes blocker entry is `owner-escalation`. `ceremony list` carries the verdict as `data.tier` with a per-ceremony `obligated` flag; `ceremony run` and `catch-up` record the tier facts each run consumed, and catch-up replays only obligated ceremonies. A checkout with no recorded lifecycle history resolves no verdict, keeps the delivered default tier facts, and obligates nothing beyond the full set.
 
 ## Measurement
 
@@ -299,5 +299,5 @@ The shipped surface has known composition gaps, stated here so you do not plan a
 - [State Layer](../spec/features/feature-state-layer.md) — the ledger, boundaries, and fenced writes behind the records.
 - [Retro Evidence Pipeline](../spec/features/feature-retro-pipeline.md) — the evidence plane the retro ceremony consumes.
 - [Retro Action Registry](../spec/features/feature-retro-action-registry.md) — the recorded actions the retro-evidence pass verifies against their artifacts.
-- [Machine-Readable Plan Schema](../spec/features/feature-plan-schema.md) — the plan `tier` declaration.
+- [Machine-Readable Plan Schema](../spec/features/feature-plan-schema.md) and [Change Contract](../spec/features/feature-contract.md) — the plan source and its `tier` declaration.
 - [Measurement Baseline](../spec/features/feature-measurement-baseline.md) — `MET-CEREMONY-SHARE` and the `comparisons[]` record.

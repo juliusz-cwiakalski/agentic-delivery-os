@@ -373,14 +373,22 @@ export type ChangeStorePort = {
   readonly restore: (file: string, bytes: string | undefined) => void;
 };
 
-/** The per-change lock seam; the lock lives outside the change folder (DEC-3). */
-export type ChangeLockPort = {
-  /** Atomically create the lock file; false when another writer holds it. */
-  readonly tryAcquire: (path: string) => boolean;
-  /** The held lock's age in milliseconds, or undefined when it is absent. */
-  readonly ageMs: (path: string) => number | undefined;
-  readonly release: (path: string) => void;
+/**
+ * The contract file store: the store port plus the folder listing the legacy
+ * check and the classification's replay read need (GH-435 AC-F7-4).
+ */
+export type ContractFileStore = ChangeStorePort & {
+  readonly listFolder: (folder: string) => readonly string[];
 };
+
+/** The per-change lock seam; the lock lives outside the change folder (DEC-3). */ export type ChangeLockPort =
+  {
+    /** Atomically create the lock file; false when another writer holds it. */
+    readonly tryAcquire: (path: string) => boolean;
+    /** The held lock's age in milliseconds, or undefined when it is absent. */
+    readonly ageMs: (path: string) => number | undefined;
+    readonly release: (path: string) => void;
+  };
 
 /** The commit the transaction hands the delivered primitive (AC-F4-1). */
 export type ChangeCommitRequest = {

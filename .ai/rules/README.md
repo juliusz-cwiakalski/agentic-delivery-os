@@ -23,7 +23,7 @@ ados_distribution: redistributable
 
 ## Rule index
 
-Agents (especially `@plan-writer` and `@coder`) should consult this index to determine which rule files to load for a given task.
+Agents (especially `@contract-author` and `@coder`) should consult this index to determine which rule files to load for a given task.
 
 | Task/Context | Rule File | Description |
 |---|---|---|

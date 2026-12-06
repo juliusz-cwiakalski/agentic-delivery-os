@@ -58,20 +58,21 @@ const runtime = (
 const run = async (
   runtimeValue: StateCommandRuntime,
   file = FILE,
-): Promise<Record<string, unknown> & { error?: { code?: string } }> => {
+): Promise<{ data?: Record<string, unknown>; error?: { code?: string } }> => {
   const definition = createStateCommandDefinition(runtimeValue);
+  // Q-2: a success answers the envelope's `{ data }`; a refusal answers `{ error }`.
   return (await definition.handler?.({
     positionals: ["repair", REF],
     flags: { "--file": file },
-  } as never)) as Record<string, unknown> & { error?: { code?: string } };
+  } as never)) as { data?: Record<string, unknown>; error?: { code?: string } };
 };
 
 describe("TC-STATE-020 the repair path", () => {
   test("a formatting-only edit is rewritten to canonical bytes and committed with trailers", async () => {
     const { runtime: value, recorded } = runtime(handEdited, healthy);
     const result = await run(value);
-    expect(result.outcome).toBe("formatting-only");
-    expect(result.commitSha).toBe("sha-repair");
+    expect(result.data?.outcome).toBe("formatting-only");
+    expect(result.data?.commitSha).toBe("sha-repair");
     const canonical = canonicalOpenItemsBytes(
       (() => {
         const parsed = parse(handEdited);

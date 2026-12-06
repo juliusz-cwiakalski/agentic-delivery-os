@@ -107,7 +107,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 187,
+  errorRowCount: 203,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
@@ -165,7 +165,10 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, and the eight per-style keys). GH-404 DM-3/DM-4: the two
   // additive lane worktree worker settings grow it by two more leaf keys.
   // GH-413 DM-6: the peak-pausing exception grows it by one more leaf key.
-  configurationKeyCount: 99,
+  // GH-435 DM-6: the command policy's declaration grows it by the
+  // `commandPolicy` branch and its one `allow` leaf; GH-426 DM-4 adds the one
+  // `lane.resume-start-bound` leaf.
+  configurationKeyCount: 101,
   opencode: {
     supportedOperations: [
       "spawn",

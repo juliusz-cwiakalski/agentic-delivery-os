@@ -143,6 +143,17 @@ export type ChangeRegisterGrammarRow = {
   readonly bodyStyle: "slug" | "numeric";
   readonly widths: readonly number[];
   readonly scoped: boolean;
+  /**
+   * The row's declared homes. Allocation reads the scope values from here; the
+   * register remains the only source (DEC-17, AC-F3-1).
+   */
+  readonly homes?: readonly { readonly scope: string; readonly allocator: string }[];
+  /** The declared allocation width; absent reads the smallest accepted width. */
+  readonly allocationWidth?: number;
+  /** The row's register status; absent reads `active`. */
+  readonly status?: string;
+  /** Whether the tool may mint this prefix; absent reads true. */
+  readonly allocatable?: boolean;
 };
 
 /** The injected identifier-grammar contract value (DEC-17). */
@@ -246,8 +257,14 @@ export type ChangeWriteReport = {
   readonly replayed: boolean;
 };
 
-/** One worker role a classified write records (DEC-2, AC-F2-3). */
-export const CHANGE_WRITER_ROLES = ["pm", "owner", "coder"] as const;
+/** One worker role a classified write records (DEC-2, AC-F2-3, AC-F2-6). */
+export const CHANGE_WRITER_ROLES = [
+  "pm",
+  "owner",
+  "coder",
+  "contract-author",
+  "acceptance-author",
+] as const;
 
 /** One declared writer role. */
 export type ChangeWriterRole = (typeof CHANGE_WRITER_ROLES)[number];
@@ -255,11 +272,11 @@ export type ChangeWriterRole = (typeof CHANGE_WRITER_ROLES)[number];
 /** The `change.classified` payload key set (EVT-CHANGE-CLASSIFIED). */
 export const CHANGE_CLASSIFIED_PAYLOAD_FIELDS = {
   required: ["flag", "reason"],
-  optional: ["reference", "changeRef"],
+  optional: ["reference", "changeRef", "flags", "revision"],
 } as const;
 
 /** The `contract.written` payload key set (EVT-CONTRACT-WRITTEN). */
 export const CONTRACT_WRITTEN_PAYLOAD_FIELDS = {
   required: ["revision", "sections", "reason", "throughCommand"],
-  optional: [],
+  optional: ["allocations", "aliases", "storedIds"],
 } as const;

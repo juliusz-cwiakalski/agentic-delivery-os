@@ -168,6 +168,8 @@ Memory changes ride normal delivery PRs.
 |---|---|
 | `agents/ceo/README.md` | you are ceo, or need coordinator and curator context |
 | `agents/pm/README.md` | you are pm, or need orchestration context |
+| `agents/contract-author/README.md` | you are contract-author, or need change-contract authoring context |
+| `agents/acceptance-author/README.md` | you are acceptance-author, or need acceptance-test authoring context |
 | `agents/coder/README.md` | you are coder, or need implementation context |
 | `agents/fixer/README.md` | you are fixer, or need failure-repair context |
 | `lessons/lesson-2026-001-ci-baseline-parity-tmpdir.md` | you run local gates (pnpm check, bun test) in any checkout |
