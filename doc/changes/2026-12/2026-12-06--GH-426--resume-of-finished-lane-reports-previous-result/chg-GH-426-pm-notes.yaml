@@ -1454,3 +1454,38 @@ notes:
       phase-9 snapshot."
     type: info
     date: "2026-12-06"
+  - text: "Second base merge (CEO-D-194 extended), merge commit 8ad6789fb with
+      parents cc70f71f8 and 1abb81877 (GH-464, the V-1 plan-read fix). tip
+      confirmed as 1abb8187 before starting; `git merge-tree --write-tree HEAD
+      origin/main-tools` named exactly TWO conflicting paths and no others:
+      doc/spec/features/feature-config-layer.md and doc/spec/nonfunctional.md.
+      Both are frontmatter conflicts only. Their content changes and this
+      change's are kept in full: config-layer keeps this change's tenth lane key
+      `lane.resume-start-bound` (its table row, the 'all ten keys are
+      policy-as-data' sentence and the 120000 default) AND the V-1 fix's
+      `parseConfigYaml` description for the two-entry-point parser; nonfunctional
+      keeps the V-1 fix's rewritten parser paragraph (the separate 262,144-visit
+      contract budget derived from the 256 KiB cap, so the configuration budget
+      is never widened) with this change's untouched rows around it.
+      `related_changes` on both pages become the UNION: config-layer gains
+      GH-426 and GH-464, nonfunctional gains GH-426 and GH-464.
+      RE-MEASURED FROM THE MERGED TREE: ERROR_TABLE 203 rows, the `dispatch`
+      kind 7, the delivered-rows metric 202, the two-segment allowlist 77, the
+      sync arithmetic BASELINE_ROWS.length + 169; contract baseline live and
+      pinned agree at errorRowCount 203 and configurationKeyCount 101 (the V-1
+      fix adds no configuration leaf: its contract budget is a constant, not a
+      key, so the count is unchanged by this merge). The V-1 fix adds NO error
+      identity (its plan-shaped refusal reuses the delivered identity), so every
+      count home and every additive snapshot set is unchanged from the first
+      merge resolution and no exclusion set needed a new row. Both sides' content
+      survives; no -X strategy, no force, no rewrite. Suites: the V-1 fix's own
+      suites (contract-plan-read-budget, contract-bounds, content-inventory) 23
+      pass; this change's suites 160 pass; the parity/conformance battery 192
+      pass; the fourteen shared-pin suites 490 pass; tests/checks 2068 pass;
+      tests/structure plus tests/conformance 2776 pass; tests/behaviour 9611 pass
+      with the single pre-commit index-state artifact (TC-WRITE-006, green after
+      the commit); pnpm typecheck 0 errors; check:boundaries and check:no-shell
+      clean; the doc gates 95 pass; doc distribution no drift; git diff --check
+      clean."
+    type: delivery
+    date: "2026-12-06"
