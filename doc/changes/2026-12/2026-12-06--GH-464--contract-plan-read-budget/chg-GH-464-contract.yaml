@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -82,8 +82,8 @@ work:
   phases:
     - id: "PH-01"
       title: "Fix the plan-read contract node budget"
-      goal: "Land the typed seam, route both contract reads through it, and pin the four readers with the at-the-cap test."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      goal: "Land the typed seam, route the plan read, the contract read and the anchor reader through it, and pin the readers with the at-the-cap test."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "packages/adapters/src/file/yaml-parser.ts"
         - "packages/adapters/src/file/index.ts"
@@ -95,12 +95,12 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Write the at-the-cap behaviour test over a generated contract, the plan-shaped control and the small-contract byte guard."
+          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case and the small-contract byte guard; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048)."
           paths:
             - {path: "tests/behaviour/contract-plan-read-budget.test.ts", edit: "add"}
-          verify: [{gate: "ts-test"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Add `parseContractYaml` over one shared parser walk and route the plan read and the production contract read through it."
+          action: "Add `parseContractYaml` over one shared parser walk, make `parseConfigYaml` stop selecting a budget from a label, and route the plan read, the production contract read and the anchor reader's contract targets through the seam."
           paths:
             - "packages/adapters/src/file/yaml-parser.ts"
             - "packages/adapters/src/file/index.ts"
@@ -121,18 +121,22 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile the plan-schema docs and record the release"
-      goal: "State the reader-side budget rule on the two current-truth pages and add the lockstep changeset."
-      criteria: ["AC-01"]
+      goal: "State the reader-side budget rule and the two-budget qualification on the four current-truth pages, and add the lockstep changeset."
+      criteria: ["AC-06"]
       paths:
         - "doc/spec/features/feature-plan-schema.md"
         - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/nonfunctional.md"
         - {path: ".changeset/gh-464-contract-plan-read-budget-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "State the reader-side budget rule on the plan-schema and contract pages."
+          action: "State the reader-side budget rule on the plan-schema and contract pages, and qualify the configuration page and the nonfunctional bounded-input control as the configuration-document budget, with contract documents at the 256 KiB-derived budget."
           paths:
             - "doc/spec/features/feature-plan-schema.md"
             - "doc/spec/features/feature-contract.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/nonfunctional.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-02-S02"
           action: "Add the lockstep minor changeset for the five fixed packages."
