@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 40
+revision: 41
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -505,7 +505,7 @@ work:
         - {path: "packages/core/src/domain/handover-draft.ts", edit: "add"}
         - "packages/core/src/domain/context-bundle.ts"
         - "packages/core/src/domain/contract-write.ts"
-        - {path: "packages/cli/src/commands/step.ts", edit: "add"}
+        - "packages/cli/src/commands/step.ts"
         - "packages/cli/src/production.ts"
         - {path: "tests/behaviour/step-handover-required.test.ts", edit: "add"}
         - {path: "tests/behaviour/handover-served.test.ts", edit: "add"}
