@@ -119,3 +119,52 @@ notes:
       PM classifies) in the contract reference."
     type: retro
     date: "2026-12-06"
+  - text: "Phase 3 test_planning: the security flag invoked @acceptance-author,
+      which accepted AC-01 and AC-02 without allocating a new criterion and
+      committed two authored-red acceptance files at commit 82ef0a0e3. TC-01
+      tests/checks/harness-lane-containment.test.ts evaluates the committed
+      .opencode/opencode.jsonc as data under the V2 ordered last-match rules,
+      wildcards, home expansion and external-directory-before-tool ordering: 5
+      pass / 8 fail on the base (external read, glob, grep, edit, state-root edit,
+      traversal, non-state-root home path, sibling worktree red; worktree and
+      state-root reads and in-worktree glob/grep green). TC-02
+      tests/behaviour/dispatch-tool-call-bound.test.ts drives the real runDispatch
+      path with an injected clock, an injected runningToolCallRead and a
+      recording terminate double: 5 pass / 4 fail on the base (over-bound,
+      one-millisecond-over, 10,000-character command line, unanswered-read
+      disclosure red; under-bound, long no-tool session, exactly-at-bound,
+      0-disabled and terminate-incapable green). The tests pin the seam the coder
+      must implement: DispatchPorts.toolCallBoundMs, DispatchPorts.runningToolCallRead
+      with its answer shape, the additive detail.commandLine and the
+      tool-call-bound: evidence-reference family. Contract revision 9 declared that
+      seam as API-4 and API-5, marked both acceptance files access read in the
+      phase paths, and narrowed every pre-PH-04 verify to an admission-green gate
+      so the authored-red window is delivery evidence rather than a merge gate,
+      with the single ts-aggregate in PH-04 once both files are green."
+    type: info
+    date: "2026-12-06"
+  - text: "Privacy repair during test_planning, caught before the readiness gate.
+      The committed acceptance fixture carried its synthetic home as a
+      home-directory literal, and this pm-notes note carried the real absolute
+      worktree path; scripts/checks/privacy-literals.ts (CI ts-invariants)
+      classified both
+      as private.absolute-user-path. The acceptance author rebuilt the fixture home
+      from path segments in commit 7dfa4c8693857b2af7f742c9f5215376dfa33ed0 and the
+      PM rewrote this note to a relative description. After the repair the privacy
+      scan reports 0 violations and tests/checks/privacy-literals.test.ts is 39
+      pass / 0 fail, and both acceptance files keep their exact red and green
+      splits. Note for the quality gate: pnpm check does not run privacy-literals,
+      manifest-privacy or memory-lint, so the CI ts-invariants commands must be run
+      explicitly in phase 9."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the acceptance seam. The contract was written before the
+      acceptance tests existed and therefore described a plausible seam
+      (dispatch-tool-call.ts plus the transcript reader) without the port names the
+      acceptance author then pinned; the author needed a four-write revise
+      (revision 6 to 9) to declare it. Improve: when a change carries the security
+      or data flag, sequence the acceptance author's criteria and seam report
+      before the contract's proofs and work are finalised, or require the contract
+      to declare the injection seam the acceptance tests will drive."
+    type: retro
+    date: "2026-12-06"

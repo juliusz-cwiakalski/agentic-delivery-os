@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -141,7 +141,7 @@ work:
           paths:
             - ".ados-claude/"
           verify: [{gate: "verify-claude-build"}]
-      verify: [{gate: "ts-typecheck"}, {gate: "verify-claude-build"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "verify-claude-build"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -191,7 +191,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the current-truth docs and record the release"
-      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations with the one full aggregate gate run in this phase once TC-01 and TC-02 are green. The CI ts-invariants job remains a recorded residual: its privacy-literals scan is red on the committed acceptance fixture's synthetic home path and the pm-notes absolute host path until the acceptance author and the PM correct their own artifacts, so the aggregate run does not include that scan and no phase cites it as an admission gate."
+      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations with the one full aggregate gate run in this phase once TC-01 and TC-02 are green. The CI `ts-invariants` privacy scan is green on the branch after the acceptance fixture's synthetic home path and the pm-notes host path were corrected, so `ts-invariants` is cited beside the one `ts-aggregate` that remains this phase's full gate."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-harness-adapters.md"
@@ -202,7 +202,7 @@ work:
         - id: "PH-04-S01"
           action: "State the permission block and its boundary on the harness-adapters page, the tool-call-bounded terminal arm on the dispatch-engine page, the state locations on the state-layer page and the operator note, and keep every page's `ados_distribution` marker current."
           verify: [{gate: "doc-distribution-guard"}]
-      verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
       handover:
         required: false
