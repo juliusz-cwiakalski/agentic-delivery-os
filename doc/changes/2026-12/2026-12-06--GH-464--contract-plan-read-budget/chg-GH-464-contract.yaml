@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -60,8 +60,8 @@ decisions:
    why: "One parser, one budget rule keyed on the document type; a file name or path can never select the budget.", consequences: ["The plan read, the production contract read and the anchor reader route through the seam.", "Two existing test parser ports that parse an above-budget contract move to the seam.", "`parseConfigYaml`'s label input no longer selects a budget; a caller that needs the contract budget calls `parseContractYaml`."], status: "accepted"}
   - {id: "DEC-03", question: "Which changeset bump does this fix take?", choice: "A minor bump on the five fixed packages, in one changeset.",
    why: "Every existing changeset in this repository is minor and the five packages version in lockstep.", consequences: ["The release note lists a minor for core, adapters, cli, mcp and opencode."], status: "accepted"}
-  - {id: "DEC-04", question: "How does the preflight anchor reader identify a contract citation target?", choice: "Its caller tests the target's basename against `CONTRACT_FILE_PATTERN` and calls `parseContractYaml`; the parser still infers nothing from a name.",
-   why: "The ticket extends the fix to any sibling reader that labels a contract by path, and an anchor inside an above-2,048-node contract would otherwise miss silently.", consequences: ["A contract citation resolves its anchor under the contract budget.", "A non-contract YAML target keeps the configuration budget."], status: "accepted"}
+  - {id: "DEC-04", question: "How does the preflight anchor reader identify a contract citation target?", choice: "`resolveAnchorInContent` itself tests the target basename against `CONTRACT_FILE_PATTERN` and calls `parseContractYaml` for a contract target and `parseConfigYaml` otherwise; the parser still infers nothing from a name.",
+   why: "The ticket extends the fix to any sibling reader that labels a contract by path, and an anchor inside an above-2,048-node contract would otherwise miss silently.", consequences: ["A contract citation resolves its anchor under the contract budget.", "A non-contract YAML target keeps the configuration budget.", "The basename test lives in the reader, so a direct call to `resolveAnchorInContent` observes it."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Do the current-truth pages keep a flat 2,048-node statement for the YAML parser?",
    default: "No; the configuration page and the nonfunctional bounded-input control are qualified as the configuration-document budget (2,048 nodes), and both state the contract-document budget as the 256 KiB-derived 262,144 visits. Both pages are in `goal.docs` and PH-02 writes the qualification."}
