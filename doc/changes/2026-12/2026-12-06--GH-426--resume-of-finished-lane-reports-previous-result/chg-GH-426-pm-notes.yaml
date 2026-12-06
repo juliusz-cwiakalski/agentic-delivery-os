@@ -6,8 +6,8 @@ branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
-  specification: { started: null, completed: 2026-12-06T09:40:59.250Z }
-  test_planning: { started: null, completed: 2026-12-06T09:42:15.905Z }
+  specification: { started: null, completed: 2026-12-06T12:13:44.875Z }
+  test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -522,4 +522,145 @@ notes:
       explicitly, because 'not entered' and 'entered and held' differ in what
       the block may do."
     type: retro
+    date: "2026-12-06"
+  - text: "Decision-critic verdict on TDR-0088 (R11 disposition): REWORK, with four
+      major findings and three minor/note ones, and a declared independence
+      caveat (same provider family, different model). CR-1: the record states as
+      FACT that the terminate act ends the run and publishes an end, but the
+      adapter's terminate signals only host processes whose argv carries the
+      session id or ticket title, the stream child has already closed at the
+      gate, an unmatched run leaves terminated=false and therefore the delivered
+      state-unverified arm, and a matched shutdown writes no end column; the
+      claim is an assumption and the capable-adapter residual is undeclared.
+      CR-2: a stall at collection whose run has already ended has no rule - the
+      restart arm's precondition is unsatisfiable and a completed run would
+      receive a stall verdict with a failed outcome, contradicting F-1 and
+      TDR-0052 DC-4's retained last sentence, and observedRun is undefined on
+      that path. CR-3: the delivered order checks leaseLost at gate entry, and
+      the amendment inserts a cadence-long hold (plus up to the 120 s start wait
+      on a restarted iteration) between that guard and the terminate act, so a
+      lease lost during the hold could signal the successor's client. CR-4:
+      production always composes the park hand-off before the stall gate (about
+      50 s of grace plus cadence), so the stated bound omits it, a stop during
+      the hold would not be honoured, and a quiet-but-working run can be
+      terminated one cadence after a stall verdict - the same evidence the spec
+      used against the no-advance rule. CR-5: D4/D6/D7's stands-verbatim claims
+      are false for TDR-0052 C-1, DC-2, DC-3 and C-8, and the neighbouring-
+      clause question is still shown open though PM ruling R6 settled it. CR-6:
+      the fit list omits dispatch-parity-stall-loop.test.ts:815-829 and
+      TC-RBIND-007 step 4 contradicts C-5's control classification. CR-7: the
+      park path appends a terminal record through the same write point and is
+      neither governed nor excluded, and the record's 'only signalling machinery
+      is the terminate act' is false. CR-8: wording notes. Verdict accepted, not
+      overridden: the critic's code facts are checkable and the direction (gate
+      the ladder rather than remove or reorder it) is not challenged."
+    type: decision
+    date: "2026-12-06"
+  - text: "Remediation of the REWORK verdict. A fourth errata round is commissioned
+      before the gate re-runs, in this order because each artifact consumes the
+      last: (1) specification v2.2 settles CR-1 by defining what a confirmed
+      termination may and may not claim (no fabricated end; a confirmed act with
+      no persisted end answers the delivered token with no terminal record and
+      declares the residual), CR-2 by routing an already-ended run at collection
+      to the completed-session path with the act and restart arm not taken and
+      observedRun set, CR-3 by re-evaluating the lease at the evaluation instant
+      before any act, CR-4 by anchoring the bound at the ladder's own entry
+      after the delivered park hand-off and declaring the quiet-run residual
+      with the measured evidence, and CR-7 by naming the park path out of scope;
+      (2) TDR-0088 is reworked to match, with CR-5's dispositions, CR-6's fit
+      cell and CR-8's wording; (3) the test plan gains the
+      completed-at-collection row, the lease-lost-during-the-hold row, a Row E
+      that composes peak, and the TC-RBIND-007 step 4 reword; (4) the plan
+      re-declaration aligns its scope and fixtures; (5) the critic re-runs on
+      the revised D1. The DoR gate runs iteration 2 only after all five. This is
+      still remediation of iteration 1, not a fourth gate iteration."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the DoR gate could not see the terminate act's real reach or the
+      park withhold, because both live in code paths the change does not edit;
+      the decision critic found them by reading the act the gated block
+      performs. Three successive artifacts (spec, record, test plan) had treated
+      'the end the terminate act publishes' as a fact after the spec asserted it
+      once. Lesson: a causal claim that one act produces another act's data must
+      be checked against the producing act's implementation, not inherited from
+      the artifact that introduced the sentence."
+    type: retro
+    date: "2026-12-06"
+  - text: "Specification v2.2 accepted (801 lines, was 704; DEC-1..DEC-19,
+      RSK-1..RSK-18, NFR-1..NFR-10, ten ACs with AC-F1-2 restated). DEC-16
+      settles the critique's CR-1: a confirmed terminate act may cause the run's
+      end and never publishes one; after a confirmed act the invocation re-reads
+      the run columns once within one lane.liveness-interval, and a published
+      end admits the terminal record while no such end yields the delivered
+      state-unverified token with no terminal record, no ordinal, and the lane
+      left active (RSK-15). DEC-17 settles CR-2: an end already observed at the
+      ladder's entry routes to the completed-session path - no ladder verdict,
+      no act, no ordinal, observedRun set, terminal record at that end (RSK-17)
+      - and C1 no longer admits a collection-time short-circuit. DEC-18 settles
+      CR-3 and CR-8: the lease and the truth read are re-evaluated at the
+      evaluation instant, immediately before any act. DEC-19 settles CR-4 and
+      CR-7: the bound is anchored at the ladder's entry behind the delivered
+      park withhold (80 000 ms on a capable adapter, 30 000 ms where no
+      terminate, the 50 000 ms withhold excluded), a stop issued during
+      collection is honoured first, the quiet-but-working residual is declared
+      with the measured evidence (RSK-16), and the park recovery path is out of
+      scope with its consequence stated (RSK-18). The false 'only signalling
+      machinery' claim is corrected to the one shared terminate operation."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan v2.0 accepted at PM review (2498 lines, 7 phases, 135 scope entries;
+      plan validate verdict=valid, readyForDevelopment=true, lint plan valid).
+      PR-1..PR-6 and finding 7 are closed: the six harness suites are PH-01
+      verify lines; PH-07's doc list carries the stall-ladder, lane-worktree and
+      shell statements with the corrected :116 citations and AGENTS.md declared
+      outside scope; a composition pin and a source-level no-wall-clock pin are
+      declared; the store builder and a new run-lifecycle generation fixture are
+      in PH-04 so TC-SACT-006 exercises the real columns; the stall-loop, watch
+      and restart-budget suites are in PH-05 with the TDR's cell ranges; and
+      TDR-0088 is declared in PH-01 with its post-commit evidence lines. The
+      plan's eight reported gaps are dispositioned: gap 1's reading stands and
+      is routed to the spec (now in v2.2); gap 2 is a one-line wording fix in
+      the record; gaps 3 and 4 are declared readings R-3 and the DEC-11 arm
+      reading; gap 5's control-suite fix is kept; gaps 6 to 8 are declared. A
+      targeted delta then follows the critic's four findings."
+    type: decision
+    date: "2026-12-06"
+  - text: "Decision-critic re-run on the revised D1: PASS_WITH_RISKS. The four
+      majors are closed - CR-1 true of the code and labelled ASSUMPTION, CR-2
+      total at the entry and inside the hold with C1 no longer admitting a
+      collection-time short-circuit, CR-3 the lease re-evaluated before every
+      act with Row H, CR-4 the entry anchor and arithmetic right with the
+      quiet-run residual declared. The verdict is accepted as a pass, and the
+      critic's own recommendation is followed: its new findings 1 to 4 are
+      corrected in the text before the coder phase because each is an ambiguity
+      or a figure the implementation would have to guess. F1: the unconfirmed
+      arm had two readings (no record versus a record at an observed end) -
+      settled as one bounded re-read after any act, a published end routing to
+      the completed-session path, and no published end taking that act's own
+      answer with no terminal record. F2: an end observed in the re-read counted
+      as the act's whatever its outcome, re-introducing CR-2's harm one window
+      later - now routed by outcome, interrupted to the ladder and succeeded or
+      failed to the completed-session path. F3: the delivered withhold is 60 000
+      ms at the defaults (two cadence steps), not 50 000, and the single
+      re-read's position inside its cadence is now stated. F4: a stop landing in
+      the hold or the act window is not honoured and is now declared. F5: a
+      terminate-capable adapter with no operation composed is named under the
+      no-capability arm. F6: the shutdown interruption's unsettleable row is
+      added to the residual. F7: four wording corrections. The critic also found
+      two cross-artifact errors: the plan's PH-05 bound row still states 50 000
+      where the spec states 80 000, and the test plan's TC-RBIND-007 step 4
+      moves a C-5 control that does not exist as a resumed-iteration open-pr
+      cell. Both are corrections in this round. No further critic loop is
+      commissioned: F1 adopts the critic's own recommended reading, and the
+      remainder are text fixes it scoped as correct-before-coding rather than as
+      reasons to reopen the choice."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM note on independence: the decision-advisor and the decision-critic
+      resolve to the same provider family (different models), which the critic
+      declared both times. Its findings were therefore checked against the code
+      by the artifact authors and by PM before being adopted, and every adoption
+      is recorded above with the code lines it rests on. Human acceptance of
+      TDR-0088 at the pull request remains the decisive review."
+    type: risk
     date: "2026-12-06"
