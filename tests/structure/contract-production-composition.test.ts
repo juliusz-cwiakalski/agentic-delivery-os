@@ -889,10 +889,7 @@ const boundaryForm = (scopeItems: number, statementLength: number): string =>
     "  docs: none",
     "  scope:",
     "    in:",
-    ...Array.from(
-      { length: scopeItems },
-      (_, index) => `      - "the interface ${String(index)}"`,
-    ),
+    ...Array.from({ length: scopeItems }, (_, index) => `      - "the interface ${String(index)}"`),
     "  nonGoals: []",
     "criteria:",
     '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
@@ -1219,8 +1216,8 @@ describe("TC-COMPOSE-435 a conversion past the capsule payload cap refuses throu
     expect(String(error?.summary)).toContain(String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES));
     expect(String(error?.summary)).toContain("cannot be split by section");
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
-    expect(
-      existsSync(join(composition.root, bigFolder, `chg-${EARLIER_REF}-contract.yaml`)),
-    ).toBe(false);
+    expect(existsSync(join(composition.root, bigFolder, `chg-${EARLIER_REF}-contract.yaml`))).toBe(
+      false,
+    );
   });
 });

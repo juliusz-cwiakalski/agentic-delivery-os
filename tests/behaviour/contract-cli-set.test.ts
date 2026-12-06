@@ -959,7 +959,7 @@ describe("TC-CLI-001c an over-cap command-path write refuses and leaves the stor
         "goal:",
         `  statement: "${"x".repeat(CONTRACT_MAX_BYTES)}"`,
         "  docs: none",
-        "  scope: {in: [\"the probe\"], interfaces: []}",
+        '  scope: {in: ["the probe"], interfaces: []}',
         "  nonGoals: []",
         "",
       ].join("\n"),

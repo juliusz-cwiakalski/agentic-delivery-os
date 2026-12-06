@@ -36,7 +36,11 @@ import {
   type ContractSection,
 } from "#contracts";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
-import { type ChangeIssue, type ChangeScannedString, identifierViolations } from "./change-open-items.js";
+import {
+  type ChangeIssue,
+  type ChangeScannedString,
+  identifierViolations,
+} from "./change-open-items.js";
 import {
   type ChangeCapsulePort,
   type ChangeGenerationFacts,

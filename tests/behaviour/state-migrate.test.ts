@@ -98,40 +98,42 @@ const PLAN = [
 const NOTES = LEDGER;
 
 /** An earlier-shape specification with `count` criteria rows (2-digit ids). */
-const bigSpec = (count: number): string => [
-  "# CHANGE SPECIFICATION",
-  "",
-  "## 1. SUMMARY",
-  "",
-  "One change converts its earlier files into one contract.",
-  "",
-  "## 17. ACCEPTANCE CRITERIA",
-  "",
-  "| ID | Criterion | Linked |",
-  "|----|-----------|--------|",
-  ...Array.from(
-    { length: count },
-    (_, index) =>
-      `| AC-${String(index + 1).padStart(2, "0")} | the criterion ${String(index + 1)} | F-1 |`,
-  ),
-  "",
-].join("\n");
+const bigSpec = (count: number): string =>
+  [
+    "# CHANGE SPECIFICATION",
+    "",
+    "## 1. SUMMARY",
+    "",
+    "One change converts its earlier files into one contract.",
+    "",
+    "## 17. ACCEPTANCE CRITERIA",
+    "",
+    "| ID | Criterion | Linked |",
+    "|----|-----------|--------|",
+    ...Array.from(
+      { length: count },
+      (_, index) =>
+        `| AC-${String(index + 1).padStart(2, "0")} | the criterion ${String(index + 1)} | F-1 |`,
+    ),
+    "",
+  ].join("\n");
 
 /** An earlier-shape test plan with `count` TC blocks; the conversion names each. */
-const bigTestPlan = (count: number): string => [
-  "# CHANGE TEST PLAN",
-  "",
-  ...Array.from({ length: count }, (_, index) => {
-    const id = `TC-${String(index + 1).padStart(3, "0")}`;
-    return [
-      `#### ${id} - the case ${String(index + 1)}`,
-      "",
-      "**Test file**: `tests/behaviour/probe.test.ts`",
-      `**Case**: \`"the case ${String(index + 1)}"\``,
-      "",
-    ].join("\n");
-  }),
-].join("\n");
+const bigTestPlan = (count: number): string =>
+  [
+    "# CHANGE TEST PLAN",
+    "",
+    ...Array.from({ length: count }, (_, index) => {
+      const id = `TC-${String(index + 1).padStart(3, "0")}`;
+      return [
+        `#### ${id} - the case ${String(index + 1)}`,
+        "",
+        "**Test file**: `tests/behaviour/probe.test.ts`",
+        `**Case**: \`"the case ${String(index + 1)}"\``,
+        "",
+      ].join("\n");
+    }),
+  ].join("\n");
 
 const yaml: ContractYamlPort = {
   parse: (text) => {

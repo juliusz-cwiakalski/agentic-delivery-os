@@ -77,7 +77,10 @@ const seedValue = (): { goal: { statement: string; scope: { in: string[] } } } =
 /** A contract above the configuration parser's 2,048-node budget, under the cap. */
 const largeValue = (): Record<string, unknown> => {
   const value = seedValue();
-  value.goal.scope.in = Array.from({ length: 3_000 }, (_, index) => `the interface ${String(index)}`);
+  value.goal.scope.in = Array.from(
+    { length: 3_000 },
+    (_, index) => `the interface ${String(index)}`,
+  );
   return value;
 };
 
