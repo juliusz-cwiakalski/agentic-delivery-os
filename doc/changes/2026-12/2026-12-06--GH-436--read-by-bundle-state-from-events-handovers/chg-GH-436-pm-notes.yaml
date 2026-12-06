@@ -653,7 +653,7 @@ notes:
     type: retro
     date: "2026-12-06"
   - text: "DoR iteration 3 verdict: NOT_READY with Pause Required: yes
-      (readiness-review/readiness-iter-3.md; 1 critical, 3 major, 2 minor, 2 nit).
+      (readiness-review/readiness-iter-3.md; 1 critical, 3 major, 4 minor, 3 nit).
       Facets PASS: spec_completeness, ac_quality, test_traceability,
       decision_capture, dod_defined. FAIL: plan_coverage,
       cross_artifact_consistency, system_spec_consistency,
