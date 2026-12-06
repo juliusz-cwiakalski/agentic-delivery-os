@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -137,14 +137,14 @@ work:
         - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the narrower no-search instruction (no search for state outside the change folder's declared discovery path and the product roots). The phase closes only when TC-03's own run is green; record the green split in pm-notes as this phase's delivery evidence."
+          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the narrower no-search instruction (no search for state outside the change folder's declared discovery path and the product roots)."
           paths:
             - ".opencode/agents/"
             - "packages/core/src/domain/dispatch-prompt.ts"
             - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "Regenerate the Claude plugin from the edited definitions so the generated tree is current."
+          action: "Regenerate the Claude plugin from the edited definitions so the generated tree is current. The phase closes only when TC-03's own run is green; record the green split in pm-notes as this phase's delivery evidence."
           paths:
             - ".ados-claude/"
           verify: [{gate: "verify-claude-build"}]
