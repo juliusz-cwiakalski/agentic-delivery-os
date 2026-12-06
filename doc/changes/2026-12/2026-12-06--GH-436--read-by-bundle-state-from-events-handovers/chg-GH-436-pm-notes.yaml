@@ -652,3 +652,82 @@ notes:
       point of observation, and step.done was delivered three phases later."
     type: retro
     date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: NOT_READY with Pause Required: yes
+      (readiness-review/readiness-iter-3.md; 1 critical, 3 major, 2 minor, 2 nit).
+      Facets PASS: spec_completeness, ac_quality, test_traceability,
+      decision_capture, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. Six of the ten
+      iteration-2 findings are closed outright: the live surfaces and the
+      pending-changeset disposition, the handover ordering and AC-11, the broad
+      folders with the named phase-family suites and conformance pins, the stale
+      PM notes, the events nit, and the AC-32 target line. Convergence is real:
+      12 findings at iteration 1 with 1 critical and 5 major, 10 at iteration 2
+      with 1 critical and 4 major, 10 at iteration 3 with 1 critical and 3 major.
+      The critical: DEC-30 says the new CI job's only pin is the new battery
+      check and keeps it out of TS_JOBS, which is false, because the live job set
+      is pinned exactly by tests/fixtures/pins/workflow-topology.json and four
+      exact-set assertions (ci-topology-pin, merge-suite-discovery, ci-checks,
+      namespace-gate-binding, privacy-ci-wiring, license-ci-binding), and those
+      files are declared by no phase; adding the job turns them red, updating
+      them makes AC-41 fault 2 turn several checks red instead of one. The three
+      majors: PH-11 still carries no executor, so the coder prompt and run-plan
+      run it as the coder while pm.md names no toolsmith, and DEC-18 remains
+      prose rather than a modeled mechanism; PROOF-36 observes the oldest commit
+      on the change branch, which includes artifact commits and does not exclude
+      an implementation file, and DEC-26 has the coder staging the suite while
+      the acceptance author's own definition has the author commit it; and AC-42
+      is correctly out of PH-13 but has no declared closeout home. The minors and
+      nits: AC-08 still cites the deleted PH-01-S01; six paths carry duplicate
+      add declarations across two phases; goal.docs omits AGENTS.md,
+      .opencode/README.md, doc/00-index.md and
+      feature-monorepo-scaffold-toolchain.md, whose sentence that the job set is
+      unchanged the new job falsifies; AC-41 fault 3 also turns the aggregate
+      chain pin red; the pm-notes phases map cannot express the deferred
+      acceptance act; and this review's own lint event is uncommitted."
+    type: decision
+    date: "2026-12-06"
+  - text: "The lane stops here at the definition-of-ready gate with the three-pass cap
+      reached, and nothing is skipped or hand-edited. Two classes block, and both
+      are the owner's. First, the owner gate: typed question ref 1 (open-items
+      revision 5) is the decision-61 signature for the .github/workflows/ci.yml
+      edit, it has no default, it is unanswered, and silence never clears it; the
+      scenario that opened it is not a defect but a rule. Second, the material
+      findings above, which are concrete and fixable but would take a fourth
+      remediation pass, and the cap exists to stop a loop. State on the branch:
+      head 792db56b9 plus the local commits of this run, four phases complete
+      (clarify_scope, specification, test_planning, delivery_planning), contract
+      revision 36 with lint change and plan validate green and preflight 7 of 7
+      with 79 commands and 0 misses, tree clean apart from command-owned events
+      and the untracked iteration-3 verdict. Nothing is pushed and no pull request
+      exists. The recommendation, in order: the owner signs question ref 1 (or
+      instructs the PM to record the signature), and authorizes one further
+      readiness pass as a recorded cap raise, at which point the four blocking
+      items are a declared CI-topology pin set with a fault set that names the
+      exact red checks, a modeled PH-11 toolsmith dispatch, a PROOF-36 observable
+      scoped to the first delivery commit with the acceptance author as its
+      committer, and a declared closeout home for AC-42. Without the cap raise the
+      alternative is to narrow the change: drop the CI-job wiring and the
+      environment-bound add-ons from this ticket and ship them as their own small
+      change, which removes the critical, the owner gate and AC-41 entirely, and
+      leaves T3's six parts intact."
+    type: blocker
+    date: "2026-12-06"
+  - text: "retro: three readiness passes on one artifact is the wrong shape for a change
+      this large, and the cost is visible. Each pass found real defects, and each
+      remediation created new ones in the same seam, because a 42-criterion
+      contract with 13 phases and 43 obligations is being reviewed as a whole on
+      every pass and every edit moves a cross-reference. The gate is doing its job
+      and the process around it is not: the cap exists to bound the loop, but the
+      loop is bounded at the wrong unit, since the defects in iterations 2 and 3
+      sit almost entirely in the four sections that the flags and the environment
+      add-ons touch. Lesson for the epic: when a ticket carries an
+      environment-bound or ci surface, split the CI wiring into its own change
+      before the contract is written, or review the affected sections
+      differentially after the first pass rather than re-reading all 42 criteria.
+      The second lesson is the one the owner should hear plainly: a plan that
+      edits the CI job set inherits a pin surface nobody had declared, and that
+      surface should be enumerated at intake from the pin fixtures, not discovered
+      by the third readiness pass."
+    type: retro
+    date: "2026-12-06"
