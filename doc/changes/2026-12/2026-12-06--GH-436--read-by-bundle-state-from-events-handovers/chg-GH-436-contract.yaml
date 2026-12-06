@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 43
+revision: 44
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -118,8 +118,8 @@ criteria:
   - {id: "AC-37", type: "example", statement: "Given the retired phase family and the envelope v3, when the change lands, then the MCP surface mirror, verify change, spend, the retro readers and closeout still pass their own suites, and the four documented shell fallbacks still exist and invoke no CLI verb."}
   - {id: "AC-38", type: "example", statement: "Given a stored contract over the 65536-byte machine bound, when contract show renders it for a person, then each section the bounded branch omitted is printed as its total count with one explicit omission line naming the bound, no section prints none, and a contract under the bound renders exactly as its base render does."}
   - {id: "AC-39", type: "example", statement: "Given a contract whose YAML carries more nodes than the configuration budget, when the plan source is read through the contract projection, then the plan validates and the commit scope is the contract projection, while a plan-shaped document read by the same seam keeps the configuration node budget."}
-  - {id: "AC-42", type: "example", statement: "Given the change is merged, when the post-merge observation is taken, then the integration branch is observed once after the merge — the aggregate chain ran the new checks and the branch head is green — and the observation is recorded as one pm-notes notes: entry at dod_check and audited at closeout, and it gates nothing at delivery."}
-  - {id: "AC-43", type: "example", statement: "Given the change reaches PH-11, when that phase runs, then the definition edits were authored by @toolsmith through the PM's dispatch and committed before the coder's first PH-11 step, pm.md names that dispatch for later changes, and no PH-11 coder step edits a definition, so no run of run-plan hands prompt authoring to the coder."}
+  - {id: "AC-42", type: "example", statement: "Given the change is merged, when the post-merge observation is taken, then the integration branch is observed once after the merge — the aggregate chain ran the new checks and the branch head is green — and the PM records the observation as one pm-notes notes: entry at dod_check that the pull-request body cites, and it gates nothing at delivery."}
+  - {id: "AC-43", type: "example", statement: "Given the change reaches PH-11, when that phase runs, then the definitions are authored by @toolsmith through the PM's dispatch and committed before the coder is invoked for PH-11, pm.md names that dispatch for later changes, and no PH-11 coder step edits a definition, so no run of run-plan hands prompt authoring to the coder."}
 facts:
   - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
