@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 11
+revision: 12
 generatedBy: "contract set@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -16,7 +16,7 @@ goal:
     in:
       - "A typed `parseContractYaml` seam in the file adapter whose node budget is the document kind, beside a `parseConfigYaml` that keeps the configuration budget and never selects one from a label or a file name."
       - "The plan read in `packages/cli/src/edge.ts`, and the contract read and the anchor reader in `packages/cli/src/production.ts`, routed through that seam."
-      - "An at-the-cap behaviour test over a generated above-2,048-node contract whose extra nodes sit outside `work`, with a plan-shaped control, an anchor case, and the two existing above-budget parser ports moved to the seam."
+      - "An at-the-cap behaviour test over a generated above-2,048-node contract whose extra nodes sit outside `work`, with a plan-shaped control, an anchor case, a production contract-read case, and the two existing above-budget parser ports moved to the seam."
       - "The plan-schema, contract, configuration-layer and nonfunctional pages reconciled with the two-budget rule, and the lockstep changeset."
     interfaces:
       - {id: "API-01", surface: "`@delivery-os/adapters/file` `parseContractYaml`", impact: "added", contract: "Parses one YAML 1.2 document under the contract node budget and returns the unchanged `ParsedConfig` shape; `parseConfigYaml` keeps the configuration budget and infers no budget from a label or a name."}
