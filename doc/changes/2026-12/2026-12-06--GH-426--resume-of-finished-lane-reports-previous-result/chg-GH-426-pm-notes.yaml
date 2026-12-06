@@ -7,7 +7,7 @@ delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
   specification: { started: null, completed: 2026-12-06T12:13:44.875Z }
-  test_planning: { started: null, completed: 2026-12-06T12:18:27.569Z }
+  test_planning: { started: null, completed: 2026-12-06T12:52:07.670Z }
   delivery_planning: { started: null, completed: 2026-12-06T12:19:21.906Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -697,87 +697,133 @@ notes:
       mechanical correction or a dispatch on a fresh budget."
     type: risk
     date: "2026-12-06"
-  - text: "Operational anomaly recorded for the owner because it is the same class of
-      defect this change exists to remove: the first attempt of `jaiship phase
-      complete GH-426 delivery_planning` wrote its registry record and created its
-      commit (7691c3584), then exited 2 with `state.lock.busy`; a second attempt
-      reported outcome=no-op with reconciliation.completed=existing-completion. A
-      non-zero exit therefore did not mean nothing happened. The contention itself
-      is real and explained: the live `jaiship dispatch GH-426` wrapper renews this
-      lane's lease through the same store fence, so a completion needing the fence
-      collides with a renewal in bursts (the change-lock directory is empty between
-      holds, which is why refusals are intermittent). PM did not stop the wrapper
-      and did not create a ticket for it: tracker creation is the owner's decision."
+  - text: "Operational anomaly recorded for the owner because it is the same class
+      of defect this change exists to remove: the first attempt of `jaiship
+      phase complete GH-426 delivery_planning` wrote its registry record and
+      created its commit (7691c3584), then exited 2 with `state.lock.busy`; a
+      second attempt reported outcome=no-op with
+      reconciliation.completed=existing-completion. A non-zero exit therefore
+      did not mean nothing happened. The contention itself is real and
+      explained: the live `jaiship dispatch GH-426` wrapper renews this lane's
+      lease through the same store fence, so a completion needing the fence
+      collides with a renewal in bursts (the change-lock directory is empty
+      between holds, which is why refusals are intermittent). PM did not stop
+      the wrapper and did not create a ticket for it: tracker creation is the
+      owner's decision."
     type: info
     date: "2026-12-06"
   - text: "Phase 5 (dor_check) could not run, and the lane stops there. The
-      @readiness-reviewer seat returned 'Weekly/Monthly Limit Exhausted' with its
-      reset at 2026-12-11T13:53:15Z, the same exhaustion that ended the
+      @readiness-reviewer seat returned 'Weekly/Monthly Limit Exhausted' with
+      its reset at 2026-12-11T13:53:15Z, the same exhaustion that ended the
       plan-writer and decision-advisor seats; the seats are model-bound in
-      provisioning, so no retry succeeds before the reset. The gate is not skipped
-      and is not self-assessed: artifact phases 1 to 4 are complete and every
-      mechanical check PM can run is green (plan validate verdict=valid with
-      readyForDevelopment=true, lint plan valid, lint GH-426 conforms, and the
-      four phase-completion records present), but the adversarial critique that
-      phases 2 to 4 exist to satisfy has not been performed on the v2.3 artifacts.
-      The delivery phase, the documentation reconciliation, the review, the
-      gates, the DoD check and the pull request are all downstream of it and are
-      therefore also not started. Resume point: run the DoR gate on the current
-      tree after the reset, then follow the normal order. A typed question is
-      published on the change arm with this default and this expiry."
+      provisioning, so no retry succeeds before the reset. The gate is not
+      skipped and is not self-assessed: artifact phases 1 to 4 are complete and
+      every mechanical check PM can run is green (plan validate verdict=valid
+      with readyForDevelopment=true, lint plan valid, lint GH-426 conforms, and
+      the four phase-completion records present), but the adversarial critique
+      that phases 2 to 4 exist to satisfy has not been performed on the v2.3
+      artifacts. The delivery phase, the documentation reconciliation, the
+      review, the gates, the DoD check and the pull request are all downstream
+      of it and are therefore also not started. Resume point: run the DoR gate
+      on the current tree after the reset, then follow the normal order. A typed
+      question is published on the change arm with this default and this
+      expiry."
     type: blocker
     date: "2026-12-06"
   - text: "Resumed on a fresh dispatch with the judgment seats moved to
-      deepseek/deepseek-flash for the duration. The stray `&1` was deleted on the
-      owner's instruction and not committed. Divergence at resume: HEAD 13 commits
-      ahead of origin/main-tools and 1 behind (base cf545753f, main-tools
-      0f40b599); the pr_creation sync is unspent and handles it. The typed question
-      about the unavailable seat is answered by events and is closed with the
-      gate's own result."
+      deepseek/deepseek-flash for the duration. The stray `&1` was deleted on
+      the owner's instruction and not committed. Divergence at resume: HEAD 13
+      commits ahead of origin/main-tools and 1 behind (base cf545753f,
+      main-tools 0f40b599); the pr_creation sync is unspent and handles it. The
+      typed question about the unavailable seat is answered by events and is
+      closed with the gate's own result."
     type: info
     date: "2026-12-06"
-  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md):
-      3 blocking (1 critical, 2 major), 5 advisory. 2-B1 critical: TC-RBIND-002
-      Row A and TC-RBIND-003 assert partial at exit 1 over an open pull request
-      whose URL resolves, but the delivered artifact-first derivation answers
-      pr-open (projection success, exit 0) carrying the harness outcome
-      premature-end; both cases would fail WITH the change present, and the
-      TC-RBIND-001 versus TC-RBIND-003 non-vacuity argument collapses because the
-      completion marker does not gate the artifact arm; TC-RBIND-003 also
-      contradicts AC-F1-3's own `with no decisive artifact read` condition. The fix
-      is attribution, not a token difference: TC-RBIND-002 Row A must assert the
-      answer at E_new with observedRun {startedAt: B_new, endedAt: E_new} and the
-      run's own message M2 rather than M1, at whatever token the derivation
-      answers; TC-RBIND-003 must remove the decisive artifact so partial and
-      premature-end are the truthful classifier outcome, and R-2 must be rebuilt
-      around the artifact read rather than the marker. 2-B2 major: the park
-      recovery path's parked-lease-lost return appends NO terminal record (the
-      write point's !leaseLost guard at dispatch.ts:1319 refuses it), which the
-      spec states and the record's own Context says; TDR-0088 D7 and test-plan CB-5
-      group it with the record-appending returns, and D7's citation range misses
-      :1916-1923. 2-B3 major: TDR-0088 D1 item 2, the `rule stated exactly`, omits
-      the outcome routing and mislabels C0d/C0e/C0f - it says any end found in the
-      re-read is the ladder's, where the spec routes only an interrupted end to the
-      ladder, succeeded/failed to the completed-session path, and no end to the
-      act's own answer. Advisories: 2-A1 the test plan's reference summary still
-      cites spec v2.0 and the old ranges; 2-A2 the record's Rows A to H references
-      versus the test plan's A to J; 2-A3 TC-RBIND-001's precondition describes a
-      close after B_new while the guarded runner closes at once; 2-A4 the plan
-      header cites test plan v2.0 and TDR-0088 494 lines; 2-A5 the test plan's v2.2
-      history note still says a 50 000 ms withhold. Iteration-1 closure: 1-B1 is
-      not fully closed (its residual is 2-B1); 1-B2 to 1-B9 are closed, with 2-B2
-      and 2-B3 as record-text residuals of 1-B3. Reopen target: test_planning
-      (2-B1 and CB-5); the record's D1/D7 are corrected out-of-band before PH-01
-      stages it; specification is not reopened (the spec is correct on both
-      points)."
+  - text: "DoR iteration 2 verdict: NOT_READY
+      (readiness-review/readiness-iter-2.md): 3 blocking (1 critical, 2 major),
+      5 advisory. 2-B1 critical: TC-RBIND-002 Row A and TC-RBIND-003 assert
+      partial at exit 1 over an open pull request whose URL resolves, but the
+      delivered artifact-first derivation answers pr-open (projection success,
+      exit 0) carrying the harness outcome premature-end; both cases would fail
+      WITH the change present, and the TC-RBIND-001 versus TC-RBIND-003
+      non-vacuity argument collapses because the completion marker does not gate
+      the artifact arm; TC-RBIND-003 also contradicts AC-F1-3's own `with no
+      decisive artifact read` condition. The fix is attribution, not a token
+      difference: TC-RBIND-002 Row A must assert the answer at E_new with
+      observedRun {startedAt: B_new, endedAt: E_new} and the run's own message
+      M2 rather than M1, at whatever token the derivation answers; TC-RBIND-003
+      must remove the decisive artifact so partial and premature-end are the
+      truthful classifier outcome, and R-2 must be rebuilt around the artifact
+      read rather than the marker. 2-B2 major: the park recovery path's
+      parked-lease-lost return appends NO terminal record (the write point's
+      !leaseLost guard at dispatch.ts:1319 refuses it), which the spec states
+      and the record's own Context says; TDR-0088 D7 and test-plan CB-5 group it
+      with the record-appending returns, and D7's citation range misses
+      :1916-1923. 2-B3 major: TDR-0088 D1 item 2, the `rule stated exactly`,
+      omits the outcome routing and mislabels C0d/C0e/C0f - it says any end
+      found in the re-read is the ladder's, where the spec routes only an
+      interrupted end to the ladder, succeeded/failed to the completed-session
+      path, and no end to the act's own answer. Advisories: 2-A1 the test plan's
+      reference summary still cites spec v2.0 and the old ranges; 2-A2 the
+      record's Rows A to H references versus the test plan's A to J; 2-A3
+      TC-RBIND-001's precondition describes a close after B_new while the
+      guarded runner closes at once; 2-A4 the plan header cites test plan v2.0
+      and TDR-0088 494 lines; 2-A5 the test plan's v2.2 history note still says
+      a 50 000 ms withhold. Iteration-1 closure: 1-B1 is not fully closed (its
+      residual is 2-B1); 1-B2 to 1-B9 are closed, with 2-B2 and 2-B3 as
+      record-text residuals of 1-B3. Reopen target: test_planning (2-B1 and
+      CB-5); the record's D1/D7 are corrected out-of-band before PH-01 stages
+      it; specification is not reopened (the spec is correct on both points)."
     type: decision
     date: "2026-12-06"
-  - text: "retro: two consecutive gates found the same class of defect in a different
-      place - iteration 1 found the end rule contradictory, iteration 2 found two
-      cases asserting a token the delivered derivation cannot return. Both are
-      artifacts describing delivered behaviour without replaying the consumer. The
-      lesson from CR-1 is not yet internalised at the test-plan layer: an assertion
-      about what a command answers must be derived from the derivation's own arms,
-      not from the token the case's narrative wants."
+  - text: "retro: two consecutive gates found the same class of defect in a
+      different place - iteration 1 found the end rule contradictory, iteration
+      2 found two cases asserting a token the delivered derivation cannot
+      return. Both are artifacts describing delivered behaviour without
+      replaying the consumer. The lesson from CR-1 is not yet internalised at
+      the test-plan layer: an assertion about what a command answers must be
+      derived from the derivation's own arms, not from the token the case's
+      narrative wants."
     type: retro
+    date: "2026-12-06"
+  - text: "PM-authored correction of TDR-0088 (recorded as a deviation, with its
+      cause): the @decision-advisor seat is still budget-exhausted (reset
+      2026-12-11), so PM applied the gate's three prescribed corrections
+      mechanically and verified them against spec v2.3's C-block. (1) D1 item 2
+      now routes an end found in the act's re-read by its own outcome -
+      interrupted to the ladder (C0d), succeeded/failed to the completed-session
+      path (C0e) - and states the no-end answer as the act's own for both a
+      confirmed and an unconfirmed act (C0f); the C0d/C0e/C0f labels are
+      corrected. (2) D7, the accepted-risk row and negative-outcome item 7 now
+      name only the window-end refusal and the absent-park return as
+      record-appending and out of scope, with the parked-lease-lost return
+      appending none by the :1319 guard, cited at :1916-1923. (3) The Rows A to
+      H references in the record's current proof surface are now Rows A to J
+      (six occurrences); the two historical 'Rows F to H' citations of the v2.2
+      remediation are left as history. No other statement was touched, and the
+      record stays Proposed with decision_date null."
+    type: decision
+    date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md).
+      Zero blocking findings; seven advisories, all documentation-quality and
+      none able to falsify a delivery test, a review finding or an AC check. The
+      three iteration-2 blockers are closed on the text and the code: 2-B1 -
+      TC-RBIND-002 Row A now asserts attribution at the derivation's own token
+      (pr-open, exit 0) with observedRun {B_new, E_new} and M2 rather than M1,
+      and TC-RBIND-003 removes the decisive artifact so partial with
+      premature-end is truthful, with the non-vacuity argument rebuilt on the
+      artifact read; 2-B2 - D7, the accepted-risk row, negative-outcome item 7
+      and CB-5 now name only the window-end refusal and absent-park returns as
+      record-appending, with the parked-lease-lost return appending none by the
+      :1319 guard; 2-B3 - D1 item 2 routes an end found in the act's re-read by
+      its own outcome exactly as Appendix B C0d/C0e/C0f. Also verified: the
+      figures and identifiers agree across all four artifacts, the ten ACs are
+      each non-vacuous, the totality covers every rung including both no-act
+      compositions, the stop-window exposure and the post-park iteration versus
+      the park path's own returns, the four gate facets pass, and the seven
+      phases keep the layering with the changeset and TDR-0088 in PH-01, the
+      store builder in PH-04 and the resume-cell fit in PH-05. The gate ran
+      three iterations; this is the third and it passes, so no escalation is
+      needed."
+    type: decision
     date: "2026-12-06"

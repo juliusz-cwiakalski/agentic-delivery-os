@@ -62,6 +62,11 @@
 # specification, and this revision was written against that v2.3 text and
 # reads from it. The phase count, ids, order, layering and every phase's file
 # set are unchanged. What this revision aligns, and where:
+#   - CORRECTED IN PLACE AFTER DOR ITERATION 2 (advisory 2-A4): the sources
+#     block now names test plan v2.4 (1309 lines) and TDR-0088 (525 lines,
+#     TRACKED), and PH-01 carries the record-landing condition the iteration-2
+#     gate required (findings 2-B2 and 2-B3). No phase, scope entry, fixture,
+#     or stop condition moved;
 #   - THE BOUND FIGURES (spec F3; NFR-10; DEC-19): the delivered withhold is
 #     60 000 ms at the defaults, ceil(50 000 / 30 000) = 2 renewal steps of
 #     30 000 ms, shown separately; the ladder's own wait from its entry is
@@ -145,7 +150,7 @@
 #   not readable and its statements were the critique's findings as the PM
 #   relayed them; at plan v2.2 every statement this delta adds is taken from
 #   the v2.3 sections named above;
-#   chg-GH-426-test-plan.md (v2.0, 1291 lines: 34 cases in six families,
+#   chg-GH-426-test-plan.md (v2.4, 1309 lines: 34 cases in six families,
 #   TC-RBIND-001..010, TC-RSTART-001..007, TC-ROBS-001..004,
 #   TC-SACT-001..006, TC-RCLOSE-001..006, TC-RGATE-001; the fixture vocabulary
 #   of section 6; the automation table of section 7; the gate-evidence plan of
@@ -153,7 +158,7 @@
 #   readiness-review/readiness-iter-1.md (9 blocking, 11 advisory, 6
 #   plan-routed findings);
 #   doc/decisions/TDR-0088-stall-ladder-resumed-iteration-amends-tdr-0051-
-#   tdr-0052.md (494 lines, Proposed, decision_date null, UNTRACKED on this
+#   tdr-0052.md (525 lines, Proposed, decision_date null, TRACKED on this
 #   branch while its doc/decisions/00-index.md row is committed at 8105c8ee);
 #   chg-GH-426-pm-notes.yaml (the intake decisions, the doc-risk inventory, the
 #   PM rulings P-1 (how `unknown` renders), P-2 (the default seam, three
@@ -467,7 +472,14 @@
 #   PH-01 contracts, the config catalog key, the error identity with the pin
 #         movement it forces, the TDR-0088 record, and the changeset (every
 #         later phase consumes them; the record and the changeset exist before
-#         any gate can run);
+#         any gate can run). The record is staged only when its D1 item 2 states
+#         the outcome routing an end found in the act's re-read follows
+#         (interrupted to the ladder, succeeded or failed to the
+#         completed-session path, no end to the act's own answer) and its D7
+#         names only the window-end refusal and the absent-park return as
+#         record-appending, the parked-lease-lost return appending none by the
+#         :1319 guard. Those are DoR iteration 2 findings 2-B2 and 2-B3,
+#         corrected in the record before PH-01 lands;
 #   PH-02 the pure domain rules (the one failure-classification row, the
 #         run-lifecycle comparison, the status predicate, the `final`
 #         comparison);
