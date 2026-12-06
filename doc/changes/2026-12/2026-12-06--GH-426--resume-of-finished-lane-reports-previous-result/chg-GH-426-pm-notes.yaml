@@ -697,3 +697,33 @@ notes:
       mechanical correction or a dispatch on a fresh budget."
     type: risk
     date: "2026-12-06"
+  - text: "Operational anomaly recorded for the owner because it is the same class of
+      defect this change exists to remove: the first attempt of `jaiship phase
+      complete GH-426 delivery_planning` wrote its registry record and created its
+      commit (7691c3584), then exited 2 with `state.lock.busy`; a second attempt
+      reported outcome=no-op with reconciliation.completed=existing-completion. A
+      non-zero exit therefore did not mean nothing happened. The contention itself
+      is real and explained: the live `jaiship dispatch GH-426` wrapper renews this
+      lane's lease through the same store fence, so a completion needing the fence
+      collides with a renewal in bursts (the change-lock directory is empty between
+      holds, which is why refusals are intermittent). PM did not stop the wrapper
+      and did not create a ticket for it: tracker creation is the owner's decision."
+    type: info
+    date: "2026-12-06"
+  - text: "Phase 5 (dor_check) could not run, and the lane stops there. The
+      @readiness-reviewer seat returned 'Weekly/Monthly Limit Exhausted' with its
+      reset at 2026-12-11T13:53:15Z, the same exhaustion that ended the
+      plan-writer and decision-advisor seats; the seats are model-bound in
+      provisioning, so no retry succeeds before the reset. The gate is not skipped
+      and is not self-assessed: artifact phases 1 to 4 are complete and every
+      mechanical check PM can run is green (plan validate verdict=valid with
+      readyForDevelopment=true, lint plan valid, lint GH-426 conforms, and the
+      four phase-completion records present), but the adversarial critique that
+      phases 2 to 4 exist to satisfy has not been performed on the v2.3 artifacts.
+      The delivery phase, the documentation reconciliation, the review, the
+      gates, the DoD check and the pull request are all downstream of it and are
+      therefore also not started. Resume point: run the DoR gate on the current
+      tree after the reset, then follow the normal order. A typed question is
+      published on the change arm with this default and this expiry."
+    type: blocker
+    date: "2026-12-06"
