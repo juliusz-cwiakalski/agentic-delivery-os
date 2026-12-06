@@ -216,6 +216,8 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
       "restart-budget-exceeded",
       "resume-uneconomical",
       "lifecycle-push-failure",
+      // GH-426 DM-3: the not-observed resume outcome's one row.
+      "resume-not-started",
     ]);
     const row = classifyDispatchFailure({ kind: "lifecycle-push-failure" });
     // The pinned row of spec Appendix B, verbatim, in the delivered table shape.
@@ -230,6 +232,17 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     });
     // Exit 1 arrives only through the delivered user-validation projection.
     expect(exitOf(row.token)).toBe(1);
+    // GH-426 DM-3 / Appendix C: the not-observed row, verbatim.
+    expect(classifyDispatchFailure({ kind: "resume-not-started" })).toEqual({
+      kind: "resume-not-started",
+      code: "dispatch.resume-not-started",
+      token: "partial",
+      outcome: "premature-end",
+      projectionClass: "user-validation",
+      attemptRecords: 1,
+      comparisonReason: "dispatch-session-family",
+    });
+    expect(exitOf("partial")).toBe(1);
   });
 
   test("every delivered failure row keeps its identity; the new row carries none", () => {
@@ -240,6 +253,7 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     expect(codes("restart-budget-exceeded")).toBe("dispatch.restart-budget-exceeded");
     expect(codes("resume-uneconomical")).toBe("dispatch.resume-uneconomical");
     expect(codes("lifecycle-push-failure")).toBeNull();
+    expect(codes("resume-not-started")).toBe("dispatch.resume-not-started");
   });
 
   test("the comparison-reason vocabulary gained exactly the one declared literal", () => {

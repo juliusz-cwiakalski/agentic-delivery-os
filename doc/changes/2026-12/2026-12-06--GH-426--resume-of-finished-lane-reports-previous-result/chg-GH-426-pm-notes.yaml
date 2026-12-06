@@ -827,3 +827,38 @@ notes:
       needed."
     type: decision
     date: "2026-12-06"
+  - text: "Plan phase PH-01 complete (id 1, contracts + catalog key + error
+      identity + changeset): commit 247c2dad2. Staged the additive-optional
+      attempt member observedRun (with its closed run-outcome vocabulary in
+      contracts/harness.ts), the sessionActivity status fact, the introspection
+      read's run member, the widened envelope detail (kind dispatch + closed
+      reason) and the one error identity dispatch.resume-not-started with its
+      documented row, the tenth lane key lane.resume-start-bound (default
+      120000, integer > 0 validation, defaults-layer entry), the changeset, and
+      every pin the growth forces. Two declared-scope deviations, both reported:
+      (1) the two-segment allowlist moved 76 -> 77, not 'unchanged at 76' as the
+      plan's parenthetical assumed, because the spec's identity
+      dispatch.resume-not-started is two segments like the delivered
+      dispatch.resume-parked; the plan's 'the new code has three segments' is
+      factually wrong and the numbers are measured, never assumed; (2)
+      scripts/checks/error-table-sync.ts was edited because the allowlist mirror
+      lives there and the sync check refuses an unlisted two-segment identity -
+      the path is undeclared in PH-01's file list and is reported as scope
+      drift. Tests: pnpm typecheck PASS; tsc -p tests/types PASS; error-table,
+      error-table-sync, dispatch-error-identity, dispatch-attempts-taxonomy,
+      ceremony-contract, ceremony-nonregression, supervision-error-
+      socialization, seat-binding-vocabulary, verify-gates-suite-map-contract,
+      doc-conformance, dispatch-contract-invariance, operator-contract-
+      invariance, exit-code-literals, config-lane, config-schema,
+      config-default-positions, packed-config, port-contract-inventory,
+      content-inventory, harness-contract, harness-neutrality,
+      harness-stream-contract, harness-determinism, harness-classification,
+      decision-record, forbidden-literals, id-prefix-register*,
+      changeset-additivity, privacy-release, dispatch-token-home,
+      dispatch-contract, delivery-result-contract, event-state-additivity,
+      dispatch-preflight-contract all PASS; scripts/checks/forbidden-literals.ts,
+      id-prefix-register.ts, error-table-sync.ts, changeset-precheck.ts
+      (satisfied) and test-doc-distribution.sh PASS; pnpm check:boundaries,
+      check:no-shell PASS; git diff --check clean."
+    type: delivery
+    date: "2026-12-06"

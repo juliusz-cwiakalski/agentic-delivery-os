@@ -880,6 +880,28 @@ export {
   deriveDispatchResult,
 } from "./domain/dispatch-result.js";
 export {
+  atOrAfter,
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  instantOf,
+  isRunInFlight,
+  type LadderDecision,
+  type LadderInput,
+  laterThan,
+  type ObservedRunFacts,
+  observeRunStart,
+  RESUME_UNOBSERVABLE_READ,
+  type ResumeStartBudget,
+  resumeStartBudget,
+  type RunEndDecision,
+  type RunObservationRead,
+  type RunStartDecision,
+  type RunStartInput,
+  type RunStartOutcome,
+  runObservationOf,
+} from "./domain/dispatch-resume-observation.js";
+export {
   admissionRefusalPair,
   admitDispatchRestart,
   type DispatchRestartDecision,

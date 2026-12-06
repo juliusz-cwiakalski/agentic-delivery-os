@@ -320,6 +320,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "operatorLanesInRepository",
     "operatorLaneVerdictOf",
     "operatorMarkerOf",
+    "messageIsFinal",
+    "sessionActivityOf",
   ],
   "core/src/contracts/dispatch-operator.ts": [
     "DISPATCH_LOG_STREAM_ORDINALS",
@@ -444,6 +446,19 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_TRACKER_LADDER_CAP_MS",
     "dispatchTrackerLadderWait",
     "runDispatchTrackerLadder",
+  ],
+  "core/src/domain/dispatch-resume-observation.ts": [
+    "atOrAfter",
+    "decideLadder",
+    "decideRunEnd",
+    "decideRunStart",
+    "instantOf",
+    "isRunInFlight",
+    "laterThan",
+    "observeRunStart",
+    "resumeStartBudget",
+    "runObservationOf",
+    "RESUME_UNOBSERVABLE_READ",
   ],
   "core/src/domain/dispatch-result.ts": [
     "DISPATCH_FAILURE_KINDS",

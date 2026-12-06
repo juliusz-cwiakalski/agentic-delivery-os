@@ -33,7 +33,7 @@ type DispatchToken = DeliveryResultToken;
  * `np` noop-lane-permission, `nn` noop-lane-nothing-to-do.
  */
 const [m, b, po, pou, f, fin, mr, su, par, np, nn] = DELIVERY_RESULT_TOKENS;
-const [, , O_FAILED, O_REFUSED] = HARNESS_OUTCOMES;
+const [, O_PREMATURE_END, O_FAILED, O_REFUSED] = HARNESS_OUTCOMES;
 
 /** One injected truth read: the value, or a classified unreadable reason. */
 export type DispatchRead<T> =
@@ -540,6 +540,9 @@ export const DISPATCH_FAILURE_KINDS = [
   "restart-budget-exceeded",
   "resume-uneconomical",
   "lifecycle-push-failure",
+  // GH-426 (DM-3): the not-observed resume outcome's one row. The kind literal
+  // mirrors the identity's final segment, as every delivered failure row does.
+  "resume-not-started",
 ] as const;
 
 export type DispatchFailureKind = (typeof DISPATCH_FAILURE_KINDS)[number];
@@ -558,6 +561,7 @@ export type DispatchFailureClassification = {
     | "dispatch.state-unverified"
     | "dispatch.restart-budget-exceeded"
     | "dispatch.resume-uneconomical"
+    | "dispatch.resume-not-started"
     | null;
   readonly token: DispatchToken;
   readonly outcome: HarnessOutcome;
@@ -635,6 +639,21 @@ export const classifyDispatchFailure = (input: {
         projectionClass: projectionOf(f),
         attemptRecords: 1,
         comparisonReason: "push-parity-unmet",
+      };
+    case "resume-not-started":
+      // GH-426 DM-3 (Appendix C): the delivered `partial` token with the closed
+      // classifier outcome `premature-end`, one attempt, comparison
+      // not-applicable with the delivered dispatch-session-family reason, and
+      // no corroboration (the `partial` sufficiency map requires none). The
+      // closed reason rides the envelope's `detail.reason`, never this row.
+      return {
+        kind: input.kind,
+        code: "dispatch.resume-not-started",
+        token: par,
+        outcome: O_PREMATURE_END,
+        projectionClass: projectionOf(par),
+        attemptRecords: 1,
+        comparisonReason: "dispatch-session-family",
       };
   }
 };
