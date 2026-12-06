@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -658,7 +658,7 @@ flags:
     - {id: "RSK-01", statement: "The shared project state store refuses a write with state.lock.busy while the other live lane writes.", mitigation: "Retry the same write with a bounded backoff and re-read the revision; never hand-edit a store."}
     - {id: "RSK-02", statement: "A new prompt-required family moves the tail pin and the count pinned across many carriers.", mitigation: "Derive every carrier by grepping the literal and verify each by content in PH-02, PH-04, PH-06 and PH-09."}
     - {id: "RSK-03", statement: "The preflight executes every cited command on the base, so a verify command naming a new file fails before delivery.", mitigation: "Cite only existing repository gates; prove the new tests in the proofs section."}
-    - {id: "RSK-04", statement: "The candidate envelope version bump moves counts in code, tests and spec pages at once.", mitigation: "Update the contract constants, the TC-CAP-002 pin and the capsule page in PH-01 and PH-13."}
+    - {id: "RSK-04", statement: "The capsule envelope version bump moves counts in code, tests and spec pages at once.", mitigation: "Update the contract constants, the TC-CAP-002 pin and the capsule page in PH-01 and PH-13."}
     - {id: "RSK-05", statement: "Broad declared folders widen the commit scope and can hide an undeclared edit.", mitigation: "Name the exact files where they are known and keep folder declarations to the areas the change owns."}
     - {id: "RSK-06", statement: "A slot that admits only three executors cannot name every authoring role.", mitigation: "Keep the coder executor and record the delegate in the step action, as decision DEC-18 does."}
     - {id: "RSK-07", statement: "A retire-and-replace rename can leave a live caller or a stale pin behind.", mitigation: "Ship a caller check, wire it into the aggregate chain and a CI job, and let PH-13 run it."}
