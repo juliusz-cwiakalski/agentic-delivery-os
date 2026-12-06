@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -153,7 +153,7 @@ work:
         - "packages/core/src/contracts/harness.ts"
         - "packages/core/src/contracts/index.ts"
         - "packages/core/src/app/dispatch.ts"
-        - "packages/core/src/domain/dispatch-tool-call.ts"
+        - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
         - "packages/core/src/domain/index.ts"
         - "packages/adapters/src/harness/opencode-transcript.ts"
         - "packages/cli/src/production.ts"
@@ -164,7 +164,7 @@ work:
           action: "Declare `lane.tool-call-bound` with its 2,700,000 ms default and the 0-disabled rule, and add the pure over-bound decision."
           paths:
             - "packages/core/src/config/catalog.ts"
-            - "packages/core/src/domain/dispatch-tool-call.ts"
+            - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
             - "packages/core/src/domain/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
