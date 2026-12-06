@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 22
-generatedBy: "contract revise@0.1.0"
+revision: 23
+generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -92,7 +92,7 @@ criteria:
   - {id: "AC-36", type: "example", statement: "Given the confirmed data flag, when the change is admitted to delivery, then the acceptance suite exists at its declared path with one case per acceptance criterion, its run on the base revision is recorded red, and every implementation phase begins only after the acceptance-author phase is complete."}
   - {id: "AC-37", type: "example", statement: "Given the retired phase family and the envelope v3, when the change lands, then the MCP surface mirror, verify change, spend, the retro readers and closeout still pass their own suites, and the four documented shell fallbacks still exist and invoke no CLI verb."}
   - {id: "AC-38", type: "example", statement: "Given a stored contract over the 65536-byte machine bound, when contract show renders it for a person, then each section the bounded branch omitted is printed as its total count with one explicit omission line naming the bound, no section prints none, and a contract under the bound renders exactly as its base render does."}
-  - {id: "AC-39", type: "example", statement: "Given a contract whose YAML carries more nodes than the configuration budget, when plan validate reads its plan source through the contract projection, then the plan is served exactly as the contract reader serves the same bytes, while a plan-shaped document read by the same seam keeps the configuration node budget."}
+  - {id: "AC-39", type: "example", statement: "Given a contract whose YAML carries more nodes than the configuration budget, when the plan source is read through the contract projection, then the plan validates and the commit scope is the contract projection, while a plan-shaped document read by the same seam keeps the configuration node budget."}
 facts:
   - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
