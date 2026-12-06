@@ -354,3 +354,58 @@ describe("TC-CLI-003 a revise patch of the parent phase cannot revive a dropped 
     ]);
   });
 });
+
+describe("TC-CLI-003 a revise patch that carries one step identifier twice is refused (T-7)", () => {
+  test("a duplicated step identifier in a revise patch is refused with the top-level duplicate message", async () => {
+    const target = createHarness();
+    harness = target;
+
+    const seed = writeForm(
+      target,
+      "t7-revise-seed.yaml",
+      documentWithSteps([
+        '{action: "the first action", verify: []}',
+        '{action: "the SECOND action, first content", verify: []}',
+      ]),
+    );
+    const first = await invoke(target, ["set", CHANGE_REF, "--from-file", seed], {
+      "--from-file": seed,
+      "--role": "contract-author",
+    });
+    expect(first.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+
+    const before = target.treeHash();
+    const duplicated = writeForm(
+      target,
+      "t7-revise-duplicate.yaml",
+      phasePatch([
+        '{id: "PH-01-S01", action: "the first action", verify: []}',
+        '{id: "PH-01-S01", action: "the SAME identifier, second content", verify: []}',
+      ]),
+    );
+    const refused = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "duplicate a step id", "--from-file", duplicated],
+      {
+        "--reason": "duplicate a step id",
+        "--from-file": duplicated,
+        "--id": "PH-01",
+        "--role": "contract-author",
+      },
+    );
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.id.duplicate");
+    expect(String(error?.summary)).toContain("PH-01-S01 is stored more than once");
+    expect(target.treeHash()).toBe(before);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+      "PH-01-S02",
+    ]);
+  });
+});

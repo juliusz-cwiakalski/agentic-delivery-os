@@ -46,9 +46,9 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
     expect(applied.ok).toBe(true);
     const written = healthy.events().filter((event) => event.kind === "contract.written");
     expect(written).toHaveLength(1);
-    // S-3: the declared payload carries `storedIds` when the revision stores
-    // identifiers, so the no-reuse history is the document's and not only the
-    // allocator's. This pin follows the one declared key set.
+    // S-3, T-3: the declared payload carries `storedIds` when the revision adds
+    // an identifier to the history, so the no-reuse history is the document's
+    // and not only the allocator's. This pin follows the one declared key set.
     expect(Object.keys(written[0]?.payload ?? {}).sort()).toEqual([
       "allocations",
       "reason",
@@ -57,6 +57,9 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
       "storedIds",
       "throughCommand",
     ]);
+    // T-3: the member names the identifiers NEW to the history, never every
+    // stored identifier, and never one this event's own allocations carry.
+    expect(written[0]?.payload.storedIds).toEqual(["AC-01", "AC-02", "VFACT-01", "PH-01"]);
     expect(written[0]?.writer).toBe("contract");
     const hashAfter = healthy.hash(`${healthy.folder}/chg-GH-901-contract.yaml`);
 

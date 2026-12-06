@@ -154,6 +154,10 @@ export type ChangeMigrateRuntime = {
   readonly generationFacts: (folder: string) => ChangeGenerationFacts;
   readonly capsule: ChangeCapsulePort & {
     readonly eventKeys: (folder: string) => readonly string[];
+    readonly eventPayload: (
+      folder: string,
+      eventKey: string,
+    ) => Readonly<Record<string, unknown>> | undefined;
   };
   /** The recorded backup SHA: HEAD before the conversion commit. */
   readonly headSha: () => Promise<string | undefined>;
@@ -220,6 +224,45 @@ const isEmptyValue = (value: unknown): boolean =>
   value === "" ||
   (Array.isArray(value) && value.length === 0) ||
   (isRecord(value) && Object.keys(value).length === 0);
+
+/**
+ * Every identifier an applied `contract.written` payload already records (S-3,
+ * T-3): the identifiers it minted and the identifiers it added to the history.
+ * The conversion reads it so its own event names only what is new to the
+ * history, exactly as a `set`, `add` or `revise` does, and the payload stays
+ * proportional to the conversion.
+ */
+const historyIdentifiers = (
+  capsule: {
+    readonly eventKeys: (folder: string) => readonly string[];
+    readonly eventPayload: (
+      folder: string,
+      eventKey: string,
+    ) => Readonly<Record<string, unknown>> | undefined;
+  },
+  folder: string,
+): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  for (const key of capsule.eventKeys(folder)) {
+    const payload = capsule.eventPayload(folder, key);
+    if (payload === undefined) continue;
+    const allocations = payload.allocations;
+    if (Array.isArray(allocations)) {
+      for (const entry of allocations) {
+        if (!isRecord(entry)) continue;
+        const id = entry.id;
+        if (typeof id === "string") ids.add(id);
+      }
+    }
+    const stored = payload.storedIds;
+    if (Array.isArray(stored)) {
+      for (const id of stored) {
+        if (typeof id === "string") ids.add(id);
+      }
+    }
+  }
+  return ids;
+};
 
 /** The first line of the specification's `## 1. SUMMARY` section. */
 const summaryLineOf = (spec: string | undefined): string | undefined => {
@@ -420,6 +463,7 @@ export const mapLegacyChange = (input: ChangeMigrateProjectionInput): ChangeMigr
     ledger.variant,
     new Set(criteria.map((criterion) => criterion.id)),
     planName,
+    input.gateNames ?? [],
     acc,
   );
 
@@ -647,6 +691,7 @@ const projectPlan = (
   variant: string | undefined,
   criteriaIds: ReadonlySet<string>,
   planName: string,
+  gateNames: readonly string[],
   acc: ProjectionAccumulator,
 ): readonly WireWorkPhase[] | undefined => {
   if (plan === undefined) return undefined;
@@ -659,6 +704,24 @@ const projectPlan = (
     return undefined;
   }
   const root = parsed.value;
+  // T-2: the compact stored form rewrites an inline command as a citation of one
+  // definition named `cmd-<nn>`; the mapping names that definition beside the
+  // phase slot, so the dry run audits where the argument vector lands.
+  const definitionIndexByVector = new Map<string, number>();
+  const definitionMapping = (source: string, argv: readonly string[], command: string): void => {
+    if (gateNames.includes(argv.join(" "))) return;
+    const vector = argv.join("\u0000");
+    const known = definitionIndexByVector.get(vector);
+    if (known !== undefined) return;
+    const index = definitionIndexByVector.size;
+    definitionIndexByVector.set(vector, index);
+    acc.mapping.push({
+      from: `${source}.verify`,
+      to: `work.commands[${String(index)}] (cmd-${String(index + 1).padStart(2, "0")})`,
+      value: command,
+      form: "renamed",
+    });
+  };
 
   for (const key of Object.keys(root)) {
     if (TOP_LEVEL_KEYS.has(key) || isEmptyValue(root[key])) continue;
@@ -767,6 +830,7 @@ const projectPlan = (
         value: command,
         form: "renamed",
       });
+      definitionMapping(source, argv, command);
     }
 
     const dependsOn: string[] = [];
@@ -999,10 +1063,13 @@ export const runChangeMigrate = async (
     changeRefOf: (document) => document.changeRef,
   };
 
-  // S-3: the conversion's own event names every identifier the converted
-  // revision stores, so a migrated change's history covers its author-named
+  // S-3, T-3: the conversion's own event names only the identifiers new to the
+  // change's history, so a migrated change's history covers its author-named
   // identifiers as well as the ones a later write allocates.
-  const storedIds = collectContractIdentifiers(projection.document);
+  const historic = historyIdentifiers(runtime.capsule, located.folder);
+  const storedIds = collectContractIdentifiers(projection.document).filter(
+    (id) => !historic.has(id),
+  );
   const stateEvent: {
     kind: CapsuleEventKind;
     eventKey: string;

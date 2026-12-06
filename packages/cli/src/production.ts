@@ -331,6 +331,7 @@ import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
@@ -8733,9 +8734,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   payload: event.payload,
                   runId: "contract-write",
                 });
-                return appended.ok
-                  ? { ok: true, appended: appended.appended }
-                  : { ok: false, code: appended.code, detail: appended.detail };
+                if (appended.ok) return { ok: true, appended: appended.appended };
+                // T-3: a payload over the capsule's 4 KiB cap is the author's
+                // shape to change, not a platform fault: it answers the declared
+                // `change.budget.exceeded` identity (consequence `not_landed`)
+                // and names the cap and the split, instead of being contained as
+                // `fallback.internal` with consequence `unknown`.
+                if (appended.code === "capsule.payload-cap") {
+                  return {
+                    ok: false,
+                    code: "change.budget.exceeded",
+                    detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
+                  };
+                }
+                return { ok: false, code: appended.code, detail: appended.detail };
               },
               eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
               lastAppliedEventKey: (folder, kind) => {
@@ -8913,6 +8925,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                     : { ok: false, code: appended.code, detail: appended.detail };
                 },
                 eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+                eventPayload: (folder, eventKey) =>
+                  readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
               },
               headSha: () => commitRuntime.currentHead(),
               readSource: (folder, ref) => {

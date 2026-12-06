@@ -22,6 +22,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { BrandIdentity } from "@delivery-os/core/contracts";
+import { CAPSULE_MAX_EVENT_PAYLOAD_BYTES } from "@delivery-os/core/contracts";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -820,5 +821,206 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
     expect(preflightDetail?.report?.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
+  });
+});
+
+/** A full-document set form with the given author-named criteria and tests. */
+const composedForm = (
+  criteriaIds: readonly string[],
+  testCount: number,
+  namedTests = true,
+): string => {
+  const tests = Array.from({ length: testCount }, (_, index) => {
+    const id = `id: "TC-${String(index + 1).padStart(3, "0")}", `;
+    return `    - {${namedTests ? id : ""}path: "tests/behaviour/probe.test.ts", case: "case ${String(index + 1)}"}`;
+  });
+  return [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the composed probe"',
+    'kind: "feature"',
+    `milestone: "${MILESTONE}"`,
+    "goal:",
+    '  statement: "the composed probe"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    ...criteriaIds.map(
+      (id, index) =>
+        `  - {id: "${id}", type: "example", statement: "the criterion ${String(index + 1)}"}`,
+    ),
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs:",
+    "  obligations: []",
+    testCount === 0 ? "  tests: []" : "  tests:",
+    ...tests,
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/domain/probe.ts"], dependsOn: [],',
+    '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+    '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+    "       handover: {required: false, nextInputs: []}}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+};
+
+/** The applied `contract.written` payloads, in order, read from the capsule. */
+const writtenPayloads = (root: string): readonly Record<string, unknown>[] => {
+  const path = join(root, FOLDER, "events.jsonl");
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as { readonly kind?: string; readonly payload?: unknown })
+    .filter((event) => event.kind === "contract.written")
+    .map((event) => (event.payload ?? {}) as Record<string, unknown>);
+};
+
+describe("TC-COMPOSE-435 the write payload names only the identifiers new to the history (T-3, T-4)", () => {
+  test("a contract above the old one-pass ceiling lands through the composed write", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp/forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/above-ceiling.yaml");
+    // 130 author-named tests plus AC-01, PH-01 and PH-01-S01: well above the
+    // pre-round one-pass ceiling of about 120 stored identifiers.
+    writeFileSync(formPath, composedForm(["AC-01"], 130), "utf8");
+
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    expect(dataOf(written).revision).toBe(1);
+
+    const payloads = writtenPayloads(composition.root);
+    expect(payloads).toHaveLength(1);
+    const payload = payloads[0] ?? {};
+    const stored = Array.isArray(payload.storedIds)
+      ? payload.storedIds.filter((entry): entry is string => typeof entry === "string")
+      : [];
+    const allocated = Array.isArray(payload.allocations) ? payload.allocations : [];
+    // T-3: every identifier is author-named, so the delta carries all of them
+    // and nothing was allocated; the identifier count is above the old ceiling
+    // while the payload stays under the 4 KiB cap.
+    expect(stored.length + allocated.length).toBeGreaterThan(120);
+    expect(allocated).toHaveLength(0);
+    expect(new Set(stored).size).toBe(stored.length);
+    expect(JSON.stringify(payload).length).toBeLessThanOrEqual(CAPSULE_MAX_EVENT_PAYLOAD_BYTES);
+  });
+
+  test("contract ids after an author-named identifier is reported by the shipped reader (T-4)", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp/forms"), { recursive: true });
+    const firstPath = join(composition.root, "tmp/forms/named-first.yaml");
+    writeFileSync(firstPath, composedForm(["AC-01", "AC-02"], 0), "utf8");
+
+    const first = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      firstPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(first.exitCode).toBe(0);
+
+    // The shipped `contract ids` reads the production history, not a harness
+    // copy: AC-02 is author-named at revision 1 and is reported at 1.
+    const firstIds = await run(composition, ["contract", "ids", REF]);
+    expect(firstIds.exitCode).toBe(0);
+    const firstRows = dataOf(firstIds).identifiers as readonly {
+      readonly id: string;
+      readonly revision: number;
+    }[];
+    expect(firstRows.find((row) => row.id === "AC-02")?.revision).toBe(1);
+
+    const nextPath = join(composition.root, "tmp/forms/named-next.yaml");
+    writeFileSync(
+      nextPath,
+      [
+        "criteria:",
+        '  - {id: "AC-01", type: "example", statement: "the criterion 1"}',
+        '  - {id: "AC-02", type: "example", statement: "the criterion 2"}',
+        '  - {id: "AC-09", type: "example", statement: "named at revision 2"}',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const second = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--section",
+      "criteria",
+      "--from-file",
+      nextPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(second.exitCode).toBe(0);
+    expect(dataOf(second).revision).toBe(2);
+
+    const laterIds = await run(composition, ["contract", "ids", REF]);
+    expect(laterIds.exitCode).toBe(0);
+    const laterRows = dataOf(laterIds).identifiers as readonly {
+      readonly id: string;
+      readonly revision: number;
+    }[];
+    // The first store is stable and only the new identifier lands at revision 2.
+    expect(laterRows.find((row) => row.id === "AC-02")?.revision).toBe(1);
+    expect(laterRows.find((row) => row.id === "AC-09")?.revision).toBe(2);
+  });
+
+  test("a payload over the capsule cap answers the declared change.budget.exceeded identity", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp/forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/over-cap.yaml");
+    // 160 id-less tests are minted in one write, so the allocations alone exceed
+    // the 4 KiB per-event payload cap: the mapping stays reachable and must
+    // classify as the author's, not as a platform fault.
+    writeFileSync(formPath, composedForm(["AC-01"], 160, false), "utf8");
+    const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    const refused = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    const error = refused.envelope?.error as
+      | {
+          readonly code?: unknown;
+          readonly category?: unknown;
+          readonly consequence?: unknown;
+          readonly summary?: unknown;
+        }
+      | undefined;
+    // T-3: the declared `change.budget.exceeded` identity (user, not_landed),
+    // never `fallback.internal` with consequence `unknown`, and the summary
+    // names the cap and the split.
+    expect(error?.code).toBe("change.budget.exceeded");
+    expect(error?.category).toBe("user");
+    expect(error?.consequence).toBe("not_landed");
+    expect(String(error?.summary)).toContain(String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES));
+    expect(String(error?.summary)).toContain("split the write");
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+    expect(existsSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`))).toBe(false);
   });
 });

@@ -335,6 +335,18 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     if (!dry.ok) return;
     expect(dry.report.writtenBytes).toBe(0);
     expect(dry.report.mapping.length).toBeGreaterThan(0);
+    // T-2: the dry run's mapping names where a verify string lands: beside the
+    // phase slot that holds the citation, one entry per command definition names
+    // `work.commands[k]`, its tool-minted name and its argument vector.
+    const definitionEntry = dry.report.mapping.find((entry) =>
+      entry.to.startsWith("work.commands[0]"),
+    );
+    expect(definitionEntry).toEqual({
+      from: "chg-GH-901-plan.yaml#phases[0].verify",
+      to: "work.commands[0] (cmd-01)",
+      value: "bun test tests/behaviour/probe.test.ts",
+      form: "renamed",
+    });
     expect(fixture.contractBytes()).toBeUndefined();
     expect(fixture.head()).toBe(before);
     expect(fixture.treeHash()).toBe(folderBefore);
@@ -415,9 +427,9 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(written).toHaveLength(1);
     expect(written[0]?.writer).toBe("contract");
     expect(written[0]?.payload.throughCommand).toBe("state migrate");
-    // S-3: the conversion's own event names every identifier the converted
-    // revision stores, so a migrated change's history covers its author-named
-    // identifiers too.
+    // S-3, T-3: the conversion's own event names only the identifiers NEW to
+    // the change's history; a fresh conversion has no earlier applied event, so
+    // every stored identifier is new and the reader unions it as before.
     expect(written[0]?.payload.storedIds).toEqual(["AC-01", "AC-02", "TC-01", "PH-01"]);
   });
 

@@ -726,6 +726,13 @@ describe("TC-CLI-001 the identifier history is every stored identifier and one i
       "--role": "contract-author",
     });
     expect(stored.allocations).toEqual([]);
+    // T-3: the applied event names only the identifiers NEW to the history:
+    // both criteria and the phase are author-named at the first store.
+    const firstEvent = target
+      .events()
+      .filter((event) => event.kind === "contract.written")
+      .at(-1);
+    expect(firstEvent?.payload.storedIds).toEqual(["AC-01", "AC-02", "PH-01"]);
 
     // 2. A set storing AC-01 alone drops the author-named AC-02.
     const drop = writeForm(
@@ -781,6 +788,14 @@ describe("TC-CLI-001 the identifier history is every stored identifier and one i
       { "--section": "criteria", "--from-file": second, "--role": "contract-author" },
     );
     expect(named.revision).toBe(4);
+    // T-3: AC-01 and AC-03 are already in the history and only the author-named
+    // AC-09 is new, so the payload stays proportional to the write; the reader
+    // unions the events, so the first-store report is unchanged below.
+    const namedEvent = target
+      .events()
+      .filter((event) => event.kind === "contract.written")
+      .at(-1);
+    expect(namedEvent?.payload.storedIds).toEqual(["AC-09"]);
     const later = await invoke(target, ["ids", CHANGE_REF], {});
     const laterRows = later.identifiers as readonly {
       readonly id: string;
@@ -897,5 +912,36 @@ describe("TC-CLI-001 the identifier history is every stored identifier and one i
     const steps = storedContract(target).work.phases[0]?.steps.map((step) => step.id) ?? [];
     expect(steps).toEqual(["PH-01-S01", "PH-01-S02", "PH-01-S03"]);
     expect(new Set(steps).size).toBe(steps.length);
+  });
+
+  test("two steps of one set form under one identifier are refused with the top-level duplicate message (T-7)", async () => {
+    const target = createHarness();
+    harness = target;
+    await seedSteps(target, ['{action: "the first action", verify: []}']);
+    const before = target.treeHash();
+
+    const form = writeForm(
+      target,
+      "t7-step-duplicate.yaml",
+      workForm([
+        '{id: "PH-01-S01", action: "the first action", verify: []}',
+        '{id: "PH-01-S04", action: "the hand-named action", verify: []}',
+        '{id: "PH-01-S04", action: "the SAME identifier, second content", verify: []}',
+      ]),
+    );
+    const refused = await invoke(
+      target,
+      ["set", CHANGE_REF, "--section", "work", "--from-file", form],
+      { "--section": "work", "--from-file": form, "--role": "contract-author" },
+    );
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.id.duplicate");
+    expect(String(error?.summary)).toContain("PH-01-S04 is stored more than once");
+    expect(target.treeHash()).toBe(before);
+    expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "PH-01-S01",
+    ]);
   });
 });

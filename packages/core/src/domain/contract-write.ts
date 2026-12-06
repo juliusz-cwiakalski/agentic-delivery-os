@@ -214,6 +214,19 @@ const collectStepRequests = (
     if (!isRecord(step)) continue;
     const id = line(step.id);
     if (id !== undefined) {
+      // T-7: one submitted form may not carry the same identifier twice: the
+      // write refuses it with the message the top-level items give, so it never
+      // lands a document the next lint refuses with `change.id.duplicate`.
+      if (formIds.includes(id)) {
+        failures.push(
+          failure(
+            "change.id.duplicate",
+            `${field}.steps[${String(index)}].id`,
+            `${id} is stored more than once`,
+          ),
+        );
+        continue;
+      }
       formIds.push(id);
       const parsed = parseStepIdentifierValue(id);
       if (parsed === undefined || parsed.parent !== parent) {
@@ -1053,9 +1066,15 @@ const mergeContractValue = (
       ...(milestone === undefined ? {} : { milestone }),
     });
     if (!parsed.ok) return { ok: false, failures: parsed.failures };
-    // S-3: the applied event names every identifier this revision stores, so a
-    // later `set` that drops an author-named identifier never mints it again.
-    const storedIds = collectContractIdentifiers(parsed.document);
+    // S-3, T-3: the applied event names only the identifiers this revision adds
+    // to the change's history, so a later `set` that drops an author-named
+    // identifier never mints it again and the payload stays proportional to the
+    // write.
+    const storedIds = identifiersNewToHistory(
+      parsed.document,
+      prepared.mapping.allocations,
+      historic,
+    );
     return {
       ok: true,
       document: parsed.document,
@@ -1424,8 +1443,9 @@ const mergeContractValue = (
     ...(milestone === undefined ? {} : { milestone }),
   });
   if (!parsed.ok) return { ok: false, failures: parsed.failures };
-  // S-3: the applied event names every identifier this revision stores.
-  const storedIds = collectContractIdentifiers(parsed.document);
+  // S-3, T-3: the applied event names only the identifiers this revision adds
+  // to the change's history.
+  const storedIds = identifiersNewToHistory(parsed.document, allocations, historic);
   return {
     ok: true,
     document: parsed.document,
@@ -1508,7 +1528,24 @@ const aliasesOfEventPayload = (
   return aliases;
 };
 
-/** Every identifier an applied payload records the revision as storing (S-3). */
+/**
+ * The identifiers an applied event records as new to the change's history
+ * (S-3, T-3): the revision's stored identifiers minus the ones the event's own
+ * allocations already carry and the ones an earlier applied event already
+ * named. The reader unions every event, so the history still covers every
+ * stored identifier while the payload stays proportional to the write.
+ */
+const identifiersNewToHistory = (
+  document: ContractDocument,
+  allocations: readonly { readonly id: string }[],
+  historic: readonly string[],
+): readonly string[] => {
+  const known = new Set<string>(historic);
+  for (const allocation of allocations) known.add(allocation.id);
+  return collectContractIdentifiers(document).filter((id) => !known.has(id));
+};
+
+/** Every identifier an applied payload records as new to the history (S-3). */
 const storedIdsOfEventPayload = (
   payload: Readonly<Record<string, unknown>> | undefined,
 ): readonly string[] => {
@@ -1525,9 +1562,9 @@ const storedIdsOfEventPayload = (
  * Allocation is above every identifier the document has ever stored, not only
  * the ones it stores now: a `set` that drops an identifier must never re-mint it
  * for other content. The payloads carry each write's allocations and, since
- * S-3, every identifier the revision stores, so an identifier the author named
- * is in the history too. The capsule is the history and no second store is
- * introduced.
+ * S-3, the identifiers each write added to the history, so an identifier the
+ * author named is in the history too. The capsule is the history and no second
+ * store is introduced.
  */
 const historicAllocationIds = (
   capsule: ContractWriteRuntime["capsule"],

@@ -36,6 +36,12 @@ describe("TC-WRITE-003 a replay returns the recorded result with one revision an
       .filter((event) => event.kind === "contract.written").length;
     expect(eventsAfterWrite).toBe(1);
     const commitsAfterWrite = target.commits.length;
+    // T-3: the event names the identifiers NEW to the history and never the one
+    // its own allocation carries; the seeded contract's identifiers have no
+    // earlier event, so they are all new here.
+    const appliedEvent = target.events().find((event) => event.kind === "contract.written");
+    expect(appliedEvent?.payload.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(appliedEvent?.payload.storedIds).toEqual(["AC-01", "AC-02", "VFACT-01", "PH-01"]);
 
     const replay = await write(target, {
       idempotencyKey: "idem-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -46,6 +52,9 @@ describe("TC-WRITE-003 a replay returns the recorded result with one revision an
     expect(replay.report.replayed).toBe(true);
     expect(replay.report.revisionAfter).toBe(2);
     expect(replay.report.commitSha).toBeUndefined();
+    // T-3: the replay returns the allocation the applied event carries, so the
+    // narrowed delta changes no replay outcome.
+    expect(replay.report.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
     expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(hashAfterWrite);
     expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(
       eventsAfterWrite,

@@ -443,8 +443,12 @@ export type CapsuleContractWrittenPayload = {
   readonly reason: string;
   readonly throughCommand: string;
   /**
-   * Every identifier the written revision stores (S-3, NFR-12, RSK-4): the
-   * no-reuse history is the document's, not only the tool's allocations.
+   * The identifiers this revision adds to the change's history (S-3, NFR-12,
+   * RSK-4, T-3): the revision's stored identifiers minus the ones this event's
+   * `allocations` already carry and the ones an earlier applied event already
+   * named. The reader unions the events, so the no-reuse history is the
+   * document's, not only the tool's allocations, and the payload stays
+   * proportional to the write instead of growing with the whole document.
    */
   readonly storedIds?: readonly string[];
 };
