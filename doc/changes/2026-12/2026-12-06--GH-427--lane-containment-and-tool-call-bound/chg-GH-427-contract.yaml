@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 5
-generatedBy: "contract classify@0.1.0"
+revision: 6
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -21,7 +21,9 @@ goal:
     interfaces:
       - {id: "API-01", surface: ".opencode/opencode.jsonc top-level permissions", impact: "added", contract: "An ordered V2 rule set: `external_directory` denies `*` first and then allows `~/.jaiship-state/*` and `~/.jaiship-state/**`; `read` under an allowed boundary is allowed, `edit` to the state root is denied, and a denial names the canonical external directory boundary."}
       - {id: "API-02", surface: "lane.tool-call-bound configuration key", impact: "added", contract: "A non-negative integer in milliseconds; the shipped default is 2,700,000 and 0 disables the bound; an absent key resolves to the default."}
-      - {id: "API-03", surface: "dispatch terminal timed-out machine envelope detail.commandLine", impact: "added", contract: "The over-bound run's machine envelope and human summary carry the bounded command line; the delivery token stays `max-restarts` and no error identity is added."}
+      - {id: "API-03", surface: "dispatch terminal timed-out machine envelope detail.commandLine", impact: "added", contract: "The over-bound run's machine envelope carries the command line in the additive `detail.commandLine` and the human summary (`data.lastMessage`) carries the same text, both bounded to `DISPATCH_MAX_LAST_MESSAGE_CHARS`; `result` stays `max-restarts`, `outcome` stays `timed-out`, and no error identity is added."}
+      - {id: "API-4", surface: "DispatchPorts tool-call-bound seam", impact: "added", contract: "`DispatchPorts.toolCallBoundMs` is the resolved `lane.tool-call-bound` in milliseconds, where `0` disables the bound; `DispatchPorts.runningToolCallRead` is one bounded read of the session's persisted running tool call answering `{ok: true, value: {tool, startedAt, commandLine} | null}` or `{ok: false, reason}`, where `value: null` is no running call and `ok: false` leaves the bound absent rather than fabricating one."}
+      - {id: "API-5", surface: "dispatch attempt evidence reference family tool-call-bound:", impact: "added", contract: "An unanswered running-call read is disclosed as an attempt evidence reference in the `tool-call-bound:` family (for example `tool-call-bound:unreadable`); no new delivery token and no new error identity is added."}
   nonGoals:
     - {id: "NG-01", statement: "This change sets no network egress policy; `webfetch` and `websearch` keep the base policy and are out of scope."}
     - {id: "NG-02", statement: "This change adds no generated per-lane sandbox document and no wider harness sandbox design; that is a product-level containment contract for `@decision-advisor`."}
