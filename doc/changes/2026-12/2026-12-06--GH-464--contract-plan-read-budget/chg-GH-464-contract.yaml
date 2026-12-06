@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -132,7 +132,11 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A sibling call site that labels a contract by path keeps the bug.", mitigation: "The at-the-cap test exercises plan validate, lint plan, plan diff and the commit scope, not only one reader."}
+    - {id: "RSK-02", statement: "The at-the-cap fixture could drift below the configuration budget or above the 256 KiB cap.", mitigation: "The test generates the contract deterministically and asserts its node count and byte size before reading it."}
+    - {id: "RSK-03", statement: "Removing the label-based budget could strand a test parser port that parses an above-budget contract.", mitigation: "The two above-budget ports move to the seam in the same phase, and the aggregate gate runs them."}
+    - {id: "RSK-04", statement: "The new seam adds an executable export the repository inventory does not allow.", mitigation: "The executable allowance is updated in the same phase and the inventory check runs in the aggregate gate."}
 notes:
   - {name: "seam-and-fixture", readBy: ["coder", "reviewer"], text: "The seam is one parser walk with the budget chosen by document kind: parseContractYaml\npasses CONTRACT_NODE_BUDGET and parseConfigYaml passes MAX_NODES; no code consults a file\nname for the budget. Generate the at-the-cap contract deterministically, above 2,048 nodes\nand below 256 KiB, and assert its node count before reading it. The plan-shaped control is a\nchg-<ref>-plan.yaml document of the same node count read through the same plan runtime, and\nthe small-contract guard compares bytes with the base output."}
   - {name: "migrated-test-ports", readBy: ["reviewer"], text: "The contract-bounds suite and the write harness parse an above-2,048-node contract through their yaml port; both ports move to parseContractYaml. The show, examples, lint and preflight test ports parse small contracts and stay on parseConfigYaml, so their behaviour is unchanged."}
