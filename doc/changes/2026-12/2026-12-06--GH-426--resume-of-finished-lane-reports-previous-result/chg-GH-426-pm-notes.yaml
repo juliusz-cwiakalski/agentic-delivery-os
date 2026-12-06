@@ -15,7 +15,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
   quality_gates: { started: null, completed: 2026-12-06T17:43:39.511Z }
   dod_check: { started: null, completed: 2026-12-06T17:46:06.227Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-06T18:14:49.052Z }
 notes:
   - text: "State detection at session start (2026-12-06). `dispatch status GH-426`
       answered query=status,
@@ -1429,4 +1429,28 @@ notes:
       construction follow this check, and it is re-run after pr_creation to
       confirm finished. No gap is reopened; nothing is waived."
     type: decision
+    date: "2026-12-06"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/466 (number
+      466), base main-tools at 0f40b599d, head
+      fix/GH-426/resume-of-finished-lane-reports-previous-result at 82181113d,
+      title 'fix(GH-426): report the run a resume started' (43 characters, a
+      compliant Conventional Commit subject). Merge authority stays with the
+      CEO: the lane does not merge, does not enable auto-merge, does not
+      force-push, and reopens no phase. The body carries the delivered
+      behaviour, the evidence, the CEO-D-194 merge-resolution arithmetic, the
+      declared residuals, and TDR-0088 presented for the owner's acceptance."
+    type: info
+    date: "2026-12-06"
+  - text: "Pull-request tail evidence. CI on the pushed head 82181113d read once
+      with the product's declared read credential supplied from the operator's
+      existing gh login: verdict=pass, reason=ci-green, runs=24, all twenty-four
+      checks completed success. An earlier read without that credential refused
+      verify.gates.unavailable because the composition resolves a literal
+      GITHUB_TOKEN env source while the host shell had it unset and the CLI
+      isolates the operator's stored gh login by design; the refusal was a local
+      credential-configuration gap, not a CI verdict. The commit-range gate was
+      re-run on the final range after the two phase commits that followed the
+      phase-9 snapshot."
+    type: info
     date: "2026-12-06"
