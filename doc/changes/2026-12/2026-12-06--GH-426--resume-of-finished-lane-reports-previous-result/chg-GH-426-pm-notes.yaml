@@ -12,7 +12,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-06T12:53:40.972Z }
   delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
   system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -1130,51 +1130,124 @@ notes:
   - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml). Four high
       findings are attributable red tests and are all test-side defects, not
       behaviour defects. F-1 TC-ECON-071: the new fixture case
-      resume-start-bound-string sends a string to a type:number catalog key, so the
-      refusal happens at the config SCHEMA layer whose failure carries no key, while
-      the test asserts one; the production behaviour is correct. F-2 TC-SUP-070 and
-      F-3 TC-XCTR-007: the new row dispatch.resume-not-started is missing from the
-      two additive-exclusion sets, so the positional baseline reads 151 against 150;
-      the sibling snapshot suites were updated and these two were missed. F-4
-      TC-EVT-006: the new module's discriminated-union tag kind carries the value
-      started, which collides with an event-taxonomy kind name. Three further
-      findings: F-5 medium - the ordered decision table is implemented twice and
-      the app's inline routing disagrees with the exported pure rule on the
-      C0b/C0g order, so the tested rule is not the executed one; F-6 low - a
-      readable row that carries the run columns but never started a run reads
-      unknown where F-4/DM-2 say idle with a null instant; F-7 info - the resumed
-      collect-failed arm appends a terminal lane record with no observed end, a
-      pre-existing path this change does not edit. F-8 is not a defect: it is the
-      ci-checks base-drift artifact the pr_creation sync resolves, and its warning
-      is that the sync brings the sibling base's error rows to the two additive sets
-      as well. The reviewer's pm-notes claim check is also correct: the delivered
-      PH-01 note says config-lane PASS, which is no longer true once the new fixture
-      case exists, and the remediation re-runs it."
+      resume-start-bound-string sends a string to a type:number catalog key, so
+      the refusal happens at the config SCHEMA layer whose failure carries no
+      key, while the test asserts one; the production behaviour is correct. F-2
+      TC-SUP-070 and F-3 TC-XCTR-007: the new row dispatch.resume-not-started is
+      missing from the two additive-exclusion sets, so the positional baseline
+      reads 151 against 150; the sibling snapshot suites were updated and these
+      two were missed. F-4 TC-EVT-006: the new module's discriminated-union tag
+      kind carries the value started, which collides with an event-taxonomy kind
+      name. Three further findings: F-5 medium - the ordered decision table is
+      implemented twice and the app's inline routing disagrees with the exported
+      pure rule on the C0b/C0g order, so the tested rule is not the executed
+      one; F-6 low - a readable row that carries the run columns but never
+      started a run reads unknown where F-4/DM-2 say idle with a null instant;
+      F-7 info - the resumed collect-failed arm appends a terminal lane record
+      with no observed end, a pre-existing path this change does not edit. F-8
+      is not a defect: it is the ci-checks base-drift artifact the pr_creation
+      sync resolves, and its warning is that the sync brings the sibling base's
+      error rows to the two additive sets as well. The reviewer's pm-notes claim
+      check is also correct: the delivered PH-01 note says config-lane PASS,
+      which is no longer true once the new fixture case exists, and the
+      remediation re-runs it."
     type: decision
     date: "2026-12-06"
   - text: "Review remediation plan. A plan phase PH-08 is appended - the GH-416
-      precedent for a review that finds attributable defects - rather than reopening
-      a delivered phase, because the fixes are new work against a settled design.
-      It closes F-1 to F-4 as pin and fixture corrections, F-5 by making the
-      executed routing the tested one and aligning the C0b/C0g order with DEC-18,
-      F-6 by distinguishing columns-absent from columns-present-no-start in the
-      adapter read and deriving idle for the latter, and F-7 by suppressing the
-      resumed collect-failed arm's terminal record and stating its record condition
-      on the dispatch-engine page. The additive sets are extended again after the
-      base merge, because the sync brings the sibling's rows; the gate is re-run
-      after the merge, never before. PH-08 was authored by PM because the
-      plan-writer seat is budget-exhausted; it declares exact paths, its TC
-      ownership and its verify line, and it carries the review's own diagnosis per
-      finding. Iteration limit: three reviews; escalation to the owner on a fourth."
+      precedent for a review that finds attributable defects - rather than
+      reopening a delivered phase, because the fixes are new work against a
+      settled design. It closes F-1 to F-4 as pin and fixture corrections, F-5
+      by making the executed routing the tested one and aligning the C0b/C0g
+      order with DEC-18, F-6 by distinguishing columns-absent from
+      columns-present-no-start in the adapter read and deriving idle for the
+      latter, and F-7 by suppressing the resumed collect-failed arm's terminal
+      record and stating its record condition on the dispatch-engine page. The
+      additive sets are extended again after the base merge, because the sync
+      brings the sibling's rows; the gate is re-run after the merge, never
+      before. PH-08 was authored by PM because the plan-writer seat is
+      budget-exhausted; it declares exact paths, its TC ownership and its verify
+      line, and it carries the review's own diagnosis per finding. Iteration
+      limit: three reviews; escalation to the owner on a fourth."
     type: decision
     date: "2026-12-06"
-  - text: "retro: the coder's per-phase test selection missed four structural pins and
-      one fixture-layer distinction, and its phase notes recorded 'config-lane PASS'
-      for a suite that the new fixture case breaks. The pattern is the one this
-      change exists to remove: a claim about what a test proves, made from a partial
-      run. The review found it by running the whole sweep. Lesson already recorded
-      twice in this lane and still not applied at the coder boundary: a phase's
-      evidence is the suite the change touches PLUS the structural suites that pin
-      the surface it grew, run together, never a subset chosen by the phase."
+  - text: "retro: the coder's per-phase test selection missed four structural pins
+      and one fixture-layer distinction, and its phase notes recorded
+      'config-lane PASS' for a suite that the new fixture case breaks. The
+      pattern is the one this change exists to remove: a claim about what a test
+      proves, made from a partial run. The review found it by running the whole
+      sweep. Lesson already recorded twice in this lane and still not applied at
+      the coder boundary: a phase's evidence is the suite the change touches
+      PLUS the structural suites that pin the surface it grew, run together,
+      never a subset chosen by the phase."
     type: retro
+    date: "2026-12-06"
+  - text: "Plan phase PH-08 complete (the code-review iteration 1 remediation):
+      commit 717886d80. F-1: the string case regrouped as a schema-layer refusal
+      with key lane, the delivered precedent for string and boolean cases, and
+      its comment corrected. F-2 and F-3: dispatch.resume-not-started added to
+      the two additive exclusion sets. F-4: the discriminated-union tag kind
+      renamed to decision through the pure module, the app consumers and the
+      rules suite, with no allowlist, so the taxonomy invariant stays exact.
+      F-5: the app now consults decideLadder at both ordering points and throws
+      on disagreement, the pure rule's order corrected to C0b before C0g per
+      DEC-18, and the both-hold cell added. F-6: the adapter distinguishes run
+      null (no run columns) from the member absent (columns present, no start),
+      and the status derives idle with a null instant for the latter. F-7: the
+      resumed collect-failed arm suppresses the terminal record and the
+      dispatch-engine page states that arm's condition. Evidence: the four
+      attributable suites green individually (52 / 9 / 22 / 5); tests/checks and
+      tests/conformance 2548 pass with the single F-8 base-drift failure;
+      tests/behaviour and tests/structure 11612 pass and 0 fail; typecheck,
+      boundaries, no-shell, the doc gates and git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "PH-08 declared residuals. (1) The F-6 real-store arm is not delivered: a
+      built store whose run columns are present with time_busy NULL needs
+      tests/fixtures/harness/opencode-store/build.ts, which PH-08's scope does
+      not declare; the never-started derivation is proven at the double and rule
+      level only. Accepted as a declared narrowing of AC-F4-1's evidence, not as
+      a claim that an end-to-end cell exists. (2) code-review/review-iter-1.yaml
+      was untracked after the remediation commit because the review directory is
+      outside the commit primitive's staging set; it lands with the review_fix
+      completion, which stages the change folder. (3) F-8's post-merge task
+      stands: the base merge brings the sibling's error rows to the two additive
+      sets and the gate is re-run after the merge, never before."
+    type: decision
+    date: "2026-12-06"
+  - text: "Review iteration 2: PASS (code-review/review-iter-2.yaml). Zero critical,
+      high or medium findings; two low and three info, none blocking, and the
+      reviewer's next step is PROCEED. Every F-1 to F-7 is closed by re-running
+      its suite, not by reading the report: config-lane 52 pass;
+      supervision-error-family with cross-repository-contract 31 pass;
+      event-taxonomy 5 pass with grep kind returning 0 in the pure module; the
+      rules and core suites 26 and 22 pass with the both-hold cell; the status
+      suite 7 pass. Two judgements the reviewer made that PM accepts: the
+      throw-on-disagreement in the decideLadder consultation is an unreachable
+      defensive invariant rather than a runtime hazard, and the F-6 real-store
+      arm's absence is an acceptable declared narrowing because AC-F4-1's
+      working, idle-with-end and unknown arms are proven over the real store
+      while only DM-2's never-started sub-arm is double-level. Its recovery
+      check on F-7 matters: the suppressed terminal record leaves the lane
+      active from its acquisition record, which is exactly the DEC-10
+      re-provision state, so the lane is recoverable and never frozen terminal.
+      No regression: conformance/dispatch 192, behaviour batches 58+58+58,
+      structure dispatch 65, status goldens 21, content-inventory 12,
+      doc-conformance 72, checks batch 285, typecheck 0, depcruise 567 modules
+      and 0 violations, no-shell clean, counts unchanged at dispatch kind 7,
+      error table 187 and allowlist 77, and the only red in the tree remains the
+      F-8 base drift."
+    type: decision
+    date: "2026-12-06"
+  - text: "Two non-blocking review notes dispositioned as declared residuals rather
+      than fixed in this lane. (1) The DispatchTranscriptResult contract comment
+      ('absent and null alike') and DM-6's wording are now stale against the
+      absent-means-never-started convention F-6 introduced, so a reader of the
+      contract sees an older rule than the code enforces; the fix is one comment
+      and one spec clause, owed by a follow-up or by the next touch of that
+      module, and it is named in the pull request's description. (2)
+      decideRunStart's neverStarted branch has no direct rules cell; the adapter
+      and status arms are covered, so the gap is a missing cheap unit cell
+      rather than an unproven behaviour. Both are low and neither can make an AC
+      false, which is why they do not hold the lane."
+    type: risk
     date: "2026-12-06"

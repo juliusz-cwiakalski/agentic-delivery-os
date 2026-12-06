@@ -1,0 +1,254 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-426
+branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
+status: FAIL
+summary: >-
+  First local review of GH-426 (a resume reports the run it started) against spec
+  v2.3, test plan v2.4, plan v2.2 and TDR-0088. The mechanism itself is
+  implemented and well proven: the reference instant, the bounded start wait with
+  the budget, the run-end observation over the store's run-lifecycle columns, the
+  gated stall ladder (C0'/C0a/C0d/C0e/C0f/C0g, C0b lease loss, C0g no-act), the
+  not-observed answer (`dispatch.resume-not-started`, `partial`/`premature-end`,
+  no terminal lane record), the additive `observedRun` attempt field, the additive
+  `sessionActivity` status fact, and the truthful `final` all match the spec, and
+  the targeted suites pass (core + rules 51, bound/attempt/recovery/clock/status 48,
+  parity/adapter/invariance 49, checks 387, config/golden/operator 178). The
+  closure is exact and pinned (eleven tokens unchanged, `dispatch` kind 6 -> 7, the
+  two-segment allowlist 76 -> 77, error table 186 -> 187, one attempt field / one
+  status fact / one read-result member / one setting), scope is clean (no
+  `.opencode/`, `.ados-claude/`, `.ai/memory/`, `change-lifecycle`, lint, preflight
+  or `deliver-ticket.sh` edits), the commit range passes commitlint, and doc
+  distribution markers are intact. But the branch does not pass its own test gate:
+  four tests fail deterministically from this change's own additions, so
+  `pnpm check` (and the PR) is red even though the pm-notes record "config-lane
+  ... PASS" and a green delivery. Three of the four are invariant/snapshot tests
+  the change failed to update for its one new error row or its new module; the
+  fourth is a mis-grouped config fixture case. The three declared residuals are
+  acceptable (narrower proofs of the same code, not weakened pins), and the two
+  pin moves are legitimate; but a red suite blocks the merge regardless.
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 1
+  low: 1
+  info: 2
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: testing
+    location: tests/behaviour/config-lane.test.ts:163-169 (fixture tests/fixtures/config/lane.ts:213-217)
+    message: >-
+      TC-ECON-071 "integer-domain invalid values classify at the declared key"
+      fails. The new fixture case `resume-start-bound-string` sends the string
+      "120000" for a `type: "number"` catalog key, so it is rejected at the
+      config SCHEMA layer, whose ConfigFailure carries only {kind, code, layer}
+      and NO `key` member; the test (and the fixture comment "refused at its own
+      key") asserts `error.key === "lane.resume-start-bound"`, so it fails with
+      key undefined. The other three new cases (zero/negative/non-integer) pass
+      the schema and are caught semantically with a key. Reproduced:
+      `bun test tests/behaviour/config-lane.test.ts` -> 51 pass / 1 fail. The
+      production rejection behaviour is correct; the test/fixture grouping is
+      wrong, and the delivered pm-notes claim "config-lane ... PASS" is therefore
+      inaccurate.
+    suggestion: >-
+      Move `resume-start-bound-string` out of the "integer-domain" group (assert
+      it only as `config.value.invalid` at the schema layer, with no `key`), or
+      drop the string case and keep zero/negative/non-integer which prove the
+      semantic key; correct the fixture comment so it does not claim the string is
+      "refused at its own key". Re-run the full `bun test`, not a subset.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: testing
+    location: tests/structure/supervision-error-family.test.ts:100-133
+    message: >-
+      TC-SUP-070 "every delivered row is byte-identical to the captured baseline
+      and in place" fails: `live` has length 151 but the test asserts 150. The
+      filter excludes the prior additive sets (GH-366/413/412/445) but the
+      change's new row `dispatch.resume-not-started` is not excluded, so the
+      additive row shifts the count. Reproduced:
+      `bun test tests/structure/supervision-error-family.test.ts` -> fail.
+      The change updated the sibling snapshot tests (error-table.test.ts,
+      supervision-error-socialization.test.ts) but missed this one.
+    suggestion: >-
+      Add `NEW_GH426_CODES = new Set(["dispatch.resume-not-started"])` to the
+      exclusion filter (the established additive-row pattern) so the positional
+      baseline comparison stays against the pre-change capture.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: testing
+    location: tests/structure/cross-repository-contract.test.ts:517-585
+    message: >-
+      TC-XCTR-007 "the error table equals the pre-change snapshot exactly (count
+      and membership)" fails: after excluding the `additive` set, the delivered
+      table has 151 rows vs the snapshot's 150, because the new
+      `dispatch.resume-not-started` row is not in `additive`. Reproduced:
+      `bun test tests/structure/cross-repository-contract.test.ts` -> 1 fail.
+    suggestion: >-
+      Add "dispatch.resume-not-started" to the `additive` set in this test (the
+      same place GH-413's `dispatch.resume-parked` and GH-412's rows are listed).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: high
+    confidence: high
+    category: testing
+    location: tests/structure/event-taxonomy-single-source.test.ts:323-345 (new module packages/core/src/domain/dispatch-resume-observation.ts)
+    message: >-
+      TC-EVT-006 "no other production module carries a kind list, array, or
+      object map" fails, naming
+      `packages/core/src/domain/dispatch-resume-observation.ts: kind: started`
+      (and the module's other `kind:` string discriminants). The new pure module
+      uses a discriminated-union tag `kind`, and one value ("started") is also a
+      declared event-taxonomy kind name, so the single-source invariant flags it
+      and the file is not in `NON_TAXONOMY_GROUPS`. Reproduced:
+      `bun test tests/structure/event-taxonomy-single-source.test.ts` -> 1 fail.
+    suggestion: >-
+      Either add the module to `NON_TAXONOMY_GROUPS` with its allowed
+      `kindValues` (the established allowance pattern), or rename the decision
+      discriminant (e.g. from `kind` to `status`/`decision`) so it no longer
+      collides with the taxonomy's `started` kind. Renaming is the cleaner fix
+      that keeps the invariant meaningful.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: maintainability
+    location: packages/core/src/domain/dispatch-resume-observation.ts:203-292 (vs packages/core/src/app/dispatch.ts:2358-2510)
+    message: >-
+      The "one ordered decision table" is implemented twice. `decideLadder` (and
+      `observeRunStart`) are exported from the domain and core index but are used
+      only by the rules test; the run path re-implements the ladder routing
+      inline (`ladderRoutedToCompletedSession`, `routeCompletedSession`,
+      `evaluationReads`, the C0b/C0c/C0g ordering). The two diverge on ordering:
+      the app checks C0b (lease lost) BEFORE C0g (no act), while `decideLadder`
+      checks C0g before C0b. The rules suite never exercises the combination
+      (actAvailable:false with leaseOwned:false), so it proves the pure rule that
+      is not the executed one. The app's behaviour is proven separately by the
+      core suite, so this is not a live production defect, but the tested rule and
+      the executed rule can drift silently.
+    suggestion: >-
+      Drive the run path from `decideLadder` (or delete the unused pure ladder and
+      document the inline logic as the rule), and align the C0b/C0g priority with
+      spec DEC-18 ("a lease lost ... takes the lease:not-owned answer") in both
+      places. Add a rules cell for the both-hold combination.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: low
+    confidence: medium
+    category: correctness
+    location: packages/core/src/domain/dispatch-operator-view.ts:129-152
+    message: >-
+      A readable current-generation session row that carries the run columns but
+      has NOT started a run (`time_busy` NULL -> adapter `run: null`) is classified
+      `unknown` by `sessionActivityOf` (and by `decideRunStart`), whereas spec
+      F-4/DM-2 classify "no run has started" as `idle` with `lastActivityAt: null`.
+      The adapter collapses "columns absent" (correctly `unknown`) and "columns
+      present, no start" (spec `idle`) into the same `run: null`, so a lane whose
+      recorded session has never run reads `unknown` instead of `idle`. Edge-case
+      only (dispatch lanes carry a started session), but it diverges from F-4's
+      derivation and AC-F4-1's "readable row with no run in flight -> idle".
+    suggestion: >-
+      Distinguish "no columns" from "columns present, no start" in the adapter
+      read (e.g. a `run: { startedAt: null }` or a separate flag) and derive
+      `idle`/`lastActivityAt: null` for the latter, or narrow F-4/DM-2 to state
+      that a never-started run reads `unknown`.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/app/dispatch.ts:2270-2291
+    message: >-
+      On a resumed iteration whose start was observed but whose collect then fails
+      (`!evidenceResult.ok`, the delivered `harness:collect-failed` Appendix-G
+      arm), the invocation returns `state-unverified` and appends a terminal
+      `dispatch.lane` record (suppressTerminalLaneRecord is not set) even though no
+      run end was observed. This is pre-existing delivered behaviour on a path the
+      change does not edit, and §7.2 does not carve it out (only the park recovery
+      path is declared out of scope), so DM-5's universal phrasing ("marker and
+      final cannot claim a completion that was not observed") is not strictly true
+      for it. Not attributable to the change's own edits, but worth declaring.
+    suggestion: >-
+      Declare this path alongside the park-recovery path in §7.2/RSK-18, or set
+      suppressTerminalLaneRecord on the resumed collect-failed arm so the lane
+      stays `active` like the other not-observed-with-no-end arms.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: info
+    confidence: high
+    category: process
+    location: "tests/checks/ci-checks.test.ts:407-425 (compares against origin/main-tools ci.yml)"
+    message: >-
+      "aggregate chain stays five steps and ts-invariants changes are
+      additions-only" also fails in a full sweep, but it is NOT a GH-426 defect:
+      the test compares HEAD's ci.yml ts-invariants job to `origin/main-tools`,
+      and main-tools is one commit ahead (0f40b599d GH-435) which added
+      `bun run scripts/checks/contract-schema-examples.ts` to that job. The branch
+      is one behind main-tools (readiness-iter-3 noted 14 ahead / 1 behind); the
+      pr_creation `sync` resolves it. Flagged only so it is not confused with the
+      change's four own failures.
+    suggestion: >-
+      No change action. The pr_creation `sync` (append-only merge of main-tools)
+      reconciles the ci.yml when the branch is brought up to date. Note that the
+      same sync will surface GH-435's error-table additions to the two snapshot
+      tests above, which must then exclude those rows as well.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: review_verified
+    severity: info
+    confidence: high
+    category: verification
+    location: n/a
+    message: >-
+      Verified directly: (a) every AC has a non-vacuous proof and the targeted
+      suites pass (AC-F1-1/2/3 core incident/stale/partial; AC-F2-1/2/3 bound,
+      identical fixtures, unobservable costs; AC-F3-1 observedRun totality; AC-F4-1/2
+      status working/idle/unknown, byte-identical absence, zero reads unpinned;
+      AC-F5-1 closure pins); (b) the normative table C0'/C0a/C0b/C0c/C0d/C0e/C0f/C0g
+      and C1-C3 are implemented as specified (the app gates the ladder only after
+      an observed start, behind the withhold, re-takes the lease and truth read at
+      the evaluation instant, routes the post-act re-read by the end's own outcome,
+      and appends no terminal record on any no-end arm, leaving the lane active);
+      (c) closure exact: DELIVERY_RESULT_TOKENS unchanged (11), `dispatch` kind 7,
+      two-segment allowlist 77, error table 187, exactly one new attempt field
+      (observedRun), status fact (sessionActivity), read-result member (run) and
+      setting (lane.resume-start-bound); (d) scope clean (no GH-435 surfaces, no
+      #416/#417 behaviour, scripts/deliver-ticket.sh untouched); (e) commit range
+      passes lint-commit-range (`VERDICT PASS`, 26 commits); doc-distribution guard
+      green. The three declared residuals (stall-loop composed rows at runDispatch
+      level, TC-RSTART-007 decision-level worktree, TC-RSTART-006 rule-level raised
+      bound) are acceptable narrower proofs of the same code, and the two pin moves
+      (operator-posture transcript-call counts; operator-grammar status key set)
+      are legitimate, precise pins, not weakenings. The blocking items are the four
+      red tests F-1..F-4, plus the declared-residual and scope claims being
+      consistent with what I read.
+    suggestion: >-
+      None.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-06T16:30:00Z
+next_step: EXECUTE_REMEDIATION_PHASE
