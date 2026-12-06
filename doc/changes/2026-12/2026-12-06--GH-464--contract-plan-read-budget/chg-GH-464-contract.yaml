@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 10
-generatedBy: "contract revise@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -164,4 +164,4 @@ flags:
 notes:
   - {name: "seam-and-fixture", readBy: ["coder", "reviewer"], text: "The seam is one parser walk with the budget chosen by document kind: parseContractYaml passes CONTRACT_NODE_BUDGET and parseConfigYaml passes MAX_NODES; no code consults a label or a file name for the budget. Generate the at-the-cap contract deterministically, above 2,048 nodes and below 256 KiB, with its extra nodes outside work, and assert its stored node count (> 2,048) and the emitted projection's node count (<= 2,048) before reading it. The plan-shaped control is a chg-<ref>-plan.yaml document of the same node count read through the same plan runtime. The anchor case targets an anchor inside the generated contract through preflight's resolveAnchorInContent and asserts it resolves, beside an above-budget non-contract target that stays unresolved. The small-contract guard compares bytes with the base output, whose expected bytes are inline in the test file."}
   - {name: "migrated-test-ports", readBy: ["reviewer"], text: "The contract-bounds suite and the write harness parse an above-2,048-node contract through their yaml port; both ports move to parseContractYaml. The show, examples, lint and preflight test ports parse small contracts and stay on parseConfigYaml, so their behaviour is unchanged."}
-  - {name: "intermediate-red-window", readBy: ["coder", "reviewer"], text: "PH-01-S01 authors the at-the-cap behaviour test red; its own verify is ts-typecheck, so no red gate is expected at that step. The expected-red set is TC-01, TC-02, TC-03 and TC-05 and only those: they fail on the base and stay red until PH-01-S02 routes the plan read, the contract read and the anchor reader through the seam. The window opens at S01 and closes when S02 lands. A red test outside that set is a defect to stop on, not a window member. ts-test runs at S03, after the seam, and PH-01's ts-aggregate must be green after S03."}
+  - {name: "intermediate-red-window", readBy: ["coder", "reviewer"], text: "PH-01-S01 authors the at-the-cap behaviour test red; its verify is `bun test tests/behaviour/contract-plan-read-budget.test.ts` with `expect.exit: 1`, so S01 proves the file red. The expected-red set is TC-01, TC-02, TC-03, TC-05 and the two migrated parser ports `tests/checks/contract-bounds.test.ts:37` and `tests/fixtures/contract/write/harness.ts:80`, and only those: the behaviour tests are red from S01 until S02 routes the readers through the seam, the two ports turn red at S02 and close at S03, which moves them to `parseContractYaml`. TC-04 and TC-06 are green on the base and must stay green. A red outside that set is a defect to stop on. ts-test runs at S03; PH-01 ts-aggregate must be green after S03."}
