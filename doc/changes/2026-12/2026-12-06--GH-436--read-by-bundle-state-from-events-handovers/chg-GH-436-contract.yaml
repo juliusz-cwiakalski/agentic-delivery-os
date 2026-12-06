@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 39
+revision: 40
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -188,7 +188,7 @@ facts:
   - {id: "VFACT-33", statement: "The five named consumer suites exist on the base and pass together in one command.",
      check: {kind: "command", target: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], observed: "70 tests pass across the five files with 0 failures"}}
   - {id: "VFACT-34", statement: "The narrowed work section declares no path under .github/workflows/ and none of the CI-topology pin files, so this change touches no CI file.",
-     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml#work.phases[].paths", observed: "no path begins with .github/ and no path is tests/fixtures/pins/workflow-topology.json, tests/checks/namespace-gate-binding.test.ts or any other CI-topology pin"}}
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml#work.phases", observed: "thirteen declared phases and no path among them begins with .github/, and none is tests/fixtures/pins/workflow-topology.json or tests/checks/namespace-gate-binding.test.ts"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which section identifiers and envelope shape does a bundle carry?", choice: "The section names of the pack as identifiers, and the Markdown envelope with a one-block header per role",
