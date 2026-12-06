@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 8
-generatedBy: "contract classify@0.1.0"
+revision: 9
+generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -88,6 +88,10 @@ criteria:
   - {id: "AC-32", type: "property", statement: "For the fixture change, the bundle fetch rate computed from the host-local store is reported, and the served-read amplification stays at or below 5 times the artifact set's bytes."}
   - {id: "AC-33", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then no live phase caller outside frozen history remains and the new families are named in the registries and pages."}
   - {id: "AC-34", type: "example", statement: "Given the agent and command definitions, when the prompt scans run, then no definition instructs a typed phase completion, every write instructs the state and the next allowed command, and the generated plugin is current."}
+  - {id: "AC-35", type: "example", statement: "Given the two new event kinds and the two stores a change write touches, when two writers append at the same time behind one fence, then one writer holds the fence at a time, each landing is whole and no two appends interleave, the refused writer reads state.lock.busy and lands on its retry, and the fold after both shows both events in one order."}
+  - {id: "AC-36", type: "example", statement: "Given the confirmed data flag, when the change is admitted to delivery, then the acceptance suite exists at its declared path with one case per acceptance criterion, its run on the base revision is recorded red, and every implementation phase begins only after the acceptance-author phase is complete."}
+  - {id: "AC-37", type: "example", statement: "Given the retired phase family and the envelope v3, when the change lands, then the MCP surface mirror, verify change, spend, the retro readers and closeout still pass their own suites, and the four documented shell fallbacks still exist and invoke no CLI verb."}
+  - {id: "AC-38", type: "example", statement: "Given a stored contract over the 65536-byte machine bound, when contract show renders it for a person, then each section the bounded branch omitted is printed as its total count with one explicit omission line naming the bound, no section prints none, and a contract under the bound renders exactly as its base render does."}
 facts:
   - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
