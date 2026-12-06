@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
 revision: 41
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -801,8 +801,9 @@ work:
     - {name: "cmd-02", spec: {argv: ["bun", "test", "tests/behaviour/contract-plan-read-budget.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "capsule-conformance", spec: {argv: ["bun", "test", "tests/conformance/capsule-events.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "contract", "environment-bound"]
-  removed: []
+  active: ["data", "contract"]
+  removed:
+    - {flag: "environment-bound", reason: "VFACT-34: CEO-D-195 moved the CI-job wiring and the environment-bound add-ons to ticket #467, and the narrowed work declares no path under .github/workflows and no CI-topology pin file, so this change touches no CI file"}
   risks:
     - {id: "RSK-01", statement: "The shared project state store refuses a write with state.lock.busy while the other live lane writes.", mitigation: "Retry the same write with a bounded backoff and re-read the revision; never hand-edit a store."}
     - {id: "RSK-02", statement: "A new prompt-required family moves the tail pin and the count pinned across many carriers.", mitigation: "Derive every carrier by grepping the literal and verify each by content in PH-02, PH-04, PH-06 and PH-09."}
