@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -88,10 +88,124 @@ criteria:
   - {id: "AC-32", type: "property", statement: "For the fixture change, the bundle fetch rate computed from the host-local store is reported, and the served-read amplification stays at or below 5 times the artifact set's bytes."}
   - {id: "AC-33", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then no live phase caller outside frozen history remains and the new families are named in the registries and pages."}
   - {id: "AC-34", type: "example", statement: "Given the agent and command definitions, when the prompt scans run, then no definition instructs a typed phase completion, every write instructs the state and the next allowed command, and the generated plugin is current."}
-facts: []
+facts:
+  - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
+  - {id: "VFACT-02", statement: "The capsule reader accepts the delivered v1 and v2 envelope identifiers and never rewrites a v1 capsule.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_ACCEPTED_SCHEMA_IDS", observed: "the accepted list holds delivery.capsule.event.v1 and delivery.capsule.event.v2"}}
+  - {id: "VFACT-03", statement: "The capsule fold declares ten inputs, two of them T3-only and absent-but-verified-empty.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule-fold.ts#CAPSULE_FOLD_INPUTS", observed: "ten inputs; step.done and review.finding carry t3Only true"}}
+  - {id: "VFACT-04", statement: "The fold reads gate-run and round-decision through declared read-side names over gate.outcome and review.verdict.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule-fold.ts#CAPSULE_FOLD_NAME_MAPPINGS", observed: "gate.outcome reads as gate-run and review.verdict reads as round-decision, with no wire alias"}}
+  - {id: "VFACT-05", statement: "The phase family ships today as the lifecycle family behind one command definition.",
+     check: {kind: "read", target: "packages/cli/src/commands/phase.ts#createPhaseCommandDefinition", observed: "one definition whose handler dispatches list, complete and reopen"}}
+  - {id: "VFACT-06", statement: "The prompt-required set holds thirty-six names with sync last, and none of workflow, context, step, review, obligation or evidence is one of them.",
+     check: {kind: "read", target: "packages/cli/src/help/prompt-required-commands.ts#PROMPT_REQUIRED_COMMANDS", observed: "thirty-six entries ending with sync; the six new family names are absent"}}
+  - {id: "VFACT-07", statement: "The state family ships exactly repair and migrate today.",
+     check: {kind: "read", target: "packages/cli/src/commands/state.ts#createStateCommandDefinition", observed: "the handler answers repair and migrate and refuses any other verb"}}
+  - {id: "VFACT-08", statement: "The brief command declares no positionals and no command-specific flags.",
+     check: {kind: "read", target: "packages/cli/src/commands/brief.ts#createBriefCommandDefinition", observed: "the definition declares no positionals and no command flags"}}
+  - {id: "VFACT-09", statement: "The contract schema requires the four header keys, title, kind, the seven sections and flags.",
+     check: {kind: "read", target: "schemas/contract.schema.json#required", observed: "thirteen required root keys under additionalProperties false"}}
+  - {id: "VFACT-10", statement: "contract set writes six author sections and never the flags section, which changes only through contract classify.",
+     check: {kind: "read", target: "packages/core/src/domain/contract-write.ts#CONTRACT_AUTHOR_SECTIONS", observed: "goal, criteria, facts, decisions, proofs and work; flags is absent on purpose"}}
+  - {id: "VFACT-11", statement: "The preflight executes every cited command once under the command policy, including each work verify slot and each obligation command.",
+     check: {kind: "read", target: "packages/core/src/domain/command-policy.ts#citedCommands", observed: "definitions, phase verify, step verify and obligation commands are all collected"}}
+  - {id: "VFACT-12", statement: "The command policy allowlist declares six command prefixes for this repository.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff"}}
+  - {id: "VFACT-13", statement: "The CI workflow runs pnpm typecheck in ts-typecheck, pnpm test in ts-test and the checks under ts-invariants and ts-aggregate.",
+     check: {kind: "read", target: ".github/workflows/ci.yml#jobs", observed: "each job declares its run lines, so a verify command can name the job it mirrors"}}
+  - {id: "VFACT-14", statement: "The typed write transaction carries twenty-five change refusal codes and a state generation token.",
+     check: {kind: "read", target: "doc/spec/features/feature-change-write-transaction.md#3.3 Expected revision and state generation", observed: "the generation is gen- with sixteen hex digits, and the twenty-five codes are listed once"}}
+  - {id: "VFACT-15", statement: "The commit primitive already accepts a caller-rendered draft, validates it and reports messageSource template with transport none and no model call.",
+     check: {kind: "read", target: "doc/spec/features/feature-commit-primitive.md#Caller-rendered messages and repair trailers", observed: "a draft is sanitized and validated exactly as a generated message and selects no transport"}}
+  - {id: "VFACT-16", statement: "The plan source of a change that holds a contract is the contract projection, and plan validate reads it.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#resolvePlanRead", observed: "a contract folder projects the plan and names the origin contract-projection"}}
+  - {id: "VFACT-17", statement: "Both provider profiles declare twenty-four seats each over the delivered agent set.",
+     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "twenty-four seat rows under delivery; paid declares the same set"}}
+  - {id: "VFACT-18", statement: "The per-agent memory map holds fifteen agent rows and no pre-code reader row.",
+     check: {kind: "read", target: "doc/planning/concepts/memory-autonomy-and-visibility.md#Per-agent memory map", observed: "fifteen rows from pm to committer, pr-manager and runner"}}
+  - {id: "VFACT-19", statement: "ODR-0003 C-6 requires a superseding decision record plus a code change for a rename of a locked name.",
+     check: {kind: "read", target: "doc/decisions/ODR-0003-cli-command-naming-v1-lock.md#Decision", observed: "DC-4 states the record-plus-code rule for a locked command or family name"}}
+  - {id: "VFACT-20", statement: "ODR-0007 is the highest numbered ODR in the repository, so ODR-0008 is the next free number.",
+     check: {kind: "read", target: "doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md", observed: "the file exists and no ODR-0008 record exists beside it"}}
+  - {id: "VFACT-21", statement: "The four documented shell fallbacks exist and call no CLI verb, so the retired name has no caller among them.",
+     check: {kind: "read", target: "scripts/deliver-ticket.sh", observed: "the script orchestrates sessions and reads the ledger; it invokes no jaiship subcommand"}}
+  - {id: "VFACT-22", statement: "The Claude Code plugin is generated from the OpenCode definitions and is never hand-edited.",
+     check: {kind: "read", target: "scripts/build-claude-plugin.sh", observed: "the script transforms .opencode definitions into the .ados-claude tree"}}
+  - {id: "VFACT-23", statement: "Nine roster carriers pin the agent count at twenty-four.",
+     check: {kind: "read", target: "tests/checks/contract-roster-pins.test.ts#NAMED_PINS", observed: "eight named pin files plus the roster fixture and the seat-binding check"}}
+  - {id: "VFACT-24", statement: "The error table declares the change domain kind and its rows in one machine table.",
+     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts#DOMAIN_KINDS", observed: "the change kind is declared and its rows are change.* codes"}}
+  - {id: "VFACT-25", statement: "The contract store file is chg-<ref>-contract.yaml inside the change folder.",
+     check: {kind: "read", target: "packages/core/src/contracts/contract.ts#CONTRACT_FILE_PATTERN", observed: "the pattern admits only that name shape"}}
+  - {id: "VFACT-26", statement: "The aggregate check chain is declared once in the root manifest and runs each named check.",
+     check: {kind: "read", target: "package.json#scripts.check", observed: "the chain names lint, format, typecheck, test, boundaries and the invariant checks"}}
+  - {id: "VFACT-27", statement: "The registry's only transition record kind is phase.transition.",
+     check: {kind: "read", target: "packages/core/src/contracts/registry.ts#PHASE_TRANSITION_KIND", observed: "one record kind constant, with the store schema delivery.registry.v1"}}
+  - {id: "VFACT-28", statement: "The capsule vocabulary is pinned by the contract suite TC-CAP-002.",
+     check: {kind: "read", target: "tests/structure/capsule-contract.test.ts#TC-CAP-002 capsule contract", observed: "the suite asserts the kinds, the writers and the payload key sets"}}
+  - {id: "VFACT-29", statement: "The result contract projects exit 0 on success, 1 on a user or validation error and 2 on a platform error.",
+     check: {kind: "read", target: "doc/spec/features/feature-result-contract.md#Exit-code projection", observed: "three exit values, projected from the one error table"}}
+  - {id: "VFACT-30", statement: "The GH-436 change folder holds the pm-notes and the typed open items and no contract file.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers", observed: "chg-GH-436-pm-notes.yaml and chg-GH-436-open-items.yaml only"}}
 decisions:
-  taken: []
-  openQuestions: []
+  taken:
+  - {id: "DEC-01", question: "Which section identifiers and envelope shape does a bundle carry?", choice: "The section names of the pack as identifiers, and the Markdown envelope with a one-block header per role",
+   why: "The pack, the examples and the missing list already share those names, so a fetch and a section are one vocabulary", consequences: ["context get takes the same identifiers a bundle prints", "The header carries the shape, the flags, the role, the phase, the state, the revision and the bundle hash"], status: "accepted"}
+  - {id: "DEC-02", question: "Who holds the mandatory set per role, and may a contract widen it?", choice: "The tool holds it; a phase may add a section through contextFor and never remove a mandatory one",
+   why: "A role that lacks a mandatory section is a bundle-builder bug, not a reading problem", consequences: ["An exclusion naming a mandatory section is ignored and disclosed", "A change to the tool's set lands only as a reviewed change"], status: "accepted"}
+  - {id: "DEC-03", question: "Where does a handover live, what shape does it take, and how is it served?", choice: "One committed file per change, chg-<ref>-handovers.yaml under change.handover.v1, one entry per phase, entries at most 1 KB",
+   why: "The next phase's bundle needs one bounded artifact, and the event log must not carry prose", consequences: ["The last step of a phase lands its handover and its event in one transaction", "The bundle serves the previous phase's entry only"], status: "accepted"}
+  - {id: "DEC-04", question: "What shape does an operations file take, and how atomic is state apply?", choice: "An ordered operations list whose entries are existing commands with their fields and their role; one validation, one commit, one event per operation",
+   why: "Ten findings and a remediation step must land as one commit or not at all", consequences: ["A failing operation writes nothing", "A batch is refused as a whole on a schema, citation, revision or role failure"], status: "accepted"}
+  - {id: "DEC-05", question: "How is the derived phase commit composed?", choice: "Subject feat(<ref>): <phase title>; body carries the phase criteria, then the handover done and deviations lines, capped at ten lines and 72 columns, with Phase and Handover trailers",
+   why: "The phase title and the handover are already structured, so no model call is needed and the message cannot drift from the artifact", consequences: ["The code commit keeps its one model call", "A phase title that is not a verb phrase is refused before the commit"], status: "accepted"}
+  - {id: "DEC-06", question: "Which commit kinds exist on a change branch, and which of them derive their message?", choice: "Artifact commits, phase commits, fix commits, transition commits and the closeout commit derive their subject; a code commit inside a phase keeps the primitive's model call",
+   why: "The ticket's signal covers every commit the lifecycle lands, and the code commit's delivered contract survives", consequences: ["The derivation is proven on every kind the lifecycle writes", "A squash merge derives its subject from the change title"], status: "accepted"}
+  - {id: "DEC-07", question: "What does brief change carry?", choice: "delivery.change-brief.v1 with the state, the ranked open items, the flags with unmet add-ons, one line per accepted decision, the last handover summary and the missing list",
+   why: "The PM needs the state and the asks, not the ledger", consequences: ["No field carries a timestamp, a duration, a token count or a retrospective note", "The definition of done view is the same projection at the dod state"], status: "accepted"}
+  - {id: "DEC-08", question: "Where does read telemetry live and what does one record hold?", choice: "A host-local JSONL store under the configured state root, one record per bundle and per fetch with role, phase, section, reason and the tool's time",
+   why: "Reads must be measurable without committing history or dirtying the worktree", consequences: ["A refused record is disclosed and never gates", "The bundle fetch rate is computed from that store, per role and per phase"], status: "accepted"}
+  - {id: "DEC-09", question: "What do workflow next and workflow status print, and what are the guards?", choice: "The nine shipped states parameterized by shape, with the guards of the pack, and a next line naming the bundle command and the judgment question when one exists",
+   why: "The machine handles the happy path and the known failures; the PM handles exceptions", consequences: ["A transition is recorded only when its guard passes", "No transition is typed by an agent"], status: "accepted"}
+  - {id: "DEC-10", question: "What are a finding's categories, materialities and route?", choice: "The ten categories and three materialities of the pack; code, coverage, security, data and environment go to the coder in delivery, design, contract and fact to the contract author through the PM, process and format to the PM",
+   why: "The route follows the category, so the right role fixes the finding without a conversation", consequences: ["A role sees a finding only when it acts on it", "A mechanical finding carries no materiality and never earns a round"], status: "accepted"}
+  - {id: "DEC-11", question: "How is the phase family retired?", choice: "workflow takes status, next and reopen; the phase command definition is deleted and no alias is added; a completion is recorded by the tool when its guard passes",
+   why: "ODR-0003 C-1 forbids two names for one meaning, and C-6 requires the superseding record plus this code change", consequences: ["Every live caller is updated in this change", "A frozen historical change folder is never rewritten"], record: "ODR-0008", status: "accepted"}
+  - {id: "DEC-12", question: "Which event kinds and writers does the envelope v3 add?", choice: "step.done and review.finding, written by the new step and review writers; gate-run and round-decision stay read-side names over the delivered gate.outcome and review.verdict",
+   why: "The fold already declares those two read-side names, so adding wire kinds for them would make two names for one meaning", consequences: ["The vocabulary moves to fifteen kinds and seven writers", "The two T3-only fold rows become delivered producers and the fold keeps ten inputs"], status: "accepted"}
+  - {id: "DEC-13", question: "Who writes an event's time, and in what format?", choice: "The tool, from its injected clock, in UTC RFC 3339 with millisecond precision; a write carrying a time from outside the tool is refused",
+   why: "A hand-written time is an estimate, and the ledger's day-precision dates were the evidence", consequences: ["No bundle, brief or handover carries an agent-typed date or time", "The refusal has one identity in the error table"], status: "accepted"}
+  - {id: "DEC-14", question: "Which failure identity does a caller-supplied time take?", choice: "One new row, change.event.time.forbidden, under the change domain kind",
+   why: "Every new refusal names one identity with one producer in the machine table and in its documented table", consequences: ["Both tables gain the row and both counts move", "The producer is the capsule append runtime the step and review writes share"], status: "accepted"}
+  - {id: "DEC-15", question: "How is the preflight run at admission?", choice: "As the delivery guard of the state machine: workflow next evaluates it before the delivery state, and the first step write of the phase refuses while it is red",
+   why: "The base may have moved while the change waited, and the guard is the one place the transition is decided", consequences: ["A pass writes no artifact byte", "A miss blocks the transition with its RFIND- and no step lands"], status: "accepted"}
+  - {id: "DEC-16", question: "What are the warning line and the measures of a bundle?", choice: "Duplicate line share at 10 percent, words per criterion at 40, and a shape line of 200 lines for light, 400 for flagged and 700 for phased",
+   why: "A ceiling that fits every change does not exist, so the line warns and the removal test decides", consequences: ["An over-line bundle is served with the reason", "The lines are reset from observed bundles in the retrospective"], status: "accepted"}
+  - {id: "DEC-17", question: "How are the bundle fetch rate and read amplification defined?", choice: "The fetch rate is fetches divided by bundles served, per role and phase; amplification is the bytes served by every bundle of one delivery divided by the artifact set's bytes",
+   why: "Both must be computable from the host-local store and the artifact files, with no new measurement", consequences: ["The fixture scenario reports both figures", "A rate above 10 percent is a risk and a retrospective signal, never a gate"], status: "accepted"}
+  - {id: "DEC-18", question: "How do .opencode definitions get written when the executor enum admits only three roles?", choice: "The phase keeps the coder executor and its step delegates the authoring to @toolsmith; the plugin is regenerated from the source and never hand-edited",
+   why: "The declared executor vocabulary is coder, doc-syncer and acceptance-author, and changing it would move the bundle and seat contracts", consequences: ["A definition edit lands in one phase with the regenerated plugin", "No definition is hand-edited outside that step"], status: "accepted"}
+  - {id: "DEC-19", question: "Who authors the superseding decision record, and where?", choice: "@decision-advisor authors doc/decisions/ODR-0008-*.md in PH-09, and every rename claim in this change cites it",
+   why: "The ticket orders the record, and the record outlives the change", consequences: ["The register and the index gain the row in the same phase", "No document claims the family was renamed before the record and the code both land"], record: "ODR-0008", status: "accepted"}
+  - {id: "DEC-20", question: "Are historical change folders swept for the retired name?", choice: "No; a frozen change folder, a superseded changeset and a delivered decision record are never rewritten",
+   why: "History is evidence, and a current-truth page states the new name instead", consequences: ["The caller inventory covers live definitions, current-truth pages and code", "A historical mention is not a finding"], status: "accepted"}
+  - {id: "DEC-21", question: "How does the contract schema gain contextFor?", choice: "As an optional per-role include/exclude field on a work phase, additive under change.contract.v1",
+   why: "The schema is additive over its name, and a phase-level declaration needs no version bump", consequences: ["An absent contextFor reads as no add-on", "The schema example suite and the contract lints move together"], status: "accepted"}
+  - {id: "DEC-22", question: "How is a bundle's identity computed?", choice: "A sha256 over the emitted body, stamped in the header beside the contract revision",
+   why: "A stale bundle must be visible and a bundle must be rebuildable from its five inputs", consequences: ["The hash covers no volatile field", "The header carries no clock value"], status: "accepted"}
+  - {id: "DEC-23", question: "Where does the definition of done rule live?", choice: "In the dod projection of brief change, computed from the review.finding and round.decision inputs and the recorded proofs",
+   why: "The PM reads the rule's verdict in one place, and no status is written to an artifact", consequences: ["An open finding fails the definition of done", "An acceptance carries its reason, its expiry and its authority"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Does context bundle print the bundle fetch rate, or only brief change?",
+   default: "brief change prints the rate and context bundle prints the size measures only"}
+  - {id: "OQ-02", question: "What happens to a read record when no state root is configured?",
+   default: "The record is refused and disclosed, and no read ever gates"}
+  - {id: "OQ-03", question: "Does state apply accept a contract classify operation?",
+   default: "Yes, for an admitted role; the classify operation records its own change.classified event"}
+  - {id: "OQ-04", question: "Which retention does the read-telemetry store take?",
+   default: "The state layer's own retention, with no second bound"}
 proofs:
   obligations: []
   tests: []
