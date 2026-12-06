@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 24
+revision: 25
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -268,7 +268,7 @@ proofs:
     - {id: "PROOF-37", criterion: "AC-37", establishes: "The five live consumers of the retired family and the envelope keep working", observable: "The five consumer suites run by one command, on the base and after the change", predicate: "The MCP read mirror, verify change, spend's phase attribution, the retro chain and closeout each exit 0 before and after the retirement", method: "command", notProven: "A consumer outside this repository", command: {cite: "cmd-01"}, expectedOnBase: "green", requiredForMerge: true, addedBy: "contract"}
     - {id: "PROOF-38", criterion: "AC-37", establishes: "The four shell fallbacks and the envelope consumers survive the retirement and the v3 bump", observable: "The four fallback scripts and the envelope consumer set, read statically", predicate: "Each fallback exists, invokes no CLI verb and names no retired family, and every envelope consumer declares v3 while still accepting v1 and v2", method: "test", notProven: "That a fallback run succeeds end to end, which no CI job executes", test: "TC-37", expectedOnBase: "red", requiredForMerge: true, addedBy: "contract"}
     - {id: "PROOF-39", criterion: "AC-38", establishes: "A person reading a contract over the machine bound sees each section's total and an explicit omission, never an empty section", observable: "The human render of a contract over the machine bound and of one under it, through packages/cli/src/entrypoint.ts", predicate: "Each omitted section prints its total count and one omission line naming the bound, no section prints none, and the under-bound render is byte-identical to its base render", method: "test", notProven: "That a reader finds the omitted prose without a second call", test: "TC-38", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-40", criterion: "AC-39", establishes: "The plan source of a contract is read under the contract's own bound, not the configuration bound", observable: "The plan projection of a contract carrying more nodes than the configuration budget, and of a plan-shaped document carrying the same count", predicate: "The contract's plan is served and validates, and the plan-shaped document is still refused above the configuration node budget", method: "test", notProven: "That a genuinely plan-shaped document has no ceiling worth raising, which the plan schema owns", test: "TC-39", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-40", criterion: "AC-39", establishes: "The merged guard holds and stays green: the plan source of a contract over the configuration node budget is served as the contract projection, and the commit scope is that projection (mirrors the ts-test CI job that runs the behaviour suite)", observable: "The run of tests/behaviour/contract-plan-read-budget.test.ts on the change branch, read through its TC-01 seam case and its TC-03 dry-run case", predicate: "Exit 0: the seam read names contract-projection and plan validate echoes the contract artifact, the commit dry run resolves that projection's scope and stages the declared work paths, and a plan-shaped document of the same node count is still refused above the configuration node budget", method: "command", notProven: "That a genuinely plan-shaped document has no ceiling worth raising, which the plan schema owns; this change adds no case to the merged suite and fixes no plan-read code", test: "TC-39", command: {cite: "cmd-02"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/context-bundle-envelope.test.ts", case: "serves every mandatory section in order with the missing list"}
     - {id: "TC-02", path: "tests/behaviour/context-bundle-mandatory-set.test.ts", case: "an excluded mandatory section is still served"}
@@ -717,6 +717,7 @@ work:
     - {name: "plugin-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "structure-suite", spec: {argv: ["bun", "test", "tests/structure"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-02", spec: {argv: ["bun", "test", "tests/behaviour/contract-plan-read-budget.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["data", "contract"]
   removed: []
