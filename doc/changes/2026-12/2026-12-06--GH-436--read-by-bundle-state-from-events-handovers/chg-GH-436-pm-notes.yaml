@@ -6,7 +6,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T12:12:37.184Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-06T22:49:19.757Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -733,34 +733,34 @@ notes:
       discovered by the third readiness pass."
     type: retro
     date: "2026-12-06"
-  - text: "Route B chosen by the owner under CEO-D-195, and executed as an authorized scope
-      change. The CI-job wiring and the environment-bound add-ons, including
-      AC-40, AC-41, their two proofs and tests, the new CI job, the aggregate
-      chain additions and the CI-topology pin surface, move out of this change to
-      ticket #467 (T3 follow-up: CI-job wiring and the declared CI topology pin
-      surface), which was minted with the readiness-iteration-3 evidence. The CI
-      owner gate (typed question ref 1) was withdrawn here and is not signed for
-      this change; the open-items store is empty at revision 6 and the answer
-      records the withdrawal and the destination. This change keeps T3's six
-      parts and the non-CI extras. The narrowing also dissolves the iteration-3
-      critical, because the CI-topology pin contradiction existed only for the new
-      job. Three majors remain and are remediated in the narrowed contract: the
-      PH-11 toolsmith dispatch must be a modeled mechanism rather than prose,
-      PROOF-36 must observe the acceptance author's own commit of the suite rather
-      than the oldest commit on the branch, and AC-42 must name a closeout home.
-      A fresh readiness pass follows on the materially narrowed artifact, which is
-      new content rather than a cap raise."
+  - text: "Route B chosen by the owner under CEO-D-195, and executed as an
+      authorized scope change. The CI-job wiring and the environment-bound
+      add-ons, including AC-40, AC-41, their two proofs and tests, the new CI
+      job, the aggregate chain additions and the CI-topology pin surface, move
+      out of this change to ticket #467 (T3 follow-up: CI-job wiring and the
+      declared CI topology pin surface), which was minted with the
+      readiness-iteration-3 evidence. The CI owner gate (typed question ref 1)
+      was withdrawn here and is not signed for this change; the open-items store
+      is empty at revision 6 and the answer records the withdrawal and the
+      destination. This change keeps T3's six parts and the non-CI extras. The
+      narrowing also dissolves the iteration-3 critical, because the CI-topology
+      pin contradiction existed only for the new job. Three majors remain and
+      are remediated in the narrowed contract: the PH-11 toolsmith dispatch must
+      be a modeled mechanism rather than prose, PROOF-36 must observe the
+      acceptance author's own commit of the suite rather than the oldest commit
+      on the branch, and AC-42 must name a closeout home. A fresh readiness pass
+      follows on the materially narrowed artifact, which is new content rather
+      than a cap raise."
     type: decision
     date: "2026-12-06"
-  - text: "retro: route B is the right shape and the cost of not taking it first is now
-      visible. A ticket that edits the CI job set inherits a pin surface that
-      nobody enumerated at intake, and that single omission produced the
+  - text: "retro: route B is the right shape and the cost of not taking it first is
+      now visible. A ticket that edits the CI job set inherits a pin surface
+      that nobody enumerated at intake, and that single omission produced the
       iteration-3 critical, the owner gate and two of the three batteries.
       Splitting the CI wiring into #467 keeps T3's six parts whole, removes the
       owner gate from the lifecycle, and gives the CI surface a ticket where its
-      pin set is the subject rather than a side effect. Lesson for the M6 backlog:
-      any ticket whose work touches .github/workflows or the aggregate chain gets
-      a pre-contract pin inventory, or a split, at intake."
+      pin set is the subject rather than a side effect. Lesson for the M6
+      backlog: any ticket whose work touches .github/workflows or the aggregate
+      chain gets a pre-contract pin inventory, or a split, at intake."
     type: retro
     date: "2026-12-06"
-
