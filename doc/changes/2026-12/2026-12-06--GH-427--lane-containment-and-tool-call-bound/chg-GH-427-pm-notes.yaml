@@ -307,3 +307,17 @@ notes:
       took the last iteration."
     type: retro
     date: "2026-12-06"
+  - text: "Escalation outcome and the assumption this lane proceeds on. The
+      iteration-3 pause was escalated as typed question ref 1 in
+      chg-GH-427-open-items.yaml, with owner juliusz-cwiakalski and the declared
+      default 'approve one fourth remediation and readiness iteration'. This run is
+      non-interactive, so the question cannot be answered in-session and the lane
+      proceeds on that recorded default: one bounded fourth remediation pass (the
+      TDR wording, the state-root evaluation in TC-01, and the four remaining
+      precision minors) followed by one further readiness iteration. No scope
+      change is involved, no owner-only decision is taken, TDR-0089 stays Proposed,
+      and its owner acceptance still happens at the pull-request review. If the
+      fourth iteration is not READY, the lane stops and hands over rather than
+      iterating again."
+    type: info
+    date: "2026-12-06"
