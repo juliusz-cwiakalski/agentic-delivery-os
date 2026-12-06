@@ -81,3 +81,41 @@ notes:
       current-truth doc is edited before the implementation lands."
     type: info
     date: "2026-12-06"
+  - text: "Phase 2 specification: the contract was authored in one pass by
+      @contract-author and landed at revision 5 with 5 criteria, 13 verified facts,
+      4 taken decisions, 3 open questions with defaults, 5 proof obligations, 4
+      test cases, 4 work phases and 6 risks. PM verification on the merged state:
+      lint change verdict pass (reachedStep measures, 0 findings, 4 advisory
+      warnings), preflight pass 7 checks 0 misses, plan validate verdict valid with
+      tier full and readyForDevelopment true. Flags confirmed: security, contract,
+      first-of-a-kind. The specification phase completed at 2026-12-06T20:15:24.592Z
+      as commit 9eec09b919de220c868a115f522f7d28a7a4a46d."
+    type: info
+    date: "2026-12-06"
+  - text: "Two harness findings the contract records rather than invents. (1) The
+      V2 permission surface expresses the required denial: external_directory is
+      checked before read/edit for external paths and before glob/grep for an
+      external search path, the installed harness is 2.3.2 inside the supported
+      2.3/2.2 window, and a denial names the canonical boundary. Eleven agent
+      definitions declare their own permissions lists, but OpenCode appends agent
+      rules after global rules and none of those lists declares an
+      external_directory action, so the new top-level deny survives for every
+      seat. (2) The noninteractive JSONL stream emits tool_use only when a tool
+      finishes, so it cannot bound a running call; the contract reads the
+      session's persisted running tool part through the existing
+      session-introspection capability instead, with OQ-02 and RSK-04 naming the
+      store-shape residual. The default bound is lane.tool-call-bound 2,700,000 ms
+      against a measured 1,187,336 ms full battery, and 0 disables it."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the classification order. The documented flow is 'the PM
+      confirms the flags before the author's first write', but contract classify
+      refuses change.schema.invalid while no contract is stored and offers only
+      'contract set' as the next command, so a literal pre-write classification is
+      unreachable. The scaffold print (contract set with no --from-file) proposes
+      no flags at all, so the flag set is a PM judgment from the ticket and the
+      delivered flag semantics. Improve: either allow classify to create the flags
+      section before the author writes, or state the real order (author writes,
+      PM classifies) in the contract reference."
+    type: retro
+    date: "2026-12-06"
