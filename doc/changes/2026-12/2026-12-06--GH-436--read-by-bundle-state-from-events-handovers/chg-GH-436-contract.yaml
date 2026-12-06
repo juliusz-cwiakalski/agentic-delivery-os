@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -151,8 +151,8 @@ facts:
      check: {kind: "read", target: "tests/structure/capsule-contract.test.ts#TC-CAP-002 capsule contract", observed: "the suite asserts the kinds, the writers and the payload key sets"}}
   - {id: "VFACT-29", statement: "The result contract projects exit 0 on success, 1 on a user or validation error and 2 on a platform error.",
      check: {kind: "read", target: "doc/spec/features/feature-result-contract.md#Exit-code projection", observed: "three exit values, projected from the one error table"}}
-  - {id: "VFACT-30", statement: "The GH-436 change folder holds the pm-notes and the typed open items and no contract file.",
-     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers", observed: "chg-GH-436-pm-notes.yaml and chg-GH-436-open-items.yaml only"}}
+  - {id: "VFACT-30", statement: "The GH-436 change folder holds the pm-notes, the typed open items and the contract this change is authored in.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers", observed: "chg-GH-436-pm-notes.yaml, chg-GH-436-open-items.yaml and chg-GH-436-contract.yaml"}}
   - {id: "VFACT-31", statement: "The bounded contract show branch returns sections.counts and sections.omitted and no per-section array, and the human renderer reads neither, so every omitted section prints none.",
      check: {kind: "read", target: "packages/cli/src/commands/contract.ts#showHandler", observed: "the over-bound return carries sections.counts and sections.omitted; renderContractShowText reads only sections[name]"}}
   - {id: "VFACT-32", statement: "The classification rule adds a pre-code reader, a concurrency rehearsal and acceptance tests written first to data, and a pre-code reader and a consumer check to contract.",
