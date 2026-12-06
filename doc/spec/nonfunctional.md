@@ -6,7 +6,7 @@ last_updated: 2026-12-06
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -307,13 +307,13 @@ while nothing but the delivered launcher is at that path. See
   control; `tests/behaviour/harness-stream-hygiene.test.ts` and
   `harness-host-stream.test.ts` pin the handle bound, the absent default session
   bound, the 16 MiB stream bound, and idempotent kill.
-- Bounded input: the YAML parser limits nodes/depth/aliases to 2048/64/100 and
-  enforces its 1048576-byte source limit as true UTF-8 byte length at the YAML
-  check site and both pm-notes parser check sites, fail-closed and with the
-  existing error identities. Boundary tests pin exactly-at-limit, one byte over,
-  one byte under, code-unit-at-limit-but-bytes-over, and all-ASCII content at all
-  three sites (3 sites × 5 fixture classes). This is a bounded-input control
-  proven by tests, not a security certification.
+- Bounded input: the YAML parser limits nodes/depth/aliases to 2048/64/100 for
+  configuration documents; a contract document is parsed under the separate
+  262,144-visit budget derived from its 256 KiB cap, so the configuration budget
+  is never widened. It enforces its 1048576-byte source limit as true UTF-8 byte
+  length at the YAML site and both pm-notes parser sites, fail-closed with the
+  existing identities; boundary tests pin exactly-at-limit, one byte over and one
+  byte under, and the at-cap suite pins the contract budget and the plan-shaped refusal.
 - Owner/trigger: engineering/security reviewer; parser, credential, transport, or
   output changes (RSK-006, XC-004). No blanket security certification is implied.
 

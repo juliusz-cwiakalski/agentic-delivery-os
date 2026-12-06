@@ -1,0 +1,73 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-464
+branch: fix/GH-464/contract-plan-read-budget
+status: PASS
+summary: >-
+  The fix delivers the plan read of a contract under the contract node budget
+  exactly as the contract specifies. A single parser walk now backs two typed
+  seams (`parseContractYaml` for the 256 KiB-derived 262,144-visit budget,
+  `parseConfigYaml` pinned to the 2,048-node configuration budget with no
+  label/name budget selection), and the plan read (`edge.ts#resolvePlanRead`),
+  the production contract read (`production.ts#contractYamlParse`, all five
+  `yaml:` ports) and the preflight anchor reader
+  (`production.ts#resolveAnchorInContent`) route through the correct seam.
+  AC-01..AC-07 are all satisfied: I re-ran the behaviour suite (TC-01..TC-06, 8
+  pass) and the moved/adjacent port suites (contract-bounds, content-inventory,
+  contract-examples, contract-register-seam, contract-show, contract-scope-bridge,
+  preflight-pass, lint-change, plan-lint, contract-doc-registration,
+  artifact-self-containment) green; the at-cap fixture genuinely exceeds 2,048
+  nodes and stays under the byte cap, the plan-shaped control is refused by the
+  2,048 budget (field `document`, never `unreadable`), and the small contract's
+  projection is byte-identical. The four current-truth pages state the two
+  budgets distinctly and no flat 2,048 parser bound survives in `doc/spec`. Only
+  non-blocking observations: a benign undeclared `doc/00-index.md` index-row
+  update and a trivial inline-regex note. Recommendation: PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/00-index.md:43
+    message: >-
+      doc/00-index.md is modified (the feature-contract index row now reads "the
+      256 KiB cap and the reader-side node budget derived from it") but the path
+      is not declared in the contract's goal.docs or PH-02 work paths, which
+      enumerate only the four spec pages (feature-plan-schema.md,
+      feature-contract.md, feature-config-layer.md, nonfunctional.md) and the
+      changeset. The update is a benign consistency mirror of
+      feature-contract.md's new reader-side-budget bullet, lands within the
+      doc-syncer phase-7 (system_spec_update) remit, and does not violate AC-06
+      (which names only the four pages); no declared phase is incomplete and no
+      requirement is unmet.
+    suggestion: >-
+      On a future revision, declare doc/00-index.md in the PH-02 docs paths (or
+      record it explicitly as a phase-7 doc-sync consequence); otherwise accept
+      it as an index-row consequence. Non-blocking.
+    suppressed: false
+  - id: F-2
+    severity: info
+    confidence: high
+    category: code-quality
+    location: packages/cli/src/production.ts:2591
+    message: >-
+      resolveAnchorInContent compiles `new RegExp(CONTRACT_FILE_PATTERN, "u")` on
+      every YAML/yml anchor resolution. It is correct (anchored pattern, no
+      backtracking risk) and the cost is negligible on the preflight path, and
+      the inline construction matches the other regexes in the same function, but
+      a module-level precompiled matcher would avoid recompilation per citation.
+    suggestion: >-
+      Optionally hoist the compiled contract-filename matcher to a module
+      constant; no action required.
+    suppressed: false
+reviewed_at: 2026-12-06T18:30:00Z
+next_step: PROCEED

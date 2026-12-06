@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createChangeLockPort, parseConfigYaml } from "@delivery-os/adapters/file";
+import { createChangeLockPort, parseContractYaml } from "@delivery-os/adapters/file";
 import {
   type ContractWriteOutcome,
   type ContractWriteRequest,
@@ -77,7 +77,7 @@ export const GRAMMAR: ChangeRegisterGrammar = {
 /** The YAML port the commands compose: the delivered parser, no second parse. */
 export const yaml: ContractYamlPort = {
   parse: (text) => {
-    const parsed = parseConfigYaml(text, "repository-committed", "contract");
+    const parsed = parseContractYaml(text, "repository-committed", "contract");
     return parsed.ok ? { ok: true, value: parsed.facts.values } : { ok: false, reason: "parse" };
   },
 };

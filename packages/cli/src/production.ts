@@ -57,6 +57,7 @@ import {
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
   parseConfigYaml,
+  parseContractYaml,
   parsePmNotesText,
   parseYamlValue,
   preserveCorruptHostIndex,
@@ -342,6 +343,7 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
@@ -2602,7 +2604,14 @@ export const resolveAnchorInContent = (path: string, text: string, anchor: strin
         value = undefined;
       }
     } else {
-      const parsed = parseConfigYaml(text, "repository-committed", path);
+      // GH-464, DEC-04: the reader identifies a contract target by its basename
+      // and parses it under the contract node budget; every other YAML target
+      // keeps the configuration budget. The parser infers nothing from a name.
+      const target = path.slice(path.lastIndexOf("/") + 1);
+      const parse = new RegExp(CONTRACT_FILE_PATTERN, "u").test(target)
+        ? parseContractYaml
+        : parseConfigYaml;
+      const parsed = parse(text, "repository-committed", path);
       value = parsed.ok ? parsed.facts.values : undefined;
     }
     if (value !== undefined) {
@@ -8692,7 +8701,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly reason: "parse" | "duplicate-key";
           readonly field?: string;
         } => {
-      const parsed = parseConfigYaml(text, "repository-committed", "contract");
+      const parsed = parseContractYaml(text, "repository-committed", "contract");
       if (parsed.ok) return { ok: true, value: parsed.facts.values };
       // F-29: a duplicate key is refused with the key it names, not as a bare
       // parse failure.

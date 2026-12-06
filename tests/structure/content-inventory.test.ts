@@ -3764,6 +3764,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/file/yaml-parser.ts": [
     "duplicateKeyField",
     "parseConfigYaml",
+    "parseContractYaml",
     "parseYamlValue",
     "parserHostSwitchBlocked",
   ],
