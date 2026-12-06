@@ -519,9 +519,9 @@ export type DispatchTranscriptRun = {
 /**
  * One persisted running tool call (GH-427 DM-3, API-4; TDR-0089 C-4).
  *
- * `startedAt` is the call's persisted start instant (`state.time.start` or the
- * part's `time_created`), and `commandLine` is the bounded command the call
- * carries: a bash `input.command`, otherwise the rendered tool plus its input.
+ * `startedAt` is the call's persisted start instant (the part row's
+ * `time_created`), and `commandLine` is the bounded command the call carries: a
+ * bash `input.command`, otherwise the rendered tool plus its input.
  * The shape is an assumption taken from the observed store DDL on installed
  * 2.3.2 and confirmed by the scheduled manual read, never a claim about every
  * supported generation.

@@ -56,6 +56,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "paid-balance",
       "ci-wait",
       "resume-start-bound",
+      "tool-call-bound",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);

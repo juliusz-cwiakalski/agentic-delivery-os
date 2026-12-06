@@ -54,6 +54,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      toolCallBoundMs: 2700000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({ layer: "defaults" });
     expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "defaults" });
@@ -70,6 +71,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      toolCallBoundMs: 2700000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({
       layer: "repository-committed",
@@ -92,6 +94,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       "min-paid-balance-per-lane",
       "restart-budget",
       "resume-start-bound",
+      "tool-call-bound",
     ]);
     expect(PRODUCTION_CATALOG.lane.type).toBe("object");
   });
@@ -284,6 +287,7 @@ describe("TC-LANEBUDGET-004 the four lane keys validate and default as declared"
       "min-paid-balance-per-lane",
       "restart-budget",
       "resume-start-bound",
+      "tool-call-bound",
     ]);
     for (const key of GH412_INVALID_IDS) {
       expect(key).not.toContain("project");

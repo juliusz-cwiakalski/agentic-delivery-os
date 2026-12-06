@@ -1,7 +1,7 @@
 /**
  * AC-04 / PROOF-04 / TC-03 — every seat prompt and the built lifecycle prompt
  * name where state lives, and neither instructs a search for state outside the
- * change folder's declared discovery path and the product roots.
+ * change folder's declared discovery path and product roots.
  *
  * Deterministic and offline: it reads the committed agent definitions as text
  * and the pure lifecycle-prompt builder. It asserts the additive state stanza,
@@ -31,7 +31,7 @@ const CHANGE_FOLDER_DISCOVERY = "doc/changes/**";
 
 /** The narrower no-search statement every prompt carries verbatim. */
 const NO_OUTSIDE_SEARCH =
-  "State is never searched for outside the change folder's declared discovery path and the product roots.";
+  "State is never searched for outside the change folder's declared discovery path and product roots.";
 
 /** Instructions that would send a seat searching for state outside the roots. */
 const FORBIDDEN_OUTSIDE_SEARCH = [

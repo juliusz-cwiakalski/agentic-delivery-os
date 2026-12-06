@@ -162,9 +162,7 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
         const tool = typeof data.tool === "string" ? data.tool : "tool";
         const command =
           typeof input.command === "string" ? input.command : `${tool} ${JSON.stringify(input)}`;
-        const startedAt =
-          isoOf(state.time !== undefined && isRecord(state.time) ? state.time.start : undefined) ??
-          isoOf(row.time_created);
+        const startedAt = isoOf(row.time_created);
         if (startedAt === null) continue;
         return {
           tool,

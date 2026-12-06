@@ -5,10 +5,10 @@ status: Current
 created: 2026-11-18
 last_updated: 2026-12-06
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the state locations and the default-root-only lane containment, the running tool-call bound, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
 # Engine-first delivery operations
@@ -73,6 +73,21 @@ and removes the worktree and its branch only once the merge is confirmed — the
 merge step defers that branch deletion to closeout while the branch is checked out
 in the lane's worktree — so a stalled lane keeps its worktree until it is resumed
 or closed out.
+
+**Where a lane's state lives.** The change folder under `doc/changes/**` carries
+the typed stores (`chg-<workItemRef>-pm-notes.yaml`,
+`chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/`); the clone
+state root is `~/.jaiship-state/**` and is opened only through the typed command
+that owns it; memory lives under `.ai/memory/**` and scratch under `.ai/local/**`.
+State is never searched for outside the change folder's declared discovery path
+and these product roots. The committed `.opencode/opencode.jsonc` permission block
+confines a lane's read, glob, grep, list and edit tools, and a shell command's
+external working or scanner-inferred directory, to the worktree, its `tmp` and
+the default state root, naming the external directory on a refusal. It allows the
+default `~/.jaiship-state/**` only: a host root resolved through an absolute
+`<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's
+root is denied to lane tools, and the remedy is to extend the committed block in a
+later change or to run the lane without the override (section 6).
 
 The bash entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `ceo-loop.sh`,
 `pm-liveness.sh`) stay executable throughout. In `dual-run` they behave exactly as
@@ -544,7 +559,7 @@ contains the base, and is refused only when a merge would be needed.
 
 ## 6. Declared residuals
 
-Seven limits are stated so an operator does not plan around capability that does not
+Nine limits are stated so an operator does not plan around capability that does not
 exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's
@@ -585,6 +600,23 @@ exist:
   `pm`'s per-spawn `--model` belt as differing. It is detected, never prevented;
   admission compares the profile to the roster and never the block to a resolved
   prefix.
+- **The lane containment allows the default state root only.** The committed
+  permission block allows `~/.jaiship-state/**` and denies every other external
+  directory, so a lane whose host root resolves through an absolute
+  `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior
+  identity's root has that root denied to its read, glob, grep, list and edit
+  tools. The typed commands still open the resolved root; the confinement is the
+  harness tool surface. Extend the committed `.opencode/opencode.jsonc` block with
+  the resolved root in a later change, or run the lane without the override after
+  migrating the prior root with `install migrate`.
+- **The running tool-call bound terminates the run, never restarts it.** A tool
+  call strictly older than `lane.tool-call-bound` (default 2 700 000 ms, more than
+  twice the measured 1 187 336 ms full battery) is terminated and classified
+  `timed-out`/`max-restarts` with the command line in the machine envelope's
+  `detail.commandLine`; the over-bound arm consumes no restart ordinal. A value of
+  `0` disables the bound, and a host slower than roughly twice the reference
+  raises the key per repository. An unanswered running-call read leaves the bound
+  absent and discloses `tool-call-bound:<reason>` rather than terminating.
 
 The broader suites behind these contracts are specified in
 [Test Specification: Dispatch Engine](../quality/test-specs/test-spec-dispatch-engine.md)

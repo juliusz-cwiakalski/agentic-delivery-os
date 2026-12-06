@@ -7,9 +7,10 @@ id: GUIDE-MIGRATE-PER-REPOSITORY-STATE
 status: Draft
 created: 2026-11-11
 owners: ["engineering"]
-summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root."
+summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to lane tools."
 links:
-  related_changes: ["GH-288", "GH-309"]
+  related_changes: ["GH-288", "GH-309", "GH-427"]
+  related_decisions: ["TDR-0089"]
 ---
 
 # Migrating to Per-Repository Delivery State
@@ -128,6 +129,18 @@ seam did. An operator who already sets the override previously kept the store
 under the home default (`<home>/<state directory name>`), so that store's
 contents must be moved into the derived clone state root under the override, using
 the same procedure above with `<host root>` meaning the override path.
+
+**The lane containment denies a non-default root to lane tools.** The committed
+lane configuration's permission block allows only the default `~/.jaiship-state/**`
+(TDR-0089 C-2/D2). A host root resolved through an absolute `<PREFIX>_STATE_DIR`
+override, a repository-local default, or the prior identity's root is outside that
+static allow, so a lane's read, glob, grep, list and edit tools and a shell
+command's external working or scanner-inferred directory are denied there with the
+external directory named. The typed commands still open the resolved root; the
+confinement is the harness tool surface. The operator remedy is to extend the
+committed `.opencode/opencode.jsonc` block with the resolved root in a later
+change, or to run the lane without the override after moving the prior root with
+`install migrate`.
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
 variable, with its unchanged precedence: that variable first, then the

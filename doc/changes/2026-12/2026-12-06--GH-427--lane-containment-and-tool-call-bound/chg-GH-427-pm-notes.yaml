@@ -364,3 +364,25 @@ notes:
       seat-binding 0 findings over 24 agents)."
     type: info
     date: "2026-12-06"
+  - text: "PH-03 (Bound a tool call in the dispatch liveness watch) completed at
+      commit 886cfa9dcb897218916e3cae23f887d7ffda891c. Declared
+      lane.tool-call-bound (non-negative integer ms, shipped default 2,700,000,
+      0 disables) in the catalog, defaults layer and resolver, added the pure
+      evaluateDispatchToolCallBound rule, the transcript read's bounded
+      runningToolCall projection, the DispatchPorts.toolCallBoundMs and
+      runningToolCallRead seam, the liveness-watch evaluation and the
+      capability-gated terminate, and the terminal timed-out/max-restarts
+      envelope carrying the bounded detail.commandLine with no restart ordinal.
+      Focused acceptance tests: TC-02
+      tests/behaviour/dispatch-tool-call-bound.test.ts 9 pass / 0 fail, TC-04
+      tests/checks/tool-call-bound-default.test.ts 6 pass / 0 fail (combined 15
+      pass / 0 fail); the transcript reader suite stays 3 pass / 0 fail. Verify
+      gates: ts-typecheck pass exit 0, ts-lint pass exit 0, ts-format pass exit
+      0. Wiring beyond the declared PH-03 path list, minimal and necessary:
+      packages/core/src/contracts/dispatch.ts carries the additive
+      DispatchEnvelopeDetail, packages/core/src/config/defaults.ts registers the
+      shipped default, and packages/cli/src/edge.ts forwards the resolved value
+      from the production composition to runDispatch; without the last one the
+      configured key would be unwired."
+    type: info
+    date: "2026-12-06"
