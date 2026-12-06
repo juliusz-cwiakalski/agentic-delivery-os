@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 35
+revision: 36
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -127,7 +127,7 @@ criteria:
     statement: "Given the confirmed environment-bound flag, when the new checks ship, then one bounded fault list over the new checks is executed and each named fault turns exactly its named check red while the unmutated tree stays green."
     vectors:
       - {input: "a live phase caller added back to a definition fixture", expected: "the retired-phase-callers check red"}
-      - {input: "the new CI job removed from ci.yml", expected: "the CI job battery check red"}
+      - {input: "the new CI job removed from ci.yml", expected: "the CI job battery check red; the new job is its sole pin because TS_JOBS does not carry it"}
       - {input: "a new check removed from the aggregate chain", expected: "the CI job battery check red"}
       - {input: "a documented shell fallback removed from the inventory fixture", expected: "the retired-consumer-inventory check red"}
       - {input: "a v3 envelope consumer regressed to v2-only in the consumer fixture", expected: "the retired-consumer-inventory check red"}
