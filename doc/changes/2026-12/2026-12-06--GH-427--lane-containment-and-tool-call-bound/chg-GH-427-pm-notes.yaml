@@ -1,0 +1,83 @@
+change_id: GH-427
+title: "A lane reads and searches only inside its checkout, and a tool call is
+  bounded"
+branch: feat/GH-427/lane-containment-and-tool-call-bound
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-06T20:01:20.552Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "State detection at session start. The change worktree sat on a detached
+      HEAD at a8983f70b465c01201741adffd3b63d8110b491d (the base tip), with a
+      clean tree. No branch matching GH-427 existed locally, remotely or as a
+      remote-tracking ref, no change folder existed, jaiship phase list GH-427
+      returned an empty phases object over a verified registry read (38,765
+      records), and no open pull request exists in the repository. jaiship
+      dispatch status GH-427 reports delivering=true, stale=false,
+      marker=active, probe=live, pid=3500992, sessionId
+      ses_db30fe213ffeJ91aa4bagREWuH, attempt
+      attempt-GH-427-1796587128429-655b2f44-355b-4614-bd7d-e0aa9e008d16,
+      iteration 1, restarts 0, worktreePath
+      /home/juliusz/git/jaiship/jaiship-GH-427 and behind=false. This session is
+      that live lane, so the lifecycle starts here and no second session is
+      started."
+    type: info
+    date: "2026-12-06"
+  - text: "Resume sync. git fetch --no-tags --prune origin main-tools completed and
+      HEAD equals origin/main-tools at a8983f70b465c01201741adffd3b63d8110b491d,
+      with a 0/0 rev-list count against it (neither ahead nor behind), so the
+      change starts on the fetched base tip with no merge. The delivery branch
+      feat/GH-427/lane-containment-and-tool-call-bound was created at that
+      commit, and the branch declaration equals that branch ref exactly."
+    type: info
+    date: "2026-12-06"
+  - text: "Milestone is attached: GitHub issue GH-427 carries the existing milestone
+      'M4: Jaiship-native delivery' (milestone 5). No milestone is created,
+      changed or invented. The ticket label set is change; the planning label is
+      applied through the gh CLI because the github-mcp write path answers
+      'Requires authentication' while its reads work (recorded repo lesson
+      lesson-2026-002)."
+    type: info
+    date: "2026-12-06"
+  - text: "Clarify-scope result. The ticket is complete for artifact work: three
+      required behaviours (containment to the checkout, worktree, state and
+      temporary directories, with a readable refusal; each seat's prompt naming
+      where its state lives; a bounded tool call reported with its command line)
+      and three acceptance criteria (a refused out-of-directory read or search
+      naming the directory, a fixture over a lane's resolved harness
+      configuration; an over-bound tool call ending the run with a classified
+      outcome carrying the command line, a fixture with an injected clock; a
+      manual reference-host check recorded on the pull request). The delivery
+      conventions name the full lifecycle, the commit primitive, the repo-local
+      TMPDIR gate evidence and a main-tools target. No contradiction with
+      doc/spec/features/feature-harness-adapters.md: its 'no fixed whole-session
+      process cap' statement bounds the whole session, not one tool call, and
+      its deny-by-default allowlist governs the child process environment rather
+      than filesystem reach. Prerequisites named on the ticket are landed (#404
+      worktree-per-change, #413 bounded stop, A5/GH-435 prompt rewrite, whose
+      commit 0f40b599d is the base)."
+    type: info
+    date: "2026-12-06"
+  - text: "Engineering choices the ticket deliberately leaves open belong to the
+      contract with a recorded rationale, not to a human question: the bound
+      value and where it is declared, the mechanism that expresses the denial in
+      the lane's resolved harness configuration (committed configuration versus
+      a resolved lane document), and whether the over-bound classification
+      reuses the delivered timeout arm or adds an identity. Recorded doc risks
+      for phase 7: feature-harness-adapters.md (permission configuration and the
+      tool-call bound), feature-dispatch-engine.md (lane containment and the
+      terminate-on-bound path), the seat prompts under .opencode/agent/**, and
+      the operator guides that describe where a lane's state lives. No
+      current-truth doc is edited before the implementation lands."
+    type: info
+    date: "2026-12-06"
