@@ -500,6 +500,19 @@ lane:
       : { dispatchPushTimeoutMs: options.pushTimeoutMs }),
     processId: options.processId ?? 4242,
     dispatchDelay: delay,
+    // GH-426: the run path's cadence wait advances THIS home's virtual clock by
+    // the waited amount, exactly as the delivered golden home's seam does, so a
+    // resume's bounded observation terminates deterministically without a real
+    // timer and without the wall clock.
+    runCadenceWait: (cadenceMs: number) => {
+      let cancelled = false;
+      const promise = Promise.resolve().then(() => {
+        if (!cancelled) clock.advanceMs(cadenceMs);
+      });
+      return { promise, cancel: () => {
+        cancelled = true;
+      } };
+    },
     clock: { nowMs: clock.nowMs, nowIso: clock.nowIso },
     ...(options.ownerProbe === undefined ? {} : { ownerProbe: options.ownerProbe }),
     ...(options.artifactRoot === undefined ? {} : { dispatchLogFamilyRoot: options.artifactRoot }),

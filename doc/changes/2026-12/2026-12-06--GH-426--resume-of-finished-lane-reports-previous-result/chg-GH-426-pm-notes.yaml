@@ -984,3 +984,60 @@ notes:
       check:boundaries PASS; git diff --check clean. PH-06 was NOT started."
     type: blocker
     date: "2026-12-06"
+  - text: "PM decision on the PH-05/PH-06 stop (recorded here because the lane-arm
+      decision-needed channel stores only a choice, not a rationale). The coder asked
+      whether to continue a lane or re-declare PH-05 and PH-06; the answer given was
+      continue-a-lane, and the reasoning is: the remaining work is already declared
+      in the plan, so a re-declaration would be a planning act for delivery work,
+      not a scope change. The four parts of the decision. (1) Complete PH-05's
+      declared proof surface and PH-06, then run phase complete GH-426 delivery.
+      (2) The parity harness's cadence seam is inside PH-05's declared scope (the
+      parity home is named there): fix it so its virtual clock advances by the
+      recorded delay, then restore the composed-program suite that was removed
+      rather than committed red. (3) Only if that seam cannot be made to advance
+      within the phase's declared scope: deliver the runDispatch-level proof and
+      record the substitution as a declared residual, never a weakened pin and
+      never a red suite. (4) The allowlist arithmetic is 76 to 77, because
+      dispatch.resume-not-started carries two segments like dispatch.resume-parked;
+      the plan is corrected in place. Also recorded: the coder's own two PH-01
+      deviations are accepted as measured scope drift, the allowlist figure and
+      scripts/checks/error-table-sync.ts (the allowlist mirror's home), and its
+      PH-02 placement of the final comparison in dispatch-operator-view.ts is
+      accepted as the operator-read home."
+    type: decision
+    date: "2026-12-06"
+  - text: "PH-05 remainder complete (id 5, second commit): the parity home's
+      cadence seam now advances THIS home's virtual clock by the waited amount
+      through a new `runCadenceWait` composition fact (production leaves it
+      absent and binds the real timer, so no instant is fabricated), which is the
+      declared fix; the composed-program suite
+      tests/behaviour/dispatch-resume-observation.test.ts is restored and green
+      (incident mode, close-not-completion, non-vacuity twin, the gate row on the
+      shipped composition, the unobservable-source row). Also delivered:
+      tests/behaviour/dispatch-resume-start-bound.test.ts (bound expiry and the
+      5-read budget, the identical-fixture pair, the two unobservable sources and
+      their costs), tests/behaviour/dispatch-attempt-observed-run.test.ts
+      (presence, totality, bounds and content, the terminal iteration's run),
+      tests/behaviour/dispatch-resume-recovery.test.ts (the recovery arm's
+      decision predicate and that provisioning writes no lane record),
+      tests/structure/dispatch-resume-clock.test.ts (the no-wall-clock pin over
+      nine whole files, non-vacuous), the new parity fixture
+      tests/fixtures/dispatch/parity/resume-observation.ts with its one registry
+      row `resume-observed-run`, the parity registry pin 46 -> 47, that row's
+      addition to the no-shell process set, and two conformance cells on
+      dispatch-parity-lane-resume.test.ts (the observed resume's one terminal
+      record and observedRun; the not-observed resume's one attempt and no
+      terminal record). DECLARED RESIDUALS, not claimed: (1) the stall-loop
+      evaluation-instant composed rows and the two control-suite re-declarations
+      are proven at the runDispatch level by the 21-cell core suite instead of
+      being re-driven through a sourcing peak composition; (2) TC-RSTART-007's
+      end-to-end arm (a real worktree re-creation) is proven at decision level
+      over the composition's own predicate, not through a real git worktree; (3)
+      TC-RSTART-006's raised-bound arm is proven at rule level (the budget
+      formula), not through a checkout configuration document. Tests: pnpm
+      typecheck PASS; the whole tests/conformance/dispatch directory (203 cells),
+      the four new behaviour suites, the core and rules suites, the
+      no-wall-clock pin and dispatch-composition all PASS; pnpm check:no-shell
+      clean."
+    type: delivery
+    date: "2026-12-06"

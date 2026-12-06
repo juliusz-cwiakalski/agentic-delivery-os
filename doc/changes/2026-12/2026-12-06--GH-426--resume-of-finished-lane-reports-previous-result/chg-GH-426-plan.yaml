@@ -1109,7 +1109,7 @@ tier:
     - "A delivered status golden (tests/golden/status-context-less.txt, status-worktree.txt, status-lane-push.txt, status-behind.txt) is edited or regenerated, the fact-absent rendering differs from status-context-less.txt by one byte, the unknown rendering differs from it by anything but its two additive lines, or either new golden is captured by a blanket rewrite (NG-3, NFR-4, AC-F4-2, TC-SACT-004, test plan R-3): stop and report; each new golden is captured by one explicit command, once."
     - "dispatch last-message changes its key set, ladder, answers, or unreadable arms, tests/conformance/dispatch/dispatch-operator-message.test.ts needs an edit, or `final` is true on a message-bearing answer whose stored message is not later than the terminal record's attempt acquisition instant (NG-4, DEC-11, RSK-9, TC-RCLOSE-004, TC-RBIND-009): stop and report; only the truth of `final` on the message-bearing arm changes."
     - "dispatch attempts projects observedRun, or its payload or human bounds change, or packages/core/src/domain/dispatch-attempts.ts or packages/core/src/app/dispatch-attempts.ts is edited (CB-1, spec section 8.5, TC-RCLOSE-004): stop and report; the narrow reading is declared and a widening is a declared growth the review must accept."
-    - "The error-table arithmetic disagrees with the measured movement, 186 to 187 identities and documented rows, 185 to 186 delivered rows, the two-segment allowlist unchanged at 76, BASELINE_ROWS.length + 152 to + 153, the dispatch kind six to seven, the catalog leaf count 98 to 99, the parity registry 46 to 47, the proof boundary other than nine and six, or any pin site, suite, or page still states an outgoing total as a current one (TC-RCLOSE-003, TC-RCLOSE-005, DM-3, DM-4): stop and report; the numbers are measured, never assumed."
+    - "The error-table arithmetic disagrees with the measured movement, 186 to 187 identities and documented rows, 185 to 186 delivered rows, the two-segment allowlist 76 to 77, BASELINE_ROWS.length + 152 to + 153, the dispatch kind six to seven, the catalog leaf count 98 to 99, the parity registry 46 to 47, the proof boundary other than nine and six, or any pin site, suite, or page still states an outgoing total as a current one (TC-RCLOSE-003, TC-RCLOSE-005, DM-3, DM-4): stop and report; the numbers are measured, never assumed. CORRECTED IN PLACE (delivery, PH-01): the allowlist moves 76 to 77, because `dispatch.resume-not-started` carries two segments like `dispatch.resume-parked`; the earlier 'unchanged at 76, the new code has three segments' reading was wrong."
     - "A pin is weakened, deleted, or made vacuous to go green, or evidence is recorded for a command that did not run (test plan section 7.1, TC-RGATE-001): stop and report."
     - "The daemon lane executor's classification or lane record states change, the shared adapter's spawn, resume, collect, classify, or terminate contracts change, or the fresh-spawn path's completion semantics change (NG-5, spec section 7.2, TC-RBIND-007, RSK-8): stop and report."
     - "A bound-expiry answer retries, forces a fresh spawn, consumes a restart ordinal, appends an economics.restart record, or answers pr-open (NG-8, F-2, TC-RSTART-001, TC-RSTART-005): stop and report; the answer is terminal for that invocation and the lane is left active."
@@ -1233,7 +1233,8 @@ phases:
     # tests/structure/dispatch-error-identity.test.ts.
     # The arithmetic is measured, never assumed (GH-434's rule): 186 -> 187
     # identities and documented rows, 185 -> 186 delivered rows, the
-    # two-segment allowlist unchanged at 76 (the new code has three segments),
+    # two-segment allowlist 76 -> 77 (`dispatch.resume-not-started` carries two
+    # segments, like `dispatch.resume-parked`; corrected in place at delivery),
     # `BASELINE_ROWS.length + 152` -> `+ 153`, the `dispatch` kind six ->
     # seven, the catalog leaf count 98 -> 99. Every site moves by exactly one,
     # in this one commit:
@@ -1411,7 +1412,7 @@ phases:
     #     `lane.liveness-interval` at 30000;
     #   - THE ERROR-TABLE PIN SET MOVED AS ONE SET, proven by execution: the
     #     table and its documented rows read 187, the delivered-rows metric
-    #     186, the allowlist 76, the arithmetic `+ 153`, the `dispatch` kind
+    #     186, the allowlist 77, the arithmetic `+ 153`, the `dispatch` kind
     #     seven, the catalog leaf count 99; the pin-site scan and the
     #     leftover-pin scan report nothing, and the sync check prints its one
     #     OK line;

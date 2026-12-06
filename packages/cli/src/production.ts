@@ -1186,6 +1186,16 @@ export type ProductionCompositionFacts = {
    */
   readonly runObservationRead?: DispatchTranscriptRead;
   readonly runObservationCapability?: (kind: HarnessKind) => boolean;
+  /**
+   * GH-426: the run path's cadence wait, injected by a test home so its virtual
+   * clock advances by the waited amount exactly as the delivered golden home's
+   * seam does. Production leaves it absent and binds the real timer below; the
+   * wait carries no instant of its own, so nothing is fabricated (P-2).
+   */
+  readonly runCadenceWait?: (cadenceMs: number) => {
+    readonly promise: Promise<void>;
+    readonly cancel: () => void;
+  };
 };
 
 /** The one bounded warning an invocation outside any checkout emits (DEC-10). */
@@ -4781,6 +4791,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const waitForCadence = (
       cadenceMs: number,
     ): { readonly promise: Promise<void>; readonly cancel: () => void } => {
+      if (facts.runCadenceWait !== undefined) return facts.runCadenceWait(cadenceMs);
       let cancel = (): void => {};
       const promise = new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
