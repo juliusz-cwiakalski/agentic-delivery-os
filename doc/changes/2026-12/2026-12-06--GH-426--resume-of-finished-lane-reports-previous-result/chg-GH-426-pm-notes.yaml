@@ -6,7 +6,7 @@ branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
-  specification: { started: null, completed: 2026-12-06T08:56:17.762Z }
+  specification: { started: null, completed: 2026-12-06T09:40:59.250Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -415,4 +415,111 @@ notes:
       readings stand with readings 2 and 3 corrected to the run lifecycle and
       reading 4 updated to startedAt/endedAt/outcome."
     type: decision
+    date: "2026-12-06"
+  - text: "Test plan v2.0 accepted: chg-GH-426-test-plan.md, 34 test cases across
+      the same six families (was 29), with five new cases for the revised spec
+      (TC-RBIND-008 normal-mode AC-1, TC-RBIND-009 the text-less end and
+      final:false, TC-RBIND-010 the ladder gate on a resumed iteration,
+      TC-RSTART-007 the missing-worktree recovery arm, TC-ROBS-004 per-iteration
+      observedRun). TC-RBIND-004 and TC-RBIND-005 were re-derived in place
+      rather than renumbered. Every AC keeps at least one case and every case
+      maps to an AC; no TODO row. The incident fixture proves attribution rather
+      than a token difference: the answer is pr-open, and the proof is
+      observedRun.startedAt landing in (T0, end], observedRun.endedAt equal to
+      the published end with its outcome, no answer existing at the client
+      close, and last-message returning M2 rather than M1, with TC-RBIND-003 as
+      the non-vacuity twin. The five P-1 corrections are applied. Four coverage
+      boundaries declared (CB-1 attempts projection, CB-2 message provenance,
+      CB-3 shell fallback, CB-4 the 13-column recorded fixture)."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM requirement recorded against the plan (from the test plan's own flag):
+      the real-artefact arm TC-SACT-006 must exercise the run-lifecycle columns
+      on a real store, not only the recorded 13-column generation, or it proves
+      the reader's shape and not the signal the change depends on. The delivery
+      plan must declare the harness store builder (tests/fixtures/harness/
+      opencode-store/build.ts, or a new generation fixture beside it) in a phase
+      scope so the reader is proven against a store that carries time_busy,
+      time_idle and idle_outcome, while the 13-column row stays as the
+      closed-absence arm."
+    type: decision
+    date: "2026-12-06"
+  - text: "TDR-0088 authored by @decision-advisor:
+      doc/decisions/TDR-0088-stall-ladder-resumed-iteration-amends-tdr-0051-tdr\
+      -0052.md (494 lines, Proposed, no decision date, one index row after
+      TDR-0087; id verified free at authoring time across the checkout, the
+      index and the local worktrees). It narrows TDR-0051 DC-4's short-circuit
+      rule and TDR-0052 DC-4's ladder with its summary, DC-1's iteration
+      sequence and the single-terminal- record clause, each with a
+      clause-by-clause disposition table; C-1..C-8 and the other DCs stand;
+      neither amended record is edited. Ladder-relevant gates run by the author:
+      forbidden-literals 0 violations, id-prefix-register 0 findings,
+      doc-distribution no drift, and six decision/doc suites 173 pass."
+    type: info
+    date: "2026-12-06"
+  - text: "PM rulings on the TDR author's findings. R4 (form): the
+      scoped-supersession form (links.supersedes TDR-0051 and TDR-0052) is
+      accepted - it follows the newest precedent (TDR-0087) and names what is
+      narrowed. R6 (neighbouring clauses): TDR-0049 DC-2, TDR-0053 DC-1 and
+      TDR-0052 C-1/DC-2 are NOT amended here; the record names them in D7 and
+      the system-spec reconciliation states the narrowed behaviour in phase 7.
+      Reason: scope discipline - the change narrows the ladder's admission, and
+      widening the amendment set to every downstream clause it touches would
+      turn one defect fix into a records migration. R11 (independent challenge):
+      a @decision-critic pass over TDR-0088 is commissioned before the plan is
+      re-declared, because the record narrows two delivered decisions; any
+      PASS_WITH_RISKS or REWORK verdict is dispositioned in the pm-notes, not
+      silently accepted."
+    type: decision
+    date: "2026-12-06"
+  - text: "Specification errata required (routed back to @spec-writer as v2.1),
+      three findings from the TDR authoring that the readiness gate could not
+      see: (1) the ladder's evaluation instant is unsettled - RSK-7 reads a
+      stalled resumed iteration as answering the engine's own fact at once,
+      while TC-RBIND-010 row A has the invocation keeping observation to the
+      run's end, and the difference decides whether a run that ended within one
+      cadence is restarted; (2) the terminate act's admission is a reading, not
+      the spec's text - the act sits inside the stall block, so 'the ladder is
+      not entered' on a not-observed arm implies no terminate, and F-2 does not
+      say whether a resumed client still open at bound expiry is signalled; (3)
+      section 18 still states that no decision record is part of this change,
+      which is now false. The errata must settle (1) as a rule with a declared
+      bound - the safe reading is that no ladder arm answers before an observed
+      end, a session with no published end is terminated within a declared
+      bound, and a terminated run's interrupted end is the observed end that
+      admits the terminal record - and must state (2) explicitly. Finding 7's
+      plan half is the plan re-declaration's job."
+    type: decision
+    date: "2026-12-06"
+  - text: "Specification v2.1 accepted (704 lines, was 662; DEC-14 and DEC-15 added;
+      ten ACs with AC-F1-2 restated; RSK-14 added; the closure count unchanged).
+      E1: on a resumed iteration the stall ladder is evaluated at the resumed
+      run's observed end, never at collection; when a stall is current and the
+      end is not yet observed every arm is held - no answer, no terminate, no
+      restart - and the invocation observes to the end at
+      lane.liveness-interval, bounded by one cadence plus the delivered
+      coordinator.kill-grace on a terminate-capable adapter, with the delivered
+      state-unverified arm answering at that bound on one that is not. No new
+      lane.* key, so the one-setting closure holds. A run that publishes its own
+      end within the observation is classified from that end and is never
+      terminated or restarted. E2/E3: the two not-observed arms do not enter the
+      ladder, so no terminate is invoked and a resumed client still open at
+      bound expiry is abandoned without a signal; TDR-0051 C-6 is not weakened
+      because no stall block exists there. Residual RSK-14: a client that never
+      started a run is left running with no wrapper and is visible only as
+      sessionActivity idle or unknown until it starts. E4: section 18 now names
+      TDR-0088 as the one decision record this change carries."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the DoR gate found a design that could not hold (B1, B2, B3), and
+      the record the remediation produced then found three more gaps the gate
+      itself had not isolated - the ladder's evaluation instant, the terminate
+      act's admission, and a client left open at bound expiry. Each was a
+      sentence the spec had not written rather than a decision it had taken
+      wrongly, which is why the record's own open questions caught them. Lesson:
+      when a change gates an existing ordered block, enumerate every act inside
+      that block (terminate included) and write the evaluation instant
+      explicitly, because 'not entered' and 'entered and held' differ in what
+      the block may do."
+    type: retro
     date: "2026-12-06"
