@@ -212,6 +212,29 @@ notes:
       test_planning and delivery_planning. No delivery work started."
     type: info
     date: "2026-12-06"
+  - text: "Decision record for finding 10: @decision-advisor wrote TDR-0089
+      (doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md,
+      commit 21e53a36b) as Proposed, with the owner as decider at the GH-427 pull
+      request. It records the committed-configuration carrier, the default-root-only
+      state allow with its accepted limitation and operator remedy, the truthful
+      per-seat edit contract, the shell scanner-inference residual, the bound's
+      default, source, classification and opencode-only scope, and the out-of-scope
+      items (network egress, generated sandboxes, Claude Code). Two assumptions it
+      marks for confirmation: the glob/grep external-search ordering (confirmed by
+      the manual reference-host check) and the unverified 2.2 persisted part shape
+      (minimum verified generation 2.3.2, an unanswered read disclosed)."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on DoR iteration 1 severity. The gate found ten blocking findings
+      after the contract had already passed lint change and preflight, because those
+      commands check internal consistency, not fidelity to the ticket or the system
+      pages. The expensive ones were predictable from the ticket text: the shell
+      class and the state-root override were both visible before authoring. Improve:
+      run a short fidelity sweep against the ticket's verbs (read, search, write,
+      state) and the owning spec page's resolution rules before the first
+      `contract set`, not only after the gate."
+    type: retro
+    date: "2026-12-06"
   - text: "Retro on DoR iteration 1. The contract was authored from the ticket and
       the harness docs, but three classes of gap survived until the gate: a
       mechanism claim stated more absolutely than the harness supports
