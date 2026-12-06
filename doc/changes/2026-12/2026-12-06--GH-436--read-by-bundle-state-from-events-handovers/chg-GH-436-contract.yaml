@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 5
+revision: 6
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -133,8 +133,8 @@ facts:
      check: {kind: "read", target: "scripts/deliver-ticket.sh", observed: "the script orchestrates sessions and reads the ledger; it invokes no jaiship subcommand"}}
   - {id: "VFACT-22", statement: "The Claude Code plugin is generated from the OpenCode definitions and is never hand-edited.",
      check: {kind: "read", target: "scripts/build-claude-plugin.sh", observed: "the script transforms .opencode definitions into the .ados-claude tree"}}
-  - {id: "VFACT-23", statement: "Nine roster carriers pin the agent count at twenty-four.",
-     check: {kind: "read", target: "tests/checks/contract-roster-pins.test.ts#NAMED_PINS", observed: "eight named pin files plus the roster fixture and the seat-binding check"}}
+  - {id: "VFACT-23", statement: "The agent roster and its twenty-four-row inventory are pinned by named test carriers that read the same count.",
+     check: {kind: "read", target: "tests/checks/contract-roster-pins.test.ts#NAMED_PINS", observed: "the pins assert 24 seats and the roster fixture and the seat-binding check agree"}}
   - {id: "VFACT-24", statement: "The error table declares the change domain kind and its rows in one machine table.",
      check: {kind: "read", target: "packages/core/src/contracts/error-table.ts#DOMAIN_KINDS", observed: "the change kind is declared and its rows are change.* codes"}}
   - {id: "VFACT-25", statement: "The contract store file is chg-<ref>-contract.yaml inside the change folder.",
