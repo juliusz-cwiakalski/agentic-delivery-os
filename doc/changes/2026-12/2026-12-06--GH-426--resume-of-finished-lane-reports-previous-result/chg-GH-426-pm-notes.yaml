@@ -1251,3 +1251,42 @@ notes:
       false, which is why they do not hold the lane."
     type: risk
     date: "2026-12-06"
+  - text: "Quality-gate pre-step refused: `jaiship sync GH-426` answered
+      outcome=conflicted at exit 1, behind=true, baseHead=0f40b599d, headBefore=
+      cba9e6780, pathsTotal=17, consumed=false, recorded=true. It fetched main-tools,
+      computed the merge, found 17 conflicting paths and left the repository
+      untouched: HEAD unchanged, no MERGE_HEAD, clean tree. GH-435 landed
+      0f40b599d ('one contract, its lint and its preflight') and restructured the
+      same contract artifacts this change grew: the two additive snapshot sets
+      (cross-repository-contract, supervision-error-family's neighbour), the error
+      table and its sync/documented counters, the contract baseline, the
+      attempts-taxonomy and verify-gates suite-map pins, the ceremony contract and
+      nonregression suites, and nine doc pages including the dispatch-engine test
+      spec and five feature pages. This is the shared-count-home hazard the plan
+      declared under P-3: the lane that lands second must re-measure every home."
+    type: blocker
+    date: "2026-12-06"
+  - text: "The lane cannot resolve that conflict within its own tooling, which is why the
+      tail stops here rather than pretending a merge happened. A resolution needs a
+      merge performed and its combined content staged; the lane's only staging paths
+      are the commit primitive (which stages a declared scope over a clean or
+      modified tree) and the sync primitive (which performs the merge and refused).
+      Neither can mark an unmerged path resolved, and the rules forbid running
+      `git add` by hand. The two mechanical merge strategies are both wrong here:
+      `-X ours` would drop GH-435's landed contract additions on the conflicting
+      hunks and break its suites, and `-X theirs` would drop this change's seventh
+      error row, its config key and its status fact. A correct resolution is a
+      semantic re-measure of every shared home, which is the merged result's work and
+      not this lane's alone."
+    type: blocker
+    date: "2026-12-06"
+  - text: "retro: the plan declared the shared-count hazard and its remedy ('the lane that
+      lands second re-measures'), and the review even predicted that the sync would
+      surface the sibling's rows. What neither anticipated is that the sync primitive
+      refuses a conflict rather than leaving a resolvable merge, so the declared
+      remedy has no executor inside the lane: the measurement is easy, the staging is
+      impossible. Lesson: a lifecycle whose only merge path is a primitive must
+      declare how a conflicted merge is staged, or every lane that meets a sibling on
+      a shared contract stops at the same wall."
+    type: retro
+    date: "2026-12-06"
