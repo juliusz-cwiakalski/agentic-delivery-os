@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 17
-generatedBy: "contract set@0.1.0"
+revision: 18
+generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -131,6 +131,7 @@ work:
         - "doc/spec/features/feature-contract.md"
         - "doc/spec/features/feature-config-layer.md"
         - "doc/spec/nonfunctional.md"
+        - "doc/00-index.md"
         - {path: ".changeset/gh-464-contract-plan-read-budget-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
@@ -140,6 +141,7 @@ work:
             - "doc/spec/features/feature-contract.md"
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/nonfunctional.md"
+            - "doc/00-index.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-02-S02"
           action: "Add the lockstep minor changeset for the five fixed packages."
