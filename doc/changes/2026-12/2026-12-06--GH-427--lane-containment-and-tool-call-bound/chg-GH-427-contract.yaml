@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 16
-generatedBy: "contract add@0.1.0"
+revision: 17
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -82,11 +82,11 @@ decisions:
    why: "The Definition of Ready gate found the committed global block precedent-setting rather than change-local, and TDR-0089 records it as Proposed. This contract's DEC-01 to DEC-04 are the local statement of that record, not a second decision.", consequences: ["A change to the boundary or the bound is a new decision against TDR-0089, not a contract-local edit.", "The owner's acceptance at the pull request moves TDR-0089 from Proposed; no delivery commit changes its status.", "Network egress, generated sandboxes and the Claude Code bound stay outside both artifacts."], record: "TDR-0089", status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should the containment become a product-level contract covering network egress and generated per-lane sandboxes?",
-   default: "No in this change; a wider containment contract sets precedent beyond this ticket and is a new product-level decision that consults `@decision-advisor`, while this change keeps the committed rule block and declares network egress a non-goal."}
+   default: "No in this change: TDR-0089 D5 declares network egress (NG-01), a generated per-lane sandbox and a wider harness sandbox (NG-02), the Claude Code adapter bound (NG-03) and a shell allowlist outside its scope. Each is a new owner decision against that record, not a widening hidden in this change."}
   - {id: "OQ-02", question: "Does every supported harness generation persist a running tool part the bound can read?",
-   default: "Proceed on the observed `session_part` shape; a generation that cannot answer leaves the bound absent and disclosed rather than fabricated, and the manual reference-host check records the observed answer."}
+   default: "The persisted running part is verified on installed 2.3.2, the minimum generation the bound claims, inside the supported 2.3 plus 2.2 window. A 2.2 store is unverified: it answers the same read if it persists an identifiable running part, and a generation that cannot answer is disclosed as `tool-call-bound:<reason>` with the bound absent. 2.2 is disclosed, not verified; the manual check records the installed generation's answer."}
   - {id: "OQ-03", question: "Where and when is the reference-host manual check performed, given the lane's own worktree is at the base?",
-   default: "On a scratch worktree at the change branch tip that carries the new permission block, recorded on the pull request as the ticket asks; it is not a merge gate and the lane's live worktree is not the check target."}
+   default: "Performed by the PM from a scratch worktree at the change-branch tip before the pull request, recorded in pm-notes and in the pull-request body; the lane's own base worktree is not the target."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "The committed lane configuration refuses an external read, glob or grep with the directory named and allows the worktree and state root.", observable: "The verdict the committed `.opencode/opencode.jsonc` permission rules produce for a set of absolute paths, evaluated with the V2 last-match, wildcard, home-expansion and external-directory-before-tool ordering.", predicate: "A read, glob or grep path outside the worktree and state root is denied and the refusal resource names that external directory; a path inside the worktree or under `~/.jaiship-state/**` is allowed; an edit outside or to the state root is denied; a read of a worktree file is allowed.", method: "test", notProven: "It does not run the real harness binary; it evaluates the committed configuration's rules, and the manual check covers the live session.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
