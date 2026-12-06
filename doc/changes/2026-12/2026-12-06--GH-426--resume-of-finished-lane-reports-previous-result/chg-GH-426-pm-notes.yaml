@@ -11,7 +11,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-06T12:19:21.906Z }
   dor_check: { started: null, completed: 2026-12-06T12:53:40.972Z }
   delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -130,14 +130,13 @@ notes:
       at 08:16 answers marker=absent, delivering=false, sessionId=null,
       lane=null, and dispatch attempts --ref GH-426 answers attempts=0 for the
       whole run. Every jaiship call prints the same notice: the current host
-      root /home/juliusz/.jaiship-state is in effect and the prior root
-      /home/juliusz/.delivery-os-state is skipped. The phase registry in the
-      current root is readable and writable (clarify_scope landed; 35516
-      records, verified), so the anomaly is confined to the lane and attempt
-      families, most likely a host-root split between the dispatching process
-      and this session's reads. Recorded as an environment fact, not a change
-      requirement; it is checked again at the pr_creation tail, where sync reads
-      the lane-sync family."
+      root (~/.jaiship-state) is in effect and the prior root
+      (~/.delivery-os-state) is skipped. The phase registry in the current root
+      is readable and writable (clarify_scope landed; 35516 records, verified),
+      so the anomaly is confined to the lane and attempt families, most likely a
+      host-root split between the dispatching process and this session's reads.
+      Recorded as an environment fact, not a change requirement; it is checked
+      again at the pr_creation tail, where sync reads the lane-sync family."
     type: info
     date: "2026-12-06"
   - text: "Specification accepted at PM validation. chg-GH-426-spec.md is 551 lines
@@ -1078,4 +1077,53 @@ notes:
       000 ms on a capable composition and 30 000 ms where no act is available or
       composed, and 140 000 ms is the aggregate from collection resolution."
     type: delivery
+    date: "2026-12-06"
+  - text: "Delivery phase accepted at PM validation: all six delivery plan phases
+      landed (PH-01 247c2dad2, PH-02 e7823f7e6, PH-03 f10ea1b50, PH-04
+      087aa134f, PH-05 cb315e46c + 941496b9c, PH-06 be751d539) and `delivery`
+      completed at 2026-12-06T14:15:10.072Z. The coder's PH-01 and PH-02
+      deviations are accepted as measured and correctly placed (allowlist 76 to
+      77 with its reason, scripts/checks/error-table-sync.ts as the allowlist
+      mirror's home, and the final comparison in dispatch-operator-view.ts as
+      the operator-read home). Its PH-06 pin moves are accepted for the same
+      reason the plan's claim was stale: the operator-posture home declares the
+      introspection capability by default, so the transcript-call pins had to
+      state the NFR-3 truth. Three residuals are accepted as declared, not
+      closed: the stall-loop evaluation-instant composed rows and the two
+      control re-declarations are proven at the runDispatch level by the core
+      suite; TC-RSTART-007's worktree re-creation is proven at decision level
+      over the composition's predicate; TC-RSTART-006's raised-bound arm is
+      proven at rule level. Each is a narrower proof than the test plan's
+      wording implies, so the review and the DoD check must read them as
+      declared scope, and the pull request's description names them."
+    type: decision
+    date: "2026-12-06"
+  - text: "Phase 7 (system_spec_update) reconciliation accepted: the doc-syncer
+      reconciled sixteen current-truth pages and one index row, and reported no
+      residual gap on them. Highlights it corrected beyond the plan's list, each
+      from delivered code: the dispatch feature page's stale 'about 50 000 ms'
+      withhold totals (now the delivered 60 000 ms two-step figure), the stale
+      status read-budget sentence, the config layer's 'all nine keys' (now ten),
+      and two pre-existing count drifts on the test spec (the parity registry 43
+      to 47 and the attempts projection sixteen to seventeen). It left four
+      things untouched with reasons PM accepts: AGENTS.md (it states no resume
+      outcome), feature-loop-supervision.md (the conditional reach, where no
+      statement is owed because a not-observed answer appends no terminal record
+      and releases the lease), the PH-01-only pages whose counts are already
+      current, and doc/decisions (out of phase-7 scope)."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling R-5 (the decision index's companion note): owed, and written by
+      PM. The index carries a closing paragraph for each of TDR-0083 to TDR-0087
+      and had none for TDR-0088, so the change's record would have been the only
+      one in six without the design summary the pattern exists for. The
+      @decision-advisor seat is budget-exhausted, so PM authored the paragraph
+      from the record's own settled text and appended it after the TDR-0087
+      paragraph; no suite pins a note, so nothing mechanical depended on the
+      absence, but the consistency argument is the reason it is owed rather than
+      optional. The paragraph states the amendment, the published-end rule with
+      its outcome routing, the evaluation-instant lease and truth reads, the
+      entry-anchored bound with the withhold excluded, and the declared boundary
+      of the park path's own returns."
+    type: decision
     date: "2026-12-06"
