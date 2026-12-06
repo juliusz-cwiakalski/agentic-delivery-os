@@ -14,7 +14,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
   review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
   quality_gates: { started: null, completed: 2026-12-06T19:21:51.253Z }
-  dod_check: { started: null, completed: 2026-12-06T17:46:06.227Z }
+  dod_check: { started: null, completed: 2026-12-06T19:24:01.055Z }
   pr_creation: { started: null, completed: 2026-12-06T18:14:49.052Z }
 notes:
   - text: "State detection at session start (2026-12-06). `dispatch status GH-426`
