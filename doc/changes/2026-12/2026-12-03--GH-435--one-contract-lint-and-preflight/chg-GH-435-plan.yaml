@@ -2,13 +2,63 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.13 (2026-12-05). Authored in lifecycle phase 4 from
+# Plan revision: v1.14 (2026-12-06). Authored in lifecycle phase 4 from
 # `chg-GH-435-spec.md` v1.11 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
 # `chg-GH-435-test-plan.md` v1.7 (82 TCs in 17 groups, each with its file, case
 # name, command, expected exit and CI job). The spec is the truth where the two
 # differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.14 (review iteration 6: `code-review/review-iter-6.yaml`,
+# FAIL with one new medium, T-3, and seven lows, T-1, T-2 and T-4..T-8; no high,
+# no critical, and no facet an earlier iteration passed regresses), and nothing
+# else. PHASE 20 IS NEW: the SINGLE NARROW ROUND the CEO authorized (CEO-D-188),
+# appended after phase 19. Phase 19 stopped the lane for the CEO as its
+# last-round rule provided; CEO-D-188 is the owner act that rule required, and
+# phase 20 is that authorized round, not an agent's unilateral append. The plan
+# then holds 20 phases; the ledger is still 78 ACs and 82 TCs, each named once,
+# because phase 20 owns none and every criterion it repairs stays with the phase
+# that declared it.
+#   - T-3 (medium) closes the regression the S-3 closure introduced: each
+#     applied `contract.written` event names only the identifiers NEW to the
+#     history instead of every stored identifier, so the payload stays
+#     proportional to the write, the reader's union and the first-store report
+#     are unchanged, and the 4 KiB capsule cap no longer refuses a one-pass
+#     write at about 98 identifiers or a later write above about 430 stored
+#     ones. The payload-cap refusal maps to the declared `change.budget.exceeded`
+#     identity (consequence `not_landed`) and its refusal names the split,
+#     instead of `fallback.internal` with consequence `unknown`.
+#   - T-7 refuses a duplicated step identifier in the write, as the other kinds
+#     already are.
+#   - T-1, T-2, T-4, T-5, T-6 and T-8 take their dispositions, one line each in
+#     phase 20 and one exit criterion each: T-1's two test titles and phase 19's
+#     exit criterion 2 letter are corrected, and its composition exit-0
+#     assertion is DEFERRED with a named follow-up; T-2's dry-run mapping entry
+#     and T-4's composition assertion are fixed, and T-2's state(1) page half is
+#     DEFERRED; T-5's repair-path residue and T-6's comment deferral are
+#     DEFERRED with named follow-ups that reach the owner's act; T-8's two plan
+#     annotations and the S-3 hunk are corrected here at v1.14, and its evidence
+#     sentence is routed to `@pm`. None is silently ignored.
+#   - Phase 19 is amended at v1.14 in four places so it states what the code now
+#     does and what the spec allows: exit criterion 2 (exit 0 only after the
+#     author's proof obligations), exit criterion 4 (the member names the
+#     identifiers NEW to the history), the S-3 scope annotations' meaning, and
+#     two record details T-8 names (its folder entry names
+#     `tests/fixtures/contract/events/payload-keys.json` and
+#     `tests/fixtures/contract/lint/harness.ts`, its `production.ts` annotation
+#     names the S-3 history-reader hunk). No other phase-19 text moves.
+#   - `doc/spec/features/feature-capsule.md` and
+#     `doc/spec/features/feature-contract.md` follow the narrowed member through
+#     `@doc-syncer` in the same commit (NFR-16), so no current-truth page keeps
+#     saying the member names every stored identifier.
+#   - The aggregate `pnpm check` is phase 20's exit as the SIXTH declared
+#     battery exception, after phases 14, 16, 17, 18 and 19.
+#   - Review iteration 7 is scoped to this delta and these dispositions, not to
+#     a full re-review. PASS requires T-3 closed and every remaining finding
+#     fixed or explicitly deferred with a named follow-up. A T-3 regression, or
+#     a new high or any new medium in the core, stops the lane for the CEO and
+#     the human owner: no phase 21 is appended by an agent.
 #
 # WHAT MOVED AT v1.13 (delivery-discovered at the aggregate battery of phase 19,
 # in the review iteration 5 round the CEO authorized, CEO-D-187), and nothing
@@ -894,7 +944,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-435
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
   escalationTriggers:
     - "A second parser or a second register read appears: a second YAML or compact-form parser, a second read of the identifier register beside the single composition-time read T1 established in `packages/cli/src/production.ts`, a copy of `scripts/checks/id-prefix/register-loader.ts`, or a catalog rule, width, scope value or exemption held as a constant (NG-9, NFR-9, AC-F3-5): stop and report."
     - "The delivered `phase` family or any of the eleven lifecycle phase names changes by a byte, or a document in this change claims or implies a rename or supersession (G-10, NG-6, AC-G1-12, ODR-0003 C-6): stop and report."
@@ -3783,7 +3833,7 @@ phases:
   - id: 19
     title: "Emit the compact stored form from the conversion, read `none` as the exemption, and build the identifier history from every stored identifier, then stop the lane for the CEO at review iteration 6"
     kind: delivery
-    summary: "compact the projected contract before the conversion writes it, stop reading a pm-notes `none` as an expected milestone title, record every identifier each revision stores in the applied event, refuse and number step identifiers correctly, and disposition every low with a named owner"
+    summary: "compact the projected contract before the conversion writes it, stop reading a pm-notes `none` as an expected milestone title, record the identifiers new to the history in the applied event, refuse and number step identifiers correctly, and disposition every low with a named owner"
     # AC ownership: none. Every criterion this remediation repairs stays with the
     # phase that declared it, and this phase re-declares none: the 78-AC ledger
     # is unchanged and this phase sits outside its totals. TC ownership: none.
@@ -3825,10 +3875,12 @@ phases:
     #      events, so an identifier the author named, which the write accepts and
     #      stores, is outside it: once a `set` drops it, the tool mints it again
     #      for other content (NFR-12, RSK-4). The applied `contract.written`
-    #      payload gains one declared optional member naming every identifier the
-    #      revision stores; the history reads it beside the allocations, and the
+    #      payload gains one declared optional member naming the identifiers new
+    #      to the history; the history reads it beside the allocations, and the
     #      conversion's own event carries it so a migrated change is covered. The
-    #      key-set pins and the capsule page follow.
+    #      key-set pins and the capsule page follow. RESTATED AT v1.14 (T-3):
+    #      the member names the identifiers NEW to the history, never every
+    #      stored identifier, so the payload stays proportional to the write.
     #   4. S-4, S-5 AND S-7, THE LOW RESIDUE. S-4: the set-form refusal reaches a
     #      step identifier, in a `set` form and in a `revise` patch of the parent
     #      phase, with the same message. S-5: an id-carrying step's group counts
@@ -3881,12 +3933,12 @@ phases:
     scope:
       files:
         # 1. S-1, the compact stored form the conversion writes.
-        - packages/core/src/domain/change-migrate.ts  # access: write, edit: modify (S-1: the projection is compacted with `compactContract` and the composed gate names before the transaction writes it, and the compacted bytes are the idempotence key and `writtenBytes`; the runtime and projection input carry the gate names; S-3: the conversion's `contract.written` carries the stored-identifier list)
-        - packages/cli/src/production.ts  # access: write, edit: modify (S-1: the migrate runtime composes `gateNames: ciGateNames()`, the names the contract write and the lint already compose; S-2: the resolver stops turning a pm-notes `none` into an expected milestone title and yields no expectation when the tracker is unreadable)
+        - packages/core/src/domain/change-migrate.ts  # access: write, edit: modify (S-1: the projection is compacted with `compactContract` and the composed gate names before the transaction writes it, and the compacted bytes are the idempotence key and `writtenBytes`; the runtime and projection input carry the gate names; S-3: the conversion's `contract.written` carries the identifiers new to the history)
+        - packages/cli/src/production.ts  # access: write, edit: modify (S-1: the migrate runtime composes `gateNames: ciGateNames()`, the names the contract write and the lint already compose; S-2: the resolver stops turning a pm-notes `none` into an expected milestone title and yields no expectation when the tracker is unreadable; S-3 at :8647-8695: the history reader synthesizes allocation records for author-named identifiers so `contract ids` reports their first store (the hunk 944c9e7bc changed here; named at v1.14, T-8))
         - packages/core/src/domain/contract-document.ts  # access: write, edit: modify (S-2: the parser representation aligns with DEC-21 and the `none` exemption, so the literal is accepted when the ticket carries none and no rule runs on an unread fact; the `ContractMilestoneExpectation` type itself is unchanged — the alignment is the values the resolver supplies and the parser reads, not a new shape)
         # 2. S-3, S-4 and S-5: the history, the declared payload member and the step identifiers.
-        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (S-3: the applied `contract.written` payload names every identifier the revision stores and the history reads that list beside the allocations; S-4: a dropped step identifier named again in a `set` form or a `revise` patch is refused; S-5: an id-carrying step's group is counted as used before the id-less ones are numbered and the allocator receives the form's identifiers)
-        - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (S-3: the one declared `contract.written` payload key set gains the optional stored-identifier member)
+        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (S-3: the applied `contract.written` payload names the identifiers new to the history and the history reads that list beside the allocations; S-4: a dropped step identifier named again in a `set` form or a `revise` patch is refused; S-5: an id-carrying step's group is counted as used before the id-less ones are numbered and the allocator receives the form's identifiers)
+        - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (S-3: the one declared `contract.written` payload key set gains the optional member naming the identifiers new to the history)
         - packages/core/src/contracts/change.ts  # access: write, edit: modify (S-3: `CONTRACT_WRITTEN_PAYLOAD_FIELDS` states the same optional member, the module's second declaration of the key set)
         # 3. The suites the closures re-pin.
         - tests/behaviour/state-migrate.test.ts  # access: write, edit: modify (S-1: a plan that declares a verify list converts into a contract the lint accepts; S-2: a `none` ledger converts when the tracker is unreadable; S-9: the debug print at :344 is removed)
@@ -3910,7 +3962,7 @@ phases:
         # 6. The plan itself, because the version, phase 19 and S-7's corrections are what move.
         - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml  # access: write, edit: modify (v1.12 appends this phase, adds `tests/behaviour/state-repair-trailers.test.ts` to phase 18's scope and corrects phase 18's three annotations (S-7); authored by `@plan-writer`)
       folders:
-        - tests/fixtures/contract  # access: write, edit: add; the case fixtures this phase's cases read (a verify-list plan, a `none` ledger, a dropped author-named identifier), never a guessed file name; the two named files above are modified individually
+        - tests/fixtures/contract  # access: write, edit: add; the case fixtures this phase's cases read (a verify-list plan, a `none` ledger, a dropped author-named identifier), never a guessed file name; the two named files above are modified individually, and at v1.14 the entry also names the two files the round changed outside that list (T-8): tests/fixtures/contract/events/payload-keys.json (the goldens' payload key list, moved by 944c9e7bc) and tests/fixtures/contract/lint/harness.ts (three import lines reordered by b2410d241 — not byte-unchanged, as the evidence note said)
     interactions:
       - kind: contract-file
         target: packages/core/src/domain/change-migrate.ts
@@ -3942,9 +3994,9 @@ phases:
       - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
     exitCriteria:
       - "every verify line exits 0, including the lint-after-migrate suite, the `none` cases at the four sites, the stored-identifier history, the step identifier cases and the passed phase-18 scope; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass"
-      - "S-1 closes: `state migrate` compacts the projected contract with `compactContract` and the gate names the contract write composes, before the transaction writes it; `lint change` exits 0 on a converted contract whose plan declared a verify list, through the new suite and through the production composition; a plan without a verify list still converts; the written bytes are the compact bytes and a second run is idempotent; no conversion writes an inline verify command where a citation of a declared gate belongs"
+      - "S-1 closes: `state migrate` compacts the projected contract with `compactContract` and the gate names the contract write composes, before the transaction writes it; `lint change` on a converted contract whose plan declared a verify list reaches the proof join with only the true `change.coverage.missing` and never `change.canonical.diverges`, through the new suite and through the production composition, and exits 0 once the author writes the proof obligation the earlier shape cannot carry (AC-F4-2, AC-F10-3; letter corrected at v1.14, T-1); a plan without a verify list still converts; the written bytes are the compact bytes and a second run is idempotent; no conversion writes an inline verify command where a citation of a declared gate belongs"
       - "S-2 closes: with a pm-notes milestone of the literal `none` and the tracker unreadable, `state migrate`, `contract set`, `lint change` and `preflight` apply no rule and disclose the unread source where each discloses it; the exemption's literal is accepted when the tracker says the ticket carries none and refused when the tracker carries a milestone; no refusal states a fact nobody read; the parser's representation and the resolver agree under DEC-21, and each of the four sites has its case"
-      - "S-3 closes: the applied `contract.written` payload carries the declared optional member naming every identifier the revision stores, and the history reads it beside the allocations; an author-named identifier dropped by a `set` is never minted again for other content, for criteria and for steps, and `contract ids` reports the revision that first stored it; the conversion's own event carries the member; the key-set pins and the capsule page follow; NFR-12 and RSK-4 hold for every stored identifier, not only the tool-minted ones"
+      - "S-3 closes: the applied `contract.written` payload carries the declared optional member naming the identifiers new to the history (restated at v1.14, T-3: never every stored identifier), and the history reads it beside the allocations; an author-named identifier dropped by a `set` is never minted again for other content, for criteria and for steps, and `contract ids` reports the revision that first stored it; the conversion's own event carries the member; the key-set pins and the capsule page follow; NFR-12 and RSK-4 hold for every stored identifier, not only the tool-minted ones"
       - "S-4 closes: a dropped step identifier named again in a `set` form or in a `revise` patch of the parent phase is refused with the same message the top-level items give, and lands no content under the old identifier; S-5 closes: an id-carrying step's group counts as used before the id-less ones are numbered and the allocator receives the form's step identifiers, so one identifier never names two steps and the write never lands a document the lint then refuses"
       - "S-7 closes by declaration: `tests/behaviour/state-repair-trailers.test.ts` joins phase 18's scope at v1.12 with its reason, phase 18's three annotations that promised edits the round did not make are corrected, this phase's own range shows no undeclared path to the scope check, and the whole-branch scope check still holds"
       - "S-6 is an OWNER PROPOSAL, never a ticket an agent mints: the four deferred follow-ups (Q-7's damage-integrity half, Q-8, Q-9, Q-13's help half) are proposed in one pm-notes note with their ready-to-paste descriptions, no issue, blocker or tracker item is minted by an agent, and the note names the owner act and its due point before the DoD check"
@@ -3954,4 +4006,203 @@ phases:
       - "no requirement changes: `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are byte-unchanged through the coder, except S-8's restatement authored by `@spec-writer`, and the ledger still names 78 ACs and 82 TCs with phase 19 owning none and no AC or TC minted, moved or retired"
       - "the aggregate `pnpm check` is this phase's fifth and last declared battery exception, after phase 14's first, phase 16's second, phase 17's third and phase 18's fourth: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
       - "this is the single bounded round the CEO authorized (CEO-D-187): a phase 20 needs a further CEO decision, and on review iteration 6 a new high, or any new medium in the core (the canonical stored form, the identifier no-reuse rule, the milestone truth), stops the lane for the CEO and the human owner — no phase 20 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records over with the criteria still unmet and the option set"
+      - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
+  - id: 20
+    title: "Record only the identifiers new to the history in each write event, name the split when the payload cap still refuses a write, and close or disposition every finding of iteration 6, then stop the lane for the CEO at review iteration 7"
+    kind: delivery
+    summary: "shrink each `contract.written` payload to the identifiers new to the history, map the capsule payload-cap refusal to the declared `change.budget.exceeded` identity (consequence `not_landed`) with a split-the-write remedy, refuse a duplicated step identifier in the write, retitle the two overstated lint-after-migrate tests, correct the two plan details T-8 names, and disposition every low with a named owner"
+    # AC ownership: none. Every criterion this round repairs stays with the phase
+    # that declared it, and this phase re-declares none: the 78-AC ledger is
+    # unchanged and this phase sits outside its totals. TC ownership: none. The
+    # 82-TC ledger is unchanged: the cases this round adds (the above-the-old-
+    # ceiling composition case, the composed `contract ids` case, the duplicate-
+    # step refusal) are extra assertions inside a declared TC's own suite or an
+    # entrypoint-level proof of the same behaviour, and no case id is minted,
+    # moved or retired.
+    #
+    # WHY. Review iteration 6 (`code-review/review-iter-6.yaml`, 2026-12-05)
+    # returned FAIL with one new medium (T-3), seven lows (T-1, T-2, T-4..T-8)
+    # and no high; S-1, S-2 and S-3 are closed against behaviour and no facet an
+    # earlier iteration passed regresses. Phase 19 stopped the lane for the CEO
+    # as its last-round rule provided. CEO-D-188 is the owner act that rule
+    # required, and THIS PHASE IS THE SINGLE NARROW ROUND IT AUTHORIZES, not an
+    # agent's unilateral append. It is deliberately narrower than phase 19: it
+    # changes no requirement, no stored form and no refusal vocabulary, it takes
+    # one medium (T-3) and every cheap item the record names (T-1, T-2, T-4, T-7
+    # and T-8), and it dispositions each of the rest (T-5 and T-6) with a named
+    # owner rather than fixing it.
+    #
+    # ORDER, AS THE RECORD ROUTES IT:
+    #   1. T-3, MEDIUM, THE REGRESSION THE S-3 CLOSURE INTRODUCED. Every applied
+    #      `contract.written` payload now names every stored identifier
+    #      (`storedIds`), against the capsule's 4 KiB per-event payload cap the
+    #      round did not touch. Measured: a one-pass `contract set` lands at 95
+    #      identifiers and is refused at 101 where the same two writes carried
+    #      3,158 and 3,344 bytes before the round and landed (the ceiling was
+    #      about 120); the proofs write of a 78-criterion change is refused and
+    #      lands only in two parts; a non-minting write crosses at about 430 to
+    #      441 stored identifiers and nothing lands above it; over this
+    #      repository's 141 earlier-shape changes a one-pass set is over the cap
+    #      for 36 before the round and 62 after, 26 newly. Each refusal is
+    #      `fallback.internal`, consequence `unknown`, with nothing telling the
+    #      author why or what to do. THE FIX IS THE ONE THE REVIEWER SUGGESTS:
+    #      each event names
+    #      only the identifiers NEW to the history — a stored identifier the
+    #      event's own `allocations` already carry, or an earlier applied event
+    #      already named, is not repeated — so the payload is proportional to the
+    #      write. The reader unions the events as it does now, the first-store
+    #      report `contract ids` gives is unchanged, and no stored identifier
+    #      leaves the no-reuse history (NFR-12, RSK-4, AC-F2-1). The capsule cap
+    #      constant is unchanged and the adapter is not edited. The payload-cap
+    #      refusal, if it is still reachable, maps to the declared
+    #      `change.budget.exceeded` identity (domainKind `change`, category
+    #      `user`, consequence `not_landed`, projection `user-validation`) and its
+    #      summary names both the cap and the split, instead of
+    #      `fallback.internal`/`unknown`. The delivered row's text is NOT
+    #      reworded: this round reuses an existing row rather than moving the
+    #      machine table, the documented table and their pins, and NFR-15's
+    #      rewording trigger stays untriggered.
+    #   2. T-7, LOW. The write refuses a duplicated identifier for every kind but
+    #      steps: two hand-named steps under one identifier in one `set` form
+    #      land at exit 0 and only the next `lint change` refuses the document
+    #      (`change.id.duplicate`). The write refuses an id-carrying step whose
+    #      identifier another step of the same submitted form already carries,
+    #      with the top-level duplicate message the criteria already give
+    #      (`AC-09 is stored more than once`).
+    #   3. T-1, T-2, T-4 AND T-8, THE CHEAP ITEMS, HERE. T-1: the two
+    #      lint-after-migrate titles claim exit 0 their bodies contradict — they
+    #      are retitled to what they prove (the proof join with only the true
+    #      coverage miss; exit 0 only after the author's obligation), and phase
+    #      19's exit criterion 2 letter is corrected at v1.14 because the
+    #      conversion invents no value (AC-F10-3) and the proof join asks one
+    #      obligation per criterion (AC-F4-2). T-2: the dry run's mapping names a
+    #      verify string's slot but not where it lands — one entry per command
+    #      definition (`work.commands[k]`, its tool-minted name and its argument
+    #      vector) is emitted, so the mapping audits where every carried value
+    #      goes. T-4: `contract ids` after an author-named identifier is asserted
+    #      through the production composition, so the shipped reader is driven
+    #      and not only the harness's hand copy. T-8: the two plan details are
+    #      corrected at v1.14 — phase 19's folder entry names
+    #      `tests/fixtures/contract/events/payload-keys.json` and
+    #      `tests/fixtures/contract/lint/harness.ts`, and `production.ts`'s
+    #      annotation names the S-3 history-reader hunk — and the evidence note's
+    #      false "byte-unchanged" sentence is routed to `@pm`.
+    #   4. T-5 AND T-6, THE DEFERRALS, EACH WITH A NAMED FOLLOW-UP THAT REACHES
+    #      THE OWNER'S ACT. T-5: S-9's fourth residue (a commit the primitive
+    #      refuses on `state repair` answers `fallback.internal`, exit 2,
+    #      consequence `unknown`, with the file restored and HEAD unmoved) is
+    #      neither fixed nor declared; it is DEFERRED with a named follow-up
+    #      (owner `@pm` to mint, due before the DoD check). T-6: the
+    #      `packages/core/src/domain/preflight.ts:452` comment's deferral is
+    #      named but sits outside the one list the owner acts on; it is DEFERRED
+    #      with the same owner and due point, and it reaches the owner's act
+    #      through review iteration 7's record because this round writes no
+    #      pm-notes note.
+    #
+    # DISPOSITIONS, ONE LINE EACH (each restated in an exit criterion; none is
+    # silently ignored):
+    #   T-3 FIXED: delta payload, reader union unchanged, declared `not_landed`
+    #       mapping, and a composition case above the old one-pass ceiling.
+    #   T-1 FIXED for the two titles and the plan letter; the composed exit-0
+    #       assertion DEFERRED with a named follow-up (owner `@pm`).
+    #   T-2 FIXED for the dry-run mapping; the state(1) page half DEFERRED with a
+    #       named follow-up (owner `@pm`, written by `@doc-syncer` in a round that
+    #       declares the page).
+    #   T-4 FIXED: one composition case drives the shipped reader.
+    #   T-5 DEFERRED with a named follow-up (owner `@pm`).
+    #   T-6 DEFERRED with a named follow-up (owner `@pm`), carried to the
+    #       owner's act by review iteration 7's record.
+    #   T-7 FIXED: the write refuses a duplicated step identifier.
+    #   T-8 FIXED for the two plan annotations and the S-3 hunk at v1.14; the
+    #       evidence sentence ROUTED to `@pm` with the same due point.
+    #
+    # READ-AND-CLASSIFY (access: read; run in the verify lines, never edited):
+    #   R1 `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are the
+    #      truth: no criterion, no case and no requirement is rewritten.
+    #   R2 `code-review/review-iter-6.yaml` is the finding record each
+    #      disposition is written against; iteration 5 is read for the carried
+    #      identifiers.
+    #   R3 The delivered T1 suites (`tests/behaviour/change-write-*.test.ts`,
+    #      `tests/checks/change-write-determinism.test.ts`) are re-run UNCHANGED;
+    #      an assertion edit to any is a regression to review.
+    #   R4 `packages/adapters/src/file/capsule.ts` is read and NOT edited: the
+    #      4 KiB `CAPSULE_MAX_EVENT_PAYLOAD_BYTES` cap is the invariant the fix
+    #      keeps payloads under, and its `capsule.payload-cap` refusal code and
+    #      detail are what the mapping classifies.
+    #   R5 `packages/core/src/contracts/change.ts` is read and NOT edited: the
+    #      second `contract.written` key-set declaration keeps the same optional
+    #      member; only its meaning narrows.
+    #   R6 `packages/core/src/domain/contract-compact-form.ts` is read and NOT
+    #      edited: the compaction S-1 delivered is unchanged.
+    #   R7 `tests/fixtures/contract/write/harness.ts` is read and NOT edited: its
+    #      history read is the hand copy T-4 names, and this round drives the
+    #      shipped reader through the composition instead of changing the copy.
+    #   R8 `doc/tools/state.md`, `packages/core/src/domain/preflight.ts` and the
+    #      repair path's error mapping are read for the deferred findings and are
+    #      NOT edited: each has its named follow-up.
+    dependsOn: [19]
+    scope:
+      files:
+        # 1. T-3: the payload delta at its four sites.
+        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (T-3: the applied `contract.written` payload names only the identifiers new to the history at the set, add and revise sites, so the payload is proportional to the write; T-7: an id-carrying step whose identifier another step of the same submitted form already carries is refused with the top-level duplicate message)
+        - packages/core/src/domain/change-migrate.ts  # access: write, edit: modify (T-3: the conversion's `contract.written` names only the identifiers new to the history; T-2: the dry-run mapping emits one entry per command definition, so a verify string's destination is named)
+        - packages/core/src/contracts/capsule.ts  # access: write, edit: modify (T-3: the declared `contract.written` optional member's documented meaning narrows to the identifiers new to the history; the key set, the `storedIds` name and the 4 KiB cap are unchanged)
+        - packages/cli/src/production.ts  # access: write, edit: modify (T-3: the contract write runtime maps the capsule payload-cap refusal to the declared `change.budget.exceeded` identity with consequence `not_landed` and names the cap and the split in the refusal's summary, instead of letting it contain as `fallback.internal` with consequence `unknown`)
+        - packages/adapters/src/file/capsule.ts  # access: read; verified unchanged (the 4 KiB per-event payload cap and the `capsule.payload-cap` refusal the mapping classifies: the fix keeps every payload under the cap instead of raising it, so no adapter byte moves)
+        # 2. The suites the closures and the dispositions re-pin.
+        - tests/behaviour/contract-cli-set.test.ts  # access: write, edit: modify (T-3: the applied payload names only the identifiers new to the history while `contract ids` still reports the first store; T-7: two steps of one `set` form under one identifier are refused with the top-level duplicate message)
+        - tests/behaviour/contract-cli-revise.test.ts  # access: write, edit: modify (T-7: a `revise` patch that carries one step identifier twice is refused with the same message)
+        - tests/behaviour/contract-write-events.test.ts  # access: write, edit: modify (T-3: the TC-WRITE-004 payload key-set pin follows the narrowed member, present only when the revision stores an identifier new to the history)
+        - tests/behaviour/contract-events.test.ts  # access: write, edit: modify (T-3: the key-set case's stated meaning follows the narrowed member, so the pin's comment no longer says every stored identifier)
+        - tests/behaviour/contract-write-idempotency.test.ts  # access: write, edit: modify (T-3: a retried write replays the applied event and returns the allocations it carries, so the delta changes no replay outcome)
+        - tests/checks/contract-idempotency.test.ts  # access: write, edit: modify (T-3: the history the allocator's high-water set reads is the union of the allocations and the delta, so no stored identifier leaves it)
+        - tests/behaviour/state-migrate.test.ts  # access: write, edit: modify (T-3: a converted contract's event names only the identifiers new to the history; T-2: the dry run's mapping names the command definition a verify string lands in)
+        - tests/behaviour/lint-change-after-migrate.test.ts  # access: write, edit: modify (T-1: the two titles state what their bodies prove — the proof join with only `change.coverage.missing`, and exit 0 only after the author's obligation)
+        - tests/structure/contract-production-composition.test.ts  # access: write, edit: modify (T-3: one case with a contract above the pre-round one-pass ceiling, more than 120 identifiers, lands through the composed write; T-4: `contract ids` after an author-named identifier is asserted through the shipped reader)
+        # 3. The plan itself, because the version, phase 20 and the two T-8 details are what move.
+        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml  # access: write, edit: modify (v1.14 appends this phase, restates phase 19's exit criteria 2 and 4, narrows the S-3 scope annotations' meaning and names the two fixture files and the S-3 hunk T-8 records; authored by `@plan-writer`)
+        # 4. The two current-truth pages the narrowed member falsifies if left alone; authored by `@doc-syncer` in the same commit (NFR-16).
+        - doc/spec/features/feature-capsule.md  # access: write, edit: modify (T-3: the `contract.written` producer states the member names the identifiers new to the history and is present only then; authored by `@doc-syncer`)
+        - doc/spec/features/feature-contract.md  # access: write, edit: modify (T-3: the Events bullet's `storedIds` sentence states the same narrowed meaning; authored by `@doc-syncer`)
+      folders:
+        - tests/fixtures/contract  # access: write, edit: add; a fixture the above-the-ceiling case reads, never a guessed file name
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/contract-write.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/change-migrate.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/capsule.ts
+        role: producer
+      - kind: contract-file
+        target: doc/spec/features/feature-capsule.md
+        role: producer
+    verify:
+      - "bun test tests/behaviour/contract-cli-set.test.ts tests/behaviour/contract-cli-revise.test.ts tests/behaviour/contract-write-events.test.ts tests/behaviour/contract-events.test.ts tests/behaviour/contract-write-idempotency.test.ts tests/checks/contract-idempotency.test.ts"
+      - "bun test tests/behaviour/state-migrate.test.ts tests/behaviour/lint-change-after-migrate.test.ts"
+      - "bun test tests/structure/contract-production-composition.test.ts"
+      - "bun test tests/structure/contract-production-composition.test.ts -t \"above the old one-pass ceiling\""
+      - "bun test tests/structure"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
+      - "pnpm check:boundaries"
+      - "./scripts/lint-commit-range.sh --base main-tools"
+      - "git diff --check"
+      - "./node_modules/.bin/jaiship plan validate GH-435"
+      - "./node_modules/.bin/jaiship lint plan GH-435"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
+    exitCriteria:
+      - "every verify line exits 0, including the above-the-old-ceiling composition case by name, the delta payload cases, the duplicate-step refusal and the composed `contract ids` case; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass; the aggregate `pnpm check` is green with every suite executed and none skipped"
+      - "T-3 closes: every applied `contract.written` event (set, add, revise and the conversion) names only the identifiers new to the history, so no event repeats an identifier its own allocations carry or an earlier applied event already named; the reader unions the events as before and `contract ids` still reports the revision that first stored an identifier; a one-pass `contract set` that stores more than 120 identifiers lands, and so does one composition case with a contract above the pre-round one-pass ceiling; a non-minting write on a contract above 430 stored identifiers lands; the payload stays proportional to the write and the 4 KiB cap is unchanged; no stored identifier leaves the no-reuse history (NFR-12, RSK-4) and AC-F2-1's one pass is restored for the measured corpus; a payload-cap refusal, if still reachable, answers the declared `change.budget.exceeded` identity with consequence `not_landed` and a summary naming the cap and the split, never `fallback.internal` with consequence `unknown`"
+      - "T-7 closes: an id-carrying step whose identifier another step of the same submitted form already carries is refused by the write, in a `set` form and in a `revise` patch, with the top-level duplicate message the other kinds give; no write lands a document in which one identifier names two steps"
+      - "T-1 is dispositioned: the two lint-after-migrate titles state what their bodies prove (the lint reaches the proof join with only the true `change.coverage.missing`; exit 0 only after the author's proof obligation), and phase 19's exit criterion 2 letter is corrected at v1.14 to what the spec allows; the composed exit-0 assertion is DEFERRED with a named follow-up (owner `@pm` to mint, due before the DoD check), and the deferral is recorded"
+      - "T-2 is dispositioned: the dry run's mapping names where a verify string lands, with one entry per command definition (the `work.commands[k]` name and its argument vector) beside the citation entry; the state(1) page's definition sentence is DEFERRED with a named follow-up (owner `@pm` to mint, written by `@doc-syncer` in a round that declares the page, due before the DoD check), and the deferral is recorded"
+      - "T-4 closes: one production-composition case asserts `contract ids` after an author-named identifier, so the shipped history reader is driven rather than only the harness's hand copy; the copy is not edited"
+      - "T-5 is dispositioned: S-9's fourth residue (a commit the primitive refuses on `state repair` answers `fallback.internal`, consequence `unknown`, with HEAD unmoved and the file restored) is DEFERRED with a named follow-up (owner `@pm` to mint, due before the DoD check) and stated in review iteration 7's record; it is neither fixed by a bypass nor silently ignored"
+      - "T-6 is dispositioned: the `packages/core/src/domain/preflight.ts:452` comment's deferral carries a named follow-up with the same owner and due point, and review iteration 7's record carries it to the owner's act, so the deferral no longer sits outside the list the owner acts on"
+      - "T-8 is dispositioned: phase 19's folder entry names `tests/fixtures/contract/events/payload-keys.json` and `tests/fixtures/contract/lint/harness.ts` and its `production.ts` annotation names the S-3 history-reader hunk, all at v1.14; the evidence note's false byte-unchanged sentence is ROUTED to `@pm` with a named follow-up and the same due point; the phase's own range and the whole-branch scope check show zero undeclared paths"
+      - "no requirement changes: `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are byte-unchanged through the coder, and the ledger still names 78 ACs and 82 TCs with phase 20 owning none and no AC or TC minted, moved or retired"
+      - "the aggregate `pnpm check` is this phase's sixth and last declared battery exception, after phase 14's first, phase 16's second, phase 17's third, phase 18's fourth and phase 19's fifth: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
+      - "this is the single narrow round the CEO authorized (CEO-D-188): review iteration 7 is scoped to this delta and these dispositions rather than a full re-review; PASS requires T-3 closed and every remaining finding fixed or explicitly deferred with a named follow-up; a T-3 regression, or a new high or any new medium in the core (the canonical stored form, the identifier no-reuse rule, the milestone truth), stops the lane for the CEO and the human owner — no phase 21 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records over with the criteria still unmet and the option set"
       - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
