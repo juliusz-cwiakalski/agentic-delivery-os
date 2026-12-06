@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -79,6 +79,7 @@ proofs:
     - {id: "TC-03", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "commit dry-run resolves contract-projection scope and stages the declared work paths"}
     - {id: "TC-04", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "a small contract's projection and commit scope are byte-identical to the base output, whose expected bytes are inline in the test file"}
     - {id: "TC-05", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "an anchor inside the above-2,048-node contract resolves while the same anchor inside an above-2,048-node non-contract YAML document does not"}
+    - {id: "TC-06", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the production composition serves an above-2,048-node contract through contract show and contract ids with exit 0, its revision and title echoed, and no change.schema.invalid"}
 work:
   phases:
     - id: "PH-01"
