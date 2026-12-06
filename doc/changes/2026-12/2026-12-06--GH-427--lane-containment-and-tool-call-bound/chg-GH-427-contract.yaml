@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -96,12 +96,12 @@ work:
   phases:
     - id: "PH-01"
       title: "Enforce lane containment in the committed harness configuration"
-      goal: "Add the lockstep changeset first, then the committed permissions block and the resolved-configuration fixture that pins the denial and its named directory."
+      goal: "Add the lockstep changeset first, then the committed permissions block that turns the already-committed authored-red acceptance test TC-01 green; TC-01 and TC-02 are red at admission by design because their acceptance files landed before the code, TC-01 closes with this phase and TC-02 with PH-03, the red run is delivery evidence recorded in pm-notes and never an admission gate, and the one full ts-aggregate runs in PH-04 once both are green."
       criteria: ["AC-01"]
       paths:
         - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
         - ".opencode/opencode.jsonc"
-        - {path: "tests/checks/harness-lane-containment.test.ts", edit: "add"}
+        - {path: "tests/checks/harness-lane-containment.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
           action: "Add the lockstep minor changeset for the five fixed packages before the first gate run, as release precondition F-10 requires."
@@ -109,12 +109,12 @@ work:
             - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
           verify: [{gate: "ts-publish-guard"}]
         - id: "PH-01-S02"
-          action: "Add the top-level permissions block to the committed harness configuration and the resolved-configuration fixture that asserts the external denial names the directory, the worktree and state root are allowed, and external and state-root edits are denied."
+          action: "The acceptance test `tests/checks/harness-lane-containment.test.ts` already exists authored-red at its declared read-only path (TC-01, committed by `@acceptance-author`), and the coder implements to make it green and must not edit it; add the top-level permissions block to the committed harness configuration so the test's external denial names the directory and the worktree and state root stay allowed."
           paths:
             - ".opencode/opencode.jsonc"
-            - {path: "tests/checks/harness-lane-containment.test.ts", edit: "add"}
-          verify: [{gate: "ts-test"}]
-      verify: [{gate: "ts-aggregate"}, {gate: "ts-invariants"}]
+            - {path: "tests/checks/harness-lane-containment.test.ts", access: "read"}
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
+      verify: [{gate: "ts-invariants"}, {gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
       dependsOn: []
       handover:
         required: false
@@ -135,20 +135,20 @@ work:
             - ".opencode/agents/"
             - "packages/core/src/domain/dispatch-prompt.ts"
             - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
-          verify: [{gate: "ts-test"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Regenerate the Claude plugin from the edited definitions so the generated tree is current."
           paths:
             - ".ados-claude/"
           verify: [{gate: "verify-claude-build"}]
-      verify: [{gate: "ts-aggregate"}, {gate: "ts-invariants"}, {gate: "verify-claude-build"}]
+      verify: [{gate: "ts-invariants"}, {gate: "ts-typecheck"}, {gate: "verify-claude-build"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-03"
       title: "Bound a tool call in the dispatch liveness watch"
-      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour and the default."
+      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour with the already-committed authored-red acceptance test TC-02; TC-02 is red at admission by design, closes with this phase, its red run is delivery evidence recorded in pm-notes and never an admission gate, and the full ts-aggregate runs in PH-04."
       criteria: ["AC-02", "AC-05"]
       paths:
         - "packages/core/src/config/catalog.ts"
@@ -159,7 +159,7 @@ work:
         - "packages/core/src/domain/index.ts"
         - "packages/adapters/src/harness/opencode-transcript.ts"
         - "packages/cli/src/production.ts"
-        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "add"}
+        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
         - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
@@ -179,19 +179,19 @@ work:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S03"
-          action: "Add the injected-clock behaviour test and the default-headroom test."
+          action: "The acceptance test `tests/behaviour/dispatch-tool-call-bound.test.ts` already exists authored-red at its declared read-only path (TC-02, committed by `@acceptance-author`); the coder implements the bound in PH-03-S01 and PH-03-S02 to make it green and must not edit it, and this step adds only the TC-04 default-headroom test `tests/checks/tool-call-bound-default.test.ts`, because TC-03 belongs to PH-02."
           paths:
-            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "add"}
+            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
             - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
-          verify: [{gate: "ts-test"}]
-      verify: [{gate: "ts-aggregate"}]
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
+      verify: [{gate: "ts-invariants"}, {gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the current-truth docs and record the release"
-      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations."
+      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations with the one full aggregate gate run in this phase once TC-01 and TC-02 are green."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-harness-adapters.md"
