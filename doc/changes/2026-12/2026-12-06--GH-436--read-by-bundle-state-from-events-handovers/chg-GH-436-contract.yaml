@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 36
-generatedBy: "contract revise@0.1.0"
+revision: 37
+generatedBy: "contract set@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -32,11 +32,15 @@ goal:
     - "doc/spec/features/feature-config-layer.md"
     - "doc/spec/features/feature-ceremony-runner.md"
     - "doc/spec/features/feature-autonomous-delivery.md"
+    - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
     - "doc/guides/change-lifecycle.md"
     - "doc/guides/opencode-agents-and-commands-guide.md"
     - "doc/guides/unified-change-convention-tracker-agnostic-specification.md"
     - "doc/guides/delivery-modes.md"
     - "doc/guides/definition-of-done.md"
+    - "AGENTS.md"
+    - ".opencode/README.md"
+    - "doc/00-index.md"
     - "doc/planning/oss-tooling/cli-command-registry.md"
     - "doc/overview/glossary.md"
     - "doc/quality/test-specs/test-spec-resident-daemon.md"
@@ -73,6 +77,7 @@ goal:
     - {id: "NG-05", statement: "No agent definition is added and no seat moves: both provider profiles stay at 24 seats over 24 agent files"}
     - {id: "NG-06", statement: "No compatibility alias for phase, and no edit to a frozen historical change folder"}
     - {id: "NG-07", statement: "No dispatch attempt or result record and no lane-status projection: that surface belongs to #426"}
+    - {id: "NG-08", statement: "No CI workflow job, no CI-topology pin change and no mutation battery: that is #467, which carries this change's readiness-iteration-3 evidence"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a change with a contract, when context bundle --for coder --phase PH-02 runs, then the envelope carries the role's mandatory sections in the declared order, a missing list, the contract revision and the bundle hash."}
   - {id: "AC-02", type: "example", statement: "Given a phase that declares contextFor excluding a mandatory section, when the bundle is built, then the mandatory section is still served and the exclusion removes nothing from the tool's set."}
@@ -81,7 +86,7 @@ criteria:
   - {id: "AC-05", type: "example", statement: "Given context get --section criteria.AC-02, when it runs, then the section is served as a bundle serves it and one host-local record names the role, the phase, the section and the reason."}
   - {id: "AC-06", type: "example", statement: "Given any bundle or fetch, when it is served, then no event, comment, commit, artifact byte or worktree change results."}
   - {id: "AC-07", type: "example", statement: "Given brief change, when it runs, then the envelope carries the state, the typed open items, the flags with unmet add-ons, one line per accepted decision and the last handover summary, and no timestamp, duration, token count or retrospective note."}
-  - {id: "AC-08", type: "example", statement: "Given step done GH-436 PH-01-S01, when it lands, then one step.done event over the step identifier is appended and the contract file is byte-identical afterwards."}
+  - {id: "AC-08", type: "example", statement: "Given step done GH-436 PH-01-S02, when it lands, then one step.done event over the step identifier is appended and the contract file is byte-identical afterwards."}
   - {id: "AC-09", type: "property", statement: "The state workflow status and workflow next print equals the fold over the change's events alone, and removing a step.done or phase.transition event changes it."}
   - {id: "AC-10", type: "example", statement: "Given a phase whose next phase runs in a fresh session, when its last step is marked done without a handover, then the write is refused naming the required handover and nothing lands."}
   - {id: "AC-11", type: "example", statement: "Given a confirmed handover for PH-05, when the PH-06 bundle is built, then the bundle carries that handover and no earlier transcript."}
@@ -102,36 +107,19 @@ criteria:
   - {id: "AC-26", type: "example", statement: "Given an event append that carries a caller-supplied time, when it is attempted, then the write is refused with change.event.time.forbidden and nothing lands."}
   - {id: "AC-27", type: "example", statement: "Given the capsule envelope, when a new append lands, then it reads delivery.capsule.event.v3, the reader still reads v1 and v2, and the kind and writer counts are fifteen and seven."}
   - {id: "AC-28", type: "example", statement: "Given the superseding decision record, when the change lands, then doc/decisions/ODR-0008-*.md exists, is registered, and the phase retirement cites it."}
-  - {id: "AC-29", type: "example", statement: "Given a new TypeScript invariant check, when pnpm check runs, then the check is a named member of the aggregate chain and of a CI job whose name the preflight reads as a gate."}
+  - {id: "AC-29", type: "example", statement: "Given a new TypeScript invariant check, when pnpm check runs, then the check is a named member of the aggregate chain and runs in CI through the delivered ts-aggregate job that runs pnpm check; adding a CI job for it is #467 and this change adds none."}
   - {id: "AC-30", type: "example", statement: "Given a new failure identity, when the error table changes, then the machine table and its documented table both carry the row with a named producer and both row counts move."}
   - {id: "AC-31", type: "example", statement: "Given a scratch repository, when the new families run through packages/cli/src/entrypoint.ts over the production composition, then each serves its documented answer."}
   - {id: "AC-32", type: "property", statement: "For the fixture change, the bundle fetch rate computed from the host-local store is reported against its 10 percent target, and the served-read amplification stays at or below 5 times the artifact set's bytes; the 10 percent line is a reported target and a risk signal, never a merge gate."}
   - {id: "AC-33", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then no live phase caller outside frozen history remains and the new families are named in the registries and pages."}
   - {id: "AC-34", type: "example", statement: "Given the agent and command definitions, when the prompt scans run, then no definition instructs a typed phase completion, every write instructs the state and the next allowed command, and the generated plugin is current."}
   - {id: "AC-35", type: "example", statement: "Given the two new event kinds and the two stores a change write touches, when two writers append at the same time behind one fence, then one writer holds the fence at a time, each landing is whole and no two appends interleave, the refused writer reads state.lock.busy and lands on its retry, and the fold after both shows both events in one order."}
-  - {id: "AC-36", type: "example", statement: "Given the confirmed data flag, when the change is admitted to delivery, then the PM's act through @acceptance-author has created the acceptance suite at its declared path with one case per acceptance criterion, its run on the base revision is recorded red, and no implementation file has landed."}
+  - {id: "AC-36", type: "example", statement: "Given the confirmed data flag, when the change is admitted to delivery, then the PM's act through @acceptance-author has created and committed the acceptance suite at its declared path with one case per acceptance criterion, its run on the base revision is recorded red, and no implementation file has landed."}
   - {id: "AC-37", type: "example", statement: "Given the retired phase family and the envelope v3, when the change lands, then the MCP surface mirror, verify change, spend, the retro readers and closeout still pass their own suites, and the four documented shell fallbacks still exist and invoke no CLI verb."}
   - {id: "AC-38", type: "example", statement: "Given a stored contract over the 65536-byte machine bound, when contract show renders it for a person, then each section the bounded branch omitted is printed as its total count with one explicit omission line naming the bound, no section prints none, and a contract under the bound renders exactly as its base render does."}
   - {id: "AC-39", type: "example", statement: "Given a contract whose YAML carries more nodes than the configuration budget, when the plan source is read through the contract projection, then the plan validates and the commit scope is the contract projection, while a plan-shaped document read by the same seam keeps the configuration node budget."}
-  - id: "AC-40"
-    type: "table"
-    statement: "Given the confirmed environment-bound flag, when the change lands, then the exact CI job battery is listed once — the new invariant-check job plus ts-typecheck, ts-test, ts-invariants and ts-aggregate, the jobs this change's commands mirror — each listed job is present once in .github/workflows/ci.yml with its run line mirroring a named local command, each mirror is recorded green in the phase evidence, and no other job is added or removed."
-    vectors:
-      - {input: "ts-typecheck", expected: "present; its run line mirrors pnpm typecheck"}
-      - {input: "ts-test", expected: "present; its run line mirrors the bun test suites the change cites"}
-      - {input: "ts-invariants", expected: "present; its run line runs the scripts/checks invariants the change cites"}
-      - {input: "ts-aggregate", expected: "present; its run line mirrors the aggregate pnpm check chain the new checks join"}
-      - {input: "the new invariant-check job", expected: "added once; runs the two new checks; its job name is read as a preflight gate"}
-  - id: "AC-41"
-    type: "table"
-    statement: "Given the confirmed environment-bound flag, when the new checks ship, then one bounded fault list over the new checks is executed and each named fault turns exactly its named check red while the unmutated tree stays green."
-    vectors:
-      - {input: "a live phase caller added back to a definition fixture", expected: "the retired-phase-callers check red"}
-      - {input: "the new CI job removed from ci.yml", expected: "the CI job battery check red; the new job is its sole pin because TS_JOBS does not carry it"}
-      - {input: "a new check removed from the aggregate chain", expected: "the CI job battery check red"}
-      - {input: "a documented shell fallback removed from the inventory fixture", expected: "the retired-consumer-inventory check red"}
-      - {input: "a v3 envelope consumer regressed to v2-only in the consumer fixture", expected: "the retired-consumer-inventory check red"}
-  - {id: "AC-42", type: "example", statement: "Given the confirmed environment-bound flag, when the change is merged, then the integration branch is observed once after the merge — the new job ran on main-tools, the aggregate chain ran the new checks, and the branch head is green — and the observation is recorded once in the change's closeout notes and gates nothing at delivery."}
+  - {id: "AC-42", type: "example", statement: "Given the change is merged, when the post-merge observation is taken, then the integration branch is observed once after the merge — the aggregate chain ran the new checks and the branch head is green — and the observation is recorded as one pm-notes notes: entry at dod_check and audited at closeout, and it gates nothing at delivery."}
+  - {id: "AC-43", type: "example", statement: "Given the change reaches PH-11, when that phase runs, then the definition edits were authored by @toolsmith through the PM's dispatch and committed before the coder's first PH-11 step, pm.md names that dispatch for later changes, and no PH-11 coder step edits a definition, so no run of run-plan hands prompt authoring to the coder."}
 facts:
   - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
@@ -157,7 +145,7 @@ facts:
      check: {kind: "read", target: "packages/core/src/domain/command-policy.ts#citedCommands", observed: "definitions, phase verify, step verify and obligation commands are all collected"}}
   - {id: "VFACT-12", statement: "The command policy allowlist declares six command prefixes for this repository.",
      check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff"}}
-  - {id: "VFACT-13", statement: "The CI workflow runs pnpm typecheck in ts-typecheck, pnpm test in ts-test and the checks under ts-invariants and ts-aggregate.",
+  - {id: "VFACT-13", statement: "The CI workflow runs pnpm typecheck in ts-typecheck, pnpm test in ts-test and the checks under ts-invariants and ts-aggregate, and this change adds no job to it and edits no line of it.",
      check: {kind: "read", target: ".github/workflows/ci.yml#jobs", observed: "each job declares its run lines, so a verify command can name the job it mirrors"}}
   - {id: "VFACT-14", statement: "The typed write transaction carries twenty-five change refusal codes and a state generation token.",
      check: {kind: "read", target: "doc/spec/features/feature-change-write-transaction.md#3.3 Expected revision and state generation", observed: "the generation is gen- with sixteen hex digits, and the twenty-five codes are listed once"}}
@@ -199,6 +187,8 @@ facts:
      check: {kind: "read", target: "doc/planning/concepts/structured-change-artifacts/15-classification-and-rounds.md#2. Risk flags", observed: "the data row names the pre-code reader, a concurrency rehearsal and acceptance tests written first; the contract row names the pre-code reader and a consumer check"}}
   - {id: "VFACT-33", statement: "The five named consumer suites exist on the base and pass together in one command.",
      check: {kind: "command", target: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], observed: "70 tests pass across the five files with 0 failures"}}
+  - {id: "VFACT-34", statement: "The narrowed work section declares no path under .github/workflows/ and none of the CI-topology pin files, so this change touches no CI file.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml#work.phases[].paths", observed: "no path begins with .github/ and no path is tests/fixtures/pins/workflow-topology.json, tests/checks/namespace-gate-binding.test.ts or any other CI-topology pin"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which section identifiers and envelope shape does a bundle carry?", choice: "The section names of the pack as identifiers, and the Markdown envelope with a one-block header per role",
@@ -235,8 +225,8 @@ decisions:
    why: "A ceiling that fits every change does not exist, so the line warns and the removal test decides", consequences: ["An over-line bundle is served with the reason", "The lines are reset from observed bundles in the retrospective"], status: "accepted"}
   - {id: "DEC-17", question: "How are the bundle fetch rate and read amplification defined?", choice: "The fetch rate is fetches divided by bundles served, per role and phase; amplification is the bytes served by every bundle of one delivery divided by the artifact set's bytes",
    why: "Both must be computable from the host-local store and the artifact files, with no new measurement", consequences: ["The fixture scenario reports both figures and states the fetch rate against its 10 percent target", "A rate above 10 percent is a risk and a retrospective signal, never a gate", "The 10 percent line is the reported target the ticket's starts-near-its-target signal reads, and it never blocks a merge"], status: "accepted"}
-  - {id: "DEC-18", question: "How do .opencode definitions get written when the executor enum admits only three roles?", choice: "The PM dispatches PH-11 to @toolsmith outside the coder's /run-plan run, and the coder resumes at PH-12, whose executor is doc-syncer; the plugin is regenerated from the source and never hand-edited",
-   why: "The declared executor vocabulary is coder, doc-syncer and acceptance-author, the coder's delegation list names neither @toolsmith nor @acceptance-author, and step-level delegation does not exist, so a phase dispatched by the PM is the only mechanism the repository already has for an author outside that vocabulary", consequences: ["PH-11 is never a coder step: the PM invokes @toolsmith for it and starts the coder again at PH-12", "PH-12 declares executor doc-syncer, which the vocabulary admits, and the coder hands it to that executor", "A definition edit lands in PH-11 with the regenerated plugin, and no definition is hand-edited outside that phase"], status: "accepted"}
+  - {id: "DEC-18", question: "How do .opencode definitions get written when the executor enum admits only three roles?", choice: "Exactly as the acceptance suite is: a pre-phase admission act the PM dispatches to @toolsmith at the PH-11 boundary, with the definition paths declared in PH-11, AC-43 as its criterion and PROOF-44 as its evidence, and PH-11's coder steps limited to the mechanical work — regenerating the plugin from the authored source and updating the inventory row — so no step of any phase hands prompt authoring to the coder.",
+   why: "The executor vocabulary is coder, doc-syncer and acceptance-author; coder.md and run-plan.md run a phase without executor as the coder and neither delegates to @toolsmith, while AGENTS.md sends a definition edit through @toolsmith, which leaves the admission act — the mechanism this change already models for the acceptance suite — as the one the repository has, and a criterion makes it checkable where a prose dispatch is not.", consequences: ["PH-11 declares no executor and no coder step that edits a definition, so run-plan can never hand prompt authoring to the coder", "The PM records the @toolsmith dispatch and its commit in a pm-notes entry, and PROOF-44 asserts that commit precedes the coder's first PH-11 step", "PH-11's coder work is the plugin regeneration and the inventory row only", "The dispatch is legible to the PM before PH-11 runs because it is this contract's own criterion and decision, which the PM reads at every boundary, so pm.md's line authored inside PH-11 serves later changes and is not what this run depends on", "PH-12 keeps executor doc-syncer, which the declared vocabulary admits"], status: "accepted"}
   - {id: "DEC-19", question: "Who authors the superseding decision record, and where?", choice: "@decision-advisor authors doc/decisions/ODR-0008-*.md in PH-09, and every rename claim in this change cites it",
    why: "The ticket orders the record, and the record outlives the change", consequences: ["The register and the index gain the row in the same phase", "No document claims the family was renamed before the record and the code both land"], record: "ODR-0008", status: "accepted"}
   - {id: "DEC-20", question: "Are historical change folders swept for the retired name, and what exactly is frozen?", choice: "No; the frozen set is a historical change folder, a superseded changeset, a delivered decision record and a milestone snapshot pack, while a live guide, a definition, a current-truth page, a reference page, a registry row, a pending changeset and code are not frozen and must be updated",
@@ -251,16 +241,16 @@ decisions:
    why: "The ticket orders the memory-map row, and the reader prompts and their seat are T4's", consequences: ["Both provider profiles and the agent file set stay at 24", "A reader round still runs on a flagged or phased change, through the readiness reviewer"], status: "accepted"}
   - {id: "DEC-25", question: "Why is a T2 read-surface defect fixed in this change, and what is deliberately left unfixed?", choice: "One renderer branch in packages/cli/src/output/contract-text.ts: when the read is the machine-bounded branch, every section prints its total from sections.counts and one omission line naming the 65536-byte bound and the stored contract being unchanged; left unfixed are the machine branch, the schema, the stored bytes and the 200-line human bound.",
    why: "The read path is this change's subject, its own pull-request-mode read is contract show --since-revision, and the bundle builder reads the same document, so a person reviewing this change would otherwise see an apparently empty contract and misjudge it as unplanned.", consequences: ["A contract under the machine bound renders byte-identically to its base render", "The machine envelope keeps its counts and omitted members and gains no field", "A bounded read never re-renders section bodies and aliases no section name"], status: "accepted"}
-  - {id: "DEC-26", question: "How are the data flag's add-ons discharged in this change?", choice: "The pre-code reader is the mandatory readiness gate; the concurrency rehearsal is an executed test over the envelope writers and the two stores in PH-01; the acceptance suite is a pre-delivery admission act the PM performs through @acceptance-author before the coder starts, at tests/acceptance/change-surface.acceptance.test.ts, with its base-leg run recorded red, and PH-01 declares that path so the coder's first commit stages the file the PM's act created",
-   why: "pm.md puts @acceptance-author in test_planning and hands off to it before @coder, acceptance-author.md runs before the coder's first delivery phase, and the design's admission condition requires the suite and its recorded base leg at delivery admission; the coder's delegation list does not name @acceptance-author and the executor runs phases only, so the work cannot be a plan step", consequences: ["AC-36 is an admission criterion, not a phase outcome: PROOF-36 observes the recorded base-leg red run and the first landed commit's file set", "No phase dependsOn an acceptance phase, because no acceptance phase exists", "The acceptance act has no step id: the PM performs it before invoking the coder, and the coder's first commit stages the declared path", "The acceptance suite is red on the base and green once the implementation phases land", "The rehearsal's refused writer reads state.lock.busy and lands on its retry, so contention is proven, not asserted"], status: "accepted"}
+  - {id: "DEC-26", question: "How are the data flag's add-ons discharged in this change?", choice: "The pre-code reader is the mandatory readiness gate; the concurrency rehearsal is an executed test over the envelope writers and the two stores in PH-01; the acceptance suite is a pre-delivery admission act the PM performs through @acceptance-author before the coder starts, at tests/acceptance/change-surface.acceptance.test.ts, with its base-leg run recorded red, and @acceptance-author creates and commits that suite, so the coder's first delivery commit carries implementation and never the suite.",
+   why: "acceptance-author.md has the acceptance author commit the suite at admission and pm.md's step 6 hands off to that agent before @coder, so the suite's own commit is the observable the proof reads; the coder's delegation list does not name @acceptance-author and the executor runs phases only, so the work cannot be a plan step.", consequences: ["AC-36 is an admission criterion, and PROOF-36 observes the commit the acceptance author lands at admission rather than any commit the coder makes", "PROOF-36 names that commit's file set: the acceptance suite and the contract criteria only, with no path under packages/ or scripts/", "The coder's first delivery commit excludes tests/acceptance/ because the author already committed it, so no PH-01 path declares the suite", "No phase dependsOn an acceptance phase, because no acceptance phase exists", "The acceptance act has no step id: the PM performs it before invoking the coder", "The acceptance suite is red on the base and green once the implementation phases land", "The rehearsal's refused writer reads state.lock.busy and lands on its retry, so contention is proven, not asserted"], status: "accepted"}
   - {id: "DEC-27", question: "How is the contract flag's consumer check discharged?", choice: "One command definition runs the five live consumer suites (the MCP read mirror, verify change, spend's phase attribution, the retro chain and closeout); one new check inventories the four shell fallbacks and the envelope consumer set.",
    why: "The five suites exist and pass on the base, so the check is a regression gate rather than a new oracle, and the fallbacks have no runnable entry in CI, so their survival is read statically.", consequences: ["The preflight runs the consumer command on the base and it passes", "A consumer that names the retired family or reads only v2 fails the new check", "The consumer command is defined once, in the obligation that cites it"], status: "accepted"}
   - {id: "DEC-28", question: "Why is the plan read's node budget not fixed here, and what does this change still fix?", choice: "The V-1 plan-read defect was delivered upstream, outside this change, as ticket #464, PR #465 and squash 1abb8187, and the installed product is at build 1abb818; parseContractYaml now budgets the plan read of a contract and the seam names contract-projection, so AC-39 records the merged behaviour as a guard and this change plans no duplicate. The defect this change still fixes is the bounded human render in packages/cli/src/output/contract-text.ts, which #464 does not cover: its tests assert exit 0 and echoed fields, never the counts and omitted members the bounded branch returns.",
    why: "This change's plan source is its contract and plan validate must read it, which the upstream fix made true; re-implementing the fix here would duplicate #464 and collide with it on packages/cli/src/edge.ts and packages/adapters/src/file/yaml-parser.ts, while a guard that fails at preflight covers the same risk. The human render remains this change's own defect: a person reading a contract over the machine bound sees every section print none, and nothing on the base covers it.", consequences: ["AC-39 is proven by one command over the merged test file, expected on base green, and this change writes no case for it", "No phase declares packages/adapters/src/file/yaml-parser.ts, no step writes the plan read, and packages/cli/src/edge.ts stays declared only where a phase mounts a family through the shipped entrypoint", "The bounded human render keeps its own criterion, AC-38, and its own proof, PROOF-39, which #464 does not discharge", "A later regression of the plan read fails AC-39 at preflight rather than at review"], status: "accepted"}
   - {id: "DEC-29", question: "What is the final prompt-required command set, its count and its tail?", choice: "Thirty-nine names: the base's thirty-six less phase, which the workflow family replaces, plus context, step, workflow and review appended in that order after sync, so the last member is review and sync stops being the tail",
    why: "The set is append-ordered and pinned across several carriers, so one declared order keeps the intermediate and the final counts in agreement", consequences: ["The final set is thirty-nine names with review last, and each family's intermediate position is derived from that order", "Every carrier is re-derived from the set rather than from the literal sync alone", "VFACT-06 keeps its base reading of thirty-six with sync last, and this decision records the target"], status: "accepted"}
-  - {id: "DEC-30", question: "Which check pins the new CI job, and what does removing the job turn red?", choice: "The new job is not added to TS_JOBS; tests/checks/ci-job-battery.test.ts is its sole pin, so removing it turns exactly that check red, while ci-topology keeps validating the seventeen existing TypeScript jobs and the bash jobs",
-   why: "AC-41 requires each fault to turn exactly its named check red, and a TS_JOBS entry would make ci-topology red on the same fault, so the battery test owns the new job and the existing topology check keeps its delivered set", consequences: ["PH-13-S01 adds the new job to ci.yml and to no TS_JOBS list", "Fault 2 of the mutation battery expects only the CI job battery check red", "The new job's run line still runs the two new checks and the phase evidence records it green"], status: "accepted"}
+  - {id: "DEC-31", question: "Which part of the environment-bound surface does this change ship, and where do the CI wiring and its pins go?", choice: "Route B under CEO-D-195: the CI-job wiring, the exact CI job battery, the mutation battery and the declared CI-topology pin surface move to #467 (T3 follow-up: CI-job wiring and the declared CI topology pin surface), minted with this change's readiness-iteration-3 evidence; this change ships no CI workflow job, adds no job-set pin change, runs no mutation battery and touches no CI file.",
+   why: "The live job set is pinned exactly by tests/fixtures/pins/workflow-topology.json and three exact-chain assertions beside four exact-set assertions, so one added job forced an undeclared pin surface into a change about read surfaces; the owner withdrew the CI gate instead of widening the change, and the remainder is its own ticket with its own pin inventory.", consequences: ["AC-40, AC-41, PROOF-41, PROOF-42, TC-40, TC-41 and DEC-30 leave this change, and #467 owns them", "The work section declares no path under .github/workflows/ and no CI-topology pin, which VFACT-34 proves and the PM cites to remove the environment-bound flag", "The CI owner gate was withdrawn here and is not signed for this change; this revision answers no gate and signs none", "T3's six parts and every non-CI extra stay, and the new checks still run in CI through the delivered ts-aggregate job's pnpm check, so no workflow line changes", "AC-42 stays as the one post-merge observation, recorded as a pm-notes notes: entry at dod_check and audited at closeout, gating nothing", "doc/spec/features/feature-monorepo-scaffold-toolchain.md is reconciled: its 'the job set itself is unchanged' line is true again because no job lands here, and the page names #467 as the home of the wiring", "AC-29 is narrowed to the aggregate chain, and a CI job for a new check is #467's obligation"], record: "CEO-D-195", status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Does context bundle print the bundle fetch rate, or only brief change?",
    default: "brief change prints the rate and context bundle prints the size measures only"}
@@ -300,21 +290,20 @@ proofs:
     - {id: "PROOF-26", criterion: "AC-26", establishes: "A time from outside the tool is refused", observable: "The refusal of an append carrying a time field", predicate: "change.event.time.forbidden is returned and nothing lands", method: "test", notProven: "A direct file write to the log", test: "TC-26", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-27", criterion: "AC-27", establishes: "The envelope v3 is a version bump with a readable history", observable: "The capsule constants, a v1 and a v2 capsule read by the v3 reader, and a new append", predicate: "New appends carry v3; v1 and v2 parse unrewritten; the counts are fifteen kinds and seven writers", method: "test", notProven: "A capsule written by a future version", test: "TC-27", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-28", criterion: "AC-28", establishes: "The rename has its superseding record", observable: "The decision record file, its register row and the citations of the retirement", predicate: "ODR-0008 exists, is registered and is cited wherever the retirement is claimed", method: "test", notProven: "The owner's later acceptance", test: "TC-28", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-29", criterion: "AC-29", establishes: "A new check is a real gate in both chains", observable: "The aggregate check chain, the CI workflow and the preflight gate names", predicate: "Each new check is named in the chain and in a CI job, and a new job name is a preflight gate name", method: "test", notProven: "That the check catches every defect", test: "TC-29", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-29", criterion: "AC-29", establishes: "A new check is a real gate in both chains", observable: "The aggregate check chain in the root manifest and the delivered ts-aggregate job's run line", predicate: "Each new check is a named member of the chain, the chain change is reflected in every pin that pins it, and the ts-aggregate job runs that chain, so a check that is not a chain member fails", method: "test", notProven: "That the check catches every defect", test: "TC-29", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-30", criterion: "AC-30", establishes: "A new failure identity lands in both tables with a producer", observable: "The machine table, the documented table and their row counts", predicate: "Both carry change.event.time.forbidden with a named producer and both counts moved", method: "test", notProven: "A consumer outside this repository", test: "TC-30", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-31", criterion: "AC-31", establishes: "The shipped entrypoint serves the new surface", observable: "Each new family run through packages/cli/src/entrypoint.ts over the production composition in a scratch repository", predicate: "Each command answers its documented shape; a handler-level suite alone does not pass the case", method: "test", notProven: "The MCP surface of the same commands", test: "TC-31", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-32", criterion: "AC-32", establishes: "The bundle fetch rate and read amplification are measured", observable: "The reported rate and the computed amplification for the fixture change", predicate: "The rate is reported from the host-local store against its 10 percent target and the amplification is at or below 5", method: "test", notProven: "The rate on a real delivery", test: "TC-32", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-33", criterion: "AC-33", establishes: "Current truth names the new families and no live phase caller remains", observable: "The current-truth pages, the reference pages and the live caller scan", predicate: "No live caller outside frozen history names phase, and the pages and registries name the new families", method: "test", notProven: "An external adopter's own documentation", test: "TC-33", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-34", criterion: "AC-34", establishes: "The definitions teach the new surface and the plugin is current", observable: "The definition files, the prompt scan and the regenerated plugin tree", predicate: "No definition instructs a typed phase completion, writes instruct the state and the next command, and the plugin matches its source", method: "test", notProven: "The quality of an agent's adherence", test: "TC-34", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-35", criterion: "AC-35", establishes: "Two writers on one change land each append whole behind one fence, and a refused writer recovers by retrying", observable: "The event log and the two stored files after two concurrent appends over one change folder", predicate: "One writer holds the fence at a time, each append lands whole with no interleaved write, the refused writer reads state.lock.busy and lands on its retry, and the fold after both shows both events in one order", method: "test", notProven: "A writer outside this tool that ignores the fence", test: "TC-35", expectedOnBase: "red", requiredForMerge: true, addedBy: "data"}
-    - {id: "PROOF-36", criterion: "AC-36", establishes: "The acceptance suite exists and is red on the base before any implementation file lands, by the PM's pre-delivery act through @acceptance-author rather than a coder step", observable: "The recorded base-leg run of tests/acceptance/change-surface.acceptance.test.ts on the base tree, and the file set of the oldest commit landed on the change branch", predicate: "The base-leg run is recorded and exits non-zero; the oldest commit on the change branch carries the acceptance suite path; and no commit older than it carries a file under packages/ or scripts/", method: "test", notProven: "That the acceptance author chose the right edge for every criterion", test: "TC-36", expectedOnBase: "red", requiredForMerge: true, addedBy: "data"}
+    - {id: "PROOF-36", criterion: "AC-36", establishes: "The acceptance suite is created and committed by @acceptance-author at the PM's admission act, is red on the base, and precedes every implementation commit", observable: "The commit @acceptance-author reports on the change branch — its hash and its file set — and the recorded base-leg run of tests/acceptance/change-surface.acceptance.test.ts on the base tree", predicate: "That commit is the first delivery commit, the oldest commit after the delivery_planning completion; its file set holds tests/acceptance/change-surface.acceptance.test.ts and the contract criteria and no path under packages/ or scripts/; its base-leg run is recorded and exits non-zero; and no later delivery commit adds the suite path before the first phase commit", method: "test", notProven: "That the acceptance author chose the right edge for every criterion, and that a later commit does not re-touch the suite", test: "TC-36", expectedOnBase: "red", requiredForMerge: true, addedBy: "data"}
     - {id: "PROOF-37", criterion: "AC-37", establishes: "The five live consumers of the retired family and the envelope keep working", observable: "The five consumer suites run by one command, on the base and after the change", predicate: "The MCP read mirror, verify change, spend's phase attribution, the retro chain and closeout each exit 0 before and after the retirement", method: "command", notProven: "A consumer outside this repository", command: {cite: "cmd-01"}, expectedOnBase: "green", requiredForMerge: true, addedBy: "contract"}
     - {id: "PROOF-38", criterion: "AC-37", establishes: "The four shell fallbacks and the envelope consumers survive the retirement and the v3 bump", observable: "The four fallback scripts and the envelope consumer set, read statically", predicate: "Each fallback exists, invokes no CLI verb and names no retired family, and every envelope consumer declares v3 while still accepting v1 and v2", method: "test", notProven: "That a fallback run succeeds end to end, which no CI job executes", test: "TC-37", expectedOnBase: "red", requiredForMerge: true, addedBy: "contract"}
     - {id: "PROOF-39", criterion: "AC-38", establishes: "A person reading a contract over the machine bound sees each section's total and an explicit omission, never an empty section", observable: "The human render of a contract over the machine bound and of one under it, through packages/cli/src/entrypoint.ts", predicate: "Each omitted section prints its total count and one omission line naming the bound, no section prints none, and the under-bound render is byte-identical to its base render", method: "test", notProven: "That a reader finds the omitted prose without a second call", test: "TC-38", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-40", criterion: "AC-39", establishes: "The merged guard holds and stays green: the plan source of a contract over the configuration node budget is served as the contract projection, and the commit scope is that projection (mirrors the ts-test CI job that runs the behaviour suite)", observable: "The run of tests/behaviour/contract-plan-read-budget.test.ts on the change branch, read through its TC-01 seam case and its TC-03 dry-run case", predicate: "Exit 0: the seam read names contract-projection and plan validate echoes the contract artifact, the commit dry run resolves that projection's scope and stages the declared work paths, and a plan-shaped document of the same node count is still refused above the configuration node budget", method: "command", notProven: "That a genuinely plan-shaped document has no ceiling worth raising, which the plan schema owns; this change adds no case to the merged suite and fixes no plan-read code", test: "TC-39", command: {cite: "cmd-02"}, expectedOnBase: "green", requiredForMerge: true}
-    - {id: "PROOF-41", criterion: "AC-40", establishes: "The exact CI job battery is one listed set, each item mirrored by a named local command and each mirror recorded green", observable: "The job set of .github/workflows/ci.yml, the run line of each listed job, and the phase evidence for each mirror", predicate: "The five listed jobs are present once, each run line mirrors a named local command, each mirror is recorded green in PH-13's evidence, and no other job is added or removed", method: "test", notProven: "That the hosted CI runner reproduces the local mirror byte for byte", test: "TC-40", expectedOnBase: "red", requiredForMerge: true, addedBy: "environment-bound"}
-    - {id: "PROOF-42", criterion: "AC-41", establishes: "A bounded fault list over the new checks is a real mutation battery", observable: "The named faults applied to temporary copies of the tree and the verdict of the check each fault targets", predicate: "Each of the five named faults turns exactly its named check red while the unmutated tree stays green", method: "test", notProven: "That the fault list covers every defect a check could miss", test: "TC-41", expectedOnBase: "red", requiredForMerge: true, addedBy: "environment-bound"}
-    - {id: "PROOF-43", criterion: "AC-42", establishes: "The integration branch is observed once after the merge and the observation gates nothing at delivery", observable: "The integration branch's CI after the merge: the new job and the aggregate chain on main-tools", predicate: "The new job ran on main-tools after the merge, the aggregate chain ran the new checks, the branch head is green, and one observation is recorded in the closeout notes with no delivery gate", method: "manual", notProven: "That the branch stays green after later merges, which no post-merge observation can promise", expectedOnBase: "unknown", requiredForMerge: false, addedBy: "environment-bound"}
+    - {id: "PROOF-40", criterion: "AC-39", establishes: "The merged guard holds and stays green: the plan source of a contract over the configuration node budget is served as the contract projection, and the commit scope is that projection (the delivered ts-test job already runs the behaviour suite on the base)", observable: "The run of tests/behaviour/contract-plan-read-budget.test.ts on the change branch, read through its TC-01 seam case and its TC-03 dry-run case", predicate: "Exit 0: the seam read names contract-projection and plan validate echoes the contract artifact, the commit dry run resolves that projection's scope and stages the declared work paths, and a plan-shaped document of the same node count is still refused above the configuration node budget", method: "command", notProven: "That a genuinely plan-shaped document has no ceiling worth raising, which the plan schema owns; this change adds no case to the merged suite and fixes no plan-read code", test: "TC-39", command: {cite: "cmd-02"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-43", criterion: "AC-42", establishes: "The integration branch is observed once after the merge, the observation has a declared home, and it gates nothing at delivery", observable: "The pm-notes notes: entry recorded at dod_check and the integration branch's CI after the merge: the aggregate chain on main-tools", predicate: "One pm-notes notes: entry records the post-merge observation — the aggregate chain ran the new checks on main-tools and the branch head is green — closeout audits that the entry exists, and no delivery gate reads it", method: "manual", notProven: "That the branch stays green after later merges, which no post-merge observation can promise", expectedOnBase: "unknown", requiredForMerge: false, addedBy: "environment-bound"}
+    - {id: "PROOF-44", criterion: "AC-43", establishes: "Definition authoring happens through @toolsmith at the phase boundary and never through the coder", observable: "The pm-notes entry that records the @toolsmith dispatch and its commit, the work section's PH-11 steps, and the texts of pm.md, coder.md and run-plan.md", predicate: "The recorded dispatch and the commit that lands the definitions precede the coder's first PH-11 step; that commit's file set is .opencode/ definitions; pm.md names the @toolsmith dispatch for the definitions boundary; no PH-11 step edits a definition; and coder.md and run-plan.md hand definition authoring to the coder in no line", method: "test", notProven: "That the toolsmith's rewrite is good, which the definition-surface scan reads as text rather than as quality", test: "TC-42", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/context-bundle-envelope.test.ts", case: "serves every mandatory section in order with the missing list"}
     - {id: "TC-02", path: "tests/behaviour/context-bundle-mandatory-set.test.ts", case: "an excluded mandatory section is still served"}
@@ -344,27 +333,25 @@ proofs:
     - {id: "TC-26", path: "tests/behaviour/event-time-refusal.test.ts", case: "a caller-supplied time is refused and nothing lands"}
     - {id: "TC-27", path: "tests/structure/capsule-contract.test.ts", case: "the v3 envelope declares fifteen kinds and seven writers"}
     - {id: "TC-28", path: "tests/checks/superseding-workflow-record.test.ts", case: "ODR-0008 exists, is registered and is cited"}
-    - {id: "TC-29", path: "tests/checks/ci-checks.test.ts", case: "each new check is wired to the chain and to a CI job"}
+    - {id: "TC-29", path: "tests/checks/ci-checks.test.ts", case: "each new check is a named member of the aggregate chain"}
     - {id: "TC-30", path: "tests/structure/error-table.test.ts", case: "the new row is in the table and both counts moved"}
     - {id: "TC-31", path: "tests/behaviour/change-surface-entrypoint.test.ts", case: "every new family answers through the shipped entrypoint"}
     - {id: "TC-32", path: "tests/behaviour/bundle-measures-amplification.test.ts", case: "the fetch rate is reported against its 10 percent target and amplification stays at or below 5"}
     - {id: "TC-33", path: "tests/checks/retired-phase-callers.test.ts", case: "no live caller outside frozen history names phase"}
     - {id: "TC-34", path: "tests/checks/definition-surface.test.ts", case: "no definition instructs a typed phase completion and the plugin is current"}
     - {id: "TC-35", path: "tests/behaviour/event-append-concurrency-rehearsal.test.ts", case: "two writers behind one fence land whole and the refused writer retries to a landing"}
-    - {id: "TC-36", path: "tests/checks/acceptance-first-order.test.ts", case: "the recorded base-leg run is red and the first landed commit carries the acceptance suite before any implementation file"}
+    - {id: "TC-36", path: "tests/checks/acceptance-first-order.test.ts", case: "the acceptance author's commit is the first delivery commit, carries the suite only, and its base-leg run is red"}
     - {id: "TC-37", path: "tests/checks/retired-consumer-inventory.test.ts", case: "the four fallbacks and the envelope consumers survive the retirement and the v3 bump"}
     - {id: "TC-38", path: "tests/behaviour/contract-show-bounded-render.test.ts", case: "a machine-bounded read renders each omitted section as its count and never none"}
     - {id: "TC-39", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the seam read names contract-projection and plan validate echoes the contract artifact", suiteId: "TC-01"}
-    - {id: "TC-40", path: "tests/checks/ci-job-battery.test.ts", case: "the listed jobs are present once, each mirrors a named local command, and the new job is a gate name"}
-    - {id: "TC-41", path: "tests/checks/retired-checks-mutants.test.ts", case: "each of the five named faults turns exactly its named check red"}
+    - {id: "TC-42", path: "tests/checks/definitions-admission.test.ts", case: "the @toolsmith dispatch precedes the coder's first PH-11 step, and no coder step or definition hands prompt authoring to the coder"}
 work:
   phases:
     - id: "PH-01"
       title: "Declare the bundle, step, finding and handover contracts"
-      goal: "The typed seams the rest of the change consumes exist, the acceptance suite the PM admitted before delivery sits on its declared path and is staged by the first commit, and the envelope is v3."
+      goal: "The typed seams the rest of the change consumes exist, the acceptance-order check that proves the admission act lands with them, and the envelope is v3."
       criteria: ["AC-01", "AC-02", "AC-27", "AC-30", "AC-35", "AC-36"]
       paths:
-        - {path: "tests/acceptance/change-surface.acceptance.test.ts", edit: "add"}
         - {path: "tests/checks/acceptance-first-order.test.ts", edit: "add"}
         - {path: "packages/core/src/contracts/context-bundle.ts", edit: "add"}
         - {path: "packages/core/src/contracts/step.ts", edit: "add"}
@@ -386,7 +373,7 @@ work:
         - "doc/spec/features/feature-result-contract.md"
       steps:
         - id: "PH-01-S02"
-          action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts, and add the acceptance-order check that asserts the recorded base-leg red run and the first landed commit's file set"
+          action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts, and add the acceptance-order check that asserts the acceptance author's committed suite as the first delivery commit and its recorded red base leg"
           verify: [{cite: "schema-examples"}]
         - id: "PH-01-S03"
           action: "Bump the capsule envelope to v3, append step.done and review.finding, add the step and review writers, deliver the two T3-only fold rows, and add the two kinds to the testkit conformance registry"
@@ -516,7 +503,7 @@ work:
       criteria: ["AC-10", "AC-11", "AC-25"]
       paths:
         - {path: "packages/core/src/domain/handover-draft.ts", edit: "add"}
-        - {path: "packages/core/src/domain/context-bundle.ts", edit: "add"}
+        - "packages/core/src/domain/context-bundle.ts"
         - "packages/core/src/domain/contract-write.ts"
         - {path: "packages/cli/src/commands/step.ts", edit: "add"}
         - "packages/cli/src/production.ts"
@@ -545,7 +532,7 @@ work:
       paths:
         - {path: "packages/core/src/domain/finding-lifecycle.ts", edit: "add"}
         - {path: "packages/core/src/domain/review-rounds.ts", edit: "add"}
-        - {path: "packages/core/src/domain/change-brief.ts", edit: "add"}
+        - "packages/core/src/domain/change-brief.ts"
         - {path: "packages/cli/src/commands/review.ts", edit: "add"}
         - {path: "packages/cli/src/output/review-text.ts", edit: "add"}
         - "packages/cli/src/edge.ts"
@@ -627,8 +614,8 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
         - "packages/cli/src/entrypoint.ts"
-        - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
-        - {path: "packages/core/src/contracts/workflow.ts", edit: "add"}
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/contracts/workflow.ts"
         - "packages/core/src/domain/dispatch-prompt.ts"
         - "packages/cli/src/commands/lint.ts"
         - {path: "doc/decisions/ODR-0008-supersede-the-phase-family-with-workflow.md", edit: "add"}
@@ -686,9 +673,9 @@ work:
         required: true
         nextInputs: ["The read store and the rate the retrospective reads"]
     - id: "PH-11"
-      title: "Write the command definitions and regenerate the plugin"
-      goal: "Every agent and command definition teaches the new families, and the generated plugin is current."
-      criteria: ["AC-34"]
+      title: "Author the definitions through the toolsmith and regenerate the plugin"
+      goal: "Every agent and command definition teaches the new families, the plugin is regenerated from the authored source, and the inventory row names the new surface; the definition edits themselves are the @toolsmith admission act DEC-18 declares, committed before the coder's first step."
+      criteria: ["AC-34", "AC-43"]
       paths:
         - ".opencode/agents/pm.md"
         - ".opencode/agents/coder.md"
@@ -697,15 +684,17 @@ work:
         - ".opencode/commands/review.md"
         - ".opencode/commands/review-deep.md"
         - ".opencode/commands/run-plan.md"
+        - ".opencode/README.md"
         - ".ados-claude/"
         - {path: "tests/checks/definition-surface.test.ts", edit: "add"}
+        - {path: "tests/checks/definitions-admission.test.ts", edit: "add"}
       steps:
-        - id: "PH-11-S01"
-          action: "The PM dispatches this phase to @toolsmith: rewrite the definitions that name the phase family and teach the workflow, step and review commands; the coder never runs this phase and resumes at PH-12"
-          verify: [{cite: "prompt-inventory"}]
         - id: "PH-11-S02"
-          action: "Regenerate the Claude plugin from the source definitions and never hand-edit the generated tree"
+          action: "Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
           verify: [{cite: "plugin-current"}]
+        - id: "PH-11-S03"
+          action: "Update the agent and command inventory row in .opencode/README.md that names the definitions' new surface"
+          verify: [{cite: "prompt-inventory"}]
       verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
       dependsOn: ["PH-09"]
       handover:
@@ -719,6 +708,7 @@ work:
         - "doc/spec/features/"
         - "doc/planning/oss-tooling/milestones/m6/commands/"
         - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
         - "doc/00-index.md"
         - ".opencode/README.md"
         - "doc/guides/change-lifecycle.md"
@@ -737,7 +727,7 @@ work:
         - {path: ".changeset/gh-436-read-by-bundle-state-from-events-handovers-minor.md", edit: "add"}
       steps:
         - id: "PH-12-S01"
-          action: "Write the bundle, workflow and finding pages and reconcile the affected current-truth pages, feature-event-taxonomy.md among them, plus the glossary and the three quality test-specs that still name the retired verbs"
+          action: "Write the bundle, workflow and finding pages and reconcile the affected current-truth pages, feature-event-taxonomy.md among them, plus the glossary and the three quality test-specs that still name the retired verbs, and reconcile the scaffold page whose unchanged-job-set line the narrowing makes true again by naming #467 as the home of the CI wiring"
           verify: [{cite: "help-pages"}]
         - id: "PH-12-S02"
           action: "Update the reference pages, the command registry, the index rows, the two live changesets and the new one, and the four live guides that still instruct phase complete, list or reopen"
@@ -750,23 +740,18 @@ work:
       executor: "doc-syncer"
     - id: "PH-13"
       title: "Prove the surface through the entrypoint and ship the release"
-      goal: "The whole surface is proven through the shipped entrypoint, the new checks are real gates with a CI job battery and a mutation battery, and the release obligations are recorded."
-      criteria: ["AC-29", "AC-30", "AC-31", "AC-32", "AC-40", "AC-41"]
+      goal: "The whole surface is proven through the shipped entrypoint, the new checks are real members of the aggregate chain, and the release obligations — the changeset, the spec reconciliation and the post-merge observation AC-42 declares — are recorded."
+      criteria: ["AC-29", "AC-30", "AC-31", "AC-32"]
       paths:
         - {path: "scripts/checks/retired-phase-callers.ts", edit: "add"}
         - {path: "scripts/checks/retired-consumer-inventory.ts", edit: "add"}
-        - "scripts/checks/ci-topology.ts"
         - {path: "tests/checks/retired-phase-callers.test.ts", edit: "add"}
         - {path: "tests/checks/retired-consumer-inventory.test.ts", edit: "add"}
-        - {path: "tests/checks/ci-job-battery.test.ts", edit: "add"}
-        - {path: "tests/checks/retired-checks-mutants.test.ts", edit: "add"}
         - "tests/checks/ci-checks.test.ts"
         - "tests/checks/license-ci-binding.test.ts"
         - "tests/checks/privacy-ci-wiring.test.ts"
-        - "tests/checks/id-prefix-register-binding.test.ts"
         - {path: "tests/behaviour/change-surface-entrypoint.test.ts", edit: "add"}
-        - {path: "tests/behaviour/bundle-measures-amplification.test.ts", edit: "add"}
-        - ".github/workflows/ci.yml"
+        - "tests/behaviour/bundle-measures-amplification.test.ts"
         - "package.json"
         - "doc/spec/features/"
         - "tests/behaviour/phase-transitions.test.ts"
@@ -782,14 +767,8 @@ work:
         - "tests/checks/coordinator-sequence.test.ts"
       steps:
         - id: "PH-13-S01"
-          action: "Add the two new invariant checks, wire them into the aggregate chain and every pin that chain change moves, and add the new CI job whose name the preflight reads as a gate; the new job is not added to TS_JOBS, so tests/checks/ci-job-battery.test.ts is its sole pin"
+          action: "Add the two new invariant checks, wire them into the aggregate chain ahead of the exports-parity tail, and update every pin that chain string pins — the exact chain assertion in tests/checks/ci-checks.test.ts, tests/checks/license-ci-binding.test.ts and tests/checks/privacy-ci-wiring.test.ts; no workflow line and no CI-topology pin changes, which #467 owns"
           verify: [{cite: "ci-checks"}]
-        - id: "PH-13-S02"
-          action: "Run the exact CI job battery over the listed set — the new job plus ts-typecheck, ts-test, ts-invariants and ts-aggregate — and record one result per listed job in the phase evidence"
-          verify: [{cite: "ci-checks"}]
-        - id: "PH-13-S03"
-          action: "Run the mutation battery: apply each of the five named faults to a temporary copy and confirm exactly its named check turns red while the tree stays green"
-          verify: [{cite: "typecheck"}]
         - id: "PH-13-S04"
           action: "Run pnpm build, then prove every new family through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
           verify: [{cite: "prompt-inventory"}]
