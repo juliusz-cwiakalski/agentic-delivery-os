@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 45
+revision: 46
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -340,7 +340,7 @@ proofs:
     - {id: "TC-33", path: "tests/checks/retired-phase-callers.test.ts", case: "no live caller outside frozen history names phase"}
     - {id: "TC-34", path: "tests/checks/definition-surface.test.ts", case: "no definition instructs a typed phase completion and the plugin is current"}
     - {id: "TC-35", path: "tests/behaviour/event-append-concurrency-rehearsal.test.ts", case: "two writers behind one fence land whole and the refused writer retries to a landing"}
-    - {id: "TC-36", path: "tests/checks/acceptance-first-order.test.ts", case: "the acceptance author's commit is the first delivery commit, carries the suite only, and its base-leg run is red"}
+    - {id: "TC-36", path: "tests/checks/acceptance-first-order.test.ts", case: "the acceptance author's suite commit carries the suite only and precedes the first implementation commit, and its base-leg run is recorded red"}
     - {id: "TC-37", path: "tests/checks/retired-consumer-inventory.test.ts", case: "the four fallbacks and the envelope consumers survive the retirement and the v3 bump"}
     - {id: "TC-38", path: "tests/behaviour/contract-show-bounded-render.test.ts", case: "a machine-bounded read renders each omitted section as its count and never none"}
     - {id: "TC-39", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the seam read names contract-projection and plan validate echoes the contract artifact", suiteId: "TC-01"}
