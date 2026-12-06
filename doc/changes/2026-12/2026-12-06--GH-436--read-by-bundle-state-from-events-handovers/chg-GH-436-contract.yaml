@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 13
-generatedBy: "contract add@0.1.0"
+revision: 14
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -309,7 +309,7 @@ work:
     - id: "PH-01"
       title: "Declare the bundle, step, finding and handover contracts"
       goal: "The typed seams the rest of the change consumes exist, and the envelope is v3."
-      criteria: ["AC-01", "AC-02", "AC-27", "AC-30"]
+      criteria: ["AC-01", "AC-02", "AC-27", "AC-30", "AC-35"]
       paths:
         - {path: "packages/core/src/contracts/context-bundle.ts", edit: "add"}
         - {path: "packages/core/src/contracts/step.ts", edit: "add"}
@@ -326,6 +326,7 @@ work:
         - "doc/spec/features/feature-result-contract.md"
         - "tests/structure/"
         - "tests/checks/"
+        - "tests/behaviour/"
       steps:
         - id: "PH-01-S01"
           action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts"
@@ -336,21 +337,25 @@ work:
         - id: "PH-01-S03"
           action: "Add the error row change.event.time.forbidden to the machine table and its documented table, and add contextFor to the contract schema"
           verify: [{cite: "schema-examples"}]
+        - id: "PH-01-S04"
+          action: "Rehearse two concurrent writers over one change folder: one fence, one whole landing per writer, no interleaved append, and the refused writer's state.lock.busy retry to a landing"
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "schema-examples"}]
-      dependsOn: []
+      dependsOn: ["PH-14"]
       handover:
         required: true
         nextInputs: ["The six contract modules and their closed vocabularies", "The envelope v3 identifier, the fifteen kinds and the seven writers"]
     - id: "PH-02"
       title: "Build and serve the context bundle with its measures"
       goal: "A role is served its mandatory sections with a missing list, a warning line and a host-local fetch record."
-      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-32"]
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-32", "AC-38"]
       paths:
         - {path: "packages/core/src/domain/context-bundle.ts", edit: "add"}
         - {path: "packages/core/src/domain/bundle-measures.ts", edit: "add"}
         - "packages/core/src/domain/index.ts"
         - {path: "packages/cli/src/commands/context.ts", edit: "add"}
         - {path: "packages/cli/src/output/context-text.ts", edit: "add"}
+        - "packages/cli/src/output/contract-text.ts"
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
@@ -368,6 +373,9 @@ work:
         - id: "PH-02-S03"
           action: "Mount context bundle and context get as the thirty-seventh family behind the shipped entrypoint"
           verify: [{cite: "prompt-inventory"}]
+        - id: "PH-02-S04"
+          action: "Fix the bounded human render: every section a machine-bounded read omitted prints its total and one omission line naming the bound, and an under-bound contract renders unchanged"
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
       handover:
@@ -533,7 +541,7 @@ work:
     - id: "PH-09"
       title: "Retire the phase family into workflow and admit delivery"
       goal: "The workflow family owns the lifecycle commands, the phase family is gone, and delivery admits only through a green preflight."
-      criteria: ["AC-22", "AC-23", "AC-28"]
+      criteria: ["AC-22", "AC-23", "AC-28", "AC-37"]
       paths:
         - {path: "packages/cli/src/commands/phase.ts", edit: "delete"}
         - "packages/cli/src/edge.ts"
@@ -558,6 +566,9 @@ work:
         - id: "PH-09-S03"
           action: "Evaluate the admission preflight as the delivery guard and block the transition on a miss"
           verify: [{cite: "schema-examples"}]
+        - id: "PH-09-S04"
+          action: "Run the live-consumer inventory over the MCP read mirror, verify change, spend, the retro chain, closeout and the four shell fallbacks"
+          verify: [{cite: "structure-suite"}]
       verify: [{cite: "typecheck"}, {cite: "structure-suite"}]
       dependsOn: ["PH-04", "PH-08"]
       handover:
@@ -667,6 +678,25 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-14"
+      title: "Write the acceptance suite before the implementation phases"
+      goal: "The acceptance suite exists and is recorded red on the base before any implementation phase starts."
+      criteria: ["AC-36"]
+      paths:
+        - "tests/acceptance/"
+      steps:
+        - id: "PH-14-S01"
+          action: "Select the acceptance criteria at the change's edges and write one case per criterion in the repository's own test framework"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-14-S02"
+          action: "Run the suite once on the base revision, record the red result, and hand the suite to the coder"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The acceptance suite and its recorded base run", "The criteria it pins, which the coder may not edit"]
+      executor: "acceptance-author"
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "schema-examples", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
