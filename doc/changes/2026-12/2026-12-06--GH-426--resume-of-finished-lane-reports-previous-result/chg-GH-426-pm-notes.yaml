@@ -13,7 +13,7 @@ phases:
   delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
   system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
   review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-06T17:43:39.511Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 notes:
@@ -1253,66 +1253,69 @@ notes:
     date: "2026-12-06"
   - text: "Quality-gate pre-step refused: `jaiship sync GH-426` answered
       outcome=conflicted at exit 1, behind=true, baseHead=0f40b599d, headBefore=
-      cba9e6780, pathsTotal=17, consumed=false, recorded=true. It fetched main-tools,
-      computed the merge, found 17 conflicting paths and left the repository
-      untouched: HEAD unchanged, no MERGE_HEAD, clean tree. GH-435 landed
-      0f40b599d ('one contract, its lint and its preflight') and restructured the
-      same contract artifacts this change grew: the two additive snapshot sets
-      (cross-repository-contract, supervision-error-family's neighbour), the error
-      table and its sync/documented counters, the contract baseline, the
-      attempts-taxonomy and verify-gates suite-map pins, the ceremony contract and
-      nonregression suites, and nine doc pages including the dispatch-engine test
-      spec and five feature pages. This is the shared-count-home hazard the plan
-      declared under P-3: the lane that lands second must re-measure every home."
+      cba9e6780, pathsTotal=17, consumed=false, recorded=true. It fetched
+      main-tools, computed the merge, found 17 conflicting paths and left the
+      repository untouched: HEAD unchanged, no MERGE_HEAD, clean tree. GH-435
+      landed 0f40b599d ('one contract, its lint and its preflight') and
+      restructured the same contract artifacts this change grew: the two
+      additive snapshot sets (cross-repository-contract,
+      supervision-error-family's neighbour), the error table and its
+      sync/documented counters, the contract baseline, the attempts-taxonomy and
+      verify-gates suite-map pins, the ceremony contract and nonregression
+      suites, and nine doc pages including the dispatch-engine test spec and
+      five feature pages. This is the shared-count-home hazard the plan declared
+      under P-3: the lane that lands second must re-measure every home."
     type: blocker
     date: "2026-12-06"
-  - text: "The lane cannot resolve that conflict within its own tooling, which is why the
-      tail stops here rather than pretending a merge happened. A resolution needs a
-      merge performed and its combined content staged; the lane's only staging paths
-      are the commit primitive (which stages a declared scope over a clean or
-      modified tree) and the sync primitive (which performs the merge and refused).
-      Neither can mark an unmerged path resolved, and the rules forbid running
-      `git add` by hand. The two mechanical merge strategies are both wrong here:
-      `-X ours` would drop GH-435's landed contract additions on the conflicting
-      hunks and break its suites, and `-X theirs` would drop this change's seventh
-      error row, its config key and its status fact. A correct resolution is a
-      semantic re-measure of every shared home, which is the merged result's work and
-      not this lane's alone."
+  - text: "The lane cannot resolve that conflict within its own tooling, which is
+      why the tail stops here rather than pretending a merge happened. A
+      resolution needs a merge performed and its combined content staged; the
+      lane's only staging paths are the commit primitive (which stages a
+      declared scope over a clean or modified tree) and the sync primitive
+      (which performs the merge and refused). Neither can mark an unmerged path
+      resolved, and the rules forbid running `git add` by hand. The two
+      mechanical merge strategies are both wrong here: `-X ours` would drop
+      GH-435's landed contract additions on the conflicting hunks and break its
+      suites, and `-X theirs` would drop this change's seventh error row, its
+      config key and its status fact. A correct resolution is a semantic
+      re-measure of every shared home, which is the merged result's work and not
+      this lane's alone."
     type: blocker
     date: "2026-12-06"
-  - text: "retro: the plan declared the shared-count hazard and its remedy ('the lane that
-      lands second re-measures'), and the review even predicted that the sync would
-      surface the sibling's rows. What neither anticipated is that the sync primitive
-      refuses a conflict rather than leaving a resolvable merge, so the declared
-      remedy has no executor inside the lane: the measurement is easy, the staging is
-      impossible. Lesson: a lifecycle whose only merge path is a primitive must
-      declare how a conflicted merge is staged, or every lane that meets a sibling on
-      a shared contract stops at the same wall."
+  - text: "retro: the plan declared the shared-count hazard and its remedy ('the
+      lane that lands second re-measures'), and the review even predicted that
+      the sync would surface the sibling's rows. What neither anticipated is
+      that the sync primitive refuses a conflict rather than leaving a
+      resolvable merge, so the declared remedy has no executor inside the lane:
+      the measurement is easy, the staging is impossible. Lesson: a lifecycle
+      whose only merge path is a primitive must declare how a conflicted merge
+      is staged, or every lane that meets a sibling on a shared contract stops
+      at the same wall."
     type: retro
     date: "2026-12-06"
   - text: "CEO-D-194: the conflict is resolved in this worktree. The CEO authorised,
-      one time and scoped to this conflict, an exception to the no-raw-git rule -
-      run the merge against origin/main-tools, resolve every path semantically,
-      stage the resolved paths with git add, and create the merge commit with a
-      conventional message - with -X ours, -X theirs, --force and any history
-      rewrite still forbidden, and with the normal commit primitive resuming after
-      the merge. The resolution rules are: keep BOTH sides' content (every additive
-      row and set GH-435 landed AND this change's seventh error row
-      dispatch.resume-not-started, lane.resume-start-bound, the sessionActivity
-      status fact, observedRun and every config key it added); re-measure every
-      shared count home the conflict touches from the merged tree rather than
-      guessing; and stop with the exact path list rather than invent a resolution
-      for a path that cannot be resolved confidently. The evidence (which side kept
-      what, the re-measured counts) is recorded in this file and in the pull
-      request body. The review's two low notes and the three proof narrowings stay
-      declared and are not fixed here."
+      one time and scoped to this conflict, an exception to the no-raw-git rule
+      - run the merge against origin/main-tools, resolve every path
+      semantically, stage the resolved paths with git add, and create the merge
+      commit with a conventional message - with -X ours, -X theirs, --force and
+      any history rewrite still forbidden, and with the normal commit primitive
+      resuming after the merge. The resolution rules are: keep BOTH sides'
+      content (every additive row and set GH-435 landed AND this change's
+      seventh error row dispatch.resume-not-started, lane.resume-start-bound,
+      the sessionActivity status fact, observedRun and every config key it
+      added); re-measure every shared count home the conflict touches from the
+      merged tree rather than guessing; and stop with the exact path list rather
+      than invent a resolution for a path that cannot be resolved confidently.
+      The evidence (which side kept what, the re-measured counts) is recorded in
+      this file and in the pull request body. The review's two low notes and the
+      three proof narrowings stay declared and are not fixed here."
     type: decision
     date: "2026-12-06"
   - text: "Base merge resolution (CEO-D-194), merge commit 106cb04a9 with parents
       f441cbc48 and 0f40b599d (GH-435). `git merge-tree --write-tree HEAD
-      origin/main-tools` named exactly the seventeen declared paths and no other.
-      Both sides' content is kept everywhere. RE-MEASURED FROM THE MERGED TREE,
-      never guessed: ERROR_TABLE.length 203 (base 202 + this change's one
+      origin/main-tools` named exactly the seventeen declared paths and no
+      other. Both sides' content is kept everywhere. RE-MEASURED FROM THE MERGED
+      TREE, never guessed: ERROR_TABLE.length 203 (base 202 + this change's one
       dispatch.resume-not-started), the delivered-rows metric 202 (203 minus the
       single spend row), the two-segment allowlist 77 (GH-435's sixteen change
       rows are all three-segment, so the allowlist moves only by this change's
@@ -1329,10 +1332,10 @@ notes:
       LEGACY_TOKENS exactly as 168 retired at GH-435, with LEGACY_ENTRY_202/201
       forms and LEGACY_ARITHMETIC_GH426_PREVIOUS=+168 added; error-table keeps
       base's whole table (its GH-435 legacy sets and the whole-change-kind
-      exclusion in the captured-baseline filter) and adds DISPATCH_ROWS' new row,
-      the seven-row phrases, the gh426Additive set and the 202/201/+168 stale
-      forms; cross-repository-contract's additive set unions this change's row
-      with GH-435's sixteen; supervision-error-family gains NEW_GH426_CODES
+      exclusion in the captured-baseline filter) and adds DISPATCH_ROWS' new
+      row, the seven-row phrases, the gh426Additive set and the 202/201/+168
+      stale forms; cross-repository-contract's additive set unions this change's
+      row with GH-435's sixteen; supervision-error-family gains NEW_GH426_CODES
       beside the base's own additions; doc-conformance's phrase rows carry the
       merged required values and both sides' stale coverage, and the supervise
       row moves 76 -> 77-member; contract-baseline carries 203/101; the nine doc
@@ -1341,8 +1344,67 @@ notes:
       paragraph and the 203/202/77/+169 arithmetic, with the documented
       dispatch.resume-not-started row kept beside GH-435's sixteen change rows.
       One path OUTSIDE the seventeen conflicted but inside the merge's count
-      obligation was re-measured and moved: tests/checks/contract-error-table.test.ts
-      (a GH-435 suite pinning 202) reads 203. No -X strategy, no force, no
-      rewrite; both sides' content survives."
+      obligation was re-measured and moved:
+      tests/checks/contract-error-table.test.ts (a GH-435 suite pinning 202)
+      reads 203. No -X strategy, no force, no rewrite; both sides' content
+      survives."
     type: delivery
+    date: "2026-12-06"
+  - text: "Quality-gate iteration 1 was red on exactly two mechanical stages while
+      the suite verdict was already green: `pnpm lint` reported one
+      noConstantCondition error at
+      tests/behaviour/dispatch-resume-recovery.test.ts:51 (a leftover constant
+      ternary in a spread), and `pnpm format:check` reported 23 errors across 23
+      files that were committed before the formatter ran. The separate stage
+      replay measured 15104 pass, 4 skip, 0 fail across 1783 files, and the
+      commit-range gate already read PASS over 32 commits with 0 offending. Fix
+      commit 07481101: the ternary became the object it always spread (the
+      spread form, because LaneSeed does not declare those members and inlining
+      them would be a type error the gate does not catch), and biome format
+      --write ran over exactly the 23 named files with none outside the change's
+      own diff. lint, format:check, typecheck, the recovery suite (4 pass) and
+      git diff --check were then all green."
+    type: delivery
+    date: "2026-12-06"
+  - text: "New residual found while fixing the gate, recorded because it narrows
+      what one test actually proves. The recovery fixture seeds its active lane
+      through seedDispatchLane, which builds the record field by field and does
+      not spread the fixture's worktreePath or baseRef; LaneSeed does not
+      declare them either. So the fixture's 'recorded worktree does not exist'
+      is silently dropped, the seeded record carries no worktree path, and the
+      case asserts only the record count and the filesystem state rather than
+      exercising the recovery arm. This is the same cell the review already
+      accepted as a declared narrowing (TC-RSTART-007 proven at decision level),
+      now with its mechanism known: the end-to-end cell is inert, not merely
+      narrower. Not fixed here - the owner's instruction is that the declared
+      narrowings stay declared - and it is named in the pull request body so the
+      owner sees it. A follow-up that makes seedDispatchLane carry
+      worktreePath/baseRef, or that sets them on the record, would restore the
+      cell."
+    type: risk
+    date: "2026-12-06"
+  - text: "Quality gates green on head 07481101 (final run, TMPDIR=$PWD/tmp/tmpdir
+      pnpm check, exit 0 in 1386 s): lint pass; format:check pass; build pass;
+      typecheck pass including tests/types; changeset-precheck satisfied with 1
+      changeset over 103 changed paths; test 15104 pass, 4 skip, 0 fail across
+      1783 files and 146304 expect() calls; check:boundaries clean at 586
+      modules and 1951 dependencies; ambient-globals 300 clean;
+      workspace-entrypoints ok; secret-read-boundary 551 files clean;
+      allowlist-tripwire 121 surfaces; memory-lint 0 errors; forbidden-literals
+      7/7 with 0 violations; new-code-naming 2885 files with 0 violations;
+      vocabulary-prose 79 files; namespace-tree ok; id-prefix-register 0
+      findings; harness-seat-binding 0 findings; prompt-conformance 16 clean;
+      v1-frontmatter 42 files; help-guide-coverage complete;
+      contract-schema-examples ok; exports-parity 5 publishables pass. Biome's
+      180 warnings and 96 infos are advisory and non-gating."
+    type: info
+    date: "2026-12-06"
+  - text: "Commit-range gate verdict, recorded as the phase requires: VERDICT PASS -
+      33 commits in range, 0 offending, 0 distinct rules hit, mode none (no
+      remediation), base origin/main-tools with merge-base 0f40b599d, head
+      07481101f, commitlint binary node_modules/.bin/commitlint, origin
+      repository-local. The range includes the CEO-authorised merge commit
+      106cb04a9 and the two remediation commits, and every one satisfies the
+      configuration."
+    type: info
     date: "2026-12-06"
