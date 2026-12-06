@@ -332,3 +332,155 @@ notes:
       three bounded PM readings plus the six hard constraints."
     type: info
     date: "2026-12-06"
+  - text: "Resumed on the owner's direction after the seats moved to deepseek, and the
+      parked question was answered: blockers answer GH-436 1 landed as b30efe7b3
+      and the open-items store is empty at revision 2. All eight judgment seats
+      resolve to deepseek/deepseek-flash on this dispatch (verified from
+      dispatch status), so the contract authoring ran on the new seat."
+    type: info
+    date: "2026-12-06"
+  - text: "The contract is written and green on two of its three checks. Revision 22,
+      91,116 bytes, commits 08d535c76 through b391e3a14. Counts: 39 criteria, 33
+      facts, 28 decisions, 4 open questions, 40 obligations, 39 tests, 14 phases,
+      39 steps, 8 risks, 3 notes, 261 identifiers. lint change passes all nine
+      steps with 0 findings (44 advisory warnings, none gating) and preflight
+      passes 7 of 7 checks (32 citations, 72 commands, 40 literals, 39
+      obligations; the typed-block check is skipped and disclosed because the
+      tracker could not be read). The author made four judged deviations, all
+      recorded in its decisions and all sound on inspection: the capsule envelope
+      moves to v3 with fifteen kinds and seven writers rather than the four the
+      brief implied, because the delivered fold already declares step.done and
+      review.finding as T3-only kinds and maps the gate-run and round-decision
+      inputs onto the delivered gate.outcome and review.verdict (verified in
+      packages/core/src/contracts/capsule-fold.ts, where both rows carry
+      t3Only: true); .opencode phases keep the coder executor because the
+      executor vocabulary closes to three roles; every verify command is an
+      existing gate because the preflight runs each cited command on the base;
+      and the contract was written in fourteen writes because one write exceeds
+      the 4 KiB capsule event payload cap. The author also corrected one false
+      fact of its own (VFACT-30) and reported a real repository defect it could
+      not fix: the command-policy allowlist entry [bun, run, scripts/checks] can
+      never match a vector, because the policy compares tokens by equality and a
+      directory is not a file."
+    type: info
+    date: "2026-12-06"
+  - text: "Flags confirmed by the PM after the proposal read empty. The tool proposed
+      no flag at revision 0 because its surface map arrives in T4 and the form
+      carries no proposal from an empty contract, so the classification is the
+      PM's judgment, which is the delivered rule for the part of a surface paths
+      do not show. Confirmed: data, because this change alters a persisted,
+      versioned wire format (the capsule envelope moves to v3), adds a committed
+      store (the handover file) and a host-local one (read telemetry), and
+      changes event order and the gating rule for a state-carrying append; and
+      contract, because it retires a locked command family and adds four, and
+      adds a field to the machine contract schema. Confirming landed as
+      contract classify 278e694e8 with flags.active [data, contract]. Not
+      confirmed, with the reason recorded: environment-bound, because the only
+      CI edit is one job that adds a check and removes none, and the owner gate
+      for a CI workflow on an obligation's watchlist exists to stop a gate being
+      weakened, which this is not; security, because the change reads no
+      credential and adds no trust boundary; irreversible and protected-path,
+      because the surface map that would derive them arrives with T4;
+      first-of-a-kind and thin-coverage, because the runtime pattern composes
+      delivered seams and the proof set covers every new surface. The readiness
+      gate is asked to challenge this judgment rather than accept it."
+    type: decision
+    date: "2026-12-06"
+  - text: "Both flags' add-ons are discharged in the contract rather than promised.
+      data: the concurrency rehearsal is AC-35 with PROOF-35 and TC-35, executed
+      by PH-01-S04 (two writers, one fence, one whole landing each, no
+      interleaved append, the loser refused state.lock.busy and landing on
+      retry); acceptance tests written first are AC-36 with PROOF-36 and TC-36,
+      written by the new PH-14 whose executor is the acceptance author and on
+      which every implementation phase depends (PH-01 dependsOn PH-14), so the
+      ordering is a dependency edge and not a phase number. contract: the
+      pre-code reader is the mandatory readiness gate; the consumer check is
+      AC-37 with two obligations, PROOF-37 running the five live suites that
+      consume the surface (the MCP read mirror, verify change, the spend phase
+      attribution, the retro chain and closeout) and PROOF-38 with TC-37 being a
+      static inventory of the four shell fallbacks and the envelope consumer set,
+      because those have no runnable CI entry. Nothing was renumbered; the new
+      identifiers are AC-35 to AC-39, PROOF-35 to PROOF-40, TC-35 to TC-39,
+      VFACT-31 to VFACT-33, DEC-25 to DEC-28 and PH-14."
+    type: info
+    date: "2026-12-06"
+  - text: "Two read-surface defects were found while classifying, and both belong to
+      this change because reading a contract is its subject and its own
+      pull-request-mode read depends on it. (1) A bounded human render lies. For
+      a contract over the machine bound, contract show --json returns the honest
+      counts branch with a counts object and an omitted list, but the human
+      renderer receives that branch and prints 'none' for every section it
+      omitted, so a person reading a large contract sees an apparently empty
+      contract. The machine envelope is truthful; only the person's view is not,
+      which contradicts the delivered rule that a bounded rendering names the
+      total without changing a stored byte. Fixed in this change: DEC-25, AC-38,
+      PROOF-39, TC-38 and step PH-02-S04, one renderer branch and its test, with
+      the machine branch, the schema, the stored bytes and the 200-line human
+      bound deliberately untouched. (2) The plan reader applies the configuration
+      node budget to a contract. This one blocks the lane and is recorded as its
+      own blocker note below."
+    type: risk
+    date: "2026-12-06"
+  - text: "BLOCKER at delivery planning, with the exact error and the evidence chain.
+      jaiship plan validate GH-436 exits 1 with verdict=invalid,
+      readyForDevelopment=false, error=plan.schema.invalid field=artifact,
+      detail 'unreadable plan artifact chg-GH-436-contract.yaml'. The artifact is
+      not at fault and the contract reader proves it: contract show GH-436 --json
+      returns revision 22 with its counts and contract ids reports 261
+      identifiers. The cause is one call site. packages/adapters/src/file/yaml-parser.ts
+      line 187 keys the parser's node budget on the document name, using
+      CONTRACT_NODE_BUDGET only when file === 'contract' and the configuration
+      parser's 2,048-node MAX_NODES otherwise. packages/cli/src/production.ts
+      line 8590 passes the logical name 'contract', which is why every contract
+      verb parses fine; packages/cli/src/edge.ts line 980, inside resolvePlanRead,
+      passes the full path instead, so the plan read of the same file is budgeted
+      at 2,048 nodes and refused as malformed. The file measures 3,887 nodes at
+      91,116 bytes, well under the 256 KiB byte cap, and it was 2,024 nodes at
+      revision 8, which is why lint, preflight and plan validate were all green
+      then and only plan validate went red as the contract grew. The consequence
+      is not cosmetic: resolvePlanRead returns unreadable, the commit context
+      reports planPresent false, and the staging plan degrades to plan-absent
+      (confirmed by jaiship commit GH-436 --dry-run, which returns
+      degradedScope: plan-absent and a staged set of the change folder alone).
+      In that state a tracked modification is staged with drift disclosed but an
+      untracked file outside the change folder is never staged, so this lane
+      cannot add a single new source or test file through the commit primitive.
+      Delivery is therefore impossible until the running product can read the
+      plan, and no gate is skipped and nothing is hand-edited to get past it."
+    type: blocker
+    date: "2026-12-06"
+  - text: "The fix is already declared inside this change, and the only open question
+      is how it reaches the product the lane runs. The contract carries AC-39,
+      PROOF-40, TC-39, DEC-28 and step PH-02-S05: the plan source of a contract
+      is read as a contract, so the projection keeps its own bound and the
+      configuration ceiling is not globally widened. Two routes, with the PM's
+      recommendation first. (A, recommended) land that one-line change as this
+      change's first code commit, which is stageable today because it is a
+      tracked modification in the declared scope and would be staged with drift
+      disclosed; then rebuild and install the product from the branch so the
+      lane's own plan read works, and the host wrapper realigns the installed
+      product to main-tools at the next lane start, with install rollback
+      available throughout. (B) deliver the same one-line fix as its own small
+      ticket, merge it, let the standard upgrade bring the host's product to the
+      tip, then resume this lane from b391e3a14. Route B keeps the installed
+      product on main-tools and costs a full lane; route A costs one host install
+      that the product documents and can roll back. Waiving the plan validate
+      gate is not among the options: with plan-absent staging the lane could not
+      add a file, so a waiver would only move the stop later and leave evidence
+      that a change landed with no plan scope."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the plan-read ceiling is a hidden size limit on every contract, and
+      T2 shipped it one revision away from biting. The check was green at
+      revision 8 by 24 nodes and red at revision 22, so nothing in the delivery
+      of T2 could have caught it: its own contract was the largest one that
+      existed and it sat just under the limit. Lesson for this lane and the epic:
+      a size-independent guarantee (a contract up to its declared cap) needs a
+      test at the cap, not a test below it, and a reader that keys a budget on a
+      document name must be proved on every call site that reads that document,
+      not only on the one that passes the name. The same class appeared twice in
+      one afternoon, on the human render of the bounded contract and on the plan
+      projection, which suggests the next retrospective should ask how many other
+      readers of the contract resolve their inputs by path."
+    type: retro
+    date: "2026-12-06"
