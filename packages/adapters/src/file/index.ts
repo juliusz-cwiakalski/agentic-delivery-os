@@ -256,6 +256,7 @@ export {
   type ParsedConfig,
   type ParsedYamlValue,
   parseConfigYaml,
+  parseContractYaml,
   parseYamlValue,
   parserHostSwitchBlocked,
 } from "./yaml-parser.js";

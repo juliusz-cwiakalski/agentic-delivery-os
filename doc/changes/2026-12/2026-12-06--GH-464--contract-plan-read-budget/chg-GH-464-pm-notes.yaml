@@ -16,8 +16,8 @@ phases:
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 notes:
-  - text: "State detection at session start. The worktree at
-      /home/juliusz/git/jaiship/jaiship-GH-464 sat on a detached HEAD at
+  - text: "State detection at session start. The change worktree sat on a
+      detached HEAD at
       0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, exactly origin/main-tools after
       one fetch (rev-list 0 0), with a clean tree. No fix/GH-464 branch existed,
       no change folder existed, jaiship phase list GH-464 returned an empty
