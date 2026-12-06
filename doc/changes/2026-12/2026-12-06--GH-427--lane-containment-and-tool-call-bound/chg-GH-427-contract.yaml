@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -40,8 +40,8 @@ criteria:
 facts:
   - {id: "VFACT-01", statement: "The committed lane harness configuration declares no permission block today.",
      check: {kind: "read", target: ".opencode/opencode.jsonc", observed: "The file declares `$schema`, `default_agent`, `mcp`, `tools` and an `agent` model-reference block, and carries no `permissions` key."}}
-  - {id: "VFACT-02", statement: "The installed harness is inside the supported window and its V2 permission surface is the ordered action/resource/effect model.",
-     check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_SUPPORTED_VERSION_WINDOW", observed: "The window is `2.3` plus one previous minor `2.2`; the installed `opencode --version` answers `2.3.2`, inside the window, and V2 orders permission rules by `action`, `resource`, `effect` with `external_directory` as the external boundary."}}
+  - {id: "VFACT-02", statement: "The installed harness is inside the declared supported version window.",
+     check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_SUPPORTED_VERSION_WINDOW", observed: "The window is `2.3` plus one previous minor `2.2`; the installed `opencode --version` answers `2.3.2`, inside the window."}}
   - {id: "VFACT-03", statement: "The product's default state root is derived from the brand as `~/.jaiship-state`, and a linked worktree resolves one clone identity.",
      check: {kind: "read", target: "packages/core/src/branding/index.ts#stateDirectoryName", observed: "`stateDirectoryName` is `dotDir(effectiveName)` plus `-state`, so the working name `jaiship` derives `.jaiship-state` under the home directory; the state-layer page states a linked worktree opens the same store."}}
   - {id: "VFACT-04", statement: "The opencode adapter decodes `tool_use` frames only for a reported tool failure, so it observes no running call.",
@@ -50,8 +50,8 @@ facts:
      check: {kind: "read", target: "tests/fixtures/harness/opencode-store/current-generation.ts#CURRENT_PART_DDL", observed: "`session_part` carries `message_id`, `session_id`, `ordinal`, `type`, `call_id`, `time_created`, `time_updated` and a JSON `data` column."}}
   - {id: "VFACT-06", statement: "The dispatch run path polls progress-based liveness and has no tool-call bound.",
      check: {kind: "read", target: "packages/core/src/app/dispatch.ts#observeLiveness", observed: "The run path evaluates the harness liveness report on `lane.liveness-interval` and records the verdict trail; it reads no running tool call and applies no per-call bound."}}
-  - {id: "VFACT-07", statement: "The shared classifier maps a timeout to `timed-out` and the delivery token `max-restarts`.",
-     check: {kind: "read", target: "doc/spec/features/feature-harness-adapters.md#Classification", observed: "The classification table maps `timed-out` (bounded invocation timed out) to the token `max-restarts`; no other timeout input exists."}}
+  - {id: "VFACT-07", statement: "The shared classifier maps a timeout to `timed-out` and the delivery token `max-restarts`, and the current page names only a bounded invocation as that arm's input.",
+     check: {kind: "read", target: "doc/spec/features/feature-harness-adapters.md#Classification", observed: "The classification table maps `timed-out` (bounded invocation timed out) to the token `max-restarts`; no other timeout input is documented before this change."}}
   - {id: "VFACT-08", statement: "The `lane` policy branch declares ten keys and no tool-call bound, and defaults `ci-wait` to 1,800,000 ms.",
      check: {kind: "read", target: "packages/core/src/config/catalog.ts#LANE_DEFAULTS", observed: "`LANE_DEFAULTS` carries `maxConcurrentLanes`, `minPaidBalancePerLane`, `ciWaitMs: 1_800_000` and `resumeStartBoundMs`; `LANE_BRANCH` declares ten fields and none is a tool-call bound."}}
   - {id: "VFACT-09", statement: "The first full battery run measured 1,618 files and 1,187,336 ms total.",
