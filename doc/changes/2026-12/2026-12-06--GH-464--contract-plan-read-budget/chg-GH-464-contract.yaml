@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -86,7 +86,7 @@ work:
     - id: "PH-01"
       title: "Fix the plan-read contract node budget"
       goal: "Land the typed seam, route the plan read, the contract read and the anchor reader through it, and pin the readers with the at-the-cap test."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-07"]
       paths:
         - "packages/adapters/src/file/yaml-parser.ts"
         - "packages/adapters/src/file/index.ts"
@@ -98,12 +98,12 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case and the small-contract byte guard; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048)."
+          action: "Write the at-the-cap behaviour test over a generated contract with its extra nodes outside `work`, the plan-shaped control, the anchor case, the small-contract byte guard and the production read case; assert the stored contract node count (> 2,048) and the emitted projection node count (<= 2,048); the step verify runs the file and requires exit 1, so S01 proves the test authored red."
           paths:
             - {path: "tests/behaviour/contract-plan-read-budget.test.ts", edit: "add"}
-          verify: [{gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-01"}]
         - id: "PH-01-S02"
-          action: "Add `parseContractYaml` over one shared parser walk, make `parseConfigYaml` stop selecting a budget from a label, and route the plan read, the production contract read and the anchor reader's contract targets through the seam."
+          action: "Add `parseContractYaml` over one shared parser walk, make `parseConfigYaml` stop selecting a budget from a label, and route the plan read and the production contract read through the seam, with the anchor reader testing its own target basename against `CONTRACT_FILE_PATTERN`."
           paths:
             - "packages/adapters/src/file/yaml-parser.ts"
             - "packages/adapters/src/file/index.ts"
@@ -151,6 +151,8 @@ work:
       handover:
         required: false
         nextInputs: []
+  commands:
+    - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/behaviour/contract-plan-read-budget.test.ts"], cwd: ".", origin: "author", expect: {exit: 1}}}
 flags:
   active: []
   removed: []
