@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 33
-generatedBy: "contract add@0.1.0"
+revision: 34
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -421,14 +421,14 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
         - "packages/cli/src/entrypoint.ts"
-        - "tests/behaviour/context-bundle-envelope.test.ts"
-        - "tests/behaviour/context-bundle-mandatory-set.test.ts"
-        - "tests/behaviour/context-bundle-warning-line.test.ts"
-        - "tests/behaviour/context-bundle-determinism.test.ts"
-        - "tests/behaviour/context-get-section.test.ts"
-        - "tests/behaviour/context-bundle-ref-reviewer.test.ts"
-        - "tests/behaviour/bundle-measures-amplification.test.ts"
-        - "tests/behaviour/contract-show-bounded-render.test.ts"
+        - {path: "tests/behaviour/context-bundle-envelope.test.ts", edit: "add"}
+        - {path: "tests/behaviour/context-bundle-mandatory-set.test.ts", edit: "add"}
+        - {path: "tests/behaviour/context-bundle-warning-line.test.ts", edit: "add"}
+        - {path: "tests/behaviour/context-bundle-determinism.test.ts", edit: "add"}
+        - {path: "tests/behaviour/context-get-section.test.ts", edit: "add"}
+        - {path: "tests/behaviour/context-bundle-ref-reviewer.test.ts", edit: "add"}
+        - {path: "tests/behaviour/bundle-measures-amplification.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-show-bounded-render.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Implement the filtering algorithm, the section set and the deterministic hash over the contract"
@@ -458,8 +458,8 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
-        - "tests/behaviour/brief-change-state.test.ts"
-        - "tests/behaviour/command-non-interactive.test.ts"
+        - {path: "tests/behaviour/brief-change-state.test.ts", edit: "add"}
+        - {path: "tests/behaviour/command-non-interactive.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Project the state, the ranked open items, the flags with unmet add-ons, the accepted decisions and the handover summary"
@@ -491,10 +491,10 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
         - "packages/cli/src/entrypoint.ts"
-        - "tests/behaviour/step-done-event.test.ts"
-        - "tests/behaviour/workflow-fold.test.ts"
-        - "tests/behaviour/workflow-next-output.test.ts"
-        - "tests/behaviour/event-time-refusal.test.ts"
+        - {path: "tests/behaviour/step-done-event.test.ts", edit: "add"}
+        - {path: "tests/behaviour/workflow-fold.test.ts", edit: "add"}
+        - {path: "tests/behaviour/workflow-next-output.test.ts", edit: "add"}
+        - {path: "tests/behaviour/event-time-refusal.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
@@ -516,13 +516,13 @@ work:
       criteria: ["AC-10", "AC-11", "AC-25"]
       paths:
         - {path: "packages/core/src/domain/handover-draft.ts", edit: "add"}
-        - "packages/core/src/domain/context-bundle.ts"
+        - {path: "packages/core/src/domain/context-bundle.ts", edit: "add"}
         - "packages/core/src/domain/contract-write.ts"
-        - "packages/cli/src/commands/step.ts"
+        - {path: "packages/cli/src/commands/step.ts", edit: "add"}
         - "packages/cli/src/production.ts"
-        - "tests/behaviour/step-handover-required.test.ts"
-        - "tests/behaviour/handover-served.test.ts"
-        - "tests/behaviour/served-time-format.test.ts"
+        - {path: "tests/behaviour/step-handover-required.test.ts", edit: "add"}
+        - {path: "tests/behaviour/handover-served.test.ts", edit: "add"}
+        - {path: "tests/behaviour/served-time-format.test.ts", edit: "add"}
       steps:
         - id: "PH-05-S01"
           action: "Draft the four handover fields from the phase's events and print them for the executor"
@@ -545,7 +545,7 @@ work:
       paths:
         - {path: "packages/core/src/domain/finding-lifecycle.ts", edit: "add"}
         - {path: "packages/core/src/domain/review-rounds.ts", edit: "add"}
-        - "packages/core/src/domain/change-brief.ts"
+        - {path: "packages/core/src/domain/change-brief.ts", edit: "add"}
         - {path: "packages/cli/src/commands/review.ts", edit: "add"}
         - {path: "packages/cli/src/output/review-text.ts", edit: "add"}
         - "packages/cli/src/edge.ts"
@@ -553,10 +553,10 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
         - "packages/cli/src/entrypoint.ts"
-        - "tests/behaviour/review-finding-resolve.test.ts"
-        - "tests/behaviour/review-finding-accept.test.ts"
-        - "tests/behaviour/review-finding-lifecycle.test.ts"
-        - "tests/behaviour/definition-of-done-findings.test.ts"
+        - {path: "tests/behaviour/review-finding-resolve.test.ts", edit: "add"}
+        - {path: "tests/behaviour/review-finding-accept.test.ts", edit: "add"}
+        - {path: "tests/behaviour/review-finding-lifecycle.test.ts", edit: "add"}
+        - {path: "tests/behaviour/definition-of-done-findings.test.ts", edit: "add"}
       steps:
         - id: "PH-06-S01"
           action: "Record the five finding statuses with their authority, their reason and their expiry"
@@ -580,7 +580,7 @@ work:
         - {path: "packages/core/src/domain/state-apply.ts", edit: "add"}
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/production.ts"
-        - "tests/behaviour/state-apply-transaction.test.ts"
+        - {path: "tests/behaviour/state-apply-transaction.test.ts", edit: "add"}
       steps:
         - id: "PH-07-S01"
           action: "Validate the whole operations list before anything is written and refuse it as a whole on one failure"
@@ -602,8 +602,8 @@ work:
         - "packages/core/src/domain/commit-act.ts"
         - "packages/core/src/domain/commit-staging.ts"
         - "packages/cli/src/commands/commit.ts"
-        - "tests/behaviour/commit-from-phase.test.ts"
-        - "tests/behaviour/commit-subject-derived.test.ts"
+        - {path: "tests/behaviour/commit-from-phase.test.ts", edit: "add"}
+        - {path: "tests/behaviour/commit-subject-derived.test.ts", edit: "add"}
       steps:
         - id: "PH-08-S01"
           action: "Compose the phase commit subject and body from the phase title, its criteria and its handover"
@@ -627,16 +627,16 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
         - "packages/cli/src/entrypoint.ts"
-        - "packages/core/src/domain/workflow-state.ts"
-        - "packages/core/src/contracts/workflow.ts"
+        - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/workflow.ts", edit: "add"}
         - "packages/core/src/domain/dispatch-prompt.ts"
         - "packages/cli/src/commands/lint.ts"
         - {path: "doc/decisions/ODR-0008-supersede-the-phase-family-with-workflow.md", edit: "add"}
         - "doc/decisions/00-register.md"
         - "doc/decisions/00-index.md"
-        - "tests/behaviour/workflow-reopen-reason.test.ts"
-        - "tests/behaviour/admission-preflight.test.ts"
-        - "tests/checks/superseding-workflow-record.test.ts"
+        - {path: "tests/behaviour/workflow-reopen-reason.test.ts", edit: "add"}
+        - {path: "tests/behaviour/admission-preflight.test.ts", edit: "add"}
+        - {path: "tests/checks/superseding-workflow-record.test.ts", edit: "add"}
       steps:
         - id: "PH-09-S01"
           action: "Author ODR-0008 with @decision-advisor and register it in the register and the index"
@@ -668,8 +668,8 @@ work:
         - "packages/core/src/state/index.ts"
         - "packages/cli/src/production.ts"
         - "doc/planning/concepts/memory-autonomy-and-visibility.md"
-        - "tests/behaviour/context-read-telemetry.test.ts"
-        - "tests/checks/pre-code-reader-row.test.ts"
+        - {path: "tests/behaviour/context-read-telemetry.test.ts", edit: "add"}
+        - {path: "tests/checks/pre-code-reader-row.test.ts", edit: "add"}
       steps:
         - id: "PH-10-S01"
           action: "Write one host-local record per bundle and per fetch under the state root, and disclose a refused record"
@@ -698,7 +698,7 @@ work:
         - ".opencode/commands/review-deep.md"
         - ".opencode/commands/run-plan.md"
         - ".ados-claude/"
-        - "tests/checks/definition-surface.test.ts"
+        - {path: "tests/checks/definition-surface.test.ts", edit: "add"}
       steps:
         - id: "PH-11-S01"
           action: "The PM dispatches this phase to @toolsmith: rewrite the definitions that name the phase family and teach the workflow, step and review commands; the coder never runs this phase and resumes at PH-12"
