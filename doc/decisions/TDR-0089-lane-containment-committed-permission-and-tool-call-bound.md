@@ -149,9 +149,9 @@ Code, configuration, records and the harness documentation were read on 2026-12-
 
 ### C-1: An external read, search or edit is denied for every seat, and the denial names the external directory
 
-- **Statement:** A `read`, `glob`, `grep` or `edit` whose path is outside the lane's Location and its worktree is denied by the committed configuration, for every agent definition and every subagent, and the refusal resource names the canonical external directory boundary. The `glob` and `grep` arms are part of the statement: the incident class is a search.
+- **Statement:** A `read`, `glob`, `grep`, `list` or `edit` whose path is outside the lane's Location and its worktree is denied by the committed configuration, for every agent definition and every subagent, and the refusal resource names the canonical external directory boundary. The `glob`, `grep` and `list` arms are part of the statement: the incident class is a search.
 - **Source:** AC (GH-427 AC-01, AC-03; PROOF-01, PROOF-03; DEC-01) + internal standard (the readiness gate's finding 10: the boundary is system-wide)
-- **Verification:** test (TC-01 evaluates the committed rules for external read, glob, grep and edit, each denied with the directory named) + demonstration (PROOF-03's manual reference-host check exercises the observed search class) + code review (no agent list declares `external_directory` or a later blanket allow)
+- **Verification:** test (TC-01 evaluates the committed rules for external read, glob, grep, list and edit, each denied with the directory named) + demonstration (PROOF-03's manual reference-host check exercises the observed search class) + code review (no agent list declares `external_directory` or a later blanket allow)
 - **Negotiable:** no
 
 ### C-2: The lane's ordinary work stays inside the boundary and is not blocked
@@ -399,7 +399,7 @@ This record does **not** duplicate the deny into the four lists (ALT-5's rejecte
 
 The shell class is covered **where the scanner infers an external directory**: a command's external working directory and the directories its scanner infers are checked against `external_directory` before the `shell` rules (`https://opencode.ai/docs/permissions`, "Directories" and "Scanner"). A command that names an external path and is analyzable is denied.
 
-An **unanalyzable command** (malformed syntax, `eval`-style dynamic evaluation) is **refused, not a residual**: the page states that such a command needs approval for the whole command as one `shell` resource **and** for `external_directory *`, that only a rule allowing every directory or the user can grant the second approval, and that a configured `external_directory *` deny refuses it; the approval the command needs cannot be granted against the deny, and saved approvals never override a deny. So the committed rule refuses the unanalyzable path rather than opening it. The contract's goal, AC-01, DEC-01, PROOF-01 and RSK-02, and TC-01's header, still call the unanalyzable case a "declared residual" in places; that wording is stale, and this record records one statement for every reader: the unanalyzable command is refused, and the declared residual is the narrower class below (a shell command whose external path the scanner does not infer, or a nested interpreter the scanner does not descend). The record states this corrected result because the readiness gate's finding 1 asked for the class to be declared or closed.
+An **unanalyzable command** (malformed syntax, `eval`-style dynamic evaluation) is **refused, not a residual**: the page states that such a command needs approval for the whole command as one `shell` resource **and** for `external_directory *`, that only a rule allowing every directory or the user can grant the second approval, and that a configured `external_directory *` deny refuses it; the approval the command needs cannot be granted against the deny, and saved approvals never override a deny. So the committed rule refuses the unanalyzable path rather than opening it. The unanalyzable command is refused, and the declared residual is the narrower class below (a shell command whose external path the scanner does not infer, or a nested interpreter the scanner does not descend). The record states this result because the readiness gate's finding 1 asked for the class to be declared or closed.
 
 The **residual** is narrower and stays declared:
 
@@ -431,7 +431,7 @@ The block is committed configuration: it is reversed by a later change that edit
 
 The chosen alternative satisfies all constraints C-1 to C-8, with the following honest qualification:
 
-- **C-1** is met on the read, edit and shell-working-directory arms by the documented ordering and the committed rules, and on the `glob`/`grep` search arm by the committed rules **as the acceptance fixture models them**; the harness page does not document that arm, so the manual reference-host check (PROOF-03) is its confirming test. If that check cannot refuse an external search, C-1 is not met for the incident's own class, the change is not eligible, and this record is not accepted.
+- **C-1** is met on the read, edit, list and shell-working-directory arms by the documented ordering and the committed rules, and on the `glob`/`grep` search arm by the committed rules **as the acceptance fixture models them**; the harness page does not document that arm, so the manual reference-host check (PROOF-03) is its confirming test. If that check cannot refuse an external search, C-1 is not met for the incident's own class, the change is not eligible, and this record is not accepted.
 - **C-3** is met by scoping every claim: the record states the four seats' `edit *` override, the state-root resolutions, and the shell residual. It does not claim a universal edit deny or universal shell containment.
 - **C-4** is met on opencode 2.3.2; the 2.2 part shape is an assumption, and its failure leaves the bound absent and disclosed, not fabricated (C-7 holds).
 - No constraint is marked `negotiable: yes`, and the chosen alternative is not knowingly violating any. There is therefore no accepted-risk exception; the limitations are disclosed scope, not waived gates, and the load-bearing assumption has a required confirming check rather than a waiver.
@@ -475,7 +475,7 @@ The chosen alternative satisfies all constraints C-1 to C-8, with the following 
 
 ## Verification Criteria
 
-- **Metric: external denial, the tool arm.** TC-01 is green: an external read, glob, grep and edit each resolve `deny` with the directory named; a worktree read/glob/grep and a state-root read resolve `allow`. Window: at PH-01 and in the full aggregate.
+- **Metric: external denial, the tool arm.** TC-01 is green: an external read, glob, grep, list and edit each resolve `deny` with the directory named; a worktree read/glob/grep and a state-root read resolve `allow`. Window: at PH-01 and in the full aggregate.
 - **Metric: external denial, the live arm.** The manual reference-host check refuses a home-directory search with the directory named and the lane continues; the observation names the search mechanism. Window: before the GH-427 merge; recorded on the pull request.
 - **Metric: no seat can reopen the boundary.** A read of the eight agent lists shows no `external_directory` action and no bare `action: "*"` allow; the review records it. Window: at PH-01 review; re-checked when a seat is added.
 - **Metric: the bound fires only on an over-bound call.** TC-02 is green: an over-bound call ends `timed-out`/`max-restarts` with the command line, exactly one terminate and no restart ordinal; an under-bound call and a long session with no running call continue. Window: PH-03 and the full aggregate.
