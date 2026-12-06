@@ -6,7 +6,7 @@ branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-06T08:56:17.762Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -365,4 +365,54 @@ notes:
       between the act and the classification, not only the one the change
       edits."
     type: retro
+    date: "2026-12-06"
+  - text: "Specification v2.0 accepted at PM validation after the DoR remediation
+      (662 lines, was 551; DEC-1..DEC-13, DM-1..DM-7, RSK-1..RSK-13,
+      NFR-1..NFR-9; ten ACs kept; id-prefix register clean). The end signal is
+      now the store's own run lifecycle: the run start is time_busy later than
+      the iteration's reference instant and the run end is time_idle plus
+      idle_outcome later than that start, with the closed outcome carried; the
+      two-observation no-advance rule is demoted to a non-signal cited correctly
+      at :116; the quiet-window and row-update substitutes are rejected. DEC-9
+      enters the stall ladder only after the run start is observed and allows
+      its short-circuit only on an observed end, with the restart arm unchanged.
+      DEC-10 defines the recovery for an active record whose worktree is gone
+      (re-provision when no run is in flight; keep the delivered refusal while
+      one is) and declares the consumers. DEC-11 makes final true only when the
+      stored message is later than the attempt's acquisition instant, declared
+      as an NG-4 truth change. DEC-12 defines observedRun and NFR-7 per resumed
+      iteration. DEC-13 names the reason carriage (data.error.detail.reason),
+      the text form, and the attempt fields for both new arms, with no new
+      evidence reference. The incident's own mode is stated to answer pr-open
+      after an observed end, with attribution proven by observedRun and the
+      run's own message rather than by a different token."
+    type: decision
+    date: "2026-12-06"
+  - text: "Spec evidence accepted as recorded, with its residual. The harness source
+      that matches the supported window is not in the checkout (the available
+      clone is an older line without these columns), so the author inspected the
+      installed opencode v2.3.2 binary's embedded code read-only and measured
+      the store: the Started projection sets time_busy, the
+      Succeeded/Failed/Interrupted projection sets time_idle and idle_outcome,
+      Interrupted+shutdown writes neither, no live-run projection nulls an end,
+      and session-transfer import refuses an existing id; population on this
+      host: 3858 v2.3.2 sessions, 3852 with a start, 3850 with an end and
+      outcome, 532 multi-run rewrites, 0 end-before-start, 7 row updates after
+      the end; 5241 v2.2.5 sessions all with a start and 5233 with an end; quiet
+      windows 24/25, 22/25, 7/25 over 60, 120 and 300 seconds. Declared
+      residual: the 2.2.x writer is inferred from the same lineage rather than
+      read, and a shutdown-interrupted run publishes no end (RSK-13 territory).
+      Accepted: the evidence is the strongest available in this checkout and its
+      inference is disclosed."
+    type: info
+    date: "2026-12-06"
+  - text: "Decision routing: a TDR-0051/TDR-0052 amendment is warranted, because
+      DEC-9 changes when the stall ladder is entered and when its short-circuit
+      may answer, on the refused iterations of a resume. The amendment is
+      delegated to @decision-advisor and is declared in a plan phase so it lands
+      as a Proposed record with its index row, as GH-416 did for TDR-0079. No
+      owner question remains: the spec records no open question, and the four
+      readings stand with readings 2 and 3 corrected to the run lifecycle and
+      reading 4 updated to startedAt/endedAt/outcome."
+    type: decision
     date: "2026-12-06"
