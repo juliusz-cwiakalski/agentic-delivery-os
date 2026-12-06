@@ -16,9 +16,9 @@ import { DEFAULT_ENV_RECORD_NAME_PATTERN } from "../../packages/core/src/contrac
 import { envRecordNameForAgent } from "../../packages/core/src/provider/profile-env-record";
 import { parseJsonc, validate } from "../../scripts/checks/harness-seat-binding";
 import {
+  expectedBindings,
   NAME_PREFIX,
   PINNED_WORKING_NAME,
-  expectedBindings,
   readProfiles,
   rosterOf,
 } from "../fixtures/seat-binding/binding-set";
@@ -108,11 +108,13 @@ describe("TC-SEATB-CONF-001 the committed block", () => {
 
 describe("TC-SEATB-CONF-003 the derived name grammar", () => {
   const TOKENS: Readonly<Record<string, string>> = {
+    "acceptance-author": "ACCEPTANCE_AUTHOR",
     bootstrapper: "BOOTSTRAPPER",
     ceo: "CEO",
     "ceo-assistant": "CEO_ASSISTANT",
     coder: "CODER",
     committer: "COMMITTER",
+    "contract-author": "CONTRACT_AUTHOR",
     "decision-advisor": "DECISION_ADVISOR",
     "decision-critic": "DECISION_CRITIC",
     designer: "DESIGNER",
@@ -123,15 +125,12 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
     "image-generator": "IMAGE_GENERATOR",
     "image-reviewer": "IMAGE_REVIEWER",
     "meeting-organizer": "MEETING_ORGANIZER",
-    "plan-writer": "PLAN_WRITER",
     pm: "PM",
     "pr-manager": "PR_MANAGER",
     "readiness-reviewer": "READINESS_REVIEWER",
     "review-feedback-applier": "REVIEW_FEEDBACK_APPLIER",
     reviewer: "REVIEWER",
     runner: "RUNNER",
-    "spec-writer": "SPEC_WRITER",
-    "test-plan-writer": "TEST_PLAN_WRITER",
     toolsmith: "TOOLSMITH",
   };
 
@@ -147,18 +146,18 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
     }
   });
 
-  test("the exact 25 token names, every hyphenated identity included", () => {
+  test("the exact 24 token names, every hyphenated identity included", () => {
     expect([...roster()].sort()).toEqual(Object.keys(TOKENS).sort());
     for (const [agent, token] of Object.entries(TOKENS)) {
       expect(envRecordNameForAgent(agent, NAME_PREFIX)).toBe(`OC_JAISHIP_AGENT_${token}_MODEL`);
     }
   });
 
-  test("every name passes the delivered record grammar and the 25 are distinct", () => {
+  test("every name passes the delivered record grammar and the 24 are distinct", () => {
     const pattern = new RegExp(`^(?:${DEFAULT_ENV_RECORD_NAME_PATTERN})$`);
     const names = roster().map((agent) => envRecordNameForAgent(agent, NAME_PREFIX));
     for (const name of names) expect(pattern.test(name), name).toBe(true);
-    expect(new Set(names).size).toBe(25);
+    expect(new Set(names).size).toBe(24);
   });
 
   test("the names are agent-keyed, so both profiles and an override produce them", () => {
@@ -187,9 +186,9 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
       string,
       unknown
     >;
-    expect(Object.keys(config).sort()).toEqual(["provider", "verify"]);
+    expect(Object.keys(config).sort()).toEqual(["commandPolicy", "provider", "verify"]);
     expect(JSON.stringify(config)).not.toMatch(/workingName|working-name|working_name/);
-    // A different prefix finds no committed name; the pivot detects it (24 seats).
+    // A different prefix finds no committed name; the pivot detects it (23 seats).
     const alias = resolveBrandIdentity({ workingName: "delivery-os" });
     const aliasPrefix = alias.ok ? alias.value.environmentPrefix : "";
     for (const agent of roster()) {
@@ -197,6 +196,6 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
         envRecordNameForAgent(agent, aliasPrefix),
       );
     }
-    expect(roster().length - 1).toBe(24);
+    expect(roster().length - 1).toBe(23);
   });
 });

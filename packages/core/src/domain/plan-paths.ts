@@ -17,7 +17,11 @@ export const normalizeRepoPath = (value: string): string => {
 };
 
 const escapeSegment = (segment: string): string =>
-  segment.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*");
+  segment
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    // `*` spans any run inside one segment; `?` is exactly one character (R-5).
+    .replace(/\*/g, "[^/]*")
+    .replace(/\?/g, "[^/]");
 
 /** Compile a package glob; `**` crosses path segments, `*` stays inside one. */
 export const globToRegExp = (pattern: string): RegExp => {

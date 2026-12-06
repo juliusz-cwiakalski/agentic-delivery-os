@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PLAN-SCHEMA
 status: Current
 created: 2026-11-05
-last_updated: 2026-11-16
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
-summary: "The versioned machine-readable delivery plan (`delivery.plan.v1`) and the `plan` command family: the YAML document shape (per-phase optional summary, scope, typed done-artifacts, leases, weight class, interactions, and ceremony tier as data), the additive document-level `members[]` cross-repository member declaration with closed validation, verbatim echo, pinned bounds, and the derived `<canonicalChangeRef>@<repoKey>` member ref, the YAML-before-markdown artifact precedence with the classified legacy transition, the pure validate/diff/overlap verdicts (ready-for-development, per-path scope classification, pairwise sequence versus parallel with named overlapping paths and producer-first ordering), the shared `plan.*` error identities, the additive `lint plan` target, the DEC-1 exit projection, and the deterministic, read-only, bounded-output posture."
+summary: "The versioned machine-readable delivery plan (`delivery.plan.v1`) and the `plan` command family: the YAML document shape (per-phase optional summary, scope, typed done-artifacts, leases, weight class, interactions, and ceremony tier as data), the additive document-level `members[]` cross-repository member declaration with closed validation, verbatim echo, pinned bounds, and the derived `<canonicalChangeRef>@<repoKey>` member ref, the YAML-before-markdown artifact precedence with the classified legacy transition, the contract projection that synthesizes the plan from a change contract's `work` section when no plan artifact exists (with its `origin` provenance on the seam read), the pure validate/diff/overlap verdicts (ready-for-development, per-path scope classification, pairwise sequence versus parallel with named overlapping paths and producer-first ordering), the shared `plan.*` error identities, the additive `lint plan` target, the DEC-1 exit projection, and the deterministic, read-only, bounded-output posture."
 links:
-  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296"]
+  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296", "GH-435"]
   related_decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/contracts/plan.ts"
@@ -30,6 +30,8 @@ Three read-only verdicts consume that document. `plan validate <ref>` answers sc
 
 A legacy `chg-<workItemRef>-plan.md` stays readable during the transition. It is answered with the classified `plan.format.legacy-markdown` verdict, is never treated as schema-valid, and never produces a crash. When both plan files exist for one ref, the YAML plan wins and the verdict discloses the artifact it read.
 
+A change folder may instead hold one contract and no plan artifact. The delivered `plan-artifact` seam then synthesizes the plan from the contract's `work` section — the **contract projection** — and the `ok: true` read returns `origin: "contract-projection"` with `artifact: { kind: "yaml", path: "chg-<ref>-contract.yaml" }`, so `plan validate` echoes the contract the plan was synthesized from. The projection emits `schemaVersion: delivery.plan.v1`, a `tier` whose `name` is the change's pm-notes variant (absent or invalid reads `full`) and whose `phases` are canonical 1..11 indices, and one `kind: delivery` phase per `work` phase with its `id`, title, classified scope, `leases`, `weightClass` and `doneArtifacts`; every optional field the table does not name is omitted, never invented ([Change Contract](feature-contract.md)). A folder holding a contract wins: the plan artifact is read only when no contract exists, so a migrated change's leftover plan is never its scope source. `plan.artifact.missing` is therefore reserved for a folder holding neither a plan nor a contract.
+
 The plan family consumes the [result contract](feature-result-contract.md) envelope, error table, and `{0, 1, 2}` exit projection, and the [pm-notes lint and phase transitions](feature-pm-notes-lint-and-phase-transitions.md) lint surface. Actual-diff input for `plan diff` is the embedder-injected `readDiff` port: no production repository-diff reader ships in-tree, and the repository adapter reads `.git` metadata without spawning git. A composition that does not inject `readDiff` classifies the diff read as `input.value.rejected` with exit `1` (the shared user-validation projection) and a summary stating that the repository diff could not be read; the port seam preserves the zero-spawn, read-only posture (NFR-3). The documented contract default base for the comparison is `main-tools`. The command surface is registered in the [CLI command registry](../../planning/oss-tooling/cli-command-registry.md); [ODR-0003](../../decisions/ODR-0003-cli-command-naming-v1-lock.md) locks the v1 names and records M1 additions through its superseding-note path. The change that delivered the surface is [GH-226](../../changes/2026-11/2026-11-05--GH-226--machine-readable-plan-schema/chg-GH-226-spec.md).
 
 ## Business Context
@@ -37,7 +39,7 @@ The plan family consumes the [result contract](feature-result-contract.md) envel
 ### Problem Statement
 
 - **Problem:** A prose plan carries no computable scope, so parallelism, ordering, and phase completion cannot be decided without an LLM reading the document. Unsafe overlaps surface only in review, and a change can start delivery without a validated declared scope.
-- **Affected users:** Lifecycle agents that author and consume plans (`@plan-writer`, `@pm`, `@coder`), the coordinator planning a batch, and the downstream scheduler, lane, and ceremony consumers (M1-S17 and later).
+- **Affected users:** Lifecycle agents that author and consume the plan source (`@contract-author`, `@pm`, `@coder`), the coordinator planning a batch, and the downstream scheduler, lane, and ceremony consumers (M1-S17 and later).
 - **Business impact:** The declared plan becomes the engine's input: the ready-for-development gate is mechanical, overlap is answered with named paths, scope drift is observable during delivery, and ceremony tiers are plan data rather than a hardcoded phase set.
 
 ### Goals & Success Metrics
@@ -136,7 +138,7 @@ The verdict never consults a built-in phase set. The declared tier is echoed ver
 
 The plan's `tier` declaration has a delivered consumer: the ceremony tier engine. The engine maps exactly two declarations — this plan `tier` (`name` in `PLAN_KNOWN_TIERS`, optional integer `phases`, optional `escalationTriggers`) and the change's pm-notes `variant` with `PM_NOTES_REQUIRED_PHASES_BY_VARIANT` — into one verdict: the effective tier, the effective phase set in canonical order with its source, the declared tier and variant, each declared escalation trigger's evaluation state, the escalations that fired with their evidence, and findings (`tier-mismatch`, `unresolved-phase`, `unevaluated-trigger`). The recorded pm-notes variant supplies the effective set and governs a disagreement; plan `tier.phases` narrows within the canonical eleven; a declared escalation trigger outside the five-member vocabulary is reported verbatim as `unevaluated`. Findings are verdict data, not error identities.
 
-This consumer changes no plan contract: `plan validate`, `plan diff`, and `plan overlap` still echo the tier and never evaluate it, `plan.tier.unknown` still refuses a tier outside `PLAN_KNOWN_TIERS`, and no tier name outside `full`|`lite` exists. The mapping is stated once in [Ceremony Runner](feature-ceremony-runner.md#38-tier-engine).
+This consumer changes no plan contract: `plan validate`, `plan diff`, and `plan overlap` still echo the tier and never evaluate it, `plan.tier.unknown` still refuses a tier outside `PLAN_KNOWN_TIERS`, and no tier name outside `full`|`lite` exists. The tier engine reads its plan input from the plan source, so for a contract-only change it reads the projected `tier` (the pm-notes variant and canonical 1..11 indices) and never a leftover plan document. The mapping is stated once in [Ceremony Runner](feature-ceremony-runner.md#38-tier-engine).
 
 ### Diff verdict
 
@@ -173,11 +175,11 @@ A conformant plan is `verdict: valid` with exit `0`. A non-conformant plan is `v
 
 ### Artifact precedence and legacy transition
 
-`readPlanArtifact` locates the change folder through the unified change convention and applies a fixed precedence: read `chg-<ref>-plan.yaml` when present; otherwise read `chg-<ref>-plan.md`. When both exist, the YAML plan is read and the verdict's `artifact` names it. A markdown plan is answered with `plan.format.legacy-markdown`, `readyForDevelopment=false`, and exit `1`; it is readable and classified, never schema-valid and never a crash. A ref with no plan artifact of either format is `plan.artifact.missing`. Legacy readability is a transition contract: it stays available, and its removal is a separate future change.
+The plan-artifact seam locates the change folder through the unified change convention and resolves the plan source in one order: a contract in the folder resolves the contract projection, whose synthesized plan names `chg-<ref>-contract.yaml` and whose read carries `origin: "contract-projection"`; otherwise `chg-<ref>-plan.yaml` is read when present, and a `chg-<ref>-plan.md` when the YAML file is absent. When both a contract and a plan exist, the contract wins, so a migrated change's leftover plan is never its scope source. The artifact read from disk names `origin: "plan-artifact"`. The plan command's own reader applies the YAML-before-markdown precedence inside that order: when both plan files exist it reads the YAML plan and echoes it, and a markdown plan is answered with `plan.format.legacy-markdown`, `readyForDevelopment=false`, and exit `1` — readable and classified, never schema-valid and never a crash. `plan.artifact.missing` is reserved for a folder holding neither a plan nor a contract. Legacy readability is a transition contract: it stays available, and its removal is a separate future change.
 
 ### Edge cases
 
-- **Absent plan:** `plan validate` returns the invalid verdict with `plan.artifact.missing`; `plan diff` and `plan overlap` return a classified error envelope.
+- **Absent plan and absent contract:** `plan validate` returns the invalid verdict with `plan.artifact.missing`; `plan diff` and `plan overlap` return a classified error envelope. A folder holding a contract resolves the projection instead, so it is never absent.
 - **Unreadable artifact:** `plan validate` classifies `plan.schema.invalid` naming the artifact; `lint plan` reports `lint.document.unreadable` and exits `2`.
 - **Unknown tier:** `plan.tier.unknown`, naming `tier.name`, regardless of any other valid content.
 - **Wrong lease class:** a `leaseClass` that disagrees with `kind` is `plan.schema.invalid` naming the field and phase.
@@ -217,7 +219,7 @@ The plan document is a YAML file in the change folder; no other store is read or
 
 ### API and interface contracts
 
-- `readPlanArtifact({ changeRef, changesDirectory, fs })` returns `{ ok: true, artifact, text }` or `{ ok: false, reason: "absent" | "unreadable", workItemRef, path? }`.
+- `readPlanArtifact({ changeRef, changesDirectory, fs })` returns `{ ok: true, artifact, text, origin }` or `{ ok: false, reason: "absent" | "unreadable", workItemRef, path? }`. `origin` is `"plan-artifact"` for a document read from disk; the composed seam that resolves the contract projection returns `origin: "contract-projection"` with the synthesized plan text and the contract as the artifact path. An absent `origin` on an `ok: true` read reads `"plan-artifact"`.
 - `validatePlan({ workItemRef, read, parseYaml })` returns the `PlanValidateData` verdict; `planDocumentFromValidateData(data)` recovers the declared shape for overlap and diff.
 - `computePlanOverlap({ refA, planA, refB, planB })` returns `PlanOverlapData`.
 - `computePlanDiff({ workItemRef, document, actualPaths, against })` returns `PlanDiffData`.
@@ -270,7 +272,7 @@ The feature adds no dependency, package, service, or CI job. It runs inside the 
 - **Depends on** the [result contract](feature-result-contract.md) for the envelope, the error table, classification, and exit projection.
 - **Depends on** the [pm-notes lint and phase transitions](feature-pm-notes-lint-and-phase-transitions.md) surface that hosts the plan lint target.
 - **Depends on** an embedder-injected `readDiff` port for actual-diff input and the file adapter for artifact reads.
-- **Consumed by** the scheduler (M1-S17) for overlap verdicts, tier, ready-for-development, leases, and weight; by the [commit primitive](feature-commit-primitive.md) (M1-S14) for declared scope context; and by the ceremony engine (M2-S3) for tier data.
+- **Consumed by** the scheduler (M1-S17) for overlap verdicts, tier, ready-for-development, leases, and weight; by the [commit primitive](feature-commit-primitive.md) (M1-S14) and `phase complete` for declared scope context; and by the ceremony engine (M2-S3) for tier data.
 - **Consumed by** the cross-repository surfaces: the declared member set supplies the [queue's](feature-scheduling-engine.md) one-entry-and-one-lane-per-member representation and the [shared definition of done](feature-verify-gates.md) at `verify gates`, and it supplies the member identities the [closeout](feature-closeout.md) member report enumerates from its injected observations.
 - **Risk — schema drift:** the writer and validator could diverge. Mitigation: one contracts vocabulary, write-time lint, and fixtures derived from the template shape.
 - **Risk — false parallel:** incomplete declarations could hide a real overlap. Mitigation: package/folder granularity, boundary-aware matching, a precision corpus, and a non-vacuity guard that a sequence verdict names real shared paths.

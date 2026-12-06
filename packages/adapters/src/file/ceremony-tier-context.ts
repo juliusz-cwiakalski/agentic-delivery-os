@@ -64,6 +64,13 @@ export const readCeremonyTierContextFiles = (input: {
   readonly changeRef: string;
   readonly changesDirectory: string;
   readonly fs: CeremonyTierContextFileSystem;
+  /**
+   * The plan tier when the plan is not a plan artifact (GH-435 DM-10): a change
+   * with a contract reads its projected `tier` and the tier engine consumes it
+   * exactly as it consumes a plan's. Absent, a folder holding no plan reads the
+   * unknown tier, as delivered.
+   */
+  readonly projectedPlanTier?: PlanTierDeclaration;
 }): CeremonyTierContextFiles => {
   const notes = readPmNotesTarget({
     changeRef: input.changeRef,
@@ -96,6 +103,8 @@ export const readCeremonyTierContextFiles = (input: {
       planTier = { name: "unknown" };
     }
   }
+  const projected = input.projectedPlanTier;
+  if (planTier.name === "unknown" && projected !== undefined) planTier = projected;
   return { variant, planTier, ownerEscalation, changeRef: input.changeRef };
 };
 

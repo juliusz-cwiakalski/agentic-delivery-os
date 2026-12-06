@@ -12,7 +12,7 @@ claude:
 ---
 
 <purpose>
-Invoke the unified reviewer in local mode with a stronger reasoning model for deeper analysis. Same comprehensive review framework as /review — validates against specification, implementation plan, code quality heuristics, and repository rules.
+Invoke the unified reviewer in local mode with a stronger reasoning model for deeper analysis. Same comprehensive review framework as /review — validates against the change's requirements, its plan source, code quality heuristics, and repository rules.
 </purpose>
 
 <command>
@@ -34,11 +34,11 @@ Examples:
 
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
-<rule>If not found, search: `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Spec file: `chg-<workItemRef>-spec.md`; derive slug & change.type from frontmatter.</rule>
-<rule>Plan file: `chg-<workItemRef>-plan.yaml` inside the change folder (YAML wins when both plan formats exist); legacy `chg-<workItemRef>-plan.md` remains readable during the transition.</rule>
+<rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
+<rule>Requirements: `contract show <workItemRef>` renders a contract (goal, criteria, facts, decisions, proofs, work, flags); a change on the earlier shape carries `chg-<workItemRef>-spec.md` (derive slug & change.type from its frontmatter).</rule>
+<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise; once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
-<rule>Abort with clear error if spec OR plan missing.</rule>
+<rule>Abort with clear error if neither a contract nor a spec and a plan resolves.</rule>
 </discovery_rules>
 
 <branch_resolution>
@@ -61,8 +61,8 @@ Directives (case-insensitive):
 <pre_flight>
 
 1. Validate workItemRef format (uppercase prefix + hyphen + digits).
-2. Resolve spec; extract change.type & slug.
-3. Resolve plan; parse phases & existing remediation.
+2. Resolve the requirements; extract change.type & slug.
+3. Resolve the plan source (`plan validate <workItemRef>` names the artifact); read its phases & existing remediation.
 4. Load repository rules (AGENTS.md, `.ai/rules/**`).
 5. Resolve branches & compute diff metadata.
 6. If dryRun: prepare preview but do NOT write.
@@ -71,9 +71,9 @@ Directives (case-insensitive):
 <review_method>
 The reviewer agent applies its full review framework:
 
-**Spec/plan compliance (local mode):**
-- Scope compliance: changed files align with spec capabilities and declared plan phase scope (`plan validate` / `plan diff` may support the audit)
-- Plan alignment (format-aware): YAML plan — every declared phase complete with a pm-notes `notes:` entry naming the plan phase id, commit hash, and test result (OPEN_PHASES, EVIDENCE_MISSING, SCOPE_DEVIATION); legacy markdown plan — all tasks done with evidence (OPEN_TASKS, DONE_BUT_UNCHECKED, CHECKED_BUT_MISSING)
+**Requirement and plan compliance (local mode):**
+- Scope compliance: changed files align with the change's requirements and the declared phase scope of its plan source (`plan validate` / `plan diff` may support the audit)
+- Plan alignment (format-aware): contract or YAML plan — every declared phase complete with a pm-notes `notes:` entry naming the plan phase id, commit hash, and test result (OPEN_PHASES, EVIDENCE_MISSING, SCOPE_DEVIATION); legacy markdown plan — all tasks done with evidence (OPEN_TASKS, DONE_BUT_UNCHECKED, CHECKED_BUT_MISSING)
 - Out-of-scope detection: changes to files outside declared plan scope
 
 **Code quality heuristics (both modes):**
@@ -84,7 +84,7 @@ The reviewer agent applies its full review framework:
 - Acceptance criteria verification against implementation
 - Linked issue traversal for additional constraints and decisions
 
-The reviewer loads all available context — spec, plan, ticket, repo rules, heuristics — and applies them holistically. Do not duplicate heuristic definitions here; they live in the reviewer agent prompt.
+The reviewer loads all available context — the change's requirements, its plan source, ticket, repo rules, heuristics — and applies them holistically. Do not duplicate heuristic definitions here; they live in the reviewer agent prompt.
 </review_method>
 
 <findings_format>
@@ -92,7 +92,7 @@ The reviewer loads all available context — spec, plan, ticket, repo rules, heu
 </findings_format>
 
 <remediation_phase>
-If findings exist, append new phase to plan:
+If findings exist, add a remediation phase to the plan source:
 
 ```
 ### Phase X: Code Review Remediation
@@ -110,7 +110,7 @@ If findings exist, append new phase to plan:
 Rules:
 
 - X = max existing phase + 1.
-- Append in the plan's own format: YAML plan — new `phases[]` entry with the next id and declared scope; legacy markdown plan — the markdown template above.
+- Append in the plan source's own form: a plan document takes a new phase (YAML — a new `phases[]` entry with the next id and declared scope; legacy markdown — the template above); a contract-carrying change records the remediation phase in the review artifact as a revision request, which `@pm` hands to `@contract-author` for `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author` — the command and the reviewer never write the contract file.
 - Do NOT modify earlier phases.
 - Append revision log entry (legacy markdown plan).
   </remediation_phase>
@@ -127,20 +127,20 @@ The reviewer is a pure writer: it writes the review artifact and any remediation
 <output>
 1. Review Summary: pass/fail; changed files count; key themes.
 2. Findings: one line per item.
-3. Plan Update: "Added Phase X" OR "No plan changes required." OR dry-run preview.
+3. Plan Update: "Added Phase X" OR "Revision requested (contract)" OR "No plan changes required." OR dry-run preview.
 4. Branch info: base, head, changeBranch.
 5. Next action: suggest `/run-plan <workItemRef>` if remediation added.
 </output>
 
 <constraints>
-- Only modify plan file; never touch spec or code.
+- Modify only a plan document (append a remediation phase); never touch the contract, a spec or code.
 - Never include `doc/changes/current` in paths.
 - Idempotent: re-running yields no duplicate tasks.
 - No external network calls.
 </constraints>
 
 <errors>
-- Missing spec or plan: abort with message.
+- Neither a contract nor a spec and a plan found: abort with message.
 - Unable to derive slug or change.type: abort.
 - Branch resolution failure: fallback to HEAD; note in summary.
 - Empty diff: advisory; no remediation unless plan gaps found.

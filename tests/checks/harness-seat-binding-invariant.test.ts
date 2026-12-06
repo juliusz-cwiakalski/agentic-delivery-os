@@ -11,14 +11,14 @@ import { describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import {
-  DISCOVERED_CONFIGURATIONS,
-  PRIMARY_CONFIGURATION,
-  checkoutAgentIdentities,
-  validate,
-} from "../../scripts/checks/harness-seat-binding";
 import { seatBindingRoster } from "../../packages/core/src/provider/seat-binding";
 import { parseProfileConfiguration } from "../../packages/core/src/provider/validate";
+import {
+  checkoutAgentIdentities,
+  DISCOVERED_CONFIGURATIONS,
+  PRIMARY_CONFIGURATION,
+  validate,
+} from "../../scripts/checks/harness-seat-binding";
 
 const ROOT = process.cwd();
 const TMP = join(ROOT, "tmp/tmpdir");
@@ -73,10 +73,10 @@ const run = (mutate: (root: string) => void) => {
 };
 
 describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => {
-  test("zero findings over 25 roster agents and at least one discovered configuration", () => {
+  test("zero findings over 24 roster agents and at least one discovered configuration", () => {
     const report = validate(ROOT);
     expect(report.findings).toEqual([]);
-    expect(report.roster.length).toBe(25);
+    expect(report.roster.length).toBe(24);
     expect(report.configurations.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -143,13 +143,13 @@ describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => 
     const mistyped = run((root) =>
       editConfig(root, (text) =>
         text.replace(
-          '"{env:OC_JAISHIP_AGENT_SPEC_WRITER_MODEL}"',
-          '"{env:OC_JAISHIP_AGENT_SPEC_WRITTER_MODEL}"',
+          '"{env:OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL}"',
+          '"{env:OC_JAISHIP_AGENT_CONTRACT_AUTOR_MODEL}"',
         ),
       ),
     );
     expect(mistyped.findings).toContainEqual(
-      expect.objectContaining({ agent: "spec-writer", mismatch: "mistyped-variable-name" }),
+      expect.objectContaining({ agent: "contract-author", mismatch: "mistyped-variable-name" }),
     );
   });
 

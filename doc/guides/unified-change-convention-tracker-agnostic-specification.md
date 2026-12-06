@@ -6,7 +6,7 @@ ados_distribution: redistributable
 
 id: CHANGE-CONVENTIONS
 links:
-  related_changes: ["GH-366", "GH-416"]
+  related_changes: ["GH-435", "GH-366", "GH-416"]
 ---
 
 # Unified Change Convention (Tracker-Agnostic) — Specification v1
@@ -98,12 +98,11 @@ Prefer suffixes only when needed (rare).
 
 ### Files inside the change folder
 Stable, slug-free filenames:
-- `chg-<workItemRef>-spec.md`
-- `chg-<workItemRef>-plan.yaml` (current machine-readable plan)
-- `chg-<workItemRef>-plan.md` (legacy markdown plan; readable during the transition)
-- `chg-<workItemRef>-test-plan.md`
+- `chg-<workItemRef>-contract.yaml` (**mandatory**: the change contract under `change.contract.v1`, tool-written)
+- `chg-<workItemRef>-open-items.yaml`, `events.jsonl` and `candidates/` (tool-written working state, capsule and memory candidates)
 - `chg-<workItemRef>-pm-notes.yaml` (**mandatory**: PM progress + decisions + open questions)
 - `chg-<workItemRef>-notes.md` (optional)
+- Earlier shape only: `chg-<workItemRef>-spec.md`, `chg-<workItemRef>-plan.yaml`, `chg-<workItemRef>-plan.md` and `chg-<workItemRef>-test-plan.md`
 
 When both `chg-<workItemRef>-plan.yaml` and `chg-<workItemRef>-plan.md` exist,
 the YAML plan is authoritative: `plan validate` reads it and discloses the
@@ -244,8 +243,8 @@ Agents must be able to locate artifacts without indexes.
 Given `workItemRef`:
 1. Prefer locating by folder name match under `doc/changes/**`:
    - `*--<workItemRef>--*/`
-2. If not found, search for spec file:
-   - `doc/changes/**/chg-<workItemRef>-spec.md`
+2. If not found, search for a change artifact:
+   - `doc/changes/**/chg-<workItemRef>-contract.yaml` or, for a change on the earlier shape, `doc/changes/**/chg-<workItemRef>-spec.md`
 3. If still not found, create a new folder under the current month:
    - `doc/changes/<YYYY-MM>/<YYYY-MM-DD--workItemRef--slug>/`
 
@@ -267,10 +266,10 @@ For detailed phase-by-phase guidance with agent responsibilities, see `doc/guide
 The PM agent (`@pm`) orchestrates these phases:
 
 1. **clarify_scope** — Ensure requirements are unambiguous
-2. **specification** — Create `chg-<workItemRef>-spec.md` via `@spec-writer`
-3. **test_planning** — Create `chg-<workItemRef>-test-plan.md` via `@test-plan-writer`
-4. **delivery_planning** — Create `chg-<workItemRef>-plan.yaml` via `@plan-writer`
-5. **dor_check** — Definition of Ready gate via `@readiness-reviewer` (critique spec+test-plan+plan vs ticket before delivery)
+2. **specification** — Write the contract's goal, criteria, facts and decisions via `@contract-author`
+3. **test_planning** — Write the contract's proofs via `@contract-author` (and the acceptance tests via `@acceptance-author` when the `security` or `data` flag is set)
+4. **delivery_planning** — Write the contract's work section via `@contract-author`, then run `lint change` and `preflight`
+5. **dor_check** — Definition of Ready gate via `@readiness-reviewer` (critique the contract vs ticket before delivery)
 6. **delivery** — Invoke `@coder` for implementation (via `/run-plan`)
 7. **system_spec_update** — Reconcile system docs via `@doc-syncer`
 8. **review_fix** — Review and fix cycle via `@reviewer`
@@ -283,8 +282,11 @@ Phases can be reopened if gaps are discovered in later phases.
 ---
 
 ## Content Expectations per Artifact
-### Spec (`chg-<workItemRef>-spec.md`)
-Minimum recommended sections:
+### Contract (`chg-<workItemRef>-contract.yaml`)
+The typed sections a contract carries are specified in [Change Contract](../spec/features/feature-contract.md): a closed header, `goal` (statement, `docs`, scope, non-goals), `criteria`, `facts`, `decisions`, `proofs`, `work` and `flags`, with at most three declared notes. The file is written only through the `contract` family and rendered with `contract show`.
+
+### Earlier-shape specification (`chg-<workItemRef>-spec.md`)
+Minimum recommended sections (a change on the earlier shape):
 - Problem / Goal
 - Scope / Non-goals
 - Acceptance Criteria (AC)
@@ -292,7 +294,8 @@ Minimum recommended sections:
 - Risks / Edge cases
 - Dependencies
 
-### Plan (`chg-<workItemRef>-plan.yaml`)
+### Plan source (`work` section, or an earlier-shape `chg-<workItemRef>-plan.yaml`)
+For a change carrying a contract, the plan source is the contract's `work` section. An earlier-shape plan document declares:
 - `schemaVersion: delivery.plan.v1` so the format evolves additively
 - Ceremony tier as data (`tier.name`, optional phase set, escalation triggers)
 - Ordered phases with `kind` (`planning` is lease-free, `delivery` is lease-taking)
@@ -301,7 +304,8 @@ Minimum recommended sections:
 - Validated with `plan validate`; checked at write time with `lint plan`
 - Legacy `chg-<workItemRef>-plan.md` remains readable through the classified transition verdict
 
-### Test Plan (`chg-<workItemRef>-test-plan.md`)
+### Earlier-shape test plan (`chg-<workItemRef>-test-plan.md`)
+For a change carrying a contract, the criteria and their proofs are the contract's `criteria` and `proofs`. An earlier-shape test plan declares:
 - Test strategy (unit/integration/e2e)
 - Test cases matrix
 - Data setup notes

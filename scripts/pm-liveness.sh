@@ -10,7 +10,7 @@
 #   1. Session-message traffic from the recursive session tree — queries the
 #      current `session_message` table across the session AND its child
 #      sessions (parent_id traversal), so a parent that delegated to @coder /
-#      @spec-writer (and went quiet itself) is NOT a false stall.
+#      @contract-author (and went quiet itself) is NOT a false stall.
 #   2. Git/worktree activity — the most recent of git-commit epoch and
 #      worktree file mtimes. Runs ALONGSIDE the DB signal (not only as a
 #      degraded fallback): if EITHER shows recent activity, the session is
@@ -190,7 +190,7 @@ compute_gap_trend() {
 # store (the legacy `message` table is no longer written to — see
 # doc/tmp/opencode-notes/opencode-database-schema.md). Walking session.parent_id
 # catches traffic from child sessions (when the PM delegates to @coder /
-# @spec-writer / …) so a quiet parent with active children is NOT a false
+# @contract-author / …) so a quiet parent with active children is NOT a false
 # stall. The `data` JSON shape (role, etc.) is identical in both tables, so the
 # downstream jq parsing is unchanged. validate_session_id guards the
 # interpolation (the recursive CTE is safe against injection for the same
@@ -352,7 +352,7 @@ main() {
 
   # --- Primary signal: session-message traffic (recursive session tree) ---
   # fetch_recent_messages traverses session.parent_id so traffic from child
-  # sessions (PM delegating to @coder / @spec-writer / …) is not a false stall.
+  # sessions (PM delegating to @coder / @contract-author / …) is not a false stall.
   # On any failure/empty/unparseable result, db_seconds_since stays empty and
   # the decision falls through to the git/worktree signal below.
   local db_seconds_since="" db_last_step="unknown" trend="stable"

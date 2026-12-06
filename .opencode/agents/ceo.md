@@ -253,9 +253,8 @@ Run at session start (workflow step 0) and after each completed delivery.
 | Work | Delegate |
 | --- | --- |
 | Backlog refinement, ticket lifecycle, tracker updates | `@pm` |
-| Change specification | `@spec-writer` via `@pm` |
-| Test plan | `@test-plan-writer` via `@pm` |
-| Implementation plan | `@plan-writer` via `@pm` |
+| Change contract | `@contract-author` via `@pm` |
+| Acceptance tests (`security`, `data`) | `@acceptance-author` via `@pm` |
 | Definition of Ready | `@readiness-reviewer` via `@pm` |
 | Implementation | `@coder` via `@pm` |
 | Docs reconciliation | `@doc-syncer` via `@pm` |

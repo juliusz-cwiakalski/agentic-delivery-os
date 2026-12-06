@@ -1,0 +1,326 @@
+/**
+ * TC-CONTRACT-001 / 003 / 004 / 005 / 010 — the contract document's closed
+ * shape: one header, exactly seven typed sections, the milestone rule, the byte
+ * cap, the malformed refusals, the docs rule and the optional executor.
+ *
+ * The suite reads committed fixtures as data; it never reads the live change
+ * folder.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseDocument, stringify } from "yaml";
+import {
+  CONTRACT_DEFAULT_EXECUTOR,
+  CONTRACT_MAX_BYTES,
+  CONTRACT_OPEN_ITEMS_MAX_BYTES,
+  type ContractYamlPort,
+} from "../../packages/core/src/contracts/index";
+import {
+  effectiveExecutor,
+  emitContractDocument,
+  parseContractDocument,
+} from "../../packages/core/src/domain/contract-document";
+
+const ROOT = process.cwd();
+const FIXTURES = "tests/fixtures/contract";
+
+const port: ContractYamlPort = {
+  parse: (text) => {
+    const document = parseDocument(text, { schema: "core", uniqueKeys: true, prettyErrors: false });
+    if (document.errors.length > 0) {
+      const message = document.errors[0]?.message ?? "";
+      return /unique|duplicat/iu.test(message)
+        ? { ok: false, reason: "duplicate-key" }
+        : { ok: false, reason: "parse" };
+    }
+    return { ok: true, value: document.toJS() };
+  },
+};
+
+const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
+
+const minimal = (): string => read(`${FIXTURES}/valid/minimal.yaml`);
+
+const parseMinimal = () =>
+  parseContractDocument(minimal(), port, { milestone: { required: false } });
+
+const parsedOrThrow = () => {
+  const result = parseMinimal();
+  if (!result.ok) throw new Error(JSON.stringify(result.failures));
+  return result.document;
+};
+
+const withEdit = (edit: (value: Record<string, unknown>) => void): string => {
+  const value = port.parse(minimal());
+  if (!value.ok) throw new Error("fixture does not parse");
+  const record = value.value as Record<string, unknown>;
+  edit(record);
+  return stringify(record);
+};
+
+const failuresOf = (text: string, required = false) => {
+  const result = parseContractDocument(text, port, { milestone: { required } });
+  return result.ok ? [] : result.failures.map((failure) => failure.field);
+};
+
+describe("TC-CONTRACT-001 one header and exactly seven typed sections", () => {
+  test("the root key set is the header, the seven sections and the declared notes", () => {
+    const document = parsedOrThrow();
+    expect(Object.keys(document).sort()).toEqual(
+      [
+        "changeRef",
+        "criteria",
+        "decisions",
+        "facts",
+        "flags",
+        "generatedBy",
+        "goal",
+        "kind",
+        "milestone",
+        "notes",
+        "proofs",
+        "revision",
+        "schemaVersion",
+        "title",
+        "work",
+      ].sort(),
+    );
+    expect(document.schemaVersion).toBe("change.contract.v1");
+    expect(document.revision).toBe(1);
+  });
+
+  test("a status field is not representable and is refused by field", () => {
+    const fields = failuresOf(withEdit((value) => (value.status = "open")));
+    expect(fields).toContain("<document>.status");
+  });
+
+  test("a fourth note is refused", () => {
+    expect(failuresOf(read(`${FIXTURES}/malformed/four-notes.yaml`))).toContain("notes");
+  });
+
+  test("a note names its reader or is archived, never both and never neither", () => {
+    expect(failuresOf(read(`${FIXTURES}/malformed/note-without-reader.yaml`))).toContain(
+      "notes[0]",
+    );
+    const both = withEdit((value) => {
+      value.notes = [{ name: "n", readBy: ["coder"], archived: true, text: "t" }];
+    });
+    expect(failuresOf(both)).toContain("notes[0]");
+  });
+
+  test("canonical re-emission is stable and re-parses to the same value", () => {
+    const document = parsedOrThrow();
+    const emitted = emitContractDocument(document);
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+    expect(reparsed.document).toEqual(document);
+  });
+});
+
+describe("TC-CONTRACT-001 the milestone rule", () => {
+  test("a required milestone must equal the tracker title verbatim", () => {
+    const required = { required: true, expected: "M6: Efficient change delivery" };
+    const missing = parseContractDocument(minimal(), port, { milestone: required });
+    expect(missing.ok).toBe(false);
+    if (missing.ok) return;
+    expect(missing.failures.map((failure) => failure.field)).toContain("milestone");
+
+    const wrong = withEdit((value) => (value.milestone = "M5: Something else"));
+    const wrongResult = parseContractDocument(wrong, port, { milestone: required });
+    expect(wrongResult.ok).toBe(false);
+    if (wrongResult.ok) return;
+    expect(wrongResult.failures.map((failure) => failure.field)).toContain("milestone");
+
+    const right = withEdit((value) => (value.milestone = "M6: Efficient change delivery"));
+    expect(parseContractDocument(right, port, { milestone: required }).ok).toBe(true);
+  });
+
+  test("the none exemption applies only when the ticket carries none, and an invented title is refused", () => {
+    expect(parsedOrThrow().milestone).toBe("none");
+    const invented = withEdit((value) => (value.milestone = "M6: Invented"));
+    const result = parseContractDocument(invented, port, { milestone: { required: false } });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((failure) => failure.field)).toContain("milestone");
+  });
+
+  test("the none literal is the exemption, never a milestone title (S-2)", () => {
+    // An unread source carries no expectation: the literal is accepted and no
+    // rule runs on a fact nobody read (DEC-21, AC-F1-1).
+    expect(parseContractDocument(minimal(), port).ok).toBe(true);
+    // A source that was read and carries no milestone accepts the exemption.
+    expect(parseContractDocument(minimal(), port, { milestone: { required: false } }).ok).toBe(
+      true,
+    );
+    // A source that names a milestone disagrees with the literal; the refusal
+    // states the fact that was read, and the literal is never placed as the
+    // expected title (the resolver never supplies this shape).
+    const literalExpectation = parseContractDocument(minimal(), port, {
+      milestone: { required: true, expected: "none" },
+    });
+    expect(literalExpectation.ok).toBe(false);
+    if (literalExpectation.ok) return;
+    const refusal = literalExpectation.failures.find((failure) => failure.field === "milestone");
+    expect(refusal?.detail).toBe("the `none` exemption applies only when the ticket carries none");
+  });
+});
+
+describe("TC-CONTRACT-003 the 256 KiB cap", () => {
+  test("the cap constant is the module's, and the open-items cap is unchanged", () => {
+    expect(CONTRACT_MAX_BYTES).toBe(256 * 1024);
+    expect(CONTRACT_OPEN_ITEMS_MAX_BYTES).toBe(128 * 1024);
+  });
+
+  test("a document exactly at the cap is accepted and one byte over is refused with the size and the cap", () => {
+    const base = emitContractDocument(parsedOrThrow());
+    const padding = "x".repeat(CONTRACT_MAX_BYTES - base.length);
+    const atCap = `${base}${padding}`;
+    // The padded document is not schema-valid, so the cap check is asserted on
+    // its own seam: it runs before the parser and never truncates.
+    expect(atCap.length).toBe(CONTRACT_MAX_BYTES);
+    const over = `${atCap}x`;
+    const result = parseContractDocument(over, port, { milestone: { required: false } });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures[0]?.code).toBe("change.budget.exceeded");
+    expect(result.failures[0]?.detail).toContain(String(CONTRACT_MAX_BYTES));
+    expect(result.failures[0]?.detail).toContain(String(over.length));
+  });
+});
+
+describe("TC-CONTRACT-004 each malformed shape is refused with its field named", () => {
+  const cases: readonly (readonly [string, string])[] = [
+    ["duplicate-key.yaml", "<document>"],
+    ["undeclared-field.yaml", "<document>.status"],
+    ["prose-outside-note.yaml", "<document>.summary"],
+    ["four-notes.yaml", "notes"],
+    ["note-without-reader.yaml", "notes[0]"],
+    ["newline-in-one-line-field.yaml", "title"],
+  ];
+
+  for (const [file, field] of cases) {
+    test(`${file} is refused naming ${field}`, () => {
+      const failures = failuresOf(read(`${FIXTURES}/malformed/${file}`));
+      expect(failures, file).toContain(field);
+    });
+  }
+
+  test("a duplicate key never resolves by last-wins", () => {
+    const failures = failuresOf(read(`${FIXTURES}/malformed/duplicate-key.yaml`));
+    expect(failures.length).toBeGreaterThan(0);
+  });
+
+  test("a literal block in a declared note is accepted", () => {
+    const text = withEdit((value) => {
+      value.notes = [{ name: "n", readBy: ["coder"], text: "line one\nline two" }];
+    });
+    expect(parseContractDocument(text, port, { milestone: { required: false } }).ok).toBe(true);
+  });
+});
+
+describe("TC-CONTRACT-005 docs: none for a fix, refused for a behavior change", () => {
+  const matrix = (kind: string, docs: unknown): string =>
+    withEdit((value) => {
+      value.kind = kind;
+      value.goal = {
+        statement: "The docs rule holds.",
+        docs,
+        scope: { in: ["one"], interfaces: [] },
+        nonGoals: [],
+      };
+    });
+
+  test("a fix with docs none passes; a fix with a list passes", () => {
+    expect(
+      parseContractDocument(matrix("fix", "none"), port, { milestone: { required: false } }).ok,
+    ).toBe(true);
+    expect(
+      parseContractDocument(matrix("fix", ["doc/spec/features/feature-result-contract.md"]), port, {
+        milestone: { required: false },
+      }).ok,
+    ).toBe(true);
+  });
+
+  test("a behavior-change with docs none fails naming goal.docs", () => {
+    const result = parseContractDocument(matrix("behavior-change", "none"), port, {
+      milestone: { required: false },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((failure) => failure.field)).toContain("goal.docs");
+  });
+
+  test("a behavior-change with a list passes", () => {
+    expect(
+      parseContractDocument(
+        matrix("behavior-change", ["doc/spec/features/feature-result-contract.md"]),
+        port,
+        {
+          milestone: { required: false },
+        },
+      ).ok,
+    ).toBe(true);
+  });
+});
+
+describe("TC-CONTRACT-010 the optional executor", () => {
+  const withExecutors = (executor: string | undefined): string =>
+    withEdit((value) => {
+      const work = value.work as { phases: Record<string, unknown>[] };
+      const phase = work.phases[0];
+      if (phase === undefined) throw new Error("fixture has no phase");
+      if (executor === undefined) delete phase.executor;
+      else phase.executor = executor;
+    });
+
+  test("an absent executor is accepted and reads coder", () => {
+    const document = parseContractDocument(withExecutors(undefined), port, {
+      milestone: { required: false },
+    });
+    expect(document.ok).toBe(true);
+    if (!document.ok) return;
+    const phase = document.document.work.phases[0];
+    if (phase === undefined) throw new Error("fixture has no phase");
+    expect(phase.executor).toBeUndefined();
+    expect(effectiveExecutor(phase)).toBe(CONTRACT_DEFAULT_EXECUTOR);
+    expect(CONTRACT_DEFAULT_EXECUTOR).toBe("coder");
+  });
+
+  test("coder, doc-syncer and acceptance-author are accepted and re-emit unchanged", () => {
+    for (const executor of ["coder", "doc-syncer", "acceptance-author"] as const) {
+      const result = parseContractDocument(withExecutors(executor), port, {
+        milestone: { required: false },
+      });
+      expect(result.ok, executor).toBe(true);
+      if (!result.ok) continue;
+      const emitted = emitContractDocument(result.document);
+      const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+      expect(reparsed.ok, executor).toBe(true);
+      if (!reparsed.ok) continue;
+      const phase = reparsed.document.work.phases[0];
+      if (phase === undefined) throw new Error("fixture has no phase");
+      expect(effectiveExecutor(phase)).toBe(executor);
+    }
+  });
+
+  test("an unknown executor is refused with change.schema.invalid naming the field", () => {
+    const result = parseContractDocument(withExecutors("reviewer"), port, {
+      milestone: { required: false },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures[0]?.code).toBe("change.schema.invalid");
+    expect(result.failures[0]?.field).toBe("work.phases[0].executor");
+  });
+
+  test("the default is applied at read time, never stored into a canonical file that omitted it", () => {
+    const result = parseContractDocument(withExecutors(undefined), port, {
+      milestone: { required: false },
+    });
+    if (!result.ok) throw new Error("fixture is valid");
+    expect(emitContractDocument(result.document)).not.toContain("executor:");
+  });
+});

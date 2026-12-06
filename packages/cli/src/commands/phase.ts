@@ -12,10 +12,10 @@
  * exit codes.
  */
 import {
-  capsuleDisclosureOf,
-  capsulePhaseEventKey,
   type CommitActOutcome,
   type CommitActRequest,
+  capsuleDisclosureOf,
+  capsulePhaseEventKey,
   classifyCommitDelta,
   lintPmNotes,
   type PmNotesLintFinding,
@@ -23,18 +23,19 @@ import {
 } from "@delivery-os/core";
 import {
   CANONICAL_PHASE_IDS,
+  type CapsuleDisclosure,
+  type CapsuleProducerPort,
   type CommitIntentBasis,
   type CommitPlanPhaseContext,
   FALLBACK_INTERNAL_CODE,
   type PhaseStateProjection,
   type PhaseTransitionOperation,
   type PhaseTransitionRecord,
+  type PlanArtifactOrigin,
   PM_NOTES_REQUIRED_PHASES_BY_VARIANT,
   type PmNotesParseFailure,
   type PmNotesVariant,
   REGISTRY_SCHEMA_VERSION,
-  type CapsuleDisclosure,
-  type CapsuleProducerPort,
   type StateFailure,
   type StateReadEvidence,
   type StateResult,
@@ -124,6 +125,11 @@ export type PhaseCommitEvidence = {
 /** The plan-phase declaration read for the skeleton and staging scope. */
 export type PhasePlanRead = {
   readonly planPresent: boolean;
+  /**
+   * The plan's provenance (GH-435 DM-10). Absent reads `plan-artifact`, so a
+   * completion over a plan artifact keeps its delivered derivation.
+   */
+  readonly origin?: PlanArtifactOrigin;
   readonly planPhase?: CommitPlanPhaseContext;
 };
 
@@ -397,7 +403,11 @@ const completeWithCommit = async (
     ...(plan.planPhase === undefined ? {} : { planPhase: plan.planPhase }),
   });
   const scopeSource =
-    plan.planPresent && plan.planPhase !== undefined ? "plan-phase" : "plan-absent";
+    plan.planPresent && plan.origin === "contract-projection"
+      ? "contract-projection"
+      : plan.planPresent && plan.planPhase !== undefined
+        ? "plan-phase"
+        : "plan-absent";
   const actScope = { paths: scopePaths, source: scopeSource } as const;
   const evidence = await extension.readEvidence(changeRef, phaseId);
   // Fail closed: unreadable durable evidence is a platform fault, never a
@@ -644,6 +654,7 @@ const completeWithCommit = async (
           transport: act.transport,
           safety: act.safety,
           telemetry: act.telemetry,
+          scopeSource: actScope.source,
         },
       },
     };
@@ -713,6 +724,9 @@ const completeWithCommit = async (
       transport: act.transport,
       safety: act.safety,
       telemetry: act.telemetry,
+      // The disclosure the completion owns (DM-10): its own field names the
+      // source it passed to the act, beside the flattened commit evidence.
+      scopeSource: actScope.source,
       evidence: { outcome: "landed" },
     },
   };

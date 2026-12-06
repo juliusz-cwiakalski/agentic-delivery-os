@@ -5,10 +5,15 @@
  * `chg-<ref>-plan.yaml` over the legacy `chg-<ref>-plan.md` (OQ-4), and returns
  * text, absence, or a classified unreadable outcome. No writes, no spawns, no
  * network, and no clock.
+ *
+ * A resolved read names its provenance (GH-435 DM-10): `plan-artifact` for a
+ * document read from disk. The composed seam that decides between this artifact
+ * and the contract projection is the edge's: this adapter parses nothing and
+ * projects nothing.
  */
 
 import type { PlanArtifactRead } from "@delivery-os/core/contracts";
-import { planArtifactPath } from "@delivery-os/core/contracts";
+import { PLAN_ARTIFACT_DEFAULT_ORIGIN, planArtifactPath } from "@delivery-os/core/contracts";
 import { locateChangeFolder } from "./change-folder.js";
 import type { PmNotesFileSystemFacts } from "./pm-notes-parser.js";
 
@@ -45,6 +50,7 @@ export const readPlanArtifact = (request: PlanArtifactRequest): PlanArtifactRead
       ok: true,
       artifact: { kind, path },
       text: request.fs.readText(file),
+      origin: PLAN_ARTIFACT_DEFAULT_ORIGIN,
     };
   } catch {
     return { ok: false, reason: "unreadable", workItemRef: request.changeRef, path };

@@ -13,9 +13,13 @@ import {
   type BrandIdentity,
   COMMAND_FAILURE_DETAIL_MAX_CHARS,
   COMMAND_FAILURE_HARNESS_VERSION_MAX_CHARS,
+  COMMAND_FAILURE_REPORT_MAX_ARRAY_ITEMS,
+  COMMAND_FAILURE_REPORT_MAX_DEPTH,
+  COMMAND_FAILURE_REPORT_MAX_STRING_CHARS,
   type CommandFailureHarnessDetail,
   type CommandResult,
   type CommandResultDetail,
+  type CommandResultReport,
   type CommandResultError,
   type ErrorTableEntry,
   FALLBACK_INTERNAL_CODE,
@@ -231,13 +235,17 @@ const explicitRemediationHint = (value: unknown): string | undefined => {
 /**
  * The record-shaped failure-envelope `detail` member (TDR-0027 DP-3): read
  * explicitly from the command's returned failure, the same pattern as
- * `summary` and `remediationHint`. Only the declared bounded member is
- * honoured — `holder`, single line, within the declared character cap — and a
- * malformed or over-bound value is never projected. A string-valued app-layer
- * `detail` (lease-conflict evidence prose) is not record-shaped and never
- * reaches the envelope.
+ * `summary` and `remediationHint`. Only the declared bounded members are
+ * honoured — `holder`, `suiteBreadth`, `harness`, and the GH-435 `field`,
+ * `finding`, `report` and `gateOutcome` disclosures — and a malformed or
+ * over-bound value is never projected. A string-valued app-layer `detail`
+ * (lease-conflict evidence prose) is not record-shaped and never reaches the
+ * envelope.
  */
 const SUITE_ID = new RegExp(VERIFY_SUITE_ID_PATTERN);
+
+/** The bounded mechanical finding identifier (GH-435 F-25): `RFIND-<nn>`. */
+const RFIND_VALUE = /^RFIND-[0-9]{1,6}$/u;
 
 /** The Unicode format-control class (bidi and zero-width controls, Appendix A row 26). */
 const FORMAT_CONTROL = /\p{Cf}/u;
@@ -344,6 +352,49 @@ const explicitHarnessDetail = (value: unknown): CommandFailureHarnessDetail | un
   };
 };
 
+/**
+ * Project the declared `detail.report` bound (GH-435 N-10).
+ *
+ * The report is a summary beside a refusal: every array is capped, every string
+ * is capped and the nesting depth is capped, and the projection names what it
+ * omitted. The source report is never mutated.
+ */
+const boundedReportValue = (value: unknown, depth: number, omitted: { count: number }): unknown => {
+  if (typeof value === "string") {
+    return value.length <= COMMAND_FAILURE_REPORT_MAX_STRING_CHARS
+      ? value
+      : `${value.slice(0, COMMAND_FAILURE_REPORT_MAX_STRING_CHARS)}…`;
+  }
+  if (Array.isArray(value)) {
+    const kept = value
+      .slice(0, COMMAND_FAILURE_REPORT_MAX_ARRAY_ITEMS)
+      .map((entry) => boundedReportValue(entry, depth + 1, omitted));
+    if (value.length > kept.length) omitted.count += value.length - kept.length;
+    return kept;
+  }
+  if (typeof value === "object" && value !== null) {
+    if (depth >= COMMAND_FAILURE_REPORT_MAX_DEPTH) {
+      omitted.count += 1;
+      return "[omitted]";
+    }
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = boundedReportValue(entry, depth + 1, omitted);
+    }
+    return result;
+  }
+  return value;
+};
+
+const projectFailureReport = (value: unknown): CommandResultReport | undefined => {
+  if (!isRecord(value)) return undefined;
+  const omitted = { count: 0 };
+  const projected = boundedReportValue(value, 0, omitted) as Record<string, unknown>;
+  return omitted.count === 0
+    ? projected
+    : { ...projected, truncated: { reason: "detail-report-bound", omitted: omitted.count } };
+};
+
 const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
   if (!isRecord(value) || !isRecord(value.detail)) return undefined;
   const raw = value.detail;
@@ -351,6 +402,10 @@ const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
     holder?: string;
     suiteBreadth?: readonly string[];
     harness?: CommandFailureHarnessDetail;
+    field?: string;
+    finding?: string;
+    report?: CommandResultReport;
+    gateOutcome?: NonNullable<CommandResultDetail["gateOutcome"]>;
   } = {};
   const holder = raw.holder;
   if (typeof holder === "string" && holder.length > 0) {
@@ -362,7 +417,64 @@ const explicitDetail = (value: unknown): CommandResultDetail | undefined => {
   if (suiteBreadth !== undefined) detail.suiteBreadth = suiteBreadth;
   const harness = explicitHarnessDetail(raw.harness);
   if (harness !== undefined) detail.harness = harness;
+  const field = raw.field;
+  if (
+    typeof field === "string" &&
+    field.length > 0 &&
+    field.length <= COMMAND_FAILURE_DETAIL_MAX_CHARS &&
+    !hasHolderControlCharacter(field)
+  ) {
+    detail.field = field;
+  }
+  const finding = raw.finding;
+  if (typeof finding === "string" && RFIND_VALUE.test(finding)) detail.finding = finding;
+  const report = projectFailureReport(raw.report);
+  if (report !== undefined) detail.report = report;
+  const gateOutcome = explicitGateOutcome(raw.gateOutcome);
+  if (gateOutcome !== undefined) detail.gateOutcome = gateOutcome;
   return Object.keys(detail).length === 0 ? undefined : detail;
+};
+
+/**
+ * Project the declared `detail.gateOutcome` disclosure (GH-435 F-25, F-32).
+ * Closed-key and bounded: a malformed append disclosure is dropped whole, never
+ * coerced, so a refusal never becomes unreadable prose.
+ */
+const explicitGateOutcome = (value: unknown): CommandResultDetail["gateOutcome"] | undefined => {
+  if (!isRecord(value)) return undefined;
+  const appended = value.appended;
+  if (typeof appended !== "boolean") return undefined;
+  const eventKey = value.eventKey;
+  const keylessSkip =
+    appended === false && typeof value.code === "string" && value.code === "capsule.append-skipped";
+  if (
+    typeof eventKey !== "string" ||
+    (eventKey.length === 0 && !keylessSkip) ||
+    eventKey.length > COMMAND_FAILURE_DETAIL_MAX_CHARS ||
+    hasHolderControlCharacter(eventKey)
+  ) {
+    return undefined;
+  }
+  const code = value.code;
+  const retryable = value.retryable;
+  const text = value.detail;
+  return {
+    appended,
+    eventKey,
+    ...(typeof code === "string" &&
+    code.length > 0 &&
+    code.length <= COMMAND_FAILURE_DETAIL_MAX_CHARS &&
+    !hasHolderControlCharacter(code)
+      ? { code }
+      : {}),
+    ...(typeof retryable === "boolean" ? { retryable } : {}),
+    ...(typeof text === "string" &&
+    text.length > 0 &&
+    text.length <= COMMAND_FAILURE_DETAIL_MAX_CHARS &&
+    !hasHolderControlCharacter(text)
+      ? { detail: text }
+      : {}),
+  };
 };
 
 /** The derived bounds of the one bounded cause line (GH-300 DEC-16). */
@@ -448,6 +560,14 @@ const internalFailure = (summary?: string): Outcome =>
     ? failureOutcome(entryFor(FALLBACK_INTERNAL_CODE))
     : { type: "failure", entry: entryFor(FALLBACK_INTERNAL_CODE), summary };
 
+/**
+ * The success/refusal contract every command handler answers (F-1, Q-2).
+ *
+ * A handler returns exactly one of `{ data }` (success) or `{ error }`
+ * (refusal); a bare record has neither and is contained as `fallback.internal`.
+ * The `state` family's `migrate` and `repair` success records meet this shape,
+ * so a landed conversion is success data and `--dry-run` prints its mapping.
+ */
 const outcomeFromResult = (result: unknown): Outcome => {
   if (!isRecord(result)) return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE));
   const hasData = Object.hasOwn(result, "data");

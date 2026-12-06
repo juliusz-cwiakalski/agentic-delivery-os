@@ -24,7 +24,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative as relativePath } from "node:path";
+import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
   createCredentialResolver,
@@ -42,9 +42,11 @@ import {
   changeLockFilePath,
   createChangeLockPort,
   createChangeOpenItemsStore,
+  createContractFileStore,
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
+  duplicateKeyField,
   ensureDispatchIdentityMarkerText,
   ensureProjectIdentityMarkerText,
   enumerateStateRoots,
@@ -56,6 +58,7 @@ import {
   nodePmNotesFileSystemFacts,
   parseConfigYaml,
   parsePmNotesText,
+  parseYamlValue,
   preserveCorruptHostIndex,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
@@ -101,6 +104,13 @@ import {
   resolveTransportSelection,
 } from "@delivery-os/adapters/github";
 import {
+  type GitlabChildRunner,
+  type GitlabTransportPolicy,
+  type GitlabTransportSelection,
+  probeGitlabCli,
+  resolveGitlabTransportSelection,
+} from "@delivery-os/adapters/gitlab";
+import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
   createClaudeInstance,
@@ -113,14 +123,13 @@ import {
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
 } from "@delivery-os/adapters/harness";
-import { createHostSpawnRunner, createHostSpawnStarter } from "@delivery-os/adapters/host";
 import {
-  type GitlabChildRunner,
-  type GitlabTransportPolicy,
-  type GitlabTransportSelection,
-  probeGitlabCli,
-  resolveGitlabTransportSelection,
-} from "@delivery-os/adapters/gitlab";
+  COMMAND_POLICY_DECLARATION_PATH,
+  createCommandPolicyRunner,
+  createHostSpawnRunner,
+  createHostSpawnStarter,
+  readCommandPolicyDeclaration,
+} from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -153,6 +162,7 @@ import {
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
   claimDispatchLease,
@@ -176,7 +186,9 @@ import {
   type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  decideCommandPolicy,
   declaredBindingEntries,
+  deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -190,6 +202,7 @@ import {
   evaluateSeatBindingCoverage,
   executeDispatchStop,
   foldDispatchHandover,
+  globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
   type HostIndexRootProbe,
@@ -212,6 +225,8 @@ import {
   latestDispatchLaneFor,
   legacyStoreWarning,
   logByteLength,
+  MAX_CHANGED_LITERALS,
+  MAX_PATH_LITERALS,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
   maintainHostIndex,
@@ -228,8 +243,11 @@ import {
   orderProjectEntries,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
+  type PreflightLiteralSearch,
+  type PreflightRuntime,
   type ProjectsScopeFailure,
   parseCapsuleEvents,
+  parseContractDocument,
   parseHostIndexDocument,
   parseInstallRecord,
   parseOpenItemsValue,
@@ -278,7 +296,9 @@ import {
   resolveProjectGroupMember,
   resolveQueueSettings,
   reversibilityOf,
+  runChangeMigrate,
   runChangeWrite,
+  runContractWrite,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
@@ -299,16 +319,19 @@ import {
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
+  typedBlockFactsOf,
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
   type WorkspaceLocatedMember,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
+import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
@@ -317,11 +340,13 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  CONTRACT_MILESTONE_NONE,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
+  type ContractMilestoneExpectation,
   type CoordinatorProgressState,
   type CredentialFailureProjection,
   type CredentialFailureReason,
@@ -2538,6 +2563,74 @@ export const dispatchMultiRepositoryRefusalFrom = (
   };
 };
 
+/**
+ * Resolve one `path#anchor` citation against a file's content (F-19, N-6).
+ *
+ * A structured YAML/JSON file resolves a dotted path, with a numeric segment
+ * indexing a list. A text or code file resolves a Markdown heading by its text,
+ * a test-case id inside a test declaration, or a declared code symbol. A bare
+ * substring of prose is never a resolved anchor.
+ */
+export const resolveAnchorInContent = (path: string, text: string, anchor: string): boolean => {
+  const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  if (extension === "yaml" || extension === "yml" || extension === "json") {
+    let value: unknown;
+    if (extension === "json") {
+      try {
+        value = JSON.parse(text);
+      } catch {
+        value = undefined;
+      }
+    } else {
+      const parsed = parseConfigYaml(text, "repository-committed", path);
+      value = parsed.ok ? parsed.facts.values : undefined;
+    }
+    if (value !== undefined) {
+      let current: unknown = value;
+      let resolved = true;
+      for (const segment of anchor.split(".")) {
+        if (Array.isArray(current)) {
+          // The index form is decided: a numeric segment indexes a list.
+          if (!/^[0-9]+$/u.test(segment)) {
+            resolved = false;
+            break;
+          }
+          const index = Number.parseInt(segment, 10);
+          if (index >= current.length) {
+            resolved = false;
+            break;
+          }
+          current = current[index];
+          continue;
+        }
+        if (typeof current !== "object" || current === null) {
+          resolved = false;
+          break;
+        }
+        const record = current as Record<string, unknown>;
+        if (!Object.hasOwn(record, segment)) {
+          resolved = false;
+          break;
+        }
+        current = record[segment];
+      }
+      if (resolved) return true;
+    }
+  }
+  const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  if (new RegExp(`^#{1,6}\\s+${escaped}\\s*$`, "mu").test(text)) return true;
+  const testCase = new RegExp(
+    `(?:describe|context|it|test|scenario)\\s*\\(\\s*["'\`]\\s*${escaped}(?:\\b|\\s)`,
+    "u",
+  );
+  if (testCase.test(text)) return true;
+  const declaration = new RegExp(
+    `\\b(?:function|class|const|let|var|type|interface|enum|def|fn|func)\\s+${escaped}\\b|\\b${escaped}\\s*[:=]`,
+    "u",
+  );
+  return declaration.test(text);
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -3314,6 +3407,599 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       readPlan: plan.readPlan,
       parseYaml: plan.parseYaml,
+      // GH-435 F-4, F-5, F-11: the change target reads the one stored contract
+      // through the delivered store, and its policy facts are the production
+      // reads the preflight already composes: the merge-base allowlist, the
+      // changed-path diff, the CI mirror table, the gate names, the writing
+      // commit's trailer and the tracker/pm-notes milestone expectation. The
+      // provider resolves the per-change facts before the run.
+      change: async (changeRef: string) => {
+        const mergeBase = await mergeBaseOf();
+        const diff =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.changedPathsSince({ ref: mergeBase });
+        // N-2: the provenance trailer is the contract file's own writing commit,
+        // resolved from the stored file's repository-relative path.
+        const locatedContract = contractStore.resolve(changeRef);
+        const writingCommit = await writingCommitTrailer(
+          locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
+        );
+        const milestone = await resolveMilestoneExpectation(changeRef);
+        return {
+          read: (ref: string) => {
+            const located = contractStore.resolve(ref);
+            if (!located.ok) return { ok: false as const, reason: "missing" as const };
+            const text = contractStore.read(located.file);
+            return text === undefined
+              ? { ok: false as const, reason: "missing" as const }
+              : { ok: true as const, folder: located.folder, file: located.file, bytes: text };
+          },
+          yaml: { parse: (text: string) => contractYamlParse(text) },
+          grammar: registerGrammarValue(cwd),
+          allowlist: await readCommandAllowlist(),
+          worktreeRoot: cwd,
+          pathExists: pathOrGlobExists,
+          diff,
+          secretScan: (value: string) =>
+            CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+          shippedGeneratedBy: [
+            "contract set",
+            "contract add",
+            "contract revise",
+            "contract classify",
+            "state migrate",
+          ],
+          ...(writingCommit === undefined ? {} : { writingCommit }),
+          mirrors: ciMirrors(),
+          gateNames: ciGateNames(),
+          // N-14: an undefined expectation is the unknown source, not "no
+          // milestone"; the lint applies no rule and discloses it.
+          ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
+        };
+      },
+      readHeadSha: () => commitRuntime.currentHead(),
+      capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
+    };
+
+    /**
+     * The command policy's declaration, read at the MERGE BASE (GH-435 F-6,
+     * DM-6, AC-F6-1). The merge base is resolved once per composition and the
+     * declaration is read at that ref through the delivered git read, never from
+     * the working tree, so a change cannot widen its own allowlist. An
+     * unresolvable base, an absent declaration and an undeclared key all leave
+     * the allowlist empty, so nothing is silently permitted.
+     */
+    let commandPolicyAllowlist: Promise<readonly (readonly string[])[]> | undefined;
+    const mergeBaseOf = async (): Promise<string | undefined> => {
+      try {
+        return await gitBranches.mergeBase({ baseRef: CLOSEOUT_INTEGRATION_BASE });
+      } catch {
+        return undefined;
+      }
+    };
+    const readCommandAllowlist = (): Promise<readonly (readonly string[])[]> => {
+      commandPolicyAllowlist ??= (async () => {
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return [];
+        let text: string | undefined;
+        try {
+          text = await gitBranches.readCommittedBlobAt({
+            ref: mergeBase,
+            path: COMMAND_POLICY_DECLARATION_PATH,
+            maxBytes: 256 * 1024,
+          });
+        } catch {
+          text = undefined;
+        }
+        const declaration = readCommandPolicyDeclaration({
+          ref: mergeBase,
+          readBlob: () => text,
+          parse: (value) => {
+            const parsed = parseConfigYaml(value, "repository-committed", mergeBase);
+            return parsed.ok ? parsed.facts.values : {};
+          },
+        });
+        return declaration.ok ? declaration.allowlist : [];
+      })();
+      return commandPolicyAllowlist;
+    };
+
+    /**
+     * The milestone expectation the write and the lint compose (F-5, AC-F1-1,
+     * DEC-21): the tracker's provider-native milestone title when the work item
+     * is observable, else the pm-notes `milestone` value. When the tracker is
+     * unreadable and pm-notes carries no milestone, the expectation is unknown
+     * (`undefined`, so no rule applies) — never the known fact "no milestone"
+     * (N-14). Only a readable tracker that asserts no milestone yields
+     * `{ required: false }`.
+     */
+    const resolveMilestoneExpectation = async (
+      changeRef: string,
+    ): Promise<ContractMilestoneExpectation | undefined> => {
+      const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
+      let trackerUnreadable = issueNumber === undefined;
+      if (issueNumber !== undefined) {
+        try {
+          const observation = await client.readWorkItemObservation(issueNumber);
+          if (observation.observation === "observed") {
+            const milestone = observation.value.milestone;
+            return milestone !== undefined && milestone.length > 0
+              ? { required: true, expected: milestone }
+              : { required: false };
+          }
+          if (observation.observation !== "not-found") trackerUnreadable = true;
+        } catch {
+          // A tracker read failure falls through to pm-notes, never to a guess.
+          trackerUnreadable = true;
+        }
+      }
+      const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const milestone = notes.ok
+        ? (notes.value as { readonly milestone?: unknown }).milestone
+        : undefined;
+      if (typeof milestone === "string" && milestone.length > 0) {
+        // S-2 (DEC-21, AC-F1-1): the literal `none` is the exemption's meaning,
+        // never a milestone title. A tracker that was read and carries none
+        // keeps the known "no milestone" fact; an unreadable tracker supplies no
+        // expectation, so no milestone rule is applied on a fact nobody read.
+        if (milestone === CONTRACT_MILESTONE_NONE) {
+          return trackerUnreadable ? undefined : { required: false };
+        }
+        return { required: true, expected: milestone };
+      }
+      return trackerUnreadable ? undefined : { required: false };
+    };
+
+    /**
+     * The gate names the CI configuration declares (GH-435 AC-F5-5): every job
+     * id and every job's display name, read from the one workflow path. An
+     * absent or unparseable workflow declares no gate, so a proof naming one is
+     * a miss rather than a silent pass.
+     */
+    let ciGateNamesCache: readonly string[] | undefined;
+    const ciGateNames = (): readonly string[] => {
+      if (ciGateNamesCache !== undefined) return ciGateNamesCache;
+      const names: string[] = [];
+      const file = join(cwd, ".github/workflows/ci.yml");
+      if (existsSync(file)) {
+        try {
+          const parsed = parseConfigYaml(
+            readFileSync(file, "utf8"),
+            "repository-committed",
+            "ci.yml",
+          );
+          const jobs = parsed.ok ? parsed.facts.values.jobs : undefined;
+          if (typeof jobs === "object" && jobs !== null && !Array.isArray(jobs)) {
+            for (const [id, job] of Object.entries(jobs as Record<string, unknown>)) {
+              names.push(id);
+              if (typeof job === "object" && job !== null && !Array.isArray(job)) {
+                const display = (job as { readonly name?: unknown }).name;
+                if (typeof display === "string") names.push(display);
+              }
+            }
+          }
+        } catch {
+          // An unreadable workflow declares no gate.
+        }
+      }
+      ciGateNamesCache = names;
+      return names;
+    };
+
+    /**
+     * The CI mirror table (F-4): every `run:` line of every job, as a declared
+     * `{ argv, job }` pair. A verify command mirrors when its argv equals one of
+     * these, so the `ci-mirror-missing` warning is reachable in production.
+     */
+    let ciMirrorsCache:
+      | readonly { readonly argv: readonly string[]; readonly job: string }[]
+      | undefined;
+    const ciMirrors = (): readonly { readonly argv: readonly string[]; readonly job: string }[] => {
+      if (ciMirrorsCache !== undefined) return ciMirrorsCache;
+      const mirrors: { argv: string[]; job: string }[] = [];
+      const file = join(cwd, ".github/workflows/ci.yml");
+      if (existsSync(file)) {
+        try {
+          const parsed = parseConfigYaml(
+            readFileSync(file, "utf8"),
+            "repository-committed",
+            "ci.yml",
+          );
+          const jobs = parsed.ok ? parsed.facts.values.jobs : undefined;
+          if (typeof jobs === "object" && jobs !== null && !Array.isArray(jobs)) {
+            for (const [jobId, job] of Object.entries(jobs as Record<string, unknown>)) {
+              if (typeof job !== "object" || job === null || Array.isArray(job)) continue;
+              const steps = (job as { readonly steps?: unknown }).steps;
+              if (!Array.isArray(steps)) continue;
+              for (const step of steps) {
+                if (typeof step !== "object" || step === null || Array.isArray(step)) continue;
+                const run = (step as { readonly run?: unknown }).run;
+                if (typeof run !== "string") continue;
+                for (const line of run.split("\n")) {
+                  const argv = line
+                    .trim()
+                    .split(/\s+/u)
+                    .filter((token) => token.length > 0);
+                  if (argv.length === 0) continue;
+                  mirrors.push({ argv, job: jobId });
+                }
+              }
+            }
+          }
+        } catch {
+          // An unreadable workflow declares no mirror.
+        }
+      }
+      ciMirrorsCache = mirrors;
+      return mirrors;
+    };
+
+    /**
+     * Whether one declared path exists (F-20): a plain path exists when the
+     * file is there, and a glob exists when it matches at least one path in a
+     * bounded walk.
+     */
+    let pathWalkUsed = false;
+    let pathWalkExhausted = false;
+    const pathOrGlobExists = (path: string): boolean => {
+      // R-5: `?` is exactly one character in `globToRegExp`; it is not widened
+      // to `*`.
+      if (!path.includes("*") && !path.includes("?")) return existsSync(join(cwd, path));
+      pathWalkUsed = true;
+      const pattern = globToRegExp(path);
+      const stack: string[] = [cwd];
+      let seen = 0;
+      while (stack.length > 0 && seen < PATH_WALK_FILE_CAP) {
+        const current = stack.pop();
+        if (current === undefined) break;
+        let entries: readonly import("node:fs").Dirent[];
+        try {
+          entries = readdirSync(current, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const entry of entries) {
+          if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist") {
+            continue;
+          }
+          const absolute = join(current, entry.name);
+          if (entry.isDirectory()) {
+            stack.push(absolute);
+            continue;
+          }
+          seen += 1;
+          if (pattern.test(relativePath(cwd, absolute))) return true;
+        }
+      }
+      if (seen >= PATH_WALK_FILE_CAP) pathWalkExhausted = true;
+      return false;
+    };
+    const pathWalkCaps = (): readonly string[] =>
+      pathWalkUsed
+        ? [
+            `a glob walk reads at most ${String(PATH_WALK_FILE_CAP)} files${pathWalkExhausted ? " (the cap was reached)" : ""}`,
+          ]
+        : [];
+
+    /**
+     * The stored file's writing commit `Role:` trailer (F-4, N-2): the lint's
+     * provenance step reads the last commit that touched the contract file, not
+     * HEAD, so a later trailer-less evidence, doc or merge commit never fails a
+     * valid contract and a writing commit without the trailer does. An
+     * unreadable message or path leaves the fact absent.
+     */
+    const writingCommitTrailer = async (
+      path: string | undefined,
+    ): Promise<{ readonly trailer: boolean } | undefined> => {
+      try {
+        const message = await gitBranches.readCommitMessage({
+          ref: "HEAD",
+          ...(path === undefined ? {} : { path }),
+          maxBytes: 64 * 1024,
+        });
+        if (message === undefined) return undefined;
+        return { trailer: /^Role:\s*\S+/mu.test(message) };
+      } catch {
+        return undefined;
+      }
+    };
+
+    /**
+     * The version resolver (GH-435 AC-F5-2): the one local source, the workspace
+     * manifests. A cited version resolves when a manifest declares it as a
+     * package version, a dependency, a dev dependency or an engine. No registry
+     * is invented and no network lookup occurs.
+     */
+    let declaredVersionsCache: readonly string[] | undefined;
+    const declaredVersions = (): readonly string[] => {
+      if (declaredVersionsCache !== undefined) return declaredVersionsCache;
+      const versions = new Set<string>();
+      const directories = [
+        cwd,
+        ...["core", "adapters", "cli", "mcp", "opencode", "testkit"].map((name) =>
+          join(cwd, "packages", name),
+        ),
+      ];
+      for (const directory of directories) {
+        const file = join(directory, "package.json");
+        if (!existsSync(file)) continue;
+        try {
+          const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+          if (typeof manifest.version === "string") versions.add(manifest.version);
+          for (const field of ["dependencies", "devDependencies", "engines"] as const) {
+            const record = manifest[field];
+            if (typeof record !== "object" || record === null) continue;
+            for (const value of Object.values(record as Record<string, unknown>)) {
+              if (typeof value === "string") versions.add(value.replace(/^[~^]/u, ""));
+            }
+          }
+        } catch {}
+      }
+      declaredVersionsCache = [...versions];
+      return declaredVersionsCache;
+    };
+
+    /** The four declared literal-search surfaces (GH-435 AC-F5-4). */
+    const LITERAL_SEARCH_ROOTS = [
+      { root: "packages", surface: "repository" as const },
+      { root: "scripts", surface: "repository" as const },
+      { root: "tools", surface: "repository" as const },
+      { root: "tests", surface: "tests" as const },
+      { root: ".github", surface: "ci" as const },
+      { root: "doc", surface: "documentation" as const },
+    ];
+    const LITERAL_SEARCH_FILE_CAP = 5000;
+    const LITERAL_SEARCH_BYTES_CAP = 256 * 1024;
+    /** F-23: the changed-line diff is read at this bound and the bound disclosed. */
+    const CHANGED_DIFF_MAX_BYTES = 8 * 1024 * 1024;
+    const PATH_WALK_FILE_CAP = 20_000;
+    /** A changed path whose lines can carry a code literal; docs/generated are excluded. */
+    const CODE_PATH = /\.[cm]?[jt]sx?$|\.[a-z]{1,4}$/u;
+    const isChangedCodePath = (path: string): boolean =>
+      CODE_PATH.test(path) &&
+      !path.startsWith("doc/") &&
+      !path.endsWith(".md") &&
+      !path.startsWith(".github/");
+    /** The changed-literal caps the preflight discloses beside the result (N-15). */
+    const changedLiteralDisclosure: string[] = [];
+    /** The offline literal search: a bounded worktree walk, no git, no network. */
+    const searchLiteral = (literal: string): PreflightLiteralSearch => {
+      const occurrences: {
+        literal: string;
+        path: string;
+        surface: "repository" | "tests" | "ci" | "documentation";
+      }[] = [];
+      let filesRead = 0;
+      let truncated = false;
+      let skippedOversized = 0;
+      const unreadable: string[] = [];
+      for (const { root, surface } of LITERAL_SEARCH_ROOTS) {
+        const base = join(cwd, root);
+        if (!existsSync(base)) continue;
+        const stack: string[] = [base];
+        let seen = 0;
+        while (stack.length > 0) {
+          if (seen >= LITERAL_SEARCH_FILE_CAP) {
+            truncated = true;
+            break;
+          }
+          const current = stack.pop();
+          if (current === undefined) break;
+          let entries: readonly {
+            readonly name: string;
+            isDirectory(): boolean;
+            isFile(): boolean;
+          }[];
+          try {
+            entries = readdirSync(current, { withFileTypes: true });
+          } catch {
+            unreadable.push(relativePath(cwd, current));
+            continue;
+          }
+          for (const entry of entries) {
+            const path = join(current, entry.name);
+            if (entry.isDirectory()) {
+              if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") {
+                continue;
+              }
+              stack.push(path);
+              continue;
+            }
+            if (!entry.isFile()) continue;
+            seen += 1;
+            if (seen > LITERAL_SEARCH_FILE_CAP) {
+              truncated = true;
+              break;
+            }
+            try {
+              const text = readFileSync(path, "utf8");
+              if (text.length > LITERAL_SEARCH_BYTES_CAP) {
+                skippedOversized += 1;
+                continue;
+              }
+              filesRead += 1;
+              if (!text.includes(literal)) continue;
+              occurrences.push({ literal, path: relativePath(cwd, path), surface });
+            } catch {
+              unreadable.push(relativePath(cwd, path));
+            }
+          }
+        }
+      }
+      return { occurrences, filesRead, truncated, skippedOversized, unreadable };
+    };
+
+    /**
+     * The `preflight` composition (GH-435 F-5, AC-F5-1..AC-F5-8): the stored
+     * contract, the merge-base allowlist, the confined policy runner, the CI gate
+     * set, the workspace manifests and the offline literal search. Every fact is
+     * injected; the run makes no model, provider or network call.
+     */
+    const preflightRuntime: PreflightRuntime = {
+      read: (changeRef: string) => {
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return { ok: false, reason: "missing" as const };
+        const text = contractStore.read(located.file);
+        return text === undefined
+          ? { ok: false, reason: "missing" as const }
+          : { ok: true, folder: located.folder, file: located.file, bytes: text };
+      },
+      yaml: { parse: (text: string) => contractYamlParse(text) },
+      worktreeRoot: cwd,
+      headSha: () => commitRuntime.currentHead(),
+      pathExists: (path: string) => existsSync(join(cwd, path)),
+      anchorResolves: (path: string, anchor: string) => {
+        let text: string;
+        try {
+          text = readFileSync(join(cwd, path), "utf8");
+        } catch {
+          return false;
+        }
+        return resolveAnchorInContent(path, text, anchor);
+      },
+      versionResolves: (version: string) => declaredVersions().includes(version),
+      runCommand: async (cited) => {
+        const allowlist = await readCommandAllowlist();
+        const runner = createCommandPolicyRunner({
+          decide: decideCommandPolicy,
+          spawn: harnessSpawnRunner,
+          environment: facts.environment,
+        });
+        const gateNames = ciGateNames();
+        const result = await runner.run({
+          argv: cited.argv,
+          cwd: cited.cwd,
+          origin: cited.origin,
+          allowlist,
+          worktreeRoot: cwd,
+          trackerHint: { gateNames, existingPath: (path) => existsSync(join(cwd, path)) },
+        });
+        return {
+          ran: result.denial === undefined,
+          ...(result.record.exitCode === undefined ? {} : { exitCode: result.record.exitCode }),
+          ...(result.stdout === undefined ? {} : { stdout: result.stdout }),
+          ...(result.stderr === undefined ? {} : { stderr: result.stderr }),
+          record: {
+            argv: result.record.argv,
+            cwd: result.record.cwd,
+            origin: result.record.origin ?? cited.origin,
+            outcome: result.record.outcome,
+            ...(result.record.exitCode === undefined ? {} : { exitCode: result.record.exitCode }),
+            result: result.record.result,
+            decisionId: result.record.decisionId,
+          },
+          ...(result.denial === undefined
+            ? {}
+            : {
+                denial: {
+                  reason: result.denial.reason,
+                  detail: result.denial.detail,
+                  decisionId: result.denial.decisionId,
+                },
+              }),
+        };
+      },
+      literals: async (changeRef: string) => {
+        const mergeBase = await mergeBaseOf();
+        const folder = relativeChangeFolder({
+          repoRoot: cwd,
+          changesDirectory,
+          changeRef,
+          fs: notesFs,
+        });
+        const allDiff =
+          mergeBase === undefined
+            ? []
+            : ((await gitBranches.changedPathsSince({ ref: mergeBase })) ?? []);
+        const diff =
+          folder === undefined
+            ? allDiff
+            : allDiff.filter((path) => path !== folder && !path.startsWith(`${folder}/`));
+        // F-23: the changed-line read covers the change's own code files first,
+        // so generated and documentation files cannot spend the literal cap.
+        const codePaths = diff.filter(isChangedCodePath);
+        const changedLines =
+          mergeBase === undefined || codePaths.length === 0
+            ? []
+            : await gitBranches.changedDiffSince({
+                ref: mergeBase,
+                maxBytes: CHANGED_DIFF_MAX_BYTES,
+                paths: codePaths,
+              });
+        const readExceeded =
+          mergeBase !== undefined && codePaths.length > 0 && changedLines === undefined;
+        const declared: string[] = [];
+        const stored = contractRead(changeRef);
+        for (const phase of stored.ok ? stored.document.work.phases : []) {
+          for (const entry of phase.paths) declared.push(entry.path);
+          for (const step of phase.steps) {
+            for (const entry of step.paths ?? []) declared.push(entry.path);
+          }
+        }
+        const derived = deriveChangedLiteralsReport({
+          declaredPaths: declared,
+          diff,
+          changedLines: changedLines ?? [],
+        });
+        changedLiteralDisclosure.length = 0;
+        changedLiteralDisclosure.push(
+          `the changed-line diff is bounded at ${String(CHANGED_DIFF_MAX_BYTES)} bytes over the change's own code files`,
+        );
+        if (readExceeded) {
+          changedLiteralDisclosure.push(
+            "the changed-line read exceeded its byte bound, so only changed file names informed the literals",
+          );
+        }
+        if (derived.truncated) {
+          changedLiteralDisclosure.push(
+            `the ${String(MAX_CHANGED_LITERALS)}-literal cap truncated the changed-line set`,
+          );
+        }
+        // R-3: the path-derived set is capped too, so the literal phase stays
+        // linear in a constant instead of growing with the changed files.
+        if (derived.pathTruncated) {
+          changedLiteralDisclosure.push(
+            `the ${String(MAX_PATH_LITERALS)}-literal cap truncated the path-derived set`,
+          );
+        }
+        return derived.literals;
+      },
+      literalCaps: () => changedLiteralDisclosure,
+      pathCaps: pathWalkCaps,
+      searchLiteral,
+      gateNames: ciGateNames(),
+      milestone: (changeRef: string) => resolveMilestoneExpectation(changeRef),
+      typedBlock: async (changeRef: string) => {
+        // F-22: the ticket's typed block is read through the tracker primitive's
+        // comment set; a missing or malformed block degrades visibly and fails
+        // nothing.
+        const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
+        if (issueNumber === undefined) return { state: "absent" as const, checks: [] };
+        try {
+          const observation = await client.readWorkItemObservation(issueNumber, {
+            includeComments: true,
+          });
+          if (observation.observation !== "observed") {
+            // F-22/N-14: an unreadable or absent tracker read is its own
+            // disclosed state, never reported as "the ticket carries no block".
+            return { state: "unreadable" as const, checks: [] };
+          }
+          const comments = observation.value.comments;
+          if (comments === undefined) {
+            // The provider supplied no comment set: unknown, not empty.
+            return { state: "unreadable" as const, checks: [] };
+          }
+          return typedBlockFactsOf(
+            comments.map((comment) => comment.body),
+            // F-22: a list-shaped block parses; the strict contract parser
+            // refuses a sequence root, so the typed block uses its own port.
+            { parse: (text: string) => parseYamlValue(text) },
+          );
+        } catch {
+          return { state: "unreadable" as const, checks: [] };
+        }
+      },
     };
 
     const queueFacts = {
@@ -7708,6 +8394,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return parsed.ok ? parsed.facts.values : undefined;
     };
     const changeCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    // F-2: the capsule rollback point. A refused commit restores these exact
+    // bytes, so no event survives that a retry would replay.
+    const snapshotCapsule = (
+      folder: string,
+    ): { readonly folder: string; readonly bytes: string | undefined } => {
+      const eventsFile = `${folder}/events.jsonl`;
+      return {
+        folder,
+        bytes: existsSync(eventsFile) ? readFileSync(eventsFile, "utf8") : undefined,
+      };
+    };
+    const restoreCapsule = (snapshot: {
+      readonly folder: string;
+      readonly bytes: string | undefined;
+    }): void => {
+      const eventsFile = `${snapshot.folder}/events.jsonl`;
+      if (snapshot.bytes === undefined) {
+        if (existsSync(eventsFile)) rmSync(eventsFile);
+        return;
+      }
+      writeFileSync(eventsFile, snapshot.bytes, "utf8");
+    };
     const changeGenerationFacts = (
       folder: string,
     ): {
@@ -7727,7 +8435,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const artifacts: { name: string; contentHash: string }[] = [];
       for (const name of existsSync(folder) ? readdirSync(folder).sort() : []) {
-        if (!name.endsWith("-open-items.yaml")) continue;
+        if (!name.endsWith("-open-items.yaml") && !name.endsWith("-contract.yaml")) continue;
         const text = readFileSync(`${folder}/${name}`, "utf8");
         artifacts.push({
           name,
@@ -7762,6 +8470,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? (type as (typeof COMMIT_TYPES)[number])
         : "feat";
       const baseline = (await commitRuntime.currentHead()) ?? "";
+      // F-3: the primitive's scope is repository-relative. The contract store is
+      // built on the absolute changes directory, so an absolute file is handed
+      // over as its repository-relative path; a first write is not then
+      // classified as a stray. This intersects issue #458 (the same shared
+      // helper serves the open-items arm); the primitive's staging rules are not
+      // widened here.
+      const scopePaths = request.files.map((file) => {
+        if (!isAbsolute(file)) return file;
+        const relative = relativePath(cwd, file);
+        return relative.startsWith("..") || isAbsolute(relative) ? file : relative;
+      });
       const outcome = await commitRuntime.runAct({
         mode: "standalone",
         skeleton: {
@@ -7771,7 +8490,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           scope: ref,
           breaking: false,
         },
-        scope: { paths: request.files, source: "plan-union" },
+        scope: { paths: scopePaths, source: "plan-union" },
         requiresBody: false,
         dryRun: false,
         baselineHead: baseline,
@@ -7845,10 +8564,239 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   ? { ok: true, appended: appended.appended }
                   : { ok: false, code: appended.code, detail: appended.detail };
               },
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
             },
           },
           request,
         ),
+    };
+    // GH-435: the contract family. One contract store, the same host-local
+    // lock, generation facts, capsule runtime and delivered commit primitive as
+    // the typed write path, so no second write path exists.
+    const contractStore = createContractFileStore({
+      changesDirectory,
+      committedBlob: readCommittedBlob,
+    });
+    const contractYamlParse = (
+      text: string,
+    ):
+      | { readonly ok: true; readonly value: unknown }
+      | {
+          readonly ok: false;
+          readonly reason: "parse" | "duplicate-key";
+          readonly field?: string;
+        } => {
+      const parsed = parseConfigYaml(text, "repository-committed", "contract");
+      if (parsed.ok) return { ok: true, value: parsed.facts.values };
+      // F-29: a duplicate key is refused with the key it names, not as a bare
+      // parse failure.
+      const duplicate = duplicateKeyField(text);
+      return duplicate === undefined
+        ? { ok: false, reason: "parse" }
+        : { ok: false, reason: "duplicate-key", field: duplicate };
+    };
+    const readContractEvents = (
+      folder: string,
+    ): readonly import("@delivery-os/core/contracts").CapsuleEvent[] => {
+      const eventsFile = `${folder}/events.jsonl`;
+      if (!existsSync(eventsFile)) return [];
+      const parsed = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+      return parsed.ok ? parsed.events : [];
+    };
+    const contractRead = (
+      changeRef: string,
+    ): import("./commands/contract.js").ContractReadResult => {
+      const located = contractStore.resolve(changeRef);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const text = contractStore.read(located.file);
+      if (text === undefined) {
+        return {
+          ok: false,
+          code: "change.schema.invalid",
+          detail: `no contract is stored at ${located.file}; write it with contract set ${changeRef}`,
+        };
+      }
+      const parsed = parseContractDocument(text, { parse: contractYamlParse });
+      if (!parsed.ok) {
+        const first = parsed.failures[0];
+        return {
+          ok: false,
+          code: first?.code ?? "change.schema.invalid",
+          detail: `${located.file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return {
+        ok: true,
+        ref: changeRef,
+        folder: located.folder,
+        file: located.file,
+        text,
+        document: parsed.document,
+      };
+    };
+    const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
+      readFile: (path) => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      yaml: { parse: contractYamlParse },
+      read: contractRead,
+      history: (changeRef) => {
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return [];
+        // S-3: `contract ids` reports the revision that first stored a named
+        // identifier. An applied event names only the identifiers new to the
+        // history, so the record that carries one is its first store; a later
+        // revision does not move the first-store revision.
+        const seen = new Set<string>();
+        return readContractEvents(located.folder).flatMap((event) => {
+          const payload = event.payload;
+          if (event.kind !== "contract.written" && event.kind !== "change.classified") return [];
+          const minted = Array.isArray(payload.allocations)
+            ? payload.allocations.flatMap((entry) => {
+                if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+                  return [];
+                }
+                const record = entry as { readonly prefix?: unknown; readonly id?: unknown };
+                return typeof record.prefix === "string" && typeof record.id === "string"
+                  ? [{ prefix: record.prefix, id: record.id }]
+                  : [];
+              })
+            : [];
+          const allocated = new Set(minted.map((entry) => entry.id));
+          const stored = Array.isArray(payload.storedIds)
+            ? payload.storedIds.filter((entry): entry is string => typeof entry === "string")
+            : [];
+          const firstStored = stored
+            .filter((id) => !allocated.has(id) && !seen.has(id))
+            .map((id) => ({
+              prefix: id.includes("-S") ? "PH" : (id.split("-")[0] ?? ""),
+              id,
+            }));
+          for (const id of [...allocated, ...firstStored.map((entry) => entry.id)]) seen.add(id);
+          return [
+            {
+              revision: typeof payload.revision === "number" ? payload.revision : 0,
+              sections: Array.isArray(payload.sections)
+                ? payload.sections.filter((entry): entry is string => typeof entry === "string")
+                : [],
+              throughCommand:
+                typeof payload.throughCommand === "string" ? payload.throughCommand : event.kind,
+              reason: typeof payload.reason === "string" ? payload.reason : "",
+              ...(typeof payload.flag === "string" ? { flag: payload.flag } : {}),
+              ...(minted.length + firstStored.length === 0
+                ? {}
+                : { allocations: [...minted, ...firstStored] }),
+            },
+          ];
+        });
+      },
+      apply: async (request) => {
+        const milestone = await resolveMilestoneExpectation(request.changeRef);
+        // F-11: the write validates every cited command against the same
+        // merge-base allowlist the lint and the preflight consume.
+        const allowlist = await readCommandAllowlist();
+        return runContractWrite(
+          {
+            store: contractStore,
+            repository: { commit: commitTypedWrite },
+            yaml: { parse: contractYamlParse },
+            grammar: registerGrammarValue(cwd),
+            ...(milestone === undefined ? {} : { milestone }),
+            commandPolicy: {
+              allowlist,
+              worktreeRoot: cwd,
+              gateNames: ciGateNames(),
+              existingPath: (path) => existsSync(join(cwd, path)),
+            },
+            lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+            lock: {
+              port: changeLockPort,
+              sleep: (milliseconds) => {
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+              },
+              maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+              retryMs: CHANGE_LOCK_RETRY_MS,
+              stalenessMs: CHANGE_LOCK_STALENESS_MS,
+            },
+            generationFacts: changeGenerationFacts,
+            capsule: {
+              append: (event) => {
+                const appended = changeCapsule.append({
+                  changeRef: event.changeRef,
+                  writer: "contract",
+                  kind: event.kind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                  runId: "contract-write",
+                });
+                if (appended.ok) return { ok: true, appended: appended.appended };
+                // T-3: a payload over the capsule's 4 KiB cap is the author's
+                // shape to change, not a platform fault: it answers the declared
+                // `change.budget.exceeded` identity (consequence `not_landed`)
+                // and names the cap and the split, instead of being contained as
+                // `fallback.internal` with consequence `unknown`.
+                if (appended.code === "capsule.payload-cap") {
+                  return {
+                    ok: false,
+                    code: "change.budget.exceeded",
+                    detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
+                  };
+                }
+                return { ok: false, code: appended.code, detail: appended.detail };
+              },
+              eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+              lastAppliedEventKey: (folder, kind) => {
+                const matching = readContractEvents(folder).filter((event) => event.kind === kind);
+                return matching[matching.length - 1]?.eventKey;
+              },
+              // F-10: a replay returns the allocations the applied event carries.
+              eventPayload: (folder, eventKey) =>
+                readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
+            },
+            evidence: {
+              hasVfact: (ref, id): boolean => {
+                const read = contractRead(ref);
+                return read.ok && read.document.facts.some((fact) => fact.id === id);
+              },
+              // F-27: the owner's signature is the T1 `change.classified` event
+              // `blockers answer --flag <flag>` appends, whose event key is the
+              // delivered `change.classified:<ref>:<flag>` identity. A contract
+              // classification derives a different key, so it is never mistaken
+              // for the owner's answer.
+              hasOwnerAnswer: (ref, flag): boolean => {
+                const located = contractStore.resolve(ref);
+                if (!located.ok) return false;
+                return readContractEvents(located.folder).some(
+                  (event) =>
+                    event.kind === "change.classified" &&
+                    event.eventKey === `change.classified:${ref}:${flag}`,
+                );
+              },
+            },
+            secretScan: (value) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+            gateNames: ciGateNames(),
+          },
+          request,
+        );
+      },
+      generatedBy: "contract set@0.1.0",
+      formPath: (ref) => `${cwd}/.ai/local/contracts/${ref}-form.yaml`,
+      writeForm: (path, text) => {
+        try {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, text, "utf8");
+          return true;
+        } catch {
+          return false;
+        }
+      },
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -7863,6 +8811,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? {}
         : { priorConfigurationDirectoryName: priorNames.configDirectoryName }),
       lint: lintRuntime,
+      // GH-435 F-5: the preflight runs before any reader and again at admission;
+      // its one gate event is the delivered `verify` writer's append.
+      preflight: {
+        preflight: preflightRuntime,
+        readHeadSha: () => commitRuntime.currentHead(),
+        capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
+      },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
       phase: committedPhaseRuntime,
       commit: commitOptions,
@@ -7903,6 +8858,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         change: changeArm,
       },
       decisions: { change: changeArm },
+      contract: contractRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {
@@ -7928,6 +8884,76 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           stalenessMs: CHANGE_LOCK_STALENESS_MS,
         },
         commit: commitTypedWrite,
+        // GH-435 F-10: the earlier-shape migration through the same contract
+        // store, host-local lock, generation facts, capsule runtime and
+        // delivered commit primitive as the typed write path.
+        migrate: async (request) => {
+          // Q-3: the production migrate runtime composes the same expectation
+          // the write, the lint and the preflight use. An unknown expectation
+          // (`undefined`) places the ledger's milestone verbatim instead of the
+          // synthetic `{ required: false }` rule that refused every
+          // milestone-carrying ledger.
+          const milestone = await resolveMilestoneExpectation(request.changeRef);
+          return runChangeMigrate(
+            {
+              store: contractStore,
+              repository: { commit: commitTypedWrite },
+              yaml: { parse: contractYamlParse },
+              lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+              lock: {
+                port: changeLockPort,
+                sleep: (milliseconds) => {
+                  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+                },
+                maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+                retryMs: CHANGE_LOCK_RETRY_MS,
+                stalenessMs: CHANGE_LOCK_STALENESS_MS,
+              },
+              generationFacts: changeGenerationFacts,
+              capsule: {
+                append: (event) => {
+                  const appended = changeCapsule.append({
+                    changeRef: event.changeRef,
+                    writer: "contract",
+                    kind: event.kind,
+                    eventKey: event.eventKey,
+                    payload: event.payload,
+                    runId: "state-migrate",
+                  });
+                  return appended.ok
+                    ? { ok: true, appended: appended.appended }
+                    : { ok: false, code: appended.code, detail: appended.detail };
+                },
+                eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+                eventPayload: (folder, eventKey) =>
+                  readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
+              },
+              headSha: () => commitRuntime.currentHead(),
+              readSource: (folder, ref) => {
+                const readText = (path: string): string | undefined => {
+                  try {
+                    return readFileSync(path, "utf8");
+                  } catch {
+                    return undefined;
+                  }
+                };
+                return {
+                  spec: readText(`${folder}/chg-${ref}-spec.md`),
+                  testPlan: readText(`${folder}/chg-${ref}-test-plan.md`),
+                  plan: readText(`${folder}/chg-${ref}-plan.yaml`),
+                  notes: readText(`${folder}/chg-${ref}-pm-notes.yaml`),
+                };
+              },
+              role: "pm",
+              ...(milestone === undefined ? {} : { milestone }),
+              // S-1: the conversion compacts with the same gate names the
+              // contract write and the lint compose, so a verify slot becomes a
+              // citation of the definition rather than an inline command.
+              gateNames: ciGateNames(),
+            },
+            request,
+          );
+        },
       },
       dispatch,
       verify: {
@@ -8518,6 +9544,10 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
     bodyStyle: "slug" | "numeric";
     widths: readonly number[];
     scoped: boolean;
+    homes?: readonly { readonly scope: string; readonly allocator: string }[];
+    allocationWidth?: number;
+    status?: string;
+    allocatable?: boolean;
   }[] = [];
   for (const raw of Array.isArray(record(values).rows) ? (record(values).rows as unknown[]) : []) {
     const row = record(raw);
@@ -8530,7 +9560,27 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
           (width): width is number => typeof width === "number",
         )
       : [];
-    rows.push({ prefix, bodyStyle, widths, scoped: row.scoped === true });
+    const homes: { scope: string; allocator: string }[] = [];
+    if (Array.isArray(row.homes)) {
+      for (const rawHome of row.homes as unknown[]) {
+        const home = record(rawHome);
+        if (typeof home.scope === "string" && typeof home.allocator === "string") {
+          homes.push({ scope: home.scope, allocator: home.allocator });
+        }
+      }
+    }
+    rows.push({
+      prefix,
+      bodyStyle,
+      widths,
+      scoped: row.scoped === true,
+      ...(homes.length === 0 ? {} : { homes }),
+      ...(typeof widthsRecord.allocation === "number"
+        ? { allocationWidth: widthsRecord.allocation }
+        : {}),
+      ...(typeof row.status === "string" ? { status: row.status } : {}),
+      ...(row.allocatable === false ? { allocatable: false } : {}),
+    });
   }
   return {
     schemaVersion:

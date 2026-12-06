@@ -12,7 +12,7 @@ Authoring templates for all document types used in this repository.
 
 Templates define the **structure** (sections, front-matter, ordering) for each document type. They are:
 
-- **Read by agents at runtime** — `@spec-writer`, `@plan-writer`, `@test-plan-writer`, and `@doc-syncer` use these as structural guides.
+- **Read by agents at runtime** — `@doc-syncer` and `@decision-advisor` use their templates as structural guides; `@contract-author` writes the change contract through the `contract` family, whose machine schema and printed form are its structural guide.
 - **Used by humans** — Copy a template when authoring a new document manually.
 
 Agent prompts define quality rules and domain-specific logic; templates define only structure. If a template is absent, agents fall back to their embedded default structure.
@@ -21,12 +21,12 @@ Agent prompts define quality rules and domain-specific logic; templates define o
 
 | Template | Purpose |
 |----------|---------|
-| `change-spec-template.md` | Change specification (`chg-<workItemRef>-spec.md`) |
+| `change-spec-template.md` | Earlier-shape change specification (`chg-<workItemRef>-spec.md`); the current change artifact is the tool-written contract |
 | `decision-record-template.md` | Decision records of all types (ADR/PDR/TDR/BDR/ODR) |
 | `feature-spec-template.md` | Feature specifications for `doc/spec/features/` |
 | `test-spec-template.md` | Test specifications for `doc/quality/test-specs/` |
-| `test-plan-template.md` | Per-change test plans (`chg-<workItemRef>-test-plan.md`) |
-| `implementation-plan-template.md` | Per-change implementation plans (`chg-<workItemRef>-plan.yaml`, `delivery.plan.v1`) |
+| `test-plan-template.md` | Earlier-shape per-change test plans (`chg-<workItemRef>-test-plan.md`) |
+| `implementation-plan-template.md` | Earlier-shape per-change implementation plans (`chg-<workItemRef>-plan.yaml`, `delivery.plan.v1`); a contract's `work` section is the plan source |
 | `north-star-template.md` | Product north star document (`doc/overview/01-north-star.md`) |
 | `pr-instructions-template.md` | PR/MR platform instructions (`.ai/agent/pr-instructions.md`) |
 

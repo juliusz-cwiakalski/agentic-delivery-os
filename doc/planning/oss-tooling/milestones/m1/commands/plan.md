@@ -25,11 +25,15 @@ the ready-for-development gate; `overlap` answers sequence versus
 parallel mechanically with the overlapping paths named; `diff` reports
 declared scope against the actual branch diff.
 
-A legacy `chg-<ref>-plan.md` stays readable during the transition and is
-answered with the classified `plan.format.legacy-markdown` verdict; it
-is never schema-valid. When both files exist, the YAML plan wins and the
-verdict discloses the artifact it read. All three subcommands are
-read-only and deterministic.
+A change folder holding a contract and no plan artifact resolves the
+contract projection at the delivered seam: the plan is synthesized from
+the contract's `work` section, the read names `origin:
+"contract-projection"`, and the artifact `validate` echoes is
+`chg-<ref>-contract.yaml`. The contract wins whenever both exist, so
+`plan.artifact.missing` is reserved for a folder holding neither a plan nor
+a contract. A legacy `chg-<ref>-plan.md` stays readable and is answered
+with the classified `plan.format.legacy-markdown` verdict; it is never
+schema-valid. All three subcommands are read-only and deterministic.
 
 ## OPTIONS
 

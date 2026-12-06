@@ -1,0 +1,47 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-999"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Fixture contract"
+kind: "fix"
+milestone: none
+goal:
+  statement: "The fixture is a valid stored contract."
+  docs: none
+  scope:
+    in:
+      - "One declared fixture under tests/fixtures/contract/valid/."
+    interfaces: []
+  nonGoals: []
+criteria:
+  - { id: "AC-01", type: "property", statement: "The fixture parses and re-emits." }
+facts: []
+decisions:
+  taken: []
+  openQuestions: []
+proofs:
+  obligations: []
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Prove the fixture parses"
+      goal: "One phase proves the fixture."
+      criteria: ["AC-01"]
+      paths:
+        - "tests/fixtures/contract/valid/minimal.yaml"
+      steps:
+        - id: "PH-01-S01"
+          action: "Assert the fixture parses and re-emits."
+          verify: [{ gate: "pnpm check" }]
+      verify: [{ gate: "pnpm check" }]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - { name: "reader", readBy: ["coder"], text: "One declared note." }

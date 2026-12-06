@@ -4,6 +4,14 @@
   "capturedAt": "2026-12-03",
   "agents": [
     {
+      "name": "acceptance-author",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
       "name": "bootstrapper",
       "mode": "all",
       "declares": false,
@@ -462,6 +470,14 @@
       "expectedRules": []
     },
     {
+      "name": "contract-author",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
       "name": "decision-advisor",
       "mode": "all",
       "declares": false,
@@ -637,14 +653,6 @@
     },
     {
       "name": "meeting-organizer",
-      "mode": "all",
-      "declares": false,
-      "tools": [],
-      "permission": [],
-      "expectedRules": []
-    },
-    {
-      "name": "plan-writer",
       "mode": "all",
       "declares": false,
       "tools": [],
@@ -841,22 +849,6 @@
       "expectedRules": []
     },
     {
-      "name": "spec-writer",
-      "mode": "all",
-      "declares": false,
-      "tools": [],
-      "permission": [],
-      "expectedRules": []
-    },
-    {
-      "name": "test-plan-writer",
-      "mode": "all",
-      "declares": false,
-      "tools": [],
-      "permission": [],
-      "expectedRules": []
-    },
-    {
       "name": "toolsmith",
       "mode": "all",
       "declares": true,
@@ -953,7 +945,7 @@
     },
     {
       "name": "plan-change",
-      "description": "Interactive change-planning session to prepare context for /write-spec."
+      "description": "Interactive change-planning session to prepare context for /write-contract."
     },
     {
       "name": "plan-decision",
@@ -1001,27 +993,15 @@
       "subagent": true
     },
     {
+      "name": "write-contract",
+      "description": "Write the change contract through the contract author",
+      "agent": "contract-author",
+      "subagent": true
+    },
+    {
       "name": "write-decision",
       "description": "Generate a Decision Record (ADR/PDR/TDR/BDR/ODR) from planning context, rendered proportionally by rigor.",
       "agent": "decision-advisor"
-    },
-    {
-      "name": "write-plan",
-      "description": "Generate or update implementation plan",
-      "agent": "plan-writer",
-      "subagent": true
-    },
-    {
-      "name": "write-spec",
-      "description": "Generate canonical change specification",
-      "agent": "spec-writer",
-      "subagent": true
-    },
-    {
-      "name": "write-test-plan",
-      "description": "Generate or update change test plan",
-      "agent": "test-plan-writer",
-      "subagent": true
     }
   ]
 }

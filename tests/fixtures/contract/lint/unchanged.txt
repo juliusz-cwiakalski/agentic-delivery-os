@@ -1,0 +1,1 @@
+The declared write path the path fixture never touches.

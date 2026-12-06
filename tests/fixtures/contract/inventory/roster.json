@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "contract.inventory.v1",
+  "agents": [
+    "acceptance-author",
+    "bootstrapper",
+    "ceo",
+    "ceo-assistant",
+    "coder",
+    "committer",
+    "contract-author",
+    "decision-advisor",
+    "decision-critic",
+    "designer",
+    "doc-syncer",
+    "editor",
+    "external-researcher",
+    "fixer",
+    "image-generator",
+    "image-reviewer",
+    "meeting-organizer",
+    "pm",
+    "pr-manager",
+    "readiness-reviewer",
+    "review-feedback-applier",
+    "reviewer",
+    "runner",
+    "toolsmith"
+  ],
+  "commands": [
+    "apply-review-feedback",
+    "bootstrap",
+    "check",
+    "check-fix",
+    "check-readiness",
+    "commit",
+    "design",
+    "plan-change",
+    "plan-decision",
+    "pr",
+    "review",
+    "review-decision",
+    "review-deep",
+    "review-remote",
+    "run-plan",
+    "sync-docs",
+    "write-contract",
+    "write-decision"
+  ],
+  "retired": {
+    "agents": ["spec-writer", "plan-writer", "test-plan-writer"],
+    "commands": ["write-spec", "write-test-plan", "write-plan"]
+  },
+  "seats": {
+    "inherited": {
+      "contract-author": {
+        "from": "plan-writer",
+        "delivery": {
+          "model": "zai-coding-plan/glm-5.4",
+          "pacingClass": "judgment",
+          "capability": "text-only"
+        },
+        "paid": {
+          "model": "deepseek/deepseek-flash",
+          "pacingClass": "judgment",
+          "capability": "text-only"
+        }
+      },
+      "acceptance-author": {
+        "from": "test-plan-writer",
+        "delivery": {
+          "model": "deepseek/deepseek-flash",
+          "pacingClass": "judgment",
+          "capability": "text-only"
+        },
+        "paid": {
+          "model": "deepseek/deepseek-flash",
+          "pacingClass": "judgment",
+          "capability": "text-only"
+        }
+      }
+    },
+    "models": {
+      "delivery": [
+        "deepseek/deepseek-flash",
+        "zai-coding-plan/glm-5.3-flash",
+        "zai-coding-plan/glm-5.4"
+      ],
+      "paid": ["deepseek/deepseek-flash"]
+    }
+  }
+}

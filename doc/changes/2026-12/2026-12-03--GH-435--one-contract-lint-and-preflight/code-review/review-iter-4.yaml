@@ -1,0 +1,804 @@
+# GH-435 code review, iteration 4 (local mode). Written by the reviewer; the only file it writes.
+# `F-<n>`, `N-<n>` and `R-<n>` keep earlier identifiers; `Q-<n>` is new in this iteration.
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-435
+branch: feat/GH-435/one-contract-lint-and-preflight
+head: 240c959cb5f27fef5de3ba6656540a6f716d9679
+head_matches_expected: true
+base_branch: main-tools
+base_commit: cb7bea32211d2c4d61aea1a3e6aab4bc3bf17262
+iteration_3_head: 6a95c512f2232dbbf9db1e3464a4b254ee7d7428
+remediation_range: 6a95c512f..240c959cb (1dfda807e carries plan v1.10 and spec v1.11; f70eb2f4a is the merge; the code increments are 2ee40515a and 3b5fdccaa; the record items 4fbffc88f; the gate fixes 29e26b852 and 853a05b33; the evidence note 240c959cb; plan phase 17)
+status: FAIL
+summary: >-
+  FAIL, so the lane stops for the owner as plan phase 17 provides; no phase 18 is proposed here.
+  Thirteen of the fifteen iteration-3 identifiers close; F-38 and R-10 persist as record
+  items. The four mediums of iteration 3 are closed as they were written: a dropped
+  identifier is never re-minted and `contract ids` reports the true minting revision for every
+  per-prefix allocation; an unknown milestone expectation is honoured and disclosed at the write,
+  the lint and the preflight and the write lands offline; a replayed `revise` returns exactly
+  what its first run returned, immediate or stale, minting or not; the literal walk is capped
+  at eighty searches and the real `preflight` over a checkout of this change's size takes 11.8
+  to 13.1 s of NFR-7's 60 s. The residue is not a regression of phase 17: it was there before
+  and no earlier iteration reached it, because the suites call the handler directly where this
+  review ran the real entrypoint. `state migrate` never answers with its declared success
+  through the entrypoint: a landed conversion reports `fallback.internal` with consequence
+  `unknown` and `--dry-run` prints nothing (Q-2, high); with the production runtime it also
+  refuses every milestone-carrying ledger with the false claim that the ticket carries no
+  milestone, the synthetic rule N-14 was closed for, at a fourth site (Q-3, medium); and a step
+  the tool minted is re-minted for other content after a `set` drops it, on both write paths
+  (Q-1, medium). The merge f70eb2f4a is sound: each of its six resolved paths keeps every line
+  both sides added, the alias baseline is an exact cell-by-cell union, and the two specification
+  pages read as single documents. No facet an earlier iteration passed regresses. This record
+  carries 15 findings (1 high, 2 medium, 8 low, 4 info) and no critical.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 8
+  info: 4
+spec_compliance: FAIL
+plan_compliance: FAIL
+criteria_unsatisfied:
+  - "AC-F10-3 (`--dry-run` prints the mapping; a conversion is success data): through the real entrypoint every `state migrate` answers `fallback.internal`, before and after the conversion commit lands (Q-2)"
+  - "AC-F10-3, DEC-21 (unknown is not none): `state migrate` refuses a ledger that carries a milestone with `change.migrate.loss: the ticket carries no milestone`, because the production migrate runtime supplies no expectation and change-migrate.ts:321 substitutes the synthetic rule (Q-3)"
+  - "NFR-12, RSK-4 (0 reused stored identifiers across revisions; allocation monotonic): a tool-minted `PH-<nn>-S<nn>` is re-minted for other content after a `set` drops it, through `set` and through `revise` (Q-1); a `set` form that names a dropped identifier lands it again for new content (Q-14)"
+  - "DM-4 as amended in spec v1.11 (`unique within one command envelope`): one report of thirty misses carries five identifiers under two different misses each (F-38)"
+  - "NFR-4, NFR-5, NFR-7, AC-F5-7 and the current-truth sentences in doc/spec/features/feature-preflight.md:28 and :55 and feature-contract.md:219 and :229 (no network call, no credential): the production lint, preflight and every contract write read the tracker once through `resolveMilestoneExpectation`, and the preflight reads it again for the typed block; a tracked record item (R-10, Q-5), unchanged by this round"
+criteria_judged_satisfied_by_real_entrypoint_or_probe:
+  - "N-8 as iteration 3 wrote it, AC-F2-5, F-3 for every per-prefix allocation and the minting revision (scenarios A, B, C, E, F)"
+  - "N-14 as iteration 3 wrote it, DEC-21, NFR-5's degraded mode at the write, the lint, the preflight and `classify` (A-01..A-06, B-01..B-04, C-01..C-04); AC-F2-6 for a stale identifier still refuses"
+  - "NFR-2, AC-F3-3 for every replayed write: non-minting and minting `revise`, minting `set`, `add`, `classify`, immediate and stale (P1, P2, P4, P5, S1, S2, S3); AC-F3-2 for the alias mapping on a replay (P5, S1); AC-F2-6 for a dropped identifier named by `revise` or carried by an `add` (ST-03, ST-04)"
+  - "NFR-7, AC-F5-4 for the literal phase on this change's size: eighty searches, both caps disclosed, 11.8 to 13.1 s end to end over a 368-path checkout"
+  - "AC-F4-1 and G-4 for the lint's path step in its three states after the round's edits (n1.sh), and R-5's one-character `?` in that step (g1, g2, g3, g4, g6)"
+  - "AC-F11-2 for a present typed block through the production composition over an injected transport (the composition suite, 26 pass)"
+  - "re-run green in the touched areas: R-2, R-4, R-6, R-7, R-8, R-9, N-17"
+closure:
+  - id: N-8
+    status: "closed (its named subject: per-prefix allocation and the minting revision)"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/n8.sh and n8c.sh. Iteration 3's exact scenario: set (AC-01);
+      add two id-less criteria (AC-02, AC-03 at revision 2); a set storing AC-01 alone
+      (revision 3); an id-less add of new content -> AC-04 at revision 4; `contract ids` prints
+      AC-01@1 and AC-04@4. The same holds when a SECTIONED set minted the dropped identifiers
+      (B: AC-04, then AC-05 from a set), when the FIRST WRITE minted them (C: AC-04), for facts
+      (E: VFACT-03) and for phases (F: PH-03 and PH-03-S01). Static: `historicAllocationIds`
+      (contract-write.ts:1397) reads every `contract.written` payload under the lock and the two
+      allocation calls receive the union (contract-write.ts:234, :1150); the staleness checks
+      still read the current document alone (contract-write.ts:1172, :1227), and through the
+      real entrypoint (tmp/gh435-r4/stale.sh) `revise --id AC-02` and an `add` naming the
+      dropped AC-02 both refuse `change.ref.unresolved: the identifier AC-02 is unknown or
+      stale; existing identifiers: AC-01, ...; next: contract ids GH-928`.
+      The rule does not reach step groups: carried as Q-1. A `set` form can still bring a
+      dropped identifier back for new content: Q-14. The history's own fragility: Q-7.
+  - id: N-14
+    status: closed (the three sites the finding names)
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/n14.sh. Offline (no pm-notes milestone, no credential) a
+      milestone-carrying `contract set` lands and is committed (A-01); `lint change` passes and
+      its report carries disclosures [the milestone source is unreadable; the milestone rule was
+      not applied] (A-02); `preflight` passes and carries the same disclosure (A-03);
+      `contract classify --confirm contract` lands (A-04); `contract add` and `contract revise`
+      land (A-05, A-06). A KNOWN expectation still rules: with a pm-notes milestone and the
+      tracker unreadable a wrong milestone is refused at the write and nothing is stored (B-01),
+      and a met expectation yields no disclosure (B-03, B-04). After the pm-notes milestone is
+      removed the lint and the preflight pass with the disclosure and a classification lands
+      (C-01..C-03). Static: no `?? { required: false }` remains at contract-write.ts or
+      lint-change.ts. One remains on the migrate path: carried as Q-3. The disclosure reaches
+      the machine reports only: carried as Q-9.
+  - id: R-1
+    status: closed
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/replay.sh and replay2.sh. A non-minting revise returns
+      allocations [] on its first run (P1-02) and `replayed: true, allocations: []` immediately
+      (P1-03) and after a later write landed (P1-05, events 4 -> 5 for the later write only). A
+      revise that MINTS returns the same allocation on replay: a new step (P2: [PH-01-S02],
+      immediate) and a supersede successor (S3: [DEC-02], immediate and after a later write
+      landed). The
+      comment at contract-write.ts:1426 is wrong about that second case: Q-10.
+  - id: R-3
+    status: closed
+    evidence: >-
+      real entrypoint end to end over an isolated clone of this head with main-tools at
+      cb7bea322 (tmp/gh435-r4/perf.sh): a 368-path diff derives 80 literals (40 path-derived,
+      40 changed-line); the literal check reports `checked=80`, 467,680 files read and both caps
+      (`the 40-literal cap truncated the changed-line set; the 40-literal cap truncated the
+      path-derived set`); three runs take 11.8 s, 13.1 s and 13.0 s against NFR-7's 60 s. The
+      replica over the same diff (lit-cost.ts) gives 11.3 to 12.7 s against iteration 3's
+      38.7 s. The walk count is pinned by preflight-literals.test.ts and contract-performance
+      .test.ts (`walks` equals the literal count, with a search that reads one file).
+  - id: R-2
+    status: closed
+    evidence: >-
+      real entrypoint (P6-01..P6-03): `contract classify GH-965 --confirm contract --role pm` on
+      a change with no contract -> exit 1 `change.schema.invalid: no contract is stored for
+      GH-965; write it with contract set first; next: contract set GH-965`, the same first
+      action `contract add` names; no receipt is mentioned. With a committed blob and the file
+      removed by hand the refusal is `change.file.diverges` (P6b-03), which is the right code
+      for that state.
+  - id: R-4
+    status: closed
+    evidence: >-
+      static and suite: readCommentBodies (client.ts:407-455) follows `?per_page=100&page=n`
+      for at most ten pages, stops on a short page, and returns `undefined` on a failed request,
+      a non-array body or a full tenth page, so the typed-block state is `unreadable` and never
+      `absent` for a block past the first hundred comments. github-collection.test.ts gains the
+      present set, the hundred-and-first comment from the second page, a failed request and a
+      non-array body (30 pass). Not pinned: the bound itself (a full tenth page).
+  - id: R-5
+    status: closed
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/glob.sh. Declared `pr?be.ts` with `pr1be.ts` present: lint
+      pass, paths pass (g1). With `pr12be.ts` present: lint exit 1 `change.ref.unresolved at
+      work.phases[0].paths[0].path` (g2). Iteration 3's exact case, `pr??be.ts` against
+      `pr1be.ts`: lint exit 1 (g3); against `pr12be.ts`: pass (g4). `probe?.ts` against
+      `probe.ts`: exit 1, so `?` is never zero characters (g6). Both `?`-to-`*` replacements
+      are gone (lint-change.ts:468, production.ts:3641) and `globToRegExp` maps `?` to `[^/]`
+      (plan-paths.ts:24). The preflight passes all six by design: it holds no phase-path check
+      (Q-11). The staging scope does not follow the lint for a `?`-only glob: Q-8.
+  - id: R-6
+    status: closed by declaration
+    evidence: >-
+      tmp/gh435-r4/scope-check.ts: the plan holds 17 phases; of the branch's 368 changed paths,
+      354 lie outside the change folder and 0 are declared by no phase. The eight paths R-6
+      names were all touched in 8c36cbaa5..1dfda807e and are all declared now, each by phase 17
+      among others. The phase-16 count is corrected in a pm-notes note (47, not 46). `plan diff`
+      cannot report it: its `readDiff` port is composed nowhere in production
+      (verification.plan_diff). Phase 17's own range leaves four paths outside phase 17's own
+      scope: Q-6.
+  - id: R-7
+    status: closed
+    evidence: >-
+      real entrypoint (P5, S1): `contract add` with alias `sync` -> allocations [AC-02],
+      aliases {sync: AC-02}; the same command immediately, and again after a later write landed
+      (events 3 -> 4 -> 4, HEAD unchanged) -> `replayed: true, allocations: [AC-02], aliases
+      {sync: AC-02}`; two aliases replay with both mappings (P5-05, P5-06). The applied event
+      carries `aliases` beside `allocations` (the capsule read in each probe). The member is
+      declared on both contracts (capsule.ts:124, change.ts:281), stated on the capsule page,
+      and the exact key-set assertion, the light-card pin and payload-keys.json follow it. No
+      alias token survives in the stored file.
+  - id: R-8
+    status: closed
+    evidence: >-
+      github-collection.test.ts drives `readWorkItemObservation(.., { includeComments: true })`
+      over the real adapter for a present set, the hundred-and-first comment, a failed comments
+      request and a non-array body (30 pass). The composition suite injects a transport that
+      answers the issue and a typed-block comment and asserts the composed `preflight` reports
+      `typed-block: pass` (26 pass across the five composition suites). No suite pins the
+      ten-page bound.
+  - id: R-9
+    status: closed
+    evidence: >-
+      lint(1) (lint.md:114-126) names the six warning kinds, the start-of-delivery condition and
+      the milestone disclosure; feature-contract.md:217 states the same in one bullet beside the
+      Events bullet. LINT_CHANGE_WARNING_KINDS holds exactly those six (lint-change.ts:64-71).
+      The Events bullet beneath it is behind the capsule page: Q-13.
+  - id: F-34
+    status: closed as a record item (the criterion it reconciled is the subject of Q-2)
+    evidence: >-
+      spec v1.11 (1dfda807e, revision row by @spec-writer): AC-F10-3, DEC-16 and RSK-3 state
+      that the conversion commit's parent is the backup and that no additional empty commit is
+      created; the refusals and the idempotence clauses are unchanged. The test reads the
+      parent's tree (state-migrate.test.ts:348-353) and the suite passes (45 in its group). One
+      clause of the new wording overstates (Q-4), and the behaviour AC-F10-3 describes is not
+      reachable through the real entrypoint (Q-2).
+  - id: F-38
+    status: persistent (record)
+    evidence: see the finding below.
+  - id: N-17
+    status: closed
+    evidence: >-
+      the composition suite is driven through `runCli` and now carries a refused COMMIT (an
+      empty git identity for one invocation; zero bytes, no event, the same HEAD), the
+      owner-answer gate for removing an owner flag (`change.role.forbidden` naming the owner's
+      answer) and a present typed block over an injected transport; `eventPayload` is part of
+      the write harness. The header still lists F-31 and F-32, which no case asserts.
+  - id: R-10
+    status: persistent (in part)
+    evidence: see the finding below (Q-5).
+closure_counts:
+  total: 15
+  closed: 13
+  persistent: 2
+  closed_with_a_new_residual_finding:
+    - N-8
+    - N-14
+    - R-1
+    - R-5
+    - R-6
+    - F-34
+regressions_checked: >-
+  Each surface the round touched, at HEAD, through the real entrypoint in scratch repositories
+  under tmp/gh435-r4 unless named otherwise. No regression of phase 17 was found. Allocation:
+  correct for every per-prefix path (N-8), wrong for step groups since before this round (Q-1).
+  The milestone rule: applied when the expectation is known, absent and disclosed when it is
+  not, at the write, the lint, the preflight and `classify` (N-14); the synthetic rule still
+  rules `state migrate` (Q-3). Replay identity: correct for set, add, revise and classify,
+  immediate and stale, minting and non-minting, alias-carrying and not (R-1, R-7). The literal
+  walk: bounded at eighty searches with both caps named, measured end to end (R-3). The alias
+  payload: one declared optional member, returned on replay (R-7). Glob matching: `?` is one
+  character in the lint's path step and in the production walk (R-5); the staging scope never
+  treated a `?`-only pattern as a glob and still does not (Q-8, pre-existing). The comment
+  read: paged to a bound, unknown past it (R-4). The composition: the five composition suites
+  and the install, GitLab and peak-day suites of the merged base pass, and through the real
+  entrypoint `install status` answers with its `definitions` member, `provider parks list`
+  answers, and the root help lists 36 commands with GH-415's `install` sentence beside
+  `contract`, `preflight` and `sync`. The two document pages state what the code does (R-9).
+  No golden moved. The pins that moved, moved with cause and stay exact: the `contract.written`
+  key set gains `aliases` on both contracts, the capsule page, the light-card pin and
+  payload-keys.json (R-7); the alias baseline gains GH-415's `install` line and one provenance
+  sentence, with its clause constant added in 853a05b33 (the merge); the gitattributes test
+  admits exactly one `-text` line beside its three collapse patterns and still pins the total
+  (the merge). No delivered assertion was weakened: the only `expect` lines removed in the six
+  commits are `toBeGreaterThan(0)` -> `toBe(literals.length)` plus an exact walk count,
+  `toHaveLength(3)` -> `toHaveLength(4)` for a write the test adds, and the key-set pin that
+  follows the new member; 29e26b852 is formatting only. The receipt and the history both read
+  the working-tree capsule with no integrity check, so a capsule emptied by damage fails open
+  (Q-7).
+judgements:
+  - subject: "the merge f70eb2f4a (six resolved paths)"
+    verdict: sound; no finding against it
+    reason: >-
+      `git merge-tree --write-tree 1dfda807e cb7bea322` re-creates exactly six conflicts:
+      .gitattributes (add/add), doc/spec/features/feature-agents-and-commands.md,
+      doc/spec/features/feature-cli-entrypoint.md, packages/cli/src/production.ts,
+      packages/core/src/index.ts and tests/fixtures/entrypoint/alias-baseline.json. For each,
+      every line either side added against the merge base aaf901ca6 is present in the merge and
+      at HEAD, and no line either side removed is back (tmp/gh435-r4/union-check.sh, re-run against
+      HEAD). The only lines that are not a plain union are deliberate recombinations: the one
+      `node:path` import both sides had merged (ours also carries `isAbsolute`); the
+      `related_changes` arrays, unioned; `last_updated`, the later date; the F-11 label, which
+      both sides added, resolved by keeping GH-415's `Installed definitions (F-11)` and
+      numbering our bullet `F-12`, which nothing elsewhere cites; and the alias baseline's help
+      cell, where the non-`install` command lines equal ours (`contract` and `preflight`
+      present), the `install` line equals theirs, the prefix and the other two cells are
+      byte-equal to both sides, and `capturedFrom` is unchanged. The two specification pages
+      read as single documents: the summary says thirty-six families, the `install` paragraphs
+      carry GH-415, the `provider`, `sync` and state/decisions paragraphs carry our
+      renumbering, and one F-10 bullet carries our contract-author sentence. The 23 paths git
+      merged without a conflict were read where both sides wrote: `.jaiship/config.yaml` holds
+      the day-aware windows and our seats and allowlist; the base's behaviour survives beside
+      ours (178, 305, 162 and 78 pass across the install, GitLab, peak-day and entrypoint
+      groups, and the smoke above). The three lines of ours that HEAD no longer carries in
+      production.ts are the ones phase 17 replaced on purpose (the N-14 composition, the R-5
+      replacement and its comment). No conflict marker remains. Two notes: the merge commit on
+      its own is red on TC-SHOW-002 (Q-12), and the history incident the pm-notes records is
+      as described: the orphan faf911e12 has the merge as its parent and differs from 2ee40515a
+      by exactly tests/structure/contract-gitattributes.test.ts, so no phase-17 content was
+      lost.
+  - subject: "R-10's residual: record wording parked with owners until phase 10"
+    verdict: >-
+      acceptable in principle and not by itself a reason to hold the review gate; as delivered
+      the carrier is wrong in one owner and short by four rows of the
+      change specification and two current-truth pages (Q-5, low)
+    reason: >-
+      Parking is sound for pure record wording whose behaviour this review has verified: the
+      EVT rows, step 4's condition, AC-F4-2's first-word reading and the contract-author prompt
+      change no code, each has a deadline (before phase 10), and phase 17's exit criterion asks
+      only for a carrier that names every one with its owner, which one pm-notes note does
+      (lines 2194-2203). Three conditions make it acceptable: one owner that exists in the
+      harness and owns the document; a list that is complete; and no code defect hidden in a
+      parked row. The first fails for AC-F4-2: the note routes it to @toolsmith, which writes
+      prompts and not the change specification; the plan routes it to @contract-author, which
+      is not installed on the harness this lane runs (the global agents carry spec-writer and
+      not contract-author until this change lands); and v1.11 was in fact written by
+      @spec-writer. The second fails: AC-F5-7 carries the same no-network letter as NFR-4,
+      NFR-5 and NFR-7; DEC-21, DM-1 and AC-F1-1 have no sentence for an unknown expectation;
+      and two current-truth pages deny the tracker read outright. The third holds for the
+      parked rows but not for F-38, whose landed text is untrue (F-38). Q-1, Q-2 and Q-3 are
+      code and cannot be parked.
+facets: >-
+  No regression in the facets iterations 1 to 3 passed. Targeted runs on 240c959cb with
+  GIT_CONFIG_GLOBAL=/dev/null (tmp/gh435-r4/run-targeted.sh; logs under tmp/gh435-r4/targeted/,
+  counts in targeted-summary.txt); the 20-minute aggregate was not re-run, as instructed. The
+  bridge (AC-F7-5, DM-10): contract-scope-bridge, commit-staging-scope, phase-staging-scope,
+  cross-repository-contract, the commit envelope golden and the commit act and command suites
+  70 pass across seven files; contract-scope.ts, edge.ts, phase.ts and commit-staging.ts are
+  untouched by the six commits after the merge. The lint's path step after this round's edits
+  to lint-change.ts, in its three states through the real entrypoint (tmp/gh435-r4/n1.sh):
+  pre-delivery exit 0, one of two declared write paths delivered exit 1
+  `change.paths.unmodified at work.phases[0].paths[1]`, both delivered exit 0.
+  AC-F9-1..AC-F9-6: the roster and seat pins, the seat inheritance, the
+  plugin currency, the agent and prompt inventories and v1-frontmatter 78 pass; harness-seat-binding 0 findings
+  over 24 roster agents; the generated plugin current. AC-G1-12: contract-lifecycle-name and
+  the twelve phase-family suites 95 pass across 13 files.
+  NFR-9: id-prefix-register 27 rows, 33 grandfathered, 24 exemptions, 0 findings. NFR-15:
+  error-table-sync `source, documented table, and fixtures agree`. NFR-16: the build under
+  `pnpm build` exits 0 and re-emits no file, `tsc -p tests/types/tsconfig.json` exits 0,
+  help-guide-coverage `all prompt-required commands covered`, v1-frontmatter 42 files and 0
+  violations, prompt-conformance 16 prompts clean. The merged base beside ours: base-install
+  178, base-gitlab 305, base-peak-days 162, base-entrypoint 78, all 0 fail. Phase 17's verify
+  lines 1 to 5: 35, 17, 3, 30 and 26 pass with 0 fail, the counts the pm-notes note records;
+  contract-schema-examples `2 examples valid, 1 negative fixture refused`, forbidden-literals
+  exit 0, the range gate PASS over 83 commits, `git diff --check` clean, `plan validate` valid
+  (artifact yaml:chg-GH-435-plan.yaml), `lint plan` exit 0, and `lint GH-435` exit 0 on the
+  final evidence note.
+verification:
+  head: 240c959cb (matches the expected head; `git status --porcelain` shows only this record)
+  entrypoint: bun packages/cli/bin/jaiship.ts --json, which composes the HEAD source through the production composer; the built dist was verified current by a rebuild (the 550 dist .js files hash identically before and after `pnpm build`, exit 0)
+  scratch_repositories: "under tmp/gh435-r4, built by the probe scripts from the iteration-3 library, each mirroring the production inputs (.jaiship/config.yaml with its allowlist, the CI workflow, the register and a pm-notes file). Directory names were reused across probes, so a directory holds the last probe that used its name; the captured evidence is in out-*.json and out-*.txt, and each script rebuilds its repositories from nothing when re-run"
+  isolated_clone: "tmp/gh435-r4/clone, a `git clone --local --no-hardlinks` of this repository at 240c959cb with a local main-tools at cb7bea322, used only for the end-to-end preflight timing and the composition smoke; nothing in it reaches the reviewed repository"
+  entrypoint_probes: "n8.sh, n8c.sh, n8d.sh (N-8); stale.sh (a dropped identifier named again); n14.sh (N-14); mig.sh, mignone.sh (the migrate site); replay.sh, replay2.sh (R-1, R-7, R-2, the dirty-tree migration); glob.sh (R-5); n1.sh (the lint's path step, a regression guard); perf.sh (R-3 end to end); capsule.sh (a damaged capsule); console logs in tmp/gh435-r4/out-*.txt and the envelopes in tmp/gh435-r4/out-*.json"
+  in_process_probes: "lit-cost.ts (R-3 over this change's real diff); rfind.ts and rfind-report.ts (F-38); scope-check.ts (all seventeen phases, then phase 17's own scope); qglob.ts (Q-8)"
+  merge: "tmp/gh435-r4/union-check.sh (each side's added and removed lines against the merge and against HEAD), a cell-by-cell comparison of the alias baseline against both parents, and `git merge-tree --write-tree` to enumerate the true conflicts"
+  targeted: see facets; tmp/gh435-r4/targeted-summary.txt
+  aggregate: not re-run; 14,912 pass / 4 skip / 0 fail at 853a05b33 per the caller's statement, and 240c959cb differs from it by one pm-notes commit
+  plan_validate: verdict valid, artifact yaml:chg-GH-435-plan.yaml; lint plan exit 0
+  plan_diff: "still unusable, and not for a reason this change owns: `createPlanCommandRuntime({ changesDirectory, fs: notesFs })` (production.ts:3353) composes no `readDiff`, so the default port refuses and `plan diff <ref>` answers `input.value.rejected: repository diff for <ref> could not be read` for every ref, with or without `--against`; the wiring is identical at cb7bea322"
+  working_tree: no delivered file was modified; nothing was committed; the clone and the scratch repositories live under the ignored tmp/ tree
+plan_gaps:
+  OPEN_PHASES:
+    - review_fix (lifecycle 8) is open in the host registry (`phase list GH-435` shows the seven earlier phases complete); this review is its content
+    - plan phases 15, 16 and 17 record their completion in pm-notes notes that name their commits and verify results; phase 14 has no note of its own (not re-litigated)
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION:
+    - "four paths phase 17's commits touched are outside phase 17's declared scope, all four declared by earlier phases: packages/core/src/contracts/change.ts (the second declaration of the `contract.written` key set, R-7), packages/core/src/index.ts (the MAX_PATH_LITERALS export, R-3), tests/structure/contract-gitattributes.test.ts and tests/checks/provider-alias-baseline.test.ts (the two merge adaptations); the first two are disclosed nowhere (Q-6)"
+    - "eight of phase 17's declared entries were not touched, among them preflight-typed-block.test.ts and contract-idempotency.test.ts, which the scope lists for R-4 and for R-1 and R-7"
+  exit_criteria_unmet:
+    - "phase 17, criterion 2 (N-8): `an identifier an earlier revision stored is never re-minted for other content after a set drops it` is unmet for step groups (Q-1)"
+    - "phase 17, criterion 3 (N-14): `no synthetic { required: false } is applied anywhere` is unmet at change-migrate.ts:321 (Q-3)"
+    - "phase 17, criterion 9 (F-38, R-10): F-38's landed text asserts a uniqueness one report contradicts, and R-10's carrier misroutes one owner and omits four rows"
+remediation:
+  appended_to_plan: false
+  reason: >-
+    The caller instructed that no delivered file be modified, and plan phase 17 states that a
+    FAIL at iteration 4 stops the lane: no phase 18 is appended by an agent. What each open
+    criterion needs is recorded here for the owner's choice among the three options the plan
+    names (narrow a criterion through the spec's author, split the residue into a follow-up
+    work item, or accept a documented residual at the DoD check).
+  what_each_open_criterion_needs:
+    - "Q-2 (AC-F10-3, the error contract): the migrate handler returns its success record as `{ data }` (packages/cli/src/commands/state.ts:125-143), as the contract, blockers and preflight handlers do; one composition case drives `state migrate --dry-run` and `state migrate` through `runCli` and reads the mapping. The base's `decisions add`, `decisions close` and `state repair` carry the same bare return and are not this change's."
+    - "Q-3 (DEC-21, AC-F10-3): compose the migrate runtime's `milestone` from `resolveMilestoneExpectation` (production.ts:8853) and let `mapLegacyChange` place the ledger's milestone verbatim when the expectation is unknown, instead of `?? { required: false }` (change-migrate.ts:321); add a suite case with a ledger that carries a milestone."
+    - "Q-1 (NFR-12, RSK-4): give the step allocation the historic set too: a parent's used groups are the stored groups plus the groups of its historic step ids, at contract-write.ts:322 and :1286 and in collectStepRequests (:156-187); add the drop-then-add step case for `set` and for `revise`. Q-14 is the same historic set consulted for an id-carrying item in a `set` form."
+    - "F-38, Q-4, Q-5 (record): DM-4, AC-F10-3, DEC-16 and RSK-3 through @spec-writer; the two current-truth pages and feature-contract.md's Events bullet through @doc-syncer; one owner per row on the pm-notes carrier, with AC-F5-7 and the DEC-21, DM-1 and AC-F1-1 unknown-expectation sentence added."
+  not_closable_by_parking: "Q-1, Q-2 and Q-3 change code; a documented residual at the DoD check would leave AC-F10-3, NFR-12 and RSK-4 unmet as written"
+findings:
+  - id: Q-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/state.ts:125
+    violates:
+      - AC-F10-3
+      - AC-G1-10
+      - "the error contract (.ai/rules/typescript.md): the result envelope names a declared outcome and its consequence"
+      - "the state(1) reference page: `A migration is success data (the mapping, one commit after the backup SHA, ...)`"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/mig.sh G1 and G4, and the human mode in tmp/gh435-r4/g5. On
+      the suite's exact ledger shape (`variant: "full"`, no milestone) `state migrate GH-990
+      --dry-run` -> exit 2 `fallback.internal` (`The failure could not be classified.`,
+      consequence `unknown`, retryable false, no diagnostics under --verbose) and prints no
+      mapping; `state migrate GH-990` -> the conversion commit LANDS (`3d80039 docs(GH-990):
+      migrate the earlier shape`; the contract file and two capsule events are committed; the
+      tree is clean) and the command answers exit 2 `fallback.internal`, consequence unknown; a
+      second run answers the same. Human mode prints `jaiship: fallback.internal` and nothing
+      else. Static: the migrate handler returns a bare success record with neither `data` nor
+      `error` (state.ts:125-143) and `outcomeFromResult` (index.ts:563-569) contains exactly
+      that shape as `fallback.internal`; no wrapper stands between (`commands.state =
+      createStateCommandDefinition(options.state)`, edge.ts:6185). tests/behaviour/state-migrate
+      .test.ts calls `definition.handler` directly (lines 258-266) and reads the bare record, so
+      no suite reaches the entrypoint's result contract for this verb. Not a regression of this
+      round: the handler has had this shape since the phase that delivered it, and the base's
+      `decisions add` answers the same through this head (commit `feat(GH-990): decisions add`
+      landed, exit 2), with the identical code at aaf901ca6.
+    message: >-
+      Through the real entrypoint `state migrate` never reports its declared success. A
+      conversion lands correctly on disk and is then reported as an unclassified platform
+      failure with consequence `unknown`, and `--dry-run` prints no mapping, so AC-F10-3's
+      `--dry-run` clause and the page's exit projection are unmet and a caller cannot learn
+      from the command whether the conversion happened.
+    suggestion: >-
+      Return the success record as `{ data: ... }` in the migrate handler, as the contract,
+      blockers and preflight handlers do, and add one composition case that drives the dry run
+      and the real run through `runCli` and reads the mapping; report the same pattern on the
+      base's `decisions add`, `decisions close` and `state repair` as its own work item.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-1
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:1286
+    carried_over: the invariant N-8 names, on a path the fix did not reach
+    violates:
+      - NFR-12
+      - RSK-4
+      - "phase 17 exit criterion 2: an identifier an earlier revision stored is never re-minted for other content after a `set` drops it"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/n8.sh D and n8d.sh. `set --section work` with an id-less
+      second step mints PH-01-S02 for `the SECOND action, first content` (revision 2); a set
+      carrying S01 alone drops it (revision 3); a set, or a `revise` of PH-01, that appends a
+      new id-less step mints PH-01-S02 again for `a NEW action, never stored before`
+      (revision 4). The capsule carries two allocations of PH-01-S02 (revisions 2 and 4, the
+      second through `set` in one repository and through `revise` in another); `contract ids`
+      prints PH-01-S02@4. Static: the step allocation receives `existing` without the historic
+      set (contract-write.ts:322 and :1286), and a step's group is numbered above the parent's
+      CURRENTLY stored groups only (storedStepGroups :130, collectStepRequests :156-187,
+      nextStepGroup :830). The historic set already holds the dropped step's id.
+    message: >-
+      The N-8 fix gives every per-prefix allocation a high-water mark over the whole history,
+      but a step group is numbered above the parent's currently stored groups, so a step the
+      tool minted is re-minted for other content once a `set` drops it. One identifier then
+      names two actions in two revisions, which is the harm N-8 described.
+    suggestion: >-
+      Treat a parent's historic step identifiers as used groups when numbering a new step, on
+      both the `set` and the add/revise path, and pass the historic set to the step allocation
+      so a collision is refused; add the drop-then-add step case beside the criterion case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-3
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/change-migrate.ts:321
+    carried_over: the class N-14 names, at a fourth site
+    violates:
+      - DEC-21
+      - AC-F10-3
+      - "phase 17 exit criterion 3: no synthetic { required: false } is applied anywhere"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/mig.sh G3: `state migrate GH-992 --dry-run` on an
+      earlier-shape change whose ledger carries `milestone: "M4: test milestone"` -> exit 1
+      `change.migrate.loss: the migration would drop content: chg-GH-992-pm-notes.yaml#milestone:
+      the ticket carries no milestone, so only the `none` exemption has a home`; the real run
+      answers the same and nothing is written. Static: `const milestone = input.milestone ??
+      { required: false }` (change-migrate.ts:321) and `resolveMilestone` (:559-599) refuses
+      every value but `none` under it; the production migrate runtime (production.ts:8853-8906)
+      supplies no milestone, so the synthetic rule is the only one that ever runs. No test
+      gives a ledger a milestone: the suite's ledger is `variant: "full"` alone. In this
+      repository 62 of 142 earlier-shape ledgers carry a real milestone.
+    message: >-
+      `state migrate` refuses every change whose ledger carries a milestone, naming a fact
+      nobody read: that the ticket carries no milestone. It is the inversion N-14 closed at the
+      write, the lint and the preflight, and with Q-2 it leaves the verb with no input for which
+      it answers as the reference page says.
+    suggestion: >-
+      Compose the migrate runtime's milestone expectation from the same resolver the write, the
+      lint and the preflight use, and place the ledger's milestone verbatim when the expectation
+      is unknown rather than applying a rule; add a suite case with a milestone-carrying ledger.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-38
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-spec.md:247
+    carried_over: F-38 (iterations 1 to 3), persistent (record)
+    violates:
+      - DM-4 as amended in spec v1.11
+      - "phase 17 exit criterion 9 (F-38 reconciled)"
+    evidence: >-
+      in-process, tmp/gh435-r4/rfind-report.ts: one `runPreflight` report over a contract with
+      thirty criteria and no proof obligations holds 30 misses under 25 distinct `RFIND-`
+      identifiers; five identifiers are carried by two different misses of the SAME report
+      (RFIND-45 by criteria[0] and criteria[29]; RFIND-56, RFIND-54, RFIND-51, RFIND-21 likewise).
+      rfind.ts: 500 distinct misses share 88 identifiers. DM-4 v1.11 now says `A same-change
+      collision between two different misses is possible and is not refused ...; the identifier
+      is therefore unique within one command envelope`, and the code comment at preflight.ts:448
+      repeats `unique within one command envelope`. The derivation is a digest modulo 89
+      (contract-write.ts:486) and every miss of a report carries its own identifier
+      (preflight.ts:439).
+    message: >-
+      The DM-4 amendment removes the contradiction iteration 3 named: a same-change collision is
+      now stated as possible. It replaces it with a claim the code does not meet: two misses of
+      one report do share an identifier, so `contract revise --finding RFIND-45` can name two
+      different misses.
+    suggestion: >-
+      State what holds (deterministic per miss, not guaranteed unique, even within one report),
+      or make a same-report collision refused or renumbered and keep the sentence; the owner is
+      @spec-writer, who wrote v1.11 (the pm-notes attributes the row to @decision-advisor).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-4
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-spec.md:556
+    violates:
+      - AC-F10-3
+      - DEC-16
+      - RSK-3
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/replay2.sh S4: with the specification's summary line edited
+      in the working tree and uncommitted, `state migrate` converts the UNCOMMITTED summary (the
+      contract's title is `An UNCOMMITTED summary that only the working tree carries.`); the
+      conversion commit carries the edited specification file and its parent does not. Static:
+      the production migrate runtime reads the earlier files from the working tree
+      (production.ts:8887-8899, `readFileSync`), not from the parent commit's tree.
+    message: >-
+      One clause of the wording v1.11 wrote to close F-34 is not true as stated: AC-F10-3, DEC-16
+      and RSK-3 call the parent commit `the commit that already carries the earlier-shape files,
+      whose tree the migration reads`, and the migration reads the working tree. The two coincide
+      only when the tree is clean over the earlier files.
+    suggestion: >-
+      Say that the migration reads the working tree and that the parent is the backup when the
+      tree is clean over the earlier files, or make the migration read the parent commit's blobs
+      or refuse a dirty tree over them; the owner is @spec-writer.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-5
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-pm-notes.yaml:2194
+    carried_over: R-10 (iteration 3), persistent (in part)
+    violates:
+      - "phase 17 exit criterion 9 (each routed move carries an owner before phase 10)"
+      - NFR-4
+      - NFR-5
+      - NFR-7
+      - AC-F5-7
+      - DEC-21
+    evidence: >-
+      The carrier exists: one pm-notes info note (lines 2194-2203) names every routed move with
+      an owner. (a) AC-F4-2's wording is routed to @toolsmith there, to `@contract-author` in
+      the plan (phase 16's WORDING block), and was written by @spec-writer in v1.11;
+      `contract-author.md` is not in the installed global agents (~/.config/opencode/agents
+      holds spec-writer.md) and does not exist at cb7bea322. (b) The list omits AC-F5-7
+      (`given any run, then it makes no model, provider or network call`, spec:510), which
+      carries the same letter as NFR-4, NFR-5 and NFR-7. (c) It omits DEC-21, DM-1 and AC-F1-1,
+      which have no sentence for an unknown expectation although all three sites now apply no
+      rule there. (d) It omits two current-truth pages that deny the read outright:
+      feature-preflight.md:28 (`deterministic, offline and free of any model or network call`)
+      and :55 (`No model, provider or network call`), and feature-contract.md:219 and :229
+      (`The writes ... are deterministic and offline`; `resolve no credential, read no
+      network`). In production every contract write, every `lint change` and every `preflight`
+      calls `resolveMilestoneExpectation` (production.ts:8673, :3426, :3963), which resolves a
+      credential and reads the tracker, and the preflight reads it once more for the typed
+      block (:3969); the probes show the attempt (`typed-block: skipped :: the tracker could
+      not be read`).
+    message: >-
+      The parking is acceptable in principle, but its carrier misroutes one row to an owner
+      that does not write that document and names another that is not installed, and its list
+      is short by four rows of the change specification (AC-F5-7, DEC-21, DM-1, AC-F1-1)
+      and by two current-truth pages that tell a reader the preflight and the contract
+      writes never touch the network or a credential.
+    suggestion: >-
+      Put one existing owner on each row (AC-F4-2 through @spec-writer, the prompt sentence
+      through @toolsmith), add AC-F5-7 and the DEC-21, DM-1 and AC-F1-1 sentence, and route the
+      two current-truth pages to @doc-syncer; a typed question in the open-items store would be
+      a stronger carrier than an info note.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-6
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml:3410
+    violates:
+      - "phase 17 exit criterion 6 (the scope gate sees every changed file of the range)"
+    evidence: >-
+      tmp/gh435-r4/scope-check.ts: the range f70eb2f4a..HEAD touches 34 paths outside the
+      change folder; 4 are outside phase 17's own scope: packages/core/src/contracts/change.ts
+      (the second declaration of the `contract.written` key set, which R-7 changed while the
+      scope names only capsule.ts), packages/core/src/index.ts (the MAX_PATH_LITERALS export,
+      R-3), tests/structure/contract-gitattributes.test.ts and
+      tests/checks/provider-alias-baseline.test.ts (the two merge adaptations). All four are
+      declared by earlier phases, so the whole-branch gate holds (0 of 368 undeclared). The
+      first two are disclosed in no note.
+    message: >-
+      The scope check is made after the fact a third time: phase 17 was written before the
+      merge and before the code, and its commits touched four paths it does not name, two of
+      them ordinary omissions rather than merge adaptations.
+    suggestion: >-
+      Declare the four in the plan with their reasons through @pm before phase 10, as phases 16
+      and 17 did for earlier ranges; write the scope before the next remediation commits.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-7
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:1404
+    violates:
+      - NFR-12
+      - NFR-2
+    evidence: >-
+      Static: `eventPayload` is optional on the write runtime's capsule (contract-write.ts:414)
+      and the reader swallows its absence (`capsule.eventPayload?.(folder, key)`, :1404-1405), so
+      a composition that omits it allocates above the current document alone with no refusal and
+      no disclosure. Real entrypoint, tmp/gh435-r4/capsule.sh: with the working-tree
+      events.jsonl emptied after an `add`, the same `add` retried is not a replay: it lands
+      revision 3, allocates AC-03 for a statement already stored as AC-02, re-opens the capsule
+      and commits the shortened history (K2); with the history emptied after a drop, a new item
+      is minted AC-02 again (K3). A torn last line is refused with nothing written, but as
+      `fallback.internal :: the final line is not LF-terminated` (K1). The transaction compares
+      the contract file with its committed blob (`change.file.diverges`) and has no equivalent
+      for the capsule (change-write-transaction.ts:310-313). Production wires the member
+      (production.ts:8721), so this needs damage to a command-owned file; the replay half
+      predates this round and the N-8 half is new.
+    message: >-
+      The receipt and the identifier history are the same file, and a write trusts it without
+      checking it: when the capsule has lost its events, or a composition omits the payload
+      reader, a retried write allocates a second identifier and a dropped identifier is
+      re-minted, with no refusal. A torn line is refused, but under the containment identity.
+    suggestion: >-
+      Make `eventPayload` required on the capsule type `runContractWrite` takes (both production
+      compositions that allocate provide it), and refuse a write whose working-tree capsule
+      differs from the committed blob, as the contract file already does.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-8
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/plan-paths.ts:41
+    violates:
+      - AC-F7-5
+      - AC-F4-1
+    evidence: >-
+      in-process, tmp/gh435-r4/qglob.ts: `packageCovers("packages/core/src/pr?be.ts",
+      "packages/core/src/pr1be.ts")` is false and `scopeCoversPath` likewise, while
+      `packageCovers` with `pr*be.ts` is true. The bridge classifies a path containing `?` as a
+      package glob (contract-scope.ts:100) but covers it through the regex only when it contains
+      `*` (plan-paths.ts:41), and the lint's path step now resolves the same declared path as a
+      one-character glob (R-5, glob.sh g1). Not changed by this round: `packageCovers` is
+      byte-identical to the merge base; R-5 changed only the regex the function does not reach
+      for a `?`-only pattern.
+    message: >-
+      For a declared path whose only wildcard is `?`, the lint's path step says the path
+      resolves and the projected plan scope does not cover the file it resolves to; the
+      completion's staging rule reads that same projection, so the file would be a stray there.
+      Pre-existing, and the same disagreement on both sides before R-5.
+    suggestion: >-
+      Let `packageCovers` use the regex when the pattern contains `?` as well, and add one
+      bridge case for a `?`-only path.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-9
+    severity: low
+    confidence: high
+    category: documentation
+    location: packages/cli/src/output/preflight-text.ts:33
+    violates:
+      - DEC-21
+      - "phase 17 exit criterion 3 (the lint and the preflight each disclose)"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/n14.sh A-02, A-03 and A-05. Under `--json` the lint and the
+      preflight reports carry the disclosure. The preflight's human lines (out-A-03-human.txt)
+      print `typed-block status=skipped ... the tracker could not be read` and no milestone
+      line; the renderer was not touched by the round and prints header, checks, misses,
+      commands and doc proposals only. The write's report has no disclosure member (A-05's
+      envelope: arm, ref, file, revision, generation, commitSha, replayed, role, sections,
+      allocations, aliases, nextCommand). The preflight reference page and
+      doc/spec/features/feature-preflight.md state the disclosure nowhere; lint(1) and
+      feature-contract.md state it.
+    message: >-
+      The disclosure N-14 asked for reaches the lint's printed report and the two machine
+      reports, but not the lines `preflight <ref>` prints without `--json`, and no page states
+      it for the preflight; a reader of the default output learns only that the typed block was
+      skipped, not that the milestone rule was not applied.
+    suggestion: >-
+      Print the report's disclosures as one line each in the preflight's human output and state
+      the disclosure on the preflight page; carrying it on the write's report is the author's
+      call, since the plan asked for the lint and the preflight only.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-14
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:252
+    carried_over: the invariant N-8 names, on the author-named path
+    violates:
+      - NFR-12
+      - AC-F2-5
+      - "AC-F2-6 (an item whose identifier is unknown or stale fails the write)"
+    evidence: >-
+      real entrypoint, tmp/gh435-r4/stale.sh: set; a sectioned set minting AC-02 and AC-03
+      (revision 2); a set storing AC-01 alone (revision 3). `revise --id AC-02` and an `add`
+      naming AC-02 both refuse `change.ref.unresolved` (ST-03, ST-04). A `set` form that names
+      `id: "AC-02"` for new content LANDS (ST-05: exit 0, revision 4, allocations []), and
+      `contract ids` then prints AC-02@2, the previous content's minting revision, for content
+      written at revision 4 (ST-06). Static: an id-carrying item in a set form is checked
+      against the grammar and the duplicate rule only (contract-write.ts:252-264); the historic
+      set is computed in the same function (:234-237) and is not consulted there. The F-8
+      design admits id-carrying items in a `set` form (iteration 1's F-8 and its closure in
+      iteration 2), so this is the author's act, not an allocation; it predates this round.
+    message: >-
+      The tool no longer re-mints a dropped identifier, but an author can bring one back for
+      new content by naming it in a `set` form, whereupon the same identifier names two
+      criteria in two revisions and `contract ids` reports the wrong minting revision, which
+      is the harm N-8 described reached by the other hand.
+    suggestion: >-
+      Refuse a `set` form item whose identifier is historic but no longer stored, as `revise`
+      and `add` already do, now that the historic set is at hand; add the case beside the
+      drop-then-add criterion case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-10
+    severity: info
+    confidence: high
+    category: documentation
+    location: packages/core/src/domain/contract-write.ts:1426
+    violates:
+      - NFR-2 (a fallback whose stated reason is false)
+    evidence: >-
+      The comment says a `revise` keeps every identifier so a replayed one returns no allocation
+      because its first run made none. A revise mints a step (P2: [PH-01-S02]) and a supersede
+      successor (S3: [DEC-02]). Both replays return the right allocation because the event
+      payload carries it; `recoverAllocations` is only the fallback and would answer [] for them
+      on a capsule without `eventPayload`.
+    message: A comment states as a rule what is true only for the non-minting revise.
+    suggestion: Say the fallback is empty for these verbs and that a minting revise relies on the applied event's payload.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-11
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml:3490
+    violates:
+      - "phase 17 exit criterion 5 (a `?` glob that matches nothing fails the lint and the preflight)"
+    evidence: >-
+      real entrypoint, glob.sh: for g2, g3 and g6 the lint fails and the preflight passes with
+      `citations: pass`. The preflight's citations check reads only `facts` whose `check.kind`
+      is `read` (preflight.ts:514) through an exact `existsSync` (production.ts:3842); AC-F5-1
+      scopes it to `VFACT-` targets. A phase path was never a preflight citation; iteration 3's
+      R-5 read the preflight's pass as the glob widening, and the criterion inherited the
+      reading.
+    message: >-
+      The exit criterion's preflight clause names a check the specification does not give the
+      preflight; R-5 is complete on the check that exists.
+    suggestion: Drop the clause from the criterion through @plan-writer, or add the phase-path check to the preflight as a new requirement.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-12
+    severity: info
+    confidence: high
+    category: correctness
+    location: tests/structure/contract-gitattributes.test.ts:64
+    violates:
+      - "a green history (each commit passes the suites its tree carries)"
+    evidence: >-
+      At f70eb2f4a `.gitattributes` declares four patterns and the test still asserts
+      `toHaveLength(3)` over every non-comment line; the adaptation is in its child 2ee40515a.
+      The head is green (the suite is among the 257).
+    message: The merge commit is red on one suite by itself; a bisect across it stops there.
+    suggestion: Nothing to do on this branch; sequence a merge after the phase that is committing, as the pm-notes retro already records.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: Q-13
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-contract.md:218
+    violates:
+      - NFR-16
+      - "phase 7 (doc/spec reconciled with the implementation)"
+    evidence: >-
+      The Events bullet lists `change.classified` with the optional `reference` and `changeRef`
+      only and `contract.written` with no optional member, while feature-capsule.md:100-101
+      declares `flags` and `revision` beside them and `allocations` and `aliases`. `jaiship state
+      --help` and `jaiship state migrate --help` print the `repair` usage and the `--file` flag
+      alone: no `migrate` usage line and no `--dry-run`, though the reference page documents
+      both (state.md:10-40). Both predate this round; R-9 edited the bullet directly above the
+      first.
+    message: Two surfaces beside ones this round edited are behind the delivered behaviour.
+    suggestion: Move the Events bullet to the capsule page's key sets through @doc-syncer and add the `migrate` usage and `--dry-run` to the `state` help entry.
+    suppressed: false
+    published_url: null
+    published_at: null
+observations_outside_this_change:
+  - "The base's `decisions add` and `decisions close` (packages/cli/src/commands/decisions.ts:96, :133) and `state repair` (state.ts:206) return bare success records with the same shape as Q-2, and at the merge base aaf901ca6 `outcomeFromResult` is the same; through this head `decisions add` lands its commit and answers `fallback.internal` (exit 2). These are GH-434's surfaces and main-tools carries them; they belong in an open-source work item of their own."
+  - "`plan diff` composes no `readDiff` port in production (production.ts:3353, identical at cb7bea322), so it refuses for every ref; the plan's R-6 clause rests on the by-script scope check."
+  - "Until this change lands, the merge-base declaration holds no `commandPolicy` (cb7bea322's .jaiship/config.yaml), so a contract written on top of today's main-tools and citing a command is refused `change.command.not-allowed`; observed in the clone, by design, and worth one sentence in the guide."
+  - "The commitlint probe resolves `commitlint` through PATH alone (adapters/src/file/commitlint.ts:113) and reports a missing binary as `commitlint rejected the message`; a scratch checkout without it refuses every contract write under that summary."
+reviewed_at: 2026-12-05T10:33:49Z
+next_step: "ESCALATE_TO_OWNER: the lane stops as plan phase 17 provides. @pm hands review-iter-3.yaml and this record to the owner with the criteria still unmet (AC-F10-3, NFR-12, RSK-4, DEC-21, DM-4) and the option set: narrow a criterion through the spec's author, split the residue into a follow-up work item, or accept a documented residual at the DoD check. The merge needs nothing. The parked record items are acceptable once Q-5's carrier is corrected. No phase 18 is proposed and no further remediation is dispatched by this review."

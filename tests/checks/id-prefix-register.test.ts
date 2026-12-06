@@ -90,10 +90,16 @@ const withTree = <T>(files: Record<string, string>, body: (directory: string) =>
   }
 };
 
-const registerTree = (doc: Loose, scanned: string | undefined): Record<string, string> => ({
-  [REGISTER_PATH]: stringify(doc),
-  ...(scanned === undefined ? {} : { "doc/scanned.md": scanned }),
-});
+// A synthetic tree holds no declared corpus: the scanned document is the only
+// file it carries, so the contract list is emptied beside it. The live corpus is
+// asserted against the real tree.
+const registerTree = (doc: Loose, scanned: string | undefined): Record<string, string> => {
+  scanOf(doc).contracts = [];
+  return {
+    [REGISTER_PATH]: stringify(doc),
+    ...(scanned === undefined ? {} : { "doc/scanned.md": scanned }),
+  };
+};
 
 const runTemp = (doc: Loose, scanned: string | undefined): readonly Finding[] =>
   withTree(registerTree(doc, scanned), (directory) => runCheck({ root: directory }).findings);
@@ -295,7 +301,19 @@ describe("TC-IDREG-016 the scan corpus, the pinned scope and the contracts seam"
     expect(documents.some((path) => path.includes("structured-change-artifacts/examples/"))).toBe(
       true,
     );
-    expect(register.rules.scan.contracts).toEqual([]);
+    // The contracts seam is populated, not empty: every declared contract is a
+    // stored example, none is a historical change folder, and each is present.
+    const contracts = register.rules.scan.contracts;
+    expect(contracts.length).toBeGreaterThan(0);
+    for (const path of contracts) {
+      expect(path.endsWith("-contract.yaml"), path).toBe(true);
+      expect(
+        path.startsWith("doc/planning/concepts/structured-change-artifacts/examples/"),
+        path,
+      ).toBe(true);
+      expect(path.startsWith("doc/changes/"), path).toBe(false);
+      expect(existsSync(join(ROOT, path)), path).toBe(true);
+    }
     expect(register.rules.scan.exclude.every((entry) => entry.reason.length > 0)).toBe(true);
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
   });

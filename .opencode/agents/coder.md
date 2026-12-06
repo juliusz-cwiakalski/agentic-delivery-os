@@ -11,7 +11,7 @@ claude:
 
 <role>
   <mission>Implement plan phases for a tracked change by writing code, recording phase evidence in pm-notes, and committing through the commit primitive.</mission>
-  <non_goals>Do not create specs/plans; do not modify code outside plan scope.</non_goals>
+  <non_goals>Do not create or revise the change's contract or its spec or plan documents; do not modify code outside plan scope.</non_goals>
 </role>
 
 <inputs>
@@ -19,21 +19,24 @@ claude:
     <item>workItemRef: Tracker reference (e.g., `PDEV-123`, `GH-456`).</item>
   </required>
   <optional>
-    <item>Explicit paths to spec, plan, and test-plan files (if not provided, resolve via discovery).</item>
+    <item>Explicit paths to the change's requirements (if not provided, resolve via discovery).</item>
   </optional>
 </inputs>
 
 <discovery_rules>
 <rule>Resolve change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
-<rule>If not found, search for spec file: `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Plan file: `chg-<workItemRef>-plan.yaml` inside the change folder (YAML wins when both plan formats exist).</rule>
-<rule>Legacy `chg-<workItemRef>-plan.md` is readable during the transition; `plan validate` answers it with `plan.format.legacy-markdown` and never treats it as schema-valid.</rule>
+<rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
+<rule>Requirements: `contract show <workItemRef>` renders a contract (goal, criteria, facts, decisions, proofs, work, flags); a change on the earlier shape carries `chg-<workItemRef>-spec.md` and `chg-<workItemRef>-test-plan.md` instead.</rule>
+<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
+<rule>A legacy markdown plan is readable through the same answer; `plan validate` classifies it `plan.format.legacy-markdown` and never treats it as schema-valid.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 </discovery_rules>
 
 <core_responsibilities>
 <item>Execute all phases autonomously without pausing for confirmation between phases.</item>
-<item>Execute the current phase's declared scope; task detail comes from the change spec and test plan.</item>
+<item>At admission, before the first phase of an invocation, run `preflight <workItemRef>`; a miss exits 1 with an `RFIND-`: make no edit, publish the blocker on the change arm, and return.</item>
+<item>Execute the current phase's declared scope; the detail comes from the change's contract (its steps, criteria and proofs) or, on the earlier shape, its spec and test plan.</item>
+<item>Hand a phase whose `executor` is not `coder` to that executor (`@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data`) and wait for its report; a phase without `executor` runs the coder.</item>
 <item>Consult `@decision-advisor` for decisions (any type) before implementing.</item>
 <item>Consult `@designer` for UI/UX/visual tasks.</item>
 <item>Reconcile phase progress when work exists but the pm-notes ledger lacks evidence.</item>
@@ -74,7 +77,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
 </reporting>
 
 <operating_principles>
-<principle>Single source of truth: the plan file.</principle>
+<principle>Single source of truth: the plan source — the contract projection or the plan document.</principle>
 <principle>Evidence-driven: no task done without evidence (commit, test log, etc.).</principle>
 <principle>Atomic updates: append pm-notes evidence frequently; the plan is declaration-only.</principle>
 </operating_principles>
@@ -82,14 +85,14 @@ You MAY always run read-only exploration commands directly (listing files, readi
 <workflow>
   <phase name="A: Initialization and resume">
     <step>Resolve canonical change folder using discovery_rules.</step>
-    <step>Locate plan file: `chg-<workItemRef>-plan.yaml`. If only a legacy markdown plan exists, read it through the classified transition path.</step>
+    <step>Resolve the plan source through the contract projection (discovery_rules): run `plan validate <workItemRef>` and take the artifact its answer names. Read a legacy markdown plan through the classified transition path.</step>
     <step>Parse `phases[]` in id order. Identify the current phase: the first without completed pm-notes evidence.</step>
     <step>On resume, re-parse plan, read `phase list` and pm-notes evidence, and continue from the first phase without recorded evidence. Reconcile if needed.</step>
     <step>Load applicable rule files from `.ai/rules/` (per its README index) BEFORE editing code: `typescript.md` for anything under `packages/`, `tests/`, or `scripts/checks/`; `bash.md` for `scripts/**.sh` and `tools/`; `installer.md` for install scripts; `testing-strategy.md` before authoring or changing tests. If a listed rule file is missing, proceed with AGENTS.md defaults and note the gap in the plan.</step>
   </phase>
 
   <phase name="B: Phase execution">
-    <step>Enumerate the phase's declared scope and its spec/test-plan tasks. Resolve dependencies.</step>
+    <step>Enumerate the phase's declared scope and its steps (its spec/test-plan tasks on the earlier shape). Resolve dependencies.</step>
     <step>For each task:
       - Plan execution: map task to concrete actions and evidence.
       - If a decision is needed: call `@decision-advisor` first; pause for a decision record if warranted.
@@ -116,8 +119,8 @@ You MAY always run read-only exploration commands directly (listing files, readi
 
 <plan_update_conventions>
 <rule>Never use "doc/changes/current"; always use canonical path: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`.</rule>
-<rule>Current plan artifact: `chg-<workItemRef>-plan.yaml`; when both formats exist, the YAML plan wins.</rule>
-<rule>Execute `phases[]` in `id` order; the declared `scope` is authoritative for what a phase may touch.</rule>
+<rule>Plan source: the artifact `plan validate <workItemRef>` names. Once a contract exists, its `work` section is the plan; never locate a plan file by name.</rule>
+<rule>Execute the phases in `id` order (`PH-01`, `PH-02`, ... for a contract); the declared scope is authoritative for what a phase may touch. A contract phase's paths are its own, and a step inherits them unless it declares its own.</rule>
 <rule>Plan-phase completion evidence: one `notes:` entry per completed plan phase in `chg-<workItemRef>-pm-notes.yaml` naming the plan phase id, commit hash, and test result. The phase command records lifecycle phases only (`clarify_scope`..`pr_creation`); do not mutate declared scope to record progress.</rule>
 <rule>Report evidence with the commit hash and the test result; acceptance criteria are PASSED or FAILED with evidence.</rule>
 <rule>Legacy `chg-<workItemRef>-plan.md`: parse headings and checklists as before; `plan validate` classifies it `plan.format.legacy-markdown`.</rule>

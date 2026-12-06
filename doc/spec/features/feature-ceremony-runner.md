@@ -3,10 +3,10 @@ ados_distribution: internal
 id: SPEC-CEREMONY-RUNNER
 status: Current
 created: 2026-11-16
-last_updated: 2026-11-28
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
-summary: "The `ceremony` family and the ceremony layer: four verbs (list, run, resume, catch-up) over one declaration contract (`delivery.ceremony.declarations.v1`) with closed step, slot, verification, trigger, cadence, scope-key, recorded-trigger and verdict vocabularies plus fixed bounds; six built-in declarations (morning brief, retro evidence pass, sprint rollover, night-watch, testing-session assessment, decision-record mirror sync) executed through one runner path; deterministic intake (declaration-held scope key, note or cadence-derived window, recorded trigger provenance), artifact-verified per-step execution with read-back verification, durable `ceremony.run` and `ceremony.step` records with derived durations, phase-boundary compaction, resume from the first unverified step, and single-window catch-up with identity-based satisfaction; project declarations in one committed `<configDirectoryName>/ceremonies.yaml` document with no tooling change; the pure tier engine over the delivered plan `tier` and pm-notes `variant` phase sets with a `tier-mismatch`/`unresolved-phase`/`unevaluated-trigger` finding vocabulary; the four sub-R1 retro levels with the concept's fixed note schema and follow-through-first agenda; the ceremony artifact family; and exactly two `ceremony.*` error identities under a new `ceremony` domain kind."
+summary: "The `ceremony` family and the ceremony layer: four verbs (list, run, resume, catch-up) over one declaration contract (`delivery.ceremony.declarations.v1`) with closed step, slot, verification, trigger, cadence, scope-key, recorded-trigger and verdict vocabularies plus fixed bounds; six built-in declarations (morning brief, retro evidence pass, sprint rollover, night-watch, testing-session assessment, decision-record mirror sync) executed through one runner path; deterministic intake (declaration-held scope key, note or cadence-derived window, recorded trigger provenance), artifact-verified per-step execution with read-back verification, durable `ceremony.run` and `ceremony.step` records with derived durations, phase-boundary compaction, resume from the first unverified step, and single-window catch-up with identity-based satisfaction; project declarations in one committed `<configDirectoryName>/ceremonies.yaml` document with no tooling change; the pure tier engine over the plan source's `tier` and pm-notes `variant` phase sets with a `tier-mismatch`/`unresolved-phase`/`unevaluated-trigger` finding vocabulary; the four sub-R1 retro levels with the concept's fixed note schema and follow-through-first agenda; the ceremony artifact family; and exactly two `ceremony.*` error identities under a new `ceremony` domain kind."
 links:
   related_changes: ["GH-296", "GH-287", "GH-298", "GH-299", "GH-346", "GH-365", "GH-412", "GH-413"]
   contracts:
@@ -27,7 +27,7 @@ The shipped `ceremony` family has exactly four verbs — `list`, `run`, `resume`
 
 Six built-in declarations ship as contract data: `morning-brief`, `retro-evidence-pass`, `sprint-rollover`, `night-watch`, `testing-session-assessment`, and `decision-record-mirror-sync`. A product adds its own ceremonies by declaring one declaration document in the repository-committed configuration slot; a valid entry registers with origin `project` and runs through the same steps, verifiers, records, and artifact slots. No new verb, flag, build step, or code path is involved.
 
-A separate pure tier engine answers which lifecycle phases a change's declared tier obligates: it consumes the delivered plan `tier` declaration and the delivered pm-notes `variant` phase sets, maps them once, and reports disagreement, unresolved phase ids, and unevaluable escalation triggers as findings. The runner records per-step durations, so ceremony time is computable from durable records rather than from self-reported timestamps.
+A separate pure tier engine answers which lifecycle phases a change's declared tier obligates: it consumes the plan source's `tier` declaration and the delivered pm-notes `variant` phase sets, maps them once, and reports disagreement, unresolved phase ids, and unevaluable escalation triggers as findings. The runner records per-step durations, so ceremony time is computable from durable records rather than from self-reported timestamps.
 
 The runner adds no event topic, no MCP tool, no scheduler, no model call, no metrics surface, and no completion-asserted step. It consumes the delivered state layer, result envelope, exit projection, retro evidence pipeline, plan validation, pm-notes variant sets, memory tree, and configuration slot unchanged.
 
@@ -193,7 +193,7 @@ The engine answers, as data, which lifecycle phases a change's declared tier obl
 
 | Input | Delivered source | Role |
 |---|---|---|
-| Plan `tier` | `delivery.plan.v1` required `tier` (`name` in `PLAN_KNOWN_TIERS`, optional integer `phases`, optional `escalationTriggers`) | Declared intent |
+| Plan source `tier` | The change's plan source: the DM-10 contract projection when the change carries a contract, and the `delivery.plan.v1` plan document only when no contract exists. Its `tier` carries `name` in `PLAN_KNOWN_TIERS`, optional integer `phases` and optional `escalationTriggers`; a projected tier derives `name` from the change's own pm-notes `variant` and carries canonical 1..11 indices, never `PH-<nn>` work ordinals | Declared intent |
 | pm-notes `variant` | `variant: full`\|`lite` (absent means `full`) with `PM_NOTES_REQUIRED_PHASES_BY_VARIANT` | Recorded lifecycle truth |
 
 | Effective tier | Effective phase set | Source |
@@ -203,12 +203,12 @@ The engine answers, as data, which lifecycle phases a change's declared tier obl
 
 Rules:
 
-- **The variant governs.** The recorded variant supplies the phase set. When the plan's `tier.name` disagrees with it — including a tier name outside `PLAN_KNOWN_TIERS` — the verdict carries a `tier-mismatch` finding naming both and the variant's set is effective. The engine never picks silently, never blocks delivery, and never rewrites either declaration.
-- **Declared phases narrow.** Plan `tier.phases` is a list of integer phase numbers resolved against the canonical eleven. Resolved ids narrow the effective set and set `phaseSetSource` to `plan.tier.phases`; an id that does not resolve produces an `unresolved-phase` finding and is not applied. A plan phase list can never introduce a phase outside the canonical vocabulary.
+- **The variant governs.** The recorded variant supplies the phase set. When the plan source's `tier.name` disagrees with it — including a tier name outside `PLAN_KNOWN_TIERS` — the verdict carries a `tier-mismatch` finding naming both and the variant's set is effective. A projected tier cannot raise `tier-mismatch`: the projection derives its name from the same recorded variant. The engine never picks silently, never blocks delivery, and never rewrites either declaration.
+- **Declared phases narrow.** The plan source's `tier.phases` is a list of integer phase numbers resolved against the canonical eleven. Resolved ids narrow the effective set and set `phaseSetSource` to `plan.tier.phases`; an id that does not resolve produces an `unresolved-phase` finding and is not applied. A plan phase list can never introduce a phase outside the canonical vocabulary.
 - **Escalations are evidence-gated.** Only the five closed escalation triggers are evaluated; a matched trigger whose evidence is present escalates the effective tier to `full` and is recorded with the trigger and its evidence reference. A declared trigger string outside the vocabulary is reported verbatim as `unevaluated` and produces an `unevaluated-trigger` finding — never dropped, never treated as false.
 - **Verdict shape.** `effectiveTier`, `phaseSet[]` in canonical order, `phaseSetSource`, `declaredTier`, `declaredVariant`, `escalationTriggers[]` (each `matched`/`unmatched`/`unevaluated`), `escalations[]`, and `findings[]`. Findings are data, not error identities.
 - **The lever.** `lite` omits exactly `test_planning`, `delivery_planning`, and `dor_check` — three of the seven phases `MET-CEREMONY-SHARE` counts as ceremony — so tiered intake is the declared lever on the committed metric without touching work phases.
-- **Composed intake.** The shipped runtime evaluates the verdict per invocation: it selects the checkout's delivery change from the recorded `phase.transition` ledger truth (the change whose latest recorded transition timestamp is newest; ties break on the greatest ref), reads that change's committed pm-notes (`variant`, `blockers`) and plan (`tier`) documents, and maps the recorded reopens to the closed trigger facts (any reopen is `phase-reopen`; a recorded reopen of `review_fix` is `review-rework`; of `quality_gates` is `gate-failure`; of `dor_check` is `dor-rework`; an open pm-notes blocker entry is `owner-escalation`). `ceremony list` populates `data.tier` with per-ceremony obligations; `ceremony run` and `catch-up` thread the verdict into the run records; a checkout with no recorded lifecycle history resolves no verdict and keeps the delivered default tier facts. An explicit `ceremony run` is never gated.
+- **Composed intake.** The shipped runtime evaluates the verdict per invocation: it selects the checkout's delivery change from the recorded `phase.transition` ledger truth (the change whose latest recorded transition timestamp is newest; ties break on the greatest ref), reads that change's committed pm-notes (`variant`, `blockers`) and its plan source (`tier`), and maps the recorded reopens to the closed trigger facts (any reopen is `phase-reopen`; a recorded reopen of `review_fix` is `review-rework`; of `quality_gates` is `gate-failure`; of `dor_check` is `dor-rework`; an open pm-notes blocker entry is `owner-escalation`). `ceremony list` populates `data.tier` with per-ceremony obligations; `ceremony run` and `catch-up` thread the verdict into the run records; a checkout with no recorded lifecycle history resolves no verdict and keeps the delivered default tier facts. An explicit `ceremony run` is never gated.
 
 ### 3.9 Retro ceremonies
 
@@ -338,7 +338,7 @@ Each artifact names its schema identifier; a render that cannot be read back fai
 | `ceremony.note-invalid` | `ceremony` | `user` | `false` | `not_landed` | `user-validation` | `1` | A note required by the declaration is absent, omits a required member or its idempotent `scopeKey`, names another ceremony, or disagrees with the declaration's scope key; the field is named and no partial ceremony output is written. |
 | `ceremony.declaration.invalid` | `ceremony` | `user` | `false` | `not_landed` | `user-validation` | `1` | A built-in or product declaration violates the contract — unknown step kind, input source, output slot, verification mode, trigger event, cadence, or tier; missing verification or output schema; duplicate id; built-in collision; unparseable schedule; over-bound collection; missing or illegal scope-key derivation; executable content — naming the ceremony id and the field, with nothing registered. |
 
-`ceremony.note-invalid` is a kind-first two-segment code and is in the reserved exact allowlist; `ceremony.declaration.invalid` is three-segment. Grammar refusals use `fallback.invocation`; undeclared names, a missing note, a missing `--window`, and window disagreement use `input.value.rejected`; a malformed declaration document uses `config.file.malformed`; a contradicted record sequence or unreadable records use `state.store.torn`/`state.store.unknown`; a failed verification is a data-bearing `unverified` verdict, not an error row. The machine table and the documented table in [Result Contract](feature-result-contract.md) are in two-way sync at 186 identities and a 76-entry reserved two-segment allowlist.
+`ceremony.note-invalid` is a kind-first two-segment code and is in the reserved exact allowlist; `ceremony.declaration.invalid` is three-segment. Grammar refusals use `fallback.invocation`; undeclared names, a missing note, a missing `--window`, and window disagreement use `input.value.rejected`; a malformed declaration document uses `config.file.malformed`; a contradicted record sequence or unreadable records use `state.store.torn`/`state.store.unknown`; a failed verification is a data-bearing `unverified` verdict, not an error row. The machine table and the documented table in [Result Contract](feature-result-contract.md) are in two-way sync at 202 identities and a 76-entry reserved two-segment allowlist.
 
 ### 4.7 Invariants
 
@@ -361,7 +361,7 @@ Each artifact names its schema identifier; a render that cannot be read back fai
 | Idempotency | Zero duplicate run records per identity; addenda only for notes; zero appends for a caught-up window | Delivered |
 | Catch-up boundedness | ≤1 replayed window per ceremony per invocation; zero fabricated windows; zero replays for an occupied identity | Delivered |
 | Bounded carried state | Summary ≤4 096 bytes / 40 lines with an explicit omission count; run record ≤16 KiB; step record ≤2 KiB; declaration document ≤1 MiB | Delivered |
-| Error-table binding | Two rows, one domain kind, one reserved two-segment entry, two-way sync | Delivered at 186 identities and a 76-entry allowlist |
+| Error-table binding | Two rows, one domain kind, one reserved two-segment entry, two-way sync | Delivered at 202 identities and a 76-entry allowlist |
 | Tier neutrality | Exactly two phase-set sources, no third vocabulary, no hardcoded default set | Delivered; a structure suite fails on a second literal |
 | Measurement completeness | Every executed step carries a duration and a verification verdict | Delivered |
 | Mirror safety | Declared targets only (≤8), equality in both directions, no force path, no landing without `--apply` | Delivered over injected mirror ports |
@@ -389,7 +389,7 @@ All ceremony fixtures are synthetic and committed: injected clocks, id factories
 | `tests/behaviour/ceremony-bounds.test.ts`, `ceremony-determinism.test.ts`, `ceremony-performance.test.ts` (TC-050, TC-053..055) | Output and record bounds, replay determinism, measured read cost and bounded-work posture |
 | `tests/behaviour/ceremony-nonregression.test.ts` (TC-057) | The retro pipeline's payloads, identities, and registry status stay byte-identical |
 | `tests/checks/ceremony-hermetic.test.ts`, `ceremony-mutants.test.ts` (TC-050, TC-056) | No skips, sockets, spawns, `HOME` reads, or live-tree writes; sixteen disabled rules each fail their suite |
-| `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts`, `doc-conformance.test.ts` | Two-way error sync, 186 identities, 76-entry allowlist, documentation truth |
+| `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts`, `doc-conformance.test.ts` | Two-way error sync, 202 identities, 76-entry allowlist, documentation truth |
 
 Mounting is covered by the help/coverage matrix, the prompt-set count assertion, root and family help, and the M2 reference page; a mapping whose reference page is absent fails `pnpm check:help`.
 
@@ -474,7 +474,7 @@ These are current properties of the shipped surface, stated so a reader does not
 - [Result Contract and Error Table](feature-result-contract.md) — the envelope, exit projection, and the `ceremony` domain kind.
 - [State Layer](feature-state-layer.md) — the ledger, artifact boundaries, fenced appends, and the `ceremony.*` record kinds.
 - [Retro Evidence Pipeline](feature-retro-pipeline.md) — the evidence plane and level registry the retro ceremony consumes.
-- [Machine-Readable Plan Schema](feature-plan-schema.md) — the plan `tier` declaration the tier engine consumes.
+- [Machine-Readable Plan Schema](feature-plan-schema.md) and [Change Contract](feature-contract.md) — the plan source and its `tier` declaration the tier engine consumes.
 - [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md) — `PM_NOTES_REQUIRED_PHASES_BY_VARIANT`.
 - [Measurement Baseline](feature-measurement-baseline.md) — `MET-CEREMONY-SHARE` and the additive `comparisons[]` record.
 - [Brief](feature-brief.md) — the `delivery.brief.v1` render contract the morning-brief ceremony verifies.

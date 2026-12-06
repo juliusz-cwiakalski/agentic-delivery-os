@@ -1,0 +1,234 @@
+---
+ados_distribution: internal
+id: SPEC-COMMAND-POLICY
+status: Current
+created: 2026-12-04
+last_updated: 2026-12-04
+owners: ["engineering"]
+service: delivery-os
+summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
+links:
+  related_changes: ["GH-435"]
+  decisions: ["ODR-0003"]
+  contracts:
+    - "packages/core/src/domain/command-policy.ts"
+    - "packages/adapters/src/host/command-policy-runner.ts"
+    - "packages/core/src/contracts/contract.ts"
+    - ".jaiship/config.yaml"
+---
+
+# Feature Specification: Command Policy
+
+> **Role of this Document:** Source of truth for the command policy: what a cited command is, the ten facts the decision enforces, the one refusal identity, where the policy is consumed, and the reviewer evidence it produces. The commands a [change contract](feature-contract.md) cites are checked against it by the `lint change` target and by [Preflight](feature-preflight.md).
+
+## 1. Overview
+
+The tool runs a command only when a change's contract, or a ticket, cites it and the policy allows it. A cited command is an argument vector, a declared working directory and an origin. The policy decides one thing — may this vector run — and it decides it purely: the allowlist, the worktree root and the command's declared facts arrive as injected values, and the module reads no configuration, no merge base, no filesystem, no environment and no process of its own.
+
+Ten facts are enforced: the argument vector must match a prefix on the repository's allowlist, which is read from the merge base so a change cannot widen its own allowlist; no shell; the `cwd` resolves inside the worktree; the environment carries no tracker token, git credential or host secret; egress is denied by default; a subcommand that takes an arbitrary endpoint and verb is blocked; the payload is capped; a tracker-origin command must name a known gate or an existing test path; every command carries an origin; and every command the tool runs appears in the reviewer's bundle with its origin and result. A refusal is `change.command.not-allowed`, nothing runs, and the denial carries a deterministic policy decision id.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A contract that cites an arbitrary argument vector gives the tool an unconfined execution surface: a shell string, a working directory outside the worktree, an environment carrying a tracker token, an undeclared network egress, a raw provider API call, an unbounded payload or a command with no recorded origin. Without one policy, each consumer of a cited command would decide for itself, and none would leave reviewable evidence.
+- **Affected Users:** `@contract-author` (who cites commands), `@pm` and `@coder` (who run the checks), `@readiness-reviewer` and `@reviewer` (who read the command bundle), and the operator who must know exactly what ran.
+- **Business Impact:** Confining every cited command to an allowlisted, credential-free, egress-denied vector turns "the tool ran something a contract said" into a reviewable, deterministic decision with one refusal identity and one evidence bundle. A change cannot widen its own allowlist, so the surface is a repository fact rather than a per-change one.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** One pure decision that confines every cited command and one reviewer bundle that shows every command with its origin and result.
+- **KPIs:** Cited commands run outside the policy: **0**. Shells, credential-bearing environments, undeclared egress, raw-API vectors, over-cap payloads and commands without an origin that reach execution: **0** each. Commands the tool ran that the reviewer does not see: **0**. Declarations that widen their own allowlist: **0**.
+
+## 3. User Experience & Functionality
+
+### 3.1 Capabilities
+
+- **A cited command is a declared vector.** A citation carries an `argv` (a program and its arguments, never a command string), a `cwd`, and an origin of `tracker`, `author` or `tool`. A closed contract schema admits no other shape.
+- **The allowlist is repository data read at the merge base.** `.jaiship/config.yaml` declares `commandPolicy.allow` as a list of argument-vector prefixes. It is read from the merge base once per composition, never from the working tree, so a change cannot add its own vector to the list that judges it. An unresolvable base, an absent declaration or an undeclared key leaves the allowlist empty, so nothing is silently permitted. The repository's declaration admits `bun test`, `bun run scripts/checks`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries` and `git diff`.
+- **A prefix match, not a substring.** An allowlist entry matches when it is a non-empty exact token prefix of the vector; any longer vector that begins with an entry is admitted only up to that entry's length. A hostile vector a change tried to allowlist for itself is still refused by its own reason, because the allowlist decides only what nothing else refuses.
+- **No shell.** A vector whose program is a shell (`sh`, `bash`, `dash`, `zsh`, `ksh`, `fish`, `csh`, `tcsh`, `cmd`, `cmd.exe`, `powershell`, `powershell.exe`, `pwsh`) and which carries a command-string flag (`-c`, `-lc`, `-ec`, `-ic`, `-xc`, `-command`, `/c`, `/k`) is refused `shell-vector`. The tool hands no command string to a shell.
+- **A confined `cwd`.** The declared working directory is relative to the worktree, with `.` as the root. An absolute path, a Windows drive path, a backslash segment or a `..` that would leave the worktree is refused; `.` and inner `..` normalise in place.
+- **A minimal environment.** The command environment may carry only `PATH`, `HOME`, `TMPDIR`, `TZ`, `LC_ALL`, `LANG`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_TERMINAL_PROMPT`. A declared environment that carries a named credential variable, a credential-bearing name family (`AWS_`, `GITHUB_`, `GH_`) or a credential suffix (`_TOKEN`, `_SECRET`, `_PASSWORD`, `_PASSWD`, `_CREDENTIAL`, `_CREDENTIALS`, `_API_KEY`, `_APIKEY`, `_PRIVATE_KEY`) is refused. The same rule names the tracker tokens (`GITHUB_TOKEN`, `GH_TOKEN`, `GITLAB_TOKEN`, `GL_TOKEN`, `JIRA_TOKEN`, `JIRA_API_TOKEN`, `ATLASSIAN_TOKEN`) and the git and host credential names.
+- **Egress denied by default.** A vector whose program is an egress program (`curl`, `wget`, `nc`, `ncat`, `netcat`, `telnet`, `ssh`, `scp`, `sftp`, `rsync`, `ftp`, `http`, `https`, `aria2c`) is refused unless the contract declares that exact vector on its own egress allowlist. The repository declares no egress entry, so egress stays denied.
+- **No raw API.** A vector whose program is `gh`, `glab`, `hub` or `tea` and whose first argument is `api`, or any vector carrying an `http://` or `https://` token, is refused `raw-api`: it would take an arbitrary endpoint and verb.
+- **A payload cap.** A declared send size over the cap is refused, never truncated. The default cap is 1 048 576 bytes.
+- **The tracker hint.** A command whose origin is `tracker` must name a known gate or an existing test path; otherwise it is refused `tracker-hint`. A command from `author` or `tool` is not bound by this rule.
+- **An origin on every command.** A command that declares no origin is refused `origin-absent`.
+- **One refusal identity and one deterministic decision id.** Every refusal is `change.command.not-allowed` with a named reason. The decision id is `cpol-` plus twelve hex characters derived from the verdict (or the refusal reason), the origin and the vector, so the same request yields the same id across runs and two distinct decisions never collide in one envelope.
+- **The reviewer's bundle.** Every command the tool runs or refuses is a record with its vector, its `cwd`, its origin, its outcome (`ran`, `failed` or `refused`), its exit code when it ran, a bounded one-line result (at most 200 characters) and its decision id. The bundle carries the ran, failed and refused counts, and the preflight report carries the same records.
+
+### 3.2 User Flows
+
+```mermaid
+flowchart TD
+    A["Contract cites a command"] --> B["decideCommandPolicy: the ordered facts"]
+    B -- allowed --> C["Confined runner executes the vector once"]
+    C --> D["Reviewer record: origin, outcome, exit, result, decision id"]
+    B -- refused --> E["change.command.not-allowed + reason + decision id"]
+    E --> F["Nothing runs; the lint or preflight reports the miss"]
+```
+
+**Flow 1: a standard gate.** The contract cites `bun test`, which is on the merge-base allowlist, with `cwd: .` and origin `tool`. The decision admits it, the confined runner starts one child with the minimal environment and the capped payload, and the reviewer sees one record with the observed exit and result.
+
+**Flow 2: a vector no entry admits.** The contract cites a program on no allowlist entry. The decision refuses `not-on-allowlist`, runs nothing, and both the envelope and the preflight's reviewer bundle carry the decision id and the refused vector.
+
+**Flow 3: a tracker-origin command.** A ticket-derived command runs only when it names a known CI gate or an existing test path; otherwise the `tracker-hint` reason refuses it before anything starts.
+
+### 3.3 UI States & References
+
+No UI. The surface is the decision's data: an admitted vector carries its normalised `cwd`, its origin and its decision id, and a refusal carries its code, its reason, its detail, the echoed vector and, when declared, the origin. The reviewer reads the bundle in the preflight report and in the command envelope ([Preflight](feature-preflight.md), [Result Contract](feature-result-contract.md)).
+
+### 3.4 Edge Cases & Error Handling
+
+- **An empty vector or an empty token.** Refused `argv-empty`; a command with no argument vector cannot run.
+- **An undeclared worktree root.** Refused `cwd-outside-worktree`, because no `cwd` can be shown to be inside an undeclared root.
+- **A `cwd` that normalises to nothing.** `.` and an all-dot path normalise to the worktree root and are admitted.
+- **A vector that is both an egress program and on the allowlist.** Egress is evaluated before the allowlist, so it is refused `egress-denied` unless the contract's own egress allowlist names the exact vector.
+- **A vector that both uses a shell and matches an allowlist entry.** The shell check precedes the allowlist, so it is refused `shell-vector`.
+- **An absent tracker hint.** A caller that supplies no gate names and no path-existence read applies no hint rule; the composing preflight always supplies both.
+- **A refusal during the preflight.** The refusal is a miss: no command ran, the check reports `change.command.not-allowed` with the decision id, and the run exits `1`.
+- **A refusal during a contract write.** A malformed cited command is the write's first refusal; the write lands zero bytes and appends no event.
+
+## 4. Technical Architecture & Codebase Map
+
+### 4.1 High-Level Design
+
+The policy is a pure function in the contracts-and-domain tier. It is consumed by three call sites: `lint change` step five, the preflight's command check, and the whole-file validation of a contract write. The confined runner in the adapters' host tier executes an already-allowed vector through the delivered spawn seam; it decides nothing itself and imports `node:child_process` nowhere. The CLI composition reads the merge-base declaration, resolves the worktree root and supplies the tracker hint.
+
+Because one module decides and one runner executes, the policy has one home, the decision is testable without a process, and the executing adapter cannot drift from the decision it consumes.
+
+### 4.2 Core Components & Directory Structure
+
+| Path | Component | Responsibility |
+|---|---|---|
+| `packages/core/src/domain/command-policy.ts` | Decision | `decideCommandPolicy`, the refusal reasons and decision-id derivation, the environment, shell, egress and raw-API vocabularies, `citedCommands`, `refusedCitedCommand` and `commandReviewerBundle`. |
+| `packages/adapters/src/host/command-policy-runner.ts` | Confined runner | Executes one allowed vector with a confined `cwd`, the minimal environment, a payload cap and a timeout bound; reads `commandPolicy.allow` at a given ref. |
+| `packages/core/src/contracts/contract.ts` | Citation vocabulary | `ContractCommandOrigin`, `ContractCommandSpec`, `ContractCommandSlot` and the definition-once rule's types. |
+| `packages/core/src/domain/lint-change.ts` | Lint consumer | Step five checks every cited command against the decision and never executes one. |
+| `packages/core/src/domain/preflight.ts` | Preflight consumer | Runs each cited command once through the injected runner and reports the bundle. |
+| `packages/core/src/domain/contract-write.ts` | Write consumer | Refuses a write whose whole document cites a refused command. |
+| `.jaiship/config.yaml` | Declaration | `commandPolicy.allow`: the repository's argument-vector prefixes. |
+| `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint. |
+
+### 4.3 Key Classes & Functions
+
+```ts
+decideCommandPolicy(request: CommandPolicyRequest): CommandPolicyDecision
+commandPolicyDecisionId(input: { argv; origin; verdict }): string
+commandPolicyEnvironmentViolation(environment): string | undefined
+
+citedCommands(document: ContractDocument): readonly CitedCommand[]
+refusedCitedCommand(document: ContractDocument, facts: ContractCommandPolicyFacts): CitedCommand | undefined
+commandReviewerBundle(records: readonly CommandReviewerRecord[]): CommandReviewerBundle
+
+createCommandPolicyRunner(deps: { decide; spawn; environment }): CommandPolicyRunner
+readCommandPolicyDeclaration(input: { ref; readBlob; parse }): CommandPolicyDeclaration
+```
+
+`CommandPolicyRequest` carries the vector, the `cwd`, the origin, the allowlist, the worktree root and the optional declared environment, payload size and cap, egress allowlist and tracker hint. `CommandPolicyDecision` is `{ allowed: true, argv, cwd, origin, decisionId }` or `{ allowed: false, code, reason, detail, decisionId, argv, origin? }`. `CommandPolicyDenial` is the record a refusal yields, and `CommandReviewerRecord` is the record a run yields.
+
+### 4.4 Data Architecture
+
+The one persisted input is the repository declaration `.jaiship/config.yaml`:
+
+```yaml
+commandPolicy:
+  allow:
+    - [bun, test]
+    - [bun, run, scripts/checks]
+    - [pnpm, typecheck]
+    - [pnpm, test]
+    - [pnpm, check:boundaries]
+    - [git, diff]
+```
+
+The declaration is read as a committed blob at a resolved ref, bounded at 256 KiB. A document that declares an egress allowlist is refused rather than honoured, because egress stays denied by default. No decision, refusal or bundle is persisted: the denial is the command envelope's record and the preflight's reviewer bundle, and the capsule adds no kind for it. The preflight's one `gate.outcome` is the delivered event the run writes.
+
+The refusal reason set is closed: `origin-absent`, `argv-empty`, `shell-vector`, `cwd-absolute`, `cwd-outside-worktree`, `environment-credential`, `payload-over-cap`, `egress-denied`, `raw-api`, `tracker-hint`, `not-on-allowlist`.
+
+### 4.5 API & Interface Contracts
+
+- **`decideCommandPolicy`** — total and pure; every branch returns a decision, and the checks run in the declared order (origin, vector, shell, worktree root, `cwd`, environment, payload cap, egress, raw API, tracker hint, allowlist).
+- **`decideCommandPolicy` consumers** — `lint change` step five (which never executes), the preflight's `runCommand` (which executes once through the runner), and the contract write's whole-file validation (which refuses the write on the first refused citation).
+- **The runner** — one child per allowed vector through the delivered spawn seam, the minimal environment, a 120-second default bound and the default 1 048 576-byte payload cap; it captures a bounded stdout, stderr and exit code and returns one reviewer record plus, on a refusal, the denial.
+- **The refusal identity** — `change.command.not-allowed`, category `user`, non-retryable, consequence `not_landed`, `user-validation`, exit `1` ([Result Contract](feature-result-contract.md)).
+- **No new surface** — the policy adds no command, no HTTP endpoint, no MCP tool and no capsule kind.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security & Privacy
+
+- **No shell and no ambient environment.** The vector is never a command string and the child receives only the declared, credential-free names.
+- **The allowlist cannot be widened by the change under test.** It is read from the merge base, and an unresolvable base or absent declaration yields an empty list.
+- **Egress is denied by default.** A per-contract egress allowlist exists as a declared seam, and the repository declares none.
+- **No raw API and a capped payload.** An arbitrary endpoint/verb subcommand and a bare URL token are refused; the send size is capped rather than truncated.
+- **Bound evidence.** A reviewer record's result is at most 200 characters; the record carries no stdout body beyond that bound.
+- **One deterministic identity.** The decision id is derived from the verdict, the origin and the vector, so two runs of the same request name the same decision.
+
+### 5.2 Performance & Scalability
+
+A decision is a constant-time evaluation over the vector and the allowlist. The allowlist is read once per composition and cached; the gate names and the version list are read once. The runner starts one bounded child per command and never retries a refusal.
+
+### 5.3 Localization & Accessibility
+
+No localization or accessibility surface is added. Reasons, codes, origins and the decision-id shape are stable ASCII contract data.
+
+## 6. Quality Assurance Strategy
+
+### 6.1 Testing Approach
+
+| Level | Location | Scope |
+|---|---|---|
+| Behaviour — facts | `tests/behaviour/command-policy.test.ts`, `command-policy-refusals.test.ts` | One case per fact: allowlist prefix, shell, absolute and escaping `cwd`, credential environment, payload cap, egress, raw API, tracker hint, missing origin, the empty vector and the deterministic decision id. |
+| Behaviour — evidence | `tests/behaviour/command-policy-reviewer.test.ts` | The reviewer record and bundle, the bounded result and the ran/failed/refused counts. |
+| Behaviour — consumption | `tests/behaviour/contract-lint-path-map.test.ts`, `preflight-commands.test.ts` | The lint refuses without executing; the preflight executes once and reports the bundle; a refusal runs nothing. |
+| Structure | `tests/structure/port-contract-inventory.test.ts`, `tests/checks/contract-error-table.test.ts` | The runner and its ports are declared once, the adapter imports no `node:child_process`, and the one refusal identity is a table row. |
+
+### 6.2 Test Data & Scenarios
+
+Cases are pure requests with an injected allowlist, worktree and tracker hint; the runner cases use a recording spawn seam and never start a real process. The corpus includes one admitted vector per allowlist entry, one refusal per reason, a vector that is refused despite an allowlist entry it tried to declare, and a tracker-origin vector with and without a known gate or an existing path.
+
+## 7. Operational & Support
+
+### 7.1 Configuration
+
+The only configuration is `.jaiship/config.yaml` `commandPolicy.allow`. A new allowed vector is a reviewed repository change read from the merge base; a change never widens its own allowlist. An egress declaration is refused, and the per-contract egress seam stays closed by default.
+
+### 7.2 Observability
+
+The observable surface is the decision — its verdict, reason, detail and decision id — and the reviewer bundle of every command with its origin, outcome, exit and bounded result. Nothing is persisted beyond the command envelope and the preflight's report; the capsule adds no kind.
+
+### 7.3 Cost & Infrastructure
+
+The policy adds no service, dependency or scheduled job. Its only cost is the cited commands it allows, each executed once per check under a bounded timeout.
+
+## 8. Dependencies & Risks
+
+- **Depends on** the change contract's citation vocabulary ([Change Contract](feature-contract.md)) for what a cited command is.
+- **Depends on** the delivered spawn seam and the git read at a ref for the confined runner and the merge-base declaration.
+- **Consumed by** the `lint change` target, the [preflight](feature-preflight.md) and the contract write's whole-file validation.
+- **Risk — the policy is too strict for a legitimate gate:** a needed vector is a reviewed allowlist change, read from the merge base; the default list already carries the repository's gates.
+- **Risk — the policy is too loose for a hostile vector:** the allowlist is evaluated last, so a shell, a credential environment, an absolute `cwd`, egress or a raw-API vector is refused by its own reason even if an entry matched it.
+- **Risk — the executing adapter drifts from the decision:** the runner consumes the decision through an injected port and decides nothing itself.
+- **Risk — a refusal is invisible to the reviewer:** every refusal is a record in the bundle and in the envelope with its decision id.
+
+## 9. Glossary & References
+
+| Term | Definition |
+|---|---|
+| Cited command | A vector, a `cwd` and an origin declared by a contract or a ticket. |
+| Allowlist | The list of argument-vector prefixes `.jaiship/config.yaml` declares, read at the merge base. |
+| Prefix match | An entry matches when every one of its tokens equals the vector's tokens at the same positions. |
+| Confined `cwd` | A working directory relative to the worktree that cannot resolve outside it. |
+| Minimal environment | The fixed set of credential-free names a confined command receives. |
+| Egress | A command that would reach the network; denied unless the contract declares that exact vector. |
+| Raw API | A provider CLI's `api` subcommand or a bare URL token, which take an arbitrary endpoint and verb. |
+| Payload cap | The maximum declared send size; an over-cap send is refused, never truncated. |
+| Tracker hint | The rule that a tracker-origin command must name a known gate or an existing test path. |
+| Decision id | The deterministic `cpol-<hex>` identity of one policy decision, disclosed on a refusal. |
+| Reviewer bundle | The set of records of every command the tool ran or refused, with origin and result. |
+
+See also: [Change Contract](feature-contract.md), [Preflight](feature-preflight.md), [Result Contract and Error Table](feature-result-contract.md), [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md) and the [contract reference page](../../planning/oss-tooling/milestones/m6/commands/contract.md).
+
+**Change record:** `doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/`.

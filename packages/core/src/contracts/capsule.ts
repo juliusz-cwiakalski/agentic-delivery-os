@@ -117,11 +117,11 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "change.classified": {
     required: ["flag", "reason"],
-    optional: ["reference", "changeRef"],
+    optional: ["reference", "changeRef", "flags", "revision"],
   },
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],
-    optional: [],
+    optional: ["allocations", "aliases", "storedIds"],
   },
 } as const;
 
@@ -442,6 +442,15 @@ export type CapsuleContractWrittenPayload = {
   readonly sections: readonly string[];
   readonly reason: string;
   readonly throughCommand: string;
+  /**
+   * The identifiers this revision adds to the change's history (S-3, NFR-12,
+   * RSK-4, T-3): the revision's stored identifiers minus the ones this event's
+   * `allocations` already carry and the ones an earlier applied event already
+   * named. The reader unions the events, so the no-reuse history is the
+   * document's, not only the tool's allocations, and the payload stays
+   * proportional to the write instead of growing with the whole document.
+   */
+  readonly storedIds?: readonly string[];
 };
 
 /** The parsed candidate model (F-4, DM-2). */

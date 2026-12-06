@@ -39,14 +39,6 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
-  capsuleFoldInputNames,
-  type CapsuleFoldInputState,
-  type CapsuleFoldRead,
-  foldInputOfKind,
-  foldKindOf,
-  readCapsuleFoldInputs,
-} from "./capsule-fold.js";
-export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,
@@ -76,6 +68,14 @@ export {
   normalizeCandidateStatement,
   validateCandidate,
 } from "./capsule-candidates.js";
+export {
+  type CapsuleFoldInputState,
+  type CapsuleFoldRead,
+  capsuleFoldInputNames,
+  foldInputOfKind,
+  foldKindOf,
+  readCapsuleFoldInputs,
+} from "./capsule-fold.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
 export {
   acquireChangeLock,
@@ -84,6 +84,20 @@ export {
   changeLockPath,
   releaseChangeLock,
 } from "./change-lock.js";
+export {
+  CHANGE_MIGRATE_GENERATED_BY,
+  type ChangeMigrateOutcome,
+  type ChangeMigrateProjection,
+  type ChangeMigrateProjectionInput,
+  type ChangeMigrateReport,
+  type ChangeMigrateRequest,
+  type ChangeMigrateRuntime,
+  type LegacySourceFiles,
+  type MigrationMappingEntry,
+  type MigrationUnplacedFact,
+  mapLegacyChange,
+  runChangeMigrate,
+} from "./change-migrate.js";
 export {
   addOpenItem,
   CHANGE_DATE_PATTERN,
@@ -130,8 +144,12 @@ export {
   type ChangeTransactionOutcome,
   type ChangeTransactionRefusal,
   type ChangeTransactionRuntime,
+  type ChangeTypedTransactionOutcome,
+  type ChangeTypedWriteRequest,
+  type ChangeWriteHooks,
   type ChangeWriteRequest,
   runChangeWrite,
+  runTypedChangeWrite,
 } from "./change-write-transaction.js";
 export {
   boundCloseoutData,
@@ -174,6 +192,39 @@ export {
 } from "./closeout-members.js";
 export type { WorktreeSafetyInput } from "./closeout-worktree.js";
 export { evaluateWorktreeSafety, planCloseoutWorktreeRemoval } from "./closeout-worktree.js";
+export {
+  boundCommandResult,
+  type CitedCommand,
+  COMMAND_POLICY_DENIAL_CODE,
+  COMMAND_POLICY_EGRESS_PROGRAMS,
+  COMMAND_POLICY_ENVIRONMENT_NAMES,
+  COMMAND_POLICY_FORBIDDEN_ENVIRONMENT_NAMES,
+  COMMAND_POLICY_FORBIDDEN_ENVIRONMENT_PREFIXES,
+  COMMAND_POLICY_FORBIDDEN_ENVIRONMENT_SUFFIXES,
+  COMMAND_POLICY_PAYLOAD_CAP_BYTES,
+  COMMAND_POLICY_RAW_API_PROGRAMS,
+  COMMAND_POLICY_RAW_API_SUBCOMMAND,
+  COMMAND_POLICY_SHELL_COMMAND_FLAGS,
+  COMMAND_POLICY_SHELL_PROGRAMS,
+  COMMAND_POLICY_TRACKER_ENVIRONMENT_NAMES,
+  COMMAND_REVIEWER_RESULT_MAX_CHARS,
+  COMMAND_RUN_OUTCOMES,
+  type CommandPolicyDecision,
+  type CommandPolicyDenial,
+  type CommandPolicyRefusalReason,
+  type CommandPolicyRequest,
+  type CommandReviewerBundle,
+  type CommandReviewerRecord,
+  type CommandRunOutcome,
+  type ContractCommandPolicyFacts,
+  citedCommands,
+  commandPolicyDecisionId,
+  commandPolicyEnvironmentViolation,
+  commandReviewerBundle,
+  decideCommandPolicy,
+  denialRecordOf,
+  refusedCitedCommand,
+} from "./command-policy.js";
 export {
   type CommitActFailure,
   type CommitActNoPending,
@@ -227,6 +278,96 @@ export {
   generateCommitMessage,
   selectCommitTransport,
 } from "./commit-transport.js";
+export {
+  type CompactOptions,
+  type CompactResult,
+  checkPathEntry,
+  checkStepPaths,
+  checkTwoLineFields,
+  compactContract,
+  effectivePath,
+  effectiveStepPaths,
+  gateNameOf,
+  resolvePathRecord,
+} from "./contract-compact-form.js";
+export {
+  type ChangeFolderShape,
+  type ChangeReadModel,
+  foldOpenLegacy,
+  LEGACY_ARTIFACT_SUFFIXES,
+  type LegacyArtifactRead,
+  type LegacyChangeReadModel,
+  type LegacyFolderInput,
+  mapLegacyChangeToReadModel,
+  mayRemoveCompatibilityReader,
+  type OpenLegacyReport,
+  removeCompatibilityReader,
+  resolveChangeReadModel,
+} from "./contract-compatibility.js";
+export {
+  type ContractParseOptions,
+  type ContractYamlParse,
+  type ContractYamlPort,
+  checkContractBytes,
+  effectiveExecutor,
+  emitContractDocument,
+  parseContractDocument,
+  parseContractValue,
+  pathOf,
+} from "./contract-document.js";
+export {
+  allocateIdentifiers,
+  CONTRACT_STEP_SEGMENT,
+  type ContractAllocationInput,
+  type ContractAllocationResult,
+  type ContractIdentifierAllocation,
+  type ContractIdentifierMapping,
+  type ContractIdentifierRequest,
+  type ContractStepRequest,
+  formatContractIdentifier,
+  formatStepIdentifier,
+  parseStepIdentifier,
+} from "./contract-identifiers.js";
+export {
+  decideLightCard,
+  type LightCardDecision,
+  type LightCardTicket,
+} from "./contract-light-card.js";
+export {
+  type ContractScopeInput,
+  type ContractScopePath,
+  type ContractScopePhase,
+  type ContractScopeStep,
+  type ContractScopeWork,
+  canonicalPhaseIndicesForVariant,
+  deriveContractPlan,
+  effectiveVariantOf,
+  emitProjectedPlan,
+  planOriginOf,
+  projectedPlanArtifactPath,
+} from "./contract-scope.js";
+export {
+  CONTRACT_AUTHOR_SECTIONS,
+  CONTRACT_SECTION_ROLES,
+  CONTRACT_WRITE_VERBS,
+  type ContractClassifyEvidence,
+  type ContractWriteForm,
+  type ContractWriteOutcome,
+  type ContractWriteRefusal,
+  type ContractWriteReport,
+  type ContractWriteRequest,
+  type ContractWriteRuntime,
+  type ContractWriteVerb,
+  collectContractIdentifiers,
+  contractListPath,
+  contractNextCommand,
+  contractScanStrings,
+  contractSectionPrefix,
+  contractSectionsOf,
+  mechanicalFinding,
+  parseContractWriteForm,
+  runContractWrite,
+} from "./contract-write.js";
 export {
   controlOfferedVersions,
   decodeControlLine,
@@ -566,6 +707,46 @@ export {
   parentDirectory,
   resolveLaneWorktreeRoot,
 } from "./lane-worktree-plan.js";
+export {
+  joinProofs,
+  LINT_CHANGE_FAILURE_CODES,
+  LINT_CHANGE_GATE_SET,
+  LINT_CHANGE_SURFACE_MAP_CODES,
+  LINT_CHANGE_WARNING_KINDS,
+  type LintChangeCode,
+  type LintChangeEscalation,
+  type LintChangeFileRead,
+  type LintChangeFinding,
+  type LintChangeMeasures,
+  type LintChangeOutcome,
+  type LintChangeReport,
+  type LintChangeRuntime,
+  type LintChangeScopeEntry,
+  type LintChangeStepReport,
+  type LintChangeWarning,
+  type LintChangeWarningKind,
+  lintChange,
+  PHASE_TITLE_VERBS,
+  phaseTitleViolation,
+} from "./lint-change.js";
+export {
+  type MeasurementMigrationResult,
+  migrateMeasurementDocument,
+} from "./measurement-migration.js";
+export {
+  appendMeasurementRow,
+  buildMeasurementCostBlock,
+  buildMeasurementRow,
+  deriveChangeFolder,
+  type MeasurementAppendResult,
+  type MeasurementCostFacts,
+  measurementAggregates,
+  measurementFigureIds,
+  measurementMissingSource,
+  measurementRowKey,
+  measurementSeats,
+  measurementStatus,
+} from "./measurement-row.js";
 export { evaluateMemory } from "./memory-lint.js";
 export {
   evaluateMergeFreshness,
@@ -708,6 +889,40 @@ export {
   pollIssued,
   pollSuccess,
 } from "./poll-policy.js";
+export {
+  citationParts,
+  deriveChangedLiterals,
+  deriveChangedLiteralsReport,
+  type DerivedChangedLiterals,
+  MAX_CHANGED_LITERALS,
+  MAX_PATH_LITERALS,
+  MAX_PREFLIGHT_LITERAL_OCCURRENCES,
+  PREFLIGHT_CHECK_IDS,
+  PREFLIGHT_CHECK_STATUSES,
+  PREFLIGHT_GATE_SET,
+  PREFLIGHT_LITERAL_SURFACES,
+  PREFLIGHT_MISS_CATEGORIES,
+  PREFLIGHT_MISS_CODES,
+  PREFLIGHT_TYPED_BLOCK_STATES,
+  type PreflightCheckId,
+  type PreflightCheckReport,
+  type PreflightCheckStatus,
+  type PreflightCommandRun,
+  type PreflightFileRead,
+  type PreflightLiteralOccurrence,
+  type PreflightLiteralSearch,
+  type PreflightLiteralSurface,
+  type PreflightMiss,
+  type PreflightMissCategory,
+  type PreflightOutcome,
+  type PreflightReport,
+  type PreflightRuntime,
+  type PreflightTypedBlockCheck,
+  type PreflightTypedBlockFacts,
+  type PreflightTypedBlockState,
+  runPreflight,
+  typedBlockFactsOf,
+} from "./preflight.js";
 export {
   createDeployGateState,
   deployEvidenceOf,
@@ -861,23 +1076,21 @@ export {
 } from "./session-admin.js";
 export { sha256Hex } from "./sha256.js";
 export {
-  appendMeasurementRow,
-  buildMeasurementCostBlock,
-  buildMeasurementRow,
-  deriveChangeFolder,
-  type MeasurementAppendResult,
-  type MeasurementCostFacts,
-  measurementAggregates,
-  measurementFigureIds,
-  measurementMissingSource,
-  measurementRowKey,
-  measurementSeats,
-  measurementStatus,
-} from "./measurement-row.js";
+  computeSpendReport,
+  type SpendAbsence,
+  type SpendFoldOutcome,
+  spendDigestSection,
+  spendTruncationWarning,
+  windowSpendEvidence,
+} from "./spend.js";
 export {
-  migrateMeasurementDocument,
-  type MeasurementMigrationResult,
-} from "./measurement-migration.js";
+  buildSpendChangeReport,
+  isSpendChangeBreakdown,
+  type SpendChangeInput,
+  spendChangeFigureIds,
+  spendChangeTokens,
+} from "./spend-change.js";
+export { renderSpendChangeHuman } from "./spend-change-text.js";
 export {
   joinFigures,
   joinSpendByRunId,
@@ -888,22 +1101,6 @@ export {
   type SpendJoinRecord,
   type SpendJoinReportPhase,
 } from "./spend-join.js";
-export {
-  isSpendChangeBreakdown,
-  buildSpendChangeReport,
-  type SpendChangeInput,
-  spendChangeFigureIds,
-  spendChangeTokens,
-} from "./spend-change.js";
-export { renderSpendChangeHuman } from "./spend-change-text.js";
-export {
-  computeSpendReport,
-  type SpendAbsence,
-  type SpendFoldOutcome,
-  spendDigestSection,
-  spendTruncationWarning,
-  windowSpendEvidence,
-} from "./spend.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./spend-text.js";
 
 export { aggregateStatus, evaluateStatusFindings, renderStatusHuman } from "./status.js";

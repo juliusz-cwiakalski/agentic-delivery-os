@@ -1,0 +1,7 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-999"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Undeclared field"
+kind: "fix"
+status: "open"

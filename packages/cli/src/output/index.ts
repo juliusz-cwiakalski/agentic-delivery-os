@@ -6,6 +6,14 @@
 export { CEREMONY_HUMAN_BOUNDS, renderCeremonyText } from "./ceremony-text.js";
 export { renderCommitHuman } from "./commit-text.js";
 export {
+  CONTRACT_SHOW_MAX_LINES,
+  type ContractIdentifierRow,
+  contractFormTemplate,
+  renderContractFormText,
+  renderContractIdsText,
+  renderContractShowText,
+} from "./contract-text.js";
+export {
   renderDispatchAttemptsText,
   renderDispatchHandoverText,
   renderDispatchResolveText,
@@ -25,6 +33,11 @@ export {
 } from "./install-text.js";
 export { renderLoopStartHuman, renderLoopStatusHuman } from "./loop-text.js";
 export { renderDryRunHuman, renderMergeHuman } from "./merge-text.js";
+export {
+  PREFLIGHT_MAX_HUMAN_BYTES,
+  PREFLIGHT_MAX_HUMAN_LINES,
+  renderPreflightText,
+} from "./preflight-text.js";
 export {
   daemonCell,
   isProjectGroupsListData,

@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-CLAUDE-PLUGIN-GENERATION
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
-summary: "Idempotent generation of the Claude Code plugin (.ados-claude/) from the .opencode/ single source of truth under .opencode/agents/ and .opencode/commands/, 25 generated agents, 20 generated skills and the static manifest, with regenerated source headers, model-assignment plumbing, a multi-tool extensibility pattern, and a CI freshness gate."
+summary: "Idempotent generation of the Claude Code plugin (.ados-claude/) from the .opencode/ single source of truth under .opencode/agents/ and .opencode/commands/, 24 generated agents, 18 generated skills and the static manifest, with regenerated source headers, model-assignment plumbing, a multi-tool extensibility pattern, and a CI freshness gate."
 links:
-  related_changes: ["GH-79", "GH-418"]
+  related_changes: ["GH-435", "GH-79", "GH-418"]
 ---
 
 # Feature: Claude Code Plugin Generation
@@ -39,9 +39,9 @@ ADOS keeps a **single source of truth** for all agent/command definitions in `.o
 
 ### Capabilities
 
-- **Single source of truth → generated plugin (F-1):** `scripts/build-claude-plugin.sh` reads `.opencode/agents/*.md` and `.opencode/commands/*.md` and writes the Claude Code plugin tree — 46 generated files in total:
-  - `.opencode/agents/<name>.md` → `.ados-claude/agents/<name>.md` (25 agents)
-  - `.opencode/commands/<name>.md` → `.ados-claude/skills/<name>/SKILL.md` (20 skills)
+- **Single source of truth → generated plugin (F-1):** `scripts/build-claude-plugin.sh` reads `.opencode/agents/*.md` and `.opencode/commands/*.md` and writes the Claude Code plugin tree — 42 generated files in total:
+  - `.opencode/agents/<name>.md` → `.ados-claude/agents/<name>.md` (24 agents)
+  - `.opencode/commands/<name>.md` → `.ados-claude/skills/<name>/SKILL.md` (18 skills)
   - a static plugin manifest `.ados-claude/.claude-plugin/plugin.json` (name `ados`, version `1.0.0`).
 - **Idempotent rebuild (F-2):** The build **removes the existing output directory then regenerates it** (`rm -rf` then `mkdir` + transform) — there is no incremental/patch generation. Re-running with unchanged source produces byte-identical output. This makes the freshness gate a deterministic oracle.
 - **Model-assignment plumbing (F-3):** The build reads each source file's `claude.model` frontmatter hint (`opus` | `sonnet` | `haiku`), defaults to `sonnet` when absent, and writes a `model:` line into the generated file. (OpenCode ignores the `claude:` key entirely; see the sibling spec for the two-layer model mechanism.) The generated frontmatter also carries a fixed `allowed-tools` list and a "GENERATED FILE — DO NOT EDIT" header that names the source path (`.opencode/agents/<name>.md` or `.opencode/commands/<name>.md`) and the regeneration command. The headers are regenerated from the current source paths.
@@ -50,7 +50,7 @@ ADOS keeps a **single source of truth** for all agent/command definitions in `.o
 
 ### The 1:1 Invariant
 
-Every commit that edits a file under `.opencode/agents/` or `.opencode/commands/` MUST also include the regenerated `.ados-claude/` output in the **same** commit — regenerated in the same change, never split. Conversely, `.ados-claude/` changes only when `.opencode/` sources change. The manifest version is a static `1.0.0` (a plugin-marketplace version, not a per-change semver) hard-set in the build script — it does not bump per change. The 46 generated files are exactly the 25 agents, the 20 skills, and the manifest; the 1:1 invariant covers each of them.
+Every commit that edits a file under `.opencode/agents/` or `.opencode/commands/` MUST also include the regenerated `.ados-claude/` output in the **same** commit — regenerated in the same change, never split. Conversely, `.ados-claude/` changes only when `.opencode/` sources change. The manifest version is a static `1.0.0` (a plugin-marketplace version, not a per-change semver) hard-set in the build script — it does not bump per change. The 42 generated files are exactly the 24 agents, the 18 skills, and the manifest; the 1:1 invariant covers each of them.
 
 ### User Flows
 

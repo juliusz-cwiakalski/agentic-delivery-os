@@ -43,7 +43,10 @@ type HarnessDetailKeySetIsClosed = Expect<
   Equal<keyof CommandFailureHarnessDetail, "kind" | "observedVersion" | "versionVerdict" | "mode">
 >;
 type DetailKeySetIsClosed = Expect<
-  Equal<keyof CommandResultDetail, "holder" | "suiteBreadth" | "harness">
+  Equal<
+    keyof CommandResultDetail,
+    "holder" | "suiteBreadth" | "harness" | "field" | "finding" | "report" | "gateOutcome"
+  >
 >;
 type GateRecordKeysUnchanged = Expect<
   Equal<keyof VerifyGateRecord, "id" | "verdict" | "reason" | "citation">

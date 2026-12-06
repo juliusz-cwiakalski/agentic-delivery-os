@@ -15,11 +15,13 @@ ownerStartedAt=2026-12-01T00:00:00.000Z
 lastToken=none
 lastOutcome=none
 recordedAt=2026-12-01T00:00:00.000Z
+seat agent=acceptance-author name=acceptance-author model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL
 seat agent=bootstrapper name=bootstrapper model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL
 seat agent=ceo name=ceo model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_CEO_MODEL
 seat agent=ceo-assistant name=ceo-assistant model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_CEO_ASSISTANT_MODEL
 seat agent=coder name=coder model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_CODER_MODEL
 seat agent=committer name=committer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_COMMITTER_MODEL
+seat agent=contract-author name=contract-author model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL
 seat agent=decision-advisor name=decision-advisor model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_DECISION_ADVISOR_MODEL
 seat agent=decision-critic name=decision-critic model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_DECISION_CRITIC_MODEL
 seat agent=designer name=designer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_DESIGNER_MODEL
@@ -30,19 +32,16 @@ seat agent=fixer name=fixer model=deepseek/deepseek-flash variable=OC_JAISHIP_AG
 seat agent=image-generator name=image-generator model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL
 seat agent=image-reviewer name=image-reviewer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL
 seat agent=meeting-organizer name=meeting-organizer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL
-seat agent=plan-writer name=plan-writer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_PLAN_WRITER_MODEL
 seat agent=pm name=pm model=zai-coding-plan/glm-5.3-flash variable=OC_JAISHIP_AGENT_PM_MODEL
 seat agent=pr-manager name=pr-manager model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_PR_MANAGER_MODEL
 seat agent=readiness-reviewer name=readiness-reviewer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_READINESS_REVIEWER_MODEL
 seat agent=review-feedback-applier name=review-feedback-applier model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_REVIEW_FEEDBACK_APPLIER_MODEL
 seat agent=reviewer name=reviewer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_REVIEWER_MODEL
 seat agent=runner name=runner model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_RUNNER_MODEL
-seat agent=spec-writer name=spec-writer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_SPEC_WRITER_MODEL
-seat agent=test-plan-writer name=test-plan-writer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_TEST_PLAN_WRITER_MODEL
 seat agent=toolsmith name=toolsmith model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_TOOLSMITH_MODEL
 seatVerificationBasis=recorded
 seatVerificationAt=2026-12-01T00:00:00.000Z
 seatVerificationCounts=matched:3,diverged:0,unobserved:0,unbound:0
+seatVerification agent=acceptance-author session=session-422 recorded=deepseek/deepseek-flash binding=deepseek/deepseek-flash verdict=matched
 seatVerification agent=bootstrapper session=session-422 recorded=zai-coding-plan/glm-5.4 binding=zai-coding-plan/glm-5.4 verdict=matched
 seatVerification agent=ceo session=session-422 recorded=zai-coding-plan/glm-5.4 binding=zai-coding-plan/glm-5.4 verdict=matched
-seatVerification agent=ceo-assistant session=session-422 recorded=deepseek/deepseek-flash binding=deepseek/deepseek-flash verdict=matched

@@ -1,18 +1,21 @@
 # lint(1)
 
 Status: M0 shipped (M0-S10); plan target shipped in GH-226 (M1-S13);
-both-target divergence detection shipped in M4-S11 (GH-349).
+both-target divergence detection shipped in M4-S11 (GH-349); the `change`
+target over one stored contract shipped in GH-435.
 Delivered contract.
 
 ## NAME
 
-`lint` - document conformance: pm-notes, delivery registry, plans.
+`lint` - document conformance: pm-notes, delivery registry, plans, the one
+stored contract.
 
 ## SYNOPSIS
 
 ```
 <binary> lint <ref> [--pm-notes] [--registry]
 <binary> lint plan <ref>
+<binary> lint change <ref>
 ```
 
 ## DESCRIPTION
@@ -29,6 +32,23 @@ phase and both values; the rule reports and never repairs, writes nothing,
 takes no fence, and reads no clock. A phase with no ledger history and a
 document-only completion are out of scope, so `verify change` is unaffected.
 
+`lint change <ref>` runs nine steps in order over the one stored contract
+(`chg-<ref>-contract.yaml`) and stops at the first failure: parse and schema,
+identifiers, the proof join, paths, commands, secrets, shape, provenance and
+measures. A failure writes no artifact byte and returns the deterministic
+mechanical `RFIND-` in the envelope; every step is reported in the declared
+order and a skipped step names that the first failure stopped it. Warnings - an
+undeclared diff path, a verify command with no mirrored CI job, a flag
+escalation, a measure over its guide - are reported and never change the exit.
+Either verdict appends exactly one non-gating `gate.outcome` under the delivered
+`verify` writer with the delivered `gateSet`/`headSha`/`gates` payload; no
+capsule kind, envelope version or alias is added. The report echoes each work
+phase's effective scope, the mirrored and missing CI jobs, and the surface-map
+read verified-empty until T4, so `change.map.protected` and
+`change.map.narrowed` are declared and unreachable in this version. The lint
+never runs a cited command; executing one is the preflight's job and the command
+policy's.
+
 ## OUTPUT
 
 Text: per-document verdicts. Envelope `data` for the plan target:
@@ -36,12 +56,32 @@ Text: per-document verdicts. Envelope `data` for the plan target:
 `valid | invalid | unreadable`, errors[] with code, location, detail).
 The pm-notes and registry targets keep their existing payloads.
 
+Envelope `data` for the change target: `changeRef`, `file`, `verdict`
+(`pass | fail`), `reachedStep`, `steps[]` (`id`, `status`
+`pass | fail | skipped`, `findings[]`, `warnings[]`), `findings[]` (code, field,
+identifier, detail), `warnings[]` (kind, field, detail), `counts` by code,
+`finding` (`RFIND-<nn>`), `mirrors` (`mirrored`, `missing`), `map`
+(`verified-empty`, `T4`, the two declared codes), `diff` (`read | unreadable`
+plus the paths), `scope[]` (per phase: `phase`, `paths`) and `shape` (phases,
+active flags, escalations), with the `gate.outcome` disclosure beside it.
+
 ## EXIT STATUS
 
-0 conformant; 1 non-conformant (a classified finding, including
-`lint.phases.divergent`); 2 unreadable (classified).
+0 conformant, or a conformant run with warnings; 1 non-conformant (a classified
+finding, including `lint.phases.divergent`); 2 unreadable (classified).
 
 ## EXAMPLES
+
+```
+$ <binary> lint change GH-435
+{
+  "verdict": "pass",
+  "reachedStep": "measures",
+  "counts": {},
+  "warnings": [],
+  "mirrors": { "mirrored": ["bun test tests/behaviour/probe.test.ts"], "missing": [] }
+}
+```
 
 ```
 $ <binary> lint GH-301 --json
@@ -66,6 +106,22 @@ $ <binary> lint GH-301 --json
 `lint.document.unreadable`, and the shared plan identities
 `plan.schema.invalid`, `plan.tier.unknown`, `plan.format.legacy-markdown`,
 `plan.artifact.missing`.
+
+The change target raises only the `change` kind's closed rows:
+`change.schema.invalid`, `change.budget.exceeded`, `change.id.duplicate`,
+`change.ref.unresolved`, `change.coverage.missing`,
+`change.obligation.unpinned`, `change.phase.title.invalid`,
+`change.paths.out-of-scope`, `change.paths.unmodified`, `change.map.protected`,
+`change.map.narrowed`, `change.command.not-allowed`,
+`change.secret.detected`, `change.canonical.diverges` and
+`change.provenance.missing`. It mints no row of its own; a warning uses one of
+the six kinds `change.paths.undeclared`, `change.paths.not-started`,
+`change.paths.capped`, `ci-mirror-missing`, `flag-escalation` and `measure`,
+and is never a gate. `change.paths.unmodified` applies only once delivery has
+started (at least one declared write path is in the diff); before then the run
+reports `change.paths.not-started`. An unreadable milestone source applies no
+milestone rule and is disclosed as `the milestone source is unreadable; the
+milestone rule was not applied`.
 
 ## SEE ALSO
 

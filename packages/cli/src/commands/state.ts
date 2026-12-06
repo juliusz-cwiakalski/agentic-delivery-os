@@ -8,6 +8,12 @@
  * `change.repair.not-needed` on a clean file, and commits through the delivered
  * `commit` primitive with the `Repaired-By` and `Repaired-File` trailer lines in
  * the message body.
+ *
+ * `state migrate <ref> [--dry-run]` (GH-435 F-10) converts a change in flight
+ * from the earlier files to one contract through the delivered transaction: one
+ * commit after a backup commit, no value changed, `change.migrate.loss` naming
+ * every fact with no home, idempotent on a second run, and `--dry-run` printing
+ * the mapping without writing.
  */
 import {
   appendTrailerLines,
@@ -16,6 +22,11 @@ import {
   repairTrailerLines,
 } from "@delivery-os/core";
 import { acquireChangeLock, releaseChangeLock } from "@delivery-os/core";
+import type {
+  ChangeMigrateOutcome,
+  ChangeMigrateRequest,
+  MigrationMappingEntry,
+} from "@delivery-os/core";
 import type { ChangeCommitRequest, ChangeLockPort } from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
@@ -48,6 +59,11 @@ export type StateCommandRuntime = {
     | { readonly ok: true; readonly sha: string }
     | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
+  /**
+   * The additive `migrate` runtime (GH-435 F-10): absent keeps the delivered
+   * repair surface and refuses the migration with a classified invocation.
+   */
+  readonly migrate?: (request: ChangeMigrateRequest) => Promise<ChangeMigrateOutcome>;
 };
 
 const invocationFailure = (summary: string) => ({
@@ -66,6 +82,71 @@ const stringFlag = (
   return typeof value === "string" ? value : undefined;
 };
 
+/** One mapping line for the dry run: the source fact, its home and its value. */
+const mappingLine = (entry: MigrationMappingEntry): string =>
+  `${entry.from} -> ${entry.to} (${entry.form}): ${entry.value}`;
+
+/**
+ * The additive `migrate` verb (GH-435 F-10, AC-F10-3).
+ *
+ * `--dry-run` prints the mapping and writes nothing; a real run converts in one
+ * commit after the recorded backup commit and refuses `change.migrate.loss`
+ * naming every fact with no home, with zero bytes and no commit.
+ */
+const migrateHandler = async (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  if (ref === undefined || !/^[A-Z][A-Z0-9]*-[0-9]+$/u.test(ref)) {
+    return invocationFailure("state migrate requires: migrate <ref> [--dry-run]");
+  }
+  if (flags["--file"] !== undefined) {
+    return invocationFailure("state migrate accepts no --file");
+  }
+  if (runtime.migrate === undefined) {
+    return invocationFailure("the state migrate runtime is not configured");
+  }
+  const dryRun = flags["--dry-run"] === true;
+  const outcome = await runtime.migrate({ changeRef: ref, dryRun });
+  if (!outcome.ok) {
+    return {
+      error: {
+        kind: "change",
+        code: outcome.code,
+        summary: outcome.detail,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      },
+    };
+  }
+  const report = outcome.report;
+  // Q-2: the entrypoint classifies a bare record as `fallback.internal`, so a
+  // success always carries the envelope's `data` member and a refusal its
+  // `error` (the shape the contract family returns).
+  return {
+    data: {
+      arm: "change",
+      ref,
+      verb: "migrate",
+      dryRun,
+      mapping: report.mapping,
+      ...(dryRun
+        ? { wouldWrite: [report.contractFile, report.openItemsFile], writtenBytes: 0 }
+        : {
+            contract: report.contractFile,
+            openItems: report.openItemsFile,
+            openItemsOutcome: report.openItemsOutcome,
+            revision: report.revision,
+            writtenBytes: report.writtenBytes,
+            alreadyMigrated: report.alreadyMigrated,
+            ...(report.backupSha === undefined ? {} : { backupSha: report.backupSha }),
+            ...(report.commitSha === undefined ? {} : { commitSha: report.commitSha }),
+          }),
+    },
+  };
+};
+
 const repairHandler = async (
   runtime: StateCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -75,6 +156,9 @@ const repairHandler = async (
   const file = stringFlag(flags, "--file");
   if (ref === undefined || !/^[A-Z][A-Z0-9]*-[0-9]+$/u.test(ref) || file === undefined) {
     return invocationFailure("state repair requires: repair <ref> --file <path>");
+  }
+  if (flags["--dry-run"] === true) {
+    return invocationFailure("state repair accepts no --dry-run");
   }
   const lock = runtime.lock;
   const acquisition =
@@ -124,12 +208,14 @@ const repairHandler = async (
       return repairFailure(committedResult.code, committedResult.detail);
     }
     return {
-      arm: "change",
-      ref,
-      file,
-      outcome: decision.outcome,
-      valuesPreserved: true,
-      commitSha: committedResult.sha,
+      data: {
+        arm: "change",
+        ref,
+        file,
+        outcome: decision.outcome,
+        valuesPreserved: true,
+        commitSha: committedResult.sha,
+      },
     };
   } finally {
     if (runtime.lock !== undefined) releaseChangeLock(runtime.lock.port, runtime.lock.path(ref));
@@ -138,16 +224,35 @@ const repairHandler = async (
 
 /** Build the `state` command definition over the injected runtime. */
 export const createStateCommandDefinition = (runtime: StateCommandRuntime): CommandDefinition => ({
-  flags: [],
+  flags: ["--dry-run"],
   requiresValue: ["--file"],
   positionals: { max: 3 },
   humanSuccess: true,
-  humanText: (data) =>
-    typeof data === "object" && data !== null && "commitSha" in data
-      ? `state repair (change arm) ${String((data as { file?: unknown }).file ?? "")}`
-      : undefined,
+  humanText: (data) => {
+    if (typeof data !== "object" || data === null) return undefined;
+    if ("mapping" in data) {
+      const record = data as {
+        readonly ref?: unknown;
+        readonly dryRun?: unknown;
+        readonly mapping?: unknown;
+      };
+      const mapping = Array.isArray(record.mapping)
+        ? (record.mapping as readonly MigrationMappingEntry[])
+        : [];
+      const header =
+        record.dryRun === true
+          ? `state migrate (change arm) ${String(record.ref ?? "")} --dry-run: ${String(mapping.length)} entr(y/ies), nothing written`
+          : `state migrate (change arm) ${String(record.ref ?? "")}: ${String(mapping.length)} entr(y/ies)`;
+      return [header, ...mapping.map((entry) => `  ${mappingLine(entry)}`)].join("\n");
+    }
+    if (typeof data === "object" && data !== null && "commitSha" in data) {
+      return `state repair (change arm) ${String((data as { file?: unknown }).file ?? "")}`;
+    }
+    return undefined;
+  },
   handler: ({ flags, positionals }) => {
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
-    return invocationFailure("state requires: repair");
+    if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
+    return invocationFailure("state requires: repair, migrate");
   },
 });

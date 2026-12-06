@@ -378,6 +378,26 @@ export const normalizeGithubIssue = (
       ? stringField(milestoneContainer, "title")
       : undefined;
 
+  // F-22: a comment set the provider supplied is carried with its bodies. A
+  // number (the REST issue's comment count) is not a comment set: absent stays
+  // absent, so an unknown set is never treated as empty.
+  const rawComments = payload.comments;
+  const comments = Array.isArray(rawComments)
+    ? rawComments.flatMap((entry) => {
+        if (!isRecord(entry)) return [];
+        const commentId = identityField(entry, "id") ?? identityField(entry, "commentId");
+        const body = stringField(entry, "body");
+        if (commentId === undefined || body === undefined) return [];
+        const author = isRecord(entry.user)
+          ? entry.user
+          : isRecord(entry.author)
+            ? entry.author
+            : undefined;
+        const authorAccount = author === undefined ? "" : (stringField(author, "login") ?? "");
+        return [{ commentId, authorAccount, body }];
+      })
+    : undefined;
+
   return {
     ok: true,
     value: {
@@ -388,6 +408,7 @@ export const normalizeGithubIssue = (
       ...(assignee !== undefined ? { assignee } : {}),
       ...(milestone !== undefined ? { milestone } : {}),
       relations: relationsFrom(payload, context.systemName),
+      ...(comments === undefined ? {} : { comments }),
       ...(updatedAt !== undefined ? { updatedAt } : {}),
     },
   };

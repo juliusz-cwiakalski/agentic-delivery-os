@@ -197,7 +197,7 @@ This loads ADOS directly from the local repo — useful for contributors testing
 
 ## What is implemented here
 
-A team of **role-specialized agents** (PM, spec-writer, plan-writer, test-plan-writer, coder, reviewer, readiness gate, doc-syncer, pr-manager, decision-advisor, bootstrapper, …) and the **commands** that compose them into the delivery workflow — autopilot or manual. See the authoritative inventory in [.opencode/README.md](.opencode/README.md) and the quick-reference in [AGENTS.md](AGENTS.md).
+A team of **role-specialized agents** (PM, contract-author, acceptance-author, coder, reviewer, readiness gate, doc-syncer, pr-manager, decision-advisor, bootstrapper, …) and the **commands** that compose them into the delivery workflow — autopilot or manual. See the authoritative inventory in [.opencode/README.md](.opencode/README.md) and the quick-reference in [AGENTS.md](AGENTS.md).
 
 ## Multi-tool support
 
@@ -278,9 +278,7 @@ For the detailed walkthrough, see [doc/guides/opencode-agents-and-commands-guide
 
 ```text
 /plan-change <workItemRef?>
-/write-spec <workItemRef>
-/write-test-plan <workItemRef>
-/write-plan <workItemRef>
+/write-contract <workItemRef>
 /run-plan <workItemRef>
 /sync-docs <workItemRef>
 /review <workItemRef>
@@ -288,7 +286,7 @@ For the detailed walkthrough, see [doc/guides/opencode-agents-and-commands-guide
 /pr
 ```
 
-Tool definitions: [/plan-change](.opencode/commands/plan-change.md), [/write-spec](.opencode/commands/write-spec.md), [/write-plan](.opencode/commands/write-plan.md), [/write-test-plan](.opencode/commands/write-test-plan.md), [/run-plan](.opencode/commands/run-plan.md), [/review](.opencode/commands/review.md), [/sync-docs](.opencode/commands/sync-docs.md), [/check](.opencode/commands/check.md), [/pr](.opencode/commands/pr.md)
+Tool definitions: [/plan-change](.opencode/commands/plan-change.md), [/write-contract](.opencode/commands/write-contract.md), [/run-plan](.opencode/commands/run-plan.md), [/review](.opencode/commands/review.md), [/sync-docs](.opencode/commands/sync-docs.md), [/check](.opencode/commands/check.md), [/pr](.opencode/commands/pr.md)
 
 ## Change artifacts (tracker-agnostic)
 
@@ -296,10 +294,10 @@ Changes are identified by `workItemRef` (for example `PDEV-123` for Jira or `GH-
 
 - `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 - Stable filenames inside the folder:
-  - `chg-<workItemRef>-spec.md`
-  - `chg-<workItemRef>-plan.md`
-  - `chg-<workItemRef>-test-plan.md`
+  - `chg-<workItemRef>-contract.yaml` (the tool-written change contract: goal, criteria, facts, decisions, proofs, work, flags)
   - `chg-<workItemRef>-pm-notes.yaml` (progress tracking, decisions, open questions)
+  - `chg-<workItemRef>-open-items.yaml` and `events.jsonl` (the typed working state and the capsule, tool-written)
+  - On the earlier shape: `chg-<workItemRef>-spec.md`, `chg-<workItemRef>-plan.md` and `chg-<workItemRef>-test-plan.md`
 
 After the change is implemented and accepted, the workflow reconciles the "current truth" docs (via [/sync-docs](.opencode/commands/sync-docs.md)):
 
@@ -316,8 +314,8 @@ Branches follow conventional-commit-aligned types:
 .
 ├── AGENTS.md             # delivery system bootstrap (start here)
 ├── .opencode/            # agent and command definitions (THE product)
-│   ├── agent/            # agents (one .md each)
-│   └── command/          # commands (one .md each)
+│   ├── agents/           # agents (one .md each)
+│   └── commands/         # commands (one .md each)
 ├── .ai/
 │   ├── agent/            # PM tracker config (pm-instructions.md)
 │   ├── local/            # git-ignored ephemeral state

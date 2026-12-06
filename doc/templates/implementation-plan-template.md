@@ -27,6 +27,8 @@ version_impact: <from-spec>
 
 # IMPLEMENTATION PLAN — <workItemRef>: <Change Title>
 
+> **Earlier-shape reference.** This template structures a delivery plan a change on the earlier shape carries as `chg-<workItemRef>-plan.yaml` (`delivery.plan.v1`). For a change carrying a contract, the plan source is the contract's `work` section projected as the plan ([Change Contract](../spec/features/feature-contract.md), [Plan Schema](../spec/features/feature-plan-schema.md)); a plan document is read only when no contract exists. Use this template only for a change on the earlier shape.
+
 The current plan artifact is a versioned YAML document named
 `chg-<workItemRef>-plan.yaml`. A legacy `chg-<workItemRef>-plan.md` remains
 readable during the transition and is answered with the classified

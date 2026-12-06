@@ -1,0 +1,727 @@
+/**
+ * The `contract` family (GH-435 F-2; AC-F2-1..AC-F2-7, AC-G1-6).
+ *
+ * `set`, `add`, `revise` and `classify` are typed writes under the delivered
+ * transaction; `show` and `ids` are read-only projections. Every write carries
+ * `--role`, prints the state and the next allowed command, and is never
+ * interactive: no handler reads stdin, prompts or blocks.
+ */
+import {
+  type ContractWriteOutcome,
+  type ContractWriteRequest,
+  type ContractYamlPort,
+  CONTRACT_AUTHOR_SECTIONS,
+  collectContractIdentifiers,
+  contractNextCommand,
+  deriveChangeIdempotencyKey,
+  parseContractWriteForm,
+} from "@delivery-os/core";
+import {
+  type ChangeWriterRole,
+  CONTRACT_SECTIONS,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  isCommitRefusalCode,
+} from "@delivery-os/core/contracts";
+import type { CommandDefinition } from "../index.js";
+import {
+  CONTRACT_SHOW_MACHINE_MAX_BYTES,
+  contractFormTemplate,
+  renderContractFormText,
+  renderContractIdsText,
+  renderContractShowText,
+} from "../output/contract-text.js";
+
+/** One stored contract read. */
+export type ContractReadResult =
+  | {
+      readonly ok: true;
+      readonly ref: string;
+      readonly folder: string;
+      readonly file: string;
+      readonly text: string;
+      readonly document: ContractDocument;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One recorded contract write, read from the change's state store. */
+export type ContractRevisionRecord = {
+  readonly revision: number;
+  readonly sections: readonly string[];
+  readonly throughCommand: string;
+  readonly reason: string;
+  readonly flag?: string;
+  /** The identifiers this write minted (F-14). */
+  readonly allocations?: readonly { readonly prefix: string; readonly id: string }[];
+};
+
+/** Everything the contract handlers read or write; all I/O is injected. */
+export type ContractCommandRuntime = {
+  readonly readFile: (path: string) => string | undefined;
+  readonly yaml: ContractYamlPort;
+  readonly read: (changeRef: string) => ContractReadResult;
+  readonly history: (changeRef: string) => readonly ContractRevisionRecord[];
+  readonly apply: (request: ContractWriteRequest) => Promise<ContractWriteOutcome>;
+  readonly generatedBy: string;
+  /** Where the printed form lands: under the local scratch root, never the change folder. */
+  readonly formPath: (changeRef: string) => string;
+  /** Write the printed form; returns the path it landed at, or undefined when it could not. */
+  readonly writeForm: (path: string, text: string) => boolean;
+};
+
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isChangeRef = (value: string | undefined): value is string =>
+  value !== undefined && CHANGE_REF.test(value);
+
+const invocationFailure = (summary: string) => ({
+  error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
+});
+
+const changeFailure = (code: string, summary: string) => ({
+  error: { kind: "change", code, summary },
+});
+
+const stringFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): string | undefined => {
+  const value = flags[name];
+  return typeof value === "string" ? value : undefined;
+};
+
+const numberFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): number | undefined => {
+  const value = stringFlag(flags, name);
+  if (value === undefined || !/^[0-9]+$/u.test(value)) return undefined;
+  return Number.parseInt(value, 10);
+};
+
+const listFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): readonly string[] | undefined => {
+  const value = stringFlag(flags, name);
+  if (value === undefined) return undefined;
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+};
+
+const expectationFlags = (
+  flags: Readonly<Record<string, string | true>>,
+): Partial<Pick<ContractWriteRequest, "expectedRevision" | "expectedGeneration">> => {
+  const revision = numberFlag(flags, "--expect-revision");
+  const generation = stringFlag(flags, "--expect-generation");
+  return {
+    ...(revision === undefined ? {} : { expectedRevision: revision }),
+    ...(generation === undefined ? {} : { expectedGeneration: generation }),
+  };
+};
+
+const reasonFlag = (
+  flags: Readonly<Record<string, string | true>>,
+): { readonly reason?: string } => {
+  const reason = stringFlag(flags, "--reason");
+  return reason === undefined ? {} : { reason };
+};
+
+const ROLE_VALUES: readonly ChangeWriterRole[] = [
+  "pm",
+  "owner",
+  "coder",
+  "contract-author",
+  "acceptance-author",
+];
+
+const roleFlag = (flags: Readonly<Record<string, string | true>>): ChangeWriterRole | undefined => {
+  const value = stringFlag(flags, "--role");
+  return value !== undefined && (ROLE_VALUES as readonly string[]).includes(value)
+    ? (value as ChangeWriterRole)
+    : undefined;
+};
+
+/**
+ * The provenance a verb stores (F-28): `contract <verb>@<version>`, derived from
+ * the verb that ran rather than a constant naming `set` for every write.
+ */
+const generatedByFor = (
+  runtime: ContractCommandRuntime,
+  verb: "set" | "add" | "revise" | "classify",
+): string => {
+  const at = runtime.generatedBy.lastIndexOf("@");
+  return at === -1 ? `contract ${verb}` : `contract ${verb}${runtime.generatedBy.slice(at)}`;
+};
+
+/** The declared refusals the handler answers before it reaches the write path. */
+const parseFormDocument = (
+  runtime: ContractCommandRuntime,
+  path: string,
+):
+  | { readonly ok: true; readonly value: unknown; readonly text: string }
+  | { readonly ok: false; readonly detail: string } => {
+  const text = runtime.readFile(path);
+  if (text === undefined) return { ok: false, detail: `the form ${path} cannot be read` };
+  const parsed = runtime.yaml.parse(text);
+  if (!parsed.ok) {
+    return { ok: false, detail: `the form ${path} does not parse as YAML 1.2` };
+  }
+  return { ok: true, value: parsed.value, text };
+};
+
+const writeData = (
+  ref: string,
+  outcome: Extract<ContractWriteOutcome, { readonly ok: true }>,
+): Record<string, unknown> => ({
+  arm: "contract",
+  ref,
+  file: outcome.report.file,
+  revision: outcome.report.revisionAfter,
+  generation: outcome.report.generationAfter,
+  commitSha: outcome.report.commitSha ?? null,
+  replayed: outcome.report.replayed,
+  role: outcome.report.role,
+  sections: outcome.report.sections,
+  allocations: outcome.report.allocations,
+  aliases: outcome.report.aliases,
+  nextCommand: outcome.report.nextCommand,
+});
+
+const refusalOf = (
+  ref: string,
+  outcome: Extract<ContractWriteOutcome, { readonly ok: false }>,
+) => ({
+  error: {
+    // F-3: a refusal the delivered commit primitive raised keeps its own domain
+    // kind, so the declared code and detail classify instead of falling back to
+    // `fallback.internal`.
+    kind: isCommitRefusalCode(outcome.code) ? "commit" : "change",
+    code: outcome.code,
+    summary: [
+      outcome.detail,
+      ...(outcome.finding === undefined ? [] : [`finding ${outcome.finding}`]),
+      ...(outcome.observedRevision === undefined
+        ? []
+        : [`observed revision ${String(outcome.observedRevision)}`]),
+      ...(outcome.observedGeneration === undefined
+        ? []
+        : [`observed generation ${outcome.observedGeneration}`]),
+      // R-2: a change with no contract has one first action — write the
+      // contract. The verb-specific next command would fail the same way.
+      `next: ${
+        outcome.detail.startsWith("no contract is stored")
+          ? `contract set ${ref}`
+          : outcome.nextCommand || contractNextCommand({ verb: "add", changeRef: ref })
+      }`,
+    ].join("; "),
+  },
+});
+
+/**
+ * Shape one write outcome as the command result the entrypoint maps (F-1): a
+ * success always carries the envelope's `data` member, a failure its `error`.
+ * The edge's `outcomeFromResult` requires exactly one of the two, so a bare
+ * success record would be classified `fallback.internal` after the write
+ * committed.
+ */
+const applyAndReport = async (
+  runtime: ContractCommandRuntime,
+  request: ContractWriteRequest,
+): Promise<Record<string, unknown>> => {
+  const outcome = await runtime.apply(request);
+  return outcome.ok
+    ? { data: writeData(request.changeRef, outcome) }
+    : refusalOf(request.changeRef, outcome);
+};
+
+/**
+ * The `docs:` candidates the preflight derives from the declared paths: every
+ * current-truth document the change touches, sorted and de-duplicated, proposed
+ * and never written here (DEC-14).
+ */
+const docProposalsOf = (document: ContractDocument): readonly string[] =>
+  [
+    ...new Set(
+      document.work.phases
+        .flatMap((phase) => phase.paths.map((entry) => entry.path))
+        .filter((path) => path.startsWith("doc/spec/")),
+    ),
+  ].sort();
+
+const setHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = roleFlag(flags);
+  if (!isChangeRef(ref)) {
+    return invocationFailure("contract set requires: set <ref> [--from-file <form>] --role <role>");
+  }
+  const fromFile = stringFlag(flags, "--from-file");
+  if (fromFile === undefined) {
+    const current = runtime.read(ref);
+    const revision = current.ok ? current.document.revision : 0;
+    const proposals = current.ok ? docProposalsOf(current.document) : [];
+    const text = contractFormTemplate({
+      changeRef: ref,
+      revision,
+      generatedBy: runtime.generatedBy,
+      proposals,
+    });
+    const path = runtime.formPath(ref);
+    const written = runtime.writeForm(path, text);
+    return {
+      data: {
+        arm: "contract-form",
+        ref,
+        revision,
+        proposals,
+        text,
+        path: written ? path : null,
+        nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+      },
+    };
+  }
+  if (role === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the role field is not declared; next: contract set ${ref} --role contract-author`,
+    );
+  }
+  const form = parseFormDocument(runtime, fromFile);
+  if (!form.ok) return changeFailure("change.schema.invalid", form.detail);
+  // F-12: `set --section` projects that one section and checks the role against
+  // it. The flags section is never written by `set` (F-7).
+  const sectionFlag = stringFlag(flags, "--section");
+  if (
+    sectionFlag !== undefined &&
+    !(CONTRACT_SECTIONS as readonly string[]).includes(sectionFlag)
+  ) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the section ${sectionFlag} is not declared; next: contract set ${ref} --role contract-author`,
+    );
+  }
+  if (
+    sectionFlag !== undefined &&
+    !(CONTRACT_AUTHOR_SECTIONS as readonly string[]).includes(sectionFlag)
+  ) {
+    return changeFailure(
+      "change.role.forbidden",
+      `the section ${sectionFlag} changes only through contract classify ${ref}; next: contract classify ${ref}`,
+    );
+  }
+  // F-12: `set --section` projects the named section out of a document-shaped
+  // form, so the role check covers exactly the section that is written and the
+  // other sections never land. `--section` is bound into the idempotency key, so
+  // the whole-document command is not answered as its replay.
+  const document =
+    sectionFlag === undefined
+      ? form.value
+      : isRecord(form.value) && Object.hasOwn(form.value, sectionFlag)
+        ? { [sectionFlag]: form.value[sectionFlag] }
+        : { [sectionFlag]: form.value };
+  return applyAndReport(runtime, {
+    changeRef: ref,
+    role,
+    verb: "set",
+    idempotencyKey: deriveChangeIdempotencyKey([
+      "contract",
+      "set",
+      ref,
+      sectionFlag ?? "",
+      form.text,
+    ]),
+    generatedBy: generatedByFor(runtime, "set"),
+    ...expectationFlags(flags),
+    ...(sectionFlag === undefined ? {} : { section: sectionFlag }),
+    form: { document },
+  });
+};
+
+const addHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = roleFlag(flags);
+  const section = stringFlag(flags, "--section");
+  const fromFile = stringFlag(flags, "--from-file");
+  if (!isChangeRef(ref) || section === undefined || fromFile === undefined) {
+    return invocationFailure(
+      "contract add requires: add <ref> --section <id> --from-file <item> --role <role> [--id <id>]",
+    );
+  }
+  if (role === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the role field is not declared; next: contract add ${ref} --role contract-author`,
+    );
+  }
+  const parsedForm = parseFormDocument(runtime, fromFile);
+  if (!parsedForm.ok) return changeFailure("change.schema.invalid", parsedForm.detail);
+  const form = parseContractWriteForm(parsedForm.value);
+  if (!form.ok)
+    return changeFailure(
+      form.failures[0]?.code ?? "change.schema.invalid",
+      form.failures[0]?.detail ?? "the form is invalid",
+    );
+  const id = stringFlag(flags, "--id");
+  return applyAndReport(runtime, {
+    changeRef: ref,
+    role,
+    verb: "add",
+    idempotencyKey: deriveChangeIdempotencyKey([
+      "contract",
+      "add",
+      ref,
+      section,
+      id,
+      parsedForm.text,
+    ]),
+    generatedBy: generatedByFor(runtime, "add"),
+    section,
+    ...(id === undefined ? {} : { itemId: id }),
+    ...expectationFlags(flags),
+    form: form.form,
+  });
+};
+
+const reviseHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = roleFlag(flags);
+  const reason = stringFlag(flags, "--reason");
+  const fromFile = stringFlag(flags, "--from-file");
+  if (!isChangeRef(ref) || reason === undefined || fromFile === undefined) {
+    return invocationFailure(
+      "contract revise requires: revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]",
+    );
+  }
+  if (role === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the role field is not declared; next: contract revise ${ref} --role contract-author`,
+    );
+  }
+  const parsedForm = parseFormDocument(runtime, fromFile);
+  if (!parsedForm.ok) return changeFailure("change.schema.invalid", parsedForm.detail);
+  const form = parseContractWriteForm(parsedForm.value);
+  if (!form.ok) {
+    return changeFailure(
+      form.failures[0]?.code ?? "change.schema.invalid",
+      form.failures[0]?.detail ?? "the form is invalid",
+    );
+  }
+  const section = stringFlag(flags, "--section") ?? form.form.section;
+  if (section === undefined) {
+    return changeFailure("change.schema.invalid", "the revise form names no section");
+  }
+  const id = stringFlag(flags, "--id") ?? form.form.supersedes;
+  const finding = stringFlag(flags, "--finding");
+  return applyAndReport(runtime, {
+    changeRef: ref,
+    role,
+    verb: "revise",
+    idempotencyKey: deriveChangeIdempotencyKey([
+      "contract",
+      "revise",
+      ref,
+      section,
+      id,
+      reason,
+      parsedForm.text,
+    ]),
+    generatedBy: generatedByFor(runtime, "revise"),
+    section,
+    reason,
+    ...(id === undefined ? {} : { itemId: id }),
+    ...(finding === undefined ? {} : { finding }),
+    ...expectationFlags(flags),
+    form: form.form,
+  });
+};
+
+const classifyHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = roleFlag(flags);
+  const confirm = listFlag(flags, "--confirm");
+  const remove = listFlag(flags, "--remove");
+  if (!isChangeRef(ref) || (confirm === undefined && remove === undefined)) {
+    return invocationFailure(
+      "contract classify requires: classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
+    );
+  }
+  if (role === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the role field is not declared; next: contract classify ${ref} --role pm`,
+    );
+  }
+  return applyAndReport(runtime, {
+    changeRef: ref,
+    role,
+    verb: "classify",
+    idempotencyKey: deriveChangeIdempotencyKey([
+      "contract",
+      "classify",
+      ref,
+      (confirm ?? []).join(","),
+      (remove ?? []).join(","),
+    ]),
+    generatedBy: generatedByFor(runtime, "classify"),
+    ...(confirm === undefined ? {} : { confirm }),
+    ...(remove === undefined ? {} : { remove }),
+    ...reasonFlag(flags),
+    ...expectationFlags(flags),
+  });
+};
+
+const showHandler = (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref)) return invocationFailure("contract show requires: show <ref>");
+  const read = runtime.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const since = numberFlag(flags, "--since-revision");
+  const history = runtime.history(ref);
+  const sinceBlock =
+    since === undefined
+      ? undefined
+      : {
+          revision: since,
+          sections: [
+            ...new Set(
+              history
+                .filter((record) => record.revision > since)
+                .flatMap((record) => record.sections),
+            ),
+          ].sort(),
+          classifications: history
+            .filter((record) => record.revision >= since && record.flag !== undefined)
+            .map((record) => ({ flag: record.flag ?? "", reason: record.reason })),
+        };
+  const sections = {
+    goal: read.document.goal.statement,
+    criteria: read.document.criteria,
+    facts: read.document.facts,
+    decisions: read.document.decisions,
+    proofs: read.document.proofs,
+    work: read.document.work,
+    flags: read.document.flags,
+  };
+  const full = {
+    arm: "contract",
+    ref,
+    file: read.file,
+    revision: read.document.revision,
+    title: read.document.title,
+    kind: read.document.kind,
+    ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
+    sections,
+    ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
+    ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+    nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+  };
+  // F-24: the bound is measured on the bytes the command emits — the
+  // pretty-printed envelope, not a compact inner render — plus a small reserve
+  // for the envelope's fixed members. The truncation names its bound.
+  const ENVELOPE_RESERVE_BYTES = 1024;
+  const bytes =
+    new TextEncoder().encode(JSON.stringify({ data: full }, null, 2)).length +
+    ENVELOPE_RESERVE_BYTES;
+  if (bytes <= CONTRACT_SHOW_MACHINE_MAX_BYTES) return { data: full };
+  const omittedSections = Object.entries(sections)
+    .filter(([, value]) => Array.isArray(value))
+    .map(([name, value]) => `${name}:${String((value as readonly unknown[]).length)}`);
+  return {
+    data: {
+      arm: "contract",
+      ref,
+      file: read.file,
+      revision: read.document.revision,
+      title: read.document.title,
+      kind: read.document.kind,
+      ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
+      sections: {
+        goal: read.document.goal.statement,
+        counts: {
+          criteria: read.document.criteria.length,
+          facts: read.document.facts.length,
+          decisions: read.document.decisions.taken.length,
+          openQuestions: read.document.decisions.openQuestions.length,
+          obligations: read.document.proofs.obligations.length,
+          tests: read.document.proofs.tests.length,
+          phases: read.document.work.phases.length,
+          risks: read.document.flags.risks.length,
+        },
+        omitted: omittedSections,
+      },
+      ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
+      ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+      truncated: {
+        reason: "machine-output-bound",
+        totalBytes: bytes,
+        maxBytes: CONTRACT_SHOW_MACHINE_MAX_BYTES,
+      },
+      nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+    },
+  };
+};
+
+const KIND_OF_PREFIX: Readonly<Record<string, string>> = {
+  AC: "criterion",
+  VFACT: "verified fact",
+  DEC: "decision",
+  OQ: "open question",
+  PROOF: "proof obligation",
+  TC: "test",
+  PH: "phase",
+  RSK: "risk",
+  NG: "non-goal",
+  API: "interface item",
+};
+
+const idsHandler = (
+  runtime: ContractCommandRuntime,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref)) return invocationFailure("contract ids requires: ids <ref>");
+  const read = runtime.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const document = read.document;
+  const statusById = new Map<string, string>();
+  for (const decision of document.decisions.taken) statusById.set(decision.id, decision.status);
+  // F-14: the home is the section that holds the item, not a prefix guess.
+  const homeOf = (id: string): string => {
+    if (document.criteria.some((item) => item.id === id)) return "criteria";
+    if (document.facts.some((item) => item.id === id)) return "facts";
+    if (document.decisions.taken.some((item) => item.id === id)) return "decisions";
+    if (document.decisions.openQuestions.some((item) => item.id === id)) return "decisions";
+    if (document.proofs.obligations.some((item) => item.id === id)) return "proofs";
+    if (document.proofs.tests.some((item) => item.id === id)) return "proofs";
+    if (document.work.phases.some((phase) => phase.id === id)) return "work";
+    if (document.work.phases.some((phase) => phase.steps.some((step) => step.id === id))) {
+      return "work";
+    }
+    if (document.flags.risks.some((item) => item.id === id)) return "flags";
+    if (document.goal.nonGoals.some((item) => item.id === id)) return "goal";
+    if (document.goal.scope.interfaces.some((item) => item.id === id)) return "goal";
+    return "criteria";
+  };
+  // The minting revision is the write that recorded the identifier's current
+  // content (N-8): a reused number follows the content across the whole history,
+  // not the first record of a number that was later re-minted.
+  const history = runtime.history(ref);
+  const mintedAt = new Map<string, number>();
+  for (const record of history) {
+    for (const allocation of record.allocations ?? []) {
+      mintedAt.set(allocation.id, record.revision);
+    }
+  }
+  const mintingRevisionOf = (id: string): number => {
+    const known = mintedAt.get(id);
+    if (known !== undefined) return known;
+    const home = homeOf(id);
+    const first = history.find((record) => record.sections.includes(home));
+    return first?.revision ?? document.revision;
+  };
+  const identifiers = collectContractIdentifiers(document).map((id) => {
+    const prefix = id.includes("-S") ? "PH" : (id.split("-")[0] ?? "");
+    return {
+      id,
+      kind: KIND_OF_PREFIX[prefix] ?? prefix,
+      status: statusById.get(id) ?? "active",
+      home: homeOf(id),
+      revision: mintingRevisionOf(id),
+    };
+  });
+  return {
+    data: {
+      arm: "contract",
+      ref,
+      file: read.file,
+      revision: document.revision,
+      identifiers,
+      nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),
+    },
+  };
+};
+
+const VERBS = ["set", "add", "revise", "classify", "show", "ids"] as const;
+
+/** Build the `contract` command definition over the injected runtime. */
+export const createContractCommandDefinition = (
+  runtime: ContractCommandRuntime,
+): CommandDefinition => ({
+  flags: [
+    "--from-file",
+    "--section",
+    "--id",
+    "--reason",
+    "--finding",
+    "--confirm",
+    "--remove",
+    "--role",
+    "--expect-revision",
+    "--expect-generation",
+    "--since-revision",
+  ],
+  requiresValue: [
+    "--from-file",
+    "--section",
+    "--id",
+    "--reason",
+    "--finding",
+    "--confirm",
+    "--remove",
+    "--role",
+    "--expect-revision",
+    "--expect-generation",
+    "--since-revision",
+  ],
+  positionals: { max: 2 },
+  humanSuccess: true,
+  humanText: (data) => {
+    const show = renderContractShowText(data);
+    if (show !== undefined) return show;
+    const ids = renderContractIdsText(data);
+    if (ids !== undefined) return ids;
+    const form = renderContractFormText(data);
+    if (form !== undefined) return form;
+    if (typeof data === "object" && data !== null && "arm" in data) {
+      const record = data as Record<string, unknown>;
+      return `contract ${String(record.ref ?? "")} revision ${String(record.revision ?? "")} role ${String(record.role ?? "")} — next: ${String(record.nextCommand ?? "")}`;
+    }
+    return undefined;
+  },
+  handler: ({ flags, positionals }) => {
+    const verb = positionals[0];
+    if (verb === "set") return setHandler(runtime, flags, positionals);
+    if (verb === "add") return addHandler(runtime, flags, positionals);
+    if (verb === "revise") return reviseHandler(runtime, flags, positionals);
+    if (verb === "classify") return classifyHandler(runtime, flags, positionals);
+    if (verb === "show") return showHandler(runtime, flags, positionals);
+    if (verb === "ids") return idsHandler(runtime, positionals);
+    return invocationFailure(`contract requires one of: ${VERBS.join(", ")}`);
+  },
+});

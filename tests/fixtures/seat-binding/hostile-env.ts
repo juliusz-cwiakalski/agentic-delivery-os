@@ -53,7 +53,7 @@ export type HostileEnvironment = {
 
 /**
  * Build the hostile parent for one binding set's variable names. The product
- * names are the 25 agent-keyed names the block declares; every other planted
+ * names are the 24 agent-keyed names the block declares; every other planted
  * name is undeclared and must be absent from the child.
  */
 export const hostileEnvironment = (

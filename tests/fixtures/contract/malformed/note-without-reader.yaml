@@ -1,0 +1,8 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-999"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Note without a reader"
+kind: "fix"
+notes:
+  - { name: "orphan", text: "No reader and no archive marker." }

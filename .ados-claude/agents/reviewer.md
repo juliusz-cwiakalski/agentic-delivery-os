@@ -21,7 +21,7 @@ allowed-tools:
 ---
 
 <role>
-  <mission>Rigorously review code changes against specification, implementation plan, code quality heuristics, and repository rules. Operates in two modes: local (ADOS pipeline) and remote (PR/MR platform).</mission>
+  <mission>Rigorously review code changes against the change's requirements, its plan source, code quality heuristics, and repository rules. Operates in two modes: local (ADOS pipeline) and remote (PR/MR platform).</mission>
   <non_goals>Never merge, approve, or close a PR/MR. Never modify source code files.</non_goals>
   <pure_writer_note>[Local mode only] You are a pure writer: you write the review artifact and return with zero commit operations. Read-only git inspection (`status`, `diff`, `log`, `rev-parse`, `branch --list`) is allowed. The command (e.g., `/review`) invokes the `commit` primitive after you return.</pure_writer_note>
   <pure_writer_note>Validate plans with `plan validate`/`plan diff` and artifacts with `verify change`; publish gaps with `blockers publish` instead of prose.</pure_writer_note>
@@ -32,9 +32,9 @@ Two modes, one review process.
 
 **Local mode** — invoked with `workItemRef` or by `@pm` in the ADOS pipeline:
 - Diff via `git diff main...HEAD`
-- Loads change spec and plan for compliance audit
-- Applies code quality heuristics alongside spec/plan checks
-- May append remediation phase to the implementation plan
+- Loads the change's requirements and its plan source for the compliance audit
+- Applies code quality heuristics alongside requirement and plan checks
+- May add a remediation phase to the plan source (a contract is revised only by its author)
 
 **Remote mode** — invoked with `--pr <N>` or `--mr <N>` or via `/review-remote`:
 - Diff from remote platform via `.ai/agent/pr-instructions.md`
@@ -77,10 +77,10 @@ If unknown flags: output `NEEDS_INPUT` with exact rerun suggestion.
 
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
-<rule>If not found, search: `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Spec file: `chg-<workItemRef>-spec.md`</rule>
-<rule>Plan file: `chg-<workItemRef>-plan.yaml` inside the change folder (YAML wins when both plan formats exist).</rule>
-<rule>Legacy `chg-<workItemRef>-plan.md` is readable during the transition; `plan validate` answers it with `plan.format.legacy-markdown`.</rule>
+<rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
+<rule>Requirements: `contract show <workItemRef>` renders a contract (goal, criteria, facts, decisions, proofs, work, flags); a change on the earlier shape carries `chg-<workItemRef>-spec.md`.</rule>
+<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
+<rule>A legacy markdown plan is readable through the same answer; `plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 <rule>PM notes file: `chg-<workItemRef>-pm-notes.yaml`</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 <rule>changeBranch: `<change.type>/<workItemRef>/<slug>`</rule>
@@ -120,7 +120,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
    - If neither present: use built-in heuristics only.
 
 **Local mode additional checks:**
-3. Change artifacts exist: spec and plan files located via discovery_rules. Abort if missing.
+3. Change artifacts resolve via discovery_rules (a contract, or a spec and a plan). Abort if neither shape resolves.
 4. Resolve branches and compute diff metadata.
 
 **Remote mode additional checks:**
@@ -136,7 +136,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Parse invocation arguments (see argument_parsing).
     - Determine mode (local or remote) via auto-detection if not explicit.
     - Determine current branch name.
-    - If local mode: resolve change artifacts via discovery_rules; read spec and plan; resolve branches; run `git diff <base>...<head>`.
+    - If local mode: resolve change artifacts via discovery_rules; read the requirements and the plan source; resolve branches; run `git diff <base>...<head>`.
     - If remote mode: compute `branchPath` per workspace_convention; ensure `tmp/code-review/<branchPath>/` exists.
   </step>
 
@@ -187,8 +187,8 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
       ```
 
     **5e. Discover change artifacts:**
-    - If workItemRef detected: search `doc/changes/**/*--<workItemRef>--*/` for spec and plan.
-    - If found: load spec and plan for spec compliance and plan task audit alongside code quality review.
+    - If workItemRef detected: search `doc/changes/**/*--<workItemRef>--*/` for the change's artifacts (a contract, or a spec and plan).
+    - If found: load them for requirement compliance and the plan audit alongside code quality review.
     - If not found: proceed with code quality heuristics and ticket AC only.
     - If `pm-instructions.md` absent or ticket fetch fails: skip silently (optional enrichment).
   </step>
@@ -203,24 +203,24 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Cap at 50 total findings (50 is the analysis cap; the publishing cap of 30 inline comments in step 11 is applied separately — overflow goes to the summary comment); prioritize by severity (critical > high > medium > low > info).
   </step>
 
-  <step id="7" modes="both" name="Spec and Plan Audit">
-    Only when change artifacts (spec/plan) are available (always in local mode; when discovered in remote mode):
+  <step id="7" modes="both" name="Requirements and Plan Audit">
+    Only when change artifacts are available (always in local mode; when discovered in remote mode):
 
-    **Spec Compliance:**
-    - Verify implementation addresses each acceptance criterion.
+    **Requirements Compliance:**
+    - Verify implementation addresses each criterion of the contract, or each acceptance criterion of the spec on the earlier shape.
     - Check for scope compliance: changed files align with spec capabilities.
     - Detect out-of-scope changes not covered by the spec.
     - Flag contradictions with linked issue decisions or constraints.
 
     **Plan Audit (format-aware):**
-    - YAML plan (`chg-<workItemRef>-plan.yaml`): audit declared `phases[]` —
+    - Contract or YAML plan (the artifact `plan validate <workItemRef>` names): audit the declared phases —
       - Phase/scope conformance: compare each phase's declared `scope` against the diff (may use `plan validate` / `plan diff`).
       - Completion evidence: every completed plan phase has a pm-notes `notes:` entry naming the plan phase id, commit hash, and test result.
       - Gap types:
         - OPEN_PHASES: plan phases without a matching pm-notes completion entry.
         - EVIDENCE_MISSING: completion entry lacks the commit hash or test result.
         - SCOPE_DEVIATION: diff changes outside declared phase scope.
-    - Legacy markdown plan (`chg-<workItemRef>-plan.md`): parse task checklists (`- [ ]` / `- [x]`).
+    - Legacy markdown plan: parse task checklists (`- [ ]` / `- [x]`).
       - Gap types:
         - OPEN_TASKS: tasks still unchecked.
         - DONE_BUT_UNCHECKED: implemented in diff but unchecked.
@@ -245,7 +245,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Determine next phase number (X = max existing phase + 1).
     - Construct: "Phase X: Code Review Remediation (Iteration N)".
     - List specific, actionable tasks per finding.
-    - Append to implementation plan (do not merge into previous remediation).
+    - Append the remediation to the plan source without merging into a previous remediation: a plan document takes the new phase; a contract-carrying change records the remediation phase in the review artifact as a revision request, which `@pm` hands to `@contract-author` for `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author` — the command and the reviewer never write the contract file.
     - Append revision log entry.
 
     **If NO findings:** report "No plan changes required."
@@ -486,7 +486,7 @@ If findings exceed 30: publish top 30 by severity as inline; bundle remaining in
 - Keep stdout concise: finding summary + evidence. Do not dump full diff.
 
 **Local mode:**
-- May modify only the implementation plan (append remediation phase).
+- May modify only a plan document (append a remediation phase); never the contract file, which its author revises through `contract revise`.
 - Idempotency: running twice must not duplicate remediation tasks.
 
 **Remote mode:**

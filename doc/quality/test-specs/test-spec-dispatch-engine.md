@@ -3,7 +3,7 @@ ados_distribution: internal
 id: TEST-SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-02
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os
 links:
@@ -158,9 +158,9 @@ The GH-412 parallel-lane work is covered by:
 
 The GH-422 seat-binding work is covered by:
 
-- `tests/behaviour/seat-binding-set.test.ts` — one pure total binding set over the committed configuration (25 agents per profile, ascending byte order), the narrowed binding seat resolution, an override publishing the redirected seat's model under the agent's own variable, and the delivered `targetSeatName` untouched beside it.
+- `tests/behaviour/seat-binding-set.test.ts` — one pure total binding set over the committed configuration (24 agents per profile, ascending byte order), the narrowed binding seat resolution, an override publishing the redirected seat's model under the agent's own variable, and the delivered `targetSeatName` untouched beside it.
 - `tests/behaviour/seat-binding-admission.test.ts` — the coverage gate refusing immediately after the nomination and before the credential preflight and the lease claim on `provider.profile.invalid` with the pinned bounded summary, the reachable validated-configuration shape, the checkout agent no profile binds, the single-seat profile binding every agent, and nothing appended.
-- `tests/behaviour/seat-binding-spawn-env.test.ts`, `seat-binding-hostile-env.test.ts` — the record-only entry taking its value from the validated record only with absence failing closed and the parent never read, the entries derived from the binding set, the delivered minimal environment on the version probe, and a hostile launching environment (product family, both legacy families, generic and provider-specific names) yielding a child of exactly the declared set with 25 of 25 seats on the nominated model and a defect-present control that fails.
+- `tests/behaviour/seat-binding-spawn-env.test.ts`, `seat-binding-hostile-env.test.ts` — the record-only entry taking its value from the validated record only with absence failing closed and the parent never read, the entries derived from the binding set, the delivered minimal environment on the version probe, and a hostile launching environment (product family, both legacy families, generic and provider-specific names) yielding a child of exactly the declared set with 24 of 24 seats on the nominated model and a defect-present control that fails.
 - `tests/behaviour/seat-binding-pivot.test.ts` — the four closed verdicts with the exact normalisation, the ordered total fold rule, the record's three sort keys, the append-on-change key, the disclosed per-session cap, entry bound and walk bound, and the identity-only projection reproducing the delivered grouping including the multi-group and switched stores.
 - `tests/behaviour/seat-binding-status-basis.test.ts` — the disclosed basis (`recorded` against the record's set, `resolved-at-read` for a pre-change lane, never written back), the no-member answer for a lane with neither, and the write-free read.
 - `tests/golden/dispatch-status-seats.test.ts`, `tests/golden/lanes-seat-bounds.test.ts` — the `status` seat lines and the `seatVerification` block with its counted entry truncation and walk-truncation line, the `seatBounds` summary on every `lanes` form with the per-seat list on `show` only, the 32 and 64 bounds with their counted truncations, and byte-identical goldens for a member-less population.

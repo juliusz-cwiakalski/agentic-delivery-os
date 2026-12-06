@@ -72,8 +72,8 @@ describe("coordination role conformance", () => {
   const reviewer = read(".opencode/agents/reviewer.md");
   const readiness = read(".opencode/agents/readiness-reviewer.md");
   const docSyncer = read(".opencode/agents/doc-syncer.md");
-  const specWriter = read(".opencode/agents/spec-writer.md");
-  const testPlanWriter = read(".opencode/agents/test-plan-writer.md");
+  const contractAuthor = read(".opencode/agents/contract-author.md");
+  const acceptanceAuthor = read(".opencode/agents/acceptance-author.md");
   const prManager = read(".opencode/agents/pr-manager.md");
   const reviewFeedback = read(".opencode/agents/review-feedback-applier.md");
 
@@ -101,7 +101,7 @@ describe("coordination role conformance", () => {
   });
 
   test("writer roles delegate commits to the primitive", () => {
-    for (const text of [docSyncer, specWriter, testPlanWriter]) {
+    for (const text of [docSyncer, contractAuthor, acceptanceAuthor]) {
       expect(text).toContain("`commit` primitive");
     }
   });

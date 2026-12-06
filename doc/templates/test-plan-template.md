@@ -28,6 +28,8 @@ links:
 
 # Test Plan - <Change Title>
 
+> **Earlier-shape reference.** This template structures a per-change test plan a change on the earlier shape carries as `chg-<workItemRef>-test-plan.md`. The current change artifact is the tool-written contract, whose `criteria` and `proofs` sections carry the requirements and their obligations ([Change Contract](../spec/features/feature-contract.md)). Use this template only for a change on the earlier shape.
+
 ## 1. Scope and Objectives
 
 <!-- 2-5 sentences describing:

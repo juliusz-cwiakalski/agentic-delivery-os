@@ -570,6 +570,24 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "change.lock.busy",
       "change.repair.unsafe",
       "change.repair.not-needed",
+      // GH-435 appends the sixteen contract, lint and preflight refusal rows;
+      // the pre-change snapshot is never edited for an additive row.
+      "change.ref.unresolved",
+      "change.id.duplicate",
+      "change.coverage.missing",
+      "change.obligation.unpinned",
+      "change.phase.title.invalid",
+      "change.paths.out-of-scope",
+      "change.paths.unmodified",
+      "change.map.protected",
+      "change.map.narrowed",
+      "change.command.not-allowed",
+      "change.secret.detected",
+      "change.provenance.missing",
+      "change.budget.exceeded",
+      "change.role.forbidden",
+      "change.file.legacy",
+      "change.migrate.loss",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

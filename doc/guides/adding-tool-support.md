@@ -23,7 +23,7 @@ All agent and command definitions live in `.opencode/`:
 │   └── ...
 └── commands/        # Command definitions (canonical)
     ├── run-plan.md
-    ├── write-spec.md
+    ├── write-contract.md
     └── ...
 ```
 

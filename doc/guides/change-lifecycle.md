@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435"]
 ---
 
 # Change Lifecycle
@@ -26,7 +26,8 @@ This guide defines the canonical change workflow for this repository. The PM age
 - Local, ephemeral agent state lives under `.ai/local/` and is git-ignored.
 - `@pm` focuses on one ticket per conversation unless the user explicitly requests a planning-only session.
 - Phases can be reopened: if PM discovers incomplete work in a later phase, PM reopens the relevant phase and delegates to the appropriate agent.
-- Artifact-creation phases (`specification` → `test_planning` → `delivery_planning`) are **strictly sequential**: each phase must complete before the next begins, and each consumes the previous artifact(s). This prevents cross-artifact drift (TC IDs, file names, AC coverage, canonical values diverging). The PM delegates them one at a time, waiting for completion.
+- Artifact-creation phases (`specification` → `test_planning` → `delivery_planning`) are **strictly sequential typed passes over one contract**: each writes its own sections of `chg-<workItemRef>-contract.yaml`, must complete before the next begins, and the next pass reads the contract the previous one wrote. The tool allocates every identifier, so no author mints one, and one artifact cannot drift against two others. The PM delegates them one at a time, waiting for completion.
+- A change on the earlier shape — a separate specification, test plan and plan — stays readable through the compatibility projection until it lands; the tool never writes those files.
 
 ## Branch and Commit Responsibility Model
 
@@ -41,7 +42,7 @@ This repository enforces a single source of truth for commits: the orchestrator 
 - Delegated agents never touch branch state (no checkout, create, or switch operations).
 
 **Manual mode** (command-driven):
-- The manual artifact commands (`/write-spec`, `/write-test-plan`, `/write-plan`, `/sync-docs`, `/write-decision`) perform a branch-ensure step as a safety net.
+- The manual artifact commands (`/write-contract`, `/sync-docs`, `/write-decision`) perform a branch-ensure step as a safety net.
 - Branch setup happens before agent delegation, consistent with autonomous mode.
 
 ### Commit Trigger Ownership
@@ -55,7 +56,7 @@ This repository enforces a single source of truth for commits: the orchestrator 
 
 **Manual mode** (command-driven):
 - Each manual command invokes the `commit` primitive after the delegated agent returns, with an appropriate intent hint.
-- Phases with commit triggers: `/write-spec`, `/write-test-plan`, `/write-plan`, `/sync-docs`, `/write-decision`.
+- Phases with commit triggers: `/write-contract`, `/sync-docs`, `/write-decision`.
 - The `no commit` directive (bare string in the request) suppresses the `/commit` trigger.
 - `/commit` is the only command that creates commits in manual mode; agents never commit directly.
 
@@ -84,9 +85,8 @@ A dispatched work item runs its whole lifecycle in its own linked worktree, crea
 
 The following delegated agents are pure writers: they produce their artifact and return with zero git operations. The orchestrator handles branch setup (if applicable) and commits:
 
-- `@spec-writer` (writes spec; PM commits via the `commit` primitive)
-- `@test-plan-writer` (writes test plan; PM commits via the `commit` primitive)
-- `@plan-writer` (writes plan; PM commits via the `commit` primitive)
+- `@contract-author` (writes the change contract through the `contract` family; PM commits via the `commit` primitive)
+- `@acceptance-author` (writes acceptance criteria and tests; PM commits via the `commit` primitive)
 - `@doc-syncer` (writes docs; PM or `/sync-docs` invokes the `commit` primitive)
 - `@reviewer` (local mode: writes review artifact; `/review` or `/review-deep` invokes the `commit` primitive)
 - `@decision-advisor` (writes decision record; PM or `/write-decision` invokes the `commit` primitive)
@@ -101,14 +101,15 @@ The following delegated agents are pure writers: they produce their artifact and
 
 ## Required Artifacts (per change)
 
-Inside the change folder `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`:
+Inside the change folder `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`. A change has one contract; the specification, test plan and plan rows stay only for a change on the earlier shape:
 
 | Artifact | Purpose | Mandatory |
 |----------|---------|-----------|
-| `chg-<workItemRef>-spec.md` | Canonical specification (problem, goals, AC, DoD) | Yes |
-| `chg-<workItemRef>-test-plan.md` | Test strategy and traceability to AC | Yes |
-| `chg-<workItemRef>-plan.yaml` | Machine-readable phased implementation plan with declared per-phase scope | Yes |
-| `chg-<workItemRef>-plan.md` | Legacy markdown plan; readable during the transition and classified `plan.format.legacy-markdown` | Only for in-flight legacy changes |
+| `chg-<workItemRef>-contract.yaml` | The change contract under `change.contract.v1`: goal, criteria, facts, decisions, proofs, work, flags, written only through the `contract` family | Yes |
+| `chg-<workItemRef>-spec.md` | Earlier-shape canonical specification; read through the compatibility projection and never tool-written | Only for a change on the earlier shape |
+| `chg-<workItemRef>-test-plan.md` | Earlier-shape test strategy and traceability to AC | Only for a change on the earlier shape |
+| `chg-<workItemRef>-plan.yaml` | Earlier-shape machine-readable phased plan with declared per-phase scope; the plan source only when no contract exists | Only for a change on the earlier shape |
+| `chg-<workItemRef>-plan.md` | Earlier-shape markdown plan; readable and classified `plan.format.legacy-markdown` | Only for a change on the earlier shape |
 | `chg-<workItemRef>-pm-notes.yaml` | PM progress tracking, decisions, open questions (git-committed for traceability). Carries the top-level `branch` declaration — written when the change is opened, capped at 256 characters, read by `merge` at the delivery request's asserted head; a record whose declaration cannot be established refuses `merge.branch-unresolved` with one closed reason (`declaration-missing`, `declaration-unusable`, `declaration-disagrees`, `record-missing`, `record-invalid`, `record-unreadable`), and an already-merged convergence re-run needs no declaration | **Yes** |
 | `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command) |
 | `chg-<workItemRef>-notes.md` | Free-form notes, experiments, links | No |
@@ -128,9 +129,9 @@ Phases are ordered and gated. A phase is not complete unless its artifacts exist
 ```mermaid
 flowchart TD
     subgraph "Artifact Creation"
-        A[1. clarify_scope<br/>@pm] --> B[2. specification<br/>@spec-writer]
-        B --> C[3. test_planning<br/>@test-plan-writer]
-        C --> D[4. delivery_planning<br/>@plan-writer]
+        A[1. clarify_scope<br/>@pm] --> B[2. specification<br/>@contract-author]
+        B --> C[3. test_planning<br/>@contract-author]
+        C --> D[4. delivery_planning<br/>@contract-author]
         D --> E[5. dor_check<br/>@readiness-reviewer]
         W((Wait for Human))
         %% Decision consulting (optional, on demand during artifact creation)
@@ -160,12 +161,12 @@ flowchart TD
     %% Feedback loops - gaps discovered
     A -.->|gaps/questions| W
     W -.->|feedback received| A
-    E -.->|NOT_READY: reopen spec| B
-    E -.->|NOT_READY: reopen test-plan| C
-    E -.->|NOT_READY: reopen plan| D
-    C -.->|reopen spec gap| B
-    D -.->|reopen spec gap| B
-    D -.->|reopen test-plan gap| C
+    E -.->|NOT_READY: reopen goal/criteria| B
+    E -.->|NOT_READY: reopen proofs| C
+    E -.->|NOT_READY: reopen work| D
+    C -.->|reopen goal/criteria gap| B
+    D -.->|reopen goal/criteria gap| B
+    D -.->|reopen proofs gap| C
     H -.->|remediation needed| F
     I -.->|fixes needed| F
     J -.->|gaps found| F
@@ -205,7 +206,7 @@ flowchart TD
   4. Resume only after feedback is provided.
 - Record all open questions, assumptions, and clarifications in `chg-<workItemRef>-pm-notes.yaml`.
 
-**Outcome**: Requirements are complete, unambiguous, and consistent with the current system specification — ready to write the spec, OR ticket is assigned back to human with questions.
+**Outcome**: Requirements are complete, unambiguous, and consistent with the current system specification — ready to write the contract, OR ticket is assigned back to human with questions.
 
 **Exit criteria**:
 
@@ -217,74 +218,73 @@ flowchart TD
 
 ### 2) specification
 
-**Owner**: `@pm` delegates to `@spec-writer`
+**Owner**: `@pm` delegates to `@contract-author` (or the PM writes a light card under the rule below)
 
-**Goal**: Produce the canonical specification that drives planning and delivery.
+**Goal**: Write the contract's goal, criteria, facts and decisions.
 
 **Actions**:
 
-- `@pm` delegates to `@spec-writer` with `workItemRef` and planning summary.
-- `@spec-writer` creates or updates `chg-<workItemRef>-spec.md`.
-- **Major decisions**: If the spec surfaces a hard-to-reverse, precedent-setting, or cross-component decision, delegate to `@decision-advisor` to produce a decision record (`doc/decisions/<TYPE>-<zeroPad4>-<slug>.md`) before proceeding. Major decisions are best resolved before implementation begins.
-- **Minor decisions**: For routine/reversible choices (R0/R1), consult `@decision-advisor` for quick sparring even if no record is produced — the advisor is available throughout the lifecycle, not only for record-worthy decisions.
+- `@pm` confirms the change's flags first: `contract classify <workItemRef> (--confirm <flags> | --remove <flag> --reason <text>) --role pm`. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate.
+- **Light-card rule**: the PM writes the card itself — `contract set <workItemRef> --from-file <card> --role contract-author` — only when the ticket carries a typed block or a complete diagnosis and the change is expected to fit one phase. Every other change goes to `@contract-author`.
+- `@pm` delegates to `@contract-author` with `workItemRef` and the planning summary. The author writes the contract through `contract set <workItemRef> --from-file <form> --role contract-author`, or appends and revises with `contract add` and `contract revise`.
+- **Major decisions**: If the contract surfaces a hard-to-reverse, precedent-setting, or cross-component decision, delegate to `@decision-advisor` to produce a decision record (`doc/decisions/<TYPE>-<zeroPad4>-<slug>.md`) before proceeding, and record it as a `DEC-` in the contract.
+- **Minor decisions**: For routine/reversible choices (R0/R1), consult `@decision-advisor` for quick sparring even if no record is produced.
 
-**Outcome**: A complete spec with problem statement, goals, scope, acceptance criteria, and definition of done.
+**Outcome**: A contract whose goal, criteria, facts and decisions are written and whose flags are classified.
 
 **Exit criteria**:
 
-- `chg-<workItemRef>-spec.md` exists and is committed.
-- Spec is complete enough for test planning and implementation planning.
+- `chg-<workItemRef>-contract.yaml` exists and its goal, criteria and facts sections are committed.
+- Every criterion is an example, a property or a table with vectors.
 
 ### 3) test_planning
 
-**Owner**: `@pm` delegates to `@test-plan-writer`
+**Owner**: `@pm` delegates to `@contract-author`; `@acceptance-author` writes acceptance tests when the `security` or `data` flag is set
 
-**Goal**: Define verification strategy and traceability to acceptance criteria.
+**Goal**: Give every criterion an obligation, and write the acceptance tests before the coder starts where the flags require them.
 
 **Actions**:
 
-- `@pm` delegates to `@test-plan-writer` with `workItemRef`.
-- `@test-plan-writer` reads the completed `chg-<workItemRef>-spec.md` first and derives all TC IDs, AC coverage, and values from it.
-- `@test-plan-writer` creates or updates `chg-<workItemRef>-test-plan.md`.
+- `@pm` delegates to `@contract-author` with `workItemRef`. The author writes the contract's `proofs` section: one `PROOF-` per criterion, each naming its observable and its predicate, with the test identifiers it resolves to.
+- When the change carries the `security` or `data` flag, `@acceptance-author` writes the acceptance tests first, through `contract add --section criteria --role acceptance-author` for the criteria it accepts and the test files it adds.
 
-**Outcome**: A test plan with test strategy, test cases, and traceability matrix linking tests to AC.
+**Outcome**: A contract in which every criterion has a proof obligation, and the acceptance tests exist where the flags require them.
 
 **Exit criteria**:
 
-- `chg-<workItemRef>-test-plan.md` exists and is committed.
-- Every acceptance criterion is covered or explicitly marked TODO with an open question.
+- Every criterion has at least one `proofs` entry; an unpinned criterion is `change.coverage.missing`.
+- Where the flags require them, the acceptance tests exist and are committed.
 
 ### 4) delivery_planning
 
-**Owner**: `@pm` delegates to `@plan-writer`
+**Owner**: `@pm` delegates to `@contract-author`
 
-**Goal**: Produce an actionable phased plan for implementation.
+**Goal**: Write the contract's work section — the phases, steps, paths and verify commands — and pass the lint and the preflight.
 
 **Actions**:
 
-- `@pm` delegates to `@plan-writer` with `workItemRef`.
-- `@plan-writer` reads the completed `chg-<workItemRef>-spec.md` **and** `chg-<workItemRef>-test-plan.md` first and derives all TC IDs, file names, AC coverage, phase structure, and test scenarios from them.
-- `@plan-writer` creates or updates `chg-<workItemRef>-plan.yaml`. When both plan formats exist, the YAML plan is authoritative; a legacy `chg-<workItemRef>-plan.md` remains readable through the classified `plan.format.legacy-markdown` verdict.
-- The plan validates with `plan validate <workItemRef>` and its write-time conformance is checked with `lint plan <workItemRef>`.
+- `@pm` delegates to `@contract-author` with `workItemRef`. The author writes the `work` section through `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`: `PH-` phases, `PH-<nn>-S<nn>` steps, paths, verify commands, dependencies and, where declared, the `leases`, `weightClass` and `doneArtifacts` fields.
+- The author runs `lint change <workItemRef>` and `preflight <workItemRef>`. Both must exit `0` before any reader is invoked; a miss returns a deterministic mechanical `RFIND-` the author addresses through `contract revise`.
+- The plan source is the contract's `work` section projected as the plan: `plan validate <workItemRef>` takes the artifact its answer names, which for a contract-only change is `chg-<workItemRef>-contract.yaml`. A change on the earlier shape writes `chg-<workItemRef>-plan.yaml` instead and validates it with `plan validate`.
 
-**Outcome**: A phased, machine-readable implementation plan aligned with the spec and test plan, with declared per-phase scope, an optional per-phase summary, done-artifacts, leases, weight class, interactions, and ceremony tier.
+**Outcome**: A contract with a phased work section whose citations, commands, gates and obligations all pass the lint and the preflight.
 
 **Exit criteria**:
 
-- `chg-<workItemRef>-plan.yaml` exists and is committed.
-- `plan validate <workItemRef>` reports `verdict=valid` with `readyForDevelopment=true`; any reported error names the phase and field.
+- The contract's `work` section is committed and `lint change <workItemRef>` reports a pass.
+- `preflight <workItemRef>` exits `0`; `plan validate <workItemRef>` reports `verdict=valid` with `readyForDevelopment=true`.
 
 ### 5) dor_check
 
 **Owner**: `@pm` delegates to `@readiness-reviewer`
 
-**Goal**: Adversarially critique the change's spec + test-plan + plan together against the source ticket **and the existing system spec** (`doc/spec/**`) **before** any code is written — the Definition of Ready gate. Catch gaps, contradictions, and unstated assumptions when they are cheap to fix. The gate also verifies the plan lists the system docs to update (`plan_doc_update_coverage`) and the affected code areas — files/modules/classes — per phase (`plan_code_area_coverage`), that the change is consistent with the existing system spec and quality docs (`system_spec_consistency`), and that a clear, testable Definition of Done is defined for this change (`dod_defined`). See [Definition of Ready](definition-of-ready.md).
+**Goal**: Adversarially critique the change's contract — or, for a change on the earlier shape, its specification, test plan and plan together — against the source ticket **and the existing system spec** (`doc/spec/**`) **before** any code is written — the Definition of Ready gate. Catch gaps, contradictions, and unstated assumptions when they are cheap to fix. The gate also verifies the contract names the system docs to update in `goal.docs` (`plan_doc_update_coverage`) and lists the affected paths per phase in `work` (`plan_code_area_coverage`), that the change is consistent with the existing system spec and quality docs (`system_spec_consistency`), and that a clear, testable Definition of Done is defined for this change (`dod_defined`). See [Definition of Ready](definition-of-ready.md).
 
 **Actions**:
 
 - Confirm `delivery_planning` is completed with `phase list <workItemRef>` before the gate; do not hand-edit phase timestamps.
 - `@pm` delegates to `@readiness-reviewer` with `workItemRef`.
-- `@readiness-reviewer` critiques spec + test-plan + plan vs the ticket under an adversarial stance and emits `READY` or `NOT_READY` (with per-facet findings and a suggested remediation target phase).
+- `@readiness-reviewer` critiques the contract vs the ticket under an adversarial stance and emits `READY` or `NOT_READY` (with per-facet findings and a suggested remediation target phase); a change on the earlier shape is critiqued as its three documents.
 - **On `READY`**: record the verdict/iteration and complete `dor_check` in PM notes, then commit the verdict and notes transition before delivery.
 - **On `NOT_READY`**: record the verdict/iteration, findings, reopened artifact-creation phase (`specification`, `test_planning`, or `delivery_planning`) — **never `delivery`** — remediation state, and retrospective note; commit that durable state with the verdict before re-delegating to the matching author agent. Re-run `dor_check` until `READY` (max 3 iterations; escalate to human on stalemate).
 - **On a surfaced decision needing human input**: STOP and wait.
@@ -357,7 +357,7 @@ flowchart TD
 - After every result, `@pm` records the review iteration and verdict in a pm-notes `notes:` entry before running `phase complete` for the review artifact and matching state.
 - On `Status=PASS`, PM runs `phase complete <workItemRef> review_fix` before the next phase.
 - If reviewer returns `Status=FAIL` or adds remediation tasks:
-  - Remediation phase is appended to the change's plan artifact (`chg-<workItemRef>-plan.yaml`; a legacy `chg-<workItemRef>-plan.md` stays readable during the transition).
+  - A remediation phase is added to the plan source: `@contract-author` writes it into the contract's `work` section through `contract revise`, or, for a change on the earlier shape, it is appended to `chg-<workItemRef>-plan.yaml` (`chg-<workItemRef>-plan.md` stays readable through the classified transition).
   - PM records findings, remediation/reopen state, and a retrospective note, then commits that durable state before invoking `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`).
   - Re-run `@reviewer` until `Status=PASS`.
 
@@ -405,8 +405,8 @@ flowchart TD
 
 - `@pm` performs a checklist review:
   - All phases above completed (verify with `phase list <workItemRef>`).
-  - All delivery plan phases complete (every phase declared in `chg-<workItemRef>-plan.yaml` has completion evidence in the phase ledger and PM notes; a legacy markdown plan is read through the classified transition path).
-  - All acceptance criteria satisfied (verify against `chg-<workItemRef>-spec.md`).
+  - All plan-source phases complete (every phase of the contract's `work` section, or of a `chg-<workItemRef>-plan.yaml` on the earlier shape, has completion evidence in the phase ledger and PM notes).
+  - All criteria satisfied (verify the contract's `criteria` and `proofs` with `contract show <workItemRef>`; a change on the earlier shape verifies against `chg-<workItemRef>-spec.md`).
   - Current-truth documentation is complete and up to date for the delivered change (phase 7 has no unresolved documentation gaps).
   - No pending TODOs without an explicit follow-up ticket.
   - `verify change <ref>` reports the declared variant's ledger as complete: `finished` with exit `0`. An incomplete or unverifiable ledger is a non-zero failure naming the missing required phases, and finalization does not proceed until the gap is resolved or the phase is reopened. `verify gates <ref>` evaluates the config-declared merge battery (by default lifecycle, CI on the pushed commit, push parity, owner labels, and squash preflight) and records the verification — it reads the invoking working tree, so under a worktree lane it runs in the lane's worktree; a fresh recorded verification is required before the merge transaction lands. A reported run also cites its suite breadth and the mirrored CI job (`data.suiteBreadth`/`data.mirrorsJob`), and a run whose declared local breadth is narrower than that CI job refuses at exit `1` with `verify.narrowed-scope` and records no fresh verification, so finalization cannot consume a narrow run as full green.
@@ -467,15 +467,15 @@ flowchart TD
 
 Phases are not strictly linear. If PM discovers incomplete work in a later phase, PM can reopen an earlier phase.
 
-**Reopen-on-gap (artifact-creation chain):** because authoring is strictly sequential, a downstream author may discover a gap in an upstream artifact mid-chain. When this happens, PM reopens the **owning artifact-creation phase** (`specification`, `test_planning`, or `delivery_planning`), re-delegates to its author to correct the artifact, then resumes the chain. The reopen target is **always** an artifact-creation phase — never `delivery`, `dor_check`, or later (mirrors the DoR reopen discipline, applied earlier in the chain).
+**Reopen-on-gap (artifact-creation chain):** the three artifact-creation phases are strictly sequential and all write the one contract. When a downstream reader discovers a gap in an earlier section, PM reopens the **owning artifact-creation phase** (`specification` for goal, criteria, facts and decisions; `test_planning` for proofs; `delivery_planning` for work), re-delegates to `@contract-author` to correct the contract through `contract revise`, then resumes the chain. The reopen target is **always** an artifact-creation phase — never `delivery`, `dor_check`, or later (mirrors the DoR reopen discipline, applied earlier in the chain).
 
 Whenever a phase is reopened, `@pm` records a `retro` note in the change's pm-notes (`chg-<ref>-pm-notes.yaml`) — what gap, where discovered, why it was missed earlier, and how to improve. This applies to every feedback loop in the diagram: DoR `NOT_READY`, review remediation, quality-gate fixes, and DoD gaps. Each reopened gap becomes process learning.
 
 | Discovery in... | Gap found | Action |
 |-----------------|-----------|--------|
 | `dor_check` | Artifacts not ready (`NOT_READY`) | Reopen `specification`, `test_planning`, or `delivery_planning` (never `delivery`); re-run gate until `READY` |
-| `test_planning` | Spec gap found (e.g., untestable AC) | Reopen `specification`, re-delegate to `@spec-writer`, then resume `test_planning` |
-| `delivery_planning` | Spec or test-plan gap found | Reopen `specification` or `test_planning` as needed, re-delegate, then resume `delivery_planning` |
+| `test_planning` | A criterion gap found (e.g., an untestable criterion) | Reopen `specification`, re-delegate to `@contract-author`, then resume `test_planning` |
+| `delivery_planning` | A goal, criteria or proof gap found | Reopen `specification` or `test_planning` as needed, re-delegate to `@contract-author`, then resume `delivery_planning` |
 | `dod_check` | Delivery plan phase incomplete | Reopen `delivery`, delegate to `@coder` |
 | `dod_check` | AC not satisfied | Reopen `delivery` or `specification` as needed |
 | `quality_gates` | Test failure reveals missing implementation | Reopen `delivery`, delegate to `@fixer` or `@coder` |
@@ -487,17 +487,19 @@ After addressing the gap, PM continues from the reopened phase through the remai
 
 ### The Canonical DoR Trap
 
-**Anti-pattern**: When artifact authoring is parallelized (or sequential but each author doesn't consume the previous), each author independently invents canonical values — TC IDs, file names, enum values, endpoint paths. These diverge and collide at the DoR gate, requiring expensive rework.
+**Anti-pattern**: When artifact authoring is parallelized (or sequential but each author does not consume the previous one), each author independently invents canonical values — identifiers, file names, enum values, endpoint paths. These diverge and collide at the DoR gate, requiring expensive rework.
 
-**Structural fix**: Strictly sequential authoring (each artifact consumes the completed previous one) eliminates the independent invention. A lightweight pre-DoR cross-check catches any residual drift.
+**Structural fix**: One contract with one author and three sequential typed passes eliminates independent invention; the tool allocates every identifier, so no author mints one. A lightweight pre-DoR cross-check catches any residual drift.
 
 ### Pre-DoR Cross-Check
 
-After all three artifacts (spec, test-plan, plan) exist and before `dor_check`, run a lightweight cross-check:
+After the contract passes `lint change` and `preflight` and before `dor_check`, run a lightweight cross-check:
 
-1. **AC↔TC coverage**: Every AC in the spec has at least one TC in the test plan; every TC maps to an AC.
-2. **File inventory**: Files listed in the plan match those referenced in the spec and test plan.
-3. **Shared values**: TC ID format, file names, field names, and canonical values agree across all three artifacts.
+1. **Criterion↔proof coverage**: Every `AC-` has at least one `PROOF-`; every `PROOF-` names the criterion it serves.
+2. **File inventory**: The paths in the `work` section match the files the criteria and proofs name.
+3. **Shared values**: Identifier formats, file names, field names and canonical values agree across the sections.
+
+A change on the earlier shape runs the same cross-check across its specification, test plan and plan.
 
 This is a safety net, not a replacement for the adversarial `dor_check` gate. If drift is found, reopen the relevant artifact-creation phase.
 
@@ -586,9 +588,9 @@ Finalization is variant-aware and read-only. `verify change <ref>` checks the ef
 | Phase | Primary Agent | Supporting Agents |
 |-------|---------------|-------------------|
 | 1. clarify_scope | `@pm` | — |
-| 2. specification | `@spec-writer` | — |
-| 3. test_planning | `@test-plan-writer` | — |
-| 4. delivery_planning | `@plan-writer` | — |
+| 2. specification | `@contract-author` | `@pm` (flags, light card), `@decision-advisor` |
+| 3. test_planning | `@contract-author` | `@acceptance-author` (the `security`/`data` flags) |
+| 4. delivery_planning | `@contract-author` | — |
 | 5. dor_check | `@readiness-reviewer` | — |
 | 6. delivery | `@coder` | `@designer`, `@decision-advisor`, `commit`, `@runner` |
 | 7. system_spec_update | `@doc-syncer` | — |

@@ -85,9 +85,9 @@ const profileValidationOf = (
 const BASE_FULL = [
   "bootstrapper",
   "ceo",
+  "contract-author",
   "decision-advisor",
   "decision-critic",
-  "plan-writer",
   "readiness-reviewer",
   "reviewer",
   "toolsmith",
@@ -95,6 +95,7 @@ const BASE_FULL = [
 const BASE_FLASH = ["pm", "editor"] as const;
 const BASE_VISION = ["designer", "image-reviewer"] as const;
 const BASE_PAID = [
+  "acceptance-author",
   "ceo-assistant",
   "coder",
   "committer",
@@ -106,23 +107,20 @@ const BASE_PAID = [
   "pr-manager",
   "review-feedback-applier",
   "runner",
-  "spec-writer",
-  "test-plan-writer",
 ] as const;
 const JUDGMENT = [
+  "acceptance-author",
   "bootstrapper",
   "ceo",
   "coder",
+  "contract-author",
   "decision-advisor",
   "decision-critic",
   "fixer",
-  "plan-writer",
   "pm",
   "readiness-reviewer",
   "review-feedback-applier",
   "reviewer",
-  "spec-writer",
-  "test-plan-writer",
   "toolsmith",
 ] as const;
 const VISION = ["designer", "image-reviewer"] as const;
@@ -702,7 +700,7 @@ describe("GH-374 TC-POL-CFG-001 the real committed document loads through the de
         expect(window.bufferBeforeSeconds).toBeGreaterThan(0);
         expect(window.bufferAfterSeconds).toBeGreaterThan(0);
       }
-      expect(Object.keys(profile.seats)).toHaveLength(25);
+      expect(Object.keys(profile.seats)).toHaveLength(24);
       expect(name).toBeTruthy();
     }
   });
@@ -1114,7 +1112,7 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, weekday-onl
 /* -------------------------------- SEAT-006 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () => {
-  test("50/50 models match the grammar and the bound, with exactly three distinct models", () => {
+  test("48/48 models match the grammar and the bound, with exactly three distinct models", () => {
     const profiles = realProfiles();
     const models: string[] = [];
     for (const profile of Object.values(profiles.profiles)) {
@@ -1129,7 +1127,7 @@ describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () =
         models.push(seat.model);
       }
     }
-    expect(models).toHaveLength(50);
+    expect(models).toHaveLength(48);
     expect([...new Set(models)].sort()).toEqual([
       "deepseek/deepseek-flash",
       "zai-coding-plan/glm-5.3-flash",
@@ -1202,9 +1200,9 @@ describe("GH-374 TC-POL-DRIFT-001 credentials, entries and chains are pinned at 
 /* ------------------------------- DRIFT-002 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roster in both directions", () => {
-  test("25/25 seats equal the roster and both profiles agree", () => {
+  test("24/24 seats equal the roster and both profiles agree", () => {
     const observedRoster = roster();
-    expect(observedRoster).toHaveLength(25);
+    expect(observedRoster).toHaveLength(24);
     const profiles = realProfiles();
     for (const profile of Object.values(profiles.profiles)) {
       expect(Object.keys(profile.seats).sort()).toEqual([...observedRoster]);
@@ -1548,7 +1546,9 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
 describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling branch was added", () => {
   test("the top level is exactly provider and verify, and the map is the delivered declaration", () => {
     const document = readDocument();
-    expect(Object.keys(document).sort()).toEqual(["provider", "verify"]);
+    // GH-435 DM-6: the command policy's own branch is the one sibling this
+    // change adds; the map stays the delivered declaration.
+    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "provider", "verify"]);
     const verify = asRecord(document.verify);
     expect(verify).toEqual({
       "suite-map": {
@@ -1590,7 +1590,7 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
   test("a third top-level key is detected by the pin", () => {
     const document = deepClone(readDocument());
     document.extra = { branch: true };
-    expect(Object.keys(document).sort()).toEqual(["extra", "provider", "verify"]);
+    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "extra", "provider", "verify"]);
   });
 });
 

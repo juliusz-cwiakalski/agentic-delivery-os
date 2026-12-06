@@ -66,7 +66,7 @@ Model assignments go in the `"agent"` section of your config:
     "coder":            { "model": "github-copilot/gpt-5.3-codex" },
     "decision-advisor":  { "model": "github-copilot/claude-opus-4.6" },
     "committer":        { "model": "github-copilot/gpt-5-mini" }
-    // ... all 25 agents
+    // ... all 24 agents
   }
 }
 ```
@@ -132,8 +132,8 @@ opencode
 ```
 
 The default config uses tiered model assignment for cost optimization:
-- **Tier 1 (3.0x)**: Critical reasoning — `decision-advisor`, `decision-critic`, `reviewer`, `bootstrapper`, `pm`, `toolsmith`, `plan-writer`, `doc-syncer`, `review-feedback-applier`
-- **Tier 2 (1.0x)**: Core work — `coder`, `fixer`, `spec-writer`, `test-plan-writer`, `designer`, `pr-manager`, `editor`
+- **Tier 1 (3.0x)**: Critical reasoning — `decision-advisor`, `decision-critic`, `reviewer`, `bootstrapper`, `pm`, `toolsmith`, `contract-author`, `doc-syncer`, `review-feedback-applier`
+- **Tier 2 (1.0x)**: Core work — `coder`, `fixer`, `acceptance-author`, `designer`, `pr-manager`, `editor`
 - **Tier 3 (0.33x)**: Well-scoped — `image-reviewer`, `image-generator`
 - **Tier 5 (free)**: Trivial — `committer`, `external-researcher`, `runner`
 
@@ -150,7 +150,7 @@ Create `.opencode/opencode-<provider>.jsonc`:
     "pm": { "model": "anthropic/claude-sonnet-4-6" },
     "coder": { "model": "anthropic/claude-sonnet-4-6" },
     "decision-advisor": { "model": "anthropic/claude-opus-4-6" }
-    // ... configure all 25 agents
+    // ... configure all 24 agents
   }
 }
 ```
@@ -230,7 +230,7 @@ ADOS agents have different complexity levels. Match model capability to task:
 | Tier | Agents | Recommended Models |
 |------|--------|-------------------|
 | **Critical reasoning** | `decision-advisor`, `decision-critic`, `reviewer`, `bootstrapper`, `pm`, `toolsmith` | Claude Opus 4.6, GPT-5.3-Codex |
-| **Core work** | `coder`, `fixer`, `plan-writer`, `spec-writer`, `test-plan-writer` | Claude Sonnet 4.6, GPT-5.2-Codex |
+| **Core work** | `coder`, `fixer`, `acceptance-author` | Claude Sonnet 4.6, GPT-5.2-Codex |
 | **Well-scoped** | `committer`, `doc-syncer`, `pr-manager`, `editor` | Claude Haiku 4.5, Gemini 3 Flash |
 | **Light** | `external-researcher` | Grok Code Fast 1 |
 | **Trivial** | `runner`, `ceo-assistant` | Free models (GPT-5 mini, GPT-4o) |
@@ -264,7 +264,7 @@ specifications, and the [provider conditions and parks guide](provider-condition
 ### Agent-to-Agent Communication
 
 Changing one agent's output format may break another agent that consumes it. When changing models:
-- Test the full delivery pipeline (`@pm` → `@spec-writer` → `@plan-writer` → `@coder` → `@reviewer`)
+- Test the full delivery pipeline (`@pm` → `@contract-author` → `@coder` → `@reviewer`)
 - Verify artifact formats remain compatible
 - Use stable providers for critical agents
 
@@ -294,9 +294,8 @@ This must be a primary agent (not a subagent).
 | `pm` | Core | sonnet |
 | `coder` | Core | codex/sonnet |
 | `fixer` | Core | sonnet |
-| `plan-writer` | Core | sonnet |
-| `spec-writer` | Core | sonnet |
-| `test-plan-writer` | Core | sonnet |
+| `contract-author` | Critical | opus |
+| `acceptance-author` | Core | sonnet |
 | `toolsmith` | Core | sonnet |
 | `designer` | Core | gemini-pro |
 | `committer` | Scoped | haiku |
