@@ -10,7 +10,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-06T15:14:44.199Z }
   dor_check: { started: null, completed: 2026-12-06T15:23:23.751Z }
   delivery: { started: null, completed: 2026-12-06T16:56:42.667Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-06T17:01:05.868Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -141,6 +141,19 @@ notes:
       PROOF-07's green-on-base preservation claim. Nits: the tool-allocated
       API-01/API-2 id width and PROOF-07's base-leg import caveat. Delivery is
       unblocked."
+    type: info
+    date: "2026-12-06"
+  - text: "Phase 7 system_spec_update: @doc-syncer reconciled
+      doc/spec/features/feature-plan-schema.md, feature-contract.md,
+      feature-config-layer.md, doc/spec/nonfunctional.md and doc/00-index.md
+      against the delivered code. It added GH-464 to related_changes and
+      refreshed last_updated on all four pages, named plan overlap among the
+      served readers, corrected the over-absolute projection statement to the
+      refusal rule NG-05 implements, and added the two-budget parser row and the
+      at-cap QA rows. Guards green: doc-conformance 75 pass, the three-doc suite
+      93 pass, doc-distribution no drift over 96 docs. No residual documentation
+      gap; the only edge left undocumented is the deliberate
+      node-budget-vs-byte-cap boundary, which no page claims otherwise."
     type: info
     date: "2026-12-06"
   - text: "Documentation impact to reconcile in phase 7: the plan-schema page's
