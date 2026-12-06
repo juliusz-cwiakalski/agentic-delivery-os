@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-464"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Serve the plan read of a contract under the contract node budget"
 kind: "fix"
@@ -51,7 +51,7 @@ facts:
   - {id: "VFACT-07", statement: "The plan family re-parses the emitted projection by the contract path and keeps the configuration budget.",
      check: {kind: "read", target: ["packages/cli/src/edge.ts#projectedTierOf", "packages/cli/src/edge.ts#readPlanContext"], observed: "Both call `parseConfigYaml(read.text, ..., read.artifact.path)` on `emitProjectedPlan` output; the input is synthesized plan text, not the stored contract, so it keeps MAX_NODES."}}
   - {id: "VFACT-08", statement: "The anchor reader parses a citation target by path under the configuration budget.",
-     check: {kind: "read", target: "packages/cli/src/production.ts#resolveAnchorInContent", observed: "A YAML or JSON target is parsed with `parseConfigYaml(text, \"repository-committed\", path)`, so an anchor inside an above-2,048-node contract misses silently."}}
+     check: {kind: "read", target: "packages/cli/src/production.ts#resolveAnchorInContent", observed: "A YAML or `yml` target is parsed with `parseConfigYaml(text, \"repository-committed\", path)` and a JSON target with `JSON.parse`, so an anchor inside an above-2,048-node contract misses silently."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Does the plan read of a contract apply the contract node budget?", choice: "Yes; the read identifies the document as a contract and parses it under CONTRACT_NODE_BUDGET, while a plan-shaped document keeps MAX_NODES.",
