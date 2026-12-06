@@ -1,0 +1,475 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-436"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
+kind: "feature"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A role reads its bundle, a change state is the fold over its events, a phase hands over to the next, and every commit the lifecycle lands derives its message from the phase."
+  docs:
+    - "doc/spec/features/feature-context-bundle.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-finding-lifecycle.md"
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-preflight.md"
+    - "doc/spec/features/feature-commit-primitive.md"
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-open-items-store.md"
+    - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-plan-schema.md"
+    - "doc/planning/oss-tooling/cli-command-registry.md"
+  scope:
+    in:
+      - "A context bundle per role and phase over the contract, with a missing list and an on-demand section fetch"
+      - "The PM brief as state plus typed open items, with no timestamp, duration, token count or retrospective note"
+      - "Step state as an event over a stable identifier, and the change state as the fold over the events"
+      - "A handover drafted from the events and confirmed by the executor, served to the next phase"
+      - "The commit subject and body derived from the phase title, its criteria and its handover"
+      - "The finding life cycle of five statuses, the route by category, and the definition of done rule"
+      - "state apply as one transaction of an ordered operation list"
+      - "The workflow family taking status, next and reopen, and the phase family retired"
+      - "The preflight run again at admission to delivery"
+      - "Host-local read telemetry, the pre-code reader memory row, and the capsule envelope v3"
+    interfaces:
+      - {id: "API-1", surface: "context bundle --for <role> [--ref] [--phase] and context get --section", impact: "added", contract: "serves the role's mandatory sections in the declared order with a missing list, the contract revision and the bundle hash"}
+      - {id: "API-2", surface: "step done, step reopen and step handover", impact: "added", contract: "records a step as an event over PH-<nn>-S<nn> and never edits the contract for progress"}
+      - {id: "API-3", surface: "workflow status, workflow next and workflow reopen", impact: "added", contract: "prints and reopens the folded state, and accepts an RFIND- or a VFACT- reopen reason"}
+      - {id: "API-4", surface: "review finding add, resolve, accept, withdraw and list; review rounds allowed; review verdict", impact: "added", contract: "records the five finding statuses, the earned-round rule and the closing verdict"}
+      - {id: "API-5", surface: "state apply <ref> --from-file", impact: "added", contract: "applies an ordered operation list as one transaction, one commit and one event per operation"}
+      - {id: "API-6", surface: "commit --from-phase", impact: "added", contract: "derives the phase commit subject and body with no model call and messageSource template"}
+      - {id: "API-7", surface: "brief change", impact: "added", contract: "serves the state, the typed open items, the flags with unmet add-ons and the last handover summary"}
+      - {id: "API-8", surface: "phase list, phase complete and phase reopen", impact: "removed", contract: "retired; workflow owns the lifecycle commands and no alias is added"}
+      - {id: "API-9", surface: "delivery.capsule.event.v3", impact: "added", contract: "adds step.done and review.finding and two writers; a v1 or v2 capsule stays readable and unrewritten"}
+      - {id: "API-10", surface: "preflight at admission to delivery", impact: "modified", contract: "runs again on the current base as the delivery guard and writes nothing on a pass"}
+  nonGoals:
+    - {id: "NG-01", statement: "No classification recomputation or earned-round change: that is T4 (#437)"}
+    - {id: "NG-02", statement: "No recorded runs and no evidence vault: that is T5 (#438)"}
+    - {id: "NG-03", statement: "No conflict verdict and no locks: that is T6 (#439)"}
+    - {id: "NG-04", statement: "Read telemetry is never a committed event, byte or worktree change"}
+    - {id: "NG-05", statement: "No agent definition is added and no seat moves: both provider profiles stay at 24 seats over 24 agent files"}
+    - {id: "NG-06", statement: "No compatibility alias for phase, and no edit to a frozen historical change folder"}
+    - {id: "NG-07", statement: "No dispatch attempt or result record and no lane-status projection: that surface belongs to #426"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a change with a contract, when context bundle --for coder --phase PH-02 runs, then the envelope carries the role's mandatory sections in the declared order, a missing list, the contract revision and the bundle hash."}
+  - {id: "AC-02", type: "example", statement: "Given a phase that declares contextFor excluding a mandatory section, when the bundle is built, then the mandatory section is still served and the exclusion removes nothing from the tool's set."}
+  - {id: "AC-03", type: "example", statement: "Given a bundle over its shape's warning line, when it is built, then it is served whole with a warning naming the measure and the sections that carry the excess."}
+  - {id: "AC-04", type: "property", statement: "For one change ref, contract revision, role, state and phase, two bundle builds are byte-identical and carry the same bundle hash."}
+  - {id: "AC-05", type: "example", statement: "Given context get --section criteria.AC-02, when it runs, then the section is served as a bundle serves it and one host-local record names the role, the phase, the section and the reason."}
+  - {id: "AC-06", type: "example", statement: "Given any bundle or fetch, when it is served, then no event, comment, commit, artifact byte or worktree change results."}
+  - {id: "AC-07", type: "example", statement: "Given brief change, when it runs, then the envelope carries the state, the typed open items, the flags with unmet add-ons, one line per accepted decision and the last handover summary, and no timestamp, duration, token count or retrospective note."}
+  - {id: "AC-08", type: "example", statement: "Given step done GH-436 PH-01-S01, when it lands, then one step.done event over the step identifier is appended and the contract file is byte-identical afterwards."}
+  - {id: "AC-09", type: "property", statement: "The state workflow status and workflow next print equals the fold over the change's events alone, and removing a step.done or phase.transition event changes it."}
+  - {id: "AC-10", type: "example", statement: "Given a phase whose next phase runs in a fresh session, when its last step is marked done without a handover, then the write is refused naming the required handover and nothing lands."}
+  - {id: "AC-11", type: "example", statement: "Given a confirmed handover for PH-01, when the PH-02 bundle is built, then the bundle carries that handover and no earlier transcript."}
+  - {id: "AC-12", type: "example", statement: "Given commit --from-phase PH-02, when the commit lands, then the subject is the phase title, the body carries the phase criteria then the handover done and deviations lines, messageSource is template and no model call is made."}
+  - {id: "AC-13", type: "property", statement: "Every commit the lifecycle lands on a change branch derives its subject from a phase title or from the writing command, and a commit with a freely composed subject is refused."}
+  - {id: "AC-14", type: "example", statement: "Given a raised finding, when review finding resolve --step PH-02-S02 lands, then the status is resolved with that step, and only a later verdict or a recorded run moves it to closed."}
+  - {id: "AC-15", type: "example", statement: "Given review finding accept with a reason and an expiry, when the finding is material, then acceptance is refused unless the accepting role is the CEO, and a useful or cosmetic finding is accepted by the PM."}
+  - {id: "AC-16", type: "property", statement: "A finding status is one of raised, resolved, closed, withdrawn or accepted, and a transition outside that life cycle is refused with nothing appended."}
+  - {id: "AC-17", type: "example", statement: "Given the definition of done view, when any finding is not closed, withdrawn or accepted, then it reports that finding open and the definition of done is not met."}
+  - {id: "AC-18", type: "example", statement: "Given an operations file of ten review finding add operations and one contract add step, when state apply runs, then one commit lands, one event per operation is appended, and a failing operation applies none of them."}
+  - {id: "AC-19", type: "example", statement: "Given any command, when it runs, then it never prompts for input, and every write prints the resulting state and the next allowed command."}
+  - {id: "AC-20", type: "example", statement: "Given workflow next, when the state needs no judgment, then it prints the state, the phase, the step, the agent, the bundle command and the guards; when it needs judgment, it names the question and the options."}
+  - {id: "AC-21", type: "example", statement: "Given a checkout outside a registered lane, when context bundle --for reviewer --ref GH-436 runs, then the reviewer bundle is served for that change and the reviewer never edits the contract."}
+  - {id: "AC-22", type: "example", statement: "Given a change waiting before delivery, when it is admitted, then the preflight runs again on the current base, writes nothing on a pass, and a miss blocks the transition with its RFIND-."}
+  - {id: "AC-23", type: "example", statement: "Given workflow reopen --reason RFIND-01 and --reason VFACT-03, when either lands, then the state reopens and the reason is recorded, while the phase family is absent from the command surface."}
+  - {id: "AC-24", type: "example", statement: "Given both provider profiles and the memory map, when they are read, then each profile holds 24 seats over 24 agent files and the map carries a pre-code-reader row."}
+  - {id: "AC-25", type: "example", statement: "Given a served bundle, brief or handover, when a date or time appears, then it is the tool's event time in UTC RFC 3339 with milliseconds, and no field carries an agent-typed date or time."}
+  - {id: "AC-26", type: "example", statement: "Given an event append that carries a caller-supplied time, when it is attempted, then the write is refused with change.event.time.forbidden and nothing lands."}
+  - {id: "AC-27", type: "example", statement: "Given the capsule envelope, when a new append lands, then it reads delivery.capsule.event.v3, the reader still reads v1 and v2, and the kind and writer counts are fifteen and seven."}
+  - {id: "AC-28", type: "example", statement: "Given the superseding decision record, when the change lands, then doc/decisions/ODR-0008-*.md exists, is registered, and the phase retirement cites it."}
+  - {id: "AC-29", type: "example", statement: "Given a new TypeScript invariant check, when pnpm check runs, then the check is a named member of the aggregate chain and of a CI job whose name the preflight reads as a gate."}
+  - {id: "AC-30", type: "example", statement: "Given a new failure identity, when the error table changes, then the machine table and its documented table both carry the row with a named producer and both row counts move."}
+  - {id: "AC-31", type: "example", statement: "Given a scratch repository, when the new families run through packages/cli/src/entrypoint.ts over the production composition, then each serves its documented answer."}
+  - {id: "AC-32", type: "property", statement: "For the fixture change, the bundle fetch rate computed from the host-local store is reported, and the served-read amplification stays at or below 5 times the artifact set's bytes."}
+  - {id: "AC-33", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then no live phase caller outside frozen history remains and the new families are named in the registries and pages."}
+  - {id: "AC-34", type: "example", statement: "Given the agent and command definitions, when the prompt scans run, then no definition instructs a typed phase completion, every write instructs the state and the next allowed command, and the generated plugin is current."}
+facts: []
+decisions:
+  taken: []
+  openQuestions: []
+proofs:
+  obligations: []
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the bundle, step, finding and handover contracts"
+      goal: "The typed seams the rest of the change consumes exist, and the envelope is v3."
+      criteria: ["AC-01", "AC-02", "AC-27", "AC-30"]
+      paths:
+        - {path: "packages/core/src/contracts/context-bundle.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/step.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/review.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/workflow.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/handover.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/read-telemetry.ts", edit: "add"}
+        - "packages/core/src/contracts/capsule.ts"
+        - "packages/core/src/contracts/capsule-fold.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "schemas/contract.schema.json"
+        - {path: "schemas/handover.schema.json", edit: "add"}
+        - "doc/spec/features/feature-result-contract.md"
+        - "tests/structure/"
+        - "tests/checks/"
+      steps:
+        - id: "PH-01-S01"
+          action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts"
+          verify: [{cite: "schema-examples"}]
+        - id: "PH-01-S02"
+          action: "Bump the capsule envelope to v3, append step.done and review.finding, add the step and review writers, and deliver the two T3-only fold rows"
+          verify: [{cite: "id-register"}]
+        - id: "PH-01-S03"
+          action: "Add the error row change.event.time.forbidden to the machine table and its documented table, and add contextFor to the contract schema"
+          verify: [{cite: "schema-examples"}]
+      verify: [{cite: "typecheck"}, {cite: "schema-examples"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The six contract modules and their closed vocabularies", "The envelope v3 identifier, the fifteen kinds and the seven writers"]
+    - id: "PH-02"
+      title: "Build and serve the context bundle with its measures"
+      goal: "A role is served its mandatory sections with a missing list, a warning line and a host-local fetch record."
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-32"]
+      paths:
+        - {path: "packages/core/src/domain/context-bundle.ts", edit: "add"}
+        - {path: "packages/core/src/domain/bundle-measures.ts", edit: "add"}
+        - "packages/core/src/domain/index.ts"
+        - {path: "packages/cli/src/commands/context.ts", edit: "add"}
+        - {path: "packages/cli/src/output/context-text.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "tests/behaviour/"
+        - "tests/checks/"
+      steps:
+        - id: "PH-02-S01"
+          action: "Implement the filtering algorithm, the section set and the deterministic hash over the contract"
+          verify: [{cite: "schema-examples"}]
+        - id: "PH-02-S02"
+          action: "Compute the three measures and the warning line per shape, and serve an over-line bundle whole"
+          verify: [{cite: "id-register"}]
+        - id: "PH-02-S03"
+          action: "Mount context bundle and context get as the thirty-seventh family behind the shipped entrypoint"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The bundle builder and its section identifiers", "The measure functions the brief and the retrospective reuse"]
+    - id: "PH-03"
+      title: "Derive the PM brief from state and typed open items"
+      goal: "The PM reads the state, the asks and the last handover summary in one brief and never the ledger."
+      criteria: ["AC-07", "AC-19"]
+      paths:
+        - {path: "packages/core/src/domain/change-brief.ts", edit: "add"}
+        - "packages/cli/src/commands/brief.ts"
+        - {path: "packages/cli/src/output/change-brief-text.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "tests/behaviour/"
+      steps:
+        - id: "PH-03-S01"
+          action: "Project the state, the ranked open items, the flags with unmet add-ons, the accepted decisions and the handover summary"
+          verify: [{cite: "id-register"}]
+        - id: "PH-03-S02"
+          action: "Mount brief change with no positional grammar change and print the state and the next allowed command"
+          verify: [{cite: "schema-examples"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: true
+        nextInputs: ["The brief payload and the definition of done view it already carries"]
+    - id: "PH-04"
+      title: "Record step state as events and fold the workflow"
+      goal: "A step is an event over its identifier, and the state is the fold over the events."
+      criteria: ["AC-08", "AC-09", "AC-20", "AC-26"]
+      paths:
+        - {path: "packages/core/src/domain/step-state.ts", edit: "add"}
+        - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
+        - "packages/core/src/domain/capsule.ts"
+        - "packages/core/src/state/index.ts"
+        - "packages/core/src/state/registry.ts"
+        - {path: "packages/cli/src/commands/step.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/workflow.ts", edit: "add"}
+        - {path: "packages/cli/src/output/workflow-text.ts", edit: "add"}
+        - {path: "packages/cli/src/output/step-text.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "tests/behaviour/"
+        - "tests/structure/"
+      steps:
+        - id: "PH-04-S01"
+          action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
+          verify: [{cite: "schema-examples"}]
+        - id: "PH-04-S02"
+          action: "Fold the nine states from the events, evaluate the guards and print workflow status and workflow next"
+          verify: [{cite: "id-register"}]
+        - id: "PH-04-S03"
+          action: "Mount step done, step reopen and the workflow family behind the shipped entrypoint"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The fold and its guard table", "The step events the handover draft reads"]
+    - id: "PH-05"
+      title: "Compose and confirm the phase handover"
+      goal: "The tool drafts a handover from the events, the executor confirms it, and the next phase's bundle serves it."
+      criteria: ["AC-10", "AC-11", "AC-25"]
+      paths:
+        - {path: "packages/core/src/domain/handover-draft.ts", edit: "add"}
+        - "packages/core/src/domain/contract-write.ts"
+        - "packages/cli/src/commands/step.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/"
+      steps:
+        - id: "PH-05-S01"
+          action: "Draft the four handover fields from the phase's events and print them for the executor"
+          verify: [{cite: "id-register"}]
+        - id: "PH-05-S02"
+          action: "Land the confirmed handover with the last step done in one transaction, and refuse a step done without it when the next phase is fresh"
+          verify: [{cite: "schema-examples"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: true
+        nextInputs: ["The handover store and the draft the bundle reads"]
+    - id: "PH-06"
+      title: "Implement the finding life cycle and earned rounds"
+      goal: "A finding moves through five statuses by its category and a round is earned by a material finding."
+      criteria: ["AC-14", "AC-15", "AC-16", "AC-17"]
+      paths:
+        - {path: "packages/core/src/domain/finding-lifecycle.ts", edit: "add"}
+        - {path: "packages/core/src/domain/review-rounds.ts", edit: "add"}
+        - "packages/core/src/domain/change-brief.ts"
+        - {path: "packages/cli/src/commands/review.ts", edit: "add"}
+        - {path: "packages/cli/src/output/review-text.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "tests/behaviour/"
+      steps:
+        - id: "PH-06-S01"
+          action: "Record the five finding statuses with their authority, their reason and their expiry"
+          verify: [{cite: "id-register"}]
+        - id: "PH-06-S02"
+          action: "Route a finding by category and decide whether a further round is allowed"
+          verify: [{cite: "id-register"}]
+        - id: "PH-06-S03"
+          action: "Add the open-finding rule to the definition of done view and mount the review family"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: true
+        nextInputs: ["The finding records the reviewer bundle and the definition of done read"]
+    - id: "PH-07"
+      title: "Apply an operation list as one transaction"
+      goal: "Ten findings and a remediation step land as one commit, or none of them do."
+      criteria: ["AC-18"]
+      paths:
+        - {path: "packages/core/src/domain/state-apply.ts", edit: "add"}
+        - "packages/cli/src/commands/state.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/"
+      steps:
+        - id: "PH-07-S01"
+          action: "Validate the whole operations list before anything is written and refuse it as a whole on one failure"
+          verify: [{cite: "schema-examples"}]
+        - id: "PH-07-S02"
+          action: "Apply the list through the delivered transaction with one commit and one event per operation"
+          verify: [{cite: "id-register"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: true
+        nextInputs: ["The operations schema the remediation batch uses"]
+    - id: "PH-08"
+      title: "Derive the phase commit subject and body"
+      goal: "A phase commit carries the phase title as its subject and its criteria and handover as its body, with no model call."
+      criteria: ["AC-12", "AC-13"]
+      paths:
+        - {path: "packages/core/src/domain/phase-commit-message.ts", edit: "add"}
+        - "packages/core/src/domain/commit-act.ts"
+        - "packages/core/src/domain/commit-staging.ts"
+        - "packages/cli/src/commands/commit.ts"
+        - "tests/behaviour/"
+      steps:
+        - id: "PH-08-S01"
+          action: "Compose the phase commit subject and body from the phase title, its criteria and its handover"
+          verify: [{cite: "id-register"}]
+        - id: "PH-08-S02"
+          action: "Add commit --from-phase over the delivered draft path, and refuse a phase title that is not a verb phrase"
+          verify: [{cite: "schema-examples"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-04", "PH-05"]
+      handover:
+        required: true
+        nextInputs: ["The derived message and the commit kinds it covers"]
+    - id: "PH-09"
+      title: "Retire the phase family into workflow and admit delivery"
+      goal: "The workflow family owns the lifecycle commands, the phase family is gone, and delivery admits only through a green preflight."
+      criteria: ["AC-22", "AC-23", "AC-28"]
+      paths:
+        - {path: "packages/cli/src/commands/phase.ts", edit: "delete"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/contracts/workflow.ts"
+        - {path: "doc/decisions/ODR-0008-supersede-the-phase-family-with-workflow.md", edit: "add"}
+        - "doc/decisions/00-register.md"
+        - "doc/decisions/00-index.md"
+        - "tests/behaviour/"
+        - "tests/checks/"
+      steps:
+        - id: "PH-09-S01"
+          action: "Author ODR-0008 with @decision-advisor and register it in the register and the index"
+          verify: [{cite: "lifecycle-names"}]
+        - id: "PH-09-S02"
+          action: "Delete the phase command definition, mount workflow reopen, and accept an RFIND- or a VFACT- reason"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-09-S03"
+          action: "Evaluate the admission preflight as the delivery guard and block the transition on a miss"
+          verify: [{cite: "schema-examples"}]
+      verify: [{cite: "typecheck"}, {cite: "structure-suite"}]
+      dependsOn: ["PH-04", "PH-08"]
+      handover:
+        required: true
+        nextInputs: ["The retired name and the record that authorises it", "The admission guard the first step write runs"]
+    - id: "PH-10"
+      title: "Record host-local read telemetry and the pre-code reader row"
+      goal: "Every bundle and fetch is measured on the host and never committed, and the memory map names the pre-code reader."
+      criteria: ["AC-06", "AC-24", "AC-32"]
+      paths:
+        - {path: "packages/adapters/src/host/read-telemetry-store.ts", edit: "add"}
+        - "packages/adapters/src/host/index.ts"
+        - "packages/core/src/state/index.ts"
+        - "packages/cli/src/production.ts"
+        - "doc/planning/concepts/memory-autonomy-and-visibility.md"
+        - "tests/behaviour/"
+        - "tests/checks/"
+      steps:
+        - id: "PH-10-S01"
+          action: "Write one host-local record per bundle and per fetch under the state root, and disclose a refused record"
+          verify: [{cite: "id-register"}]
+        - id: "PH-10-S02"
+          action: "Compute the bundle fetch rate per role and phase from that store"
+          verify: [{cite: "id-register"}]
+        - id: "PH-10-S03"
+          action: "Add the pre-code reader row to the memory map without adding an agent file or moving a seat"
+          verify: [{cite: "agent-inventory"}]
+      verify: [{cite: "agent-inventory"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: true
+        nextInputs: ["The read store and the rate the retrospective reads"]
+    - id: "PH-11"
+      title: "Write the command definitions and regenerate the plugin"
+      goal: "Every agent and command definition teaches the new families, and the generated plugin is current."
+      criteria: ["AC-34"]
+      paths:
+        - ".opencode/agents/"
+        - ".opencode/commands/"
+        - ".ados-claude/"
+        - "tests/checks/"
+      steps:
+        - id: "PH-11-S01"
+          action: "Delegate to @toolsmith: rewrite the definitions that name the phase family and teach the workflow, step and review commands"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-11-S02"
+          action: "Regenerate the Claude plugin from the source definitions and never hand-edit the generated tree"
+          verify: [{cite: "plugin-current"}]
+      verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
+      dependsOn: ["PH-09"]
+      handover:
+        required: true
+        nextInputs: ["The definitions and the regenerated plugin"]
+    - id: "PH-12"
+      title: "Reconcile the current truth and the reference pages"
+      goal: "The spec pages, the reference pages and the registries describe the surface this change ships."
+      criteria: ["AC-33"]
+      paths:
+        - "doc/spec/features/"
+        - "doc/planning/oss-tooling/milestones/m6/commands/"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/00-index.md"
+        - ".opencode/README.md"
+        - "doc/guides/change-lifecycle.md"
+        - "AGENTS.md"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - ".changeset/"
+      steps:
+        - id: "PH-12-S01"
+          action: "Delegate to @doc-syncer: write the bundle, workflow and finding pages and reconcile the affected current-truth pages"
+          verify: [{cite: "help-pages"}]
+        - id: "PH-12-S02"
+          action: "Update the reference pages, the command registry, the index rows and the changeset"
+          verify: [{cite: "help-pages"}]
+      verify: [{cite: "help-pages"}]
+      dependsOn: ["PH-09", "PH-11"]
+      handover:
+        required: true
+        nextInputs: ["The reconciled pages the reviewer reads"]
+    - id: "PH-13"
+      title: "Prove the surface through the entrypoint and ship the release"
+      goal: "The whole surface is proven through the shipped entrypoint, the new checks are real gates, and the release obligations are met."
+      criteria: ["AC-29", "AC-30", "AC-31", "AC-32"]
+      paths:
+        - "packages/core/src/contracts/"
+        - "packages/core/src/domain/"
+        - "packages/cli/src/"
+        - "packages/adapters/src/"
+        - "scripts/checks/"
+        - ".github/workflows/ci.yml"
+        - "package.json"
+        - "tests/"
+        - "doc/spec/features/"
+        - ".changeset/"
+      steps:
+        - id: "PH-13-S01"
+          action: "Add the two new invariant checks, wire them into the aggregate chain and add the CI job whose name the preflight reads"
+          verify: [{cite: "schema-examples"}]
+        - id: "PH-13-S02"
+          action: "Prove every new family through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-13-S03"
+          action: "Run the whole battery, reconcile the last spec deltas and record the release obligations"
+          verify: [{cite: "help-pages"}]
+      verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
+      dependsOn: ["PH-02", "PH-03", "PH-05", "PH-06", "PH-07", "PH-09", "PH-10", "PH-11", "PH-12"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "schema-examples", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "id-register", spec: {argv: ["bun", "test", "tests/checks/id-prefix-register.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "prompt-inventory", spec: {argv: ["bun", "test", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "lifecycle-names", spec: {argv: ["bun", "test", "tests/checks/contract-lifecycle-name.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "help-pages", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "ci-checks", spec: {argv: ["bun", "test", "tests/checks/ci-checks.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "agent-inventory", spec: {argv: ["bun", "test", "tests/checks/contract-agent-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "plugin-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "structure-suite", spec: {argv: ["bun", "test", "tests/structure"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
