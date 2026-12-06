@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 38
+revision: 39
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -673,7 +673,7 @@ work:
         required: true
         nextInputs: ["The read store and the rate the retrospective reads"]
     - id: "PH-11"
-      title: "Author the definitions through the toolsmith and regenerate the plugin"
+      title: "Write the definitions through the toolsmith and regenerate the plugin"
       goal: "Every agent and command definition teaches the new families, the plugin is regenerated from the authored source, and the inventory row names the new surface; the definition edits themselves are the @toolsmith admission act DEC-18 declares, committed before the coder's first step."
       criteria: ["AC-34", "AC-43"]
       paths:
