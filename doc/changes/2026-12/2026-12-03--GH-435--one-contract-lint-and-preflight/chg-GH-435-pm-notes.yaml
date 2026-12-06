@@ -1059,6 +1059,53 @@ notes:
       main-tools cf545753f, so nothing is lost either way."
     type: blocker
     date: "2026-12-05"
+  - text: "Review iteration 7 verdict: FAIL, and the stop condition fired on one new
+      high (code-review/review-iter-7.yaml). T-3 is CLOSED against behaviour through
+      the production composition: each event names only the identifiers new to that
+      write, the reader still unions so a dropped identifier is never re-minted and
+      contract ids still reports the first store, payloads are proportional (83 bytes
+      on a 447-identifier non-minting revise), the write refused at 101 identifiers
+      lands, and the 101-, 136- and 447-identifier writes all land through
+      createProductionComposer. T-7 is CLOSED on set, revise and add --id. All eight
+      iteration-6 dispositions are met — two titles and the plan letter fixed with the
+      composed exit-0 assertion explicitly deferred, the dry-run mapping fixed with the
+      state(1) page sentence deferred, T-4 closed through the shipped reader, T-5 and
+      T-6 explicitly deferred, and T-8's plan details fixed with its evidence sentence
+      routed — each with the owner and the due point. The new high is U-1: the one
+      contract parser is the configuration parser run under a 2,048-node budget that
+      no spec, page or error message names, while every one of them says 256 KiB. A
+      one-pass form over the budget is refused as YAML that does not parse, but a
+      section write over it LANDS AND COMMITS, after which every typed command refuses
+      — ids, show, lint change, preflight, revise, add, classify, state repair, and
+      even a full set that would shrink it — so a change the size of this repository's
+      largest is bricked at its eighteenth phase; by estimate 6 of 87 earlier-shape
+      changes complete over the budget, this one among them. It predates phase 20
+      (present since c22ba9bd4 on 2026-12-04), is byte-untouched by the delta, and was
+      unexamined by iterations 1 to 6; it became reachable because T-3's fix let large
+      writes land. The lows are U-2 (the conversion's own event is outside the payload
+      cap mapping), U-3 (the reused row's hint and two page rows describe only the byte
+      cap), U-4 (a comment still claiming every stored identifier), and U-5 (the
+      AC-F2-1 one-pass claim holds only as 'back to the pre-round level', 45 of 87 by
+      the lower-bound count, with no named follow-up). The identifier no-reuse rule,
+      the milestone truth rule and the canonical stored form all still hold; no
+      delivered assertion was weakened; the aggregate is green at 28f524836 (14,991
+      pass / 4 pre-existing skips / 0 fail) and the range gate PASS over 104 commits."
+    type: blocker
+    date: "2026-12-06"
+  - text: "Escalation to the CEO and the human owner under CEO-D-188: no phase 21 was
+      appended and the lane stops. The reviewer offers two paths. (A) one further
+      bounded round scoped to U-1 and its four lows, then review iteration 8: the
+      parser budget must be named and made proportional to the contract's declared
+      256 KiB cap instead of a 2,048-node constant, and a write that would exceed it
+      must be refused BEFORE it lands rather than after it has committed — the
+      fail-closed property is the whole point, since today the brick is committed.
+      (B) accept U-1 as an owner residual, which the reviewer does not recommend
+      because it is not fail-closed. (A) is the smaller product risk; (B) the smaller
+      lane risk. The branch is clean at 28f524836, level with main-tools cf545753f,
+      with the aggregate green and the range gate passing, so nothing is lost either
+      way."
+    type: blocker
+    date: "2026-12-06"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
