@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -103,7 +103,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Enforce lane containment in the committed harness configuration"
-      goal: "Add the lockstep changeset first, then the committed permissions block that turns the already-committed authored-red acceptance test TC-01 green; TC-01 and TC-02 are red at admission by design because their acceptance files landed before the code, TC-01 closes with this phase and TC-02 with PH-03, the red run is delivery evidence recorded in pm-notes and never an admission gate, and the one full ts-aggregate runs in PH-04 once both are green."
+      goal: "Add the lockstep changeset first, then the committed permissions block that turns the already-committed authored-red acceptance test TC-01 green. TC-01 and TC-02 are red at admission by design because their acceptance files landed before the code. PH-01 closes only when TC-01's own run is green; the green split is recorded as this phase's pm-notes delivery evidence (the red split is already recorded), while every verify stays admission-green and the one full ts-aggregate runs in PH-04 once both acceptance tests are green."
       criteria: ["AC-01"]
       paths:
         - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
@@ -116,7 +116,7 @@ work:
             - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
           verify: [{gate: "ts-publish-guard"}]
         - id: "PH-01-S02"
-          action: "The acceptance test `tests/checks/harness-lane-containment.test.ts` already exists authored-red at its declared read-only path (TC-01, committed by `@acceptance-author`), and the coder implements to make it green and must not edit it; add the top-level permissions block to the committed harness configuration so the test's external denial names the directory and the worktree and state root stay allowed."
+          action: "The acceptance test `tests/checks/harness-lane-containment.test.ts` already exists authored-red at its declared read-only path (TC-01, committed by `@acceptance-author`), and the coder implements to make it green and must not edit it; add the top-level permissions block to the committed harness configuration so the test's external denial names the directory and the worktree, its tmp and the default state root stay allowed. The phase closes only when TC-01's own run is green; record the green split in pm-notes as this phase's delivery evidence."
           paths:
             - ".opencode/opencode.jsonc"
             - {path: "tests/checks/harness-lane-containment.test.ts", access: "read"}
@@ -128,7 +128,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Declare where state lives in every seat prompt"
-      goal: "Add the state stanza to every agent definition and the built lifecycle prompt, pin it with a property test, and regenerate the Claude plugin."
+      goal: "Add the state stanza to every agent definition and the built lifecycle prompt, pin the narrower no-search property with TC-03, and regenerate the Claude plugin. PH-02 closes only when TC-03's own run is green; the green split is recorded as this phase's pm-notes delivery evidence, while every verify stays admission-green."
       criteria: ["AC-04"]
       paths:
         - ".opencode/agents/"
@@ -137,7 +137,7 @@ work:
         - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the no-search instruction."
+          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the narrower no-search instruction (no search for state outside the change folder's declared discovery path and the product roots). The phase closes only when TC-03's own run is green; record the green split in pm-notes as this phase's delivery evidence."
           paths:
             - ".opencode/agents/"
             - "packages/core/src/domain/dispatch-prompt.ts"
@@ -155,7 +155,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Bound a tool call in the dispatch liveness watch"
-      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour with the already-committed authored-red acceptance test TC-02; TC-02 is red at admission by design, closes with this phase, its red run is delivery evidence recorded in pm-notes and never an admission gate, and the full ts-aggregate runs in PH-04."
+      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour with the already-committed authored-red acceptance test TC-02. TC-02 is red at admission by design. PH-03 closes only when TC-02 and TC-04 are green; the green split is recorded as this phase's pm-notes delivery evidence, while every verify stays admission-green and the full ts-aggregate runs in PH-04."
       criteria: ["AC-02", "AC-05"]
       paths:
         - "packages/core/src/config/catalog.ts"
@@ -186,7 +186,7 @@ work:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S03"
-          action: "The acceptance test `tests/behaviour/dispatch-tool-call-bound.test.ts` already exists authored-red at its declared read-only path (TC-02, committed by `@acceptance-author`); the coder implements the bound in PH-03-S01 and PH-03-S02 to make it green and must not edit it, and this step adds only the TC-04 default-headroom test `tests/checks/tool-call-bound-default.test.ts`, because TC-03 belongs to PH-02."
+          action: "The acceptance test `tests/behaviour/dispatch-tool-call-bound.test.ts` already exists authored-red at its declared read-only path (TC-02, committed by `@acceptance-author`); the coder implements the bound in PH-03-S01 and PH-03-S02 to make it green and must not edit it, and this step adds only the TC-04 default-headroom test `tests/checks/tool-call-bound-default.test.ts`, because TC-03 belongs to PH-02. The phase closes only when TC-02 and TC-04 are green; record the green split in pm-notes as this phase's delivery evidence."
           paths:
             - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
             - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
@@ -197,18 +197,24 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Reconcile the current-truth docs and record the release"
-      goal: "State the containment, the state locations and the bounded tool call on the current-truth pages and the operator note, and close the release obligations with the one full aggregate gate run in this phase once TC-01 and TC-02 are green. The CI `ts-invariants` privacy scan is green on the branch after the acceptance fixture's synthetic home path and the pm-notes host path were corrected, so `ts-invariants` is cited beside the one `ts-aggregate` that remains this phase's full gate."
+      title: "Reconcile the current-truth docs, run the reference-host check, and record the release"
+      goal: "State the containment, the state locations, the config key and the bounded tool call on the five current-truth pages and the operator note, schedule the reference-host manual check, and close the release obligations with the one full aggregate gate run in this phase once TC-01 to TC-04 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-harness-adapters.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-config-layer.md"
         - "doc/guides/engine-first-operations.md"
+        - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
+        - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "State the permission block and its boundary on the harness-adapters page, the tool-call-bounded terminal arm on the dispatch-engine page, the state locations on the state-layer page and the operator note, and keep every page's `ados_distribution` marker current."
+          action: "State the permission block, its boundary and the default-root-only state allow with the operator remedy on the harness-adapters, state-layer and config-layer pages; state the `timed-out` classification with both inputs (a bounded invocation and a running tool call over `lane.tool-call-bound`) on the harness-adapters page; state the over-bound terminal arm on the dispatch-engine page; state the state locations and the state-root limitation on the operator note; add the `lane.tool-call-bound` row to the config-layer lane-key inventory with its default 2,700,000, its 0-disables rule and its consumer (the dispatch liveness watch); and keep every page's `ados_distribution` marker current."
           verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-04-S02"
+          action: "The PM performs the reference-host manual check from a scratch worktree created at the change-branch tip before the pull request: run a `glob`/`grep` tool search of an external directory and a shell `find` whose scanner-inferred directory is external, capture the refusal text naming the external directory, confirm the session continues, and record the observation and the exercised mechanisms in pm-notes and the pull-request body. The coder hands this step to the PM rather than performing it; the check is the confirming evidence for the glob/grep ordering and the shell residual, not an admission gate."
+          verify: [{gate: "ts-invariants"}]
       verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
       handover:
