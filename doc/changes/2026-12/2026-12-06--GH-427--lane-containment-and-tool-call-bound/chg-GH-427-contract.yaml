@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -200,22 +200,24 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the current-truth docs, run the reference-host check, and record the release"
-      goal: "State the containment, the state locations, the config key and the bounded tool call on the five current-truth pages and the operator note, schedule the reference-host manual check, and close the release obligations with the one full aggregate gate run in this phase once TC-01 to TC-04 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
+      goal: "State the containment, the state locations, the config key and the bounded tool call on the current-truth pages, the agents-and-commands prompt-invariant page, the per-repository-state migration guide and the operator note; schedule the reference-host manual check, which exercises the covered search, list and shell mechanisms and reads one live running part; and close the release obligations with the one full aggregate gate run in this phase once TC-01 to TC-04 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-harness-adapters.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/spec/features/feature-state-layer.md"
         - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
         - "doc/guides/engine-first-operations.md"
+        - "doc/guides/migrating-to-per-repository-state.md"
         - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "State the permission block, its boundary and the default-root-only state allow with the operator remedy on the harness-adapters, state-layer and config-layer pages; state the `timed-out` classification with both inputs (a bounded invocation and a running tool call over `lane.tool-call-bound`) on the harness-adapters page; state the over-bound terminal arm on the dispatch-engine page; state the state locations and the state-root limitation on the operator note; add the `lane.tool-call-bound` row to the config-layer lane-key inventory with its default 2,700,000, its 0-disables rule and its consumer (the dispatch liveness watch); and keep every page's `ados_distribution` marker current."
+          action: "State the permission block, its boundary, its ordered external-directory-first rule for read, glob, grep, list and edit and for a shell command's external working directory and scanner-inferred directories, and the default-root-only state allow with the operator remedy on the harness-adapters, state-layer and config-layer pages; state the `timed-out` classification with both inputs (a bounded invocation and a running tool call over `lane.tool-call-bound`) on the harness-adapters page; extend the harness-adapters transcript-read seam section with its bounded running-part projection so the page names the running-call source the bound reads; state the over-bound terminal arm on the dispatch-engine page; state the state locations and the state-root limitation on the operator note; add the `lane.tool-call-bound` row with its 2,700,000 ms default, its 0-disables rule and its consumer (the dispatch liveness watch) to the config-layer key table, name it in the `Lane branch` definition row's key list, and update the dispatch-lane prose's key count and consumer list; state on the per-repository-state migration guide that the default-root-only containment denies an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root to lane tools and name the operator remedy; update the agents-and-commands page's `Delivery-integration invariants (F-9)` list with the state stanza and its deterministic check TC-03, and its prompt-and-document-conformance table so the deterministic-check count and rows include TC-03; and keep every page's `ados_distribution` marker current."
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-04-S02"
-          action: "The PM performs the reference-host manual check from a scratch worktree created at the change-branch tip before the pull request: run a `glob`/`grep` tool search of an external directory and a shell `find` whose scanner-inferred directory is external, capture the refusal text naming the external directory, confirm the session continues, and record the observation and the exercised mechanisms in pm-notes and the pull-request body. The coder hands this step to the PM rather than performing it; the check is the confirming evidence for the glob/grep ordering and the shell residual, not an admission gate."
+          action: "The PM performs the reference-host manual check from a scratch worktree created at the change-branch tip before the pull request: attempt a `glob`/`grep` tool search of an external directory, a `list` of an external directory, and a shell `find` whose scanner-inferred directory is external, capture the refusal text naming the external directory, confirm the session continues, and record the observation and the exercised covered mechanisms in pm-notes and the pull-request body; separately start one long-running in-worktree command, read the session's running part through the transcript reader, and record whether the read answered, disclosing `tool-call-bound:<reason>` with the bound absent if it did not. The coder hands this step to the PM rather than performing it; the check is the confirming evidence for the glob/grep/list ordering, the shell scanner-inferred class and the live running-part read, not an admission gate."
           verify: [{gate: "ts-invariants"}]
       verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
