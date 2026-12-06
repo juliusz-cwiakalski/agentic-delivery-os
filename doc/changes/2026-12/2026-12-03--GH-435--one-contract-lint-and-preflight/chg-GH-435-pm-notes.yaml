@@ -14,7 +14,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-04T19:35:49.716Z }
   review_fix: { started: null, completed: 2026-12-06T10:39:51.648Z }
   quality_gates: { started: null, completed: 2026-12-06T10:59:47.710Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-06T11:01:24.811Z }
   pr_creation: { started: null, completed: null }
 notes:
   - text: "State detection at session start (resume of a recorded lane, not a new
@@ -1202,6 +1202,50 @@ notes:
       change.budget.exceeded row on a page no phase declared) is owned by @pm
       with its due point stated."
     type: info
+    date: "2026-12-06"
+  - text: "DoD verification (2026-12-06) and the plan-phase evidence the check found
+      to be owed. Plan phases 1 to 12, 16, 17 and 18 each carry a 'Plan phase N
+      complete' note naming the id, the commits and the test result; phases 13,
+      19 and 21 carry an evidence note of the same shape. Three phases had none,
+      now recorded here. PHASE 14 (code review, then the whole-repository
+      battery): its evidence is the eight review records review-iter-1..8 under
+      code-review/ plus the aggregate runs, the final one at 197592322 (pnpm
+      check exit 0, 14,999 pass / 4 skip / 0 fail, log
+      tmp/run-logs-runner/2026-12-06/114052-pnpm-check.log); the phase commits
+      are the review records and their verdict commits from 8ea4d778f onward.
+      PHASE 15 (iteration-1 remediation): commits 4227d4592 (envelope F-1/F-25),
+      0123b844d (receipt/replay F-2, F-6, F-9, F-10, F-16, F-17), f2f42f4a1
+      (allocation/flags F-7, F-8, F-15, F-27), b69570125 (scope declaration
+      F-26), a3942a429 with b952eba28 (production inputs, lint rules and
+      remainder) and 8c36cbaa5 (evidence); the aggregate at that boundary was
+      14,488 pass / 0 fail. PHASE 20 (T-3 and T-7 plus the iteration-6 lows):
+      commits a729af09e (plan v1.14), b1362440b (T-3, T-2, T-4, T-7 and the
+      above-120 composition case), ea2d4b1e4 (T-1 titles) and 28f524836 (the
+      above-430 case); the aggregate at that boundary was 14,991 pass / 0 fail
+      and the range gate passed over 104 commits. The plan validates with 21
+      phases and the ledger stands at 78 ACs and 82 test cases."
+    type: info
+    date: "2026-12-06"
+  - text: "Definition of Done decision for GH-435, taken under the CEO waiver
+      CEO-D-190. Nine of the eleven lifecycle phases are complete
+      (clarify_scope, specification, test_planning, delivery_planning,
+      dor_check, delivery, system_spec_update, review_fix, quality_gates);
+      dod_check is this decision and pr_creation follows. All twenty-one plan
+      phases, each owning no AC and no TC, are complete with the evidence above.
+      The seventy-eight acceptance criteria were verified across eight review
+      iterations: the final scoped review closed U-1 on the contract family
+      through the shipped path and closed U-2 to U-5, and no critical and no
+      high finding remains open. AC-F7-5 is satisfied on the contract family;
+      its plan-bridge residue on the plan family is V-1, accepted under the
+      waiver with a named follow-up, alongside V-2 and V-3. The current-truth
+      documentation is reconciled: three new feature pages plus forty-six
+      reconciled pages and guides in phase 7, the registration and index rows in
+      phase 13, and the two change.budget.exceeded rows in phase 21. The
+      aggregate gate is green at 197592322 (14,999 pass / 4 pre-existing
+      conditional skips / 0 fail) and the commit-range gate passes over 110
+      commits. The DoD is therefore met with the waiver recorded as its
+      decision, and the delivery proceeds to the pull request."
+    type: decision
     date: "2026-12-06"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
