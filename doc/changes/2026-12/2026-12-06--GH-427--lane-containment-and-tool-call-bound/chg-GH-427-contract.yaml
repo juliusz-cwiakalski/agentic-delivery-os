@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 3
-generatedBy: "contract add@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -112,7 +112,7 @@ work:
             - ".opencode/opencode.jsonc"
             - {path: "tests/checks/harness-lane-containment.test.ts", edit: "add"}
           verify: [{gate: "ts-test"}]
-      verify: [{gate: "ts-aggregate"}]
+      verify: [{gate: "ts-aggregate"}, {gate: "ts-invariants"}]
       dependsOn: []
       handover:
         required: false
