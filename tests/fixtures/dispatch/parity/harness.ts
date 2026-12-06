@@ -211,6 +211,9 @@ export type ParityHarnessOptions = {
   readonly artifactFs?: DispatchLogFileSystem;
   /** The injected transcript read (GH-354 API-9). */
   readonly transcriptRead?: DispatchTranscriptRead;
+  /** GH-426 PM ruling P-2: the default observed-run seam (see the golden home). */
+  readonly runObservationRead?: DispatchTranscriptRead;
+  readonly runObservationCapability?: (kind: HarnessKind) => boolean;
   /** The adapter capability the transcript read is gated by (GH-354 DM-3). */
   readonly supportsIntrospection?: (kind: HarnessKind) => boolean;
   /**
@@ -503,6 +506,21 @@ lane:
     ...(options.artifactFs === undefined ? {} : { dispatchLogFileSystem: options.artifactFs }),
     ...(options.secrets === undefined ? {} : { registeredSecrets: options.secrets }),
     ...(options.transcriptRead === undefined ? {} : { operatorTranscript: options.transcriptRead }),
+    // GH-426 PM ruling P-2: the run path's observed-run seam, derived from the
+    // injected clock only. A resume cell therefore keeps its delivered answer.
+    runObservationRead:
+      options.runObservationRead ??
+      (async () => {
+        const base = clock.nowMs();
+        const at = (offsetMs: number): string => new Date(base + offsetMs).toISOString();
+        return {
+          ok: true as const,
+          message: "",
+          recordedAt: null,
+          run: { startedAt: at(1_000), endedAt: at(2_000), outcome: "succeeded" as const },
+        };
+      }),
+    runObservationCapability: options.runObservationCapability ?? (() => true),
     ...(options.supportsIntrospection === undefined
       ? {}
       : { operatorSupportsIntrospection: options.supportsIntrospection }),

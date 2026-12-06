@@ -542,10 +542,11 @@ export type DispatchPorts = {
   readonly sessionActivityRead?: DispatchTranscriptRead;
   /**
    * GH-426 F-2: the harness's declared `session-introspection` capability,
-   * injected as data. A composed read implies the read exists; this member lets
-   * a composition state the capability independently.
+   * injected as data (a per-kind predicate, the pattern of the last-message
+   * query). A composed read implies the read exists; this member lets a
+   * composition state the capability independently.
    */
-  readonly supportsSessionIntrospection?: boolean;
+  readonly supportsSessionIntrospection?: (kind: HarnessKind) => boolean;
   /**
    * GH-426 DM-4: `lane.resume-start-bound`, read once at composition like the
    * delivered `lane.*` keys and never looked up per observation.
@@ -1786,7 +1787,8 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         const sessionId = session.value.sessionId;
         const boundMs = ports.resumeStartBoundMs ?? 120_000;
         const declaredCapability =
-          ports.supportsSessionIntrospection ?? ports.sessionActivityRead !== undefined;
+          ports.supportsSessionIntrospection?.(ports.harnessKind) ??
+          ports.sessionActivityRead !== undefined;
         // The gate precedes the read: an absent capability or session identity is
         // decided with zero reads and zero waits (TC-SACT-005 step 3, F-2).
         if (!declaredCapability || sessionId.length === 0) {

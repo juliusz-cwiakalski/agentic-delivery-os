@@ -1068,7 +1068,17 @@ describe("the production composer resumes the existing lane", () => {
       if (!attempts.ok) return;
       expect(attempts.records).toHaveLength(1);
       expect(attempts.records[0]?.resumeMode).toBe("attach-continue");
-      expect(run.exit).toBe(2);
+      // GH-426 F-2 (the contraction): with the observation composed and no
+      // store at the resolved path, the resume cannot be observed, so it
+      // answers the named not-observed outcome at exit 1 — never a fabricated
+      // start or end and never the previous run's evidence.
+      expect(run.exit).toBe(1);
+      expect((run.data?.error as { code?: string } | undefined)?.code).toBe(
+        "dispatch.resume-not-started",
+      );
+      expect(
+        (run.data?.error as { detail?: { reason?: string } } | undefined)?.detail?.reason,
+      ).toBe("activity-unobservable");
     } finally {
       harness.dispose();
     }
@@ -1133,9 +1143,11 @@ describe("the production composer resumes the existing lane", () => {
       // exit (state-unverified -> platform-provider -> 2). Authorising clause:
       // AC-F3-2 / §8.5 operator-resume supersession; the exit is the taxonomy's
       // projection, never a re-declared literal.
-      expect(run.exit).toBe(2);
-      expect(run.data?.result).toBe("state-unverified");
-      expect(run.data?.outcome).toBe("failed");
+      // GH-426 F-2: the resume is admitted (no restart-budget refusal) and, with
+      // no observation source composed, answers the named not-observed outcome.
+      expect(run.exit).toBe(1);
+      expect(run.data?.result).toBe("partial");
+      expect(run.data?.outcome).toBe("premature-end");
       expect(run.data?.restarts).toBe(3);
       // One session invocation, and it is a RESUME of the recorded session.
       expect(harness.spawns).toHaveLength(1);

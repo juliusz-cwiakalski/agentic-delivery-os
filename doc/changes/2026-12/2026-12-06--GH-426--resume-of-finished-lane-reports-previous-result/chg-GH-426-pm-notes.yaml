@@ -921,3 +921,26 @@ notes:
       check:no-shell (54 files) and check:boundaries PASS; git diff --check clean."
     type: delivery
     date: "2026-12-06"
+  - text: "Plan phase PH-04 complete (id 4, the adapter run-lifecycle read):
+      commit 087aa134f. The delivered opencode transcript reader now selects the
+      session row's three observed run-lifecycle columns (time_busy, time_idle,
+      idle_outcome) in the same one bounded, query-only read and publishes them
+      as the declared run member on the ok arm and the no-message arm; a row
+      without the columns (the recorded 13-column generation) answers run: null
+      through a delivered-select fallback, and an unknown session or a corrupt
+      store keep their closed absences. The store builder gains one named
+      runLifecycle seed option and a new run-lifecycle generation module
+      declares exactly the three observed columns; current-generation.ts and
+      legacy-generation.ts are byte-identical (the closed-absence arm), and
+      time_updated is still selected and discarded. Tests: pnpm typecheck PASS;
+      tests/behaviour/dispatch-operator-activity-opencode.test.ts (new, 9 cells
+      over a real built SQLite store in a temp directory, both generations,
+      query-only, store bytes and mtime unchanged, all three closed absences,
+      the column-less run: null arm, no-message carrying the run facts, the run
+      member's exact three keys) PASS; the delivered transcript suite (its three
+      exact-shape arms moved for the added run member) and the harness/acquisition/
+      attach/resume-propagation/operator-message/harness-classification/
+      content-inventory suites PASS; pnpm check:boundaries PASS; the recorded
+      generation diff prints nothing; git diff --check clean."
+    type: delivery
+    date: "2026-12-06"

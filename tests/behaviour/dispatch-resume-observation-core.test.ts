@@ -174,7 +174,7 @@ const createFixture = (options: {
       : {
           sessionActivityRead: async () =>
             toResult(readSequence()) as DispatchTranscriptResult,
-          supportsSessionIntrospection: options.capability ?? true,
+          supportsSessionIntrospection: () => options.capability ?? true,
         }),
     resumeStartBoundMs: options.startBoundMs ?? 120_000,
     livenessIntervalMs: 30_000,
