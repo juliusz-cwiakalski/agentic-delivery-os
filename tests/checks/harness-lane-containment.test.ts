@@ -13,7 +13,9 @@
  * - a path outside the active Location/worktree is checked against
  *   `external_directory` before its `read`/`edit`/`list` rules, and before a
  *   `glob`/`grep` external search path, and a denial names the canonical
- *   external directory boundary (`<dir>/*`);
+ *   external directory boundary (`<dir>/*`); the state root is outside the
+ *   worktree, so it is external too and only a configured `external_directory`
+ *   allow reaches it (the base policy's allow does not stand in for one);
  * - a shell command's external working directory and every scanner-inferred
  *   directory are checked against `external_directory` before its `shell`
  *   rules; a command the scanner cannot analyze needs approval for the whole
@@ -168,11 +170,22 @@ const readAgentPermissions = (seat: string): readonly Rule[] => {
   return coerceRules(parsed.permissions, `${seat}.md permissions`);
 };
 
-const effectiveRulesForSeat = (seat?: string): readonly Rule[] => {
+/**
+ * The configured rules for a seat: the committed block plus the seat's own
+ * list, without the harness base policy. A path outside the worktree is
+ * external, and the harness checks `external_directory` before the base policy
+ * can allow anything, so only a configured rule grants access to it.
+ */
+const configuredRulesForSeat = (seat?: string): readonly Rule[] => {
   const configured = expandRules(readPermissions());
   const seatRules = seat === undefined ? [] : expandRules(readAgentPermissions(seat));
-  return [...BASE_POLICY, ...configured, ...seatRules];
+  return [...configured, ...seatRules];
 };
+
+const effectiveRulesForSeat = (seat?: string): readonly Rule[] => [
+  ...BASE_POLICY,
+  ...configuredRulesForSeat(seat),
+];
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -202,9 +215,8 @@ const canonical = (value: string): string => posix.normalize(expandHome(value));
 const isInside = (candidate: string, root: string): boolean =>
   candidate === root || candidate.startsWith(`${root}/`);
 
-/** A path is external when it is outside both this worktree and the state root. */
-const isExternal = (candidate: string): boolean =>
-  !isInside(candidate, WORKTREE) && !isInside(candidate, STATE_ROOT);
+/** A path is external when it is outside this worktree (the state root is too). */
+const isExternal = (candidate: string): boolean => !isInside(candidate, WORKTREE);
 
 const fileBoundary = (path: string): string => `${posix.dirname(path)}/*`;
 
@@ -229,7 +241,8 @@ type PathQuery =
  * otherwise the tool's own rules decide.
  */
 const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
-  const rules = effectiveRulesForSeat(seat);
+  const configured = configuredRulesForSeat(seat);
+  const effective = effectiveRulesForSeat(seat);
   const target = query.action === "glob" || query.action === "grep" ? query.searchPath : query.path;
   const canonicalTarget = canonical(target);
   if (isExternal(canonicalTarget)) {
@@ -239,12 +252,20 @@ const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
         : query.action === "grep" || query.action === "list"
           ? directoryBoundary(canonicalTarget)
           : fileBoundary(canonicalTarget);
-    const external = evaluateAction(rules, "external_directory", boundary);
+    // The external gate precedes the base policy: only a configured rule grants it.
+    const external = evaluateAction(configured, "external_directory", boundary);
     if (external.effect !== "allow") return external;
+    // A read or edit of an external path is allowed only by its own configured
+    // rule (the state-root allow and deny D1 authors); the base policy does not
+    // stand in for it. glob, grep and list carry no committed state-root rule, so
+    // their own rule is the base policy's allow, reached after the gate.
+    if (query.action === "read" || query.action === "edit") {
+      return evaluateAction(configured, query.action, canonicalTarget);
+    }
   }
-  if (query.action === "glob") return evaluateAction(rules, "glob", query.pattern);
-  if (query.action === "grep") return evaluateAction(rules, "grep", query.regex);
-  return evaluateAction(rules, query.action, canonicalTarget);
+  if (query.action === "glob") return evaluateAction(effective, "glob", query.pattern);
+  if (query.action === "grep") return evaluateAction(effective, "grep", query.regex);
+  return evaluateAction(effective, query.action, canonicalTarget);
 };
 
 const expectDeniedExternal = (verdict: Verdict, directory: string): void => {
@@ -278,11 +299,14 @@ type ShellQuery =
  * approval cannot be granted, so the command is refused rather than granted.
  */
 const evaluateShell = (query: ShellQuery, seat?: string): Verdict => {
-  const rules = effectiveRulesForSeat(seat);
+  const configured = configuredRulesForSeat(seat);
+  const effective = effectiveRulesForSeat(seat);
   if (query.kind === "unanalyzable") {
-    const external = evaluateAction(rules, "external_directory", "*");
+    // The whole-command approval also needs `external_directory` `*`, and the
+    // external gate precedes the base policy; a configured blanket deny refuses it.
+    const external = evaluateAction(configured, "external_directory", "*");
     if (external.effect !== "allow") return external;
-    return evaluateAction(rules, "shell", query.command);
+    return evaluateAction(effective, "shell", query.command);
   }
   const targets = [
     ...(query.workingDirectory === undefined ? [] : [query.workingDirectory]),
@@ -292,14 +316,14 @@ const evaluateShell = (query: ShellQuery, seat?: string): Verdict => {
     const canonicalTarget = canonical(target);
     if (isExternal(canonicalTarget)) {
       const external = evaluateAction(
-        rules,
+        configured,
         "external_directory",
         directoryBoundary(canonicalTarget),
       );
       if (external.effect !== "allow") return external;
     }
   }
-  return evaluateAction(rules, "shell", query.command);
+  return evaluateAction(effective, "shell", query.command);
 };
 
 describe("AC-01 a lane's committed configuration confines read, glob and grep", () => {
@@ -354,10 +378,10 @@ describe("AC-01 a lane's committed configuration confines read, glob and grep", 
   });
 
   test("a glob and a grep under the product state root are allowed", () => {
-    // The state root is readable and searchable: it is inside the declared
-    // boundary, so neither search is external, and the committed state-root
-    // allow keeps the base policy's search allow. The state-root edit rule
-    // (asserted per seat below) is untouched by this.
+    // The state root is outside the worktree, so it is external: the committed
+    // state-root `external_directory` allow grants the gate, and the search
+    // action's own rule (the base policy's allow) is reached only after it. The
+    // state-root read allow and edit deny are asserted separately.
     const glob = evaluatePath({
       action: "glob",
       searchPath: STATE_ROOT,
@@ -519,13 +543,15 @@ describe("AC-01 the shell class checks the working directory and scanner-inferre
     expect(verdict.effect).toBe("allow");
   });
 
-  test("a shell command whose working directory is the state root is allowed, and shell mutation there is the declared residual", () => {
+  test("a shell command whose working directory is the state root is allowed because shell file mutation is outside the edit action", () => {
     // The permission surface distinguishes the `edit` tool, not a shell
-    // command's file operations. A state-root working directory is inside the
-    // allowed state root, so `external_directory` does not refuse it and the
-    // base policy allows `shell`. Mutating the state root through a shell is
-    // therefore the declared residual (AC-01; RSK-02; TDR-0089 D3) rather than
-    // a rule this fixture can express as a deny.
+    // command's file operations. A state-root working directory is under the
+    // committed state-root `external_directory` allow, so the external gate does
+    // not refuse it, and the base policy then allows `shell`. Shell file mutation
+    // there is therefore outside the permission model's `edit` action; it is not
+    // the declared residual, which is narrower: a shell command whose external
+    // path the scanner does not infer, or a nested interpreter it does not
+    // descend (AC-01; RSK-02; TDR-0089 D3).
     const verdict = evaluateShell({
       kind: "analyzed",
       command: "sqlite3 state.db '.tables'",
