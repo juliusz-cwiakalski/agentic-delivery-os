@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 3
+revision: 4
 generatedBy: "contract set@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -655,3 +655,7 @@ flags:
   active: []
   removed: []
   risks: []
+notes:
+  - {name: "verify-on-base", readBy: ["coder"], text: "Every verify command is an existing repository gate, because the preflight executes each cited command on the base before delivery starts. A verify command that names a file this change creates would fail the preflight and the admission guard. Put the new tests in the proofs section, not in a verify slot."}
+  - {name: "rename-disposition", readBy: ["coder", "reviewer"], text: "The phase family is retired here with ODR-0008 and no alias. Frozen historical change folders, superseded changesets and delivered decision records are never rewritten. A live caller is a definition, a current-truth page, a reference page, a registry row or code."}
+  - {name: "contention", readBy: ["coder", "pm"], text: "The project state store is shared with the other live lane. A write may be refused state.lock.busy, reported as fallback.internal on a change-arm write. Retry the same write with a bounded backoff and re-read the revision; never hand-edit a store to get past it."}
