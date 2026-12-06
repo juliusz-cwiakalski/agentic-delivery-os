@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 26
+revision: 27
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -380,9 +380,6 @@ work:
           verify: [{cite: "prompt-inventory"}]
         - id: "PH-02-S04"
           action: "Fix the bounded human render: every section a machine-bounded read omitted prints its total and one omission line naming the bound, and an under-bound contract renders unchanged"
-          verify: [{cite: "typecheck"}]
-        - id: "PH-02-S05"
-          action: "Read the plan source of a contract as a contract: the plan read applies the contract's node budget, and a plan-shaped document keeps the configuration budget"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
