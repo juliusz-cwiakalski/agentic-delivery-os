@@ -152,3 +152,34 @@ notes:
       edited before the implementation lands."
     type: info
     date: "2026-12-06"
+  - text: "PH-01 complete (the plan-read contract node budget). Commit
+      6e7e05db9c98143b8e05519146278075feaffa8b. Steps: S01 added
+      tests/behaviour/contract-plan-read-budget.test.ts (TC-01..TC-06) and the
+      file was authored red, exit 1, with exactly TC-01's seam read, TC-02,
+      TC-03 and TC-05 failing and the plan-shaped control, TC-04 and TC-06
+      green; S02 added the exported parseContractYaml seam over the one parser
+      walk, made parseConfigYaml always pass MAX_NODES (no budget from a label
+      or a name), routed edge.ts#resolvePlanRead, production.ts#contractYamlParse
+      and production.ts#resolveAnchorInContent through the seam, and left the
+      projection re-parses at projectedTierOf and readPlanContext on
+      parseConfigYaml (NG-05); S03 moved the two above-budget test ports
+      (tests/checks/contract-bounds.test.ts, tests/fixtures/contract/write/
+      harness.ts) to the seam and added parseContractYaml to the executable
+      allowance. Focused evidence: bun test
+      tests/behaviour/contract-plan-read-budget.test.ts 8 pass / 0 fail; the
+      contract-bounds, register-seam, content-inventory and new behaviour files
+      25 pass / 0 fail. Aggregate: pnpm check exit 0 with 15007 pass / 4 skip /
+      0 fail over 1774 files, and all 19 steps green (lint, format, typecheck,
+      changeset-precheck, test, boundaries, allowlist-tripwire, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding, prompt-conformance,
+      v1-frontmatter, help-guide-coverage, contract-schema-examples,
+      exports-parity). Two gate preconditions repaired in-phase and disclosed:
+      (a) the lockstep changeset (declared at PH-02-S02) was authored before the
+      first aggregate run because a release-affecting phase without one fails
+      the gate's changeset pre-check, so it rides this commit and PH-02-S02
+      verifies it; (b) this pm-notes carried an absolute user path that the
+      privacy-literal guard refuses, and the path was replaced with a relative
+      description (no other note content changed)."
+    type: info
+    date: "2026-12-06"
