@@ -36,7 +36,7 @@ import {
   type ContractSection,
 } from "#contracts";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
-import { type ChangeScannedString, identifierViolations } from "./change-open-items.js";
+import { type ChangeIssue, type ChangeScannedString, identifierViolations } from "./change-open-items.js";
 import {
   type ChangeCapsulePort,
   type ChangeGenerationFacts,
@@ -1795,7 +1795,27 @@ export const runContractWrite = async (
       flags: { active: [], removed: [], risks: [] },
     }),
     canonicalBytes: emitContractDocument,
-    validate: () => [],
+    validate: (document) => {
+      // U-1: the whole-file validation parses the exact bytes this write is
+      // about to land through the same contract port every reader uses, so a
+      // document no reader can parse is refused `change.schema.invalid`
+      // (consequence `not_landed`) before the transaction commits. Over-cap
+      // bytes are the byte cap's own `change.budget.exceeded` refusal below, so
+      // they are never masked by a parse issue here.
+      const bytes = emitContractDocument(document);
+      if (new TextEncoder().encode(bytes).length > CONTRACT_MAX_BYTES) return [];
+      const reparsed = runtime.yaml.parse(bytes);
+      return reparsed.ok
+        ? []
+        : [
+            {
+              code: "change.schema.invalid",
+              field: "<document>",
+              detail:
+                "the canonical contract does not parse as YAML 1.2 through the reader port; nothing is written",
+            } satisfies ChangeIssue,
+          ];
+    },
     refusalFor: (document) => {
       if (mutation !== undefined && !mutation.ok) {
         const first = mutation.failures[0];

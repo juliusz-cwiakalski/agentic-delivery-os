@@ -32,7 +32,7 @@ import {
   parseContractDocument,
   runChangeMigrate,
 } from "@delivery-os/core";
-import type { CapsuleEvent } from "@delivery-os/core/contracts";
+import { CAPSULE_MAX_EVENT_PAYLOAD_BYTES, type CapsuleEvent } from "@delivery-os/core/contracts";
 import { createContractFileStore } from "../../packages/adapters/src/file/contract";
 import {
   createStateCommandDefinition,
@@ -96,6 +96,42 @@ const PLAN = [
 ].join("\n");
 
 const NOTES = LEDGER;
+
+/** An earlier-shape specification with `count` criteria rows (2-digit ids). */
+const bigSpec = (count: number): string => [
+  "# CHANGE SPECIFICATION",
+  "",
+  "## 1. SUMMARY",
+  "",
+  "One change converts its earlier files into one contract.",
+  "",
+  "## 17. ACCEPTANCE CRITERIA",
+  "",
+  "| ID | Criterion | Linked |",
+  "|----|-----------|--------|",
+  ...Array.from(
+    { length: count },
+    (_, index) =>
+      `| AC-${String(index + 1).padStart(2, "0")} | the criterion ${String(index + 1)} | F-1 |`,
+  ),
+  "",
+].join("\n");
+
+/** An earlier-shape test plan with `count` TC blocks; the conversion names each. */
+const bigTestPlan = (count: number): string => [
+  "# CHANGE TEST PLAN",
+  "",
+  ...Array.from({ length: count }, (_, index) => {
+    const id = `TC-${String(index + 1).padStart(3, "0")}`;
+    return [
+      `#### ${id} - the case ${String(index + 1)}`,
+      "",
+      "**Test file**: `tests/behaviour/probe.test.ts`",
+      `**Case**: \`"the case ${String(index + 1)}"\``,
+      "",
+    ].join("\n");
+  }),
+].join("\n");
 
 const yaml: ContractYamlPort = {
   parse: (text) => {
@@ -538,5 +574,29 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(readFileSync(`${fixture.folder}/chg-${CHANGE_REF}-open-items.yaml`, "utf8")).toBe(
       before,
     );
+  });
+
+  test("a conversion whose event exceeds the capsule cap answers the declared identity (U-2)", async () => {
+    // 99 criteria plus 400 tests name about 500 stored identifiers, so the
+    // conversion's own `contract.written` payload is over the 4 KiB cap.
+    fixture = createFixture({
+      [`${FOLDER}/chg-${CHANGE_REF}-spec.md`]: bigSpec(99),
+      [`${FOLDER}/chg-${CHANGE_REF}-test-plan.md`]: bigTestPlan(400),
+    });
+    const before = fixture.head();
+    const folderBefore = fixture.treeHash();
+
+    const refused = await migrate(fixture);
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.code).toBe("change.budget.exceeded");
+    expect(refused.detail).toContain(String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES));
+    expect(refused.detail).toContain("cannot be split by section");
+    expect(refused.writtenBytes).toBe(0);
+    // Nothing landed: no contract, no event, the same tree and HEAD.
+    expect(fixture.contractBytes()).toBeUndefined();
+    expect(fixture.events()).toHaveLength(0);
+    expect(fixture.head()).toBe(before);
+    expect(fixture.treeHash()).toBe(folderBefore);
   });
 });

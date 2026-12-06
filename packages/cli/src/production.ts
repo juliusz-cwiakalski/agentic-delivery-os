@@ -8649,9 +8649,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return [];
         // S-3: `contract ids` reports the revision that first stored a named
-        // identifier. The applied event names every stored identifier, so the
-        // record where one first appears carries it; a later revision does not
-        // move the first-store revision.
+        // identifier. An applied event names only the identifiers new to the
+        // history, so the record that carries one is its first store; a later
+        // revision does not move the first-store revision.
         const seen = new Set<string>();
         return readContractEvents(located.folder).flatMap((event) => {
           const payload = event.payload;

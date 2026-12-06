@@ -2,13 +2,54 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.14 (2026-12-06). Authored in lifecycle phase 4 from
+# Plan revision: v1.15 (2026-12-06). Authored in lifecycle phase 4 from
 # `chg-GH-435-spec.md` v1.11 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
 # `chg-GH-435-test-plan.md` v1.7 (82 TCs in 17 groups, each with its file, case
 # name, command, expected exit and CI job). The spec is the truth where the two
 # differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.15 (review iteration 7: `code-review/review-iter-7.yaml`,
+# FAIL with one new high, U-1, and four lows, U-2..U-5; no medium, no critical;
+# T-3 and T-7 close and the eight iteration-6 findings are fixed or explicitly
+# deferred with a named follow-up), and nothing else. PHASE 21 IS NEW: THE
+# SINGLE NARROW ROUND THE CEO AUTHORIZED (CEO-D-189), appended after phase 20.
+# Phase 20 stopped the lane for the CEO as its last-round rule provided;
+# CEO-D-189 is the owner act that rule required, and phase 21 is that authorized
+# round, not an agent's unilateral append. The plan then holds 21 phases; the
+# ledger is still 78 ACs and 82 TCs, each named once, because phase 21 owns none
+# and every criterion it repairs stays with the phase that declared it.
+#   - U-1 (high) is CLOSED, not deferred: the one parser's budget is keyed on
+#     the document it already receives (`file` is `contract`), so a contract is
+#     sized to its declared 256 KiB cap instead of the configuration file's
+#     2,048-node budget; the write's whole-file validation parses the exact
+#     bytes it is about to land through the same port every reader uses, so a
+#     document no reader can parse is refused `not_landed` before anything
+#     commits; one composition case sits on each side of the limit.
+#   - U-2 (low) closes: the migrate runtime's capsule port maps the
+#     `capsule.payload-cap` refusal the way the write port does, with a
+#     conversion-appropriate hint, and one conversion case over the cap runs
+#     through the production composition.
+#   - U-3 (low) closes through `@doc-syncer`: `doc/spec/features/feature-capsule.md`,
+#     `doc/spec/features/feature-result-contract.md` (the row the review named)
+#     and `doc/spec/features/feature-contract.md` (its two over-cap statements)
+#     name the capsule-payload surface; the same row on
+#     `doc/spec/features/feature-change-write-transaction.md:142`, a page this
+#     phase does not declare, is a named `@pm` follow-up.
+#   - U-4 (low) closes: the shipped reader's stale comment at
+#     `packages/cli/src/production.ts` is reworded to the delta.
+#   - U-5 (low) closes as this plan's own edit: phase 20's exit criterion 2 is
+#     reworded at v1.15 to what holds, and `@pm` names the follow-up that
+#     decides what AC-F2-1's one pass must hold for.
+#   - The aggregate `pnpm check` is phase 21's exit as the SEVENTH declared
+#     battery exception, after phases 14, 16, 17, 18, 19 and 20.
+#   - Review iteration 8 is scoped to this delta and these dispositions, not to
+#     a full re-review. PASS requires U-1 closed and every remaining finding
+#     fixed or explicitly deferred with a named follow-up (a residual low may be
+#     accepted under a CEO waiver). A new high or medium in iteration 8 stops
+#     the lane for the CEO and the human owner: no phase 22 is appended by an
+#     agent.
 #
 # WHAT MOVED AT v1.14 (review iteration 6: `code-review/review-iter-6.yaml`,
 # FAIL with one new medium, T-3, and seven lows, T-1, T-2 and T-4..T-8; no high,
@@ -944,7 +985,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-435
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
   escalationTriggers:
     - "A second parser or a second register read appears: a second YAML or compact-form parser, a second read of the identifier register beside the single composition-time read T1 established in `packages/cli/src/production.ts`, a copy of `scripts/checks/id-prefix/register-loader.ts`, or a catalog rule, width, scope value or exemption held as a constant (NG-9, NFR-9, AC-F3-5): stop and report."
     - "The delivered `phase` family or any of the eleven lifecycle phase names changes by a byte, or a document in this change claims or implies a rename or supersession (G-10, NG-6, AC-G1-12, ODR-0003 C-6): stop and report."
@@ -4194,7 +4235,7 @@ phases:
       - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
     exitCriteria:
       - "every verify line exits 0, including the above-the-old-ceiling composition case by name, the delta payload cases, the duplicate-step refusal and the composed `contract ids` case; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass; the aggregate `pnpm check` is green with every suite executed and none skipped"
-      - "T-3 closes: every applied `contract.written` event (set, add, revise and the conversion) names only the identifiers new to the history, so no event repeats an identifier its own allocations carry or an earlier applied event already named; the reader unions the events as before and `contract ids` still reports the revision that first stored an identifier; a one-pass `contract set` that stores more than 120 identifiers lands, and so does one composition case with a contract above the pre-round one-pass ceiling; a non-minting write on a contract above 430 stored identifiers lands; the payload stays proportional to the write and the 4 KiB cap is unchanged; no stored identifier leaves the no-reuse history (NFR-12, RSK-4) and AC-F2-1's one pass is restored for the measured corpus; a payload-cap refusal, if still reachable, answers the declared `change.budget.exceeded` identity with consequence `not_landed` and a summary naming the cap and the split, never `fallback.internal` with consequence `unknown`"
+      - "T-3 closes: every applied `contract.written` event (set, add, revise and the conversion) names only the identifiers new to the history, so no event repeats an identifier its own allocations carry or an earlier applied event already named; the reader unions the events as before and `contract ids` still reports the revision that first stored an identifier; a one-pass `contract set` that stores more than 120 identifiers lands, and so does one composition case with a contract above the pre-round one-pass ceiling; a non-minting write on a contract above 430 stored identifiers lands; the payload stays proportional to the write and the 4 KiB cap is unchanged; no stored identifier leaves the no-reuse history (NFR-12, RSK-4) and AC-F2-1's one pass is restored to its pre-round level for the measured corpus, with the residual over that one-pass ceiling (the documented flow mints every identifier, so about half of this repository's changes are still refused by the lower-bound count) named in a follow-up, U-5; a payload-cap refusal, if still reachable, answers the declared `change.budget.exceeded` identity with consequence `not_landed` and a summary naming the cap and the split, never `fallback.internal` with consequence `unknown`"
       - "T-7 closes: an id-carrying step whose identifier another step of the same submitted form already carries is refused by the write, in a `set` form and in a `revise` patch, with the top-level duplicate message the other kinds give; no write lands a document in which one identifier names two steps"
       - "T-1 is dispositioned: the two lint-after-migrate titles state what their bodies prove (the lint reaches the proof join with only the true `change.coverage.missing`; exit 0 only after the author's proof obligation), and phase 19's exit criterion 2 letter is corrected at v1.14 to what the spec allows; the composed exit-0 assertion is DEFERRED with a named follow-up (owner `@pm` to mint, due before the DoD check), and the deferral is recorded"
       - "T-2 is dispositioned: the dry run's mapping names where a verify string lands, with one entry per command definition (the `work.commands[k]` name and its argument vector) beside the citation entry; the state(1) page's definition sentence is DEFERRED with a named follow-up (owner `@pm` to mint, written by `@doc-syncer` in a round that declares the page, due before the DoD check), and the deferral is recorded"
@@ -4205,4 +4246,192 @@ phases:
       - "no requirement changes: `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are byte-unchanged through the coder, and the ledger still names 78 ACs and 82 TCs with phase 20 owning none and no AC or TC minted, moved or retired"
       - "the aggregate `pnpm check` is this phase's sixth and last declared battery exception, after phase 14's first, phase 16's second, phase 17's third, phase 18's fourth and phase 19's fifth: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
       - "this is the single narrow round the CEO authorized (CEO-D-188): review iteration 7 is scoped to this delta and these dispositions rather than a full re-review; PASS requires T-3 closed and every remaining finding fixed or explicitly deferred with a named follow-up; a T-3 regression, or a new high or any new medium in the core (the canonical stored form, the identifier no-reuse rule, the milestone truth), stops the lane for the CEO and the human owner — no phase 21 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records over with the criteria still unmet and the option set"
+      - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"
+  - id: 21
+    title: "Size the one parser's budget to the contract's declared cap, refuse an unreadable write before it lands, and close U-2..U-5, then stop the lane for the CEO at review iteration 8"
+    kind: delivery
+    summary: "key the one parser's budget on the document so a contract is sized to its declared 256 KiB cap, validate the write's exact bytes through the reader port before it lands, map the conversion's payload-cap refusal with a conversion hint, name the capsule-payload surface in the two pages, reword the stale reader comment and phase 20's criterion, and stop the lane for the CEO at review iteration 8"
+    # AC ownership: none. Every criterion this round repairs stays with the phase
+    # that declared it, and this phase re-declares none: the 78-AC ledger is
+    # unchanged and this phase sits outside its totals. TC ownership: none. The
+    # 82-TC ledger is unchanged: the cases this round adds (one composition case
+    # on each side of the cap, the conversion over the cap, the read-side large
+    # contract) are extra assertions inside a declared TC's own suite or an
+    # entrypoint-level proof of the same behaviour, and no case id is minted,
+    # moved or retired.
+    #
+    # WHY. Review iteration 7 (`code-review/review-iter-7.yaml`, 2026-12-06)
+    # returned FAIL with one finding new to the record, U-1 (high), and four lows
+    # (U-2..U-5); no medium, no critical. T-3 and T-7 close against behaviour
+    # through the shipped path and the production composition, and no facet an
+    # earlier iteration passed regresses. U-1 is new to the record and old to the
+    # branch: present since c22ba9bd4, byte-untouched by phase 20, examined by no
+    # earlier iteration. Phase 20 stopped the lane for the CEO as its last-round
+    # rule provided; CEO-D-189 is the owner act that rule required, and THIS
+    # PHASE IS THE SINGLE NARROW ROUND IT AUTHORIZES, not an agent's unilateral
+    # append.
+    #
+    # ORDER, AS THE RECORD ROUTES IT:
+    #   1. U-1, HIGH, FIRST, because it is the one finding in seven rounds that
+    #      is not fail-closed. The mechanism: `packages/cli/src/production.ts`
+    #      composes the ONE contract parser (DEC-18: no second parser) over
+    #      `parseConfigYaml(text, "repository-committed", "contract")`, whose
+    #      budget is the configuration file's `MAX_NODES = 2048`
+    #      (`packages/adapters/src/file/yaml-parser.ts`), while the spec, the
+    #      pages and the refusal text all say 256 KiB. That port reads every form
+    #      and the stored document. The write validates the merged document as a
+    #      VALUE (`parseContractValue` in `packages/core/src/domain/contract-write.ts`)
+    #      and never the bytes it is about to land. So a one-pass form over the
+    #      budget is refused as unparseable YAML, and a section write over it
+    #      LANDS AND COMMITS a document no command can read, revise, replace or
+    #      repair: measured, the eighteenth phase of a change this repository's
+    #      largest size lands revision 22 at 2,050 nodes and 40,373 bytes, after
+    #      which `contract ids`, `contract show`, `lint change`, `preflight`,
+    #      `contract revise`, `contract add`, `contract classify`, a full
+    #      `contract set` that would shrink it and `state repair` all refuse. THE
+    #      FIX IS THE REVIEWER'S: key the one parser's budget on the document it
+    #      already receives (`file` is `contract`), so a contract document is
+    #      sized to its declared 256 KiB cap instead of a 2,048-node budget —
+    #      never a second parser — AND make the write's whole-file validation
+    #      parse the exact bytes it is about to land through the same port every
+    #      reader uses, so a document no reader can parse is refused `not_landed`
+    #      before anything commits. One composition case sits on each side of the
+    #      limit: a large contract that parses, and a write past the cap that
+    #      refuses with a typed code and leaves the stored document readable.
+    #   2. U-2, LOW. The payload-cap mapping T-3 delivered is composed in the
+    #      write runtime's capsule port and not in the migrate runtime's, which
+    #      returns the adapter's code as before; the conversion's own event names
+    #      every stored identifier when the history is empty, so it meets the cap
+    #      on its own and answers `fallback.internal`, consequence `unknown`. The
+    #      port is mapped the same way with a hint that fits a conversion (it
+    #      cannot be split by section), and one conversion case over the cap runs
+    #      through the production composition.
+    #   3. U-3, U-4 AND U-5. U-3 names the capsule-payload surface in the pages
+    #      this change owns (`doc/spec/features/feature-capsule.md`, the
+    #      `change.budget.exceeded` row in
+    #      `doc/spec/features/feature-result-contract.md`, and the two over-cap
+    #      statements in `doc/spec/features/feature-contract.md`), authored by
+    #      `@doc-syncer` in the same commit (NFR-16); the same row at
+    #      `doc/spec/features/feature-change-write-transaction.md:142`, a page
+    #      this phase does not declare, is a named `@pm` follow-up. U-4 rewords
+    #      the one comment the delta left behind, in the shipped history reader
+    #      at `packages/cli/src/production.ts`: the applied event names the
+    #      identifiers NEW to the history, so the record that carries one is its
+    #      first store. U-5 is this plan's own edit: phase 20's exit criterion 2
+    #      is reworded to what holds, and `@pm` names the follow-up that decides
+    #      what AC-F2-1's one pass must hold for (a larger `contract.written`
+    #      payload for the first write, or the documented section-wise authoring
+    #      for large changes), due before the DoD check.
+    #
+    # DISPOSITIONS, ONE LINE EACH (each restated in an exit criterion; none is
+    # silently ignored):
+    #   U-1 CLOSED, not deferred: the one parser's budget keyed on the document,
+    #       the write's pre-landing validation through the reader port, and two
+    #       composition cases.
+    #   U-2 CLOSED: the migrate runtime's payload-cap mapping with a conversion
+    #       hint and its over-cap conversion case.
+    #   U-3 CLOSED: the capsule-payload surface named in the pages it owns
+    #       (feature-capsule.md, the feature-result-contract.md row, and the two
+    #       feature-contract.md over-cap statements), through `@doc-syncer`, with
+    #       the feature-change-write-transaction.md:142 row a named `@pm`
+    #       follow-up.
+    #   U-4 CLOSED: the shipped reader's stale comment reworded.
+    #   U-5 CLOSED: the criterion reworded at v1.15, and `@pm` names the
+    #       follow-up.
+    #
+    # LAST-ROUND RULE. This is the last automatic round under CEO-D-189. Review
+    # iteration 8 is scoped to this delta and these dispositions rather than a
+    # full re-review. PASS requires U-1 closed and every remaining finding fixed
+    # or explicitly deferred with a named follow-up (a residual low may be
+    # accepted under a CEO waiver). A finding outside this delta becomes a
+    # follow-up ticket, never another round. A new high or any new medium in
+    # iteration 8 stops the lane for the CEO and the human owner: no phase 22 is
+    # appended by an agent.
+    #
+    # READ-AND-CLASSIFY (access: read; run in the verify lines, never edited):
+    #   R1 `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are the
+    #      truth: no criterion, no case and no requirement is rewritten.
+    #   R2 `code-review/review-iter-7.yaml` is the finding record each disposition
+    #      is written against; iteration 6 is read for T-3's and T-7's closure.
+    #   R3 The delivered T1 suites (`tests/behaviour/change-write-*.test.ts`,
+    #      `tests/checks/change-write-determinism.test.ts`) are re-run UNCHANGED;
+    #      an assertion edit to any is a regression to review.
+    #   R4 `packages/adapters/src/file/capsule.ts` is read and NOT edited: the
+    #      4 KiB `CAPSULE_MAX_EVENT_PAYLOAD_BYTES` cap and its
+    #      `capsule.payload-cap` refusal are the invariant both mappings classify.
+    #   R5 `packages/core/src/domain/contract-compact-form.ts` is read and NOT
+    #      edited: the compaction S-1 and T-3 delivered is unchanged.
+    #   R6 `tests/fixtures/contract/write/harness.ts` is read and NOT edited: its
+    #      parser wiring mirrors production and no assertion is weakened.
+    #   R7 The same `change.budget.exceeded` row on
+    #      `doc/spec/features/feature-change-write-transaction.md:142` is read
+    #      and is not this phase's page; it is named as a `@pm` follow-up, so the
+    #      row's remediation decision is not lost. The row the review named at
+    #      `doc/spec/features/feature-result-contract.md:345` is this phase's
+    #      page and is edited by `@doc-syncer`.
+    #   R8 `tests/behaviour/contract-events.test.ts` and
+    #      `tests/behaviour/contract-write-events.test.ts` are run UNCHANGED in
+    #      verify line 1: the event payload is not part of this delta, and an
+    #      assertion edit to either is a regression to review.
+    dependsOn: [20]
+    scope:
+      files:
+        # 1. U-1: the one parser's budget and the write's pre-landing validation.
+        - packages/adapters/src/file/yaml-parser.ts  # access: write, edit: modify (U-1: the ONE parser's node budget is keyed on the document it receives — `file` is `contract` — so a contract is sized to its declared 256 KiB byte cap while the configuration file's 2,048-node budget is unchanged; DEC-18's one parser is kept, never a second)
+        - packages/cli/src/production.ts  # access: write, edit: modify (U-1: the composition passes the contract document kind into the parser and the write runtime's whole-file validation reads the exact bytes it lands through the same port; U-2: the migrate runtime's capsule port maps `capsule.payload-cap` to the declared `change.budget.exceeded` identity with a conversion-appropriate hint; U-4: the shipped history reader's stale `The applied event names every stored identifier` comment is reworded to the identifiers new to the history)
+        - packages/core/src/domain/contract-write.ts  # access: write, edit: modify (U-1: the write's whole-file validation parses the exact bytes it is about to land through `runtime.yaml.parse`, the port every reader uses, so a document no reader can parse is refused `not_landed` before the transaction commits; the merged value's `parseContractValue` check stays)
+        - packages/core/src/domain/change-migrate.ts  # access: write, edit: modify (U-2: the conversion's own `contract.written` payload-cap refusal is classified as the declared `change.budget.exceeded` identity with consequence `not_landed` and a hint that fits a conversion — it cannot be split by section — instead of `fallback.internal`/`unknown`)
+        # 2. The suites the closures and the two sides of the limit re-pin.
+        - tests/behaviour/contract-write-budget.test.ts  # access: write, edit: modify (TC-WRITE-005: the byte cap still refuses with the size and the cap, and the large contract that parses and the over-cap write that refuses with a typed code and leaves the stored document readable are asserted at the handler level)
+        - tests/behaviour/contract-write-transaction.test.ts  # access: write, edit: modify (U-1: the pre-landing whole-file validation refuses a document the reader cannot parse with `not_landed`, commits nothing and leaves the stored bytes as they were)
+        - tests/behaviour/contract-cli-set.test.ts  # access: write, edit: modify (U-1: the command path's over-cap write answers a typed refusal and the stored document remains readable; the documented one-pass path is unchanged)
+        - tests/checks/contract-bounds.test.ts  # access: write, edit: modify (U-1: the READ side — a large contract, above the 30-phase reference shape, parses through the production parser, so the declared 256 KiB cap is the binding limit)
+        - tests/behaviour/state-migrate.test.ts  # access: write, edit: modify (U-2: the conversion over the capsule cap answers the declared identity with the conversion hint, appends nothing and lands nothing)
+        - tests/structure/contract-production-composition.test.ts  # access: write, edit: modify (U-1: one case each side of the limit through `runCli` — a large contract parses, and a write past the cap refuses with a typed code and leaves the stored document readable; U-2: one conversion over the cap refuses through the production composition)
+        # 3. The plan itself, because the version, phase 21 and U-5's reworded criterion are what move.
+        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-plan.yaml  # access: write, edit: modify (v1.15 appends this phase and rewrites phase 20's exit criterion 2 to what holds, U-5; authored by `@plan-writer`)
+        # 4. The two current-truth pages this change owns; U-3, authored by `@doc-syncer` in the same commit (NFR-16).
+        - doc/spec/features/feature-capsule.md  # access: write, edit: modify (U-3: names the capsule-payload surface of `change.budget.exceeded` beside the byte-cap trigger; authored by `@doc-syncer`)
+        - doc/spec/features/feature-result-contract.md  # access: write, edit: modify (U-3: the `change.budget.exceeded` row names the capsule-payload surface and its producer set, the row the review named at line 345; authored by `@doc-syncer`)
+        - packages/core/src/contracts/error-table.ts  # access: write, edit: modify (U-3/NFR-15: the machine `change.budget.exceeded` hint and summary move with the documented row in the same commit, so the row-sync check stays green)
+        - doc/spec/features/feature-contract.md  # access: write, edit: modify (U-3: both over-cap statements name the capsule-payload surface; authored by `@doc-syncer`)
+      folders:
+        - tests/fixtures/contract  # access: write, edit: add; the large contract, the over-cap write and the over-cap conversion fixtures this phase's cases read, never a guessed file name
+    interactions:
+      - kind: contract-file
+        target: packages/adapters/src/file/yaml-parser.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/contract-write.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/change-migrate.ts
+        role: producer
+      - kind: contract-file
+        target: doc/spec/features/feature-capsule.md
+        role: producer
+    verify:
+      - "bun test tests/behaviour/contract-write-budget.test.ts tests/behaviour/contract-write-transaction.test.ts tests/behaviour/contract-cli-set.test.ts tests/behaviour/contract-write-events.test.ts tests/behaviour/contract-events.test.ts"
+      - "bun test tests/checks/contract-bounds.test.ts"
+      - "bun test tests/structure/contract-production-composition.test.ts"
+      - "bun test tests/structure/contract-production-composition.test.ts -t \"past the declared cap\""
+      - "bun test tests/behaviour/state-migrate.test.ts"
+      - "bun test tests/structure"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
+      - "pnpm check:boundaries"
+      - "./scripts/lint-commit-range.sh --base main-tools"
+      - "git diff --check"
+      - "./node_modules/.bin/jaiship plan validate GH-435"
+      - "./node_modules/.bin/jaiship lint plan GH-435"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm check"
+    exitCriteria:
+      - "every verify line exits 0, including the read-side large-contract case, the two new composition cases (a large contract that parses and a write past the cap that refuses) and the over-cap conversion case; the range gate reports PASS, or its FAIL is remediated in the mode it names and re-run, and an ERROR is never recorded as a pass; the aggregate `pnpm check` is green with every suite executed and none skipped"
+      - "U-1 is CLOSED, not deferred: the one parser's budget is keyed on the document it receives (`file` is `contract`), so every form and every stored contract is read under the declared 256 KiB cap rather than the configuration file's 2,048-node budget, and DEC-18's one parser is kept; the write's whole-file validation parses the exact bytes it is about to land through `runtime.yaml.parse`, the same port every reader uses, so a document no reader can parse is refused with the declared `not_landed` consequence before anything commits; one composition case proves the large contract parses and one proves a write past the cap refuses with a typed code and leaves the stored document readable; AC-F1-3's first clause, NFR-8 and RSK-10's mitigation hold over the declared range, and no command writes a document it cannot read"
+      - "U-2 is CLOSED: the conversion's own payload-cap refusal on the migrate runtime's capsule port maps to the declared `change.budget.exceeded` identity with consequence `not_landed` and a hint that fits a conversion (it cannot be split by section), never `fallback.internal` with consequence `unknown`; one conversion case over the cap runs through the production composition"
+      - "U-3 is CLOSED through `@doc-syncer` in the same commit (NFR-16): `doc/spec/features/feature-capsule.md`, `doc/spec/features/feature-result-contract.md` (the `change.budget.exceeded` row the review named at line 345) and `doc/spec/features/feature-contract.md` (its two over-cap statements) name the capsule-payload surface of `change.budget.exceeded` beside the byte-cap trigger; the same row on `doc/spec/features/feature-change-write-transaction.md:142`, a page this phase does not declare, is named as a `@pm` follow-up, so the page-row decision is not lost"
+      - "U-4 is CLOSED: the shipped history reader's comment at `packages/cli/src/production.ts` states the member names the identifiers new to the history, so the record that carries one is its first store, and no statement keeps saying every stored identifier"
+      - "U-5 is CLOSED as this plan's own edit: phase 20's exit criterion 2 is reworded at v1.15 to what holds (the one-pass set is back to the pre-round level for the measured corpus, with the residual named), and `@pm` names the follow-up that decides what AC-F2-1's one pass must hold for, due before the DoD check"
+      - "no requirement changes: `chg-GH-435-spec.md` v1.11 and `chg-GH-435-test-plan.md` v1.7 are byte-unchanged through the coder, and the ledger still names 78 ACs and 82 TCs with phase 21 owning none and no AC or TC minted, moved or retired"
+      - "the aggregate `pnpm check` is this phase's seventh and last declared battery exception, after phases 14, 16, 17, 18, 19 and 20: delegated to `@runner`, every member of the chain green with every suite executed and none skipped, its log recorded as the phase's evidence, and one failing suite blocks the phase"
+      - "this is the last automatic round under CEO-D-189: review iteration 8 is scoped to this delta and these dispositions rather than a full re-review; PASS requires U-1 closed and every remaining finding fixed or explicitly deferred with a named follow-up, and a residual low may be accepted under a CEO waiver; a finding outside this delta becomes a follow-up ticket, never another round; a new high or any new medium in iteration 8 stops the lane for the CEO and the human owner — no phase 22 is appended by an agent, no further remediation is dispatched, and `@pm` hands both records over with the criteria still unmet and the option set"
       - "no delivered T1 assertion is edited, no failure is repaired by a bypass, a skip, a deleted assertion or a regenerated pin, and no commit is made outside the delivered `commit` primitive"

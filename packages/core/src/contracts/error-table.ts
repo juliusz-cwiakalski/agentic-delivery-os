@@ -2334,10 +2334,10 @@ export const ERROR_TABLE = [
     retryable: false,
     consequence: "not_landed",
     remediationHint:
-      "Reduce the named file below its cap (256 KiB for the contract, 128 KiB for the open items) and retry; nothing is truncated.",
+      "Reduce the named file below its cap (256 KiB for the contract, 128 KiB for the open items), or shrink the capsule event the write appends below the capsule's 4 KiB payload cap, and retry; nothing is truncated and a refused write lands nothing.",
     projectionClass: "user-validation",
     summary:
-      "`lint change` step 1 and every write: a file is over its byte cap, or a handover entry is over 1 KB.",
+      "`lint change` step 1, every write, and every event a write appends: a file is over its byte cap, a handover entry is over 1 KB, or the event a typed change-folder write (`contract set`, `contract add`, `contract revise`) or a `state migrate` conversion appends is over the capsule's 4 KiB payload cap.",
   },
   {
     code: "change.role.forbidden",

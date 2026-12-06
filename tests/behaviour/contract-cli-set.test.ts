@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { CONTRACT_MAX_BYTES } from "@delivery-os/core/contracts";
 import {
   CHANGE_REF,
   CONTRACT_V1,
@@ -943,5 +944,39 @@ describe("TC-CLI-001 the identifier history is every stored identifier and one i
     expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
       "PH-01-S01",
     ]);
+  });
+});
+
+describe("TC-CLI-001c an over-cap command-path write refuses and leaves the stored document readable (U-1)", () => {
+  test("a set form past the declared cap answers a typed refusal and leaves the stored document readable", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const before = target.readContractFile();
+    const form = writeForm(
+      target,
+      "over-cap-goal.yaml",
+      [
+        "goal:",
+        `  statement: "${"x".repeat(CONTRACT_MAX_BYTES)}"`,
+        "  docs: none",
+        "  scope: {in: [\"the probe\"], interfaces: []}",
+        "  nonGoals: []",
+        "",
+      ].join("\n"),
+    );
+    const refused = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    const error = refused.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.budget.exceeded");
+    expect(String(error?.summary)).toContain(String(CONTRACT_MAX_BYTES));
+    expect(String(error?.summary)).toContain("nothing is truncated");
+    // The stored document is byte-identical and still reads at revision 1.
+    expect(target.readContractFile()).toBe(before);
+    expect(target.commits).toHaveLength(0);
+    expect(storedContract(target).revision).toBe(1);
   });
 });

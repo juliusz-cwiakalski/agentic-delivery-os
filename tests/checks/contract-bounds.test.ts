@@ -12,7 +12,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseConfigYaml } from "@delivery-os/adapters/file";
 import { type PreflightReport, parseContractDocument } from "@delivery-os/core";
-import type { ContractYamlPort } from "@delivery-os/core/contracts";
+import { CONTRACT_MAX_BYTES, type ContractYamlPort } from "@delivery-os/core/contracts";
 import {
   CONTRACT_SHOW_MACHINE_MAX_BYTES,
   CONTRACT_SHOW_MAX_LINES,
@@ -101,6 +101,40 @@ const referenceContract = (): string => {
       (index) =>
         `  - {name: "note-${String(index)}", text: ${JSON.stringify(noteText)}, readBy: ["reviewer"]}`,
     ),
+    "",
+  ].join("\n");
+};
+
+/** One contract well above the configuration parser's 2,048-node budget. */
+const largeContract = (criteria: number): string => {
+  const indices = Array.from({ length: criteria }, (_, index) => index + 1);
+  return [
+    'schemaVersion: "change.contract.v1"',
+    'changeRef: "GH-907"',
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the large change"',
+    'kind: "feature"',
+    "goal:",
+    '  statement: "the large change"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the large change"]',
+    "  nonGoals: []",
+    "criteria:",
+    ...indices.map(
+      (index) =>
+        `  - {id: "AC-${String(index).padStart(3, "0")}", type: "example", statement: "criterion ${String(index)} holds"}`,
+    ),
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs: {obligations: [], tests: []}",
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "Deliver the large change", goal: "the change lands",',
+    '       criteria: ["AC-001"], paths: ["packages/core/src/index.ts"], dependsOn: [],',
+    "       verify: [], steps: [], handover: {required: false, nextInputs: []}}",
+    "flags: {active: [], removed: [], risks: []}",
     "",
   ].join("\n");
 };
@@ -340,5 +374,20 @@ describe("TC-NFR-005b the machine render is bounded and names its truncation (F-
     );
     expect(data.truncated).toMatchObject({ reason: "machine-output-bound", maxBytes: 65_536 });
     expect(Number((data.truncated as { totalBytes: number }).totalBytes)).toBeGreaterThan(65_536);
+  });
+});
+
+describe("TC-NFR-005c the contract parser is sized to its declared byte cap (U-1)", () => {
+  test("a large contract above the configuration node budget parses through the production parser", () => {
+    // 600 criteria carry about 2,400 parser visits; with the header, goal,
+    // proofs and phase the document is above the configuration parser's
+    // 2,048-node budget and well below the declared 256 KiB contract cap.
+    const text = largeContract(600);
+    expect(new TextEncoder().encode(text).length).toBeLessThan(CONTRACT_MAX_BYTES);
+    const parsed = parseContractDocument(text, yaml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.criteria).toHaveLength(600);
+    expect(parsed.document.criteria[599]?.id).toBe("AC-600");
   });
 });

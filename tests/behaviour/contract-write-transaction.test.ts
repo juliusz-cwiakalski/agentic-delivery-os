@@ -10,6 +10,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runContractWrite } from "@delivery-os/core";
+import type { ContractYamlPort } from "@delivery-os/core/contracts";
 import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
   CHANGE_REF,
@@ -17,6 +19,7 @@ import {
   createHarness,
   type Harness,
   storedContract,
+  yaml,
 } from "../fixtures/contract/write/harness";
 
 const ROOT = process.cwd();
@@ -165,6 +168,47 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     const error = retried.error as { readonly code?: unknown } | undefined;
     expect(error?.code).toBe("change.schema.invalid");
     expect(String(retried.error)).not.toContain("fallback.internal");
+  });
+
+  test("a document the reader cannot parse is refused before it lands (U-1)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const real = target.runtime.yaml;
+    // The stored bytes parse; the canonical bytes this write would land do not.
+    const refusing: ContractYamlPort = {
+      parse: (text) =>
+        text.includes("the reader-fails marker")
+          ? { ok: false, reason: "parse" }
+          : real.parse(text),
+    };
+    const parsed = yaml.parse(CONTRACT_V1);
+    if (!parsed.ok) throw new Error("the seed contract does not parse");
+    const value = JSON.parse(JSON.stringify(parsed.value)) as { goal: { statement: string } };
+    value.goal.statement = "the reader-fails marker";
+    const before = target.readContractFile();
+
+    const outcome = await runContractWrite(
+      { ...target.runtime, yaml: refusing },
+      {
+        changeRef: CHANGE_REF,
+        role: "contract-author",
+        verb: "set",
+        idempotencyKey: "idem-cccccccccccccccccccccccccccccccc",
+        generatedBy: "contract set@0.1.0",
+        form: { document: value },
+      },
+    );
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) {
+      expect(outcome.code).toBe("change.schema.invalid");
+      expect(String(outcome.detail)).toContain("does not parse");
+      expect(String(outcome.detail)).toContain("nothing is written");
+    }
+    // The exact bytes the write would have landed were refused before the
+    // transaction wrote or committed anything.
+    expect(target.readContractFile()).toBe(before);
+    expect(target.commits).toHaveLength(0);
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(0);
   });
 
   test("the change modules import the delivered transaction and expose no second write function", () => {

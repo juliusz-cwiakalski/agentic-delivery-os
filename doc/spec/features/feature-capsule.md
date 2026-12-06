@@ -117,7 +117,7 @@ For a `closeout.step` diff hit, `lineHash` is the lowercase SHA-256 content hash
 | `CAPSULE_LOCK_MAX_ATTEMPTS` | `8` | Append-lock acquisition attempts. |
 | `CAPSULE_LOCK_RETRY_MS` | `25` | Delay between append-lock attempts. |
 
-A breach refuses the append or the close with a classified disclosure naming the cap and the refused or omitted count. The capsule is never silently truncated.
+A breach refuses the append or the close with a classified disclosure naming the cap and the refused or omitted count. The capsule is never silently truncated. An event payload over `CAPSULE_MAX_EVENT_PAYLOAD_BYTES` is refused with the declared `change.budget.exceeded` identity and consequence `not_landed`, naming the 4 KiB cap: a producer's disclosure append is refused beside the command's unchanged outcome, and inside the typed change-folder write transaction and inside a `state migrate` conversion the refusal is the write's refusal, the stored file is restored, and nothing lands.
 
 #### Append discipline and locking
 

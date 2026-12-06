@@ -39,6 +39,7 @@
  * write path and no second schema.
  */
 import {
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleEventKind,
   type CapsulePayload,
   CHANGE_OPEN_ITEMS_FILE_SUFFIX,
@@ -1086,6 +1087,27 @@ export const runChangeMigrate = async (
     },
   };
 
+  // U-2: the conversion's own `contract.written` event can meet the 4 KiB
+  // capsule payload cap on its own, because it names every stored identifier
+  // when the history is empty. Map that refusal to the declared
+  // `change.budget.exceeded` identity (consequence `not_landed`) with a hint
+  // that fits a conversion: it cannot be split by section the way a write can.
+  const mappedCapsule: ChangeMigrateRuntime["capsule"] = {
+    ...runtime.capsule,
+    append: (event) => {
+      const appended = runtime.capsule.append(event);
+      if (appended.ok) return appended;
+      if (appended.code === "capsule.payload-cap") {
+        return {
+          ok: false,
+          code: "change.budget.exceeded",
+          detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: a conversion records every stored identifier in one event and cannot be split by section; reduce the change's stored identifiers below the cap and retry`,
+        };
+      }
+      return appended;
+    },
+  };
+
   const outcome = await runTypedChangeWrite(
     {
       clock: { nowIso: () => "" },
@@ -1096,7 +1118,7 @@ export const runChangeMigrate = async (
       lock: runtime.lock,
       generationFacts: runtime.generationFacts,
       validate: () => [],
-      capsule: runtime.capsule,
+      capsule: mappedCapsule,
     },
     {
       changeRef: request.changeRef,

@@ -21,8 +21,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { BrandIdentity } from "@delivery-os/core/contracts";
-import { CAPSULE_MAX_EVENT_PAYLOAD_BYTES } from "@delivery-os/core/contracts";
+import {
+  type BrandIdentity,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  CONTRACT_MAX_BYTES,
+} from "@delivery-os/core/contracts";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -871,6 +874,80 @@ const composedForm = (
   ].join("\n");
 };
 
+/** A full set form with many scope entries and a goal statement of a given length. */
+const boundaryForm = (scopeItems: number, statementLength: number): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the composed boundary"',
+    'kind: "feature"',
+    `milestone: "${MILESTONE}"`,
+    "goal:",
+    `  statement: "${"x".repeat(statementLength)}"`,
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    ...Array.from(
+      { length: scopeItems },
+      (_, index) => `      - "the interface ${String(index)}"`,
+    ),
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+    "facts: []",
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs: {obligations: [], tests: []}",
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/domain/probe.ts"], dependsOn: [],',
+    '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+    '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+    "       handover: {required: false, nextInputs: []}}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+/** An earlier-shape specification with `count` criteria rows (2-digit ids). */
+const bigEarlierSpec = (count: number): string =>
+  [
+    "# CHANGE SPECIFICATION",
+    "",
+    "## 1. SUMMARY",
+    "",
+    "One change converts its earlier files into one contract.",
+    "",
+    "## 17. ACCEPTANCE CRITERIA",
+    "",
+    "| ID | Criterion | Linked |",
+    "|----|-----------|--------|",
+    ...Array.from(
+      { length: count },
+      (_, index) =>
+        `| AC-${String(index + 1).padStart(2, "0")} | the criterion ${String(index + 1)} | F-1 |`,
+    ),
+    "",
+  ].join("\n");
+
+/** An earlier-shape test plan with `count` TC blocks the conversion names. */
+const bigEarlierTestPlan = (count: number): string =>
+  [
+    "# CHANGE TEST PLAN",
+    "",
+    ...Array.from({ length: count }, (_, index) => {
+      const id = `TC-${String(index + 1).padStart(3, "0")}`;
+      return [
+        `#### ${id} - the case ${String(index + 1)}`,
+        "",
+        "**Test file**: `tests/behaviour/probe.test.ts`",
+        `**Case**: \`"the case ${String(index + 1)}"\``,
+        "",
+      ].join("\n");
+    }),
+  ].join("\n");
+
 /** The applied `contract.written` payloads, in order, read from the capsule. */
 const writtenPayloads = (root: string): readonly Record<string, unknown>[] => {
   const path = join(root, FOLDER, "events.jsonl");
@@ -1022,5 +1099,128 @@ describe("TC-COMPOSE-435 the write payload names only the identifiers new to the
     expect(String(error?.summary)).toContain("split the write");
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
     expect(existsSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`))).toBe(false);
+  });
+});
+
+describe("TC-COMPOSE-435 the contract cap is the declared 256 KiB, not the config node budget (U-1)", () => {
+  test("a large contract above the configuration node budget parses and lands", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/large.yaml");
+    // 3,000 scope entries are about 3,000 parser visits, above the configuration
+    // parser's 2,048-node budget and well below the 256 KiB cap.
+    writeFileSync(formPath, boundaryForm(3_000, 20), "utf8");
+
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    expect(dataOf(written).revision).toBe(1);
+    const storedPath = join(composition.root, FOLDER, `chg-${REF}-contract.yaml`);
+    const stored = readFileSync(storedPath, "utf8");
+    expect(new TextEncoder().encode(stored).length).toBeLessThan(CONTRACT_MAX_BYTES);
+
+    // The reader parses the stored document: `contract show` names its revision.
+    const shown = await run(composition, ["contract", "show", REF]);
+    expect(shown.exitCode).toBe(0);
+    expect(dataOf(shown).revision).toBe(1);
+  });
+
+  test("a write past the declared cap refuses with a typed code and leaves the stored document readable", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const smallPath = join(composition.root, "tmp/forms/small.yaml");
+    writeFileSync(smallPath, CONTRACT_FORM, "utf8");
+    const first = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      smallPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(first.exitCode).toBe(0);
+    const storedPath = join(composition.root, FOLDER, `chg-${REF}-contract.yaml`);
+    const storedBefore = readFileSync(storedPath, "utf8");
+    const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    const overPath = join(composition.root, "tmp/forms/over-cap.yaml");
+    writeFileSync(overPath, boundaryForm(1, CONTRACT_MAX_BYTES), "utf8");
+    const refused = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      overPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    const error = refused.envelope?.error as
+      | {
+          readonly code?: unknown;
+          readonly consequence?: unknown;
+          readonly summary?: unknown;
+        }
+      | undefined;
+    expect(error?.code).toBe("change.budget.exceeded");
+    expect(error?.consequence).toBe("not_landed");
+    expect(String(error?.summary)).toContain("nothing is truncated");
+    // The stored document is byte-identical and still readable.
+    expect(readFileSync(storedPath, "utf8")).toBe(storedBefore);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+    const shown = await run(composition, ["contract", "show", REF]);
+    expect(shown.exitCode).toBe(0);
+    expect(dataOf(shown).revision).toBe(1);
+  });
+});
+
+describe("TC-COMPOSE-435 a conversion past the capsule payload cap refuses through the composition (U-2)", () => {
+  test("a conversion whose own event exceeds the capsule cap answers the declared identity", async () => {
+    const composition = await buildComposition();
+    const bigFolder = `doc/changes/2026-12/2026-12-04--${EARLIER_REF}--large-earlier`;
+    mkdirSync(join(composition.root, bigFolder), { recursive: true });
+    const specPath = join(composition.root, bigFolder, `chg-${EARLIER_REF}-spec.md`);
+    const testPlanPath = join(composition.root, bigFolder, `chg-${EARLIER_REF}-test-plan.md`);
+    writeFileSync(specPath, bigEarlierSpec(99), "utf8");
+    writeFileSync(testPlanPath, bigEarlierTestPlan(400), "utf8");
+    writeFileSync(
+      join(composition.root, bigFolder, `chg-${EARLIER_REF}-plan.yaml`),
+      EARLIER_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, bigFolder, `chg-${EARLIER_REF}-pm-notes.yaml`),
+      EARLIER_NOTES,
+      "utf8",
+    );
+    git(composition.root, ["add", "-A"]);
+    git(composition.root, ["commit", "-m", `docs(${EARLIER_REF}): seed the large earlier shape`]);
+    const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    const refused = await run(composition, ["state", "migrate", EARLIER_REF]);
+    expect(refused.exitCode).not.toBe(0);
+    const error = refused.envelope?.error as
+      | {
+          readonly code?: unknown;
+          readonly consequence?: unknown;
+          readonly summary?: unknown;
+        }
+      | undefined;
+    expect(error?.code).toBe("change.budget.exceeded");
+    expect(error?.consequence).toBe("not_landed");
+    expect(String(error?.summary)).toContain(String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES));
+    expect(String(error?.summary)).toContain("cannot be split by section");
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+    expect(
+      existsSync(join(composition.root, bigFolder, `chg-${EARLIER_REF}-contract.yaml`)),
+    ).toBe(false);
   });
 });

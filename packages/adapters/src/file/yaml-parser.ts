@@ -1,9 +1,10 @@
-import type {
-  ConfigFailure,
-  ConfigFileLayer,
-  ConfigOrigin,
-  ConfigSourceFacts,
-  ConfigValue,
+import {
+  CONTRACT_MAX_BYTES,
+  type ConfigFailure,
+  type ConfigFileLayer,
+  type ConfigOrigin,
+  type ConfigSourceFacts,
+  type ConfigValue,
 } from "@delivery-os/core/contracts";
 import {
   isAlias,
@@ -22,6 +23,13 @@ export type ParsedConfig =
 
 const MAX_SOURCE_BYTES = 1_048_576;
 const MAX_NODES = 2_048;
+/**
+ * The contract document's node budget (GH-435 U-1): one visit per byte of the
+ * declared 256 KiB contract cap, so the cap the spec names is the binding limit
+ * rather than the configuration file's 2,048-node budget. The configuration and
+ * every other document keep MAX_NODES.
+ */
+const CONTRACT_NODE_BUDGET = CONTRACT_MAX_BYTES;
 const MAX_DEPTH = 64;
 const MAX_ALIASES = 100;
 const CORE_TAG_PREFIX = "tag:yaml.org,2002:";
@@ -173,6 +181,11 @@ export const parseConfigYaml = (
   }
   if (utf8ByteLength(text) > MAX_SOURCE_BYTES) return malformed(layer, file);
 
+  // U-1: the one parser's node budget is keyed on the document it receives. A
+  // contract is sized to its declared 256 KiB cap; every other document keeps
+  // the configuration file's 2,048-node budget. No second parser is composed.
+  const nodeBudget = file === "contract" ? CONTRACT_NODE_BUDGET : MAX_NODES;
+
   try {
     const lines = new LineCounter();
     const documents = parseAllDocuments(text, {
@@ -203,7 +216,7 @@ export const parseConfigYaml = (
 
     const walk = (node: Node, path: string, depth: number): ConfigValue => {
       visited += 1;
-      if (visited > MAX_NODES || depth > MAX_DEPTH) throw new Error("node limit");
+      if (visited > nodeBudget || depth > MAX_DEPTH) throw new Error("node limit");
       if (ancestors.has(node)) throw new Error("cyclic node");
       if (isAlias(node)) {
         aliases += 1;
