@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 26
+revision: 27
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
@@ -86,7 +86,7 @@ decisions:
   - {id: "OQ-01", question: "Should the containment become a product-level contract covering network egress and generated per-lane sandboxes?",
    default: "No in this change: TDR-0089 D5 declares network egress (NG-01), a generated per-lane sandbox and a wider harness sandbox (NG-02), the Claude Code adapter bound (NG-03) and a shell allowlist outside its scope. Each is a new owner decision against that record, not a widening hidden in this change."}
   - {id: "OQ-02", question: "Does every supported harness generation persist a running tool part the bound can read?",
-   default: "The persisted running part is verified on installed 2.3.2, the minimum generation the bound claims, inside the supported 2.3 plus 2.2 window. A 2.2 store is unverified: it answers the same read if it persists an identifiable running part, and a generation that cannot answer is disclosed as `tool-call-bound:<reason>` with the bound absent. 2.2 is disclosed, not verified; the manual check records the installed generation's answer."}
+   default: "The persisted running-part shape is an assumption taken from the observed store DDL on installed 2.3.2, the minimum generation the bound claims, confirmed by the scheduled manual read and not verified behaviour on every generation. A 2.2 store is unverified: it answers the same read if it persists an identifiable running part, and a generation that cannot answer is disclosed as `tool-call-bound:<reason>` with the bound absent. 2.2 is disclosed, not verified; the manual check records the installed generation's answer."}
   - {id: "OQ-03", question: "Where and when is the reference-host manual check performed, given the lane's own worktree is at the base?",
    default: "Performed by the PM from a scratch worktree at the change-branch tip before the pull request, recorded in pm-notes and in the pull-request body; the lane's own base worktree is not the target."}
 proofs:
