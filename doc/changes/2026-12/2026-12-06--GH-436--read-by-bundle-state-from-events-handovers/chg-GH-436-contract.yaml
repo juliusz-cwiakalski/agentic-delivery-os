@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 92
+revision: 93
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -750,12 +750,14 @@ work:
         - "packages/cli/src/commands/commit.ts"
         - {path: "tests/behaviour/commit-from-phase.test.ts", edit: "add"}
         - {path: "tests/behaviour/commit-subject-derived.test.ts", edit: "add"}
+        - "packages/cli/src/help.ts"
+        - "tests/behaviour/capsule-commit-producer.test.ts"
       steps:
         - id: "PH-08-S01"
           action: "Compose the phase commit subject and body from the phase title, its criteria and its handover"
           verify: [{cite: "id-register"}]
         - id: "PH-08-S02"
-          action: "Add commit --from-phase over the delivered draft path, and refuse a phase title that is not a verb phrase"
+          action: "Add commit --from-phase over the delivered draft path, refuse a phase title that is not a verb phrase, retire the lifecycle completion arm of commit --phase so the guarded workflow completion is the only producer, and document both flags in the commit help entry"
           verify: [{cite: "schema-examples"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-04", "PH-05"]
