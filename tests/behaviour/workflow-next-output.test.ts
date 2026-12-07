@@ -16,8 +16,8 @@ import type {
   ContractDocument,
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { sanitizeCommitMessage } from "../../packages/core/src/domain/commit-message";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { WORKFLOW_STATE_GUARDS } from "../../packages/core/src/domain/workflow-state";
 
 const port: ContractYamlPort = {
