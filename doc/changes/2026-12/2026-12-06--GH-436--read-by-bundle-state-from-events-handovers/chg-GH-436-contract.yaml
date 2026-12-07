@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 100
+revision: 101
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -69,6 +69,7 @@ goal:
       - {id: "API-8", surface: "phase list, phase complete and phase reopen", impact: "removed", contract: "retired; workflow owns the lifecycle commands and no alias is added"}
       - {id: "API-9", surface: "delivery.capsule.event.v3", impact: "added", contract: "adds step.done and review.finding and two writers; a v1 or v2 capsule stays readable and unrewritten"}
       - {id: "API-10", surface: "preflight at admission to delivery", impact: "modified", contract: "runs again on the current base as the delivery guard and writes nothing on a pass"}
+      - {id: "API-11", surface: "delivery.workflow.v1 envelope, as printed by workflow status and workflow next", impact: "modified", contract: "discloses stateSource as events, registry or mixed and factSource as events, phase-commits or mixed, with the per-state and per-fact sources disclosed additively where they differ"}
   nonGoals:
     - {id: "NG-01", statement: "No classification recomputation or earned-round change: that is T4 (#437)"}
     - {id: "NG-02", statement: "No recorded runs and no evidence vault: that is T5 (#438)"}
