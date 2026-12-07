@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 94
+revision: 95
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -999,6 +999,8 @@ work:
         - ".dependency-cruiser.cjs"
         - ".changeset/gh-227-commit-primitive-minor.md"
         - ".changeset/pm-notes-lint-minor.md"
+        - "code-review/"
+        - "code-review/review-iter-1.yaml"
       steps:
         - id: "PH-13-S01"
           action: "Add the two new invariant checks, wire them into the aggregate chain ahead of the exports-parity tail, and update every pin that chain string pins — the exact chain assertion in tests/checks/ci-checks.test.ts, tests/checks/license-ci-binding.test.ts and tests/checks/privacy-ci-wiring.test.ts; no workflow line and no CI-topology pin changes, which #467 owns"
