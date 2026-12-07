@@ -1228,3 +1228,40 @@ notes:
       change.paths.unmodified (the PH-01 state-additivity baseline residual).
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-10 (Record host-local read telemetry and the pre-code reader
+      row) complete as phase commit
+      d83c0fa1e615415755995982a677729c04eb73d9. S01 moved the read store out of
+      the composition into packages/adapters/src/host/read-telemetry-store.ts:
+      one JSONL record per bundle and per fetch under the project state root
+      (stateDirectory, beside the harness telemetry and never the host root), per
+      change, with role, phase, section, reason and the tool's own time; a
+      missing state root refuses with state.root.missing and the context command
+      discloses the refusal as a warning while still serving the read, so no read
+      gates. The record gained the optional bytes key the amplification folds.
+      S02 computes the fetch rate per role and phase from that store
+      (computeBundleFetchRates) and the served-read amplification
+      (bundleReadReport); `brief change` now carries a readTelemetry block and
+      prints the rate against its 10 percent target and the amplification against
+      its 5x target, never as a gate. Measured on this checkout, the live
+      `brief change GH-436` printed rate 0% target 10% within and amplification
+      0.05x target <= 5x after one coder bundle. S03 added the pre-code-reader
+      row to the per-agent memory map (role, captures, no episodic memory) and a
+      note that the role adds no agent file and both profiles stay at 24 seats.
+      Declared verify: tests/checks/contract-agent-inventory.test.ts 8 pass 0
+      fail. Proofs: tests/behaviour/context-read-telemetry.test.ts and
+      tests/checks/pre-code-reader-row.test.ts 7 pass 0 fail; the affected suites
+      brief-change-state, bundle-measures-amplification, context-get-section,
+      context-bundle-ref-reviewer and served-time-format 15 pass 0 fail; and
+      tests/structure/content-inventory.test.ts 12 pass 0 fail after the new
+      module and its executable allowances were declared. Full battery: pnpm
+      typecheck and pnpm build exit 0; tests/behaviour 9605 pass 4 skip 14 fail
+      and tests/structure 2198 pass 13 fail, every failure pre-existing in the
+      surfaces earlier phases left red (entry and help counts, brief positionals,
+      project scope isolation, workflow next and the envelope pins) and none
+      naming a PH-10 file. `lint change GH-436` reports only
+      change.paths.unmodified (the PH-01 state-additivity residual);
+      packages/core/src/state/index.ts stayed unmodified because the fold lives
+      with the store's consumer.
+    type: info
+    date: "2026-12-07"
