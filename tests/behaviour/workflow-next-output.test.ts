@@ -8,6 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { parseDocument } from "yaml";
+import { createCommitlintProbe } from "../../packages/adapters/src/file";
 import type { WorkflowCommandRuntime } from "../../packages/cli/src/commands/workflow";
 import { createWorkflowCommandDefinition } from "../../packages/cli/src/commands/workflow";
 import type {
@@ -16,6 +17,8 @@ import type {
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { sanitizeCommitMessage } from "../../packages/core/src/domain/commit-message";
+import { WORKFLOW_STATE_GUARDS } from "../../packages/core/src/domain/workflow-state";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -120,6 +123,48 @@ const runtimeOf = (events: readonly CapsuleEvent[]): WorkflowCommandRuntime => (
   runId: "workflow-write",
 });
 
+type CapturedCommit = {
+  subject: string | undefined;
+  body: string | undefined;
+  files: readonly string[] | undefined;
+};
+
+/** A writing runtime whose guard passes and whose commit records what it was handed. */
+const writingRuntimeOf = (
+  events: CapsuleEvent[],
+  captured: CapturedCommit,
+): WorkflowCommandRuntime => {
+  let sequence = events.length;
+  return {
+    read: () => ({ ok: true, ref: "GH-999", document: documentOf() }),
+    events: () => ({
+      ok: true,
+      events: [...events],
+      folder: "/changes/2026-12/fixture",
+      file: "/changes/2026-12/fixture/events.jsonl",
+    }),
+    branch: () => "feat/GH-999/fixture",
+    guardFacts: () => ({
+      facts: { stepsComplete: true, handoversConfirmed: true, docsReconciled: true },
+      observations: [],
+      factSource: "events",
+    }),
+    append: (request) => {
+      sequence += 1;
+      events.push(event(request.kind, request.payload, sequence));
+      return { ok: true, appended: true, eventKey: request.eventKey, sequence };
+    },
+    commit: async (files, subject, body) => {
+      captured.files = files;
+      captured.subject = subject;
+      captured.body = body;
+      return { ok: true, sha: "commit-1" };
+    },
+    nowIso: () => "2026-12-07T10:00:00.000Z",
+    runId: "workflow-write",
+  };
+};
+
 const nextOf = async (events: readonly CapsuleEvent[]): Promise<Record<string, unknown>> => {
   const definition = createWorkflowCommandDefinition(runtimeOf(events));
   const result = (await definition.handler({
@@ -191,5 +236,50 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
     expect(text).toContain("agent: contract-author");
     expect(text).toContain("judgment: none");
     expect(text).toContain("guards:");
+  });
+
+  test("the delivery completion commit stays inside the repository commitlint limits", async () => {
+    const events = [
+      completed("intake", 1),
+      completed("contract", 2),
+      completed("preflight", 3),
+      completed("pre_code_read", 4),
+    ];
+    const captured: CapturedCommit = {
+      subject: undefined,
+      body: undefined,
+      files: undefined,
+    };
+    const definition = createWorkflowCommandDefinition(writingRuntimeOf(events, captured));
+    const result = (await definition.handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(result.error).toBeUndefined();
+    expect(captured.subject).toBe("chore(GH-999): delivery complete");
+    expect(captured.subject?.length ?? 0).toBeLessThan(72);
+    const body = captured.body ?? "";
+    // Wrapping keeps every guard fact intact, only the line breaks differ.
+    const collapsed = body.replace(/\s+/gu, " ");
+    for (const guard of WORKFLOW_STATE_GUARDS.delivery) {
+      expect(collapsed).toContain(guard);
+    }
+    // The primitive sanitizes every draft before it lints it; a wrap the
+    // sanitizer collapses would be rejected again, so prove it survives.
+    const sanitized = sanitizeCommitMessage(
+      { subject: captured.subject ?? "", body, breaking: false },
+      { ref: "GH-999", refSource: "argument", type: "chore", scope: "GH-999", breaking: false },
+    );
+    expect(sanitized.subject).toBe("chore(GH-999): delivery complete");
+    expect(sanitized.body).toBe(body);
+    const rendered = `${sanitized.subject}\n\n${sanitized.body ?? ""}`;
+    for (const line of rendered.split("\n")) {
+      expect(line.length).toBeLessThanOrEqual(100);
+    }
+    const lint = await createCommitlintProbe({ cwd: process.cwd() }).check(sanitized);
+    expect(lint).toEqual({ status: "valid", errors: [] });
   });
 });

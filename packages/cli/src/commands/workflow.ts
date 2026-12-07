@@ -151,6 +151,56 @@ const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
 });
 
+/** The line cap the repository's commitlint configuration enforces on body and footer lines. */
+const COMMIT_LINE_LIMIT = 100;
+
+/**
+ * Wrap one commit body or footer line at the repository commitlint's width.
+ *
+ * The `key: value` shape stays on the first line. A continuation line carries
+ * no leading space: the commit primitive's sanitizer collapses a run of two or
+ * more whitespace characters to one space, which would undo an indented wrap and
+ * rejoin the line. A word longer than the cap is kept whole rather than split.
+ */
+const wrapCommitLine = (line: string, limit: number = COMMIT_LINE_LIMIT): readonly string[] => {
+  if (line.length <= limit) return [line];
+  const wrapped: string[] = [];
+  let current = "";
+  for (const word of line.split(" ")) {
+    if (current.length === 0) {
+      current = word;
+      continue;
+    }
+    if (current.length + 1 + word.length <= limit) {
+      current = `${current} ${word}`;
+    } else {
+      wrapped.push(current);
+      current = word;
+    }
+  }
+  wrapped.push(current);
+  return wrapped;
+};
+
+/**
+ * The commit message one `workflow next` completion lands (GH-436 AC-44).
+ *
+ * The guard text is free prose, so the footer is wrapped before the commit
+ * primitive hands it to the repository's commitlint; the subject stays the
+ * conventional `chore(<ref>): <state> complete` header.
+ */
+const workflowCompletionMessage = (input: {
+  readonly changeRef: string;
+  readonly state: string;
+  readonly guards: readonly string[];
+}): { readonly subject: string; readonly body: string } => ({
+  subject: `chore(${input.changeRef}): ${input.state} complete`,
+  body: [
+    ...wrapCommitLine(`State: ${input.state}`),
+    ...wrapCommitLine(`Guards: ${input.guards.join("; ")}`),
+  ].join("\n"),
+});
+
 /**
  * The transitions the fold reads: the capsule's own merged with the delivered
  * registry's under capsule precedence per state (GH-436 AC-09, AC-45; DEC-37).
@@ -309,11 +359,12 @@ const nextHandler = async (
         if (snapshot !== undefined) runtime.restore?.(snapshot);
         return refusalOf(after.code, after.detail);
       }
-      const committed = await runtime.commit(
-        [after.file],
-        `chore(${changeRef}): ${fold.state} complete`,
-        `State: ${fold.state}\nGuards: ${WORKFLOW_STATE_GUARDS[fold.state].join("; ")}`,
-      );
+      const message = workflowCompletionMessage({
+        changeRef,
+        state: fold.state,
+        guards: WORKFLOW_STATE_GUARDS[fold.state],
+      });
+      const committed = await runtime.commit([after.file], message.subject, message.body);
       if (!committed.ok) {
         if (snapshot !== undefined) runtime.restore?.(snapshot);
         return refusalOf(committed.code, committed.detail);
