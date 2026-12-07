@@ -338,6 +338,7 @@ import {
   type BrandIdentity,
   boundedLaneSeats,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  type CapsuleEvent,
   type CapsuleEventKind,
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
@@ -348,6 +349,7 @@ import {
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
+  type ContractDocument,
   CONTRACT_MILESTONE_NONE,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
@@ -481,6 +483,7 @@ import {
   deriveWorkflowShape,
   ensureEconomicsExhaustionRecord,
   foldPhaseState,
+  foldStepState,
   foldWorkflowState,
   handoverEntryOf,
   parseHandoverValue,
@@ -493,6 +496,8 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  type WorkflowGuardFact,
+  type WorkflowGuardFacts,
   workflowTransitionsFromRegistry,
   workflowTransitionsOf,
 } from "@delivery-os/core/state";
@@ -8979,6 +8984,129 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return { ok: true, folder: located.folder, file, bytes, document: document.document };
     };
+    // GH-436 AC-44, DEC-11: the facts the one completion producer evaluates. Each
+    // fact is read from a delivered surface — the change's capsule events, its
+    // contract, its handover store, or the PR note the PM records — and is left
+    // absent when that surface cannot observe it, so an unknown guard records
+    // nothing rather than assuming the condition met.
+    const workflowGuardFacts = (
+      changeRef: string,
+      document: ContractDocument,
+      events: readonly CapsuleEvent[],
+    ): WorkflowGuardFacts => {
+      const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+        typeof value === "object" && value !== null && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : undefined;
+      const latestGate = (
+        matches: (gateSet: string) => boolean,
+      ): Record<string, unknown> | undefined => {
+        for (let index = events.length - 1; index >= 0; index -= 1) {
+          const event = events[index];
+          if (event === undefined || event.kind !== "gate.outcome") continue;
+          const payload = recordOf(event.payload);
+          const gateSet = typeof payload?.gateSet === "string" ? payload.gateSet : undefined;
+          if (gateSet !== undefined && matches(gateSet)) return payload;
+        }
+        return undefined;
+      };
+      const gateVerdict = (
+        matches: (gateSet: string) => boolean,
+      ): boolean | undefined => {
+        const gate = latestGate(matches);
+        if (gate === undefined) return undefined;
+        const gates = Array.isArray(gate.gates) ? gate.gates : [];
+        if (gates.length === 0) return undefined;
+        return gates.every((entry) => recordOf(entry)?.verdict === "pass");
+      };
+      const latestReview = ((): boolean | undefined => {
+        for (let index = events.length - 1; index >= 0; index -= 1) {
+          const event = events[index];
+          if (event === undefined || event.kind !== "review.verdict") continue;
+          const verdict = recordOf(event.payload)?.verdict;
+          if (typeof verdict === "string") return verdict === "pass";
+        }
+        return undefined;
+      })();
+      const declared = document.work.phases.flatMap((phase) =>
+        phase.steps.map((step) => step.id),
+      );
+      const doneSteps = foldStepState(events).done;
+      const stepsComplete =
+        declared.length === 0 ? undefined : declared.every((step) => doneSteps.includes(step));
+      const handover = readHandoverDocument(changeRef);
+      let handoversConfirmed: boolean | undefined;
+      if (!handover.ok) {
+        handoversConfirmed = undefined;
+      } else {
+        const required = document.work.phases
+          .filter((phase) => phase.handsOver.required === true)
+          .map((phase) => phase.id);
+        const entries = handover.document?.handovers ?? [];
+        handoversConfirmed = required.every((phase) =>
+          entries.some((entry) => entry.phase === phase),
+        );
+      }
+      // A finding is closed only at its terminal statuses; a raised or resolved
+      // one still stands. The latest event per identifier is authoritative.
+      const findingStatus = new Map<string, string>();
+      for (const event of events) {
+        if (event.kind !== "review.finding") continue;
+        const payload = recordOf(event.payload);
+        const id = typeof payload?.id === "string" ? payload.id : undefined;
+        const status = typeof payload?.status === "string" ? payload.status : undefined;
+        if (id !== undefined && status !== undefined) findingStatus.set(id, status);
+      }
+      const findingsClosed = [...findingStatus.values()].every(
+        (status) => status === "closed" || status === "withdrawn" || status === "accepted",
+      );
+      const fold = foldWorkflowState(
+        deriveWorkflowShape(document),
+        workflowTransitionsOf(events),
+      );
+      const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const pullRequestPattern = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/u;
+      const requestOpen =
+        notes.ok && typeof notes.value === "object" && notes.value !== null
+          ? (() => {
+              const list = (notes.value as Record<string, unknown>).notes;
+              if (!Array.isArray(list)) return undefined;
+              return list.some((entry) => {
+                const text = recordOf(entry)?.text;
+                return typeof text === "string" && pullRequestPattern.test(text);
+              })
+                ? true
+                : undefined;
+            })()
+          : undefined;
+      const lintPasses = gateVerdict((gateSet) => gateSet === "change.lint.v1");
+      const preflightPassed = gateVerdict((gateSet) => gateSet === "change.preflight.v1");
+      const gatesGreen = gateVerdict((gateSet) =>
+        gateSet.startsWith("delivery.merge.gates.v1"),
+      );
+      const criteriaProved =
+        document.criteria.length === 0
+          ? true
+          : document.criteria.every((criterion) =>
+              document.proofs.obligations.some(
+                (obligation) => obligation.criterion === criterion.id,
+              ),
+            );
+      const facts: WorkflowGuardFacts = { contractValidated: true, findingsClosed, criteriaProved };
+      const put = (key: WorkflowGuardFact, value: boolean | undefined): void => {
+        if (value !== undefined) facts[key] = value;
+      };
+      put("lintPasses", lintPasses);
+      put("preflightPassed", preflightPassed);
+      put("stepsComplete", stepsComplete);
+      put("handoversConfirmed", handoversConfirmed);
+      put("docsReconciled", document.goal.docs === "none" ? true : undefined);
+      put("reviewVerdictStands", latestReview);
+      put("gatesGreen", gatesGreen);
+      put("definitionOfDoneMet", fold.completed.includes("dod") ? true : undefined);
+      put("requestOpen", requestOpen);
+      return facts;
+    };
     // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
     // one host-local read record per bundle or fetch. The store lives under the
     // project state root, beside the harness telemetry, and is never committed;
@@ -9116,6 +9244,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       admission,
+      guardFacts: workflowGuardFacts,
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok

@@ -21,6 +21,7 @@ import {
   type WorkflowState,
   type WorkflowStatusProjection,
 } from "#contracts";
+import { capsulePhaseEventKey } from "./capsule.js";
 import { foldStepState, isStepId } from "./step-state.js";
 
 /** The one operation a workflow transition records. */
@@ -120,6 +121,93 @@ export const foldWorkflowState = (
   return { state, completed: [...completed] };
 };
 
+/**
+ * How many completed transitions one state already records (the ordinal).
+ *
+ * A state counted through the fold's own transition reader, including a
+ * lifecycle name that projects onto it, so a re-completion after a reopen
+ * carries a distinct ordinal and never replays the earlier event key.
+ */
+export const completionCountOf = (
+  events: readonly CapsuleEvent[],
+  state: WorkflowState,
+): number =>
+  events.filter((event) => {
+    if (event.kind !== "phase.transition" || !isRecord(event.payload)) return false;
+    if (event.payload.operation !== "complete") return false;
+    const phaseId = text(event.payload.phaseId);
+    return phaseId !== undefined && workflowStateOf(phaseId) === state;
+  }).length;
+
+/** The one completion decision: append when the guard passes and the state is not complete. */
+export type WorkflowCompletionPlan = {
+  readonly state: WorkflowState;
+  readonly evaluation: WorkflowGuardEvaluation;
+  readonly ordinal: number;
+  readonly alreadyComplete: boolean;
+  readonly append: boolean;
+};
+
+/**
+ * Plan the one completion the producer may record for the folded state.
+ *
+ * The rule is uniform: a guard that passes on a state the fold has not already
+ * completed appends exactly one completion; a state already complete, and a red
+ * or unknown guard, append nothing. The plan is pure; the caller owns the one
+ * write path.
+ */
+export const planWorkflowCompletion = (input: {
+  readonly state: WorkflowState;
+  readonly completed: readonly WorkflowState[];
+  readonly events: readonly CapsuleEvent[];
+  readonly facts: WorkflowGuardFacts;
+}): WorkflowCompletionPlan => {
+  const evaluation = evaluateWorkflowGuard(input.state, input.facts);
+  const alreadyComplete = input.completed.includes(input.state);
+  return {
+    state: input.state,
+    evaluation,
+    ordinal: completionCountOf(input.events, input.state),
+    alreadyComplete,
+    append: evaluation.verdict === "pass" && !alreadyComplete,
+  };
+};
+
+/** The one append a passing guard records; nothing else is written here. */
+export type WorkflowCompletionAppend = {
+  readonly changeRef: string;
+  readonly kind: "phase.transition";
+  readonly writer: "phase";
+  readonly eventKey: string;
+  readonly payload: {
+    readonly phaseId: string;
+    readonly operation: "complete";
+    readonly outcome: "landed";
+  };
+};
+
+/**
+ * Build the one `phase.transition` completion append for a passing guard
+ * (AC-44). The payload carries the delivered v3 fields; the event time is never
+ * set here, so the capsule runtime stamps it from the tool clock.
+ */
+export const buildWorkflowCompletionEvent = (input: {
+  readonly changeRef: string;
+  readonly state: WorkflowState;
+  readonly ordinal: number;
+}): WorkflowCompletionAppend => ({
+  changeRef: input.changeRef,
+  kind: "phase.transition",
+  writer: "phase",
+  eventKey: capsulePhaseEventKey({
+    changeRef: input.changeRef,
+    phaseId: input.state,
+    operation: "complete",
+    transitionId: `workflow-complete:${input.ordinal}`,
+  }),
+  payload: { phaseId: input.state, operation: "complete", outcome: "landed" },
+});
+
 /** The phase and step the change stands on, with the executor that runs it. */
 export type WorkflowStepPosition = {
   readonly phase: string;
@@ -178,6 +266,91 @@ export const WORKFLOW_STATE_GUARDS = {
   ],
   pr: ["the definition of done is met", "the request is open with its goal, criteria and flags"],
 } as const satisfies Readonly<Record<WorkflowState, readonly string[]>>;
+
+/**
+ * The guard facts a state's exit owes, named so one read surface can supply each
+ * (AC-44; DEC-11). A fact is `true` when the read surface observed the condition
+ * met, `false` when it observed it unmet, and absent when it could not observe
+ * it at all. The producer never assumes a fact: an absent one leaves the guard
+ * unknown and nothing is recorded.
+ */
+export const WORKFLOW_GUARD_FACTS = [
+  "ticketBound",
+  "diagnosisRecorded",
+  "contractValidated",
+  "lintPasses",
+  "preflightPassed",
+  "noMaterialFinding",
+  "stepsComplete",
+  "handoversConfirmed",
+  "docsReconciled",
+  "diffComplete",
+  "noFurtherRound",
+  "reviewVerdictStands",
+  "gatesGreen",
+  "criteriaProved",
+  "findingsClosed",
+  "definitionOfDoneMet",
+  "requestOpen",
+] as const;
+
+/** One guard fact a read surface supplies. */
+export type WorkflowGuardFact = (typeof WORKFLOW_GUARD_FACTS)[number];
+
+/**
+ * The one declarative guard table (12, the state table).
+ *
+ * Each state's exit guard is the set of facts it requires. The table is data,
+ * never a branch: the same evaluation walks whichever facts a state names, so
+ * the producer applies one rule to every state.
+ */
+export const WORKFLOW_STATE_GUARD_FACTS = {
+  intake: ["ticketBound", "diagnosisRecorded"],
+  contract: ["contractValidated", "lintPasses"],
+  preflight: ["preflightPassed"],
+  pre_code_read: ["noMaterialFinding"],
+  delivery: ["stepsComplete", "handoversConfirmed", "docsReconciled"],
+  review: ["diffComplete", "noFurtherRound"],
+  gates: ["reviewVerdictStands", "gatesGreen"],
+  dod: ["gatesGreen", "criteriaProved", "docsReconciled", "findingsClosed"],
+  pr: ["definitionOfDoneMet", "requestOpen"],
+} as const satisfies Readonly<Record<WorkflowState, readonly WorkflowGuardFact[]>>;
+
+/** The fact values a read surface supplies for one evaluation. */
+export type WorkflowGuardFacts = Partial<Record<WorkflowGuardFact, boolean>>;
+
+/** The three verdicts a guard evaluation returns. */
+export type WorkflowGuardVerdict = "pass" | "red" | "unknown";
+
+/** The evaluation: a verdict and the facts still pending an observation. */
+export type WorkflowGuardEvaluation = {
+  readonly verdict: WorkflowGuardVerdict;
+  readonly pending: readonly WorkflowGuardFact[];
+};
+
+/**
+ * Evaluate one state's exit guard over the supplied facts.
+ *
+ * The rule is the same for every state: any required fact observed `false` is
+ * red, an observation missing from every required fact is unknown, and only a
+ * complete set observed `true` passes. A red or unknown guard appends nothing.
+ */
+export const evaluateWorkflowGuard = (
+  state: WorkflowState,
+  facts: WorkflowGuardFacts,
+): WorkflowGuardEvaluation => {
+  let red = false;
+  const pending: WorkflowGuardFact[] = [];
+  for (const fact of WORKFLOW_STATE_GUARD_FACTS[state]) {
+    const value = facts[fact];
+    if (value === false) red = true;
+    else if (value === undefined) pending.push(fact);
+  }
+  return {
+    verdict: red ? "red" : pending.length > 0 ? "unknown" : "pass",
+    pending,
+  };
+};
 
 /** The declared bundle command a state's agent reads. */
 export const workflowBundleOf = (input: {

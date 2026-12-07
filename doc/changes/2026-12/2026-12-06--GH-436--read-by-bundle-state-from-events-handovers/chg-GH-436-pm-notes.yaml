@@ -18,7 +18,7 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: "State detection at session start, before any act. The GH-436 worktree
-      (/home/juliusz/git/jaiship/jaiship-GH-436) held a clean detached HEAD at
+      (the GH-436 worktree) held a clean detached HEAD at
       0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, which is the verified
       origin/main-tools head (the GH-435 merge, PR #463, 2026-12-06T11:54:29Z).
       No feat/GH-436 branch existed locally or on origin; there was no pull

@@ -2,12 +2,15 @@
  * The `workflow` family (GH-436 F-4; DEC-09, DEC-11, DEC-23; AC-09, AC-19,
  * AC-20, AC-23).
  *
- * `status` and `next` are pure projections of the fold over the change's events;
- * `reopen` records one transition with its reason and commits the event log. The
- * state is never typed by an agent: a transition lands only through this family,
- * and the fold reads the change's own events (the delivered phase registry is a
- * read-side source for a change delivered under the retired family). Nothing is
- * interactive, and every write prints the state and the next allowed command.
+ * `status` is a pure projection of the fold over the change's events, and `next`
+ * is that same projection plus the one completion producer: when the folded
+ * state's guard passes, `next` appends exactly one `phase.transition` completion
+ * through the capsule write. `reopen` records one transition with its reason and
+ * commits the event log. The state is never typed by an agent: a transition
+ * lands only through this family, and the fold reads the change's own events (the
+ * delivered phase registry is a read-side source for a change delivered under the
+ * retired family). Nothing is interactive, and every write prints the state and
+ * the next allowed command.
  */
 
 import {
@@ -20,13 +23,20 @@ import {
   WORKFLOW_STATES,
 } from "@delivery-os/core/contracts";
 import {
+  buildWorkflowCompletionEvent,
   buildWorkflowNext,
   buildWorkflowStatus,
+  deriveWorkflowShape,
+  foldWorkflowState,
   isWorkflowReopenReason,
+  planWorkflowCompletion,
+  type WorkflowCompletionPlan,
+  type WorkflowGuardFacts,
   type WorkflowTransition,
   workflowStateOf,
   workflowTransitionsFromRegistry,
   workflowTransitionsOf,
+  WORKFLOW_STATE_GUARDS,
 } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
 import {
@@ -99,6 +109,16 @@ export type WorkflowCommandRuntime = {
   >;
   readonly nowIso: () => string;
   readonly runId: string;
+  /**
+   * The guard facts the one completion producer evaluates (GH-436 AC-44,
+   * DEC-11): a read surface supplies what it observed of each state's exit
+   * guard. Absent means the producer records nothing and `next` stays a read.
+   */
+  readonly guardFacts?: (
+    changeRef: string,
+    document: ContractDocument,
+    events: readonly CapsuleEvent[],
+  ) => WorkflowGuardFacts;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -188,17 +208,13 @@ const nextHandler = async (
   }
   const inputs = foldInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
-  const next = buildWorkflowNext({
-    changeRef,
-    document: inputs.value.read.document,
-    events: inputs.value.events.events,
-    binary: brand.binaryName,
-    transitions: inputs.transitions,
-  });
+  const document = inputs.value.read.document;
+  const events = inputs.value.events.events;
+  const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions);
   // The admission guard runs again before the delivery state is reported
   // (GH-436 DEC-15): a green preflight writes no artifact byte, a miss blocks
   // the transition with its RFIND-.
-  if (next.state === "preflight" && runtime.admission !== undefined) {
+  if (fold.state === "preflight" && runtime.admission !== undefined) {
     const admitted = await runtime.admission(changeRef);
     if (!admitted.ok) {
       const finding =
@@ -206,11 +222,84 @@ const nextHandler = async (
       return refusalOf(admitted.code, `${admitted.detail}${finding}`);
     }
   }
+  const next = buildWorkflowNext({
+    changeRef,
+    document,
+    events,
+    binary: brand.binaryName,
+    transitions: inputs.transitions,
+  });
+  // The ONE producer (GH-436 AC-44, DEC-11): evaluate the folded state's guard
+  // with the facts the read surface supplied and, when it passes and the state
+  // is not already complete, append exactly one completion through the capsule
+  // write. A red or unknown guard, and a state already complete, append nothing.
+  let recorded: WorkflowCompletionPlan | undefined;
+  let projected = next;
+  if (runtime.guardFacts !== undefined) {
+    const facts = runtime.guardFacts(changeRef, document, events);
+    const plan = planWorkflowCompletion({
+      state: fold.state,
+      completed: fold.completed,
+      events,
+      facts,
+    });
+    if (plan.append) {
+      recorded = plan;
+      const snapshot = runtime.snapshot?.(inputs.value.events.folder);
+      const landed = runtime.append(
+        buildWorkflowCompletionEvent({
+          changeRef,
+          state: fold.state,
+          ordinal: plan.ordinal,
+        }),
+      );
+      if (!landed.ok) {
+        if (snapshot !== undefined) runtime.restore?.(snapshot);
+        return refusalOf(
+          landed.code,
+          `${landed.detail}${landed.retryable === true ? " (retryable)" : ""}`,
+        );
+      }
+      const after = runtime.events(changeRef);
+      if (!after.ok) {
+        if (snapshot !== undefined) runtime.restore?.(snapshot);
+        return refusalOf(after.code, after.detail);
+      }
+      const committed = await runtime.commit(
+        [after.file],
+        `chore(${changeRef}): ${fold.state} complete`,
+        `State: ${fold.state}\nGuards: ${WORKFLOW_STATE_GUARDS[fold.state].join("; ")}`,
+      );
+      if (!committed.ok) {
+        if (snapshot !== undefined) runtime.restore?.(snapshot);
+        return refusalOf(committed.code, committed.detail);
+      }
+      // The command prints the state that now stands: the appended completion
+      // has advanced the fold, so the caller sees the next work, not the state
+      // it just left.
+      projected = buildWorkflowNext({
+        changeRef,
+        document,
+        events: after.events,
+        binary: brand.binaryName,
+        transitions: transitionsOf(runtime, changeRef, after.events),
+      });
+    }
+  }
   return {
     data: {
       arm: "workflow-next",
       changeRef,
-      ...next,
+      ...projected,
+      ...(recorded === undefined
+        ? {}
+        : {
+            completed: {
+              state: recorded.state,
+              verdict: recorded.evaluation.verdict,
+              ordinal: recorded.ordinal,
+            },
+          }),
       nextCommand: `workflow status ${changeRef}`,
     },
   };
