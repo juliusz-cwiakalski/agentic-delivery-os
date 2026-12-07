@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 64
+revision: 65
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -566,6 +566,8 @@ work:
         - "tests/behaviour/entrypoint-two-bins.test.ts"
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/cli-edge-seam.test.ts"
+        - "tests/structure/state-scope.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
