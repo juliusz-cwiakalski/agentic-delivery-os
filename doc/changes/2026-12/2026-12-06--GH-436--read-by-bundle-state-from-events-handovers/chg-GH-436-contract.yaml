@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 91
+revision: 92
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -535,7 +535,7 @@ work:
     - id: "PH-04"
       title: "Record step state as events and fold the workflow"
       goal: "A step is an event over its identifier, the state is the fold over the events, and the tool records a state's completion when its guard passes."
-      criteria: ["AC-08", "AC-09", "AC-20", "AC-26", "AC-44"]
+      criteria: ["AC-08", "AC-09", "AC-20", "AC-26", "AC-44", "AC-45"]
       paths:
         - {path: "packages/core/src/domain/step-state.ts", edit: "add"}
         - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
@@ -590,6 +590,7 @@ work:
         - "tests/structure/cli-edge-seam.test.ts"
         - "tests/structure/state-scope.test.ts"
         - {path: "tests/behaviour/workflow-guard-completion.test.ts", edit: "add"}
+        - {path: "tests/behaviour/workflow-merge-sources.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
@@ -609,6 +610,12 @@ work:
             - "packages/core/src/domain/capsule.ts"
             - "packages/core/src/state/index.ts"
             - {path: "tests/behaviour/workflow-guard-completion.test.ts", edit: "add"}
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S05"
+          action: "Merge the legacy registry transitions with the capsule fold under capsule precedence per state and a deterministic order, disclose stateSource as events, registry or mixed on the delivery.workflow.v1 envelope, and keep a workflow reopen's prior completions while making the reopened state current instead of collapsing to intake"
+          paths:
+            - "packages/core/src/domain/workflow-state.ts"
+            - {path: "tests/behaviour/workflow-merge-sources.test.ts", edit: "add"}
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
