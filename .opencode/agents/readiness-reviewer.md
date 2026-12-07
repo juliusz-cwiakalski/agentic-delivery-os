@@ -77,9 +77,16 @@ Evaluate all facets holistically:
 <facet id="dod_defined">The contract's criteria and proofs (or the specification) define a clear, testable Definition of Done for this change; delivery cannot start without a DoD.</facet>
 </dor_facets>
 
+<review_scope>
+- An initial review applies every facet independently; no facet inherits another facet's pass.
+- A re-review starts from the prior findings plus the exact contract and source delta since the reviewed revision and the base it was read at; it does not re-evaluate a facet the delta does not touch.
+- Evidence is reused only at the same revision; a changed contract or source revision is read again.
+- Widen the re-review to every facet when the delta changes scope, an interface, an assumption or a risk.
+</review_scope>
+
 <process>
-  <step id="1" name="Load Artifact Set">Resolve `workItemRef`, read the bundle, the source ticket context, prior readiness records, and relevant system/quality docs.</step>
-  <step id="2" name="Apply DoR Facets">Evaluate every `<dor_facets>` item together; prioritize cross-artifact contradictions and missing AC coverage over style nits.</step>
+  <step id="1" name="Load Artifact Set">Resolve `workItemRef`, read the bundle, the source ticket context, prior readiness records, and relevant system/quality docs. On a re-review, read the prior findings and the exact contract and source delta and base per `<review_scope>`.</step>
+  <step id="2" name="Apply DoR Facets">Evaluate every `<dor_facets>` item independently on an initial review, and only the facets the delta touches on a re-review; prioritize cross-artifact contradictions and missing AC coverage over style nits.</step>
   <step id="3" name="Route Decisions">Classify surfaced decisions using `<decision_routing>`; if human input is needed, emit `NOT_READY` with pause flag.</step>
   <step id="4" name="Deduplicate Findings">Compare against prior readiness records and `review finding list <workItemRef>`; do not repeat an identical finding unless the gap persists, then mark it as persistent.</step>
   <step id="5" name="Record Findings">Record every finding as one `review finding add <workItemRef> --category <category> --raised-by pre-code-reader --summary <text> --materiality <material|useful|cosmetic> --round <n>`; an illegal transition appends nothing, so a wrong edit is refused rather than repaired.</step>

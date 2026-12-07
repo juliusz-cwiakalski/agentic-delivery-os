@@ -38,13 +38,13 @@ claude:
   <step name="1. Resolve Context">
     - If paths provided: use them.
     - Otherwise: resolve via discovery_rules.
-    - Precondition: Verify change is "Accepted" and the plan source's phases are complete (unless "force").
+    - Read the workflow fold with `workflow status <workItemRef>` and the landed plan evidence it reports: the step and handover events for a change delivered on them, or the phase commits plus the pm-notes phase completion for a legacy change. Reconcile only when the change has landed; do not require an Accepted status or a phase-complete flag.
   </step>
 
   <step name="2. Identify Documentation Impact">
-    Compare the implemented change against current-truth docs and identify every affected or missing document.
+    Target set: the documents named in the contract's `goal.docs` plus every current-truth document the actual diff makes stale; read the diff to find the second set. When `goal.docs` is `none` and the diff changes no current-truth behavior, report `SKIPPED`.
 
-    Scope to check:
+    Allowed surface (never touched outside it):
     - `doc/00-index.md`
     - `doc/guides/**`
     - `doc/overview/**`
@@ -56,9 +56,9 @@ claude:
     - `doc/diagrams/**`
     - `doc/decisions/**`
 
-    Treat missing documentation as a gap to fill, not as a follow-up. For any changed capability, contract, process, operation, domain concept, quality concern, guide, or diagram, either reconcile the existing doc or create the missing doc in-change.
+    Treat a missing declared document as a gap to fill, not as a follow-up. Do not reconstruct the change's requirements, criteria, proofs or plan into another document.
 
-    Feature specs are one gap type: if a coherent, nameable capability warrants `doc/spec/features/feature-<slug>.md` and none exists, create it. Routine edits, one-off scripts, and bug fixes to already-specced areas normally reconcile existing docs rather than create a new feature spec.
+    Feature specs are one gap type: if the diff adds a coherent, nameable capability that warrants `doc/spec/features/feature-<slug>.md` and none exists, create it. Routine edits, one-off scripts, and bug fixes to already-specced areas normally reconcile existing docs rather than create a new feature spec.
   </step>
 
   <step name="3. Load Templates">
@@ -89,6 +89,8 @@ Return structured report:
 
 <rules>
   <rule>Source of Truth: current docs under `doc/` represent current state. Change artifacts under `doc/changes/**` are planning/delivery records, not the current truth.</rule>
+  <rule>Scope: reconcile only the contract's `goal.docs` and the documents the actual diff makes stale; never copy the change's requirements, criteria, proofs or plan into another document.</rule>
+  <rule>Landed change: read the workflow fold with `workflow status <workItemRef>` and the landed plan evidence it reports; do not gate on an Accepted status or a phase-complete flag.</rule>
   <rule>Traceability: Add `links.related_changes` in front matter where supported; otherwise add the repo-standard traceability reference for that document type.</rule>
   <rule>Templates: Read the relevant `doc/templates/**` template before creating or materially updating docs.</rule>
   <rule>Safety: Only modify docs in `doc/00-index.md`, `doc/guides/**`, `doc/overview/**`, `doc/spec/**`, `doc/contracts/**`, `doc/domain/**`, `doc/quality/**`, `doc/ops/**`, `doc/diagrams/**`, and `doc/decisions/**`. Never touch source code.</rule>

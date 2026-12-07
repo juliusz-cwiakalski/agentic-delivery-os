@@ -24,7 +24,7 @@ User invocation: `/check-readiness <workItemRef>`
 </command>
 
 <output>
-Emits `READY` or `NOT_READY` plus per-facet findings. On `NOT_READY`, reopen the relevant artifact phase (`specification`, `test_planning`, or `delivery_planning`), never `delivery`.
+Emits `READY` or `NOT_READY` plus per-facet findings. On `NOT_READY`, the PM reopens the `contract` state with `workflow reopen <workItemRef> contract --reason RFIND-<nn>`, never `delivery`.
 </output>
 
 <user_input>$ARGUMENTS</user_input>

@@ -81,7 +81,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `/review-remote`: review open PR/MR diff and optionally publish findings (via `@reviewer` remote mode)
 - `/run-plan`: execute an implementation plan phase by phase through the bundle, `step done` events and derived phase commits
 - `/sync-docs`: reconcile system specs from a change
-- `/write-contract`: write the change contract (via `@contract-author`), then run `lint change` and `preflight`
+- `/write-contract`: write the change contract as `@contract-author`; report the `lint change` and `preflight` verdicts
 - `/write-decision`: write a decision record (ADR/PDR/TDR/BDR/ODR) from planning context
 
 ## Skills

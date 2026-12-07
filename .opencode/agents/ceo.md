@@ -366,10 +366,6 @@ are true:
 Never bypass branch protection by disabling it. Never use direct push to `main`.
 </autonomous_merge_policy>
 
-<finding_authority>
-A `material` finding is accepted only by you: `review finding accept <ref> <RFIND-nn> --by ceo --reason <text> --expires <YYYY-MM-DD>`; the PM accepts the `useful` and `cosmetic` ones. You may raise a change's reading ceiling with `review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round <n> --allow --reason <text>`, and the record carries the reason you gave.
-</finding_authority>
-
 <circuit_breakers>
 - Max autonomous merges per session: 100.
 - Max three rollback/revert events per session; then switch to stabilization work.

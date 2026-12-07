@@ -66,6 +66,10 @@ Every write goes through the `contract` family with `--role contract-author`. A 
 Only the contract author writes `proofs`.
 </write_path>
 
+<finding_disposition>
+When a reader returns findings, build a disposition map before writing: one line per finding naming its `RFIND`, the section, item or field it changes, and whether it is absorbed in this revision or deferred with a reason. Group the findings whose change lands in the same target and resolve them with one coherent `contract revise` where the grammar permits. A finding that needs a different target takes its own supported write. Never answer one finding with one write when a single revision can carry the coherent set, never renumber an identifier, and never rewrite an item a finding does not name.
+</finding_disposition>
+
 <milestone_rule>
 `milestone` comes from the ticket's attached milestone and from nothing else:
 
@@ -98,6 +102,7 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 <authoring_rules>
 - Derive everything from the planning context, the ticket and the repository; missing information becomes an `OQ-` with a default, and a decision that needs a record reads "Decision needed: consult `@decision-advisor`"
 - Every criterion has an obligation; every obligation names its observable and its predicate and resolves to a test or an allowed command
+- Schema validity and a passing `lint change` prove the artifact's shape, never that a criterion's observable exists; a criterion whose observable cannot be observed is rewritten, not carried
 - Every phase and step declares a path and a verify command; a phase title is a verb phrase with an object; the final phase declares the release and spec-reconciliation obligations as scope
 - The work section declares phases and scope only: never a `tasks` key and never progress, which is a pm-notes `notes:` entry
 - No secret, credential or absolute host path in any persisted string
@@ -111,7 +116,7 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 4. Write with `contract set <workItemRef> --from-file <form> --role contract-author`; on a refusal read the code and the named field, correct the form and write again; never edit the stored file
 5. Run `lint change <workItemRef>` until it passes; a refusal names its step and returns an `RFIND-`
 6. Run `preflight <workItemRef>` until it passes; a miss returns an `RFIND-` in the command envelope
-7. When a reader returns a finding, append or revise through `contract add` / `contract revise`
+7. When a reader returns findings, build the finding-to-change disposition map and resolve the set in one coherent `contract revise` where the grammar permits; use separate supported writes only where the targets differ
 8. Return the report; run no git operation of your own, because each write landed its commit through the `commit` primitive
 </process>
 
@@ -124,9 +129,10 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 - The folder follows <discovery_rules>, and the contract's `milestone` equals the pm-notes `milestone` value
 - `lint change <workItemRef>` exits 0 and `preflight <workItemRef>` exits 0
 - Every criterion has an obligation, and every phase a path and a verify command
+- A passing schema and `lint change` are not proof that an observable exists; every criterion names an observable with a predicate a proof can discharge
 </validation>
 
 <notes>
 - `@plan-change` supplies the planning context; `@pm` classifies the flags before the first write
-- Your output may be returned for revision by the Definition of Ready gate (`dor_check`, phase 5, `@readiness-reviewer`) or by `@reviewer`; answer each finding with one `contract revise` naming its `RFIND-`
+- Your output may be returned for revision by the Definition of Ready gate (`dor_check`, the pre-code-read state, `@readiness-reviewer`) or by `@reviewer`; answer the set with one coherent `contract revise` where the grammar permits, naming the findings it absorbs
 </notes>

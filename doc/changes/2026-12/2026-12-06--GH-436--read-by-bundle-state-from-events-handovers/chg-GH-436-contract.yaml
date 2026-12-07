@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 105
-generatedBy: "contract add@0.1.0"
+revision: 106
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -663,7 +663,6 @@ work:
       paths:
         - {path: "packages/core/src/domain/handover-draft.ts", edit: "add"}
         - "packages/core/src/domain/context-bundle.ts"
-        - "packages/core/src/domain/contract-write.ts"
         - "packages/cli/src/commands/step.ts"
         - "packages/cli/src/production.ts"
         - {path: "tests/behaviour/step-handover-required.test.ts", edit: "add"}
@@ -780,7 +779,6 @@ work:
       paths:
         - {path: "packages/core/src/domain/phase-commit-message.ts", edit: "add"}
         - "packages/core/src/domain/commit-act.ts"
-        - "packages/core/src/domain/commit-staging.ts"
         - "packages/cli/src/commands/commit.ts"
         - {path: "tests/behaviour/commit-from-phase.test.ts", edit: "add"}
         - {path: "tests/behaviour/commit-subject-derived.test.ts", edit: "add"}
@@ -805,7 +803,6 @@ work:
       goal: "The workflow family owns the lifecycle commands, the phase family is gone, and delivery admits only through a green preflight."
       criteria: ["AC-22", "AC-23", "AC-28", "AC-37"]
       paths:
-        - {path: "packages/cli/src/commands/phase.ts", edit: "delete"}
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
@@ -929,6 +926,7 @@ work:
         - ".opencode/agents/reviewer.md"
         - "tests/fixtures/prompt-inventory/lifecycle.json"
         - "tests/checks/contract-prompt-surfaces.test.ts"
+        - "tests/checks/contract-agent-inventory.test.ts"
         - ".opencode/agents/contract-author.md"
         - ".opencode/agents/acceptance-author.md"
         - ".opencode/agents/doc-syncer.md"

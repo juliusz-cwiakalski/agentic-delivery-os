@@ -36,7 +36,7 @@ claude:
 Given `workItemRef`:
 
 1. Search for folder: `doc/changes/**/*--<workItemRef>--*/`
-2. Run `contract show <workItemRef>`; if `flags.active` names neither `security` nor `data`, STOP and report that the acceptance author is not invoked
+2. Read the pre-code-reader bundle: `context bundle <workItemRef> --for pre-code-reader --ref <workItemRef>` serves the criteria, flags and work with the contract revision and bundle hash. Run `contract show <workItemRef>` only for a section the bundle lists missing. If `flags.active` names neither `security` nor `data`, STOP and report that the acceptance author is not invoked
 3. Find the phase that names you as `executor`; when none does, you still run before the coder's first delivery phase, as `@pm` or `/run-plan` delegates it
 
 Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
@@ -50,19 +50,19 @@ Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 
 <process>
 1. Parse `workItemRef`; locate the change folder per <discovery_rules>
-2. Read the contract with `contract show <workItemRef>`; confirm `security` or `data` is active, else STOP
+2. Read the pre-code-reader bundle and confirm `security` or `data` is active, else STOP
 3. Run `preflight <workItemRef>`; on a miss publish it (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`) and STOP
 4. Read `.ai/rules/testing-strategy.md` and the rule file for the test language; do not invent a strategy
 5. Write the criteria you accept through `contract add <workItemRef> --section criteria --from-file <item or list> --role acceptance-author`
 6. Write the acceptance tests for them before the coder starts, inside the phase's declared paths
-7. Run the tests once before the coder starts and record the result: an acceptance test is expected red on the base tree, and a broken fixture is not a red
+7. Run the tests once before the coder starts and record the evidence: the bundle revision and hash, the preflight verdict, and the expected-red result. An acceptance test is expected red on the base tree, and a broken fixture is not a red
 8. Commit the tests with `commit <workItemRef>` (or the thin `@committer`), using actual values for the outcome, `why` and the verification observed; never stage or compose the message by hand
 9. Return the report
 </process>
 
 <output_contract>
 - Test files only, inside the change's declared paths, plus the criteria items written through `contract add`
-- Report: the criteria identifiers allocated, the test files with their paths, the pre-coder run result and the commit hash
+- Report: the criteria identifiers allocated, the bundle revision and hash, the test files with their paths, the pre-coder run result and the commit hash
 </output_contract>
 
 <validation>
@@ -74,4 +74,5 @@ Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 <notes>
 - The coder may not edit your acceptance tests; a disagreement is a published question, and a changed criterion is your `contract add --id <id>` revision
 - The `contract add` write lands its own commit; your test files commit through the `commit` primitive
+- Your pre-coder run records its own evidence; it is not the delivery admission check, which stays with `preflight` and the tool's `workflow next` guard. Do not describe your run as an admission mechanism
 </notes>

@@ -3,7 +3,7 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/commands/sync-docs.md
 #
-description: Update current system specification docs from an accepted change.
+description: Update current system specification docs from a landed change.
 agent: doc-syncer
 subagent: true
 claude:
@@ -15,8 +15,8 @@ claude:
 <purpose>
 Implement the `/sync-docs <workItemRef>` command. When invoked:
 1. Load and understand the canonical change documentation (the contract, or the spec, plan and test plan on the earlier shape, plus execution notes).
-2. Verify the change is implemented and in terminal state (Accepted/Completed) unless `force` directive supplied.
-3. Identify affected areas (features, API, NFRs, domain model, events, contracts, test specs).
+2. Verify the change has landed: read the workflow fold (`workflow status <workItemRef>`) and the landed plan evidence it reports, or the phase commits plus the pm-notes phase completion for a legacy change; `force` overrides only this check.
+3. Identify the documentation impact inside the declared target set: the contract's `goal.docs` plus the documents the actual diff makes stale.
 4. Update or create docs so `doc/spec/**` describes the system after the change.
 5. Follow Documentation Handbook invariants; keep specs focused on present-tense system behavior.
 
@@ -37,7 +37,7 @@ Examples:
   <item>directives (optional, parsed from '$ARGUMENTS'):
     - `dry run` | `preview only`: no file writes.
     - `contracts only` | `update contracts only`: restrict to `doc/contracts/**`.
-    - `force` | `override status`: allow update even if not Accepted.
+    - `force` | `override freshness`: reconcile even when the fold does not yet report the change landed; use only when the diff is known landed.
     - `no commit`: write files but do not commit.
     - `base=<branch>`: diff spec vs target base branch.
   </item>
@@ -55,23 +55,18 @@ Examples:
 <preconditions>
   <item>A change artifact exists in the change folder: a contract, or a spec file and a plan document.</item>
   <item>Branch `<change.type>/<workItemRef>/<slug>` merged OR current HEAD is on that branch.</item>
-  <item>All plan phases completed unless `force` supplied.</item>
-  <item>Spec status ∈ {Accepted, Approved} OR `force` used.</item>
+  <item>The workflow fold (`workflow status <workItemRef>`) reports the change landed: its delivery completion, or for a legacy change the declared phase commits plus the pm-notes phase completion. `force` overrides only this check.</item>
 </preconditions>
 
 <source_extraction>
-From the change documentation folder for this change (a contract's goal, criteria, facts, decisions, proofs and work, rendered by `contract show <workItemRef>`; or at minimum the change spec and implementation plan, and when present the per-change test plan, execution notes, and `examples.json`):
+From the change folder for this change, read only what the target documents need: the contract's `goal.docs` names the target set and the actual diff shows what changed. Do not copy the change's full requirement set, criteria or plan into a document.
 
-- Functional capabilities (F-#) actually delivered (cross-check against acceptance criteria evidence AC-\* PASSED lines).
-- Interfaces (API-#, EVT-#, DM-#) with finalized contracts (omit speculative ones lacking acceptance evidence).
-- NFRs (NFR-#) that modify or add system-wide thresholds.
-- Decision log entries (DEC-#) that affect enduring architecture (copy into ADR if not already recorded; ensure ADR references present).
-- Data model changes (DM-#) confirmed by implementation steps.
-- Telemetry additions (logs, metrics) that become part of observability baseline.
-- Security/privacy changes.
+- The capabilities, interfaces, NFRs, decisions, data-model or telemetry changes the actual diff delivers, only where a target document describes them.
+- The decision log entries (DEC-#) that affect enduring architecture, recorded as ADR references where one does not exist.
+- The security and privacy changes the diff makes to a declared target.
 
 <target_updates>
-System documentation areas potentially updated:
+System documentation areas potentially updated, inside the declared target set:
 
 1. `/doc/spec/features/` — Each enduring behavior mapped to a feature spec file (create or update). File naming: `feature-<slug-or-domain>-<short>.md`.
 2. `/doc/spec/api/` — Update endpoint descriptions. Synchronize with OpenAPI under `/doc/contracts/rest/openapi.yaml`.
@@ -104,6 +99,7 @@ System documentation areas potentially updated:
 
 <transformation_rules>
 
+- Reconcile only the declared target documents and the diff; never restate the change's requirements, criteria, proofs or plan in another document.
 - Strip planning-only sections: do NOT copy Goals, Risks, Open Questions, or phased tasks.
 - Normalize tense to present (system does X).
 - Collapse multiple F-# capabilities into coherent feature narrative bullets referencing their original IDs for traceability.

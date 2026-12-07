@@ -279,6 +279,7 @@ Open blockers, questions and decisions live in `chg-<workItemRef>-open-items.yam
 
 **Note-writing discipline:**
 - Capture each decision when it is made with `decisions add`, and close it with `decisions close` once the choice is made; never batch decisions into a later pass
+- Keep each receipt concise: the state or verdict, the root-cause groups, the reopened state and the next command. Do not restate the artifacts a command already records
 - When something goes wrong, is inefficient, or requires rework: add a `retro` note immediately — capture what happened, why, and what could improve it
 - `retro` notes are the primary input for delivery retrospectives; be specific and honest
 - Examples of good retro notes:
@@ -314,6 +315,8 @@ When `intake` is complete (no blocking questions, human feedback received if nee
 **Pre-delegation gate (HARD REQUIREMENT):**
 Before delegating ANY work to ANY agent, verify `chg-<workItemRef>-pm-notes.yaml` exists in the change folder. If it does not exist, create it NOW. Do not proceed with delegation until this file exists and `workflow next <workItemRef>` reports the `contract` state. This gate applies even when the user requests streamlined/batched delivery (e.g., "delegate spec+plan+deliver to @coder in one call"). PM notes creation and the state read are PM responsibilities that cannot be delegated or skipped.
 
+**Preparation-only checkpoint:** when the request is explicitly preparation-only — context gathering, a brief, a handoff, or an owner question with no product change — stop at that checkpoint, record the prepared artifact, and do not open the `contract` or `delivery` state for it.
+
 - Produce `<change_planning_summary>` block with: problem, goals, scope, AC, risks, dependencies
 - Confirm the state the tool reports with `workflow status <workItemRef>`; the tool records the `intake` transition when its guard passes, and no agent types it
 
@@ -343,7 +346,7 @@ When the delegation request or command invocation contains the bare-string `"no 
 - A further reading round is earned only through `review rounds allowed <workItemRef> --reader pre-code-reader --round <n>`; raise the ceiling only with `--allow --reason <text>` and record why
 - After each result, determine the verdict and iteration before doing anything else.
 - On `READY` or a valid override: record the verdict/iteration in a pm-notes `notes:` entry and continue; the state leaves when no material finding stands. Delegate delivery only after the state has left `pre_code_read`.
-- On `NOT_READY`: record the verdict/iteration, the findings, the reopened state (`contract`; NEVER `delivery`), the remediation state, and a `retro` note in PM notes. The findings are already `review finding` events; re-delegate to the matching author and re-run the gate (max 3 iterations; escalate to human on stalemate).
+- On `NOT_READY`: group the findings by root cause, record the verdict/iteration, the reopened state (`contract`; NEVER `delivery`), the remediation state, and a concise receipt in PM notes. Ask for a targeted re-review of the changed sections and the exact delta rather than a full reread. The findings are already `review finding` events; re-delegate to the matching author and re-run the gate (max 3 iterations; escalate to human on stalemate).
 - On a surfaced decision needing human input: STOP and wait
 - Hard gate by default; only an explicit recorded override for a genuinely trivial change may bypass it (no silent skip)
 - Change-scoped decisions go to change docs; system-wide or precedent-setting decisions go to decision records via `@decision-advisor`

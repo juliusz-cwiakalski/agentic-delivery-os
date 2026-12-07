@@ -211,6 +211,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Read the diff (local: `git diff` output; remote: `diff.patch` file).
     - For each changed file, examine hunks.
     - Read changed files to confirm intent and understand context.
+    - When the diff touches a shared parser, reader or writer, verify every consumer at the boundary where the guarantee matters — the parse, the read, the write — not only the changed call site.
     - Evaluate against: repo-local review guidance + built-in heuristics + ticket AC (if available).
     - For each issue found, create a structured finding (see finding_format).
     - Assign severity and confidence.
@@ -246,7 +247,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
   <step id="8" modes="both" name="Deduplicate Findings">
     - In remote mode: self-load all prior `review-iter-*.yaml` `findings[]` in `tmp/code-review/<branchPath>/` to dedup against earlier ADOS review iterations, including findings already published by ADOS (identified by per-finding `published_url`). Also read `comments-snapshot.json` for externally added PR/MR comments; do not copy ADOS-published comments from the snapshot into YAML state. Mark duplicates `"suppressed": true`; only add genuinely new findings for the current iteration.
-    - In local mode: on re-review, self-load prior `review-iter-*.yaml` `findings[]` and `review finding list <workItemRef>` to understand what was already found and what's new. Also check for existing remediation steps in the plan to avoid duplicate work. Ensure idempotency.
+    - In local mode: on a re-review, begin from the remediation delta — the files and commits changed since the last reviewed revision — plus the prior `review-iter-*.yaml` `findings[]` and `review finding list <workItemRef>`. Check existing remediation steps to avoid duplicate work. Ensure idempotency.
   </step>
 
   <step id="9" modes="local" name="[Local] Generate Report and Remediation">
