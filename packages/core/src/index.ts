@@ -1802,6 +1802,7 @@ export {
   reviewRoundsAllowed,
   unrecordedEvidenceRuns,
   withHandoverEntry,
+  workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
 } from "./domain/index.js";

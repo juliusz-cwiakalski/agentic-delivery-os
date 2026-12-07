@@ -343,6 +343,7 @@ import {
   reviewRoundsAllowed,
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
+  workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
   type WorkspaceLocatedMember,
@@ -475,6 +476,8 @@ import {
   type TelemetryIngestSink,
   VERIFY_GATES_CI_RUN_LIMIT,
   type WorkItem,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
 } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
@@ -9003,7 +9006,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       changeRef: string,
       document: ContractDocument,
       events: readonly CapsuleEvent[],
-    ): Promise<WorkflowGuardFacts> => {
+    ): Promise<{
+      readonly facts: WorkflowGuardFacts;
+      readonly factSource: WorkflowFactSource;
+      readonly factSources?: WorkflowFactSourceMap;
+    }> => {
       const recordOf = (value: unknown): Record<string, unknown> | undefined =>
         typeof value === "object" && value !== null && !Array.isArray(value)
           ? (value as Record<string, unknown>)
@@ -9081,34 +9088,146 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const findingsClosed = foldedFindings.every((finding) => !finding.open);
       const declared = document.work.phases.flatMap((phase) => phase.steps.map((step) => step.id));
       const doneSteps = foldStepState(events).done;
-      const stepsComplete =
-        declared.length === 0 ? undefined : declared.every((step) => doneSteps.includes(step));
       const handover = readHandoverDocument(changeRef);
-      let handoversConfirmed: boolean | undefined;
-      if (!handover.ok) {
-        handoversConfirmed = undefined;
-      } else {
-        const required = document.work.phases
-          .filter((phase) => phase.handsOver.required === true)
-          .map((phase) => phase.id);
-        const entries = handover.document?.handovers ?? [];
-        handoversConfirmed = required.every((phase) =>
-          entries.some((entry) => entry.phase === phase),
+      const handoverEntries = handover.ok ? (handover.document?.handovers ?? []) : [];
+      const hasStepEvents = events.some((event) => event.kind === "step.done");
+      // The pm-notes completion entries are the authoritative phase-level
+      // evidence a legacy lane records (GH-436 AC-46, AC-47; DEC-40).
+      const pmNotes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const noteTexts =
+        pmNotes.ok && typeof pmNotes.value === "object" && pmNotes.value !== null
+          ? (() => {
+              const list = (pmNotes.value as Record<string, unknown>).notes;
+              if (!Array.isArray(list)) return [] as readonly string[];
+              return list.flatMap((entry) => {
+                const text = recordOf(entry)?.text;
+                return typeof text === "string" ? [text] : [];
+              });
+            })()
+          : ([] as readonly string[]);
+      const phaseCommitCache = new Map<string, string | undefined>();
+      // The entry names the phase and a forty-hex phase commit; the commit must
+      // exist, so the link is verified rather than trusted from prose.
+      const phaseCommitOf = async (phaseId: string): Promise<string | undefined> => {
+        if (phaseCommitCache.has(phaseId)) return phaseCommitCache.get(phaseId);
+        const escaped = phaseId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+        // The completion entry opens by naming the phase and carries its phase
+        // commit; a mid-body mention of another phase is never a completion.
+        const entryPattern = new RegExp(`^\\s*(?:Plan\\s+)?phase\\s+${escaped}\\b`, "iu");
+        const completionEntries = noteTexts.filter(
+          (entry) => entryPattern.test(entry) && /(?:phase commit|complete as commit)/iu.test(entry),
         );
+        let found: string | undefined;
+        for (const entry of completionEntries) {
+          const sha = /[0-9a-f]{40}/u.exec(entry)?.[0];
+          if (sha === undefined) continue;
+          if (await gitBranches.resolveRef({ ref: sha })) {
+            found = sha;
+            break;
+          }
+        }
+        phaseCommitCache.set(phaseId, found);
+        return found;
+      };
+      const legacyChangedPaths = async (): Promise<readonly string[] | undefined> => {
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return undefined;
+        return gitBranches.changedPathsSince({ ref: mergeBase });
+      };
+      const pathInDiff = (path: string, changed: readonly string[]): boolean => {
+        const normalized = path.replace(/^\.\//u, "");
+        return (
+          changed.includes(normalized) ||
+          changed.some((entry) => entry.startsWith(`${normalized}/`))
+        );
+      };
+      // stepsComplete from phase-level evidence: every declared phase names a
+      // verified phase commit and carries every path it declares in the diff.
+      const stepsCompleteFromPhaseCommits = async (): Promise<boolean | undefined> => {
+        if (document.work.phases.length === 0) return undefined;
+        const commits = new Map<string, string | undefined>();
+        for (const phase of document.work.phases) {
+          commits.set(phase.id, await phaseCommitOf(phase.id));
+        }
+        if (document.work.phases.some((phase) => commits.get(phase.id) === undefined)) {
+          return false;
+        }
+        const changed = await legacyChangedPaths();
+        if (changed === undefined) return undefined;
+        return document.work.phases.every((phase) =>
+          phase.paths.every((declaredPath) => pathInDiff(declaredPath.path, changed)),
+        );
+      };
+      let stepsComplete: boolean | undefined;
+      let stepsSource: WorkflowFactSource;
+      if (hasStepEvents) {
+        stepsComplete =
+          declared.length === 0 ? undefined : declared.every((step) => doneSteps.includes(step));
+        stepsSource = "events";
+      } else {
+        stepsComplete = await stepsCompleteFromPhaseCommits();
+        stepsSource = "phase-commits";
       }
-      // `docsReconciled`: for a docs-bearing goal, each declared page must exist
-      // on disk and the reconciliation must have landed (a `doc-syncer` step).
-      // The docs-none goal has nothing to reconcile.
-      const docsReconciled = ((): boolean | undefined => {
-        if (document.goal.docs === "none") return true;
-        const pages = document.goal.docs;
-        if (pages.length === 0) return true;
-        if (pages.some((page) => !existsSync(join(cwd, page)))) return false;
+      // handoversConfirmed per required phase: a confirmed entry is an event
+      // read; where the capsule holds no entry, the phase commit plus its
+      // pm-notes completion is the declared legacy handover evidence.
+      const requiredPhases = document.work.phases.filter(
+        (phase) => phase.handsOver.required === true,
+      );
+      const handoverPhaseSources: WorkflowFactSource[] = [];
+      const handoverPhaseMet: boolean[] = [];
+      for (const phase of requiredPhases) {
+        if (handoverEntries.some((entry) => entry.phase === phase.id)) {
+          handoverPhaseMet.push(true);
+          handoverPhaseSources.push("events");
+          continue;
+        }
+        const sha = await phaseCommitOf(phase.id);
+        handoverPhaseMet.push(sha !== undefined);
+        handoverPhaseSources.push("phase-commits");
+      }
+      const handoverSources = new Set(handoverPhaseSources);
+      const handoversSource: WorkflowFactSource =
+        handoverSources.size === 0
+          ? hasStepEvents
+            ? "events"
+            : "phase-commits"
+          : handoverSources.size === 1
+            ? (handoverSources.values().next().value as WorkflowFactSource)
+            : "mixed";
+      const handoversConfirmed = !handover.ok
+        ? undefined
+        : requiredPhases.length === 0
+          ? true
+          : handoverPhaseMet.every(Boolean);
+      // `docsReconciled`: every declared page exists on disk and the
+      // reconciliation landed. A step-event lane reads the doc-syncer step; a
+      // legacy lane reads the recorded `system_spec_update` completion.
+      let docsReconciled: boolean | undefined;
+      let docsSource: WorkflowFactSource;
+      if (document.goal.docs === "none" || document.goal.docs.length === 0) {
+        docsReconciled = true;
+        docsSource = hasStepEvents ? "events" : "phase-commits";
+      } else if (document.goal.docs.some((page) => !existsSync(join(cwd, page)))) {
+        docsReconciled = false;
+        docsSource = hasStepEvents ? "events" : "phase-commits";
+      } else if (hasStepEvents) {
         const reconciled = events.some(
           (event) => event.kind === "step.done" && recordOf(event.payload)?.role === "doc-syncer",
         );
-        return reconciled ? true : undefined;
-      })();
+        docsReconciled = reconciled ? true : undefined;
+        docsSource = "events";
+      } else {
+        const legacyTransitions = readChangeTransitionsTolerant(store, changeRef);
+        const recorded =
+          legacyTransitions.ok &&
+          legacyTransitions.value.transitions.some(
+            (transition) =>
+              transition.phaseId === "system_spec_update" && transition.operation === "complete",
+          );
+        docsReconciled = recorded;
+        docsSource = "phase-commits";
+      }
       // `diffComplete`: the diff against the merge base. A resolvable base with a
       // non-empty changed-path set is a complete diff; an unresolvable base is
       // unknown, and an empty set is observed unmet.
@@ -9179,7 +9298,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       put("gatesGreen", gatesGreen);
       put("definitionOfDoneMet", fold.completed.includes("dod") ? true : undefined);
       put("requestOpen", requestOpen);
-      return facts;
+      const factDisclosure = workflowFactSourceOf({
+        stepsComplete: stepsSource,
+        handoversConfirmed: handoversSource,
+        docsReconciled: docsSource,
+      });
+      return { facts, ...factDisclosure };
     };
     // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
     // one host-local read record per bundle or fetch. The store lives under the

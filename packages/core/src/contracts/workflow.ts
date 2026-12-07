@@ -68,6 +68,34 @@ export type WorkflowStateSourceMap = Readonly<
   Partial<Record<WorkflowState, WorkflowTransitionSource>>
 >;
 
+/**
+ * The two evidence kinds a delivery guard fact is read from (GH-436 AC-46,
+ * AC-47; DEC-40): the lane's own step and handover events, or the authoritative
+ * phase-level evidence — the pm-notes completion entry, its verified phase
+ * commit, the declared path in the change's diff and the recorded
+ * `system_spec_update` completion. A whole read discloses `mixed` when the three
+ * delivery facts do not share one source.
+ */
+export const WORKFLOW_FACT_SOURCES = ["events", "phase-commits"] as const;
+
+/** One evidence kind a delivery fact is read from, or `mixed`. */
+export type WorkflowFactSource = (typeof WORKFLOW_FACT_SOURCES)[number] | "mixed";
+
+/** The three delivery guard facts whose evidence source the envelope discloses. */
+export const WORKFLOW_DELIVERY_FACTS = [
+  "stepsComplete",
+  "handoversConfirmed",
+  "docsReconciled",
+] as const;
+
+/** One delivery guard fact. */
+export type WorkflowDeliveryFact = (typeof WORKFLOW_DELIVERY_FACTS)[number];
+
+/** The per-fact source of the three delivery facts, disclosed only where they differ. */
+export type WorkflowFactSourceMap = Readonly<
+  Partial<Record<WorkflowDeliveryFact, WorkflowFactSource>>
+>;
+
 /** The three shapes that parameterize the state set (15 part 3). */
 export const WORKFLOW_SHAPES = ["light", "flagged", "phased"] as const;
 
@@ -145,6 +173,10 @@ export type WorkflowStatusProjection = {
   readonly stateSource: WorkflowStateSource;
   /** The per-state source, present additively only on a mixed read. */
   readonly stateSources?: WorkflowStateSourceMap;
+  /** Where the three delivery guard facts were read: `events`, `phase-commits` or `mixed`. */
+  readonly factSource: WorkflowFactSource;
+  /** The per-fact source, present additively only where the delivery facts differ. */
+  readonly factSources?: WorkflowFactSourceMap;
   readonly branch: string;
   readonly next: WorkflowNext;
 };
@@ -161,6 +193,10 @@ export type WorkflowNext = {
   readonly stateSource: WorkflowStateSource;
   /** The per-state source, present additively only on a mixed read. */
   readonly stateSources?: WorkflowStateSourceMap;
+  /** Where the three delivery guard facts were read: `events`, `phase-commits` or `mixed`. */
+  readonly factSource: WorkflowFactSource;
+  /** The per-fact source, present additively only where the delivery facts differ. */
+  readonly factSources?: WorkflowFactSourceMap;
   readonly judgment?: string;
   readonly options?: readonly string[];
 };

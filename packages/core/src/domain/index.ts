@@ -1822,6 +1822,7 @@ export {
   type WorkflowTransition,
   type WorkflowTransitionMerge,
   workflowBundleOf,
+  workflowFactSourceOf,
   workflowJudgmentOf,
   workflowPhaseOf,
   workflowStateOf,

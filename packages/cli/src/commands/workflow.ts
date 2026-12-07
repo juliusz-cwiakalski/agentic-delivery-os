@@ -20,6 +20,8 @@ import {
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
   type PhaseTransitionRecord,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
   WORKFLOW_STATES,
 } from "@delivery-os/core/contracts";
 import {
@@ -77,6 +79,13 @@ export type WorkflowAdmission =
       readonly finding?: string;
     };
 
+/** The guard facts a read surface supplies and the evidence each delivery fact came from. */
+type WorkflowGuardRead = {
+  readonly facts: WorkflowGuardFacts;
+  readonly factSource: WorkflowFactSource;
+  readonly factSources?: WorkflowFactSourceMap;
+};
+
 /** Everything the `workflow` handlers read or write; all I/O is injected. */
 export type WorkflowCommandRuntime = {
   readonly read: (changeRef: string) => WorkflowContractRead;
@@ -121,7 +130,7 @@ export type WorkflowCommandRuntime = {
     changeRef: string,
     document: ContractDocument,
     events: readonly CapsuleEvent[],
-  ) => WorkflowGuardFacts | Promise<WorkflowGuardFacts>;
+  ) => WorkflowGuardRead | Promise<WorkflowGuardRead>;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -195,6 +204,10 @@ const statusHandler = async (
   const inputs = foldInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const branch = await runtime.branch();
+  const guardRead =
+    runtime.guardFacts === undefined
+      ? undefined
+      : await runtime.guardFacts(changeRef, inputs.value.read.document, inputs.value.events.events);
   const projection = buildWorkflowStatus({
     changeRef,
     document: inputs.value.read.document,
@@ -205,6 +218,8 @@ const statusHandler = async (
     ...(inputs.transitions.stateSources === undefined
       ? {}
       : { stateSources: inputs.transitions.stateSources }),
+    ...(guardRead === undefined ? {} : { factSource: guardRead.factSource }),
+    ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
     branch,
   });
   return {
@@ -236,6 +251,12 @@ const nextHandler = async (
       return refusalOf(admitted.code, `${admitted.detail}${finding}`);
     }
   }
+  // The read surface supplies the facts and, when the layer reads phase-level
+  // evidence, the source of each delivery fact (GH-436 AC-47).
+  const guardRead =
+    runtime.guardFacts === undefined
+      ? undefined
+      : await runtime.guardFacts(changeRef, document, events);
   const next = buildWorkflowNext({
     changeRef,
     document,
@@ -246,6 +267,8 @@ const nextHandler = async (
     ...(inputs.transitions.stateSources === undefined
       ? {}
       : { stateSources: inputs.transitions.stateSources }),
+    ...(guardRead === undefined ? {} : { factSource: guardRead.factSource }),
+    ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
   });
   // The ONE producer (GH-436 AC-44, DEC-11): evaluate the folded state's guard
   // with the facts the read surface supplied and, when it passes and the state
@@ -253,13 +276,12 @@ const nextHandler = async (
   // write. A red or unknown guard, and a state already complete, append nothing.
   let recorded: WorkflowCompletionPlan | undefined;
   let projected = next;
-  if (runtime.guardFacts !== undefined) {
-    const facts = await runtime.guardFacts(changeRef, document, events);
+  if (guardRead !== undefined) {
     const plan = planWorkflowCompletion({
       state: fold.state,
       completed: fold.completed,
       events,
-      facts,
+      facts: guardRead.facts,
     });
     if (plan.append) {
       recorded = plan;
@@ -304,6 +326,8 @@ const nextHandler = async (
         transitions: afterMerge.transitions,
         stateSource: afterMerge.stateSource,
         ...(afterMerge.stateSources === undefined ? {} : { stateSources: afterMerge.stateSources }),
+        factSource: guardRead.factSource,
+        ...(guardRead.factSources === undefined ? {} : { factSources: guardRead.factSources }),
       });
     }
   }

@@ -3847,6 +3847,8 @@ export {
 // states, their agents and tracker columns, the shape-parameterized set, the
 // reopen-reason prefixes and the next-step answer. Data and types only.
 export {
+  WORKFLOW_DELIVERY_FACTS,
+  WORKFLOW_FACT_SOURCES,
   WORKFLOW_NEXT_FIELDS,
   WORKFLOW_REOPEN_REASON_PREFIXES,
   WORKFLOW_SCHEMA_ID,
@@ -3858,6 +3860,9 @@ export {
   WORKFLOW_STATES,
   WORKFLOW_TRACKER_COLUMNS,
   WORKFLOW_TRANSITION_SOURCES,
+  type WorkflowDeliveryFact,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
   type WorkflowNext,
   type WorkflowNextField,
   type WorkflowReopenReasonPrefix,

@@ -12,10 +12,14 @@ import {
   type CapsuleEvent,
   CONTRACT_DEFAULT_EXECUTOR,
   type ContractDocument,
+  WORKFLOW_DELIVERY_FACTS,
   WORKFLOW_SCHEMA_ID,
   WORKFLOW_SHAPE_STATES,
   WORKFLOW_STATE_AGENTS,
   WORKFLOW_STATES,
+  type WorkflowDeliveryFact,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
   type WorkflowNext,
   type WorkflowShape,
   type WorkflowState,
@@ -424,6 +428,27 @@ export const evaluateWorkflowGuard = (
   };
 };
 
+/**
+ * The one disclosure the three delivery facts share (AC-47).
+ *
+ * Each fact names the evidence it was read from; when all three agree the
+ * envelope discloses that one source, and when they differ it discloses `mixed`
+ * with the per-fact map so a reader sees which fact came from where.
+ */
+export const workflowFactSourceOf = (
+  sources: Readonly<Partial<Record<WorkflowDeliveryFact, WorkflowFactSource>>>,
+): { readonly factSource: WorkflowFactSource; readonly factSources?: WorkflowFactSourceMap } => {
+  const observed = WORKFLOW_DELIVERY_FACTS.flatMap((fact) => {
+    const source = sources[fact];
+    return source === undefined ? [] : [source];
+  });
+  if (observed.length === 0) return { factSource: "events" };
+  const distinct = new Set(observed);
+  const factSource =
+    distinct.size === 1 ? (observed[0] as WorkflowFactSource) : ("mixed" as WorkflowFactSource);
+  return factSource === "mixed" ? { factSource, factSources: sources } : { factSource };
+};
+
 /** The declared bundle command a state's agent reads. */
 export const workflowBundleOf = (input: {
   readonly state: WorkflowState;
@@ -510,6 +535,13 @@ export type WorkflowInput = {
   readonly stateSource?: WorkflowStateSource;
   /** The per-state source, supplied only when the read is mixed. */
   readonly stateSources?: WorkflowStateSourceMap;
+  /**
+   * The source of the three delivery guard facts, disclosed beside stateSource
+   * (GH-436 AC-47). Absent reads `events`.
+   */
+  readonly factSource?: WorkflowFactSource;
+  /** The per-fact source, supplied additively only when the delivery facts differ. */
+  readonly factSources?: WorkflowFactSourceMap;
 };
 
 /** Project `workflow next` from the fold (AC-20). */
@@ -545,6 +577,8 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     guards: WORKFLOW_STATE_GUARDS[fold.state],
     stateSource: input.stateSource ?? "events",
     ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
+    factSource: input.factSource ?? "events",
+    ...(input.factSources === undefined ? {} : { factSources: input.factSources }),
   };
   return judgment === undefined
     ? base
@@ -569,6 +603,8 @@ export const buildWorkflowStatus = (
     state: foldWorkflowState(shape, input.transitions ?? workflowTransitionsOf(input.events)).state,
     stateSource: input.stateSource ?? "events",
     ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
+    factSource: input.factSource ?? "events",
+    ...(input.factSources === undefined ? {} : { factSources: input.factSources }),
     branch: input.branch,
     next: buildWorkflowNext(input),
   };

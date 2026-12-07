@@ -385,6 +385,11 @@ describe("TC-43 the tool records each state completion when its guard passes", (
       const data = dataOf(runResult);
       // The command prints the state that now stands, one step on.
       expect(data.state).toBe(step.next);
+      // The events-only path discloses its own event read (AC-47, TC-46).
+      if (step.leaves === "delivery") {
+        expect(data.factSource).toBe("events");
+        expect(data.factSources).toBeUndefined();
+      }
       expect(data.completed).toEqual({
         state: step.leaves,
         verdict: "pass",
@@ -726,6 +731,11 @@ describe("TC-43b the tool records every completion from intake to pr on facts al
       expect(outcome.exitCode).toBe(0);
       const data = dataOf(outcome);
       expect(data.state).toBe(step.next);
+      // The fresh, no-seeded-state lane reads its facts from its own events.
+      if (step.leaves === "delivery") {
+        expect(data.factSource).toBe("events");
+        expect(data.factSources).toBeUndefined();
+      }
       expect(data.completed).toEqual({
         state: step.leaves,
         verdict: "pass",

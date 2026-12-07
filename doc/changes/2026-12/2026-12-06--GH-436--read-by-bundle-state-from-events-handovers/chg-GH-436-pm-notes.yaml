@@ -1345,4 +1345,30 @@ notes:
       will be re-run as round 2 on the delta."
     type: info
     date: "2026-12-07"
+  - text: "Plan phase PH-02 (Build and serve the context bundle with its measures)
+      complete as phase commit 76415b6992783f8c9ea1a85034445ff2fd51a703. This entry
+      is written at the review-remediation boundary because PH-02's evidence note
+      was never appended at delivery time; the work is committed and is recorded
+      here from the commit, not reconstructed from memory. S01 added
+      packages/core/src/domain/context-bundle.ts: the ten role sets, the section
+      order, the deterministic sha256 bundle hash, the missing list and
+      readContextSection. S02 added packages/core/src/domain/bundle-measures.ts:
+      the three measures, one warning by precedence, the amplification fold and
+      the fetch-rate fold. S03 mounted `context bundle` and `context get` through
+      the shipped entrypoint in packages/cli/src/commands/context.ts and
+      packages/cli/src/output/context-text.ts. S04 fixed the bounded human render
+      of a large contract so an omitted section prints its count and one omission
+      line instead of none (AC-38). S05 carried the `contextFor` parsing in
+      packages/core/src/contracts/contract.ts and
+      packages/core/src/domain/contract-document.ts. Declared verify results:
+      pnpm typecheck exit 0; contract-schema-examples 5 pass; id-prefix-register
+      26 pass; contract-prompt-inventory 1 pass; the phase's eight new behaviour
+      suites 20 pass; the AC-39 guard (contract-plan-read-budget) 8 pass. Tests
+      that ran at the phase boundary and in the later full battery: the bundle
+      suites named by TC-01, TC-03, TC-04, TC-05, TC-21, TC-32 and TC-38, plus
+      context-get-section, context-bundle-ref-reviewer and served-time-format.
+      The prompt-required set moved 36 to 37 at this phase, with `context`
+      appended after `sync`."
+    type: info
+    date: "2026-12-07"
 
