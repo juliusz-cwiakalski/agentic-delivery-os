@@ -76,6 +76,52 @@
     "executor": {
       "enum": ["coder", "doc-syncer", "acceptance-author"]
     },
+    "contextFor": {
+      "description": "An optional per-role add-on on a work phase: include and exclude name bundle section identifiers. An add-on may widen a role's set and may never remove a mandatory section (decision 56, DEC-02).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pm": { "$ref": "#/$defs/contextForRole" },
+        "contract-author": { "$ref": "#/$defs/contextForRole" },
+        "acceptance-author": { "$ref": "#/$defs/contextForRole" },
+        "coder": { "$ref": "#/$defs/contextForRole" },
+        "pre-code-reader": { "$ref": "#/$defs/contextForRole" },
+        "reviewer": { "$ref": "#/$defs/contextForRole" },
+        "doc-syncer": { "$ref": "#/$defs/contextForRole" },
+        "runner": { "$ref": "#/$defs/contextForRole" },
+        "pr-manager": { "$ref": "#/$defs/contextForRole" },
+        "retrospective": { "$ref": "#/$defs/contextForRole" }
+      }
+    },
+    "contextForRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bundleSection" }
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bundleSection" }
+        }
+      }
+    },
+    "bundleSection": {
+      "enum": [
+        "ticket",
+        "goal",
+        "facts",
+        "criteria",
+        "decisions",
+        "proofs",
+        "work",
+        "flags",
+        "notes",
+        "handover",
+        "state"
+      ]
+    },
     "origin": {
       "enum": ["tracker", "author", "tool"]
     },
@@ -415,7 +461,8 @@
             }
           }
         },
-        "executor": { "$ref": "#/$defs/executor" }
+        "executor": { "$ref": "#/$defs/executor" },
+        "contextFor": { "$ref": "#/$defs/contextFor" }
       }
     },
     "workStep": {

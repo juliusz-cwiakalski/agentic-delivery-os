@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "change.handover.v1",
+  "title": "Change handover",
+  "description": "The stored form of one change's cross-phase handovers: a header and one entry per phase, under change.handover.v1. Every object closes its properties, so an undeclared field fails validation. An entry is at most 1 KB (decision 3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "changeRef", "revision", "generatedBy", "handovers"],
+  "properties": {
+    "schemaVersion": { "const": "change.handover.v1" },
+    "changeRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z]+-[0-9]+$"
+    },
+    "revision": { "type": "integer", "minimum": 1 },
+    "generatedBy": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\n]*$"
+    },
+    "handovers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/handoverEntry" }
+    }
+  },
+  "$defs": {
+    "oneLine": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\n]*$"
+    },
+    "oneLineList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/oneLine" }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "digest", "bytes", "summary"],
+      "properties": {
+        "kind": { "enum": ["test", "command", "run", "gate", "review"] },
+        "digest": { "$ref": "#/$defs/oneLine" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "runId": { "$ref": "#/$defs/oneLine" },
+        "summary": { "$ref": "#/$defs/oneLine" }
+      }
+    },
+    "handoverEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "done", "deviations", "openRisks", "nextInputs", "evidence"],
+      "properties": {
+        "phase": { "type": "string", "pattern": "^PH-[0-9]{2}$" },
+        "done": { "$ref": "#/$defs/oneLineList" },
+        "deviations": { "$ref": "#/$defs/oneLineList" },
+        "openRisks": { "$ref": "#/$defs/oneLineList" },
+        "nextInputs": { "$ref": "#/$defs/oneLineList" },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    }
+  }
+}

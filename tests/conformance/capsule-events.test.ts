@@ -48,6 +48,6 @@ describe("TC-CAP-002 capsule conformance registry", () => {
   });
 
   test("the schema id is the event contract identity", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v2");
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v3");
   });
 });

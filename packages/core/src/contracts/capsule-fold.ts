@@ -3,9 +3,9 @@
  *
  * Ten inputs declared once: nine capsule inputs and the measurement-log cost
  * record. Seven capsule inputs are delivered events (two of them read through a
- * declared read-side name mapping), and the two T3-produced inputs are declared
- * absent-but-verified-empty until T3 arrives. The mapping is a read-side
- * declaration: it adds no wire alias and renames no delivered kind.
+ * declared read-side name mapping), and the two T3-produced inputs are delivered
+ * producers as of GH-436. The mapping is a read-side declaration: it adds no
+ * wire alias and renames no delivered kind.
  */
 
 /** One declared fold input. */
@@ -59,15 +59,13 @@ export const CAPSULE_FOLD_INPUTS = [
     input: "step.done",
     store: "capsule",
     kind: "step.done",
-    producers: ["step done (T3)"],
-    t3Only: true,
+    producers: ["step done"],
   },
   {
     input: "review.finding",
     store: "capsule",
     kind: "review.finding",
-    producers: ["review finding verbs and the lint/preflight (T3)"],
-    t3Only: true,
+    producers: ["review finding verbs", "the lint and the preflight"],
   },
   {
     input: "gate-run",
