@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 67
+revision: 68
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -390,6 +390,9 @@ work:
         - "tests/behaviour/contract-events.test.ts"
         - "doc/spec/features/feature-capsule.md"
         - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-01-S02"
           action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts"
@@ -500,6 +503,7 @@ work:
         - "packages/cli/src/help.ts"
         - {path: "tests/behaviour/brief-change-state.test.ts", edit: "add"}
         - {path: "tests/behaviour/command-non-interactive.test.ts", edit: "add"}
+        - "tests/behaviour/brief-command.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Project the state, the ranked open items, the flags with unmet add-ons, the accepted decisions and the handover summary"
@@ -514,8 +518,8 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Record step state as events and fold the workflow"
-      goal: "A step is an event over its identifier, and the state is the fold over the events."
-      criteria: ["AC-08", "AC-09", "AC-20", "AC-26"]
+      goal: "A step is an event over its identifier, the state is the fold over the events, and the tool records a state's completion when its guard passes."
+      criteria: ["AC-08", "AC-09", "AC-20", "AC-26", "AC-44"]
       paths:
         - {path: "packages/core/src/domain/step-state.ts", edit: "add"}
         - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
@@ -569,6 +573,7 @@ work:
         - "tests/structure/loop-production-session.test.ts"
         - "tests/structure/cli-edge-seam.test.ts"
         - "tests/structure/state-scope.test.ts"
+        - {path: "tests/behaviour/workflow-guard-completion.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
@@ -579,6 +584,16 @@ work:
         - id: "PH-04-S03"
           action: "Mount step done, step reopen and the workflow family behind the shipped entrypoint"
           verify: [{cite: "prompt-inventory"}]
+        - id: "PH-04-S04"
+          action: "Evaluate each lifecycle state's guard in the single place the guards are evaluated and, when a state's guard passes, append exactly one phase.transition event with operation complete for that state through the delivered capsule write, so one producer and one write path record each completion, a state already complete appends nothing, a red or unknown guard appends nothing, and no step event is backfilled and no history is fabricated"
+          paths:
+            - "packages/core/src/domain/workflow-state.ts"
+            - "packages/cli/src/commands/workflow.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/domain/capsule.ts"
+            - "packages/core/src/state/index.ts"
+            - {path: "tests/behaviour/workflow-guard-completion.test.ts", edit: "add"}
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
       handover:
@@ -662,6 +677,7 @@ work:
         - "tests/behaviour/entrypoint-two-bins.test.ts"
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Record the five finding statuses with their authority, their reason and their expiry"
@@ -772,6 +788,8 @@ work:
         - "tests/behaviour/entrypoint-two-bins.test.ts"
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
+        - "tests/checks/contract-lifecycle-name.test.ts"
+        - "tests/behaviour/pm-notes-lint-divergence.test.ts"
       steps:
         - id: "PH-09-S01"
           action: "Author ODR-0008 with @decision-advisor and register it in the register and the index"
@@ -836,6 +854,9 @@ work:
         - ".ados-claude/"
         - {path: "tests/checks/definition-surface.test.ts", edit: "add"}
         - {path: "tests/checks/definitions-admission.test.ts", edit: "add"}
+        - ".opencode/agents/reviewer.md"
+        - "tests/fixtures/prompt-inventory/lifecycle.json"
+        - "tests/checks/contract-prompt-surfaces.test.ts"
       steps:
         - id: "PH-11-S02"
           action: "Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
