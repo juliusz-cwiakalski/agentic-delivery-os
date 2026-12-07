@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 82
+revision: 83
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -119,6 +119,7 @@ criteria:
   - {id: "AC-39", type: "example", statement: "Given a contract whose YAML carries more nodes than the configuration budget, when the plan source is read through the contract projection, then the plan validates and the commit scope is the contract projection, while a plan-shaped document read by the same seam keeps the configuration node budget."}
   - {id: "AC-43", type: "example", statement: "Given the planned phases, when a step of any phase is read, then no step edits an agent or command definition under .opencode/agents/ or .opencode/commands/ and no step hands prompt authoring to the coder, so prompt authoring is never a coder task."}
   - {id: "AC-44", type: "example", statement: "Given a change whose states and guards are recorded as met, when a PM follows the new definitions through the CLI entrypoint end-to-end, then the change leaves contract, delivery, gates, dod and pr in turn and the fold advances after each completion, while a state whose guard is red or unknown, and a state already complete, records no completion; the tool records each completion when its guard passes, as DEC-11 and ODR-0008 declare."}
+  - {id: "AC-45", type: "example", statement: "Given a change whose completions exist only in the legacy registry and whose capsule carries one workflow reopen, when workflow status and workflow next run, then the reopened state is current, every prior completed state still reads completed, and the delivery.workflow.v1 envelope discloses stateSource mixed with the reopened state's source named events."}
 facts:
   - {id: "VFACT-01", statement: "The capsule envelope is delivery.capsule.event.v2 with a closed thirteen-kind vocabulary.",
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "thirteen kind strings from capsule.opened to contract.written"}}
