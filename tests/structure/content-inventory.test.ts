@@ -2679,6 +2679,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderStepEvidence",
   ],
   "core/src/domain/status.ts": ["aggregateStatus", "evaluateStatusFindings", "renderStatusHuman"],
+  "core/src/domain/state-apply.ts": [
+    "STATE_APPLY_COMMANDS",
+    "deriveStateApplyMessage",
+    "parseStateApplyOperations",
+    "runStateApply",
+  ],
   "core/src/domain/spend.ts": [
     "computeSpendReport",
     "preferStreamBySession",

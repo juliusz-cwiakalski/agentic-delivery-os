@@ -300,6 +300,7 @@ import {
   runChangeMigrate,
   runChangeWrite,
   runContractWrite,
+  runStateApply,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
@@ -333,6 +334,7 @@ import {
   type BrandIdentity,
   boundedLaneSeats,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  type CapsuleEventKind,
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
@@ -9244,6 +9246,146 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             request,
           );
         },
+        // GH-436 F-7 (AC-18): the operations list is one transaction. Every
+        // finding event and the recorded contract event are appended before the
+        // one commit; a refusal restores the capsule bytes and the contract
+        // bytes, so a failing operation applies none of them.
+        apply: async (request) =>
+          runStateApply(
+            {
+              parseYaml: (text) => {
+                const parsed = contractYamlParse(text);
+                return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+              },
+              readEvents: readChangeEvents,
+              readContract: (ref) => {
+                const read = contractRead(ref);
+                return read.ok
+                  ? { ok: true, document: read.document }
+                  : { ok: false, code: read.code, detail: read.detail };
+              },
+              contractBytes: (ref) => {
+                const located = contractStore.resolve(ref);
+                return located.ok ? contractStore.read(located.file) : undefined;
+              },
+              restoreContract: (ref, bytes) => {
+                const located = contractStore.resolve(ref);
+                if (located.ok) contractStore.restore(located.file, bytes);
+              },
+              applyContract: async (writeRequest) => {
+                const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
+                const allowlist = await readCommandAllowlist();
+                const recorded: {
+                  kind: CapsuleEventKind;
+                  eventKey: string;
+                  payload: Readonly<Record<string, unknown>>;
+                }[] = [];
+                const outcome = await runContractWrite(
+                  {
+                    store: contractStore,
+                    // The recording repository never lands a commit: the apply
+                    // transaction owns the one commit that follows the events.
+                    repository: {
+                      commit: async () => ({ ok: true, sha: "state-apply-recording" }),
+                    },
+                    yaml: { parse: contractYamlParse },
+                    grammar: registerGrammarValue(cwd),
+                    ...(milestone === undefined ? {} : { milestone }),
+                    commandPolicy: {
+                      allowlist,
+                      worktreeRoot: cwd,
+                      gateNames: ciGateNames(),
+                      existingPath: (path) => existsSync(join(cwd, path)),
+                    },
+                    lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+                    lock: {
+                      port: changeLockPort,
+                      sleep: (milliseconds) => {
+                        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+                      },
+                      maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+                      retryMs: CHANGE_LOCK_RETRY_MS,
+                      stalenessMs: CHANGE_LOCK_STALENESS_MS,
+                    },
+                    generationFacts: changeGenerationFacts,
+                    capsule: {
+                      append: (event) => {
+                        recorded.push({
+                          kind: event.kind,
+                          eventKey: event.eventKey,
+                          payload: event.payload,
+                        });
+                        return { ok: true, appended: true };
+                      },
+                      eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+                      lastAppliedEventKey: (folder, kind) => {
+                        const matching = readContractEvents(folder).filter(
+                          (event) => event.kind === kind,
+                        );
+                        return matching[matching.length - 1]?.eventKey;
+                      },
+                      eventPayload: (folder, eventKey) =>
+                        readContractEvents(folder).find((event) => event.eventKey === eventKey)
+                          ?.payload,
+                    },
+                    evidence: {
+                      hasVfact: (ref, id) => {
+                        const read = contractRead(ref);
+                        return read.ok && read.document.facts.some((fact) => fact.id === id);
+                      },
+                      hasOwnerAnswer: (ref, flag) => {
+                        const located = contractStore.resolve(ref);
+                        if (!located.ok) return false;
+                        return readContractEvents(located.folder).some(
+                          (event) =>
+                            event.kind === "change.classified" &&
+                            event.eventKey === `change.classified:${ref}:${flag}`,
+                        );
+                      },
+                    },
+                    secretScan: (value) =>
+                      CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+                    gateNames: ciGateNames(),
+                  },
+                  writeRequest,
+                );
+                if (!outcome.ok) {
+                  return {
+                    ok: false,
+                    code: outcome.code,
+                    detail: outcome.detail,
+                    ...(outcome.field === undefined ? {} : { field: outcome.field }),
+                  };
+                }
+                const first = recorded[0];
+                return {
+                  ok: true,
+                  file: outcome.report.file,
+                  document: outcome.document,
+                  allocations: outcome.report.allocations,
+                  ...(first === undefined ? {} : { event: first }),
+                };
+              },
+              append: (event) => {
+                const appended = changeCapsule.append({
+                  changeRef: event.changeRef,
+                  writer: event.writer,
+                  kind: event.kind as CapsuleEventKind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                  runId: "state-apply",
+                });
+                return appended.ok
+                  ? { ok: true, appended: appended.appended }
+                  : { ok: false, code: appended.code, detail: appended.detail };
+              },
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
+              commit: commitTypedWrite,
+              generatedBy: "state apply@0.1.0",
+            },
+            { changeRef: request.changeRef, text: request.text },
+          ),
       },
       dispatch,
       verify: {

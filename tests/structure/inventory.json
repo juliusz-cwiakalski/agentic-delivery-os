@@ -279,6 +279,7 @@
     "src/domain/spend-text.ts",
     "src/domain/spend.ts",
     "src/domain/status.ts",
+    "src/domain/state-apply.ts",
     "src/domain/step-state.ts",
     "src/domain/steer.ts",
     "src/domain/supervise-text.ts",

@@ -1675,6 +1675,27 @@ export {
   validateSteerSend,
 } from "./steer.js";
 /**
+ * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
+ * the whole-list validation, the derived commit message and the transaction.
+ */
+export {
+  deriveStateApplyMessage,
+  parseStateApplyOperations,
+  runStateApply,
+  STATE_APPLY_COMMANDS,
+  type StateApplyAppendRequest,
+  type StateApplyCapsuleSnapshot,
+  type StateApplyCommand,
+  type StateApplyContractResult,
+  type StateApplyMessageEntry,
+  type StateApplyOperation,
+  type StateApplyOutcome,
+  type StateApplyParseResult,
+  type StateApplyReport,
+  type StateApplyRequest,
+  type StateApplyRuntime,
+} from "./state-apply.js";
+/**
  * The supervision tri-state fold (GH-295 F-2..F-4, DEC-4, DEC-5): pure
  * classification over artifact facts, the report-count derivation, the lane
  * bound, and the evidence byte bound.
