@@ -23,8 +23,7 @@ jaiship workflow next <ref>
 jaiship workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>
 ```
 
-Two read verbs and one write. The global `--json`, `--verbose` and `--pretty`
-flags are accepted. No verb reads stdin and none prompts.
+Two reporting verbs and one explicit write. `workflow next` also records a state completion when its guard passes. The global `--json`, `--verbose` and `--pretty` flags are accepted. No verb reads stdin and none prompts.
 
 ## Inputs
 
@@ -44,10 +43,9 @@ shape is `phased` at three or more phases, `flagged` when the change carries a
 flag, and `light` otherwise; a light change runs no `pre_code_read`.
 
 A step's position comes from the same events: the first step the contract
-declares without a `step.done` event in front of it. A change delivered under the
-retired `phase` family carries its history in the delivered phase registry, and
-the read-side mapping projects it onto the same nine states until the capsule
-events are the only source.
+declares without a `step.done` event in front of it. A change that carries
+delivered registry transitions reads them through the read-side mapping onto the
+same nine states until the capsule events are the only source.
 
 ## What each verb prints
 
@@ -55,13 +53,24 @@ events are the only source.
   branch, the flags and the next block.
 - `workflow next <ref>` prints the state, the phase, the step, the agent, the
   bundle command and the guards. When the state needs judgment, it names the
-  question and the options instead of pretending a mechanical answer.
+  question and the options instead of pretending a mechanical answer. When the
+  state's guard passes and the state is not already complete, the command records
+  exactly one completion, commits the event log and prints the state that now
+  stands.
 - `workflow reopen <ref> <state> --reason <...>` appends one `phase.transition`
   event with operation `reopen`, records the reason in the landing commit's body
   and prints the reopened state and the next allowed command.
 
 The state the command prints follows the command that ran; a write never leaves
 the caller without the next step.
+
+## Admission
+
+When the folded state is `preflight`, `workflow next` re-runs `preflight <ref>`
+on the current base. A green preflight writes no artifact byte and admits; a miss
+returns its classified refusal with its mechanical `RFIND-` and records no
+completion. The first `step done` of a phase refuses while the admission
+preflight is red.
 
 ## Time
 

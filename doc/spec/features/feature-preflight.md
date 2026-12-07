@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PREFLIGHT
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-04
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The `preflight <ref>` check that runs before any reader and again at admission to delivery: seven ordered checks over injected facts (cited paths and anchors, versions through an injected resolver, cited commands once under the command policy, the injected changed-literal set searched across repository, tests, CI and documentation, named CI gates, the proof join, and a ticket's typed block), the deterministic mechanical `RFIND-` returned in the command envelope with no finding store written, a pass that writes no artifact byte while the gate runtime appends exactly one non-gating `gate.outcome` under the `verify` writer, the bounded report with its command and literal evidence, and the re-run on the current base."
 links:
-  related_changes: ["GH-435"]
+  related_changes: ["GH-435", "GH-436"]
   decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/domain/preflight.ts"
@@ -45,7 +45,7 @@ The run is a pure ordered check list over injected facts, so it is deterministic
 ### 3.1 Capabilities
 
 - **Before any reader.** `@pm` runs `lint change <ref>` and then `preflight <ref>` after the contract is written; both must pass before a reader is invoked.
-- **Again at admission.** `@coder` runs `preflight <ref>` before the first phase of an invocation; the base that moved since the contract was validated is re-checked, not assumed.
+- **Again at admission.** The delivery guard runs the preflight on the current base: `workflow next <ref>` evaluates it before reporting the delivery state, and the first `step done` of a phase refuses while it is red. The base that moved since the contract was validated is re-checked, not assumed.
 - **An ordered check list, stopping at the first miss.** The checks run in the declared order: `citations`, `versions`, `commands`, `literals`, `gates`, `obligations`, `typed-block`. Each reports its subject, its status (`pass`, `miss`, `error` or `skipped`), how many subjects it checked, its misses and an optional detail.
 - **Seven checks.** Every cited `check.kind: read` fact's path exists and its `path#anchor` resolves to the named symbol; every cited `check.kind: version` fact resolves through the injected version resolver and records the resolved version; every cited command runs exactly once under the command policy and meets its declared expected exit; every literal of the injected changed-literal set is searched across the repository, its tests, its CI and its documentation, and every occurrence is reported with its path and surface; every named gate exists in the CI configuration; every criterion has at least one `proofs` entry; and every check of a ticket's typed block has an obligation.
 - **A deterministic mechanical `RFIND-` on a miss.** The identifier is derived from the check's identity — the check id, its category and the subject with the field — so the same miss yields the same identifier across re-runs and a different miss takes a different one. It is returned in the command envelope and stored nowhere.
@@ -71,7 +71,7 @@ flowchart TD
 
 **Flow 1: a reader-ready contract.** The author clears `lint change`, then runs `preflight`. On a miss the command exits `1` with the first failing check, its field and the deterministic `RFIND-`; the author addresses it through `contract revise` and re-runs. On a pass the seven reports are success data, the run's one `gate.outcome` is recorded, and the readiness gate and the reader proceed.
 
-**Flow 2: a moved base at admission.** Before the first delivery phase the coder runs `preflight` again. The report names the tree it read — the head SHA and the worktree — so a base that moved is re-checked rather than assumed; the same seven checks and the same failure identity apply.
+**Flow 2: a moved base at admission.** As the delivery guard, `workflow next <ref>` re-runs the preflight on the current base before it reports the delivery state, and the first `step done` of a phase refuses while the guard is red. The report names the tree it read — the head SHA and the worktree — so a base that moved is re-checked rather than assumed; the same seven checks and the same failure identity apply.
 
 **Flow 3: an off-allowlist command.** A fact or a work step cites a command whose argument vector matches no prefix on the merge-base allowlist. The command is refused `change.command.not-allowed` with its policy decision id, nothing runs, the miss names the vector, and the run exits `1`.
 

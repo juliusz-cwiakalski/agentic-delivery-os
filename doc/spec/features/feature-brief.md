@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-26
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only brief command and its delivery.brief.v1 payload: one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest; the additive stateSource identity shared with status and the board; ten closed render surfaces (eight digest surfaces plus two named placeholders) as its own literal contract; three decision-first anchor groups (ready-to-merge, blocker-questions, owner-gate-ages) with a real ranked blocker group mirroring the digest items; the closed two-entry placeholder catalog; the spend citation surface with its reconciliation disclosure or classified absence; the providers surface's open lane park fields projected with zero added reads; exit 0 on collector unavailability with no status.collector identity; digest vocabulary and bounds reused by reference; no LLM in the render path."
+summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with unmet add-ons, the accepted decisions, the last handover summary, the host-local read measures, and the missing list, with no timestamp, duration, token count or retrospective note."
 links:
-  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413"]
+  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436"]
   contracts:
     - "packages/core/src/contracts/brief.ts"
 ---
@@ -47,9 +47,17 @@ The surrounding contracts are described in [Status Digest](feature-status-digest
 
 ### Command surface
 
-The command is exactly `brief`, composed beside the other top-level commands in the CLI edge. It accepts no positionals and declares no command-specific flags; `--json` is the existing global machine-output switch and adds no command behavior. An unexpected positional or unknown flag is rejected by the parser before any source read as `fallback.invocation` with exit `1`.
+The command is exactly `brief`, composed beside the other top-level commands in the CLI edge. Its default form accepts no positionals and declares no command-specific flags; an unexpected positional or unknown flag is rejected by the parser before any source read as `fallback.invocation` with exit `1`. The additive `brief change <ref>` form serves the PM's change brief and is selected by the `change` positional.
 
 The command handler owns no stream writes and chooses no exit code. It collects the injected facts once, projects the payload, and returns it; the CLI edge renders the human text or the machine envelope. The optional pure `humanText` renderer hook on the command-definition contract is invoked by the CLI edge in human mode; it receives an optional `HumanTextContext` third argument carrying the parsed `--verbose` fact, and an omitted context means non-verbose. Status, brief, and the other human-rendering commands supply one.
+
+### The change brief
+
+`brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether the fold has reached each one, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads no ledger and writes nothing.
+
+The handover is `present` with its phase, `done` and `deviations`, or `absent`. The missing list names `open-items` when the typed store is absent and `handover` when no entry is committed. The brief adds no timestamp, duration, token count or retrospective note: the payload type declares none, by construction.
+
+When the host-local read store carries records for the change, the payload also carries `readTelemetry`: the bundle fetch rate overall and per role and phase against its reported 10 percent target, and the served-read amplification against its 5 times target. Both are reported signals and never a merge gate. The next command the payload names is `workflow next <ref>`.
 
 ### Ten render surfaces
 

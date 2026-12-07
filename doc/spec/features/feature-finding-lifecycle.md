@@ -1,0 +1,198 @@
+---
+ados_distribution: internal
+id: SPEC-FINDING-LIFECYCLE
+status: Current
+created: 2026-12-07
+last_updated: 2026-12-07
+owners: ["engineering"]
+service: delivery-os
+summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the earned-round rule with its two readers and ceilings, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, and the definition-of-done rule that no finding stays open."
+links:
+  related_changes: ["GH-436"]
+  contracts:
+    - "packages/core/src/contracts/review.ts"
+    - "packages/core/src/contracts/capsule.ts"
+    - "packages/core/src/domain/finding-lifecycle.ts"
+    - "packages/core/src/domain/review-rounds.ts"
+    - "packages/core/src/domain/change-brief.ts"
+    - "packages/cli/src/commands/review.ts"
+---
+
+# Feature: Finding Life Cycle
+
+> **Role of this Document:** Source of truth for the review finding record, its statuses, its route, the earned round, the closing verdict and the definition-of-done rule. The workflow state that hosts a review round is [Workflow Family](feature-workflow-family.md); the capsule event envelope that carries each finding record is [Change Capsule](feature-capsule.md); the command family's reference surface is the [`review` page](../../planning/oss-tooling/milestones/m6/commands/review.md).
+
+## 1. Overview
+
+A finding is one `review.finding` event over a tool-allocated identifier `RFIND-<nn>`. Its current state is the fold over the change's events, so every change to a finding is an appended record and no finding is edited in place. The review family raises a finding, claims a fix against a step or a note, settles it by an acceptance, withdraws it, lists it with the definition-of-done view, decides whether a further round is earned, and records the round's verdict.
+
+The finding life cycle has five statuses: `raised`, `resolved`, `closed`, `withdrawn` and `accepted`. A finding opens as `raised`; a fixer moves it to `resolved` with the step that addresses it or a note; the next recorded verdict closes every resolved finding; the raiser withdraws a finding that no longer stands; and the PM or the CEO accepts a finding the change ships with, by a reason and an expiry.
+
+A finding also carries a category, a materiality and the reader's round. The category selects the role that addresses it, the materiality decides whether the finding can earn a further round, and the round is the evidence the earned-round rule reads.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A review finding kept in prose is hard to route, easy to forget and invisible at the definition of done. A resolved finding that no later verdict confirms leaves the change claiming a fix no one checked, and an accepted risk recorded without an authority, a reason or an expiry is indistinguishable from an oversight.
+- **Affected Users:** The pre-code reader, the reviewer, the coder, the contract author, the PM, the CEO, and any operator reading whether a change is done.
+- **Business Impact:** Every finding has one identity, one owner by category and one recorded outcome. The definition of done reads the folded records rather than a statement, and an acceptance is an explicit authority with a reason and an expiry rather than a silent waiver.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** One append-only finding record per observation, with a closed life cycle, a deterministic route and a definition of done that cannot pass while a finding is open.
+- **KPIs:** Findings edited in place: **0**. Illegal transitions that append a record: **0**. Definition-of-done verdicts that pass with an open finding: **0**. Material acceptances by the PM: **0**.
+
+## 3. User Experience & Functionality
+
+### 3.1 Command surface
+
+```text
+jaiship review finding add <ref> --category <category> --raised-by <role> --summary <text>
+    [--materiality <materiality>] [--round <n>] [--non-material-reason <text>]
+    [--path <path>] [--line <n>] [--cites <list>] [--ticket <locator>]
+    [--checkable-by <lint|reader>]
+jaiship review finding resolve <ref> <RFIND-nn> --by <role> (--step <PH-nn-Snn> | --note <text>)
+jaiship review finding accept <ref> <RFIND-nn> --by <pm|ceo> --reason <text> --expires <YYYY-MM-DD>
+jaiship review finding withdraw <ref> <RFIND-nn> --by <role>
+jaiship review finding list <ref>
+jaiship review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round <n>
+    [--allow --reason <text>] [--goal-changed]
+jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>
+```
+
+No verb reads stdin and none prompts. Every write is gating: a refused append is the command's refusal, the capsule bytes are restored, and one commit records the event log.
+
+### 3.2 The five statuses
+
+| Status | From | Who | Meaning |
+|---|---|---|---|
+| `raised` | the finding's first event | a reader, the coder, the lint or the preflight | the finding exists |
+| `resolved` | `raised` | the fixer, with a step or a note | a claim that the fix addresses it |
+| `closed` | `resolved` | the next `review verdict` | the fix is confirmed |
+| `withdrawn` | `raised` | the role that raised it | the finding no longer stands |
+| `accepted` | `raised` | the PM for a useful or cosmetic finding, the CEO for a material one | the change ships with it, by a reason and an expiry |
+
+A transition outside this life cycle is refused with `change.schema.invalid` and nothing is appended. A withdrawn finding must be withdrawn by the role that raised it; an acceptance names an authority, a reason and an expiry, and only the CEO accepts a material finding. The `RFIND-<nn>` identifier is allocated by the tool from the next free number in the log; a caller never mints one.
+
+### 3.3 The ten categories and their route
+
+The categories are `design`, `contract`, `security`, `data`, `code`, `coverage`, `fact`, `environment`, `format` and `process`. The route follows the category:
+
+| Category | Route |
+|---|---|
+| `code`, `coverage`, `security`, `data`, `environment` | the coder, in delivery |
+| `design`, `contract`, `fact` | the contract author, through the PM |
+| `process`, `format` | the PM, as a typed command or an open item |
+
+A role sees a finding when it acts on it. A code finding returns the change to delivery through `workflow reopen ... --reason RFIND-nn`; a contract finding returns it to the contract author; a process or format finding is handled by the PM.
+
+### 3.4 Materiality and the non-material reason
+
+A reader records `material`, `useful` or `cosmetic`. A non-material finding in `design`, `contract`, `security` or `data` carries a `--non-material-reason` naming what would have to be true for it to be material. A material finding carries no such reason. A mechanical finding raised by the lint or the preflight carries no materiality and no round, and it never earns one.
+
+### 3.5 Earned rounds
+
+A round is earned only by a material finding in the round before. The ceiling depends on the reader and the change size:
+
+| Reader | Default ceiling | Large-change ceiling |
+|---|---|---|
+| `pre-code-reader` | 2 | 3 |
+| `reviewer` | 1 | 3 |
+
+A change is large when it declares three or more phases or two or more active flags. A large change's third round also needs the goal or a decision to have changed in between, which `--goal-changed` declares. Round 1 runs for every flagged or phased change. `review rounds allowed --allow --reason <text>` records the PM's or the CEO's ceiling raise for one change as a round decision with the reason.
+
+### 3.6 The verdict and the closure
+
+`review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the closed finding identifiers and the commit.
+
+### 3.7 The definition of done
+
+`review finding list <ref>` carries `definitionOfDone`, a pure projection over the folded findings. A finding is settled only when it is `closed`, `withdrawn` or `accepted`. Any other status is open, `met` is false, and `openFindings` names every one. The dod state's guard reads the same rule: every finding must be settled before the state completes.
+
+### 3.8 Edge cases and refusals
+
+- A finding identifier that is not recorded, or not an `RFIND-<nn>`, is refused.
+- Only a raised finding resolves, is accepted or is withdrawn; a resolved finding moves only through the next verdict, and a closed, withdrawn or accepted finding is terminal.
+- An acceptance without a reason or an expiry is refused; a material acceptance by the PM is refused with `change.role.forbidden`.
+- A finding outside the ten categories, or a reader finding without a materiality or round, is `change.schema.invalid`.
+- A refused append restores the capsule bytes, so a failed write leaves no partial finding.
+
+## 4. Technical Architecture & Codebase Map
+
+### 4.1 High-level design
+
+The life cycle, the round rule and the definition-of-done view are pure functions over the folded events. The command handler reads the contract and the events, builds the append, appends through the capsule runtime, commits the event log and returns the folded finding. The CLI edge owns rendering and exit codes.
+
+### 4.2 Core components
+
+| Path | Responsibility |
+|---|---|
+| `packages/core/src/contracts/review.ts` | Categories, materialities, statuses, raisers, acceptors, route table and round ceilings. |
+| `packages/core/src/domain/finding-lifecycle.ts` | The finding fold, the raise and transition builders, the verdict closures and the identifier allocation. |
+| `packages/core/src/domain/review-rounds.ts` | The earned-round rule and the large-change measure. |
+| `packages/core/src/domain/change-brief.ts` | The definition-of-done projection over the folded findings. |
+| `packages/cli/src/commands/review.ts` | The finding, rounds and verdict handlers. |
+| `packages/core/src/contracts/capsule.ts` | The `review.finding` and `review.verdict` payload shapes. |
+
+### 4.3 Data architecture
+
+Each finding is one or more `review.finding` records in the change capsule's `events.jsonl`. A record carries the identifier, the status, the category, the materiality and round where they apply, the raising role, the summary and the optional path, line, citations and ticket. A resolution adds `addressed`; an acceptance adds `acceptance`; a closure carries the addressing step forward. A round decision is a `review.verdict` record with the iteration, the verdict and an optional artifact.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security and privacy
+
+A finding summary is one line and carries no credential or secret value. The append runs through the capsule fence and the tool stamps its time. An acceptance's `expires` is the one date a person supplies; no finding field carries an agent-typed time.
+
+### 5.2 Performance and scalability
+
+The fold is linear in the finding records. A status decision reads the folded record and the transition table; the round decision reads the typed findings and the contract's phase and flag counts.
+
+### 5.3 Localization and accessibility
+
+The machine payload is the authority. The human list prints each finding, its status, its category and its route, and names every open finding in the definition-of-done line.
+
+## 6. Quality Assurance Strategy
+
+### 6.1 Testing approach
+
+| Level | Location | Scope |
+|---|---|---|
+| Behaviour | `tests/behaviour/review-finding-lifecycle.test.ts` | The five statuses and the refused transitions |
+| Behaviour | `tests/behaviour/review-finding-acceptance.test.ts` | Authority, reason and expiry, and the PM refusal on a material finding |
+| Behaviour | `tests/behaviour/review-finding-verdict.test.ts` | A verdict closes resolved findings and closes no open one |
+| Behaviour | `tests/behaviour/review-rounds.test.ts` | The earned-round rule and both ceilings |
+| Behaviour | `tests/behaviour/review-definition-of-done.test.ts` | An open finding fails the definition of done |
+| Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The family through the shipped entrypoint |
+
+## 7. Operational and Support
+
+### 7.1 Configuration
+
+The family adds no configuration key. The reader vocabulary and the ceilings are declared in the review contract.
+
+### 7.2 Observability
+
+Every write prints the folded finding and the next command. The verdict prints the round, the earned decision, the closed identifiers and the commit.
+
+## 8. Dependencies and Risks
+
+- **Risk: a resolution is mistaken for a closure.** The definition of done reads the status, and a resolved finding stays open until a verdict closes it.
+- **Risk: an acceptance is mistaken for a fix.** An acceptance requires an authority, a reason and an expiry, and a material finding requires the CEO.
+- **Risk: a mechanical finding earns a round.** The lint and the preflight raise findings without a materiality or a round.
+
+## 9. Glossary and References
+
+| Term | Meaning |
+|---|---|
+| Finding | One `review.finding` record over an `RFIND-<nn>` identifier. |
+| Resolution | The fixer's claim that a step or a note addresses a raised finding. |
+| Acceptance | A settlement by the PM or the CEO with a reason and an expiry. |
+| Earned round | A further review round justified by a material finding in the round before. |
+| Definition of done | The rule that every finding is closed, withdrawn or accepted. |
+
+- [Workflow Family](feature-workflow-family.md)
+- [Change Capsule](feature-capsule.md)
+- [`review` reference page](../../planning/oss-tooling/milestones/m6/commands/review.md)
+- [Change Lifecycle Guide](../../guides/change-lifecycle.md)

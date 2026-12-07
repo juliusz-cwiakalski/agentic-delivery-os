@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MONOREPO-SCAFFOLD-TOOLCHAIN
 status: Current
 created: 2026-10-29
-last_updated: 2026-12-04
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The packages/ pnpm-workspace monorepo: six typed packages with declared subpaths and alias-based internal layering, one createRuntime composition root, mechanically enforced boundary matrices with negative fixtures, the typed adapter-port substrate and secret-read boundary invariant, the binding privacy and no-cloud guard with its hashed-literal registry and envelope content policy, the durable local state layer, the provider engine and its confined quota transport and `Intl` zone port, the dedicated git seam covering branch/checkout and commit operations, the dispatch engine's bounded fast-forward pushes (the seam family's remote-write acts), the lane's one bounded base fetch (the seam family's first remote-read act), and the append-only sync merge on the merge transaction's local, no-network surface, the declared inference network edge behind the commit primitive, the GitHub provider subpath's one bounded vendor-CLI child invocation beside its network I/O, the read-only owner-gate SLA board, the read-only doctor pre-flight diagnostic, pinned pnpm/Bun and strict TypeScript toolchain, one eighteen-step aggregate check with the changeset pre-check immediately before the test step, the V1-frontmatter invariant immediately after the prompt-conformance scan, and CI-parity invariants, dist-targeted exports with publint/attw against the packed artifact, a pre-freeze publish guard with lockstep changesets, a fail-closed license registry, and additive binding TypeScript CI jobs beside the authoritative bash stack."
 links:
-  related_changes: ["GH-170", "GH-171", "GH-172", "GH-173", "GH-174", "GH-177", "GH-179", "GH-181", "GH-183", "GH-184", "GH-188", "GH-182", "GH-187", "GH-175", "GH-176", "GH-180", "GH-189", "GH-178", "GH-221", "GH-227", "GH-228", "GH-229", "GH-224", "GH-231", "GH-225", "GH-251", "GH-233", "GH-235", "GH-242", "GH-268", "GH-294", "GH-301", "GH-338", "GH-339", "GH-350", "GH-386", "GH-394", "GH-412", "GH-416", "GH-441", "GH-423", "GH-418", "GH-337"]
+  related_changes: ["GH-170", "GH-171", "GH-172", "GH-173", "GH-174", "GH-177", "GH-179", "GH-181", "GH-183", "GH-184", "GH-188", "GH-182", "GH-187", "GH-175", "GH-176", "GH-180", "GH-189", "GH-178", "GH-221", "GH-227", "GH-228", "GH-229", "GH-224", "GH-231", "GH-225", "GH-251", "GH-233", "GH-235", "GH-242", "GH-268", "GH-294", "GH-301", "GH-338", "GH-339", "GH-350", "GH-386", "GH-394", "GH-412", "GH-416", "GH-441", "GH-423", "GH-418", "GH-337", "GH-436"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0006", "TDR-0007", "TDR-0032", "TDR-0080", "TDR-0085"]
 ---
 
@@ -217,7 +217,7 @@ All `ts-*` jobs check out full history (`fetch-depth: 0`), so jobs that read a r
 
 No gate uses `continue-on-error`, `|| true`, `set +e`, or an `exit 0` wrap; `scripts/checks/ci-bindingness.ts` rejects those constructs. Actions are SHA-pinned, permissions are job-scoped, and the vulnerability gate fails on any high or critical advisory.
 
-`scripts/checks/ci-topology.ts` keeps the additions-only rule for `ci.yml` with one scoped allowance: removed lines are admitted only inside the `bash-tests` job block — any `run:` step body in that job or any comment line in that block, including a trailing comment immediately above the next job key. Removals anywhere else remain fatal, and the bash/ts job-presence checks still fail on a deleted or renamed job. Committed negative fixtures in `tests/checks/ci-checks.test.ts` prove the allowance does not generalize; the job set itself is unchanged.
+`scripts/checks/ci-topology.ts` keeps the additions-only rule for `ci.yml` with one scoped allowance: removed lines are admitted only inside the `bash-tests` job block — any `run:` step body in that job or any comment line in that block, including a trailing comment immediately above the next job key. Removals anywhere else remain fatal, and the bash/ts job-presence checks still fail on a deleted or renamed job. Committed negative fixtures in `tests/checks/ci-checks.test.ts` prove the allowance does not generalize; the job set itself is unchanged. A new invariant check is a named member of the aggregate `check` chain and runs in CI through the delivered `ts-aggregate` job, so no new job is needed for a check; the CI-job wiring for a new check and the declared CI-topology pin surface belong to ticket #467.
 
 ## Technical Architecture & Codebase Map
 

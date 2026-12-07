@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PLAN-SCHEMA
 status: Current
 created: 2026-11-05
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The versioned machine-readable delivery plan (`delivery.plan.v1`) and the `plan` command family: the YAML document shape (per-phase optional summary, scope, typed done-artifacts, leases, weight class, interactions, and ceremony tier as data), the additive document-level `members[]` cross-repository member declaration with closed validation, verbatim echo, pinned bounds, and the derived `<canonicalChangeRef>@<repoKey>` member ref, the YAML-before-markdown artifact precedence with the classified legacy transition, the contract projection that synthesizes the plan from a change contract's `work` section when no plan artifact exists (with its `origin` provenance on the seam read, served under the contract's 262,144-visit node budget while a plan-shaped document and the emitted projection keep the 2,048-node budget), the pure validate/diff/overlap verdicts (ready-for-development, per-path scope classification, pairwise sequence versus parallel with named overlapping paths and producer-first ordering), the shared `plan.*` error identities, the additive `lint plan` target, the DEC-1 exit projection, and the deterministic, read-only, bounded-output posture."
 links:
-  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296", "GH-435", "GH-464"]
+  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296", "GH-435", "GH-464", "GH-436"]
   related_decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/contracts/plan.ts"
@@ -275,7 +275,7 @@ The feature adds no dependency, package, service, or CI job. It runs inside the 
 - **Depends on** the [result contract](feature-result-contract.md) for the envelope, the error table, classification, and exit projection.
 - **Depends on** the [pm-notes lint and phase transitions](feature-pm-notes-lint-and-phase-transitions.md) surface that hosts the plan lint target.
 - **Depends on** an embedder-injected `readDiff` port for actual-diff input and the file adapter for artifact reads.
-- **Consumed by** the scheduler (M1-S17) for overlap verdicts, tier, ready-for-development, leases, and weight; by the [commit primitive](feature-commit-primitive.md) (M1-S14) and `phase complete` for declared scope context; and by the ceremony engine (M2-S3) for tier data.
+- **Consumed by** the scheduler (M1-S17) for overlap verdicts, tier, ready-for-development, leases, and weight; by the [commit primitive](feature-commit-primitive.md) (M1-S14) and the atomic `commit --phase` form for declared scope context; and by the ceremony engine (M2-S3) for tier data.
 - **Consumed by** the cross-repository surfaces: the declared member set supplies the [queue's](feature-scheduling-engine.md) one-entry-and-one-lane-per-member representation and the [shared definition of done](feature-verify-gates.md) at `verify gates`, and it supplies the member identities the [closeout](feature-closeout.md) member report enumerates from its injected observations.
 - **Risk — schema drift:** the writer and validator could diverge. Mitigation: one contracts vocabulary, write-time lint, and fixtures derived from the template shape.
 - **Risk — false parallel:** incomplete declarations could hide a real overlap. Mitigation: package/folder granularity, boundary-aware matching, a precision corpus, and a non-vacuity guard that a sequence verdict names real shared paths.

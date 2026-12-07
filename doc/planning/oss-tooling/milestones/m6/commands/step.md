@@ -18,11 +18,12 @@ jaiship --version
 ## Grammar
 
 ```text
-jaiship step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>]
+jaiship step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>] [--handover <file>]
 jaiship step reopen <ref> <PH-nn-Snn> --reason <text>
+jaiship step handover <ref> --phase <PH-nn>
 ```
 
-Two verbs, one work-item reference and one step identifier. The global `--json`,
+Three verbs, one work-item reference and one step identifier. The global `--json`,
 `--verbose` and `--pretty` flags are accepted. No verb reads stdin and none
 prompts.
 
@@ -37,6 +38,9 @@ prompts.
   coder when the phase declares none.
 - `--session <id>` — the session the landing was observed in.
 - `--reason <text>` — why the step is reopened; required by `reopen`.
+- `--phase <PH-nn>` — the phase whose handover `handover` drafts; required by
+  that verb.
+- `--handover <file>` — the confirmed entry the phase's last `done` lands.
 
 ## What lands
 
@@ -44,6 +48,10 @@ prompts.
   role and, when given, the session. The append is gating: a refused append is
   the command's refusal, and the capsule bytes are restored, so nothing survives
   a retry.
+- `step handover` drafts the four confirmable fields from the phase's events and
+  prints them with the entry's byte count against its 1 KiB bound. It writes no
+  file: the executor confirms the entry and names it with `--handover` on the
+  phase's last `done`.
 - `step reopen` appends one `phase.transition` event over the same identifier
   with operation `reopen`; the identifier is stable across the cycle, so a later
   `done` reuses it. The reason is recorded in the landing commit's body.
@@ -51,7 +59,8 @@ prompts.
   derived from the command, so the progress is on the branch rather than only in
   the worktree.
 - A step that is already done is reported as `already done` and appends nothing;
-  a reopen of a pending step is refused.
+  a reopen of a pending step is refused. A phase whose handover is required
+  refuses its last step without a confirmed entry.
 
 ## Time
 

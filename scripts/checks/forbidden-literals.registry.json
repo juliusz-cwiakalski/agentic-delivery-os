@@ -348,7 +348,10 @@
     "doc/templates/memory-retro-notes-template.md",
     "doc/spec/features/feature-contract.md",
     "doc/spec/features/feature-preflight.md",
-    "doc/spec/features/feature-command-policy.md"
+    "doc/spec/features/feature-command-policy.md",
+    "doc/spec/features/feature-context-bundle.md",
+    "doc/spec/features/feature-workflow-family.md",
+    "doc/spec/features/feature-finding-lifecycle.md"
   ],
   "priorNamespace": {
     "seeds": [

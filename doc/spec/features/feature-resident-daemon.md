@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-RESIDENT-DAEMON
 status: Current
 created: 2026-11-08
-last_updated: 2026-11-28
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v2 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove` and the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees, the supervision-supplied profile-window watch with bounded-grace in-flight peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit, and the daemon-path dispatch attempt record."
 links:
-  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413"]
+  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-436"]
   related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057"]
   contracts:
     - "packages/core/src/contracts/daemon.ts"
@@ -227,7 +227,7 @@ declaration; the public contract page is
 
 ## State-mediated truth and one-shot continuity
 
-Queue intents, blocker answers, `phase complete`, and `commit` land without a
+Queue intents, blocker answers, a workflow completion, and `commit` land without a
 daemon. A daemon-down queue surface carries `degraded: ["daemon-unreachable"]`
 at exit 0; the marker is absent when the daemon is reachable. On its heartbeat
 cadence the daemon consumes durable blocker answers and records a pending
@@ -348,7 +348,7 @@ time differs) appends no second `outbox.effect` record, while receipts remain
 per-attempt. The dedupe read and the append execute under one fence acquisition,
 so concurrent same-key replays cannot both append.
 
-The production `commit` and `phase complete` paths compose the wrapper. They read
+The production `commit` and workflow-write paths compose the wrapper. They read
 HEAD once, compute the sorted normalized staged path set with the same pure
 staging computation the act uses over the same scope, and append the intent and
 its `in-flight` transition before the commit primitive runs. When an effect was

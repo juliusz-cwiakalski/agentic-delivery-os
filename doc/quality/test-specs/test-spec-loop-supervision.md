@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-LOOP-SUPERVISION
 status: Current
 created: 2026-11-19
-last_updated: 2026-11-19
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-348"]
+  related_changes: ["GH-348", "GH-436"]
   related_decisions: ["TDR-0056", "TDR-0057"]
   feature_spec: doc/spec/features/feature-loop-supervision.md
 ---
@@ -151,11 +151,11 @@ the shipped binary cannot reach the family.
   `queue claim` → `dispatch` → `merge` through the real composed command runtime
   over the delivered dispatch conformance fixtures, asserts the three real
   envelopes, the lane evidence the real dispatch appended, zero shells, zero
-  kills, zero restarts, and no `phase complete` on the deliver leg, and keeps a
+  kills, zero restarts, and no lifecycle state completion on the deliver leg, and keeps a
   live pick-deliver-merge not proven so the nine/six boundary is unchanged.
 - `tests/checks/reference-page-parity.test.ts`, `tests/structure/metrics-mounting.test.ts`,
   `tests/checks/install-conformance-mutants.test.ts`, and the help-guide coverage
-  inventory — the prompt-required set at 36 families with `sync` last, `preflight` 35th, `contract` 34th, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th, the M4
+  inventory — the prompt-required set at 39 families with `review` last, `workflow` 38th, `step` 37th, `context` 36th, `sync` 35th, `preflight` 34th, `contract` 33rd, `decisions` 32nd, `state` 31st, `push` 30th, `provider` 29th, and `loop` 28th, the M4
   reference-page root for `loop`, and a removal control that fails by name.
 
 ## Test Data

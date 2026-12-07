@@ -40,7 +40,7 @@ stdin and none prompts.
 |---|---|---|---|
 | `raised` | the finding's first event | a reader, the coder, the lint or the preflight | the finding exists |
 | `resolved` | `raised` | the fixer, with the step or a note | a claim that the fix addresses it |
-| `closed` | `resolved` | the next `review verdict` (or a recorded run) | the fix is confirmed |
+| `closed` | `resolved` | the next `review verdict` | the fix is confirmed |
 | `withdrawn` | `raised` | whoever raised it | the finding no longer stands |
 | `accepted` | `raised` | the PM; a material finding only the CEO | the change ships with it, by a reason and an expiry |
 
@@ -65,10 +65,11 @@ the preflight) carries no materiality and no round, and it never earns one.
 ## Rounds are earned
 
 A round is earned only by a material finding in the round before. The ceiling is
-two rounds, three for a large change (three phases or two flags), and a large
-change's third round also needs the goal or a decision to have changed
-(`--goal-changed`). `review rounds allowed --allow --reason <text>` records the
-PM's or the CEO's ceiling raise for one change.
+2 for the pre-code reader and 1 for the reviewer on an ordinary change, and 3 for
+either reader on a large change (three phases or two flags); a large change's
+third round also needs the goal or a decision to have changed (`--goal-changed`).
+`review rounds allowed --allow --reason <text>` records the PM's or the CEO's
+ceiling raise for one change.
 
 ## The definition of done
 

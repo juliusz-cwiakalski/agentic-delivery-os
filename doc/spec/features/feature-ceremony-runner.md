@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CEREMONY-RUNNER
 status: Current
 created: 2026-11-16
-last_updated: 2026-12-04
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The `ceremony` family and the ceremony layer: four verbs (list, run, resume, catch-up) over one declaration contract (`delivery.ceremony.declarations.v1`) with closed step, slot, verification, trigger, cadence, scope-key, recorded-trigger and verdict vocabularies plus fixed bounds; six built-in declarations (morning brief, retro evidence pass, sprint rollover, night-watch, testing-session assessment, decision-record mirror sync) executed through one runner path; deterministic intake (declaration-held scope key, note or cadence-derived window, recorded trigger provenance), artifact-verified per-step execution with read-back verification, durable `ceremony.run` and `ceremony.step` records with derived durations, phase-boundary compaction, resume from the first unverified step, and single-window catch-up with identity-based satisfaction; project declarations in one committed `<configDirectoryName>/ceremonies.yaml` document with no tooling change; the pure tier engine over the plan source's `tier` and pm-notes `variant` phase sets with a `tier-mismatch`/`unresolved-phase`/`unevaluated-trigger` finding vocabulary; the four sub-R1 retro levels with the concept's fixed note schema and follow-through-first agenda; the ceremony artifact family; and exactly two `ceremony.*` error identities under a new `ceremony` domain kind."
 links:
-  related_changes: ["GH-296", "GH-287", "GH-298", "GH-299", "GH-346", "GH-365", "GH-412", "GH-413"]
+  related_changes: ["GH-296", "GH-287", "GH-298", "GH-299", "GH-346", "GH-365", "GH-412", "GH-413", "GH-436"]
   contracts:
     - "packages/core/src/contracts/ceremony.ts"
     - "packages/core/src/contracts/ceremony-builtins.ts"
@@ -204,7 +204,7 @@ The engine answers, as data, which lifecycle phases a change's declared tier obl
 Rules:
 
 - **The variant governs.** The recorded variant supplies the phase set. When the plan source's `tier.name` disagrees with it — including a tier name outside `PLAN_KNOWN_TIERS` — the verdict carries a `tier-mismatch` finding naming both and the variant's set is effective. A projected tier cannot raise `tier-mismatch`: the projection derives its name from the same recorded variant. The engine never picks silently, never blocks delivery, and never rewrites either declaration.
-- **Declared phases narrow.** The plan source's `tier.phases` is a list of integer phase numbers resolved against the canonical eleven. Resolved ids narrow the effective set and set `phaseSetSource` to `plan.tier.phases`; an id that does not resolve produces an `unresolved-phase` finding and is not applied. A plan phase list can never introduce a phase outside the canonical vocabulary.
+- **Declared phases narrow.** The plan source's `tier.phases` is a list of integer phase numbers resolved against the canonical eleven. Resolved ids narrow the effective set and set `phaseSetSource` to `plan.tier.phases`; an id that does not resolve produces an `unresolved-phase` finding and is not applied. A plan can never introduce a phase outside the canonical vocabulary.
 - **Escalations are evidence-gated.** Only the five closed escalation triggers are evaluated; a matched trigger whose evidence is present escalates the effective tier to `full` and is recorded with the trigger and its evidence reference. A declared trigger string outside the vocabulary is reported verbatim as `unevaluated` and produces an `unevaluated-trigger` finding — never dropped, never treated as false.
 - **Verdict shape.** `effectiveTier`, `phaseSet[]` in canonical order, `phaseSetSource`, `declaredTier`, `declaredVariant`, `escalationTriggers[]` (each `matched`/`unmatched`/`unevaluated`), `escalations[]`, and `findings[]`. Findings are data, not error identities.
 - **The lever.** `lite` omits exactly `test_planning`, `delivery_planning`, and `dor_check` — three of the seven phases `MET-CEREMONY-SHARE` counts as ceremony — so tiered intake is the declared lever on the committed metric without touching work phases.

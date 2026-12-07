@@ -9,7 +9,9 @@ tool-written open-items store in the change folder. `state repair <ref>
 and it restores the canonical emission without changing a parsed value.
 `state migrate <ref> [--dry-run]` converts a change in flight from the earlier
 specification, test plan, plan and ledger to one contract, in one commit after
-a backup commit, and refuses to drop content.
+a backup commit, and refuses to drop content. `state apply <ref> --from-file
+<ops.yaml>` applies an ordered operations list as one transaction, one commit
+and one event per operation.
 
 ## Help and version
 
@@ -23,13 +25,14 @@ jaiship --version
 ```text
 jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
+jaiship state apply <ref> --from-file <ops.yaml>
 ```
 
-One verb, one work-item reference and, for `repair`, one `--file` value;
-`migrate` accepts the additive boolean `--dry-run` and no other flag. A missing
-or malformed reference, a missing `--file` on `repair`, or an undeclared flag is
-the delivered `fallback.invocation` refusal. The global `--json`, `--verbose`
-and `--pretty` flags are accepted.
+One work-item reference per verb. `repair` takes one `--file` value, `migrate`
+the additive boolean `--dry-run`, and `apply` one `--from-file` value and no
+other flag. A missing or malformed reference, a missing required flag, or an
+undeclared flag is the delivered `fallback.invocation` refusal. The global
+`--json`, `--verbose` and `--pretty` flags are accepted.
 
 ## Inputs
 
@@ -38,6 +41,7 @@ and `--pretty` flags are accepted.
 - `--file <path>` — the open-items file the `lint --open-items` target rejects
   (`repair` only).
 - `--dry-run` — print the mapping and write nothing (`migrate` only).
+- `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
 
 ## Behaviour
 
@@ -79,6 +83,13 @@ decides one of four outcomes:
   run is idempotent: the same mapping, zero bytes and no second commit.
 - `--dry-run` prints the mapping and writes nothing.
 
+`state apply` reads one operations file and applies it as one transaction:
+
+- The document is a mapping with a non-empty `operations` list. Each entry names one delivered command, `review finding add` or `contract add`, the role that owns it, and that command's fields.
+- The whole list is validated before anything is written. A schema, citation, revision or role failure refuses the whole batch with its `change.*` identity and applies none of it.
+- Finding identifiers are allocated from the next free `RFIND-<nn>` in operation order. The contract operation then runs through the delivered write transaction, every event is appended, and one commit lands with the derived subject `docs(<ref>): apply <n> operations`.
+- A failure after a write restores the capsule and the contract bytes, so ten findings never land as six. The report carries the operation count, the appended event count, the commit SHA, the contract revision and the allocated identifiers.
+
 ## Supersession
 
 `doc/planning/oss-tooling/milestones/m1/commands/state.md` states "the `state`
@@ -92,9 +103,9 @@ reference.
 A landed repair is success data (the file, the outcome, the preserved-values
 marker and the commit SHA). A migration is success data (the mapping, one commit
 after the backup SHA, the written files and the byte count; `--dry-run` returns
-the mapping with zero bytes). `change.repair.unsafe`, `change.repair.not-needed`,
-`change.migrate.loss` and `change.revision.stale` project as the delivered
-user-validation class at exit 1.
+the mapping with zero bytes). An apply is success data (the operation count, the
+event count, the commit SHA, the revision and the allocated identifiers). The
+`change.*` refusals project as the delivered user-validation class at exit 1.
 
 ## Related
 

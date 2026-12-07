@@ -9,7 +9,7 @@ created: 2026-01-09
 owners: ["engineering"]
 summary: "Comprehensive guide to Opencode AI agents and commands for manual and autopilot workflows."
 links:
-  related_changes: ["GH-185", "GH-226", "GH-242", "GH-415", "GH-416"]
+  related_changes: ["GH-185", "GH-226", "GH-242", "GH-415", "GH-416", "GH-436"]
   related_decisions: ["TDR-0084"]
 ---
 
@@ -149,7 +149,7 @@ Execute the plan one phase at a time.
 /run-plan <ref>
 ```
 
-_Action_: The agent reads the plan, implements the current phase, records plan-phase progress as pm-notes `notes:` entries (plan phase id, commit hash, test result), commits each plan phase through the `commit` primitive, and runs relevant validations (for log-heavy runs it may delegate to `@runner`). At the end of the lifecycle delivery phase it runs `phase complete <ref> delivery`.
+_Action_: The agent reads its bundle, implements the current step, records each step with `step done` (plan phase id, commit hash and test result also land as pm-notes `notes:` entries), commits each phase through the `commit --from-phase` derivation, and runs relevant validations (for log-heavy runs it may delegate to `@runner`). At the end of delivery it runs `workflow next <ref>` so the `delivery` state records its completion when its guard passes.
 
 ### Step 5: Review & Refine
 
@@ -237,7 +237,7 @@ The `@pm` orchestrates these phases (see `doc/guides/change-lifecycle.md` for de
 8. **review_fix** — Run `@reviewer`; if FAIL, fix and repeat until PASS
 9. **quality_gates** — Run builds/tests via `@runner`; fix via `@fixer` if needed
 10. **dod_check** — PM verifies all phases complete and all AC satisfied
-11. **pr_creation** — Create PR/MR via `@pr-manager`, record its URL as a pm-notes `notes:` entry, land `phase complete <ref> pr_creation`, run `push <ref>` so the lane's own last evidence commit reaches the remote, report the PR URL and the push outcome, assign to human, STOP
+11. **pr_creation** — Create PR/MR via `@pr-manager`, record its URL as a pm-notes `notes:` entry, run `workflow next <ref>` so the `pr` completion is recorded when its guard passes, run `push <ref>` so the lane's own last evidence commit reaches the remote, report the PR URL and the push outcome, assign to human, STOP
 
 > **Note**: Phases can be reopened. If PM discovers incomplete work in a later phase, PM reopens the relevant phase.
 
@@ -247,12 +247,12 @@ The `@pm` will report back when the change is ready for final verification and t
 
 Before creating/updating the PR/MR, `@pm` runs the **dod_check** phase:
 
-1. Verify all phases completed (`phase list <ref>`, cross-checked with `chg-<ref>-pm-notes.yaml`).
+1. Verify the folded state reached `pr` (`workflow status <ref>`, cross-checked with `chg-<ref>-pm-notes.yaml` and `verify change <ref>`).
 2. Verify all delivery plan phases complete (each has a `notes:` entry naming the plan phase id, commit hash, and test result).
 3. Verify all acceptance criteria satisfied.
-4. If any gap is found, reopen the appropriate phase with `phase reopen`.
+4. If any gap is found, reopen the appropriate state with `workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>`.
 
-Then `@pm` creates/updates the PR/MR via `@pr-manager`, records its URL as a pm-notes note, lands the `pr_creation` phase completion, pushes the lane's own last commit with `push <ref>`, reports the PR URL and the push outcome, and stops for user approval and manual merge.
+Then `@pm` creates/updates the PR/MR via `@pr-manager`, records its URL as a pm-notes note, runs `workflow next <ref>` so the `pr` completion is recorded, pushes the lane's own last commit with `push <ref>`, reports the PR URL and the push outcome, and stops for user approval and manual merge.
 You review and merge manually.
 
 ---

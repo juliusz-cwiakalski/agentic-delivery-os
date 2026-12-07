@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-OPEN-ITEMS-STORE
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-04
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed change-folder working state: `chg-<ref>-open-items.yaml` under `change.open-items.v1`, its closed header and per-list field sets, the within-file `ref`, the blockers/questions/owner-gates/decisions model with no next-actions list, the canonical emission that makes a hand edit detectable, the 128 KiB cap, the injected register grammar the identifier and reference rules consume, the ranked read, the writers (`blockers` change arm and `decisions`), the `lint --open-items` verdicts and the `state repair` path, and its standing as a tool-written file outside both the state ledger and the capsule."
 links:
-  related_changes: ["GH-434"]
+  related_changes: ["GH-434", "GH-436"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/change.ts"
@@ -105,7 +105,7 @@ The ranking is one pure order over the three lists: blockers first, then questio
 
 ### 3.5 Reading, linting and repair
 
-- **Readers.** `blockers list <ref>` reads the store, and `decisions add`/`close` read it before closing an item; the write transaction reads it under its lock before transforming. A read of an absent file returns the verified-empty document, never an error.
+- **Readers.** `blockers list <ref>` reads the store, `brief change <ref>` projects its ranked open items, and `decisions add`/`close` read it before closing an item; the write transaction reads it under its lock before transforming. A read of an absent file returns the verified-empty document, never an error.
 - **`lint <ref> --open-items`.** The lint target validates the stored document: an absent file reports `verdict: "absent"` (verified-empty, not a failure), a schema failure is `change.schema.invalid`, and a document that does not re-emit its canonical bytes is `change.canonical.diverges` with the remediation to run `state repair`. A conformant file reports `verdict: "valid"` with its path. The target detects and never repairs: it writes no document, acquires no lock and appends no event.
 - **`state repair <ref> --file <path>`.** The repair path is accepted only on a file the lint target rejects. It restores the canonical emission of the parsed document, preserving every parsed value: a clean file is `change.repair.not-needed`, a formatting-only divergence is repaired, and a divergence that would change a parsed value or a document that does not parse is refused `change.repair.unsafe` with the remediation to rewrite the item through a typed command. The repair commit routes through the delivered commit primitive with only the repaired file staged and carries the `Repaired-By` and `Repaired-File` trailer lines in its message body ([Commit Primitive](feature-commit-primitive.md)).
 - **A hand edit is refused on the next write.** The transaction compares the stored bytes with the committed blob before anything else and refuses `change.file.diverges`; the hand-edited bytes are never staged.
