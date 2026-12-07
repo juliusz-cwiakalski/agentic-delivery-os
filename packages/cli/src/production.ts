@@ -9142,14 +9142,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (mergeBase === undefined) return undefined;
         return gitBranches.changedPathsSince({ ref: mergeBase });
       };
+      // A declared path inside the change folder is written change-folder-relative
+      // (`code-review/review-iter-1.yaml`), and the diff names repository-relative
+      // paths, so the folder prefix is resolved once for the fallback test.
+      const changeFolderPrefix = ((): string | undefined => {
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return undefined;
+        const prefix = relativePath(cwd, located.folder).replace(/\\/gu, "/");
+        if (prefix === "" || prefix === "." || prefix.startsWith("..")) return undefined;
+        return prefix.replace(/\/+$/u, "");
+      })();
       const pathInDiff = (path: string, changed: readonly string[]): boolean => {
-        // A declared directory names its trailing slash; the diff names files
-        // under it, so the slash is dropped before the prefix test (AC-46).
+        // A declared directory matches with or without its trailing slash: the
+        // slash is dropped before the prefix test, so either form names any file
+        // beneath it (AC-46).
         const trimmed = path.replace(/^\.\//u, "").replace(/\/+$/u, "");
         if (trimmed.length === 0) return true;
-        return (
-          changed.includes(trimmed) || changed.some((entry) => entry.startsWith(`${trimmed}/`))
-        );
+        const under = (candidate: string): boolean =>
+          changed.includes(candidate) || changed.some((entry) => entry.startsWith(`${candidate}/`));
+        if (under(trimmed)) return true;
+        // A declared path that is not repository-relative names a file inside the
+        // change folder; it is resolved against the folder before the same test,
+        // so a committed `code-review/` or `code-review/review-iter-1.yaml`
+        // matches the repository-relative entry the diff names (AC-46).
+        if (changeFolderPrefix === undefined) return false;
+        if (isAbsolute(trimmed) || trimmed.startsWith("../")) return false;
+        return under(`${changeFolderPrefix}/${trimmed}`);
       };
       // A bounded, deterministic value list: up to three names then a count, never
       // prose (AC-47).

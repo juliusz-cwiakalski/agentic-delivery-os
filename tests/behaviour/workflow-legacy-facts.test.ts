@@ -79,8 +79,17 @@ const PHASES: readonly PhaseSpec[] = [
   { id: "PH-03", title: "Third", path: "src/legacy-three.ts", required: true },
 ];
 
-const CONTRACT = (ref: string, docs: readonly string[]): string =>
-  [
+const CONTRACT = (fixture: Fixture): string => {
+  const ref = fixture.ref;
+  const docs = fixture.docs;
+  // PH-03 carries the change-folder-relative declarations for the folder
+  // fixtures: `code-review/` and `code-review/review-iter-1.yaml` name files
+  // inside the change folder, never a repository-relative source file.
+  const declaredPaths = (phase: PhaseSpec): readonly string[] =>
+    phase.id === "PH-03" && fixture.folder !== undefined
+      ? [phase.path, ...fixture.folder.declared]
+      : [phase.path];
+  return [
     'schemaVersion: "change.contract.v1"',
     `changeRef: "${ref}"`,
     "revision: 1",
@@ -114,7 +123,9 @@ const CONTRACT = (ref: string, docs: readonly string[]): string =>
       `      title: "${phase.title}"`,
       '      goal: "the phase lands"',
       '      criteria: ["AC-01"]',
-      `      paths: ["${phase.path}"]`,
+      `      paths: [${declaredPaths(phase)
+        .map((path) => `"${path}"`)
+        .join(", ")}]`,
       "      steps:",
       `        - {id: "${phase.id}-S01", action: "Land the phase", verify: [{gate: "pnpm check"}]}`,
       '      verify: [{gate: "pnpm check"}]',
@@ -124,6 +135,7 @@ const CONTRACT = (ref: string, docs: readonly string[]): string =>
     "flags: {active: [], removed: [], risks: []}",
     "",
   ].join("\n");
+};
 
 type NotesEntry = { readonly phase: string; readonly commit: string };
 
@@ -194,6 +206,16 @@ type Fixture = {
   readonly ref: string;
   readonly docs: readonly string[];
   readonly missingNotesPhase?: string;
+  /**
+   * Change-folder-relative declared paths and the review file each names:
+   * `committed` writes the file before the seeding commit, so it is in the
+   * diff; otherwise the file is written after the commit and stays untracked.
+   */
+  readonly folder?: {
+    readonly declared: readonly string[];
+    readonly file: string;
+    readonly committed: boolean;
+  };
 };
 
 const MET: Fixture = {
@@ -211,8 +233,41 @@ const MISSING_DOC: Fixture = {
   ref: "GH-923",
   docs: ["doc/spec/features/feature-legacy-923.md"],
 };
+/**
+ * PH-03 declares `code-review/` and `code-review/review-iter-1.yaml`, which are
+ * change-folder-relative; the review file is committed under the folder, so both
+ * declarations resolve against the folder and match the diff entry.
+ */
+const FOLDER_COMMITTED: Fixture = {
+  ref: "GH-924",
+  docs: ["doc/spec/features/feature-legacy-924.md"],
+  folder: {
+    declared: ["code-review/", "code-review/review-iter-1.yaml"],
+    file: "code-review/review-iter-1.yaml",
+    committed: true,
+  },
+};
+/**
+ * The same declarations, the directory without its trailing slash, name a
+ * review file that is never committed, so stepsComplete stays unmet.
+ */
+const FOLDER_UNCOMMITTED: Fixture = {
+  ref: "GH-925",
+  docs: ["doc/spec/features/feature-legacy-925.md"],
+  folder: {
+    declared: ["code-review", "code-review/review-iter-1.yaml"],
+    file: "code-review/review-iter-1.yaml",
+    committed: false,
+  },
+};
 
-const FIXTURES: readonly Fixture[] = [MET, MISSING_ENTRY, MISSING_DOC];
+const FIXTURES: readonly Fixture[] = [
+  MET,
+  MISSING_ENTRY,
+  MISSING_DOC,
+  FOLDER_COMMITTED,
+  FOLDER_UNCOMMITTED,
+];
 
 const folderOf = (ref: string): string =>
   `doc/changes/2026-12/2026-12-07--${ref}--legacy-facts-probe`;
@@ -307,6 +362,13 @@ const commitPhase = (repo: string, path: string, title: string): string => {
   return git(repo, ["rev-parse", "HEAD"]).trim();
 };
 
+/** Write the change-folder review evidence at its change-folder-relative path. */
+const writeReviewFile = (repo: string, folder: string, file: string): void => {
+  const absolute = join(repo, folder, file);
+  mkdirSync(dirname(absolute), { recursive: true });
+  writeFileSync(absolute, "iteration: 1\nverdict: pass\n", "utf8");
+};
+
 const buildProbe = (): Probe => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
@@ -359,7 +421,7 @@ const buildProbe = (): Probe => {
     );
     writeFileSync(
       join(repo, folder, `chg-${fixture.ref}-contract.yaml`),
-      CONTRACT(fixture.ref, fixture.docs),
+      CONTRACT(fixture),
       "utf8",
     );
     writeFileSync(
@@ -368,6 +430,12 @@ const buildProbe = (): Probe => {
       "utf8",
     );
     writeFileSync(join(repo, folder, "events.jsonl"), legacyEvents(fixture.ref), "utf8");
+    // The committed folder fixture writes its review evidence before the seeding
+    // commit, so the file lands in the diff; the uncommitted fixture writes it
+    // after the commit and leaves it untracked.
+    if (fixture.folder !== undefined && fixture.folder.committed) {
+      writeReviewFile(repo, folder, fixture.folder.file);
+    }
     for (const page of fixture.docs) {
       if (fixture.ref === MISSING_DOC.ref) continue;
       const absolute = join(repo, page);
@@ -378,6 +446,11 @@ const buildProbe = (): Probe => {
   }
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "docs: seed the legacy change artifacts"]);
+  for (const fixture of FIXTURES) {
+    if (fixture.folder !== undefined && !fixture.folder.committed) {
+      writeReviewFile(repo, folderOf(fixture.ref), fixture.folder.file);
+    }
+  }
   const brand = SYNTHETIC_BRAND;
   const facts: ProductionCompositionFacts = {
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
@@ -541,5 +614,60 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
       "feature-legacy-923.md",
     );
     expect(eventsOf(probe.root, MISSING_DOC.ref).length).toBe(missingDocBefore);
+  }, 180_000);
+
+  test("a change-folder-relative declared path matches a file committed under the folder", async () => {
+    const probe = buildProbe();
+    const ref = FOLDER_COMMITTED.ref;
+    const before = eventsOf(probe.root, ref).length;
+
+    // `code-review/` and `code-review/review-iter-1.yaml` are declared relative
+    // to the change folder; the diff names the file's repository-relative path,
+    // so the fact is met only when the declared path is resolved against it.
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const statusData = dataOf(status);
+    expect(statusData.state).toBe("delivery");
+    expect(statusData.factSource).toBe("phase-commits");
+    expect(factById(statusData, "stepsComplete")).toMatchObject({
+      met: true,
+      source: "phase-commits",
+    });
+    expect(String(factById(statusData, "stepsComplete")?.reason)).toContain(
+      "every declared path is in the diff",
+    );
+
+    // The committed review file satisfies the guard, so delivery completes.
+    const next = await run(probe, ["workflow", "next", ref]);
+    expect(next.exitCode).toBe(0);
+    const nextData = dataOf(next);
+    expect(nextData.completed).toEqual({ state: "delivery", verdict: "pass", ordinal: 0 });
+    expect(nextData.state).toBe("review");
+    expect(eventsOf(probe.root, ref).length).toBe(before + 1);
+    expect(stepDoneCount(eventsOf(probe.root, ref))).toBe(0);
+  }, 180_000);
+
+  test("a change-folder-relative declared path that is not committed leaves delivery unmet", async () => {
+    const probe = buildProbe();
+    const ref = FOLDER_UNCOMMITTED.ref;
+    const before = eventsOf(probe.root, ref).length;
+
+    // The same declarations, the directory without its trailing slash, name a
+    // review file that is never committed, so the fact stays red and nothing is
+    // recorded.
+    const next = await run(probe, ["workflow", "next", ref]);
+    expect(next.exitCode).toBe(0);
+    const nextData = dataOf(next);
+    expect(nextData.state).toBe("delivery");
+    expect(nextData.completed).toBeUndefined();
+    expect(nextData.factSource).toBe("phase-commits");
+    expect(factById(nextData, "stepsComplete")).toMatchObject({
+      met: false,
+      source: "phase-commits",
+    });
+    expect(String(factById(nextData, "stepsComplete")?.reason)).toContain(
+      "code-review/review-iter-1.yaml",
+    );
+    expect(eventsOf(probe.root, ref).length).toBe(before);
   }, 180_000);
 });

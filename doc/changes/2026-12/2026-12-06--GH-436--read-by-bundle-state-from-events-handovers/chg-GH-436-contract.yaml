@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 107
+revision: 108
 generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -952,6 +952,9 @@ work:
           paths:
             - {path: "tests/checks/definition-surface.test.ts", edit: "add"}
           verify: [{cite: "prompt-inventory"}]
+        - id: "PH-11-S05"
+          action: "Author tests/checks/definitions-admission.test.ts so it reads the stored work section, asserts that no step action of any phase edits a path under .opencode/agents/ or .opencode/commands/ and that no step assigns definition or prompt authoring to the phase executor, and proves the assertion is not vacuous by planting a violating step"
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
       dependsOn: ["PH-09"]
       handover:
@@ -1011,28 +1014,14 @@ work:
         - "tests/behaviour/bundle-measures-amplification.test.ts"
         - "package.json"
         - "doc/spec/features/"
-        - "tests/behaviour/phase-transitions.test.ts"
-        - "tests/behaviour/phase-envelope.test.ts"
-        - "tests/behaviour/phase-completion-convergence.test.ts"
-        - "tests/behaviour/phase-session-adoption.test.ts"
-        - "tests/behaviour/defect-f4-phase-mirror.test.ts"
         - "tests/checks/agent-role-conformance.test.ts"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/lane-push-surfaces.test.ts"
-        - "tests/checks/prompt-conformance.test.ts"
         - "tests/checks/changeset-lifecycle-guidance.test.ts"
         - "tests/checks/coordinator-sequence.test.ts"
         - "tests/checks/milestone-gate.test.ts"
         - "tests/gate/changeset-precheck-wiring.test.ts"
         - "tests/gate/gate-wiring-invariants.test.ts"
-        - "tests/checks/new-code-naming.test.ts"
-        - "scripts/checks/new-code-naming.baseline.json"
-        - "tests/checks/privacy-release.test.ts"
-        - "tests/structure/changeset-additivity.test.ts"
-        - "tests/fixtures/pins/changeset-baseline.json"
-        - ".dependency-cruiser.cjs"
-        - ".changeset/gh-227-commit-primitive-minor.md"
-        - ".changeset/pm-notes-lint-minor.md"
         - {path: "code-review/", edit: "add"}
         - {path: "code-review/review-iter-1.yaml", edit: "add"}
       steps:
