@@ -6,7 +6,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-06T12:12:37.184Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-07T10:20:26.441Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -909,23 +909,23 @@ notes:
       internal-to-busy mapping fixed."
     type: risk
     date: "2026-12-07"
-  - text: "Split executed under CEO-D-198. The acceptance-admission seam is now ticket
-      #469 (T3 follow-up: the acceptance-admission seam), minted with the readiness
-      evidence from passes 3 to 5. Leaving this change: the
+  - text: "Split executed under CEO-D-198. The acceptance-admission seam is now
+      ticket #469 (T3 follow-up: the acceptance-admission seam), minted with the
+      readiness evidence from passes 3 to 5. Leaving this change: the
       acceptance-author-before-coder requirement (AC-36), PROOF-36 and its
       single-commit predicate, TC-36, the PH-01 acceptance-suite path and the
       pm-notes base-run record, DEC-26's admission modeling, AC-42's
-      closeout-auditor claim, and the DEC-18/AC-43 machinery that claimed the tool
-      proves the toolsmith dispatch. A6 keeps T3's remaining parts, which are its
-      six: bundles, the PM brief as state plus typed open items, step events and
-      the fold, handovers, the commit derived from the phase, the finding life
-      cycle and state apply, plus the workflow family, the admission pre-flight,
-      the memory-map row, host-local read telemetry, the two read-surface fixes and
-      the retirement of the phase family. Delivery now runs with a plain
-      admission: PH-01 starts with an implementation step, and the toolsmith
-      dispatch stays an operating instruction the PM carries out, not a claim the
-      tool proves. A fresh readiness pass follows on this materially narrowed
-      artifact; if it returns a new core blocker the lane stops with no further
-      pass, per the owner's budget direction."
+      closeout-auditor claim, and the DEC-18/AC-43 machinery that claimed the
+      tool proves the toolsmith dispatch. A6 keeps T3's remaining parts, which
+      are its six: bundles, the PM brief as state plus typed open items, step
+      events and the fold, handovers, the commit derived from the phase, the
+      finding life cycle and state apply, plus the workflow family, the
+      admission pre-flight, the memory-map row, host-local read telemetry, the
+      two read-surface fixes and the retirement of the phase family. Delivery
+      now runs with a plain admission: PH-01 starts with an implementation step,
+      and the toolsmith dispatch stays an operating instruction the PM carries
+      out, not a claim the tool proves. A fresh readiness pass follows on this
+      materially narrowed artifact; if it returns a new core blocker the lane
+      stops with no further pass, per the owner's budget direction."
     type: decision
     date: "2026-12-07"
