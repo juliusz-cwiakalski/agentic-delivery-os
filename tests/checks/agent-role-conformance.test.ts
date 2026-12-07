@@ -52,7 +52,8 @@ describe("TC-ADOPT-001 PM and coder use the phase family and commit primitive", 
 describe("TC-ADOPT-002 the committer is a thin executor", () => {
   test("it invokes the commit primitive", () => {
     expect(committer).toContain("commit <workItemRef>");
-    expect(committer).toContain("commit <workItemRef> --phase <phase>");
+    expect(committer).toContain("commit <workItemRef> --from-phase <id>");
+    expect(committer).not.toContain("--phase <phase>");
     expect(committer).toContain("Never run `git add`, `git commit`");
   });
 

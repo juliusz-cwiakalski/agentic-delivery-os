@@ -18,7 +18,7 @@ claude:
 <inputs>
   <optional>
     <item>workItemRef: Tracker reference (e.g., `GH-242`).</item>
-    <item>phase: The lifecycle phase when the commit is an atomic phase completion.</item>
+    <item>phase: The plan phase whose title, criteria and handover the derived commit names.</item>
     <item>outcome: Behavior or result the staged change is meant to produce.</item>
     <item>why: Supported reason for the change.</item>
     <item>verification: Checks the caller actually ran and observed.</item>
@@ -46,7 +46,7 @@ claude:
 <workflow>
   <phase name="invoke">
     <step>Resolve the work item ref from the caller context, or let the primitive resolve it from the branch/change folder.</step>
-    <step>Run `commit <workItemRef>` for a standalone commit, or `commit <workItemRef> --phase <phase>` when the caller asks for an atomic lifecycle completion.</step>
+    <step>Run `commit <workItemRef>` for a standalone commit, or `commit <workItemRef> --from-phase <id>` when the caller asks for the phase's derived message. The commit records no lifecycle completion; `workflow next` records every completion when its guard passes.</step>
     <step>Use `commit --dry-run` when the caller asks for a preview; it stages and commits nothing.</step>
   </phase>
 

@@ -60,7 +60,7 @@ const SUPERSEDED_REQUIRED: readonly { readonly retired: string; readonly deliver
     retired:
       "lifecycle commits route through the `commit` primitive (standalone or the atomic phase completion)",
     delivered:
-      "lifecycle commits route through the `commit` primitive (standalone or the atomic `commit --phase` completion)",
+      "lifecycle commits route through the `commit` primitive (standalone or the derived `commit --from-phase`)",
   },
   {
     retired: "phase state is written only through the `phase` family",

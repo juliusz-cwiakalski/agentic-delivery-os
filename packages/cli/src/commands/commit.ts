@@ -4,8 +4,9 @@
  * Grammar and the session-context guard run first; the ref is resolved from the
  * argument, then the branch, then the change folder. The command computes the
  * staging set and skeleton, delegates the single atomic act to the injected
- * runtime, and returns DM-2 data. `--phase` exercises the same atomic
- * record-plus-commit primitive as `phase complete`.
+ * runtime, and returns DM-2 data. `--phase` scopes the act to a lifecycle
+ * phase and records no lifecycle transition: the guarded `workflow next`
+ * producer is the only writer of a `phase.transition complete`.
  */
 
 import {
@@ -33,11 +34,7 @@ import {
   type StateJsonValue,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
-import {
-  type PhaseCommandRuntime,
-  type PhaseCommitExtension,
-  runPhaseCompleteForCommit,
-} from "./phase.js";
+import type { PhaseCommandRuntime, PhaseCommitExtension } from "./phase.js";
 
 /** The resolved change context read at the edge. */
 export type CommitContext = {
@@ -225,94 +222,6 @@ const phaseContextOf = (
   phaseId: string | undefined,
 ): CommitPlanPhaseContext | undefined => planPhaseForLifecycle(context.phases, phaseId);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isStringArray = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === "string");
-
-const isMessageSource = (value: unknown): value is CommitEnvelopeData["messageSource"] =>
-  value === "model" || value === "template";
-
-const isTransport = (value: unknown): value is CommitEnvelopeData["transport"] =>
-  value === "core-inference" || value === "harness-one-shot" || value === "none";
-
-const excludedFrom = (value: unknown): CommitEnvelopeData["excluded"] | undefined => {
-  if (!isRecord(value)) return undefined;
-  const { forbiddenPaths, oversizedBinaries, untrackedNotStaged, noiseStripped, scopeDrift } =
-    value;
-  if (
-    !isStringArray(forbiddenPaths) ||
-    !isStringArray(oversizedBinaries) ||
-    !isStringArray(untrackedNotStaged) ||
-    !isStringArray(noiseStripped) ||
-    !isStringArray(scopeDrift)
-  ) {
-    return undefined;
-  }
-  return { forbiddenPaths, oversizedBinaries, untrackedNotStaged, noiseStripped, scopeDrift };
-};
-
-const safetyFrom = (value: unknown): CommitEnvelopeData["safety"] | undefined => {
-  if (!isRecord(value)) return undefined;
-  if (typeof value.completed !== "boolean" || !isStringArray(value.findings)) return undefined;
-  return { completed: value.completed, findings: value.findings };
-};
-
-const telemetryFrom = (value: unknown): CommitEnvelopeData["telemetry"] | undefined => {
-  if (!isRecord(value)) return undefined;
-  if (typeof value.emitted !== "boolean") return undefined;
-  if (value.detail !== undefined && typeof value.detail !== "string") return undefined;
-  return {
-    emitted: value.emitted,
-    ...(typeof value.detail === "string" ? { detail: value.detail } : {}),
-  };
-};
-
-const internalFailure = (summary: string): { readonly error: Record<string, unknown> } => ({
-  error: { kind: "fallback", summary },
-});
-
-/** Validate the phase completion's landed data into the DM-2 envelope shape. */
-const envelopeFromPhase = (
-  changeRef: string,
-  phase: string,
-  data: Record<string, unknown>,
-): CommitEnvelopeData | undefined => {
-  if (typeof data.subject !== "string" || !isStringArray(data.stagedFiles)) return undefined;
-  const excluded = excludedFrom(data.excluded);
-  const messageSource = isMessageSource(data.messageSource) ? data.messageSource : undefined;
-  const transport = isTransport(data.transport) ? data.transport : undefined;
-  const safety = safetyFrom(data.safety);
-  const telemetry = telemetryFrom(data.telemetry);
-  if (
-    excluded === undefined ||
-    messageSource === undefined ||
-    transport === undefined ||
-    safety === undefined ||
-    telemetry === undefined
-  ) {
-    return undefined;
-  }
-  return {
-    changeRef,
-    subject: data.subject,
-    ...(typeof data.body === "string" ? { body: data.body } : {}),
-    stagedFiles: data.stagedFiles,
-    excluded,
-    ...(typeof data.commitSha === "string" ? { commitSha: data.commitSha } : {}),
-    messageSource,
-    transport,
-    atomic: true,
-    ledgerTransition: {
-      phase,
-      timestamp: typeof data.timestamp === "string" ? data.timestamp : "",
-    },
-    safety,
-    telemetry,
-  };
-};
-
 /** The phase identifiers `--from-phase` accepts: a plan phase id or `PH-<nn>`. */
 const FROM_PHASE_ID = /^(PH-[0-9]{2}|[0-9]+)$/u;
 
@@ -479,49 +388,12 @@ export const createCommitCommandDefinition = (
         ? "plan-absent"
         : undefined;
 
-    if (phaseIdFlag !== undefined && runtime.phase !== undefined && !dryRun) {
-      const completed = await runPhaseCompleteForCommit(
-        runtime.phase.runtime,
-        runtime.phase.extension,
-        { changeRef, phaseId: phaseIdFlag, noCommit: false },
-      );
-      if (!completed.ok) return { error: completed.error };
-      const data = completed.data;
-      if (data.outcome === "landed") {
-        const envelope = envelopeFromPhase(changeRef, phaseIdFlag, data);
-        if (envelope === undefined) {
-          return internalFailure("phase completion returned malformed success data");
-        }
-        const disclosure = appendCommitCapsule(runtime, {
-          changeRef,
-          ...(typeof data.commitSha === "string" ? { commitSha: data.commitSha } : {}),
-          messageSource: envelope.messageSource,
-        });
-        return {
-          data: disclosure === undefined ? envelope : { ...envelope, capsule: disclosure },
-        };
-      }
-      return {
-        data: {
-          changeRef,
-          subject: "",
-          stagedFiles: [],
-          excluded: {
-            forbiddenPaths: [],
-            oversizedBinaries: [],
-            untrackedNotStaged: [],
-            noiseStripped: [],
-            scopeDrift: [],
-          },
-          messageSource: "template" as const,
-          transport: "none" as const,
-          atomic: true,
-          ledgerTransition: { phase: phaseIdFlag, noOp: true },
-          safety: { completed: true, findings: [] },
-          telemetry: { emitted: false },
-        } satisfies CommitEnvelopeData,
-      };
-    }
+    // GH-436 RFIND-01: `--phase` no longer records a lifecycle completion. The
+    // guarded `workflow next` producer is the only writer of
+    // `phase.transition complete`; `--phase` keeps only its legitimate
+    // phase-scoped commit: the staging set is the mapped plan-phase scope, the
+    // envelope marks `atomic: true` with a `noOp` ledger transition, and no
+    // transition is written here.
 
     const scopePaths =
       phaseIdFlag === undefined

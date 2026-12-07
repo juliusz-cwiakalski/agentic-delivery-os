@@ -443,12 +443,23 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["commit"],
     "Create one commit through the commit primitive",
-    ["<binary> commit [<ref>] [--phase <phase>] [--dry-run]"],
+    ["<binary> commit [<ref>] [--phase <phase>] [--from-phase <id>] [--dry-run]"],
     [
-      ["--phase <phase>", "Complete the lifecycle phase atomically with the commit"],
+      [
+        "--phase <phase>",
+        "Scope the staging set to a lifecycle phase's plan phases (records no lifecycle completion)",
+      ],
+      [
+        "--from-phase <id>",
+        "Derive the subject and body from the stored phase title, criteria and handover",
+      ],
       ["--dry-run", "Compute the staging set and message without committing"],
     ],
-    ["<binary> commit", "<binary> commit GH-242 --phase delivery", "<binary> commit --dry-run"],
+    [
+      "<binary> commit",
+      "<binary> commit GH-436 --from-phase PH-04",
+      "<binary> commit --dry-run",
+    ],
     "commit",
   ),
   entry(
