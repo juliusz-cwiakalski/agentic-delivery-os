@@ -7,7 +7,12 @@
  * runtime. The additive `change <ref>` form serves the PM's brief as state plus
  * typed open items and reads no ledger (DEC-07, AC-07).
  */
-import { projectBrief, projectChangeBrief, renderBriefHuman } from "@delivery-os/core";
+import {
+  type BundleReadReport,
+  projectBrief,
+  projectChangeBrief,
+  renderBriefHuman,
+} from "@delivery-os/core";
 import {
   type BrandIdentity,
   type BriefPayload,
@@ -49,6 +54,8 @@ export type ChangeBriefRuntime = {
   readonly handover: (changeRef: string) => BriefChangeHandoverSummary | undefined;
   /** The folded lifecycle state, injected by the composition. */
   readonly state: (changeRef: string) => WorkflowState;
+  /** The host-local read measures (DEC-17, AC-32); absent adds no line. */
+  readonly readTelemetry?: (changeRef: string) => BundleReadReport | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -78,12 +85,14 @@ const changeHandler = (
   const openItems = runtime.openItems(ref);
   if (!openItems.ok) return changeFailure(openItems.code, openItems.detail);
   const handover = runtime.handover(ref);
+  const readTelemetry = runtime.readTelemetry?.(ref);
   return {
     data: projectChangeBrief({
       document: read.document,
       state: runtime.state(ref),
       ...(openItems.document === undefined ? {} : { openItems: openItems.document }),
       ...(handover === undefined ? {} : { handover }),
+      ...(readTelemetry === undefined ? {} : { readTelemetry }),
     }),
   };
 };

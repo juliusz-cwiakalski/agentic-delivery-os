@@ -129,6 +129,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createNodeReadTelemetryStore,
   readCommandPolicyDeclaration,
 } from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
@@ -156,6 +157,7 @@ import {
   appendDispatchLaneSync,
   artifactAdvancedSince,
   assembleHarnessLiveness,
+  type BundleReadReport,
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
@@ -163,6 +165,7 @@ import {
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
@@ -300,11 +303,11 @@ import {
   runChangeMigrate,
   runChangeWrite,
   runContractWrite,
-  runStateApply,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
   runPreflight,
+  runStateApply,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
@@ -438,7 +441,6 @@ import {
   type QueueParkRecord,
   type QueueTrackerRead,
   type QuotaTransport,
-  READ_TELEMETRY_FILE,
   REPOS_COMMAND_FAMILY,
   type ReadTelemetryRecord,
   type ReposHandoverGate,
@@ -3403,9 +3405,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readPhaseMessageFacts: (changeRef, phaseId) => {
         const read = contractRead(changeRef);
         if (!read.ok) return undefined;
-        const normalized = /^[0-9]+$/u.test(phaseId)
-          ? `PH-${phaseId.padStart(2, "0")}`
-          : phaseId;
+        const normalized = /^[0-9]+$/u.test(phaseId) ? `PH-${phaseId.padStart(2, "0")}` : phaseId;
         const phase = read.document.work.phases.find((entry) => entry.id === normalized);
         if (phase === undefined) return undefined;
         const criteria = phase.criteria.map((id) => {
@@ -8935,6 +8935,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
       state: (ref) => foldedStateOf(ref),
+      // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
+      // phase and the served-read amplification from the host-local store. Both
+      // are reported signals against their targets, never a gate; a missing or
+      // unreadable store adds no line and never refuses the brief.
+      readTelemetry: (ref): BundleReadReport | undefined => {
+        const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+        if (!read.ok || read.records.length === 0) return undefined;
+        return bundleReadReport(read.records, changeFolderBytes(ref));
+      },
     };
     // GH-436 F-5: the committed handover store. One entry per phase in
     // `chg-<ref>-handovers.yaml` under the change handover schema v1; a read
@@ -8970,10 +8979,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return { ok: true, folder: located.folder, file, bytes, document: document.document };
     };
-    // GH-436 F-1: the context bundle reads the same contract seam and writes one
-    // host-local read record per bundle or fetch. The store lives under the
-    // host state root and is never committed; a failed append never blocks the
-    // served read.
+    // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
+    // one host-local read record per bundle or fetch. The store lives under the
+    // project state root, beside the harness telemetry, and is never committed;
+    // a refused append is returned for disclosure and never blocks the served
+    // read (DEC-08, OQ-02).
     const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
       read: contractRead,
       state: (ref) => foldedStateOf(ref),
@@ -8988,21 +8998,35 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return store.ok ? handoverEntryOf(store.document, previous) : undefined;
       },
       nowIso,
-      appendRead: (record: ReadTelemetryRecord) => {
-        try {
-          const directory = join(hostRoot, "read-telemetry");
-          mkdirSync(directory, { recursive: true });
-          const path = join(directory, READ_TELEMETRY_FILE);
-          appendFileSync(path, `${JSON.stringify(record)}\n`, "utf8");
-          return { ok: true, path };
-        } catch (error) {
-          return {
-            ok: false,
-            code: "state.write.failed",
-            detail: error instanceof Error ? error.message : String(error),
-          };
-        }
+      appendRead: (record: ReadTelemetryRecord, ref: string) => {
+        const outcome = createNodeReadTelemetryStore(stateDirectory, ref).append(record);
+        return outcome.ok
+          ? { ok: true, path: outcome.path }
+          : { ok: false, code: outcome.code, detail: outcome.detail };
       },
+    };
+    // The artifact set's bytes for the served-read amplification (DEC-17): the
+    // change folder this read measured, never a committed byte.
+    const changeFolderBytes = (ref: string): number => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return 0;
+      const total = (directory: string): number => {
+        try {
+          return readdirSync(directory, { withFileTypes: true }).reduce((sum, entry) => {
+            const path = join(directory, entry.name);
+            if (entry.isDirectory()) return sum + total(path);
+            if (!entry.isFile()) return sum;
+            try {
+              return sum + statSync(path).size;
+            } catch {
+              return sum;
+            }
+          }, 0);
+        } catch {
+          return 0;
+        }
+      };
+      return total(located.folder);
     };
     // GH-436 DEC-15: the admission guard runs the preflight again on the
     // current base before the delivery state is reported and before the first
@@ -9011,7 +9035,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ref: string,
     ): Promise<
       | { readonly ok: true }
-      | { readonly ok: false; readonly code: string; readonly detail: string; readonly finding?: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly finding?: string;
+        }
     > => {
       const outcome = await runPreflight(preflightRuntime, ref);
       return outcome.ok
@@ -9371,7 +9400,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                         });
                         return { ok: true, appended: true };
                       },
-                      eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+                      eventKeys: (folder) =>
+                        readContractEvents(folder).map((event) => event.eventKey),
                       lastAppliedEventKey: (folder, kind) => {
                         const matching = readContractEvents(folder).filter(
                           (event) => event.kind === kind,

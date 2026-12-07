@@ -21,6 +21,7 @@ import {
   WORKFLOW_STATES,
   type WorkflowState,
 } from "#contracts";
+import type { BundleReadReport } from "./bundle-measures.js";
 import { rankedOpenItems } from "./change-open-items.js";
 
 /** The change-brief payload schema identifier (DEC-07). */
@@ -79,6 +80,13 @@ export type ChangeBriefPayload = {
   readonly flags: readonly ChangeBriefFlag[];
   readonly decisions: readonly ChangeBriefDecision[];
   readonly handover: ChangeBriefHandover;
+  /**
+   * The host-local read measures (DEC-17, AC-32): the fetch rate per role and
+   * phase against its reported 10 percent target, and the served-read
+   * amplification against its reported 5x target. Both are signals, never a
+   * gate, and neither carries a time.
+   */
+  readonly readTelemetry?: BundleReadReport;
   /** The sections the brief could not read; never silence (DEC-07). */
   readonly missing: readonly string[];
 };
@@ -140,6 +148,8 @@ export type ChangeBriefInput = {
   readonly openItems?: ChangeOpenItemsDocument;
   /** The last confirmed handover entry; absent is a classified absence. */
   readonly handover?: ChangeBriefHandoverInput;
+  /** The host-local read measures, folded from the store; absent adds no line. */
+  readonly readTelemetry?: BundleReadReport;
 };
 
 /**
@@ -258,6 +268,7 @@ export const projectChangeBrief = (input: ChangeBriefInput): ChangeBriefPayload 
             done: input.handover.done,
             deviations: input.handover.deviations,
           },
+    ...(input.readTelemetry === undefined ? {} : { readTelemetry: input.readTelemetry }),
     missing,
   };
 };
@@ -309,6 +320,23 @@ export const renderChangeBriefHuman = (payload: ChangeBriefPayload, binaryName: 
       ? "handover  absent"
       : `handover  ${payload.handover.phase}  done: ${listText(payload.handover.done)}  deviations: ${listText(payload.handover.deviations)}`,
   );
+  if (payload.readTelemetry !== undefined) {
+    const read = payload.readTelemetry;
+    out.push("read telemetry:");
+    out.push(
+      `  rate  ${String(read.ratePercent)}%  target ${String(read.targetPercent)}%  ${read.withinTarget ? "within" : "over"}`,
+    );
+    for (const scope of read.scopes) {
+      out.push(
+        `  ${scope.role}${scope.phase === undefined ? "" : `/${scope.phase}`}  ${String(scope.ratePercent)}%  (${String(scope.bundles)} bundles, ${String(scope.fetches)} fetches)`,
+      );
+    }
+    out.push(
+      read.amplification === null
+        ? "  amplification  absent"
+        : `  amplification  ${read.amplification.toFixed(2)}x  target <= ${String(read.amplificationTarget)}x`,
+    );
+  }
   out.push(`missing  ${listText(payload.missing)}`);
   out.push(`next  ${changeBriefNextCommand(payload.changeRef)}`);
   return out.join("\n");

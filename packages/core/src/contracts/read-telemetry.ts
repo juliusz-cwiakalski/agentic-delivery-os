@@ -42,6 +42,7 @@ export const READ_TELEMETRY_OPTIONAL_KEYS = [
   "reason",
   "revision",
   "bundleHash",
+  "bytes",
 ] as const;
 
 /** One host-local read record; the time is the tool's, never an agent's. */
@@ -55,4 +56,6 @@ export type ReadTelemetryRecord = {
   readonly reason?: string;
   readonly revision?: number;
   readonly bundleHash?: string;
+  /** The bytes a bundle served; the served-read amplification folds these. */
+  readonly bytes?: number;
 };

@@ -1504,6 +1504,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readHarnessTelemetry",
   ],
   "adapters/src/host/index.ts": ["createHostSpawnRunner", "createHostSpawnStarter"],
+  "adapters/src/host/read-telemetry-store.ts": [
+    "READ_TELEMETRY_DIRECTORY",
+    "createNodeReadTelemetryStore",
+    "readTelemetryDirectory",
+    "readTelemetryFilePath",
+  ],
   "adapters/src/host/command-policy-runner.ts": [
     "COMMAND_POLICY_DECLARATION_KEY",
     "COMMAND_POLICY_DECLARATION_PATH",
@@ -2815,6 +2821,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/brief.ts": ["projectBrief", "renderBriefHuman"],
   "core/src/domain/bundle-measures.ts": [
+    "bundleReadReport",
     "utf8ByteLength",
     "CONTEXT_BUNDLE_MEASURE_NAMES",
     "bundleSectionLines",
@@ -2828,6 +2835,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "SERVED_READ_AMPLIFICATION_TARGET",
     "BUNDLE_FETCH_RATE_TARGET",
     "computeBundleFetchRate",
+    "computeBundleFetchRates",
   ],
   "core/src/state/index.ts": ["createStateStore"],
   "core/src/domain/step-state.ts": [

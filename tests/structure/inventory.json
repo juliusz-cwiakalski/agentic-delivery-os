@@ -435,6 +435,7 @@
     "src/harness/telemetry-session-totals.ts",
     "src/host/command-policy-runner.ts",
     "src/host/index.ts",
+    "src/host/read-telemetry-store.ts",
     "src/inference/index.ts",
     "src/io/envelope-codec.ts",
     "src/io/envelope-content-policy.ts",

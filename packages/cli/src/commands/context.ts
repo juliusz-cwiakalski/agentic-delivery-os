@@ -15,19 +15,16 @@ import {
   readContextSection,
 } from "@delivery-os/core";
 import {
+  CONTEXT_BUNDLE_ROLES,
   type ContextBundleDocument,
   type ContextBundleRole,
-  CONTEXT_BUNDLE_ROLES,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
   READ_TELEMETRY_SCHEMA_ID,
   type ReadTelemetryRecord,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
-import {
-  renderContextBundleText,
-  renderContextSectionText,
-} from "../output/context-text.js";
+import { renderContextBundleText, renderContextSectionText } from "../output/context-text.js";
 
 /** One stored contract read, the same shape the `contract` family consumes. */
 export type ContextReadResult =
@@ -48,6 +45,15 @@ export type ContextReadAppend = {
   readonly code?: string;
   readonly detail?: string;
 };
+
+/**
+ * Disclose a refused record without gating the read (DEC-08, OQ-02): the
+ * warning names the refusal and the served section still answers.
+ */
+const readWarning = (outcome: ContextReadAppend | undefined): string | undefined =>
+  outcome !== undefined && !outcome.ok
+    ? `read telemetry refused (${outcome.code ?? "state.write.failed"}): ${outcome.detail ?? outcome.path ?? "no detail"}`
+    : undefined;
 
 /** Everything the `context` handlers read or write; all I/O is injected. */
 export type ContextCommandRuntime = {
@@ -72,9 +78,7 @@ const stringFlag = (
   return typeof value === "string" ? value : undefined;
 };
 
-const roleOf = (
-  flags: Readonly<Record<string, string | true>>,
-): ContextBundleRole | undefined => {
+const roleOf = (flags: Readonly<Record<string, string | true>>): ContextBundleRole | undefined => {
   const value = stringFlag(flags, "--for") ?? stringFlag(flags, "--role");
   return value !== undefined && (CONTEXT_BUNDLE_ROLES as readonly string[]).includes(value)
     ? (value as ContextBundleRole)
@@ -128,9 +132,7 @@ const bundleHandler = (
     );
   }
   if (role === undefined) {
-    return invocationFailure(
-      `context bundle requires: --for <${CONTEXT_BUNDLE_ROLES.join("|")}>`,
-    );
+    return invocationFailure(`context bundle requires: --for <${CONTEXT_BUNDLE_ROLES.join("|")}>`);
   }
   const read = runtime.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
@@ -138,17 +140,20 @@ const bundleHandler = (
   const bundle: ContextBundleDocument = buildContextBundle(
     bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
   );
-  runtime.appendRead?.(
-    {
-      schemaVersion: READ_TELEMETRY_SCHEMA_ID,
-      kind: "bundle",
-      role,
-      occurredAt: runtime.nowIso(),
-      ...(phase === undefined ? {} : { phase }),
-      revision: read.document.revision,
-      bundleHash: bundle.header.bundle,
-    },
-    ref,
+  const warning = readWarning(
+    runtime.appendRead?.(
+      {
+        schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+        kind: "bundle",
+        role,
+        occurredAt: runtime.nowIso(),
+        ...(phase === undefined ? {} : { phase }),
+        revision: read.document.revision,
+        bundleHash: bundle.header.bundle,
+        bytes: bundle.measures.bytes,
+      },
+      ref,
+    ),
   );
   return {
     data: {
@@ -157,6 +162,7 @@ const bundleHandler = (
       bundle,
       nextCommand: `context get --section <id> --role ${role}${phase === undefined ? "" : ` --phase ${phase}`}`,
     },
+    ...(warning === undefined ? {} : { warnings: [warning] }),
   };
 };
 
@@ -174,9 +180,7 @@ const getHandler = (
     );
   }
   if (role === undefined) {
-    return invocationFailure(
-      `context get requires: --role <${CONTEXT_BUNDLE_ROLES.join("|")}>`,
-    );
+    return invocationFailure(`context get requires: --role <${CONTEXT_BUNDLE_ROLES.join("|")}>`);
   }
   const read = runtime.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
@@ -187,18 +191,20 @@ const getHandler = (
   );
   const found = readContextSection(values, section);
   if (!found.ok) return changeFailure("change.schema.invalid", found.reason);
-  runtime.appendRead?.(
-    {
-      schemaVersion: READ_TELEMETRY_SCHEMA_ID,
-      kind: "fetch",
-      role,
-      occurredAt: runtime.nowIso(),
-      section,
-      reason,
-      ...(phase === undefined ? {} : { phase }),
-      revision: read.document.revision,
-    },
-    ref,
+  const warning = readWarning(
+    runtime.appendRead?.(
+      {
+        schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+        kind: "fetch",
+        role,
+        occurredAt: runtime.nowIso(),
+        section,
+        reason,
+        ...(phase === undefined ? {} : { phase }),
+        revision: read.document.revision,
+      },
+      ref,
+    ),
   );
   return {
     data: {
@@ -208,6 +214,7 @@ const getHandler = (
       value: found.value,
       nextCommand: `context get --section <id> --role ${role}`,
     },
+    ...(warning === undefined ? {} : { warnings: [warning] }),
   };
 };
 

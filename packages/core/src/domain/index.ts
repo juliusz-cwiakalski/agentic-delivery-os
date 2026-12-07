@@ -39,6 +39,29 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
+  BUNDLE_FETCH_RATE_TARGET,
+  type BundleFetchRate,
+  type BundleFetchRateRecord,
+  type BundleFetchRateScope,
+  type BundleReadReport,
+  type BundleSectionLineCounts,
+  type BundleSectionValues,
+  bundleReadReport,
+  bundleSectionLines,
+  CONTEXT_BUNDLE_MEASURE_NAMES,
+  type ContextBundleMeasureName,
+  computeBundleFetchRate,
+  computeBundleFetchRates,
+  computeBundleMeasures,
+  computeDuplicateLineShare,
+  computeWordsPerCriterion,
+  heaviestSections,
+  SERVED_READ_AMPLIFICATION_TARGET,
+  sectionLineCounts,
+  servedReadAmplification,
+  warningForBundle,
+} from "./bundle-measures.js";
+export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,
@@ -76,34 +99,6 @@ export {
   foldKindOf,
   readCapsuleFoldInputs,
 } from "./capsule-fold.js";
-export {
-  type BundleFetchRate,
-  type BundleSectionLineCounts,
-  type BundleSectionValues,
-  BUNDLE_FETCH_RATE_TARGET,
-  bundleSectionLines,
-  computeBundleFetchRate,
-  computeBundleMeasures,
-  computeDuplicateLineShare,
-  computeWordsPerCriterion,
-  CONTEXT_BUNDLE_MEASURE_NAMES,
-  type ContextBundleMeasureName,
-  heaviestSections,
-  sectionLineCounts,
-  SERVED_READ_AMPLIFICATION_TARGET,
-  servedReadAmplification,
-  warningForBundle,
-} from "./bundle-measures.js";
-export {
-  buildContextBundle,
-  type ContextBundleBuildInput,
-  contextBundleShapeOf,
-  type ContextBundleTicket,
-  contextSectionValues,
-  type ContextSectionRead,
-  readContextSection,
-  selectBundleSections,
-} from "./context-bundle.js";
 export {
   addOnMet,
   CHANGE_BRIEF_FLAG_ADD_ONS,
@@ -323,6 +318,16 @@ export {
   generateCommitMessage,
   selectCommitTransport,
 } from "./commit-transport.js";
+export {
+  buildContextBundle,
+  type ContextBundleBuildInput,
+  type ContextBundleTicket,
+  type ContextSectionRead,
+  contextBundleShapeOf,
+  contextSectionValues,
+  readContextSection,
+  selectBundleSections,
+} from "./context-bundle.js";
 export {
   type CompactOptions,
   type CompactResult,
@@ -936,9 +941,9 @@ export {
 } from "./poll-policy.js";
 export {
   citationParts,
+  type DerivedChangedLiterals,
   deriveChangedLiterals,
   deriveChangedLiteralsReport,
-  type DerivedChangedLiterals,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
   MAX_PREFLIGHT_LITERAL_OCCURRENCES,
@@ -1628,6 +1633,18 @@ export {
   observeProgress,
 } from "./loop-verdict.js";
 /**
+ * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
+ * title lint and the subject/body derivation with no model call.
+ */
+export {
+  derivePhaseCommitMessage,
+  PHASE_COMMIT_BODY_MAX_COLUMNS,
+  PHASE_COMMIT_BODY_MAX_LINES,
+  type PhaseCommitDerivation,
+  type PhaseCommitFacts,
+  phaseCommitBodyLines,
+} from "./phase-commit-message.js";
+/**
  * The project group configuration validator (GH-309 F-1, F-2, OQ-1): the
  * pinned load-time rules and the declared-member resolution helpers.
  */
@@ -1637,6 +1654,27 @@ export {
   selectProjectGroups,
   validateProjectGroupsDocument,
 } from "./project-groups.js";
+/**
+ * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
+ * the whole-list validation, the derived commit message and the transaction.
+ */
+export {
+  deriveStateApplyMessage,
+  parseStateApplyOperations,
+  runStateApply,
+  STATE_APPLY_COMMANDS,
+  type StateApplyAppendRequest,
+  type StateApplyCapsuleSnapshot,
+  type StateApplyCommand,
+  type StateApplyContractResult,
+  type StateApplyMessageEntry,
+  type StateApplyOperation,
+  type StateApplyOutcome,
+  type StateApplyParseResult,
+  type StateApplyReport,
+  type StateApplyRequest,
+  type StateApplyRuntime,
+} from "./state-apply.js";
 /** The pure steering domain (GH-298 F-1..F-10, DM-1..DM-6, DM-8). */
 export {
   buildSteerCompleteData,
@@ -1674,39 +1712,6 @@ export {
   validateSteerMessage,
   validateSteerSend,
 } from "./steer.js";
-/**
- * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
- * title lint and the subject/body derivation with no model call.
- */
-export {
-  derivePhaseCommitMessage,
-  PHASE_COMMIT_BODY_MAX_COLUMNS,
-  PHASE_COMMIT_BODY_MAX_LINES,
-  phaseCommitBodyLines,
-  type PhaseCommitDerivation,
-  type PhaseCommitFacts,
-} from "./phase-commit-message.js";
-/**
- * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
- * the whole-list validation, the derived commit message and the transaction.
- */
-export {
-  deriveStateApplyMessage,
-  parseStateApplyOperations,
-  runStateApply,
-  STATE_APPLY_COMMANDS,
-  type StateApplyAppendRequest,
-  type StateApplyCapsuleSnapshot,
-  type StateApplyCommand,
-  type StateApplyContractResult,
-  type StateApplyMessageEntry,
-  type StateApplyOperation,
-  type StateApplyOutcome,
-  type StateApplyParseResult,
-  type StateApplyReport,
-  type StateApplyRequest,
-  type StateApplyRuntime,
-} from "./state-apply.js";
 /**
  * The supervision tri-state fold (GH-295 F-2..F-4, DEC-4, DEC-5): pure
  * classification over artifact facts, the report-count derivation, the lane

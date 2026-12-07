@@ -111,7 +111,8 @@ export const bundleSectionLines = (
     }
   } else if (section === "proofs") {
     if (isRecord(value)) {
-      for (const entry of Array.isArray(value.obligations) ? value.obligations : []) itemFields(entry);
+      for (const entry of Array.isArray(value.obligations) ? value.obligations : [])
+        itemFields(entry);
       for (const entry of Array.isArray(value.tests) ? value.tests : []) itemFields(entry);
     }
   } else if (section === "work") {
@@ -233,10 +234,8 @@ export const warningForBundle = (
  * The served-read amplification: bundle bytes over the artifact set's bytes
  * (AC-32). The 5x bound is a target and a risk signal, never a merge gate.
  */
-export const servedReadAmplification = (
-  bundleBytes: number,
-  artifactSetBytes: number,
-): number => (artifactSetBytes <= 0 ? 0 : bundleBytes / artifactSetBytes);
+export const servedReadAmplification = (bundleBytes: number, artifactSetBytes: number): number =>
+  artifactSetBytes <= 0 ? 0 : bundleBytes / artifactSetBytes;
 
 /** The declared amplification bound (AC-32). */
 export const SERVED_READ_AMPLIFICATION_TARGET = 5 as const;
@@ -254,9 +253,7 @@ export type BundleFetchRate = {
 };
 
 /** Fold the host-local read records into the bundle fetch rate (AC-32). */
-export const computeBundleFetchRate = (
-  kinds: readonly ("bundle" | "fetch")[],
-): BundleFetchRate => {
+export const computeBundleFetchRate = (kinds: readonly ("bundle" | "fetch")[]): BundleFetchRate => {
   const bundles = kinds.filter((kind) => kind === "bundle").length;
   const fetches = kinds.filter((kind) => kind === "fetch").length;
   const ratePercent = bundles === 0 ? 0 : Math.round((fetches / bundles) * 100);
@@ -266,5 +263,108 @@ export const computeBundleFetchRate = (
     ratePercent,
     targetPercent: BUNDLE_FETCH_RATE_TARGET,
     withinTarget: ratePercent <= BUNDLE_FETCH_RATE_TARGET,
+  };
+};
+
+/** The part of one host-local record the fetch-rate fold reads (DEC-17). */
+export type BundleFetchRateRecord = {
+  readonly kind: "bundle" | "fetch";
+  readonly role: string;
+  readonly phase?: string;
+  readonly bytes?: number;
+};
+
+/** The fetch rate of one role and phase (DEC-17: per role and per phase). */
+export type BundleFetchRateScope = {
+  readonly role: string;
+  readonly phase?: string;
+  readonly bundles: number;
+  readonly fetches: number;
+  readonly ratePercent: number;
+  readonly targetPercent: number;
+  readonly withinTarget: boolean;
+};
+
+/**
+ * Fold the host-local store into one fetch rate per role and phase (DEC-17).
+ *
+ * A record with no phase folds into the role's phase-less scope. The scopes
+ * are ordered by role then phase so the report is deterministic, and a role
+ * with no reads is absent rather than reported as a zero it never served.
+ */
+export const computeBundleFetchRates = (
+  records: readonly BundleFetchRateRecord[],
+): readonly BundleFetchRateScope[] => {
+  const scopes = new Map<string, { role: string; phase?: string; kinds: ("bundle" | "fetch")[] }>();
+  for (const record of records) {
+    const key = `${record.role}\u0000${record.phase ?? ""}`;
+    const scope = scopes.get(key) ?? {
+      role: record.role,
+      ...(record.phase === undefined ? {} : { phase: record.phase }),
+      kinds: [],
+    };
+    scope.kinds.push(record.kind);
+    scopes.set(key, scope);
+  }
+  return [...scopes.values()]
+    .sort(
+      (left, right) =>
+        left.role.localeCompare(right.role) || (left.phase ?? "").localeCompare(right.phase ?? ""),
+    )
+    .map((scope) => {
+      const rate = computeBundleFetchRate(scope.kinds);
+      return {
+        role: scope.role,
+        ...(scope.phase === undefined ? {} : { phase: scope.phase }),
+        bundles: rate.bundles,
+        fetches: rate.fetches,
+        ratePercent: rate.ratePercent,
+        targetPercent: rate.targetPercent,
+        withinTarget: rate.withinTarget,
+      };
+    });
+};
+
+/** The reported read measures the brief carries: the rate and the amplification. */
+export type BundleReadReport = {
+  readonly scopes: readonly BundleFetchRateScope[];
+  readonly bundles: number;
+  readonly fetches: number;
+  readonly ratePercent: number;
+  readonly targetPercent: number;
+  readonly withinTarget: boolean;
+  readonly servedBytes: number;
+  readonly artifactSetBytes: number;
+  /** `null` when no bundle byte was recorded or the artifact set is empty. */
+  readonly amplification: number | null;
+  readonly amplificationTarget: number;
+};
+
+/**
+ * Fold the host-local store and the artifact set's bytes into the report
+ * (AC-32, DEC-17). Both figures are reported signals, never a gate.
+ */
+export const bundleReadReport = (
+  records: readonly BundleFetchRateRecord[],
+  artifactSetBytes: number,
+): BundleReadReport => {
+  const overall = computeBundleFetchRate(records.map((record) => record.kind));
+  const servedBytes = records
+    .filter((record) => record.kind === "bundle")
+    .reduce((total, record) => total + (record.bytes ?? 0), 0);
+  return {
+    scopes: computeBundleFetchRates(records),
+    bundles: overall.bundles,
+    fetches: overall.fetches,
+    ratePercent: overall.ratePercent,
+    targetPercent: overall.targetPercent,
+    withinTarget: overall.withinTarget,
+    servedBytes,
+    artifactSetBytes,
+    amplification:
+      servedBytes <= 0 || artifactSetBytes <= 0
+        ? null
+        : servedReadAmplification(servedBytes, artifactSetBytes),
+    amplificationTarget: SERVED_READ_AMPLIFICATION_TARGET,
   };
 };
