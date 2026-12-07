@@ -570,6 +570,10 @@ import {
   type ContractCommandRuntime,
   createContractCommandDefinition,
 } from "./commands/contract.js";
+import {
+  type ContextCommandRuntime,
+  createContextCommandDefinition,
+} from "./commands/context.js";
 import { createDaemonCommandDefinition, type DaemonCommandRuntime } from "./commands/daemon.js";
 import { createDbCommandDefinition, type DbCommandRuntime } from "./commands/db.js";
 import {
@@ -4770,6 +4774,7 @@ export type ConfigProgramOptions = {
   readonly decisions?: DecisionsCommandRuntime;
   readonly state?: StateCommandRuntime;
   readonly contract?: ContractCommandRuntime;
+  readonly context?: ContextCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6274,6 +6279,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.contract !== undefined) {
     commands.contract = createContractCommandDefinition(options.contract);
+  }
+  if (options.context !== undefined) {
+    commands.context = createContextCommandDefinition(options.context);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

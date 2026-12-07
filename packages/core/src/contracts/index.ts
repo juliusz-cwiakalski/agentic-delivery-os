@@ -845,6 +845,8 @@ export {
   type ContractCommandSlot,
   type ContractCommandSpec,
   type ContractCompactRule,
+  type ContractContextFor,
+  type ContractContextForRole,
   type ContractCriterion,
   type ContractCriterionVector,
   type ContractDecisionTaken,

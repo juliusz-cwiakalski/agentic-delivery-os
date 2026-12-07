@@ -442,6 +442,8 @@ import {
   type SeatBindingProjectionRead,
   type SeatBindingSet,
   STATUS_OWNER_ATTENTION_LABELS,
+  READ_TELEMETRY_FILE,
+  type ReadTelemetryRecord,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
   type StateStorePort,
@@ -8807,6 +8809,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       },
     };
+    // GH-436 F-1: the context bundle reads the same contract seam and writes one
+    // host-local read record per bundle or fetch. The store lives under the
+    // host state root and is never committed; a failed append never blocks the
+    // served read.
+    const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
+      read: contractRead,
+      state: () => "delivery",
+      nowIso,
+      appendRead: (record: ReadTelemetryRecord) => {
+        try {
+          const directory = join(hostRoot, "read-telemetry");
+          mkdirSync(directory, { recursive: true });
+          const path = join(directory, READ_TELEMETRY_FILE);
+          appendFileSync(path, `${JSON.stringify(record)}\n`, "utf8");
+          return { ok: true, path };
+        } catch (error) {
+          return {
+            ok: false,
+            code: "state.write.failed",
+            detail: error instanceof Error ? error.message : String(error),
+          };
+        }
+      },
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -8868,6 +8894,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       decisions: { change: changeArm },
       contract: contractRuntime,
+      context: contextRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {

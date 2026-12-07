@@ -298,6 +298,34 @@ const sectionCount = (name: (typeof CONTRACT_SECTION_ORDER)[number], value: unkn
   return "";
 };
 
+const countOf = (counts: Record<string, unknown>, key: string): number | undefined =>
+  typeof counts[key] === "number" ? (counts[key] as number) : undefined;
+
+/**
+ * The total one section carries in the machine-bounded branch, read from its
+ * `counts` member (DEC-25, AC-38). A bounded read never re-renders a body, so
+ * the total is the honest replacement for the omitted section, never `none`.
+ */
+const boundedSectionTotal = (
+  name: (typeof CONTRACT_SECTION_ORDER)[number],
+  counts: Record<string, unknown>,
+): number | undefined => {
+  if (name === "goal") return undefined;
+  if (name === "criteria") return countOf(counts, "criteria");
+  if (name === "facts") return countOf(counts, "facts");
+  if (name === "decisions") {
+    const taken = countOf(counts, "decisions") ?? countOf(counts, "taken") ?? 0;
+    const open = countOf(counts, "openQuestions") ?? 0;
+    return taken + open;
+  }
+  if (name === "proofs") {
+    return (countOf(counts, "obligations") ?? 0) + (countOf(counts, "tests") ?? 0);
+  }
+  if (name === "work") return countOf(counts, "phases");
+  if (name === "flags") return countOf(counts, "risks");
+  return undefined;
+};
+
 /** The `--since-revision` block: the sections written and the flags recorded after it. */
 const sinceLines = (since: unknown): readonly string[] => {
   if (!isRecord(since)) return [];
@@ -330,12 +358,33 @@ export const renderContractShowText = (data: unknown): string | undefined => {
     `kind ${textOf(data.kind)}`,
   ];
   if (line(data.milestone) !== undefined) out.push(`milestone ${textOf(data.milestone)}`);
+  // DEC-25 / AC-38: a machine-bounded read carries `counts` and `omitted` and no
+  // section body. Every omitted section prints its total, never `none`, and one
+  // omission line names the 65536-byte bound. An under-bound render takes the
+  // base branch byte-for-byte.
+  const counts = isRecord(sections.counts) ? sections.counts : undefined;
+  const boundedBranch = counts !== undefined && Array.isArray(sections.omitted);
   for (const name of CONTRACT_SECTION_ORDER) {
     const value = sections[name];
+    if (boundedBranch) {
+      if (name === "goal" && typeof value === "string") {
+        out.push("## goal");
+        out.push(`  statement: ${value}`);
+        continue;
+      }
+      const total = boundedSectionTotal(name, counts);
+      out.push(`## ${name}${total === undefined ? "" : ` (total ${String(total)})`}`);
+      continue;
+    }
     out.push(`## ${name}${sectionCount(name, value)}`);
     const body = sectionBody(name, value);
     if (body.length === 0) out.push("  none");
     else for (const entry of body) out.push(`  ${entry}`);
+  }
+  if (boundedBranch) {
+    out.push(
+      `omitted: the ${String(CONTRACT_SHOW_MACHINE_MAX_BYTES)}-byte machine bound was reached; every section's total is shown above and the stored contract is unchanged`,
+    );
   }
   const notes = listOf(data.notes);
   if (notes.length > 0) out.push(`notes ${String(notes.length)}`);

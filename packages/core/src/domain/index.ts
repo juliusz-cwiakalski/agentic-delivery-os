@@ -76,6 +76,34 @@ export {
   foldKindOf,
   readCapsuleFoldInputs,
 } from "./capsule-fold.js";
+export {
+  type BundleFetchRate,
+  type BundleSectionLineCounts,
+  type BundleSectionValues,
+  BUNDLE_FETCH_RATE_TARGET,
+  bundleSectionLines,
+  computeBundleFetchRate,
+  computeBundleMeasures,
+  computeDuplicateLineShare,
+  computeWordsPerCriterion,
+  CONTEXT_BUNDLE_MEASURE_NAMES,
+  type ContextBundleMeasureName,
+  heaviestSections,
+  sectionLineCounts,
+  SERVED_READ_AMPLIFICATION_TARGET,
+  servedReadAmplification,
+  warningForBundle,
+} from "./bundle-measures.js";
+export {
+  buildContextBundle,
+  type ContextBundleBuildInput,
+  contextBundleShapeOf,
+  type ContextBundleTicket,
+  contextSectionValues,
+  type ContextSectionRead,
+  readContextSection,
+  selectBundleSections,
+} from "./context-bundle.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
 export {
   acquireChangeLock,
