@@ -10,7 +10,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-07T10:23:05.415Z }
   delivery_planning: { started: null, completed: 2026-12-07T10:25:15.387Z }
   dor_check: { started: null, completed: 2026-12-07T10:29:19.867Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-07T18:53:11.874Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -909,33 +909,35 @@ notes:
       internal-to-busy mapping fixed."
     type: risk
     date: "2026-12-07"
-  - text: "Delivery progress and the two defects it exposed, recorded at the stop. Phases
-      PH-01 through PH-10 are delivered and committed (fe4a80c4, 76415b699,
-      00fb861f0, 0835ea043, 771746f, 67eddef, 34b62d716, 0d2f13245, 7bcf25722,
-      d83c0fa1e, with their carrier and evidence commits), and PH-11's definitions
-      are authored by @toolsmith and committed here. Two findings block a green,
-      reviewable end state. (1) CRITICAL, discovered by the toolsmith at the last
-      structural phase: nothing the change ships lands a state COMPLETION. With
-      the phase family retired, only workflow reopen writes phase.transition, and
-      only with operation reopen; ODR-0008 and DEC-11 say the tool records a
-      completion when its guard passes, but no producer was planned or built. The
-      fold therefore never advances, and a PM following the new definitions cannot
-      leave contract, delivery, gates, dod or pr. That makes the delivered product
-      unusable as an end-to-end lifecycle, and it is a contract gap, not a prompt
-      gap: the phase that evaluates each guard had to mount the completion write
-      and no phase does. (2) The carrier tail: the battery carries 27 red tests
-      whose files no phase declares (event-state-additivity, cross-repository
-      contract, supervision additivity and error family, port contract inventory,
+  - text: "Delivery progress and the two defects it exposed, recorded at the stop.
+      Phases PH-01 through PH-10 are delivered and committed (fe4a80c4,
+      76415b699, 00fb861f0, 0835ea043, 771746f, 67eddef, 34b62d716, 0d2f13245,
+      7bcf25722, d83c0fa1e, with their carrier and evidence commits), and
+      PH-11's definitions are authored by @toolsmith and committed here. Two
+      findings block a green, reviewable end state. (1) CRITICAL, discovered by
+      the toolsmith at the last structural phase: nothing the change ships lands
+      a state COMPLETION. With the phase family retired, only workflow reopen
+      writes phase.transition, and only with operation reopen; ODR-0008 and
+      DEC-11 say the tool records a completion when its guard passes, but no
+      producer was planned or built. The fold therefore never advances, and a PM
+      following the new definitions cannot leave contract, delivery, gates, dod
+      or pr. That makes the delivered product unusable as an end-to-end
+      lifecycle, and it is a contract gap, not a prompt gap: the phase that
+      evaluates each guard had to mount the completion write and no phase does.
+      (2) The carrier tail: the battery carries 27 red tests whose files no
+      phase declares (event-state-additivity, cross-repository contract,
+      supervision additivity and error family, port contract inventory,
       vocabulary conformance, memory lint docs, telemetry contract,
       rename-drill-doc, legacy confinement, content inventory, plus the
-      prompt-inventory fixture, contract-prompt-surfaces, contract-lifecycle-name,
-      agent-role-conformance and coordinator-sequence pins), and four definition
-      and fixture files the toolsmith had to touch are likewise undeclared. A
-      further contract revision and one remediation pass are required before the
-      quality gates can pass, and the review would certainly fail the change on
-      finding (1) first. Recorded honestly rather than papered over with
-      backfilled step events: the fold currently reads PH-01-S02 because the coder
-      delivered the step-event mechanism but recorded none of its own steps."
+      prompt-inventory fixture, contract-prompt-surfaces,
+      contract-lifecycle-name, agent-role-conformance and coordinator-sequence
+      pins), and four definition and fixture files the toolsmith had to touch
+      are likewise undeclared. A further contract revision and one remediation
+      pass are required before the quality gates can pass, and the review would
+      certainly fail the change on finding (1) first. Recorded honestly rather
+      than papered over with backfilled step events: the fold currently reads
+      PH-01-S02 because the coder delivered the step-event mechanism but
+      recorded none of its own steps."
     type: blocker
     date: "2026-12-07"
   - text: "Split executed under CEO-D-198. The acceptance-admission seam is now
@@ -960,50 +962,55 @@ notes:
     date: "2026-12-07"
   - text: >-
       Plan phase PH-01 (Declare the bundle, step, finding and handover
-      contracts) complete as phase commit fe4a80c417e9cffdc886b3acccd5508cc4b059da.
-      Steps S02 to S06 ran in declared order: S02 added the context-bundle,
-      step, review, workflow, handover and read-telemetry contracts and exported
-      them through contracts/index.ts; S03 moved the capsule envelope to
-      delivery.capsule.event.v3 with fifteen kinds and seven writers, delivered
-      the two fold rows, and registered step.done and review.finding; S04 added
-      change.event.time.forbidden to the machine and documented tables and
-      contextFor to the contract schema plus schemas/handover.schema.json; S05
-      added the executed two-writer concurrency rehearsal; S06 rebuilt packages
-      dist. Declared verify results: pnpm typecheck exit 0 (packages and
-      tests/types); schema-examples 5 pass 0 fail; capsule-conformance 5 pass 0
-      fail. Declared tests: tests/structure/capsule-contract.test.ts 11 pass 0
-      fail; tests/behaviour/event-append-concurrency-rehearsal.test.ts 1 pass 0
-      fail; tests/structure/error-table.test.ts TC-30 3 pass 0 fail. The
-      commit primitive disclosed one scope-drift path, tests/types/capsule.type-test.ts,
-      because pnpm typecheck compiles it and it pinned the old v2 writer and
-      envelope unions; it was updated with the v3 vocabularies and is the only
-      undeclared edit. Open gap for the PM, not fixed under the PH-01 path
-      rule: four mechanical count carriers still pin the outgoing totals and
-      keep pnpm test red: tests/checks/error-table-sync.test.ts (202/201 and
-      BASELINE_ROWS.length + 168 at lines 1087-1191, 1801-1889, 2005-2006),
+      contracts) complete as phase commit
+      fe4a80c417e9cffdc886b3acccd5508cc4b059da. Steps S02 to S06 ran in declared
+      order: S02 added the context-bundle, step, review, workflow, handover and
+      read-telemetry contracts and exported them through contracts/index.ts; S03
+      moved the capsule envelope to delivery.capsule.event.v3 with fifteen kinds
+      and seven writers, delivered the two fold rows, and registered step.done
+      and review.finding; S04 added change.event.time.forbidden to the machine
+      and documented tables and contextFor to the contract schema plus
+      schemas/handover.schema.json; S05 added the executed two-writer
+      concurrency rehearsal; S06 rebuilt packages dist. Declared verify results:
+      pnpm typecheck exit 0 (packages and tests/types); schema-examples 5 pass 0
+      fail; capsule-conformance 5 pass 0 fail. Declared tests:
+      tests/structure/capsule-contract.test.ts 11 pass 0 fail;
+      tests/behaviour/event-append-concurrency-rehearsal.test.ts 1 pass 0 fail;
+      tests/structure/error-table.test.ts TC-30 3 pass 0 fail. The commit
+      primitive disclosed one scope-drift path,
+      tests/types/capsule.type-test.ts, because pnpm typecheck compiles it and
+      it pinned the old v2 writer and envelope unions; it was updated with the
+      v3 vocabularies and is the only undeclared edit. Open gap for the PM, not
+      fixed under the PH-01 path rule: four mechanical count carriers still pin
+      the outgoing totals and keep pnpm test red:
+      tests/checks/error-table-sync.test.ts (202/201 and BASELINE_ROWS.length +
+      168 at lines 1087-1191, 1801-1889, 2005-2006),
       doc/spec/features/feature-metrics.md line 262 and 350 (202 entries / 201
       delivered / +168), doc/spec/features/feature-ceremony-runner.md lines 341,
       364 and 392 (202 identities), tests/behaviour/capsule-fold-inputs.test.ts
-      (the two T3-only rows are now delivered), tests/structure/event-additivity-inventory.test.ts
-      and tests/fixtures/events/additivity-baseline.json (the 13-kind baseline),
+      (the two T3-only rows are now delivered),
+      tests/structure/event-additivity-inventory.test.ts and
+      tests/fixtures/events/additivity-baseline.json (the 13-kind baseline),
       tests/behaviour/capsule-reader.test.ts line 195 (13-kind pin),
-      tests/structure/content-inventory.test.ts and tests/structure/inventory.json
-      (six new contract modules), and the other Appendix D carriers named by
-      tests/structure/error-table.test.ts. None of those paths is declared by
-      any phase, so they were reported rather than edited.
+      tests/structure/content-inventory.test.ts and
+      tests/structure/inventory.json (six new contract modules), and the other
+      Appendix D carriers named by tests/structure/error-table.test.ts. None of
+      those paths is declared by any phase, so they were reported rather than
+      edited.
     type: info
     date: "2026-12-07"
   - text: >-
       Plan phase PH-03 (Derive the PM brief from state and typed open items)
-      complete as phase commit 00fb861f0a17c1806f6f382400a895ea97f1abf2. Steps S01 and S02 ran in declared
-      order: S01 added packages/core/src/domain/change-brief.ts, the pure
-      projection that reads the one contract, the ranked typed open items, the
-      flags with their add-ons and the last handover summary, and carries no
-      timestamp, duration, token count or retrospective note by type; S02 mounted
-      `brief change <ref>` behind the shipped entrypoint through the edge and the
-      production composition, printed the state and the next allowed command, and
-      added the brief change help entry. Declared verify: pnpm typecheck exit 0.
-      Declared tests: tests/behaviour/brief-change-state.test.ts 4 pass 0 fail;
+      complete as phase commit 00fb861f0a17c1806f6f382400a895ea97f1abf2. Steps
+      S01 and S02 ran in declared order: S01 added
+      packages/core/src/domain/change-brief.ts, the pure projection that reads
+      the one contract, the ranked typed open items, the flags with their
+      add-ons and the last handover summary, and carries no timestamp, duration,
+      token count or retrospective note by type; S02 mounted `brief change
+      <ref>` behind the shipped entrypoint through the edge and the production
+      composition, printed the state and the next allowed command, and added the
+      brief change help entry. Declared verify: pnpm typecheck exit 0. Declared
+      tests: tests/behaviour/brief-change-state.test.ts 4 pass 0 fail;
       tests/behaviour/command-non-interactive.test.ts 3 pass 0 fail; step
       verifies tests/checks/id-prefix-register.test.ts and
       tests/checks/contract-schema-examples.test.ts 31 pass 0 fail; the affected
@@ -1011,8 +1018,9 @@ notes:
       tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail. Cross-phase
       carriers this phase needed, each a path the plan already declares: the
       domain barrel packages/core/src/domain/index.ts and the package barrel
-      packages/core/src/index.ts (both PH-02), and tests/structure/inventory.json
-      with tests/structure/content-inventory.test.ts (both PH-01), read under
+      packages/core/src/index.ts (both PH-02), and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (both PH-01), read under
       DEC-33's superset rule; no path outside the change's declared set was
       touched. The state still reads the composition's hardcoded `delivery`; the
       workflow fold wired in PH-04 replaces it.
@@ -1020,35 +1028,36 @@ notes:
     date: "2026-12-07"
   - text: >-
       Plan phase PH-04 (Record step state as events and fold the workflow)
-      complete as phase commit 0835ea0436a1fc3cc4c561ea70c0c873fe913a53. Steps S01 to S03 ran in declared
-      order: S01 added the step fold and the two event builders over the stable
-      identifier, with the gating append (a refused append is the command's
-      refusal and the capsule bytes are restored) and the
-      change.event.time.forbidden guard for a caller-supplied time; S02 added the
-      pure workflow fold over the change's events (nine states parameterized by
-      shape, the next step from the contract, the guards and the judgment), with
-      the delivered phase registry projected read-side onto the same nine states
-      for a change in flight; S03 mounted step done, step reopen and workflow
-      status, next and reopen behind the shipped entrypoint, with the M6
-      reference pages, the prompt-required append and every family-count pin.
-      `workflow reopen` accepts an RFIND- or a VFACT- reference and records the
-      reason in the landing commit body, because the v3 phase.transition payload
-      set declares no reason field and the change declares no contract change to
-      it. Declared verify results: pnpm typecheck exit 0;
-      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (the set reads
-      thirty-nine names with `workflow` last, after context and step). Declared
-      tests: step-done-event 5 pass, workflow-fold 4 pass, workflow-next-output 3
-      pass, event-time-refusal 4 pass. Affected suites: the seventeen
-      PINNING_FILES suites and their companion checks 242 pass 0 fail in one run,
-      including content-inventory, provider-alias-baseline, install-conformance,
-      help-guide-coverage and entrypoint-help-coverage. Cross-phase carriers this
-      phase needed, each declared by the plan: packages/core/src/domain/index.ts
-      and packages/core/src/index.ts (PH-02, the barrels the CLI imports through
-      @delivery-os/core) and tests/structure/inventory.json with
+      complete as phase commit 0835ea0436a1fc3cc4c561ea70c0c873fe913a53. Steps
+      S01 to S03 ran in declared order: S01 added the step fold and the two
+      event builders over the stable identifier, with the gating append (a
+      refused append is the command's refusal and the capsule bytes are
+      restored) and the change.event.time.forbidden guard for a caller-supplied
+      time; S02 added the pure workflow fold over the change's events (nine
+      states parameterized by shape, the next step from the contract, the guards
+      and the judgment), with the delivered phase registry projected read-side
+      onto the same nine states for a change in flight; S03 mounted step done,
+      step reopen and workflow status, next and reopen behind the shipped
+      entrypoint, with the M6 reference pages, the prompt-required append and
+      every family-count pin. `workflow reopen` accepts an RFIND- or a VFACT-
+      reference and records the reason in the landing commit body, because the
+      v3 phase.transition payload set declares no reason field and the change
+      declares no contract change to it. Declared verify results: pnpm typecheck
+      exit 0; tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (the
+      set reads thirty-nine names with `workflow` last, after context and step).
+      Declared tests: step-done-event 5 pass, workflow-fold 4 pass,
+      workflow-next-output 3 pass, event-time-refusal 4 pass. Affected suites:
+      the seventeen PINNING_FILES suites and their companion checks 242 pass 0
+      fail in one run, including content-inventory, provider-alias-baseline,
+      install-conformance, help-guide-coverage and entrypoint-help-coverage.
+      Cross-phase carriers this phase needed, each declared by the plan:
+      packages/core/src/domain/index.ts and packages/core/src/index.ts (PH-02,
+      the barrels the CLI imports through @delivery-os/core) and
+      tests/structure/inventory.json with
       tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
       superset rule. Reported, never edited, undeclared carriers that stay red:
-      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the three
-      new M6 pages and PH-02's context page read unregistered to
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the
+      three new M6 pages and PH-02's context page read unregistered to
       tests/structure/rename-drill-doc.test.ts, telemetry-contract.test.ts,
       forbidden-literals.test.ts, doc-conformance's GH-350 phase-8 row and the
       distribution guards), tests/structure/cli-edge-seam.test.ts TC-BOUND-002
@@ -1057,9 +1066,9 @@ notes:
       must gain commands/step.ts and commands/workflow.ts), and the error-table
       and capsule-inventory reds carried from PH-01 (TC-XCTR-003, TC-XCTR-007,
       TC-PORT-001, TC-SUP-046, TC-SUP-070, TC-EVT-073, TC-SYNC-001 and the two
-      feature-result-contract phrases). `workflow next` on GH-436 reads PH-01-S02
-      because PH-01 and PH-02 never wrote step events; the fold is truthful to
-      the log and no history was fabricated.
+      feature-result-contract phrases). `workflow next` on GH-436 reads
+      PH-01-S02 because PH-01 and PH-02 never wrote step events; the fold is
+      truthful to the log and no history was fabricated.
     type: info
     date: "2026-12-07"
   - text: >-
@@ -1080,11 +1089,12 @@ notes:
       it as handover.PH-<nn> by its phase field, never a transcript. DEC-13's
       tool-clock rule is enforced by the closed entry key set: an agent-typed
       time is an undeclared key and is refused. Declared verify results: pnpm
-      typecheck exit 0; pnpm build exit 0. Declared tests: step-handover-required
-      7 pass, handover-served 4 pass, served-time-format 4 pass; content-inventory
-      12 pass. Cross-phase carriers this phase needed, each declared by the plan:
-      packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
-      through @delivery-os/core/state) and tests/structure/inventory.json with
+      typecheck exit 0; pnpm build exit 0. Declared tests:
+      step-handover-required 7 pass, handover-served 4 pass, served-time-format
+      4 pass; content-inventory 12 pass. Cross-phase carriers this phase needed,
+      each declared by the plan: packages/core/src/state/index.ts (PH-04, the
+      barrel the CLI imports through @delivery-os/core/state) and
+      tests/structure/inventory.json with
       tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
       superset rule. packages/core/src/domain/contract-write.ts stayed
       unmodified: the transaction is the command's (snapshot, atomic write,
@@ -1101,31 +1111,30 @@ notes:
     date: "2026-12-07"
   - text: >-
       Plan phase PH-06 (Implement the finding life cycle and earned rounds)
-      complete as phase commit 67eddef603770c259836b1337c99653fd82ce128.
-      Steps S01 to S03 ran in declared order: S01 added the five finding
-      statuses with their declared transitions, the tool-allocated RFIND-<nn>
-      identifier, the acceptance rule (authority, a non-empty reason and an
-      expiry; a material finding only by the CEO), the withdraw-by-the-raiser
-      rule and the refusal of an illegal transition with nothing appended; S02
-      routed a finding by its ten categories (coder, contract-author or PM) and
-      decided the earned round from the material findings in the round before,
-      with the ceiling of two, three for a large change, the third needing the
-      goal or a decision to have changed, and the recorded ceiling raise; S03
-      added the open-finding rule to the definition of done projection and
-      mounted `review finding add|resolve|accept|withdraw|list`, `review rounds
-      allowed` and `review verdict` behind the shipped entrypoint, with the M6
-      reference page, the prompt-required append (thirty-nine to forty, tail
-      `review`) and every declared family-count pin. `review.finding` and the
-      round decision ride the delivered kinds: the round decision is the
-      delivered `review.verdict` (iteration and verdict), the delivered
-      `round-decision` fold input, and no wire kind was added. Declared verify
-      results: pnpm typecheck exit 0; pnpm build exit 0;
-      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (forty names,
-      `review` last). Declared tests: review-finding-resolve 4 pass,
-      review-finding-accept 4 pass, review-finding-lifecycle 6 pass,
-      definition-of-done-findings 4 pass; the twenty-three declared
-      family-count suites 201 pass 0 fail in one run; content-inventory 12 pass.
-      Cross-phase carriers this phase needed, each declared by the plan:
+      complete as phase commit 67eddef603770c259836b1337c99653fd82ce128. Steps
+      S01 to S03 ran in declared order: S01 added the five finding statuses with
+      their declared transitions, the tool-allocated RFIND-<nn> identifier, the
+      acceptance rule (authority, a non-empty reason and an expiry; a material
+      finding only by the CEO), the withdraw-by-the-raiser rule and the refusal
+      of an illegal transition with nothing appended; S02 routed a finding by
+      its ten categories (coder, contract-author or PM) and decided the earned
+      round from the material findings in the round before, with the ceiling of
+      two, three for a large change, the third needing the goal or a decision to
+      have changed, and the recorded ceiling raise; S03 added the open-finding
+      rule to the definition of done projection and mounted `review finding
+      add|resolve|accept|withdraw|list`, `review rounds allowed` and `review
+      verdict` behind the shipped entrypoint, with the M6 reference page, the
+      prompt-required append (thirty-nine to forty, tail `review`) and every
+      declared family-count pin. `review.finding` and the round decision ride
+      the delivered kinds: the round decision is the delivered `review.verdict`
+      (iteration and verdict), the delivered `round-decision` fold input, and no
+      wire kind was added. Declared verify results: pnpm typecheck exit 0; pnpm
+      build exit 0; tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail
+      (forty names, `review` last). Declared tests: review-finding-resolve 4
+      pass, review-finding-accept 4 pass, review-finding-lifecycle 6 pass,
+      definition-of-done-findings 4 pass; the twenty-three declared family-count
+      suites 201 pass 0 fail in one run; content-inventory 12 pass. Cross-phase
+      carriers this phase needed, each declared by the plan:
       packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
       through @delivery-os/core/state) and tests/structure/inventory.json with
       tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
@@ -1179,20 +1188,19 @@ notes:
       Plan phase PH-08 (Derive the phase commit subject and body) complete as
       phase commit 0d2f13245bbda008ced811a93176e1fdc9414648. Steps S01 and S02
       ran in declared order: S01 added
-      packages/core/src/domain/phase-commit-message.ts, the pure derivation
-      that reuses the delivered `phaseTitleViolation` lint and composes the
-      phase criteria then the handover's done and deviations, bounded to ten
-      lines at 72 columns; S02 added `commit --from-phase <id>` over the
-      delivered draft path in packages/cli/src/commands/commit.ts: the subject
-      is `<skeleton type>(<ref>): <phase title>` (the type is the skeleton's
-      declared type, `chore` for a plan phase with no lifecycle mapping), the
-      body is the phase criteria then the handover done and deviations,
-      messageSource is template, transport is none, and the standalone code
-      commit keeps its one model call. packages/core/src/domain/commit-act.ts
-      gained `draftPreservesRefs`, so a derived draft's own criteria
-      identifiers are validated without the invented-tracker-reference
-      rejection. Declared verify results: pnpm typecheck exit 0;
-      tests/checks/contract-schema-examples.test.ts and
+      packages/core/src/domain/phase-commit-message.ts, the pure derivation that
+      reuses the delivered `phaseTitleViolation` lint and composes the phase
+      criteria then the handover's done and deviations, bounded to ten lines at
+      72 columns; S02 added `commit --from-phase <id>` over the delivered draft
+      path in packages/cli/src/commands/commit.ts: the subject is `<skeleton
+      type>(<ref>): <phase title>` (the type is the skeleton's declared type,
+      `chore` for a plan phase with no lifecycle mapping), the body is the phase
+      criteria then the handover done and deviations, messageSource is template,
+      transport is none, and the standalone code commit keeps its one model
+      call. packages/core/src/domain/commit-act.ts gained `draftPreservesRefs`,
+      so a derived draft's own criteria identifiers are validated without the
+      invented-tracker-reference rejection. Declared verify results: pnpm
+      typecheck exit 0; tests/checks/contract-schema-examples.test.ts and
       tests/checks/id-prefix-register.test.ts 31 pass 0 fail. Declared tests:
       tests/behaviour/commit-from-phase.test.ts 2 pass 0 fail (subject, body
       order, messageSource template, no transport request) and
@@ -1207,9 +1215,9 @@ notes:
       rule: the real composition must supply `readPhaseMessageFacts` from the
       stored contract and the confirmed handover; that wiring belongs in
       packages/cli/src/edge.ts (and the production commit options), neither of
-      which PH-08 declares, so until the carrier is declared the shipped
-      `commit --from-phase` refuses `commit.phase-facts-unavailable` in
-      production while the derivation itself is proven. Declared
+      which PH-08 declares, so until the carrier is declared the shipped `commit
+      --from-phase` refuses `commit.phase-facts-unavailable` in production while
+      the derivation itself is proven. Declared
       packages/core/src/domain/commit-staging.ts stayed unmodified
       (change.paths.unmodified); `lint change GH-436` still reports only that
       declared residual.
@@ -1222,74 +1230,76 @@ notes:
       supplies `readPhaseMessageFacts` from the stored contract criteria and the
       confirmed handover, so `commit --from-phase` works through the shipped
       entrypoint. The derivation maps a numeric projected phase id to `PH-<nn>`
-      for the scope lookup and refuses an unresolved phase rather than
-      inventing a body. tests/behaviour/commit-from-phase.test.ts 3 pass 0 fail
-      (the third case composes the production program over a temp checkout and
-      asserts the derived subject, the criteria and handover body,
-      messageSource template and transport none). The pre-existing
-      error-table-sync red on `input.context.phases.find` and the
-      `change.handover.v1` comment was repaired under the union scope;
-      tests/checks/ci-checks.test.ts 48 pass 0 fail.
+      for the scope lookup and refuses an unresolved phase rather than inventing
+      a body. tests/behaviour/commit-from-phase.test.ts 3 pass 0 fail (the third
+      case composes the production program over a temp checkout and asserts the
+      derived subject, the criteria and handover body, messageSource template
+      and transport none). The pre-existing error-table-sync red on
+      `input.context.phases.find` and the `change.handover.v1` comment was
+      repaired under the union scope; tests/checks/ci-checks.test.ts 48 pass 0
+      fail.
     type: info
     date: "2026-12-07"
   - text: >-
       Plan phase PH-09 (Retire the phase family into workflow and admit
-      delivery) complete as commit 7bcf257220e4198442f5c00e7a8fef30e000958a.
-      S01 authored ODR-0008 with @decision-advisor and registered it in the
-      register and the index. S02 retired the family from the composed surface
-      (no `commands.phase` mount, no alias) and kept `workflow status` and
-      `workflow reopen` with the RFIND-/VFACT- reason; the delivered completion
-      engine remains an internal `commit --phase` seam. S03 added the admission
-      guard: `workflow next` evaluates the preflight again before the delivery
-      state and the first `step done` refuses while it is red, with the RFIND-.
-      S04 ran the five consumer suites (70 pass 0 fail) and verified the four
-      shell fallbacks are executable and invoke no CLI verb. S05 updated the
-      built lifecycle prompt and the pm-notes lint remediation text. The
+      delivery) complete as commit 7bcf257220e4198442f5c00e7a8fef30e000958a. S01
+      authored ODR-0008 with @decision-advisor and registered it in the register
+      and the index. S02 retired the family from the composed surface (no
+      `commands.phase` mount, no alias) and kept `workflow status` and `workflow
+      reopen` with the RFIND-/VFACT- reason; the delivered completion engine
+      remains an internal `commit --phase` seam. S03 added the admission guard:
+      `workflow next` evaluates the preflight again before the delivery state
+      and the first `step done` refuses while it is red, with the RFIND-. S04
+      ran the five consumer suites (70 pass 0 fail) and verified the four shell
+      fallbacks are executable and invoke no CLI verb. S05 updated the built
+      lifecycle prompt and the pm-notes lint remediation text. The
       prompt-required set is 39 names with `review` last. Declared verify exits:
       typecheck 0; lifecycle-names 0; prompt-inventory 0; schema-examples 0;
       cmd-01 0. The structure-suite verify exits 1 on 13 pre-existing failures
       from earlier phases whose carriers are declared in no phase
-      (event-state-additivity, cross-repository-contract, supervision-additivity,
-      supervision-error-family, port-contract-inventory, vocabulary-conformance,
-      memory-lint-docs, telemetry-contract, rename-drill-doc, legacy-confinement,
-      content-inventory); the same run at 4ee70ca had 16 failures and this change
-      fixed three, so PH-09 introduces none. `lint change GH-436` reports only
-      change.paths.unmodified (the PH-01 state-additivity baseline residual).
+      (event-state-additivity, cross-repository-contract,
+      supervision-additivity, supervision-error-family, port-contract-inventory,
+      vocabulary-conformance, memory-lint-docs, telemetry-contract,
+      rename-drill-doc, legacy-confinement, content-inventory); the same run at
+      4ee70ca had 16 failures and this change fixed three, so PH-09 introduces
+      none. `lint change GH-436` reports only change.paths.unmodified (the PH-01
+      state-additivity baseline residual).
     type: info
     date: "2026-12-07"
   - text: >-
       Plan phase PH-10 (Record host-local read telemetry and the pre-code reader
-      row) complete as phase commit
-      d83c0fa1e615415755995982a677729c04eb73d9. S01 moved the read store out of
-      the composition into packages/adapters/src/host/read-telemetry-store.ts:
-      one JSONL record per bundle and per fetch under the project state root
-      (stateDirectory, beside the harness telemetry and never the host root), per
-      change, with role, phase, section, reason and the tool's own time; a
-      missing state root refuses with state.root.missing and the context command
-      discloses the refusal as a warning while still serving the read, so no read
-      gates. The record gained the optional bytes key the amplification folds.
-      S02 computes the fetch rate per role and phase from that store
+      row) complete as phase commit d83c0fa1e615415755995982a677729c04eb73d9.
+      S01 moved the read store out of the composition into
+      packages/adapters/src/host/read-telemetry-store.ts: one JSONL record per
+      bundle and per fetch under the project state root (stateDirectory, beside
+      the harness telemetry and never the host root), per change, with role,
+      phase, section, reason and the tool's own time; a missing state root
+      refuses with state.root.missing and the context command discloses the
+      refusal as a warning while still serving the read, so no read gates. The
+      record gained the optional bytes key the amplification folds. S02 computes
+      the fetch rate per role and phase from that store
       (computeBundleFetchRates) and the served-read amplification
       (bundleReadReport); `brief change` now carries a readTelemetry block and
-      prints the rate against its 10 percent target and the amplification against
-      its 5x target, never as a gate. Measured on this checkout, the live
-      `brief change GH-436` printed rate 0% target 10% within and amplification
-      0.05x target <= 5x after one coder bundle. S03 added the pre-code-reader
-      row to the per-agent memory map (role, captures, no episodic memory) and a
-      note that the role adds no agent file and both profiles stay at 24 seats.
-      Declared verify: tests/checks/contract-agent-inventory.test.ts 8 pass 0
-      fail. Proofs: tests/behaviour/context-read-telemetry.test.ts and
-      tests/checks/pre-code-reader-row.test.ts 7 pass 0 fail; the affected suites
-      brief-change-state, bundle-measures-amplification, context-get-section,
-      context-bundle-ref-reviewer and served-time-format 15 pass 0 fail; and
-      tests/structure/content-inventory.test.ts 12 pass 0 fail after the new
-      module and its executable allowances were declared. Full battery: pnpm
-      typecheck and pnpm build exit 0; tests/behaviour 9605 pass 4 skip 14 fail
-      and tests/structure 2198 pass 13 fail, every failure pre-existing in the
-      surfaces earlier phases left red (entry and help counts, brief positionals,
-      project scope isolation, workflow next and the envelope pins) and none
-      naming a PH-10 file. `lint change GH-436` reports only
-      change.paths.unmodified (the PH-01 state-additivity residual);
+      prints the rate against its 10 percent target and the amplification
+      against its 5x target, never as a gate. Measured on this checkout, the
+      live `brief change GH-436` printed rate 0% target 10% within and
+      amplification 0.05x target <= 5x after one coder bundle. S03 added the
+      pre-code-reader row to the per-agent memory map (role, captures, no
+      episodic memory) and a note that the role adds no agent file and both
+      profiles stay at 24 seats. Declared verify:
+      tests/checks/contract-agent-inventory.test.ts 8 pass 0 fail. Proofs:
+      tests/behaviour/context-read-telemetry.test.ts and
+      tests/checks/pre-code-reader-row.test.ts 7 pass 0 fail; the affected
+      suites brief-change-state, bundle-measures-amplification,
+      context-get-section, context-bundle-ref-reviewer and served-time-format 15
+      pass 0 fail; and tests/structure/content-inventory.test.ts 12 pass 0 fail
+      after the new module and its executable allowances were declared. Full
+      battery: pnpm typecheck and pnpm build exit 0; tests/behaviour 9605 pass 4
+      skip 14 fail and tests/structure 2198 pass 13 fail, every failure
+      pre-existing in the surfaces earlier phases left red (entry and help
+      counts, brief positionals, project scope isolation, workflow next and the
+      envelope pins) and none naming a PH-10 file. `lint change GH-436` reports
+      only change.paths.unmodified (the PH-01 state-additivity residual);
       packages/core/src/state/index.ts stayed unmodified because the fold lives
       with the store's consumer.
     type: info
