@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 74
+revision: 75
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -797,6 +797,11 @@ work:
         - "tests/behaviour/pm-notes-lint-divergence.test.ts"
         - "tests/behaviour/entrypoint-help.test.ts"
         - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/projects-scope-isolation.test.ts"
+        - "tests/behaviour/projects-identity.test.ts"
+        - "tests/behaviour/projects-state-placement.test.ts"
+        - "tests/behaviour/projects-host-index.test.ts"
+        - "scripts/checks/retired-phase-callers.ts"
       steps:
         - id: "PH-09-S01"
           action: "Author ODR-0008 with @decision-advisor and register it in the register and the index"
