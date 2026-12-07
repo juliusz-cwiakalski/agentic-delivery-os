@@ -433,8 +433,9 @@ const buildProbe = (): Probe => {
     // The committed folder fixture writes its review evidence before the seeding
     // commit, so the file lands in the diff; the uncommitted fixture writes it
     // after the commit and leaves it untracked.
-    if (fixture.folder !== undefined && fixture.folder.committed) {
-      writeReviewFile(repo, folder, fixture.folder.file);
+    const folderSpec = fixture.folder;
+    if (folderSpec?.committed) {
+      writeReviewFile(repo, folder, folderSpec.file);
     }
     for (const page of fixture.docs) {
       if (fixture.ref === MISSING_DOC.ref) continue;
@@ -447,8 +448,9 @@ const buildProbe = (): Probe => {
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "docs: seed the legacy change artifacts"]);
   for (const fixture of FIXTURES) {
-    if (fixture.folder !== undefined && !fixture.folder.committed) {
-      writeReviewFile(repo, folderOf(fixture.ref), fixture.folder.file);
+    const folderSpec = fixture.folder;
+    if (folderSpec !== undefined && !folderSpec.committed) {
+      writeReviewFile(repo, folderOf(fixture.ref), folderSpec.file);
     }
   }
   const brand = SYNTHETIC_BRAND;
