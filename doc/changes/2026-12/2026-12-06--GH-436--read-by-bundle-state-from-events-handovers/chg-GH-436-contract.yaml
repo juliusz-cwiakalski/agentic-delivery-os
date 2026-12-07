@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 72
+revision: 73
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -395,6 +395,7 @@ work:
         - "tests/structure/cross-repository-contract.test.ts"
         - "tests/structure/supervision-error-family.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-01-S02"
           action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts"
@@ -680,6 +681,8 @@ work:
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
         - "tests/structure/vocabulary-conformance.test.ts"
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/fixtures/events/mount-mutants.ts"
       steps:
         - id: "PH-06-S01"
           action: "Record the five finding statuses with their authority, their reason and their expiry"
@@ -792,6 +795,8 @@ work:
         - "tests/structure/loop-production-session.test.ts"
         - "tests/checks/contract-lifecycle-name.test.ts"
         - "tests/behaviour/pm-notes-lint-divergence.test.ts"
+        - "tests/behaviour/entrypoint-help.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
       steps:
         - id: "PH-09-S01"
           action: "Author ODR-0008 with @decision-advisor and register it in the register and the index"
