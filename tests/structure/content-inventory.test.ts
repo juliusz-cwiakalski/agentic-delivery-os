@@ -2265,6 +2265,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "selectPruneCandidates",
     "renderSessionAdminHuman",
   ],
+  "core/src/domain/phase-commit-message.ts": [
+    "PHASE_COMMIT_BODY_MAX_COLUMNS",
+    "PHASE_COMMIT_BODY_MAX_LINES",
+    "derivePhaseCommitMessage",
+    "phaseCommitBodyLines",
+  ],
   "core/src/domain/plan-diff.ts": ["computePlanDiff"],
   "core/src/domain/plan-overlap.ts": ["computePlanOverlap"],
   "core/src/domain/plan-paths.ts": [

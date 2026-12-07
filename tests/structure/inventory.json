@@ -247,6 +247,7 @@
     "src/domain/metrics.ts",
     "src/domain/owner-gate-sla.ts",
     "src/domain/owner-hold.ts",
+    "src/domain/phase-commit-message.ts",
     "src/domain/plan-diff.ts",
     "src/domain/plan-members.ts",
     "src/domain/plan-overlap.ts",

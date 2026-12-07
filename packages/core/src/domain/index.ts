@@ -1675,6 +1675,18 @@ export {
   validateSteerSend,
 } from "./steer.js";
 /**
+ * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
+ * title lint and the subject/body derivation with no model call.
+ */
+export {
+  derivePhaseCommitMessage,
+  PHASE_COMMIT_BODY_MAX_COLUMNS,
+  PHASE_COMMIT_BODY_MAX_LINES,
+  phaseCommitBodyLines,
+  type PhaseCommitDerivation,
+  type PhaseCommitFacts,
+} from "./phase-commit-message.js";
+/**
  * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
  * the whole-list validation, the derived commit message and the transaction.
  */

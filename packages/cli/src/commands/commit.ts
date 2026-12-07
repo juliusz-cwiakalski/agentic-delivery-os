@@ -13,6 +13,8 @@ import {
   type CommitActRequest,
   type CommitTransportPorts,
   capsuleDisclosureOf,
+  derivePhaseCommitMessage,
+  type PhaseCommitFacts,
   resolveCommitSkeleton,
   templateCommitMessage,
 } from "@delivery-os/core";
@@ -61,6 +63,14 @@ export type CommitCommandRuntime = {
     | undefined
     | Promise<{ readonly ref: string; readonly refSource: CommitRefSource } | undefined>;
   readonly readContext: (changeRef: string) => Promise<CommitContext> | CommitContext;
+  /**
+   * The stored phase and its confirmed handover in one call (GH-436 F-8,
+   * RSK-08): absent refuses `--from-phase` rather than inventing a body.
+   */
+  readonly readPhaseMessageFacts?: (
+    changeRef: string,
+    phaseId: string,
+  ) => Promise<PhaseCommitFacts> | PhaseCommitFacts;
   readonly runAct: (request: CommitActRequest) => Promise<CommitActOutcome>;
   readonly currentHead: () => Promise<string | undefined>;
   readonly phase?: {
@@ -303,13 +313,107 @@ const envelopeFromPhase = (
   };
 };
 
+/** The phase identifiers `--from-phase` accepts: a plan phase id or `PH-<nn>`. */
+const FROM_PHASE_ID = /^(PH-[0-9]{2}|[0-9]+)$/u;
+
+/**
+ * `commit --from-phase <id>` (GH-436 F-8, AC-12): the subject and body are the
+ * stored phase's own, derived with no model call, and the act reports
+ * `messageSource: template` with no transport selected.
+ */
+const fromPhaseHandler = async (
+  runtime: CommitCommandRuntime,
+  input: {
+    readonly changeRef: string;
+    readonly phaseId: string;
+    readonly refSource: CommitRefSource;
+    readonly context: CommitContext;
+    readonly dryRun: boolean;
+  },
+): Promise<Record<string, unknown>> => {
+  const reader = runtime.readPhaseMessageFacts;
+  if (reader === undefined) {
+    return commitFailure(
+      "commit.phase-facts-unavailable",
+      "the --from-phase facts reader is not configured; supply one or omit --from-phase",
+    );
+  }
+  const facts = await reader(input.changeRef, input.phaseId);
+  const skeleton = resolveCommitSkeleton({
+    ref: input.changeRef,
+    refSource: input.refSource,
+    phaseId: input.phaseId,
+  });
+  const derived = derivePhaseCommitMessage(facts, skeleton.type);
+  if (!derived.ok) {
+    return {
+      error: { kind: "change", code: derived.code, summary: derived.detail },
+    };
+  }
+  const planPhase = input.context.phases.find((entry) => entry.phaseId === input.phaseId);
+  const folder = runtime.readChangeFolder?.(input.changeRef);
+  const scopePaths = [
+    ...(planPhase?.declaredScopePaths ?? []),
+    ...(folder === undefined ? [] : [folder]),
+  ];
+  const scopeSource: CommitScopeSource =
+    !input.context.planPresent || planPhase === undefined ? "plan-absent" : "plan-phase";
+  const baselineHead = (await runtime.currentHead()) ?? "";
+  const act = await runtime.runAct({
+    mode: "phase",
+    skeleton,
+    scope: { paths: scopePaths, source: scopeSource },
+    ...(planPhase?.summary === undefined ? {} : { planSummary: planPhase.summary }),
+    requiresBody: true,
+    dryRun: input.dryRun,
+    baselineHead,
+    draft: derived.message,
+    draftPreservesRefs: true,
+  });
+  if (act.kind === "failure") {
+    return commitFailure(act.code, act.detail, {
+      ...(act.findings === undefined ? {} : { findings: act.findings }),
+      ...(act.excluded === undefined ? {} : { excluded: act.excluded }),
+    });
+  }
+  if (act.kind === "no-pending-work") {
+    if (input.dryRun) {
+      return {
+        data: {
+          changeRef: input.changeRef,
+          subject: derived.message.subject,
+          ...(derived.message.body === undefined ? {} : { body: derived.message.body }),
+          stagedFiles: [],
+          excluded: act.excluded,
+          messageSource: "template",
+          transport: "none",
+          atomic: true,
+          dryRun: true,
+          commitSkipped: "skipped-no-pending-work",
+          safety: { completed: true, findings: [] },
+          telemetry: { emitted: false },
+        } satisfies CommitEnvelopeData,
+      };
+    }
+    return commitFailure("commit.staging-blocked-untracked", undefined, { excluded: act.excluded });
+  }
+  const disclosure = appendCommitCapsule(runtime, {
+    changeRef: input.changeRef,
+    ...(act.commitSha === undefined ? {} : { commitSha: act.commitSha }),
+    ...(baselineHead.length === 0 ? {} : { parentSha: baselineHead }),
+    messageSource: act.messageSource,
+  });
+  const envelope = dataFor({ changeRef: input.changeRef, act, atomic: true });
+  return { data: disclosure === undefined ? envelope : { ...envelope, capsule: disclosure } };
+};
+
 /** Build the commit command definition over the injected runtime. */
 export const createCommitCommandDefinition = (
   runtime: CommitCommandRuntime,
 ): CommandDefinition => ({
   positionals: { max: 1 },
   flags: ["--dry-run"],
-  requiresValue: ["--phase"],
+  requiresValue: ["--phase", "--from-phase"],
   humanSuccess: true,
   handler: async ({ positionals, flags }) => {
     const [explicitRef, ...extra] = positionals;
@@ -322,6 +426,14 @@ export const createCommitCommandDefinition = (
     if (phaseIdFlag !== undefined && !isCanonicalPhase(phaseIdFlag)) {
       return failure(`phase "${phaseIdFlag}" is not one of the canonical lifecycle phases`);
     }
+    const fromPhaseFlag = flags["--from-phase"];
+    const fromPhaseId = typeof fromPhaseFlag === "string" ? fromPhaseFlag : undefined;
+    if (fromPhaseId !== undefined && !FROM_PHASE_ID.test(fromPhaseId)) {
+      return failure(`"--from-phase" needs a plan phase id or PH-<nn>, not "${fromPhaseId}"`);
+    }
+    if (fromPhaseId !== undefined && phaseIdFlag !== undefined) {
+      return failure("--phase and --from-phase are not combined");
+    }
     const dryRun = flags["--dry-run"] === true;
 
     const resolved =
@@ -331,6 +443,15 @@ export const createCommitCommandDefinition = (
     if (resolved === undefined) return failure("no work item ref is resolvable");
     const changeRef = resolved.ref;
     const context = await runtime.readContext(changeRef);
+    if (fromPhaseId !== undefined) {
+      return fromPhaseHandler(runtime, {
+        changeRef,
+        phaseId: fromPhaseId,
+        refSource: resolved.refSource,
+        context,
+        dryRun,
+      });
+    }
     const phaseId = phaseIdFlag ?? context.currentPhaseId;
     const planPhase = phaseContextOf(context, phaseId);
     const phaseCentric = phaseIdFlag !== undefined;
