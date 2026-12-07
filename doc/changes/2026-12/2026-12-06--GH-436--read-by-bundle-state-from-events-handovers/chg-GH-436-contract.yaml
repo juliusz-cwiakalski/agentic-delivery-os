@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 54
+revision: 55
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -712,6 +712,8 @@ work:
       criteria: ["AC-33"]
       paths:
         - "doc/spec/features/"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-ceremony-runner.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/"
         - "doc/planning/oss-tooling/cli-command-registry.md"
         - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
