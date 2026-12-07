@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 78
+revision: 79
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -907,15 +907,13 @@ work:
         - "doc/quality/test-specs/test-spec-resident-daemon.md"
         - "doc/quality/test-specs/test-spec-dispatch-engine.md"
         - "doc/quality/test-specs/test-spec-loop-supervision.md"
-        - ".changeset/gh-227-commit-primitive-minor.md"
-        - ".changeset/pm-notes-lint-minor.md"
         - {path: ".changeset/gh-436-read-by-bundle-state-from-events-handovers-minor.md", edit: "add"}
       steps:
         - id: "PH-12-S01"
           action: "Write the bundle, workflow and finding pages and reconcile the affected current-truth pages, feature-event-taxonomy.md among them, plus the glossary and the three quality test-specs that still name the retired verbs, and reconcile the scaffold page whose unchanged-job-set line the narrowing makes true again by naming #467 as the home of the CI wiring"
           verify: [{cite: "help-pages"}]
         - id: "PH-12-S02"
-          action: "Update the reference pages, the command registry, the index rows, the two live changesets and the new one, and the four live guides that still instruct phase complete, list or reopen"
+          action: "Update the reference pages, the command registry, the index rows and this change's own changeset, and the four live guides that still instruct phase complete, list or reopen; a pre-existing changeset is not edited, per TC-RELEASE-001"
           verify: [{cite: "help-pages"}]
       verify: [{cite: "help-pages"}]
       dependsOn: ["PH-09", "PH-11"]
