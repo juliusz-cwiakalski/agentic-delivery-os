@@ -63,18 +63,24 @@ describe("TC-EVT-074 additivity inventory", () => {
     expect(digest).toBe(baseline.lockfileSha256);
   });
 
-  test("the capsule event vocabulary is the declared thirteen-kind set", () => {
+  test("the capsule event vocabulary is the declared fifteen-kind set", () => {
     expect([...CAPSULE_EVENT_KINDS]).toEqual([...baseline.capsuleEventKinds]);
   });
 
-  test("no outbox effect kind was added; the telemetry/metric contract files are exactly the three", () => {
+  test("no outbox effect kind was added; the telemetry/metric contract files are exactly the four", () => {
     expect([...EFFECT_KINDS]).toEqual([...baseline.effectKinds]);
     const telemetry = readdirSync(join(ROOT, "packages/core/src/contracts")).filter((file) =>
       /telemetry|metric|trace/iu.test(file),
     );
     // GH-291 declares the telemetry v2 contract beside the delivered harness one;
     // GH-299 declares the metrics read-side vocabulary, which carries no effect kind.
-    expect(telemetry.sort()).toEqual(["harness-telemetry.ts", "metrics.ts", "telemetry.ts"]);
+    // GH-436 adds the host-local read-telemetry contract, which carries no effect kind.
+    expect(telemetry.sort()).toEqual([
+      "harness-telemetry.ts",
+      "metrics.ts",
+      "read-telemetry.ts",
+      "telemetry.ts",
+    ]);
   });
 
   test("the state tier's file set adds only the declared telemetry storage", () => {

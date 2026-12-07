@@ -192,7 +192,7 @@ describe("TC-CAP-003 append-only reader guards", () => {
       for (const name of names) {
         expect(/truncate|repair|rewrite|compact|reorder/i.test(name)).toBe(false);
       }
-      expect(CAPSULE_EVENT_KINDS.length).toBe(13);
+      expect(CAPSULE_EVENT_KINDS.length).toBe(15);
     } finally {
       tree.cleanup();
     }
