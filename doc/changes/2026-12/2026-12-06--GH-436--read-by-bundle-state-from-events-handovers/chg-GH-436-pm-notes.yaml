@@ -1033,3 +1033,40 @@ notes:
       the log and no history was fabricated.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-05 (Compose and confirm the phase handover) complete as
+      phase commit 771746fa0d8560c012d4aa9898ff41a03f5d88a7. Steps S01 to S03
+      ran in declared order: S01 added the pure handover draft over the phase's
+      events (done from the landed steps, deviations from the reopens, openRisks
+      from the gate failures inside the phase's step window, nextInputs from the
+      contract) and the `step handover --phase` verb that prints the four
+      fields; S02 landed the confirmed entry with the last `step done` in one
+      transaction (the handover file written atomically, then the gating
+      step.done carrying its file name, then one commit of both files, and every
+      refusal restores the previous handover bytes and the capsule bytes),
+      refusing a handover while another step of the phase is open, an entry over
+      its 1 KB bound (change.budget.exceeded), an entry phase that is not the
+      step's phase, and any evidence run the tool did not record; S03 served the
+      previous phase's confirmed entry in the next phase's bundle and addressed
+      it as handover.PH-<nn> by its phase field, never a transcript. DEC-13's
+      tool-clock rule is enforced by the closed entry key set: an agent-typed
+      time is an undeclared key and is refused. Declared verify results: pnpm
+      typecheck exit 0; pnpm build exit 0. Declared tests: step-handover-required
+      8 pass, handover-served 4 pass, served-time-format 4 pass; content-inventory
+      12 pass. Cross-phase carriers this phase needed, each declared by the plan:
+      packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
+      through @delivery-os/core/state) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. packages/core/src/domain/contract-write.ts stayed
+      unmodified: the transaction is the command's (snapshot, atomic write,
+      gating append, one commit, restore on refusal), so the declared path is
+      reported unmodified (change.paths.unmodified, the only lint code left).
+      Reported, never edited, undeclared carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the new
+      M6 pages read unregistered to the rename-drill, telemetry-contract,
+      forbidden-literals, doc-conformance and distribution guards) and
+      tests/structure/cli-edge-seam.test.ts TC-BOUND-002 (the humanText family
+      list has not gained context, step, workflow or the coming review family);
+      it is a PH-04-declared path, reported rather than edited here.
+    type: info
+    date: "2026-12-07"
