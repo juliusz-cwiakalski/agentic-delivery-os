@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 59
+revision: 60
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -625,6 +625,37 @@ work:
         - {path: "tests/behaviour/review-finding-accept.test.ts", edit: "add"}
         - {path: "tests/behaviour/review-finding-lifecycle.test.ts", edit: "add"}
         - {path: "tests/behaviour/definition-of-done-findings.test.ts", edit: "add"}
+        - "scripts/checks/help-guide-coverage.ts"
+        - {path: "doc/planning/oss-tooling/milestones/m6/commands/review.md", edit: "add"}
+        - "doc/00-index.md"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/checks/contract-prompt-inventory.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
+        - "tests/structure/install-conformance.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Record the five finding statuses with their authority, their reason and their expiry"
