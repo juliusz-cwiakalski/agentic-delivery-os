@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 62
+revision: 63
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -388,6 +388,7 @@ work:
         - "tests/behaviour/ceremony-nonregression.test.ts"
         - "tests/behaviour/contract-events.test.ts"
         - "doc/spec/features/feature-capsule.md"
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-01-S02"
           action: "Define the bundle, step, finding, workflow, handover and read-telemetry contracts"
