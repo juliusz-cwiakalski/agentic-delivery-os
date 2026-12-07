@@ -361,7 +361,8 @@ const fromPhaseHandler = async (
   // lookup reads either spelling rather than degrading to `plan-absent`.
   const numericPhaseId = /^PH-([0-9]{2})$/u.exec(input.phaseId)?.[1];
   const planPhaseId = numericPhaseId === undefined ? undefined : String(Number(numericPhaseId));
-  const planPhase = input.context.phases.find(
+  const { phases } = input.context;
+  const planPhase = phases.find(
     (entry) => entry.phaseId === input.phaseId || entry.phaseId === planPhaseId,
   );
   const folder = runtime.readChangeFolder?.(input.changeRef);

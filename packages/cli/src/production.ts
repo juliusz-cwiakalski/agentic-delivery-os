@@ -8936,8 +8936,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       state: (ref) => foldedStateOf(ref),
     };
     // GH-436 F-5: the committed handover store. One entry per phase in
-    // `chg-<ref>-handovers.yaml` under `change.handover.v1`; a read never
-    // creates the file and an unreadable file is a classified refusal.
+    // `chg-<ref>-handovers.yaml` under the change handover schema v1; a read
+    // never creates the file and an unreadable file is a classified refusal.
     const readHandoverDocument = (
       ref: string,
     ):
