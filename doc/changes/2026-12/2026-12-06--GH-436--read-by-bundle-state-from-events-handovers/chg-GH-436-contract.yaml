@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 53
+revision: 54
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -420,6 +420,8 @@ work:
         - {path: "tests/behaviour/context-bundle-ref-reviewer.test.ts", edit: "add"}
         - {path: "tests/behaviour/bundle-measures-amplification.test.ts", edit: "add"}
         - {path: "tests/behaviour/contract-show-bounded-render.test.ts", edit: "add"}
+        - "packages/core/src/contracts/contract.ts"
+        - "packages/core/src/domain/contract-document.ts"
       steps:
         - id: "PH-02-S01"
           action: "Implement the filtering algorithm, the section set and the deterministic hash over the contract"
