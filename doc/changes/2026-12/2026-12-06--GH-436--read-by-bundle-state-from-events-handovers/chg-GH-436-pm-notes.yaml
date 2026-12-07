@@ -964,3 +964,28 @@ notes:
       any phase, so they were reported rather than edited.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-03 (Derive the PM brief from state and typed open items)
+      complete as phase commit PENDING_SHA. Steps S01 and S02 ran in declared
+      order: S01 added packages/core/src/domain/change-brief.ts, the pure
+      projection that reads the one contract, the ranked typed open items, the
+      flags with their add-ons and the last handover summary, and carries no
+      timestamp, duration, token count or retrospective note by type; S02 mounted
+      `brief change <ref>` behind the shipped entrypoint through the edge and the
+      production composition, printed the state and the next allowed command, and
+      added the brief change help entry. Declared verify: pnpm typecheck exit 0.
+      Declared tests: tests/behaviour/brief-change-state.test.ts 4 pass 0 fail;
+      tests/behaviour/command-non-interactive.test.ts 3 pass 0 fail; step
+      verifies tests/checks/id-prefix-register.test.ts and
+      tests/checks/contract-schema-examples.test.ts 31 pass 0 fail; the affected
+      suites tests/structure/content-inventory.test.ts 12 pass 0 fail and
+      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail. Cross-phase
+      carriers this phase needed, each a path the plan already declares: the
+      domain barrel packages/core/src/domain/index.ts and the package barrel
+      packages/core/src/index.ts (both PH-02), and tests/structure/inventory.json
+      with tests/structure/content-inventory.test.ts (both PH-01), read under
+      DEC-33's superset rule; no path outside the change's declared set was
+      touched. The state still reads the composition's hardcoded `delivery`; the
+      workflow fold wired in PH-04 replaces it.
+    type: info
+    date: "2026-12-07"

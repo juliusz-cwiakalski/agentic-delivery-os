@@ -435,15 +435,15 @@ import {
   type QueueParkRecord,
   type QueueTrackerRead,
   type QuotaTransport,
+  READ_TELEMETRY_FILE,
   REPOS_COMMAND_FAMILY,
+  type ReadTelemetryRecord,
   type ReposHandoverGate,
   renderPriorIdentityNotice,
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
   type SeatBindingSet,
   STATUS_OWNER_ATTENTION_LABELS,
-  READ_TELEMETRY_FILE,
-  type ReadTelemetryRecord,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
   type StateStorePort,
@@ -8809,6 +8809,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       },
     };
+    // GH-436 F-3: the PM brief as state plus typed open items. The brief reads
+    // the one contract, the typed open-items store and the last handover entry;
+    // it reads no ledger and projects no time. The state is the composition's
+    // fact (the workflow fold replaces the hardcoded value when PH-04 lands).
+    const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      openItems: (ref) => {
+        const located = contractStore.resolve(ref);
+        if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+        const file = `${located.folder}/chg-${ref}-open-items.yaml`;
+        if (!existsSync(file)) return { ok: true };
+        const parsed = parseOpenItemsValue(decodeChangeDocument(readFileSync(file, "utf8")));
+        return parsed.ok
+          ? { ok: true, document: parsed.document }
+          : {
+              ok: false,
+              code: "change.schema.invalid",
+              detail: `${file}: ${parsed.issues[0]?.field ?? "document"} ${parsed.issues[0]?.detail ?? ""}`,
+            };
+      },
+      handover: (ref) => {
+        const located = contractStore.resolve(ref);
+        if (!located.ok) return undefined;
+        const file = `${located.folder}/chg-${ref}-handovers.yaml`;
+        if (!existsSync(file)) return undefined;
+        const parsed = contractYamlParse(readFileSync(file, "utf8"));
+        if (!parsed.ok) return undefined;
+        const entries =
+          typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)
+            ? (parsed.value as Record<string, unknown>).handovers
+            : undefined;
+        if (!Array.isArray(entries) || entries.length === 0) return undefined;
+        const last = entries[entries.length - 1];
+        if (typeof last !== "object" || last === null || Array.isArray(last)) return undefined;
+        const entry = last as Record<string, unknown>;
+        if (typeof entry.phase !== "string") return undefined;
+        const strings = (value: unknown): readonly string[] =>
+          Array.isArray(value)
+            ? value.filter((item): item is string => typeof item === "string")
+            : [];
+        return {
+          phase: entry.phase,
+          done: strings(entry.done),
+          deviations: strings(entry.deviations),
+        };
+      },
+      state: () => "delivery",
+    };
     // GH-436 F-1: the context bundle reads the same contract seam and writes one
     // host-local read record per bundle or fetch. The store lives under the
     // host state root and is never committed; a failed append never blocks the
@@ -8882,6 +8935,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }),
       status: statusComposition(),
       brief: statusComposition(),
+      changeBrief: changeBriefRuntime,
       queueReady: statusComposition(),
       queue: queueComposition,
       lanes: queueComposition,

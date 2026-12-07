@@ -545,7 +545,7 @@ import {
   type BoardRepositoryLoad,
   createBoardCommandDefinition,
 } from "./commands/board.js";
-import { createBriefCommandDefinition } from "./commands/brief.js";
+import { type ChangeBriefRuntime, createBriefCommandDefinition } from "./commands/brief.js";
 import {
   type CeremonyCommandResult,
   type CeremonyCommandRuntime,
@@ -566,14 +566,11 @@ import {
   type ConfigResolvedSnapshot,
   createConfigCommandDefinition,
 } from "./commands/config.js";
+import { type ContextCommandRuntime, createContextCommandDefinition } from "./commands/context.js";
 import {
   type ContractCommandRuntime,
   createContractCommandDefinition,
 } from "./commands/contract.js";
-import {
-  type ContextCommandRuntime,
-  createContextCommandDefinition,
-} from "./commands/context.js";
 import { createDaemonCommandDefinition, type DaemonCommandRuntime } from "./commands/daemon.js";
 import { createDbCommandDefinition, type DbCommandRuntime } from "./commands/db.js";
 import {
@@ -4762,6 +4759,8 @@ export type ConfigProgramOptions = {
   readonly dispatch?: DispatchCommandRuntime;
   readonly status?: StatusComposition;
   readonly brief?: StatusComposition;
+  /** GH-436: the PM brief as state plus typed open items. */
+  readonly changeBrief?: ChangeBriefRuntime;
   readonly queueReady?: StatusComposition;
   readonly queue?: QueueComposition;
   readonly lanes?: QueueComposition;
@@ -6171,6 +6170,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   if (options.brief !== undefined) {
     commands.brief = createBriefCommandDefinition(
       createStatusCommandRuntime(options.brief, resolveProviderConfig),
+      options.changeBrief,
     );
   }
   if (options.queue !== undefined) {

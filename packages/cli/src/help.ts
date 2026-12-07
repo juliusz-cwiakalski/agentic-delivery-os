@@ -180,6 +180,15 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["<binary> brief", "<binary> brief --json"],
     "brief",
   ),
+  // GH-436: the brief's change arm is state plus typed open items (DEC-07).
+  entry(
+    ["brief", "change"],
+    "Read the PM brief as state plus typed open items",
+    ["<binary> brief change <ref>"],
+    [],
+    ["<binary> brief change GH-436", "<binary> brief change GH-436 --json"],
+    "brief",
+  ),
   entry(
     ["queue"],
     "Read and mutate the scheduling queue",

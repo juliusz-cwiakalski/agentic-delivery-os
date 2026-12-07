@@ -1754,6 +1754,15 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/commit-transport.ts": ["generateCommitMessage", "selectCommitTransport"],
   "core/src/domain/commit-converge.ts": ["classifyCommitDelta"],
+  "core/src/domain/change-brief.ts": [
+    "addOnMet",
+    "CHANGE_BRIEF_FLAG_ADD_ONS",
+    "CHANGE_BRIEF_SCHEMA_ID",
+    "changeBriefNextCommand",
+    "isChangeBriefPayload",
+    "projectChangeBrief",
+    "renderChangeBriefHuman",
+  ],
   "core/src/domain/change-open-items.ts": [
     "CHANGE_REF_PATTERN",
     "CHANGE_TIMESTAMP_PATTERN",
@@ -3112,10 +3121,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/output/push-text.ts": ["renderPushText"],
   "cli/src/output/sync-text.ts": ["renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
-  "cli/src/output/context-text.ts": [
-    "renderContextBundleText",
-    "renderContextSectionText",
-  ],
+  "cli/src/output/change-brief-text.ts": ["renderChangeBriefText"],
+  "cli/src/output/context-text.ts": ["renderContextBundleText", "renderContextSectionText"],
   "cli/src/output/plan-text.ts": [
     "serializePlanDiffText",
     "serializePlanOverlapText",

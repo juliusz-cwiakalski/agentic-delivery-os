@@ -104,6 +104,23 @@ export {
   readContextSection,
   selectBundleSections,
 } from "./context-bundle.js";
+export {
+  addOnMet,
+  CHANGE_BRIEF_FLAG_ADD_ONS,
+  CHANGE_BRIEF_SCHEMA_ID,
+  type ChangeBriefAddOn,
+  type ChangeBriefDecision,
+  type ChangeBriefFlag,
+  type ChangeBriefHandover,
+  type ChangeBriefHandoverInput,
+  type ChangeBriefInput,
+  type ChangeBriefOpenItem,
+  type ChangeBriefPayload,
+  changeBriefNextCommand,
+  isChangeBriefPayload,
+  projectChangeBrief,
+  renderChangeBriefHuman,
+} from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
 export {
   acquireChangeLock,
