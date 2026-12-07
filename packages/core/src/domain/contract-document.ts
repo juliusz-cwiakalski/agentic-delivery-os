@@ -867,9 +867,12 @@ const parseContextFor = (
   for (const role of CONTEXT_BUNDLE_ROLES) {
     if (!(role in record)) continue;
     const roleField = `${field}.${role}`;
-    const roleRecord = validator.object(record[role], roleField, [], [
-      ...CONTEXT_BUNDLE_CONTEXT_FOR_KEYS,
-    ]);
+    const roleRecord = validator.object(
+      record[role],
+      roleField,
+      [],
+      [...CONTEXT_BUNDLE_CONTEXT_FOR_KEYS],
+    );
     if (roleRecord === undefined) continue;
     const sectionsOf = (key: "include" | "exclude"): readonly string[] | undefined => {
       if (!(key in roleRecord)) return undefined;

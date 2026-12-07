@@ -548,7 +548,7 @@ describe("TC-BIN-067 the family list and the delivered error rows", () => {
       "queue",
       "lanes",
       "blockers",
-          "commit",
+      "commit",
       "lint",
       "plan",
       "verify",

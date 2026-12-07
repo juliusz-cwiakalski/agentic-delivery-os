@@ -227,9 +227,7 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
         text.includes("stale family-count pin") &&
         !(
           (text.includes("2[3-8]") && text.includes("3[0-8]")) ||
-          text.includes(
-            "[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]",
-          )
+          text.includes("[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]")
         )
       ) {
         failures.push(`${path}: stale detector does not cover 23 to 38`);

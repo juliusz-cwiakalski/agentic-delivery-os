@@ -77,7 +77,10 @@ const refusal = (code: string, detail: string): StateApplyParseResult => ({
  */
 export const parseStateApplyOperations = (value: unknown): StateApplyParseResult => {
   if (!isRecord(value)) {
-    return refusal("change.schema.invalid", "the operations file is a mapping with an `operations` list");
+    return refusal(
+      "change.schema.invalid",
+      "the operations file is a mapping with an `operations` list",
+    );
   }
   const raw = value.operations;
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -136,10 +139,18 @@ const findingInputOf = (
   const summary = text(fields.summary);
   const raisedBy = text(fields.raisedBy) ?? text(fields["raised-by"]) ?? operation.role;
   if (category === undefined) {
-    return { ok: false, code: "change.schema.invalid", detail: "a finding operation declares a category" };
+    return {
+      ok: false,
+      code: "change.schema.invalid",
+      detail: "a finding operation declares a category",
+    };
   }
   if (summary === undefined) {
-    return { ok: false, code: "change.schema.invalid", detail: "a finding operation declares a summary" };
+    return {
+      ok: false,
+      code: "change.schema.invalid",
+      detail: "a finding operation declares a summary",
+    };
   }
   const nonMaterialReason = text(fields.nonMaterialReason) ?? text(fields["non-material-reason"]);
   const path = text(fields.path);
@@ -202,7 +213,11 @@ const contractRequestOf = (
   const fields = operation.fields;
   const section = text(fields.section);
   if (section === undefined) {
-    return { ok: false, code: "change.schema.invalid", detail: "a contract operation declares a section" };
+    return {
+      ok: false,
+      code: "change.schema.invalid",
+      detail: "a contract operation declares a section",
+    };
   }
   const inlineId = text(fields.id);
   let item = fields.item;
@@ -221,8 +236,7 @@ const contractRequestOf = (
         ? storedValue.work.phases
         : [];
     const phase = phases.find(
-      (entry): entry is Record<string, unknown> =>
-        isRecord(entry) && entry.id === phaseId,
+      (entry): entry is Record<string, unknown> => isRecord(entry) && entry.id === phaseId,
     );
     if (phase === undefined) {
       return {
@@ -279,7 +293,11 @@ export type StateApplyContractResult =
       readonly file: string;
       readonly document: ContractDocument;
       readonly allocations: readonly { readonly prefix: string; readonly id: string }[];
-      readonly event?: { readonly kind: string; readonly eventKey: string; readonly payload: Readonly<Record<string, unknown>> };
+      readonly event?: {
+        readonly kind: string;
+        readonly eventKey: string;
+        readonly payload: Readonly<Record<string, unknown>>;
+      };
     }
   | { readonly ok: false; readonly code: string; readonly detail: string; readonly field?: string };
 
@@ -294,9 +312,7 @@ export type StateApplyRuntime = {
   readonly parseYaml: (
     text: string,
   ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
-  readonly readEvents: (
-    changeRef: string,
-  ) =>
+  readonly readEvents: (changeRef: string) =>
     | {
         readonly ok: true;
         readonly events: readonly CapsuleEvent[];
@@ -315,7 +331,9 @@ export type StateApplyRuntime = {
   readonly applyContract: (request: ContractWriteRequest) => Promise<StateApplyContractResult>;
   readonly append: (
     request: StateApplyAppendRequest,
-  ) => { readonly ok: true; readonly appended: boolean } | { readonly ok: false; readonly code: string; readonly detail: string };
+  ) =>
+    | { readonly ok: true; readonly appended: boolean }
+    | { readonly ok: false; readonly code: string; readonly detail: string };
   readonly snapshot: (folder: string) => StateApplyCapsuleSnapshot;
   readonly restore: (snapshot: StateApplyCapsuleSnapshot) => void;
   readonly commit: (request: {
@@ -323,7 +341,8 @@ export type StateApplyRuntime = {
     readonly subject: string;
     readonly body?: string;
   }) => Promise<
-    { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly code: string; readonly detail: string }
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
   readonly generatedBy: string;
 };
@@ -354,11 +373,7 @@ export type StateApplyOutcome =
       readonly field?: string;
     };
 
-const failure = (
-  code: string,
-  detail: string,
-  field?: string,
-): StateApplyOutcome => ({
+const failure = (code: string, detail: string, field?: string): StateApplyOutcome => ({
   ok: false,
   code,
   detail,
@@ -396,7 +411,12 @@ export const runStateApply = async (
   // 1) Validate and build every operation before anything is written. The
   //    finding identifiers come from the next free number in operation order.
   type Append = { readonly index: number; readonly request: StateApplyAppendRequest };
-  type MessageEntry = { readonly index: number; readonly id: string; readonly command: string; readonly role: string };
+  type MessageEntry = {
+    readonly index: number;
+    readonly id: string;
+    readonly command: string;
+    readonly role: string;
+  };
   const appends: Append[] = [];
   const messageEntries: MessageEntry[] = [];
   const contractOps: {
@@ -489,10 +509,9 @@ export const runStateApply = async (
     request.changeRef,
     messageEntries.map((entry) => ({ id: entry.id, command: entry.command, role: entry.role })),
   );
-  const files = [
-    ...(contractFile === undefined ? [] : [contractFile]),
-    events.file,
-  ].filter((entry, index, list) => list.indexOf(entry) === index);
+  const files = [...(contractFile === undefined ? [] : [contractFile]), events.file].filter(
+    (entry, index, list) => list.indexOf(entry) === index,
+  );
   const committed = await runtime.commit({ files, subject: message.subject, body: message.body });
   if (!committed.ok) {
     runtime.restore(snapshot);

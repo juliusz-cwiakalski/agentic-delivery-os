@@ -119,19 +119,23 @@ export type StepCommandRuntime = {
    * The delivery guard (GH-436 DEC-15, AC-22): the first step write refuses
    * while the admission preflight is red. Absent admits.
    */
-  readonly admission?: (
-    changeRef: string,
-  ) => Promise<{ readonly ok: true } | {
-    readonly ok: false;
-    readonly code: string;
-    readonly detail: string;
-    readonly finding?: string;
-  }> | { readonly ok: true } | {
-    readonly ok: false;
-    readonly code: string;
-    readonly detail: string;
-    readonly finding?: string;
-  };
+  readonly admission?: (changeRef: string) =>
+    | Promise<
+        | { readonly ok: true }
+        | {
+            readonly ok: false;
+            readonly code: string;
+            readonly detail: string;
+            readonly finding?: string;
+          }
+      >
+    | { readonly ok: true }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly finding?: string;
+      };
   readonly commit: (
     files: readonly string[],
     subject: string,
@@ -286,7 +290,9 @@ const doneHandler = async (
     }
     // A handover lands with the last step of its phase: while a step of the
     // phase is open, the phase has not finished and nothing is written (AC-10).
-    const openStep = phase?.steps.find((declared) => declared.id !== step && !doneSet.has(declared.id));
+    const openStep = phase?.steps.find(
+      (declared) => declared.id !== step && !doneSet.has(declared.id),
+    );
     if (openStep !== undefined) {
       return refusalOf(
         "change.schema.invalid",
@@ -535,9 +541,7 @@ const handoverHandler = (
     return refusalOf("change.schema.invalid", `the phase ${phase} is not declared by ${changeRef}`);
   }
   const bytes = handoverEntryBytes(draft);
-  const lastStep = read.document.work.phases
-    .find((entry) => entry.id === phase)
-    ?.steps.at(-1)?.id;
+  const lastStep = read.document.work.phases.find((entry) => entry.id === phase)?.steps.at(-1)?.id;
   return {
     data: {
       arm: "step-handover",

@@ -156,13 +156,10 @@ export const foldFindings = (events: readonly CapsuleEvent[]): readonly FoldedFi
     const addressed = addressedOf(event.payload.addressed) ?? previous?.addressed;
     const acceptance = acceptanceOf(event.payload.acceptance) ?? previous?.acceptance;
     const summary = text(event.payload.summary) ?? previous?.summary;
-    const nonMaterialReason =
-      text(event.payload.nonMaterialReason) ?? previous?.nonMaterialReason;
+    const nonMaterialReason = text(event.payload.nonMaterialReason) ?? previous?.nonMaterialReason;
     const path = text(event.payload.path) ?? previous?.path;
-    const line =
-      typeof event.payload.line === "number" ? event.payload.line : previous?.line;
-    const round =
-      typeof event.payload.round === "number" ? event.payload.round : previous?.round;
+    const line = typeof event.payload.line === "number" ? event.payload.line : previous?.line;
+    const round = typeof event.payload.round === "number" ? event.payload.round : previous?.round;
     const cites = stringList(event.payload.cites) ?? previous?.cites;
     const ticket = text(event.payload.ticket) ?? previous?.ticket;
     folded.set(id, {
@@ -195,7 +192,8 @@ export const findFinding = (
 ): FoldedFinding | undefined => foldFindings(events).find((finding) => finding.id === id);
 
 /** The next free `RFIND-<nn>` identity; the tool alone allocates it. */
-export const nextFindingId = (events: readonly CapsuleEvent[]): string => {  let highest = 0;
+export const nextFindingId = (events: readonly CapsuleEvent[]): string => {
+  let highest = 0;
   for (const event of events) {
     if (event.kind !== "review.finding" || !isRecord(event.payload)) continue;
     const id = text(event.payload.id);
@@ -226,9 +224,7 @@ const refusal = (code: string, detail: string): ReviewEventBuild => ({ ok: false
 const findingEventCount = (events: readonly CapsuleEvent[], id: string): number =>
   events.filter(
     (event) =>
-      event.kind === "review.finding" &&
-      isRecord(event.payload) &&
-      event.payload.id === id,
+      event.kind === "review.finding" && isRecord(event.payload) && event.payload.id === id,
   ).length;
 
 /** The raise input a reader, a coder, the lint or the preflight supplies. */
@@ -264,7 +260,10 @@ export const buildFindingRaise = (
   events: readonly CapsuleEvent[],
 ): ReviewEventBuild => {
   if (!isCategory(input.category)) {
-    return refusal("change.schema.invalid", `the category ${String(input.category)} is not declared`);
+    return refusal(
+      "change.schema.invalid",
+      `the category ${String(input.category)} is not declared`,
+    );
   }
   if (!isRaisedBy(input.raisedBy)) {
     return refusal(
@@ -309,10 +308,7 @@ export const buildFindingRaise = (
     );
   }
   if (input.materiality === "material" && input.nonMaterialReason !== undefined) {
-    return refusal(
-      "change.schema.invalid",
-      "a material finding carries no non-material reason",
-    );
+    return refusal("change.schema.invalid", "a material finding carries no non-material reason");
   }
   if (input.line !== undefined && (!Number.isInteger(input.line) || input.line < 1)) {
     return refusal("change.schema.invalid", "the line is not a positive integer");
@@ -396,7 +392,8 @@ export const buildFindingTransition = (
         `only a raised finding resolves; ${input.id} is ${finding.status}`,
       );
     }
-    if (!oneLine(input.by)) return refusal("change.schema.invalid", "the addressing role is missing");
+    if (!oneLine(input.by))
+      return refusal("change.schema.invalid", "the addressing role is missing");
     const step = input.step;
     const note = input.note;
     if (step !== undefined && !isStepId(step)) {
@@ -484,7 +481,8 @@ export const buildFindingTransition = (
       `only a raised finding is withdrawn; ${input.id} is ${finding.status}`,
     );
   }
-  if (!oneLine(input.by)) return refusal("change.schema.invalid", "the withdrawing role is missing");
+  if (!oneLine(input.by))
+    return refusal("change.schema.invalid", "the withdrawing role is missing");
   if (finding.raisedBy !== undefined && finding.raisedBy !== input.by) {
     return refusal(
       "change.role.forbidden",

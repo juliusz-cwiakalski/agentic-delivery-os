@@ -91,14 +91,26 @@ const event = (phaseId: string): CapsuleEvent => ({
 });
 
 const stepRuntime = (
-  admission: () => Promise<{ readonly ok: true }> | { readonly ok: false; readonly code: string; readonly detail: string; readonly finding?: string },
+  admission: () =>
+    | Promise<{ readonly ok: true }>
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly finding?: string;
+      },
   appends: string[],
 ): StepCommandRuntime => {
   let counter = 0;
   return {
     admission,
     read: () => ({ ok: true, ref: "GH-999", document: documentOf() }),
-    events: () => ({ ok: true, events: [], folder: "tmp/fixture", file: "tmp/fixture/events.jsonl" }),
+    events: () => ({
+      ok: true,
+      events: [],
+      folder: "tmp/fixture",
+      file: "tmp/fixture/events.jsonl",
+    }),
     append: (request): CapsuleAppendResult => {
       appends.push(request.eventKey);
       counter += 1;
@@ -111,12 +123,24 @@ const stepRuntime = (
 };
 
 const workflowRuntime = (
-  admission: () => Promise<{ readonly ok: true }> | { readonly ok: false; readonly code: string; readonly detail: string; readonly finding?: string },
+  admission: () =>
+    | Promise<{ readonly ok: true }>
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly finding?: string;
+      },
   events: readonly CapsuleEvent[],
 ): WorkflowCommandRuntime => ({
   admission,
   read: () => ({ ok: true, ref: "GH-999", document: documentOf() }),
-  events: () => ({ ok: true, events: [...events], folder: "tmp/fixture", file: "tmp/fixture/events.jsonl" }),
+  events: () => ({
+    ok: true,
+    events: [...events],
+    folder: "tmp/fixture",
+    file: "tmp/fixture/events.jsonl",
+  }),
   branch: () => "feat/GH-999/admission",
   append: (request) =>
     ({ ok: true, appended: true, eventKey: request.eventKey, sequence: 1 }) as CapsuleAppendResult,
@@ -147,7 +171,9 @@ describe("TC-22 admission preflight", () => {
 
   test("the first step write lands when the admission guard passes", async () => {
     const appends: string[] = [];
-    const definition = createStepCommandDefinition(stepRuntime(async () => ({ ok: true }), appends));
+    const definition = createStepCommandDefinition(
+      stepRuntime(async () => ({ ok: true }), appends),
+    );
     const outcome = (await definition.handler({
       positionals: ["done", "GH-999", "PH-01-S01"],
       flags: { "--role": "coder" },

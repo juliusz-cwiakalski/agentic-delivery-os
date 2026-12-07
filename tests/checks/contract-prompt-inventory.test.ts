@@ -19,7 +19,14 @@ const read = (relative: string): string => readFileSync(join(ROOT, relative), "u
 const M6_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
 
 /** The six families this change appends or retires around the tail. */
-const APPENDED_FAMILIES = ["contract", "preflight", "context", "step", "workflow", "review"] as const;
+const APPENDED_FAMILIES = [
+  "contract",
+  "preflight",
+  "context",
+  "step",
+  "workflow",
+  "review",
+] as const;
 
 describe("TC-INV-004 contract, preflight, context, step and workflow join the prompt-required set", () => {
   test("the five families join in the declared order and phase retires", () => {

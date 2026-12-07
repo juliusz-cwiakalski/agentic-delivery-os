@@ -51,7 +51,7 @@ describe("TC-INST-100 the composed set is exactly 40 by name and order", () => {
       "queue",
       "lanes",
       "blockers",
-          "commit",
+      "commit",
       "lint",
       "plan",
       "verify",

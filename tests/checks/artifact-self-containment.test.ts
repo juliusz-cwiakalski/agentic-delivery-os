@@ -26,6 +26,36 @@ import { resolveBrandIdentity } from "../../packages/core/src/branding";
 
 const ROOT = process.cwd();
 
+/** A minimal project config so the composed program resolves one profile. */
+const CONFIG = ["commandPolicy:", "  allow:", "    - [git, diff]", ""].join("\n");
+
+/** A minimal valid contract so `workflow status` reads the delivered projection. */
+const CONTRACT = [
+  'schemaVersion: "change.contract.v1"',
+  'changeRef: "GH-346"',
+  "revision: 1",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "the probe change"',
+  'milestone: "M4: test milestone"',
+  'kind: "feature"',
+  "goal:",
+  '  statement: "the probe change"',
+  "  docs: none",
+  "  scope:",
+  '    in: ["the probe"]',
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+  "facts: []",
+  "decisions: { taken: [], openQuestions: [] }",
+  "proofs: { obligations: [], tests: [] }",
+  "work:",
+  "  phases:",
+  '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"], paths: ["src/probe.ts"], steps: [], verify: [], dependsOn: [], handover: {required: false, nextInputs: []}}',
+  "flags: {active: [], removed: [], risks: []}",
+  "",
+].join("\n");
+
 type RunResult = {
   readonly status: number | null;
   readonly stdout: string;
@@ -146,6 +176,11 @@ beforeAll(() => {
   for (const directory of [emptyPath, emptyDirectory, emptyHome, stateRoot, configRoot]) {
     mkdirSync(directory, { recursive: true });
   }
+  mkdirSync(join(emptyDirectory, ".jaiship"), { recursive: true });
+  writeFileSync(join(emptyDirectory, ".jaiship/config.yaml"), CONFIG);
+  const folder = join(emptyDirectory, "doc/changes/2026-12/2026-12-04--GH-346--probe");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "chg-GH-346-contract.yaml"), CONTRACT);
   const built = run("bun", ["run", "build:binary", "--out", outDirectory], {
     cwd: ROOT,
     env: { ...process.env, TMPDIR: join(ROOT, "tmp/tmpdir") },
@@ -174,7 +209,7 @@ describe("TC-BIN-061 three reads answer with no runtime, source, or checkout", (
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("Usage:");
     expect(help.stdout).toContain("Commands:");
-    const composed = run(artifact, ["phase", "list", "GH-346", "--json"], {
+    const composed = run(artifact, ["workflow", "status", "GH-346", "--json"], {
       cwd: emptyDirectory,
       env: baseEnvironment(),
     });
@@ -182,18 +217,15 @@ describe("TC-BIN-061 three reads answer with no runtime, source, or checkout", (
     const envelope = JSON.parse(composed.stdout) as {
       readonly schemaVersion?: string;
       readonly data?: {
-        readonly schemaVersion?: string;
+        readonly arm?: string;
         readonly changeRef?: string;
-        readonly verifiedEmpty?: boolean;
-        readonly phases?: unknown;
+        readonly state?: string;
       };
     };
     expect(envelope.schemaVersion).toBe("delivery.result.v1");
-    expect(envelope.data?.schemaVersion).toBe("delivery.registry.v1");
+    expect(envelope.data?.arm).toBe("workflow-status");
     expect(envelope.data?.changeRef).toBe("GH-346");
-    expect(envelope.data?.verifiedEmpty).toBe(true);
-    const phases = envelope.data?.phases;
-    expect(Array.isArray(phases) ? phases.length : Object.keys(phases ?? {}).length).toBe(0);
+    expect(envelope.data?.state).toBe("intake");
     // The delivered read-only composition maintains its host index under the
     // state root; no delivery record, ledger, or configuration file is created.
     expect(readdirSync(stateRoot).filter((name) => name !== "host-index.json")).toEqual([]);
@@ -288,7 +320,7 @@ describe("TC-BIN-067 a composed command reports the injected identity", () => {
     expect(clean.stdout.trim()).toBe(
       `jaiship ${report.version} (build ${report.commit.slice(0, 7)}${report.dirty === "true" ? "-dirty" : ""})`,
     );
-    const composed = run(artifact, ["phase", "list", "GH-346", "--json"], {
+    const composed = run(artifact, ["workflow", "status", "GH-346", "--json"], {
       cwd: emptyDirectory,
       env: { ...baseEnvironment(), GIT_DIR: "/nonexistent/git-dir" },
     });

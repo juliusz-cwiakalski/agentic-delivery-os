@@ -37,7 +37,7 @@ describe("TC-COORD-001 the J1 sequence is ordered and avoids raw merge/discovery
       "status",
       "blockers answer",
       "verify change",
-      "phase list",
+      "workflow status",
       "merge",
       "closeout --apply",
       "queue plan --next N",
@@ -59,7 +59,7 @@ describe("TC-COORD-001 the J1 sequence is ordered and avoids raw merge/discovery
 
   test("the coordinator verifies finalization and merges through the primitive", () => {
     expect(ceo).toContain("verify change <ref>");
-    expect(ceo).toContain("phase list <ref>");
+    expect(ceo).toContain("workflow status <ref>");
     expect(ceo).toContain("merge <ref>");
     expect(ceo).toContain("merge <ref> --dry-run");
   });

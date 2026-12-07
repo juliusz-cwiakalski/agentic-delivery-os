@@ -78,7 +78,7 @@ describe("TC-CHGSET-060 the four .opencode surfaces carry the ordering rule", ()
     }
     expect(containsPhrase(read(".opencode/agents/runner.md"))).toBe(false);
     const coder = read(".opencode/agents/coder.md");
-    for (const required of ["commit", "phase complete", "blockers publish", "pm-notes"]) {
+    for (const required of ["commit", "workflow next", "blockers publish", "pm-notes"]) {
       expect(coder, required).toContain(required);
     }
   });

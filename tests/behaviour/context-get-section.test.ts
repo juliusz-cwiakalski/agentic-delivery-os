@@ -76,7 +76,12 @@ describe("TC-05 context get serves one section and records the fetch", () => {
   test("a criterion is served as a bundle serves it and one record is written", async () => {
     records.length = 0;
     const result = await invoke(
-      { "--section": "criteria.AC-02", "--role": "coder", "--phase": "PH-02", "--reason": "need it" },
+      {
+        "--section": "criteria.AC-02",
+        "--role": "coder",
+        "--phase": "PH-02",
+        "--reason": "need it",
+      },
       ["get", "GH-436"],
     );
     const data = result.data as Record<string, unknown>;
@@ -97,10 +102,7 @@ describe("TC-05 context get serves one section and records the fetch", () => {
 
   test("a whole section is served when no item id is named", async () => {
     records.length = 0;
-    const result = await invoke({ "--section": "criteria", "--role": "coder" }, [
-      "get",
-      "GH-436",
-    ]);
+    const result = await invoke({ "--section": "criteria", "--role": "coder" }, ["get", "GH-436"]);
     const value = (result.data as Record<string, unknown>).value as readonly unknown[];
     expect(value).toHaveLength(2);
   });

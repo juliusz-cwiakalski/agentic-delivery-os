@@ -1593,11 +1593,17 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     [
       ["--category <category>", "One of the ten finding categories"],
-      ["--materiality <materiality>", "material, useful or cosmetic; a reader's finding declares one"],
+      [
+        "--materiality <materiality>",
+        "material, useful or cosmetic; a reader's finding declares one",
+      ],
       ["--raised-by <role>", "pre-code-reader, reviewer, coder, lint or preflight"],
       ["--summary <text>", "The one-line finding"],
       ["--round <n>", "The round the reader raised it in"],
-      ["--non-material-reason <text>", "What would make a design, contract, security or data finding material"],
+      [
+        "--non-material-reason <text>",
+        "What would make a design, contract, security or data finding material",
+      ],
       ["--path <path>", "The repository path the finding is on"],
       ["--line <n>", "The line on that path"],
       ["--cites <list>", "Comma-separated identifiers the finding cites"],
@@ -1616,7 +1622,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [
       '<binary> review finding add GH-436 --category code --materiality material --raised-by reviewer --summary "the fold drops a reopen" --round 1',
       "<binary> review finding resolve GH-436 RFIND-01 --by coder --step PH-02-S02",
-      "<binary> review finding accept GH-436 RFIND-02 --by pm --reason \"the wording is cosmetic\" --expires 2026-12-31",
+      '<binary> review finding accept GH-436 RFIND-02 --by pm --reason "the wording is cosmetic" --expires 2026-12-31',
       "<binary> review finding list GH-436",
       "<binary> review rounds allowed GH-436 --reader reviewer --round 2",
       "<binary> review verdict GH-436 --reader reviewer --round 1 --verdict pass",

@@ -192,9 +192,7 @@ const resolveMessage = async (
         ? {
             ...request.draft,
             subject: request.draft.subject.replace(/[\r\n]+/gu, " ").trim(),
-            ...(request.draft.body === undefined
-              ? {}
-              : { body: request.draft.body.trim() }),
+            ...(request.draft.body === undefined ? {} : { body: request.draft.body.trim() }),
           }
         : sanitizeCommitMessage(request.draft, request.skeleton);
     // A derived draft's criteria are the phase's own identifiers, not invented

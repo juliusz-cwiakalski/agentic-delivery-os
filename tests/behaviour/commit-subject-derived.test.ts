@@ -9,11 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PhaseCommitFacts } from "@delivery-os/core";
 import { createCommitCommandDefinition } from "../../packages/cli/src/commands/commit";
-import {
-  COMMIT_REF,
-  type CommitHarness,
-  withCommitHarness,
-} from "../fixtures/commit/harness";
+import { COMMIT_REF, type CommitHarness, withCommitHarness } from "../fixtures/commit/harness";
 import { commitCount, dataOf, seedDirtyTree, validMessage } from "./commit-support";
 
 const facts: PhaseCommitFacts = {

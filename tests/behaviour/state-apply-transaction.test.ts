@@ -41,8 +41,7 @@ const OPERATIONS = [
   '  - {command: "contract add", role: contract-author, section: work, phase: PH-01, action: "Resolve the ten findings of round 1", cites: [AC-01], paths: [], verify: []}',
 ].join("\n");
 
-const operationsFile = (operations = OPERATIONS): string =>
-  `operations:\n${operations}\n`;
+const operationsFile = (operations = OPERATIONS): string => `operations:\n${operations}\n`;
 
 const runtimeFor = (target: Harness, commits: Recorded[]): StateApplyRuntime => {
   const folder = join(target.root, "doc/changes/2026-12/2026-12-04--GH-901--probe");
@@ -155,23 +154,28 @@ describe("TC-18 state apply lands the whole list or none of it", () => {
       text: operationsFile(),
     });
 
-    if (!outcome.ok) throw new Error(`${outcome.code}: ${outcome.detail}${outcome.field === undefined ? "" : ` (${outcome.field})`}`);
+    if (!outcome.ok)
+      throw new Error(
+        `${outcome.code}: ${outcome.detail}${outcome.field === undefined ? "" : ` (${outcome.field})`}`,
+      );
     expect(outcome.ok).toBe(true);
     expect(outcome.report.operations).toBe(11);
     expect(outcome.report.events).toBe(11);
     expect(outcome.report.contractRevision).toBe(2);
     expect(commits.length).toBe(1);
     expect(commits[0]?.subject).toBe(`docs(${CHANGE_REF}): apply 11 operations`);
-    expect(commits[0]?.files).toContain(join(target.root, "doc/changes/2026-12/2026-12-04--GH-901--probe/chg-GH-901-contract.yaml"));
+    expect(commits[0]?.files).toContain(
+      join(target.root, "doc/changes/2026-12/2026-12-04--GH-901--probe/chg-GH-901-contract.yaml"),
+    );
 
     const events = target.events();
     expect(events.filter((event) => event.kind === "review.finding")).toHaveLength(10);
     expect(events.filter((event) => event.kind === "contract.written")).toHaveLength(1);
     expect(
-      events
-        .filter((event) => event.kind === "review.finding")
-        .map((event) => event.payload.id),
-    ).toEqual(Array.from({ length: 10 }, (_, index) => `RFIND-${String(index + 1).padStart(2, "0")}`));
+      events.filter((event) => event.kind === "review.finding").map((event) => event.payload.id),
+    ).toEqual(
+      Array.from({ length: 10 }, (_, index) => `RFIND-${String(index + 1).padStart(2, "0")}`),
+    );
     expect(String(commits[0]?.body)).toContain("RFIND-01: review finding add by reviewer");
     expect(String(commits[0]?.body)).toContain("PH-01-S01: contract add by contract-author");
   });

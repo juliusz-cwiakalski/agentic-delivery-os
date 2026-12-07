@@ -98,9 +98,7 @@ export const selectBundleSections = (
  * cannot produce is absent from the result and becomes a `missing` entry when
  * it is in the selected set.
  */
-export const contextSectionValues = (
-  input: ContextBundleBuildInput,
-): BundleSectionValues => {
+export const contextSectionValues = (input: ContextBundleBuildInput): BundleSectionValues => {
   const document = input.document;
   const phase = phaseOf(document, input.phase);
   return {
@@ -185,7 +183,9 @@ const itemWithin = (value: unknown, itemId: string): unknown => {
   // A handover is addressed by the phase it belongs to: `handover.PH-05` resolves
   // the entry whose `phase` is PH-05, never a key of that name (DEC-03, AC-11).
   if (Array.isArray(value)) {
-    return value.find((entry) => isRecord(entry) && (entry.id === itemId || entry.phase === itemId));
+    return value.find(
+      (entry) => isRecord(entry) && (entry.id === itemId || entry.phase === itemId),
+    );
   }
   if (isRecord(value)) {
     if (value.phase === itemId) return value;

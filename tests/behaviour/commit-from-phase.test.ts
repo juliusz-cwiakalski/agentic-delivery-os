@@ -7,14 +7,7 @@
  * `transport: none` and spends no tokens. No transport answers a request.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PhaseCommitFacts } from "@delivery-os/core";
 import type { BrandIdentity } from "@delivery-os/core/contracts";
@@ -25,11 +18,7 @@ import {
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import {
-  COMMIT_REF,
-  type CommitHarness,
-  withCommitHarness,
-} from "../fixtures/commit/harness";
+import { COMMIT_REF, type CommitHarness, withCommitHarness } from "../fixtures/commit/harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { commitCount, dataOf, seedDirtyTree } from "./commit-support";
@@ -239,11 +228,7 @@ const buildProductionProbe = async (): Promise<ProductionProbe> => {
   mkdirSync(join(repo, PROD_FOLDER), { recursive: true });
   writeFileSync(join(repo, PROD_FOLDER, `chg-${PROD_REF}-pm-notes.yaml`), PROD_NOTES(), "utf8");
   writeFileSync(join(repo, PROD_FOLDER, `chg-${PROD_REF}-contract.yaml`), PROD_CONTRACT, "utf8");
-  writeFileSync(
-    join(repo, PROD_FOLDER, `chg-${PROD_REF}-handovers.yaml`),
-    PROD_HANDOVERS,
-    "utf8",
-  );
+  writeFileSync(join(repo, PROD_FOLDER, `chg-${PROD_REF}-handovers.yaml`), PROD_HANDOVERS, "utf8");
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "chore: seed the production inputs"]);
   git(repo, ["checkout", "-B", PROD_BRANCH]);

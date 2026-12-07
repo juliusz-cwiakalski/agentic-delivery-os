@@ -68,7 +68,9 @@ describe("TC-CAPS-002 the fold input set", () => {
     });
     const empty = readCapsuleFoldInputs([]);
     expect(empty.inputs.find((entry) => entry.input === "step.done")?.verifiedEmpty).toBe(true);
-    expect(empty.inputs.find((entry) => entry.input === "review.finding")?.verifiedEmpty).toBe(true);
+    expect(empty.inputs.find((entry) => entry.input === "review.finding")?.verifiedEmpty).toBe(
+      true,
+    );
     expect(empty.inputs.find((entry) => entry.input === "cost.record")?.store).toBe(
       "measurement-log",
     );

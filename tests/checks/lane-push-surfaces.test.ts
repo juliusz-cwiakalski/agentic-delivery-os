@@ -32,17 +32,17 @@ describe("GH-416 TC-LMSG-001 the agent surface carries the tail and the message 
     expect(step.length).toBeGreaterThan(0);
     const pr = step.indexOf("@pr-manager");
     const url = step.indexOf("Record the PR/MR URL");
-    const phase = step.indexOf("phase complete <workItemRef> pr_creation");
+    const completion = step.indexOf("the tool records that transition");
     // GH-412: the synced-head push is named earlier in the step, so the
-    // evidence-push pin is the occurrence AFTER the phase completion.
-    const push = step.indexOf("push <workItemRef>", phase);
+    // evidence-push pin is the occurrence AFTER the tool-recorded completion.
+    const push = step.indexOf("push <workItemRef>", completion);
     const stop = step.indexOf("STOP");
     expect(pr).toBeGreaterThanOrEqual(0);
     expect(url).toBeGreaterThan(pr);
-    expect(phase).toBeGreaterThan(url);
-    // The push instruction sits AFTER the phase completion, so the commit
-    // pushed is the lane's actual last commit (DEC-6).
-    expect(push).toBeGreaterThan(phase);
+    expect(completion).toBeGreaterThan(url);
+    // The push instruction sits AFTER the tool-recorded completion, so the
+    // commit pushed is the lane's actual last commit (DEC-6).
+    expect(push).toBeGreaterThan(completion);
     expect(stop).toBeGreaterThan(push);
     expect(step.indexOf("final message", push)).toBeGreaterThan(push);
   });
@@ -60,7 +60,7 @@ describe("GH-416 TC-LMSG-001 the agent surface carries the tail and the message 
     // Word presence is not a pin: the sentence must be the prohibition, and a
     // mutation that plants a retry instruction must fail this guard.
     const prohibition =
-      "Do not retry, force, author a commit to make the push succeed, or reopen a phase";
+      "Do not retry, force, author a commit to make the push succeed, or reopen a state";
     const guard = (step: string): void => {
       expect(step).toContain(prohibition);
       expect(step.toLowerCase()).not.toContain("retry the push");
@@ -97,12 +97,12 @@ describe("GH-416 TC-LMSG-001 the agent surface carries the tail and the message 
     expect(() => guard(step.replace(fragment, "always reports the branch as pushed"))).toThrow();
   });
 
-  test("the phase-definition item 11 states the same tail", () => {
+  test("the lifecycle state item 9 states the same tail", () => {
     const text = read(".opencode/agents/pm.md");
-    const item = text.split("\n").find((line) => line.startsWith("11. **pr_creation**"));
+    const item = text.split("\n").find((line) => line.startsWith("9. **pr**"));
     expect(item).toBeDefined();
     expect(item).toContain("push <workItemRef>");
-    expect(item).toContain("pr_creation");
+    expect(item).toContain("pr");
   });
 });
 
@@ -111,7 +111,7 @@ describe("GH-416 TC-LMSG-001 the built prompt surface carries the same rule", ()
 
   test("the prompt names the pr_creation push and the reporting rule", () => {
     expect(prompt).toContain("push <ref>");
-    expect(prompt).toContain("pr_creation");
+    expect(prompt.toLowerCase()).toContain("pull request");
     expect(prompt.toLowerCase()).toContain("final message");
     expect(prompt.toLowerCase()).toContain("cause");
     expect(prompt.toLowerCase()).toContain("never");
@@ -150,7 +150,7 @@ describe("GH-416 TC-LMSG-002 the feature pages state the same order and refusal 
   test("the delivery-lifecycle page states the tail after the phase-completion commit", () => {
     const page = read("doc/spec/features/feature-delivery-lifecycle.md");
     expect(page).toContain("push <ref>");
-    expect(page).toContain("phase-completion commit");
+    expect(page).toContain("records the `pr` completion");
     expect(page.toLowerCase()).toContain("cause");
   });
 

@@ -76,7 +76,10 @@ const gateFailuresOf = (event: CapsuleEvent): readonly string[] => {
 };
 
 /** The unique run identities one phase's `step.done` events recorded (AC-25 evidence). */
-const phaseRuns = (events: readonly CapsuleEvent[], steps: readonly string[]): readonly string[] => {
+const phaseRuns = (
+  events: readonly CapsuleEvent[],
+  steps: readonly string[],
+): readonly string[] => {
   const declared = new Set(steps);
   const runs: string[] = [];
   for (const event of events) {
@@ -187,8 +190,7 @@ export const previousPhaseOf = (
 export const handoverEntryOf = (
   document: HandoverDocument | undefined,
   phaseId: string,
-): HandoverEntry | undefined =>
-  document?.handovers.find((entry) => entry.phase === phaseId);
+): HandoverEntry | undefined => document?.handovers.find((entry) => entry.phase === phaseId);
 
 /** The unique, in-order `kind` vocabulary of one evidence reference. */
 export const isHandoverEvidenceKind = (value: unknown): value is HandoverEvidenceKind =>
@@ -232,7 +234,8 @@ const evidenceOf = (value: unknown): HandoverEvidence | undefined => {
 
 /** Parse and validate one handover entry (DEC-03, 03-schemas). */
 export const parseHandoverEntryValue = (value: unknown): HandoverEntryParse => {
-  if (!isRecord(value)) return { ok: false, issues: [{ field: "<entry>", detail: "not an object" }] };
+  if (!isRecord(value))
+    return { ok: false, issues: [{ field: "<entry>", detail: "not an object" }] };
   const issues: HandoverIssue[] = [];
   // The entry keys are a closed set: an undeclared key (an agent-typed time, a
   // transcript line) is refused, never carried (DEC-03, AC-25).
@@ -348,7 +351,12 @@ export const parseHandoverValue = (value: unknown): HandoverDocumentParse => {
 
 const quote = (value: string): string => JSON.stringify(value);
 
-const emitList = (lines: string[], name: string, values: readonly string[], indent: string): void => {
+const emitList = (
+  lines: string[],
+  name: string,
+  values: readonly string[],
+  indent: string,
+): void => {
   if (values.length === 0) {
     lines.push(`${indent}${name}: []`);
     return;

@@ -276,9 +276,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const withoutPhase = (rows: readonly string[]): readonly string[] =>
       rows.filter((row) => !row.startsWith("  phase  "));
     const loopOtherWithBlockers = withoutPhase(
-      loopOther.map((row) =>
-        row.startsWith("  blockers  ") ? (liveBlockersRow as string) : row,
-      ),
+      loopOther.map((row) => (row.startsWith("  blockers  ") ? (liveBlockersRow as string) : row)),
     );
     expect(withoutNew).toEqual([
       ...loopOtherWithBlockers,

@@ -68,7 +68,12 @@ const runtime = (appended: string[]): WorkflowCommandRuntime => {
   const events: CapsuleEvent[] = [];
   return {
     read: () => ({ ok: true, ref: "GH-999", document: documentOf() }),
-    events: () => ({ ok: true, events: [...events], folder: "tmp/fixture", file: "tmp/fixture/events.jsonl" }),
+    events: () => ({
+      ok: true,
+      events: [...events],
+      folder: "tmp/fixture",
+      file: "tmp/fixture/events.jsonl",
+    }),
     branch: () => "feat/GH-999/reopen",
     append: (request): CapsuleAppendResult => {
       appended.push(String(request.payload.phaseId));

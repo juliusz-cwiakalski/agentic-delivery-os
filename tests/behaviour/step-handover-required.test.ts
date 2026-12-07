@@ -225,28 +225,27 @@ describe("TC-10 the last step of a phase refuses without its handover", () => {
   test("a confirmed handover lands with the last step, the event and one commit", async () => {
     const h = harness({ entry: ENTRY });
     await run(h, ["done", "GH-999", "PH-01-S01"]);
-    const result = await run(
-      h,
-      ["done", "GH-999", "PH-01-S02"],
-      { "--handover": "/fixtures/PH-01-entry.yaml" },
-    );
+    const result = await run(h, ["done", "GH-999", "PH-01-S02"], {
+      "--handover": "/fixtures/PH-01-entry.yaml",
+    });
     expect(result.error).toBeUndefined();
     expect(h.events).toHaveLength(2);
-    expect(h.events.at(-1)?.payload).toMatchObject({ step: "PH-01-S02", handover: "chg-GH-999-handovers.yaml" });
+    expect(h.events.at(-1)?.payload).toMatchObject({
+      step: "PH-01-S02",
+      handover: "chg-GH-999-handovers.yaml",
+    });
     expect(h.writes).toEqual(["/changes/2026-12/fixture/chg-GH-999-handovers.yaml"]);
     expect(h.commits.at(-1)?.[0]).toBe("chore(GH-999): step done PH-01-S02 with handover");
     expect(h.commits.at(-1)).toContain("/changes/2026-12/fixture/chg-GH-999-handovers.yaml");
-    expect(h.store.bytes).toContain("schemaVersion: \"change.handover.v1\"");
-    expect(h.store.bytes).toContain("phase: \"PH-01\"");
+    expect(h.store.bytes).toContain('schemaVersion: "change.handover.v1"');
+    expect(h.store.bytes).toContain('phase: "PH-01"');
   });
 
   test("a handover is refused while another step of the phase is open", async () => {
     const h = harness({ entry: ENTRY });
-    const result = await run(
-      h,
-      ["done", "GH-999", "PH-01-S02"],
-      { "--handover": "/fixtures/PH-01-entry.yaml" },
-    );
+    const result = await run(h, ["done", "GH-999", "PH-01-S02"], {
+      "--handover": "/fixtures/PH-01-entry.yaml",
+    });
     const error = result.error as { code?: string; summary?: string } | undefined;
     expect(error?.code).toBe("change.schema.invalid");
     expect(error?.summary).toContain("PH-01-S01 is still open");
@@ -259,16 +258,20 @@ describe("TC-10 the last step of a phase refuses without its handover", () => {
       entry: {
         ...ENTRY,
         evidence: [
-          { kind: "run", digest: "b".repeat(64), bytes: 4, runId: "ghost-run", summary: "invented" },
+          {
+            kind: "run",
+            digest: "b".repeat(64),
+            bytes: 4,
+            runId: "ghost-run",
+            summary: "invented",
+          },
         ],
       },
     });
     await run(h, ["done", "GH-999", "PH-01-S01"]);
-    const result = await run(
-      h,
-      ["done", "GH-999", "PH-01-S02"],
-      { "--handover": "/fixtures/PH-01-entry.yaml" },
-    );
+    const result = await run(h, ["done", "GH-999", "PH-01-S02"], {
+      "--handover": "/fixtures/PH-01-entry.yaml",
+    });
     const error = result.error as { code?: string; summary?: string } | undefined;
     expect(error?.code).toBe("change.schema.invalid");
     expect(error?.summary).toContain("ghost-run");
@@ -278,14 +281,18 @@ describe("TC-10 the last step of a phase refuses without its handover", () => {
 
   test("an entry over its 1 KB bound is refused with the budget code", async () => {
     const h = harness({
-      entry: { ...ENTRY, done: Array.from({ length: 40 }, (_, i) => `PH-01-S01: step ${String(i)} ${"x".repeat(40)}`) },
+      entry: {
+        ...ENTRY,
+        done: Array.from(
+          { length: 40 },
+          (_, i) => `PH-01-S01: step ${String(i)} ${"x".repeat(40)}`,
+        ),
+      },
     });
     await run(h, ["done", "GH-999", "PH-01-S01"]);
-    const result = await run(
-      h,
-      ["done", "GH-999", "PH-01-S02"],
-      { "--handover": "/fixtures/PH-01-entry.yaml" },
-    );
+    const result = await run(h, ["done", "GH-999", "PH-01-S02"], {
+      "--handover": "/fixtures/PH-01-entry.yaml",
+    });
     const error = result.error as { code?: string } | undefined;
     expect(error?.code).toBe("change.budget.exceeded");
     expect(h.writes).toHaveLength(0);
@@ -294,11 +301,9 @@ describe("TC-10 the last step of a phase refuses without its handover", () => {
   test("an entry with an undeclared key (an agent-typed time) is refused", async () => {
     const h = harness({ entry: { ...ENTRY, servedAt: "7 Dec 2026 10:00" } });
     await run(h, ["done", "GH-999", "PH-01-S01"]);
-    const result = await run(
-      h,
-      ["done", "GH-999", "PH-01-S02"],
-      { "--handover": "/fixtures/PH-01-entry.yaml" },
-    );
+    const result = await run(h, ["done", "GH-999", "PH-01-S02"], {
+      "--handover": "/fixtures/PH-01-entry.yaml",
+    });
     const error = result.error as { code?: string; summary?: string } | undefined;
     expect(error?.code).toBe("change.schema.invalid");
     expect(error?.summary).toContain("servedAt");

@@ -22,7 +22,7 @@ describe("TC-28 the superseding workflow record", () => {
     expect(record).toContain("id: ODR-0008");
     expect(record).toContain("status: Proposed");
     expect(record).toContain('supersedes: ["ODR-0003"]');
-    expect(record).toContain('superseded_by: []');
+    expect(record).toContain("superseded_by: []");
     expect(record).toContain("workflow status");
     expect(record).toContain("workflow reopen");
     expect(record).toContain("RFIND-");

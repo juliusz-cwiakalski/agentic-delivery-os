@@ -120,8 +120,10 @@ const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
 });
 
-const required = (flags: Readonly<Record<string, string | true>>, name: string): string | undefined =>
-  stringFlag(flags, name);
+const required = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): string | undefined => stringFlag(flags, name);
 
 const numberFlag = (
   flags: Readonly<Record<string, string | true>>,
@@ -347,10 +349,7 @@ const transitionHandler = async (
   };
 };
 
-const listHandler = (
-  runtime: ReviewCommandRuntime,
-  changeRef: string,
-): Record<string, unknown> => {
+const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<string, unknown> => {
   const inputs = readInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const findings = foldFindings(inputs.events);
@@ -497,7 +496,9 @@ const verdictHandler = async (
 const VERBS = ["finding", "rounds", "verdict"] as const;
 
 /** Build the `review` command definition over the injected runtime. */
-export const createReviewCommandDefinition = (runtime: ReviewCommandRuntime): CommandDefinition => ({
+export const createReviewCommandDefinition = (
+  runtime: ReviewCommandRuntime,
+): CommandDefinition => ({
   flags: [
     "--category",
     "--materiality",
@@ -570,19 +571,25 @@ export const createReviewCommandDefinition = (runtime: ReviewCommandRuntime): Co
       if (action === "withdraw") {
         return transitionHandler(runtime, flags, changeRef, id, "withdraw");
       }
-      return invocationFailure("review finding requires one of: add, resolve, accept, withdraw, list");
+      return invocationFailure(
+        "review finding requires one of: add, resolve, accept, withdraw, list",
+      );
     }
     if (verb === "rounds") {
       const changeRef = positionals[2];
       if (positionals[1] !== "allowed" || !isChangeRef(changeRef)) {
-        return invocationFailure("review rounds requires: rounds allowed <ref> --reader <r> --round <n>");
+        return invocationFailure(
+          "review rounds requires: rounds allowed <ref> --reader <r> --round <n>",
+        );
       }
       return roundsHandler(runtime, flags, changeRef);
     }
     if (verb === "verdict") {
       const changeRef = positionals[1];
       if (!isChangeRef(changeRef)) {
-        return invocationFailure("review verdict requires: verdict <ref> --reader <r> --round <n> --verdict <pass|fail>");
+        return invocationFailure(
+          "review verdict requires: verdict <ref> --reader <r> --round <n> --verdict <pass|fail>",
+        );
       }
       return verdictHandler(runtime, flags, changeRef);
     }
