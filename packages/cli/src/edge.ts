@@ -198,6 +198,7 @@ import {
   parseMemberRef,
   parseProjectIdentityMarker,
   payloadFieldViolations,
+  type PhaseCommitFacts,
   planDispatchResume,
   planOriginOf,
   prioritizeQueueEntry,
@@ -894,6 +895,15 @@ export type CommitRuntimeOptions = {
   readonly newFenceToken: () => string;
   /** The repository-relative change folder for a ref (staging scope input). */
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
+  /**
+   * `commit --from-phase` facts (GH-436 F-8, RSK-08): the stored phase's title
+   * and criteria plus its confirmed handover. Absent or unresolved refuses the
+   * invocation rather than inventing a body.
+   */
+  readonly readPhaseMessageFacts?: (
+    changeRef: string,
+    phaseId: string,
+  ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly resolveRef?: () => Promise<
     { readonly ref: string; readonly refSource: "branch" | "change-folder" } | undefined
   >;
@@ -1318,6 +1328,10 @@ export type ProductionCommitRuntimeOptions = {
   readonly nowIso: () => string;
   readonly newFenceToken: () => string;
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
+  readonly readPhaseMessageFacts?: (
+    changeRef: string,
+    phaseId: string,
+  ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1342,6 +1356,9 @@ export const createProductionCommitRuntimeOptions = (
   newFenceToken: options.newFenceToken,
   readRedriveEvidence: createRedriveEvidenceReader(options.store),
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),
+  ...(options.readPhaseMessageFacts === undefined
+    ? {}
+    : { readPhaseMessageFacts: options.readPhaseMessageFacts }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */
@@ -1352,6 +1369,9 @@ export const createCommitCommandRuntime = (
   sessionFacts: () =>
     typeof options.sessionFacts === "function" ? options.sessionFacts() : options.sessionFacts,
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),
+  ...(options.readPhaseMessageFacts === undefined
+    ? {}
+    : { readPhaseMessageFacts: options.readPhaseMessageFacts }),
   resolveRef:
     options.resolveRef ??
     (async () => {

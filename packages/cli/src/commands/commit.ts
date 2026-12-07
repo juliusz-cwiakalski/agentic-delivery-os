@@ -70,7 +70,7 @@ export type CommitCommandRuntime = {
   readonly readPhaseMessageFacts?: (
     changeRef: string,
     phaseId: string,
-  ) => Promise<PhaseCommitFacts> | PhaseCommitFacts;
+  ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly runAct: (request: CommitActRequest) => Promise<CommitActOutcome>;
   readonly currentHead: () => Promise<string | undefined>;
   readonly phase?: {
@@ -339,6 +339,12 @@ const fromPhaseHandler = async (
     );
   }
   const facts = await reader(input.changeRef, input.phaseId);
+  if (facts === undefined) {
+    return commitFailure(
+      "commit.phase-facts-unavailable",
+      `no stored phase ${input.phaseId} is resolvable for ${input.changeRef}; supply a contract phase or omit --from-phase`,
+    );
+  }
   const skeleton = resolveCommitSkeleton({
     ref: input.changeRef,
     refSource: input.refSource,
@@ -350,7 +356,14 @@ const fromPhaseHandler = async (
       error: { kind: "change", code: derived.code, summary: derived.detail },
     };
   }
-  const planPhase = input.context.phases.find((entry) => entry.phaseId === input.phaseId);
+  // A plan phase's projected identifier is numeric (`1`); `--from-phase` also
+  // accepts the contract's `PH-01`. Both name the same phase, so the scope
+  // lookup reads either spelling rather than degrading to `plan-absent`.
+  const numericPhaseId = /^PH-([0-9]{2})$/u.exec(input.phaseId)?.[1];
+  const planPhaseId = numericPhaseId === undefined ? undefined : String(Number(numericPhaseId));
+  const planPhase = input.context.phases.find(
+    (entry) => entry.phaseId === input.phaseId || entry.phaseId === planPhaseId,
+  );
   const folder = runtime.readChangeFolder?.(input.changeRef);
   const scopePaths = [
     ...(planPhase?.declaredScopePaths ?? []),

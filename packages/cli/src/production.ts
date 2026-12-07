@@ -3395,6 +3395,38 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       newFenceToken,
       readChangeFolder,
+      // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
+      // title and criteria from the contract and its confirmed handover entry,
+      // so the derived message is served through the production composition and
+      // never asks a model to invent one.
+      readPhaseMessageFacts: (changeRef, phaseId) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return undefined;
+        const normalized = /^[0-9]+$/u.test(phaseId)
+          ? `PH-${phaseId.padStart(2, "0")}`
+          : phaseId;
+        const phase = read.document.work.phases.find((entry) => entry.id === normalized);
+        if (phase === undefined) return undefined;
+        const criteria = phase.criteria.map((id) => {
+          const criterion = read.document.criteria.find((entry) => entry.id === id);
+          return criterion === undefined ? id : `${criterion.id}: ${criterion.statement}`;
+        });
+        const handovers = readHandoverDocument(changeRef);
+        const entry =
+          handovers.ok && handovers.document !== undefined
+            ? handovers.document.handovers.find((item) => item.phase === normalized)
+            : undefined;
+        return {
+          changeRef,
+          phaseId: normalized,
+          title: phase.title,
+          criteria,
+          handover: {
+            done: entry?.done ?? [],
+            deviations: entry?.deviations ?? [],
+          },
+        };
+      },
     });
     const phaseRuntime = createPhaseCommandRuntime({
       store,
