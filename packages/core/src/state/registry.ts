@@ -7,6 +7,8 @@
  * with the registry's declared key set, and an atomically replaced document.
  * No runtime API is touched here; the driver edge remains the only one in core.
  */
+
+import type { WorkflowState } from "#contracts";
 import {
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
@@ -28,7 +30,9 @@ import {
   type StateResult,
   type StateSafeLocation,
   type StateStorePort,
+  type WORKFLOW_STATES,
 } from "#contracts";
+import { type WorkflowTransition, workflowStateOf } from "../domain/workflow-state.js";
 import { createArtifactBoundary } from "./artifact-boundary.js";
 
 /** The registry's declared record-key prefix (one in-flight history per change). */
@@ -512,3 +516,47 @@ export const rebuildPhaseProjection = (
     verifiedEmpty: read.value.verifiedEmpty,
   });
 };
+
+/**
+ * The workflow transitions the delivered phase ledger stands for (GH-436 F-4).
+ *
+ * A change delivered under the `phase` family carries its history in this
+ * registry, not in capsule `phase.transition` events. The read-side mapping
+ * projects each recorded lifecycle transition onto the nine-state vocabulary so
+ * `workflow status` and `workflow next` answer truthfully while the family is
+ * still mounted; the capsule events become the only source when the family is
+ * retired. The mapping adds no record kind and rewrites no ledger.
+ *
+ * `dor_check` covers two states: the readiness phase runs the preflight and then
+ * the reader, so completing it completes both `preflight` and `pre_code_read`.
+ */
+export const WORKFLOW_LIFECYCLE_STATE_SET = {
+  clarify_scope: ["intake"],
+  specification: ["contract"],
+  test_planning: ["contract"],
+  delivery_planning: ["contract"],
+  dor_check: ["preflight", "pre_code_read"],
+  delivery: ["delivery"],
+  system_spec_update: ["delivery"],
+  review_fix: ["review"],
+  quality_gates: ["gates"],
+  dod_check: ["dod"],
+  pr_creation: ["pr"],
+} as const satisfies Readonly<Record<string, readonly (typeof WORKFLOW_STATES)[number][]>>;
+
+export const workflowTransitionsFromRegistry = (
+  transitions: readonly PhaseTransitionRecord[],
+): readonly WorkflowTransition[] =>
+  transitions.flatMap((transition) => {
+    const states =
+      (WORKFLOW_LIFECYCLE_STATE_SET as Readonly<Record<string, readonly WorkflowState[]>>)[
+        transition.phaseId
+      ] ??
+      (workflowStateOf(transition.phaseId) === undefined
+        ? []
+        : [workflowStateOf(transition.phaseId) as WorkflowState]);
+    return states.map((state) => ({
+      phaseId: state,
+      operation: transition.operation,
+    }));
+  });

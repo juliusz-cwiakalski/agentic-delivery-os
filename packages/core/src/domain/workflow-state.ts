@@ -1,0 +1,329 @@
+/**
+ * The workflow fold and the next-step projection (GH-436 F-4; DEC-09, DEC-11,
+ * DEC-15; AC-09, AC-20).
+ *
+ * The change's state is the fold over its events alone: a `phase.transition`
+ * event records a state's completion or a reopen, and the current state is the
+ * first state of the shape's order that has not completed. A step's position
+ * comes from the same fold: the first declared step without a `step.done` event
+ * in front of it. Nothing here reads a ledger, a clock or the filesystem.
+ */
+import {
+  type CapsuleEvent,
+  CONTRACT_DEFAULT_EXECUTOR,
+  type ContractDocument,
+  WORKFLOW_SCHEMA_ID,
+  WORKFLOW_SHAPE_STATES,
+  WORKFLOW_STATE_AGENTS,
+  WORKFLOW_STATES,
+  type WorkflowNext,
+  type WorkflowShape,
+  type WorkflowState,
+  type WorkflowStatusProjection,
+} from "#contracts";
+import { foldStepState, isStepId } from "./step-state.js";
+
+/** The one operation a workflow transition records. */
+export const WORKFLOW_OPERATIONS = ["complete", "reopen"] as const;
+
+/** One recorded workflow transition. */
+export type WorkflowTransition = {
+  readonly phaseId: string;
+  readonly operation: (typeof WORKFLOW_OPERATIONS)[number];
+};
+
+/** The lifecycle phase each shipped nine-state name stands for (12). */
+export const WORKFLOW_LIFECYCLE_PHASE_STATES = {
+  clarify_scope: "intake",
+  specification: "contract",
+  test_planning: "contract",
+  delivery_planning: "contract",
+  dor_check: "pre_code_read",
+  delivery: "delivery",
+  system_spec_update: "delivery",
+  review_fix: "review",
+  quality_gates: "gates",
+  dod_check: "dod",
+  pr_creation: "pr",
+} as const satisfies Readonly<Record<string, WorkflowState>>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+/** The nine-state name a phase identifier stands for, or `undefined`. */
+export const workflowStateOf = (phaseId: string): WorkflowState | undefined => {
+  if ((WORKFLOW_STATES as readonly string[]).includes(phaseId)) return phaseId as WorkflowState;
+  return (WORKFLOW_LIFECYCLE_PHASE_STATES as Readonly<Record<string, WorkflowState>>)[phaseId];
+};
+
+/**
+ * Read the workflow transitions from the change's events alone.
+ *
+ * A `phase.transition` event whose `phaseId` is a nine-state name (or one of the
+ * delivered lifecycle phase names it maps from) is a state transition. An event
+ * whose `phaseId` is a step identifier is a step reopen and belongs to the step
+ * fold, never to the state fold.
+ */
+export const workflowTransitionsOf = (
+  events: readonly CapsuleEvent[],
+): readonly WorkflowTransition[] =>
+  events.flatMap((event) => {
+    if (event.kind !== "phase.transition" || !isRecord(event.payload)) return [];
+    const phaseId = text(event.payload.phaseId);
+    const operation = text(event.payload.operation);
+    if (phaseId === undefined || operation === undefined) return [];
+    if (isStepId(phaseId)) return [];
+    if (!(WORKFLOW_OPERATIONS as readonly string[]).includes(operation)) return [];
+    return workflowStateOf(phaseId) === undefined
+      ? []
+      : [{ phaseId, operation: operation as WorkflowTransition["operation"] }];
+  });
+
+/** The shape a contract implies (15 part 3): phases first, then flags. */
+export const deriveWorkflowShape = (document: ContractDocument): WorkflowShape =>
+  document.work.phases.length >= 3
+    ? "phased"
+    : document.flags.active.length > 0
+      ? "flagged"
+      : "light";
+
+/** The folded workflow state and the states it records as completed. */
+export type WorkflowFold = {
+  readonly state: WorkflowState;
+  readonly completed: readonly WorkflowState[];
+};
+
+/**
+ * Fold the state over the recorded transitions.
+ *
+ * `complete` marks a state completed; `reopen` clears it, so the first
+ * not-completed state of the shape's order is the state the change is in. A
+ * shape that runs no `pre_code_read` skips it, and the last state stands when
+ * every state has completed.
+ */
+export const foldWorkflowState = (
+  shape: WorkflowShape,
+  transitions: readonly WorkflowTransition[],
+): WorkflowFold => {
+  const order = WORKFLOW_SHAPE_STATES[shape];
+  const completed = new Set<WorkflowState>();
+  for (const transition of transitions) {
+    const state = workflowStateOf(transition.phaseId);
+    if (state === undefined) continue;
+    if (transition.operation === "complete") completed.add(state);
+    else completed.delete(state);
+  }
+  const state = order.find((entry) => !completed.has(entry)) ?? (order.at(-1) as WorkflowState);
+  return { state, completed: [...completed] };
+};
+
+/** The phase and step the change stands on, with the executor that runs it. */
+export type WorkflowStepPosition = {
+  readonly phase: string;
+  readonly step: string;
+  readonly agent: string;
+};
+
+/** The first declared step with no landing, in contract order. */
+export const nextWorkflowStep = (
+  document: ContractDocument,
+  done: readonly string[],
+): WorkflowStepPosition | undefined => {
+  const landed = new Set(done);
+  for (const phase of document.work.phases) {
+    for (const step of phase.steps) {
+      if (landed.has(step.id)) continue;
+      return { phase: phase.id, step: step.id, agent: phase.executor ?? CONTRACT_DEFAULT_EXECUTOR };
+    }
+  }
+  return undefined;
+};
+
+/** The phase the next step belongs to, or the last declared phase. */
+export const workflowPhaseOf = (
+  document: ContractDocument,
+  done: readonly string[],
+): string | undefined => nextWorkflowStep(document, done)?.phase ?? document.work.phases.at(-1)?.id;
+
+/** The guards a state's exit owes (12, the state table). */
+export const WORKFLOW_STATE_GUARDS = {
+  intake: [
+    "a ticket is bound to the lane",
+    "the diagnosis is recorded and the flags are confirmed",
+  ],
+  contract: ["the contract is validated and `lint change` passes"],
+  preflight: [
+    "every cited path, version, command and gate checks out",
+    "every criterion, and every check of the ticket's typed block, has an obligation",
+  ],
+  pre_code_read: ["no material finding stands, or the PM or the CEO decides past the ceiling"],
+  delivery: [
+    "admission: the preflight is green on the current base and no reader round is open",
+    "every step of every phase is done, each handover is confirmed, and the documents in docs: are reconciled",
+  ],
+  review: [
+    "the diff is complete for the change",
+    "no material finding stands and no further round is allowed",
+  ],
+  gates: [
+    "the review verdict stands on the candidate",
+    "the gates are green on the merge candidate",
+  ],
+  dod: [
+    "the gates are green",
+    "every criterion has a recorded proof, docs: is reconciled, and every finding is closed, withdrawn or accepted",
+  ],
+  pr: ["the definition of done is met", "the request is open with its goal, criteria and flags"],
+} as const satisfies Readonly<Record<WorkflowState, readonly string[]>>;
+
+/** The declared bundle command a state's agent reads. */
+export const workflowBundleOf = (input: {
+  readonly state: WorkflowState;
+  readonly changeRef: string;
+  readonly agent: string;
+  readonly phase: string | undefined;
+  readonly binary: string;
+}): string | undefined => {
+  const bundle = `${input.binary} context bundle`;
+  if (input.state === "contract") return `${bundle} --for contract-author --ref ${input.changeRef}`;
+  if (input.state === "pre_code_read") {
+    return `${bundle} --for pre-code-reader --ref ${input.changeRef}`;
+  }
+  if (input.state === "delivery") {
+    return `${bundle} --for ${input.agent}${input.phase === undefined ? "" : ` --phase ${input.phase}`}`;
+  }
+  if (input.state === "review") return `${bundle} --for reviewer --ref ${input.changeRef}`;
+  if (input.state === "gates") return `${bundle} --for runner`;
+  if (input.state === "dod") return `${input.binary} brief change ${input.changeRef}`;
+  if (input.state === "pr") return `${bundle} --for pr-manager`;
+  // intake reads the ticket; the preflight prints its findings and reads nothing.
+  return undefined;
+};
+
+/** The judgment a state needs, when it needs one (AC-20). */
+export type WorkflowJudgment = {
+  readonly question: string;
+  readonly options: readonly string[];
+};
+
+/** The judgment question and options a state carries, or `undefined`. */
+export const workflowJudgmentOf = (
+  state: WorkflowState,
+  changeRef: string,
+  binary: string,
+): WorkflowJudgment | undefined => {
+  if (state === "review") {
+    return {
+      question: "the reviewer's verdict closes the round; the PM decides a contested finding",
+      options: [
+        `${binary} context bundle --for reviewer --ref ${changeRef}`,
+        `${binary} review verdict ${changeRef} --round <n> --verdict pass|fail`,
+        `${binary} blockers publish ${changeRef} --question "..." --default "..."`,
+      ],
+    };
+  }
+  if (state === "dod") {
+    return {
+      question: "the PM's definition-of-done judgment when the evidence is ambiguous",
+      options: [
+        `${binary} brief change ${changeRef}`,
+        `${binary} verify change ${changeRef}`,
+        `${binary} review finding list ${changeRef}`,
+      ],
+    };
+  }
+  if (state === "pre_code_read") {
+    return {
+      question:
+        "the reader's round: no material finding stands, or the PM or the CEO decides past the ceiling",
+      options: [
+        `${binary} context bundle --for pre-code-reader --ref ${changeRef}`,
+        `${binary} review finding list ${changeRef}`,
+        `${binary} review rounds allowed ${changeRef}`,
+      ],
+    };
+  }
+  return undefined;
+};
+
+/** The inputs the fold and the next projection consume. */
+export type WorkflowInput = {
+  readonly changeRef: string;
+  readonly document: ContractDocument;
+  readonly events: readonly CapsuleEvent[];
+  readonly binary: string;
+  /**
+   * The transitions the caller already resolved, when it reads more than one
+   * source (the delivered phase registry for a change in flight). Absent means
+   * the fold reads the capsule events alone.
+   */
+  readonly transitions?: readonly WorkflowTransition[];
+};
+
+/** Project `workflow next` from the fold (AC-20). */
+export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
+  const shape = deriveWorkflowShape(input.document);
+  const fold = foldWorkflowState(shape, input.transitions ?? workflowTransitionsOf(input.events));
+  const steps = foldStepState(input.events);
+  const position = nextWorkflowStep(input.document, steps.done);
+  const phase = workflowPhaseOf(input.document, steps.done);
+  // The plan's executor leads only while the change is in delivery; every other
+  // state hands control to the agent the state table names.
+  const agent =
+    fold.state === "delivery" && position !== undefined
+      ? position.agent
+      : WORKFLOW_STATE_AGENTS[fold.state];
+  const bundle = workflowBundleOf({
+    state: fold.state,
+    changeRef: input.changeRef,
+    agent,
+    phase: fold.state === "delivery" ? position?.phase : undefined,
+    binary: input.binary,
+  });
+  const judgment = workflowJudgmentOf(fold.state, input.changeRef, input.binary);
+  // The phase and the step name the plan's position only in delivery; a review
+  // or a definition-of-done round reads the state and the judgment instead.
+  const phaseShown = fold.state === "delivery" ? (position?.phase ?? phase) : undefined;
+  const base = {
+    state: fold.state,
+    ...(phaseShown === undefined ? {} : { phase: phaseShown }),
+    ...(fold.state === "delivery" && position !== undefined ? { step: position.step } : {}),
+    agent,
+    ...(bundle === undefined ? {} : { bundle }),
+    guards: WORKFLOW_STATE_GUARDS[fold.state],
+  };
+  return judgment === undefined
+    ? base
+    : {
+        ...base,
+        judgment: judgment.question,
+        options: judgment.options,
+      };
+};
+
+/** Project `workflow status` from the same fold (DEC-09). */
+export const buildWorkflowStatus = (
+  input: WorkflowInput & { readonly branch: string },
+): WorkflowStatusProjection => {
+  const shape = deriveWorkflowShape(input.document);
+  return {
+    schemaVersion: WORKFLOW_SCHEMA_ID,
+    changeRef: input.changeRef,
+    title: input.document.title,
+    shape,
+    flags: input.document.flags.active,
+    state: foldWorkflowState(shape, input.transitions ?? workflowTransitionsOf(input.events)).state,
+    branch: input.branch,
+    next: buildWorkflowNext(input),
+  };
+};
+
+/** The one reason prefix a reopen accepts (AC-23; decision 74). */
+export const WORKFLOW_REOPEN_REASON = "^(RFIND|VFACT)-[0-9]{2}$" as const;
+
+/** Whether a reopen reason is an `RFIND-` or a `VFACT-` reference. */
+export const isWorkflowReopenReason = (value: string): boolean =>
+  new RegExp(WORKFLOW_REOPEN_REASON, "u").test(value);

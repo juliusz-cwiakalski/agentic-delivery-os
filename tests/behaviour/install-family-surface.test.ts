@@ -154,14 +154,16 @@ describe("TC-INST-002 root help and each entry's own help come from the static i
       .split("\n")
       .filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line))
       .map((line) => line.trimStart().split("  ")[0]);
-    expect(families).toHaveLength(37);
-    expect(families.at(-9)).toBe("loop");
-    expect(families.at(-8)).toBe("provider");
-    expect(families.at(-7)).toBe("push");
-    expect(families.at(-6)).toBe("state");
-    expect(families.at(-3)).toBe("preflight");
-    expect(families.at(-2)).toBe("sync");
-    expect(families.at(-1)).toBe("context");
+    expect(families).toHaveLength(39);
+    expect(families.at(-11)).toBe("loop");
+    expect(families.at(-10)).toBe("provider");
+    expect(families.at(-9)).toBe("push");
+    expect(families.at(-8)).toBe("state");
+    expect(families.at(-5)).toBe("preflight");
+    expect(families.at(-4)).toBe("sync");
+    expect(families.at(-3)).toBe("context");
+    expect(families.at(-2)).toBe("step");
+    expect(families.at(-1)).toBe("workflow");
     for (const path of [
       ["install"],
       ["install", "status"],

@@ -32,13 +32,15 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.map((row) => row.trimStart().split("  ")[0]).sort()).toEqual(
       [...PROMPT_REQUIRED_COMMANDS].sort(),
     );
-    expect(rows).toHaveLength(37);
-    expect(rows.at(-6)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(rows.at(-5)?.trimStart().startsWith("decisions  ")).toBe(true);
-    expect(rows.at(-4)?.trimStart().startsWith("contract  ")).toBe(true);
-    expect(rows.at(-3)?.trimStart().startsWith("preflight  ")).toBe(true);
-    expect(rows.at(-2)?.trimStart().startsWith("sync  ")).toBe(true);
-    expect(rows.at(-1)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(rows).toHaveLength(39);
+    expect(rows.at(-8)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(rows.at(-7)?.trimStart().startsWith("decisions  ")).toBe(true);
+    expect(rows.at(-6)?.trimStart().startsWith("contract  ")).toBe(true);
+    expect(rows.at(-5)?.trimStart().startsWith("preflight  ")).toBe(true);
+    expect(rows.at(-4)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(rows.at(-3)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(rows.at(-2)?.trimStart().startsWith("step  ")).toBe(true);
+    expect(rows.at(-1)?.trimStart().startsWith("workflow  ")).toBe(true);
   });
 
   test("the static entry set carries each family exactly once at the root", () => {

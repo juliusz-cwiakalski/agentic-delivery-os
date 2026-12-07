@@ -59,43 +59,49 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
       "preflight",
       "sync",
       "context",
+      "step",
+      "workflow",
     ]);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(37);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "supervise")).toHaveLength(1);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("supervise");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("workflow");
   });
 
-  test("root --help lists the declared tail among 37 families and supervise still the twenty-fifth", () => {
+  test("root --help lists the declared tail among 39 families and supervise still the twenty-fifth", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
     const families = familyLines(help);
-    expect(families).toHaveLength(37);
-    expect(families.at(-14)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-13)?.trimStart().startsWith("supervise  ")).toBe(true);
-    expect(families.at(-10)?.trimStart().startsWith("install  ")).toBe(true);
-    expect(families.at(-9)?.trimStart().startsWith("loop  ")).toBe(true);
-    expect(families.at(-8)?.trimStart().startsWith("provider  ")).toBe(true);
-    expect(families.at(-7)?.trimStart().startsWith("push  ")).toBe(true);
-    expect(families.at(-6)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(families.at(-4)?.trimStart().startsWith("contract  ")).toBe(true);
-    expect(families.at(-3)?.trimStart().startsWith("preflight  ")).toBe(true);
-    expect(families.at(-2)?.trimStart().startsWith("sync  ")).toBe(true);
-    expect(families.at(-1)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(families).toHaveLength(39);
+    expect(families.at(-16)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-15)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-12)?.trimStart().startsWith("install  ")).toBe(true);
+    expect(families.at(-11)?.trimStart().startsWith("loop  ")).toBe(true);
+    expect(families.at(-10)?.trimStart().startsWith("provider  ")).toBe(true);
+    expect(families.at(-9)?.trimStart().startsWith("push  ")).toBe(true);
+    expect(families.at(-8)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(families.at(-6)?.trimStart().startsWith("contract  ")).toBe(true);
+    expect(families.at(-5)?.trimStart().startsWith("preflight  ")).toBe(true);
+    expect(families.at(-4)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(families.at(-3)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(families.at(-2)?.trimStart().startsWith("step  ")).toBe(true);
+    expect(families.at(-1)?.trimStart().startsWith("workflow  ")).toBe(true);
     for (const family of BASE_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
   });
 
-  test("every family-count pin reads 37 and no stale 23 to 36 remains", () => {
+  test("every family-count pin reads 39 and no stale 23 to 38 remains", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -104,11 +110,11 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
         .split("\n")
         .filter((line) => !line.includes("BASE_FAMILIES") && !line.includes("MOUNTED_FAMILIES"))
         .join("\n");
-      if (/toHaveLength\((?:2[3-9]|3[0-6])\)/u.test(withoutMountingFixture)) {
-        failures.push(`${file}: stale family-count pin 23 to 36`);
+      if (/toHaveLength\((?:2[3-9]|3[0-8])\)/u.test(withoutMountingFixture)) {
+        failures.push(`${file}: stale family-count pin 23 to 38`);
       }
-      if (!/toHaveLength\(37\)|.toBe\(\s*37\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 37`);
+      if (!/toHaveLength\(39\)|.toBe\(\s*39\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 39`);
       }
     }
     expect(failures).toEqual([]);
@@ -146,9 +152,11 @@ describe("TC-SUP-096 the mount changes no other family", () => {
       .filter((entry) => entry.path.length === 1)
       .map((entry) => entry.path[0]);
     expect([...families].sort()).toEqual([...MOUNTED_FAMILIES].sort());
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("workflow");
   });
 
   test("the delivered families' help text carries no supervision line", () => {

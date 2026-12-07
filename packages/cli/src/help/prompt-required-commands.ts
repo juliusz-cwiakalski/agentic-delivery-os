@@ -56,6 +56,10 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "sync",
   // GH-436 appends the context-bundle family as the thirty-seventh, after sync.
   "context",
+  // GH-436 appends the step and workflow families as the thirty-eighth and
+  // thirty-ninth, after context (DEC-29: context, step, workflow, then review).
+  "step",
+  "workflow",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

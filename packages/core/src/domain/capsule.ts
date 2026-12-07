@@ -278,6 +278,47 @@ export const capsulePhaseEventKey = (input: {
 export const capsuleGateEventKey = (gateSet: string, headSha: string): string =>
   deriveCapsuleEventKey([gateSet, headSha]);
 
+/**
+ * The step event key: change + step + operation + ordinal (GH-436 F-2).
+ *
+ * The ordinal distinguishes a second `done` after a reopen from the first, so
+ * each landing is a distinct event while a re-run of an already-landed write is
+ * refused by the step fold before it reaches the append.
+ */
+export const capsuleStepEventKey = (input: {
+  readonly changeRef: string;
+  readonly step: string;
+  readonly operation: "done" | "reopen";
+  readonly ordinal: number;
+}): string =>
+  deriveCapsuleEventKey([input.changeRef, input.step, input.operation, String(input.ordinal)]);
+
+/** The one failure identity a caller-supplied event time takes (DEC-14, AC-26). */
+export const CALLER_TIME_FORBIDDEN_CODE = "change.event.time.forbidden" as const;
+
+/** The refusal a caller-supplied event time produces. */
+export type CallerTimeRefusal = {
+  readonly code: typeof CALLER_TIME_FORBIDDEN_CODE;
+  readonly detail: string;
+};
+
+/**
+ * Refuse an event append that carries a time from outside the tool (DEC-13).
+ *
+ * Every append the tool owns is stamped from its injected clock in UTC RFC 3339
+ * with milliseconds; a time supplied by the caller is an estimate and the only
+ * way it can reach an event is through this guard, which refuses it before the
+ * append runs. `undefined` means the tool stamps the time and is not a refusal.
+ */
+export const callerTimeRefusal = (occurredAt: string | undefined): CallerTimeRefusal | undefined =>
+  occurredAt === undefined
+    ? undefined
+    : {
+        code: CALLER_TIME_FORBIDDEN_CODE,
+        detail:
+          "the append carries a time from outside the tool; the capsule append runtime stamps every event from its injected clock in UTC RFC 3339 with milliseconds, and nothing landed",
+      };
+
 /** The candidate vocabulary checks used by the candidate evaluator (F-4). */
 export const isCapsuleCandidateClass = (value: unknown): boolean =>
   typeof value === "string" && (CAPSULE_CANDIDATE_CLASSES as readonly string[]).includes(value);

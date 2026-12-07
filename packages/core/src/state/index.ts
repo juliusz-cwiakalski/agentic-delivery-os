@@ -56,6 +56,42 @@ export {
   STATE_SCHEMA_VERSION,
   type StateDriverKind,
 } from "#contracts";
+export {
+  buildStepDoneEvent,
+  buildStepReopenEvent,
+  declaredStepIds,
+  doneCountOf,
+  foldStepState,
+  isStepId,
+  phaseOfStep,
+  reopenCountOf,
+  type StepEventBuild,
+  type StepEventRequest,
+  type StepFold,
+  type StepFoldEntry,
+} from "../domain/step-state.js";
+export {
+  buildWorkflowNext,
+  buildWorkflowStatus,
+  deriveWorkflowShape,
+  foldWorkflowState,
+  isWorkflowReopenReason,
+  nextWorkflowStep,
+  WORKFLOW_LIFECYCLE_PHASE_STATES,
+  WORKFLOW_OPERATIONS,
+  WORKFLOW_REOPEN_REASON,
+  WORKFLOW_STATE_GUARDS,
+  type WorkflowFold,
+  type WorkflowInput,
+  type WorkflowJudgment,
+  type WorkflowStepPosition,
+  type WorkflowTransition,
+  workflowBundleOf,
+  workflowJudgmentOf,
+  workflowPhaseOf,
+  workflowStateOf,
+  workflowTransitionsOf,
+} from "../domain/workflow-state.js";
 export { createArtifactBoundary, type StateArtifactBoundary } from "./artifact-boundary.js";
 export {
   type AuditAppendOutcome,
@@ -201,6 +237,7 @@ export {
   readChangeTransitionsTolerant,
   rebuildPhaseProjection,
   replacePhaseProjection,
+  workflowTransitionsFromRegistry,
 } from "./registry.js";
 export {
   appendRetroRegistryRecord,

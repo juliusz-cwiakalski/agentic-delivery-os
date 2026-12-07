@@ -43,7 +43,9 @@
     "doc/planning/oss-tooling/milestones/m6/commands/decisions.md",
     "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
     "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/context.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
   ],
   "commands": [
     "status",
@@ -82,6 +84,8 @@
     "contract",
     "preflight",
     "sync",
-    "context"
+    "context",
+    "step",
+    "workflow"
   ]
 }

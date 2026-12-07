@@ -654,12 +654,17 @@ import { createSpendCommandDefinition, type SpendCommandRuntime } from "./comman
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
 import { createSteerCommandDefinition, type SteerCommandRuntime } from "./commands/steer.js";
+import { createStepCommandDefinition, type StepCommandRuntime } from "./commands/step.js";
 import {
   createSuperviseCommandDefinition,
   type SuperviseCommandRuntime,
 } from "./commands/supervise.js";
 import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import { createVerifyCommandDefinition, type VerifyCommandRuntime } from "./commands/verify.js";
+import {
+  createWorkflowCommandDefinition,
+  type WorkflowCommandRuntime,
+} from "./commands/workflow.js";
 import { isProductsListData, renderProductsText } from "./output/projects-text.js";
 import { renderClonesText } from "./output/repos-text.js";
 
@@ -4774,6 +4779,9 @@ export type ConfigProgramOptions = {
   readonly state?: StateCommandRuntime;
   readonly contract?: ContractCommandRuntime;
   readonly context?: ContextCommandRuntime;
+  /** GH-436: the step and workflow families over the change's events. */
+  readonly step?: StepCommandRuntime;
+  readonly workflow?: WorkflowCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6282,6 +6290,12 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.context !== undefined) {
     commands.context = createContextCommandDefinition(options.context);
+  }
+  if (options.step !== undefined) {
+    commands.step = createStepCommandDefinition(options.step);
+  }
+  if (options.workflow !== undefined) {
+    commands.workflow = createWorkflowCommandDefinition(options.workflow);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

@@ -966,7 +966,7 @@ notes:
     date: "2026-12-07"
   - text: >-
       Plan phase PH-03 (Derive the PM brief from state and typed open items)
-      complete as phase commit PENDING_SHA. Steps S01 and S02 ran in declared
+      complete as phase commit 00fb861f0a17c1806f6f382400a895ea97f1abf2. Steps S01 and S02 ran in declared
       order: S01 added packages/core/src/domain/change-brief.ts, the pure
       projection that reads the one contract, the ranked typed open items, the
       flags with their add-ons and the last handover summary, and carries no
@@ -987,5 +987,49 @@ notes:
       DEC-33's superset rule; no path outside the change's declared set was
       touched. The state still reads the composition's hardcoded `delivery`; the
       workflow fold wired in PH-04 replaces it.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-04 (Record step state as events and fold the workflow)
+      complete as phase commit PENDING_SHA. Steps S01 to S03 ran in declared
+      order: S01 added the step fold and the two event builders over the stable
+      identifier, with the gating append (a refused append is the command's
+      refusal and the capsule bytes are restored) and the
+      change.event.time.forbidden guard for a caller-supplied time; S02 added the
+      pure workflow fold over the change's events (nine states parameterized by
+      shape, the next step from the contract, the guards and the judgment), with
+      the delivered phase registry projected read-side onto the same nine states
+      for a change in flight; S03 mounted step done, step reopen and workflow
+      status, next and reopen behind the shipped entrypoint, with the M6
+      reference pages, the prompt-required append and every family-count pin.
+      `workflow reopen` accepts an RFIND- or a VFACT- reference and records the
+      reason in the landing commit body, because the v3 phase.transition payload
+      set declares no reason field and the change declares no contract change to
+      it. Declared verify results: pnpm typecheck exit 0;
+      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (the set reads
+      thirty-nine names with `workflow` last, after context and step). Declared
+      tests: step-done-event 5 pass, workflow-fold 4 pass, workflow-next-output 3
+      pass, event-time-refusal 4 pass. Affected suites: the seventeen
+      PINNING_FILES suites and their companion checks 242 pass 0 fail in one run,
+      including content-inventory, provider-alias-baseline, install-conformance,
+      help-guide-coverage and entrypoint-help-coverage. Cross-phase carriers this
+      phase needed, each declared by the plan: packages/core/src/domain/index.ts
+      and packages/core/src/index.ts (PH-02, the barrels the CLI imports through
+      @delivery-os/core) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. Reported, never edited, undeclared carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the three
+      new M6 pages and PH-02's context page read unregistered to
+      tests/structure/rename-drill-doc.test.ts, telemetry-contract.test.ts,
+      forbidden-literals.test.ts, doc-conformance's GH-350 phase-8 row and the
+      distribution guards), tests/structure/cli-edge-seam.test.ts TC-BOUND-002
+      (the humanText family list must gain step and workflow),
+      tests/structure/state-scope.test.ts TC-STATE-023 (the state consumer list
+      must gain commands/step.ts and commands/workflow.ts), and the error-table
+      and capsule-inventory reds carried from PH-01 (TC-XCTR-003, TC-XCTR-007,
+      TC-PORT-001, TC-SUP-046, TC-SUP-070, TC-EVT-073, TC-SYNC-001 and the two
+      feature-result-contract phrases). `workflow next` on GH-436 reads PH-01-S02
+      because PH-01 and PH-02 never wrote step events; the fold is truthful to
+      the log and no history was fabricated.
     type: info
     date: "2026-12-07"

@@ -473,8 +473,10 @@ import {
   createDaemonLockPort,
   createNodeStateEdge,
   createStateStore,
+  deriveWorkflowShape,
   ensureEconomicsExhaustionRecord,
   foldPhaseState,
+  foldWorkflowState,
   readAuditLedger,
   readBlockerLedger,
   readChangeTransitionsTolerant,
@@ -483,6 +485,8 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  workflowTransitionsFromRegistry,
+  workflowTransitionsOf,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
@@ -8811,8 +8815,40 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
     // GH-436 F-3: the PM brief as state plus typed open items. The brief reads
     // the one contract, the typed open-items store and the last handover entry;
-    // it reads no ledger and projects no time. The state is the composition's
-    // fact (the workflow fold replaces the hardcoded value when PH-04 lands).
+    // it reads no ledger and projects no time.
+    const readChangeEvents = (
+      ref: string,
+    ):
+      | {
+          readonly ok: true;
+          readonly events: readonly import("@delivery-os/core/contracts").CapsuleEvent[];
+          readonly folder: string;
+          readonly file: string;
+        }
+      | { readonly ok: false; readonly code: string; readonly detail: string } => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const file = `${located.folder}/events.jsonl`;
+      if (!existsSync(file)) return { ok: true, events: [], folder: located.folder, file };
+      const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
+      return parsed.ok
+        ? { ok: true, events: parsed.events, folder: located.folder, file }
+        : { ok: false, code: parsed.code, detail: parsed.detail };
+    };
+    // The folded state for a change in flight: the capsule's own transitions when
+    // it carries any, else the delivered phase ledger's read-side mapping.
+    const foldedStateOf = (ref: string): import("@delivery-os/core/contracts").WorkflowState => {
+      const read = contractRead(ref);
+      if (!read.ok) return "intake";
+      const events = readChangeEvents(ref);
+      const transitions = events.ok ? workflowTransitionsOf(events.events) : [];
+      const ledger = readChangeTransitionsTolerant(store, ref);
+      const effective =
+        transitions.length > 0 || !ledger.ok
+          ? transitions
+          : workflowTransitionsFromRegistry(ledger.value.transitions);
+      return foldWorkflowState(deriveWorkflowShape(read.document), effective).state;
+    };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
       read: (ref) => {
         const read = contractRead(ref);
@@ -8860,7 +8896,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           deviations: strings(entry.deviations),
         };
       },
-      state: () => "delivery",
+      state: (ref) => foldedStateOf(ref),
     };
     // GH-436 F-1: the context bundle reads the same contract seam and writes one
     // host-local read record per bundle or fetch. The store lives under the
@@ -8868,7 +8904,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // served read.
     const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
       read: contractRead,
-      state: () => "delivery",
+      state: (ref) => foldedStateOf(ref),
       nowIso,
       appendRead: (record: ReadTelemetryRecord) => {
         try {
@@ -8885,6 +8921,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           };
         }
       },
+    };
+    const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "step-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "step-write",
+    };
+    const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      legacyTransitions: (ref) => {
+        const read = readChangeTransitionsTolerant(store, ref);
+        return read.ok ? read.value.transitions : [];
+      },
+      branch: async () => (await commitOptions.git.readTree()).branch,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "workflow-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "workflow-write",
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -8949,6 +9038,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       decisions: { change: changeArm },
       contract: contractRuntime,
       context: contextRuntime,
+      step: stepRuntime,
+      workflow: workflowRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {

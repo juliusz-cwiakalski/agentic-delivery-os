@@ -1543,6 +1543,40 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> context get GH-436 --section contract.goal --role reviewer --ref GH-436",
     ],
   ),
+  // GH-436: the step family records progress as an event over the step id.
+  m6PageEntry("step")(
+    ["step"],
+    "Record a step's landing or reopen as an event over its stable identifier",
+    [
+      "<binary> step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>]",
+      "<binary> step reopen <ref> <PH-nn-Snn> --reason <text>",
+    ],
+    [
+      ["--role <role>", "The role the landing records: coder, doc-syncer or acceptance-author"],
+      ["--session <id>", "The session the landing was observed in"],
+      ["--reason <text>", "Why the step is reopened (reopen only)"],
+    ],
+    [
+      "<binary> step done GH-436 PH-03-S01",
+      '<binary> step reopen GH-436 PH-03-S01 --reason "RFIND-01"',
+    ],
+  ),
+  // GH-436: the workflow family prints the folded state and records a reopen.
+  m6PageEntry("workflow")(
+    ["workflow"],
+    "Print the folded change state and the next allowed step, and record a reopen",
+    [
+      "<binary> workflow status <ref>",
+      "<binary> workflow next <ref>",
+      "<binary> workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>",
+    ],
+    [["--reason <RFIND-<nn>|VFACT-<nn>>", "The finding or verified fact the reopen cites"]],
+    [
+      "<binary> workflow status GH-436",
+      "<binary> workflow next GH-436",
+      "<binary> workflow reopen GH-436 delivery --reason RFIND-01",
+    ],
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];
