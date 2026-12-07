@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 84
+revision: 85
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -352,6 +352,7 @@ proofs:
     - {id: "TC-39", path: "tests/behaviour/contract-plan-read-budget.test.ts", case: "the seam read names contract-projection and plan validate echoes the contract artifact", suiteId: "TC-01"}
     - {id: "TC-42", path: "tests/checks/definitions-admission.test.ts", case: "no step of any phase edits an agent or command definition and no plan step hands prompt authoring to the coder"}
     - {id: "TC-43", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "a PM leaves contract, delivery, gates, dod and pr through the shipped entrypoint and the fold advances after each, a red or unknown guard and an already complete state append nothing"}
+    - {id: "TC-44", path: "tests/behaviour/workflow-merge-sources.test.ts", case: "registry-only completions plus a capsule reopen leave the reopened state current, the prior states completed, and the envelope disclosing the mixed source"}
 work:
   phases:
     - id: "PH-01"
