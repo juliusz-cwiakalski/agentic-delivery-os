@@ -438,3 +438,40 @@ notes:
       green on the current head."
     type: info
     date: "2026-12-07"
+  - text: "PH-04-S02 reference-host manual check: FAILED the ticket's required
+      behaviour. Scratch detached worktree at tip 0dc0ac015 with the committed
+      block; nested opencode v2.3.2 session (agent coder, deepseek-flash). Results
+      verbatim: (1) grep of /etc was refused with 'Error: Permission denied:
+      external_directory' (contains and names the boundary); (2) glob /etc/*.conf
+      returned '0 matches' with no refusal and no directory named, although /etc
+      holds 38 matching files, so the external check is silent suppression for
+      glob, not the refusal AC-01 and AC-03 require; (3) there is NO list tool in
+      this harness, so the list class the contract and TC-01 model does not exist;
+      (4) the shell tool ran 'find / -maxdepth 2 -name passwd' successfully and
+      returned /etc/passwd, so the shell path is not contained at all; only the
+      kernel refused /lost+found and /root; (5) the session continued afterwards
+      and read README.md, so continuity holds. The live running-part read found
+      the harness store readable but session_part EMPTY (0 rows) on 2.3.2; live
+      data is in session_message, so the persisted-running-part source the bound
+      reads does not exist on the installed generation. Conclusions: AC-01 and
+      AC-03 are not satisfied for glob (no named refusal), list (no such tool) or
+      shell (search succeeds); the tool-call bound's data source is absent on
+      2.3.2; the committed-configuration carrier cannot meet the ticket's
+      'a lane stays inside its directories' by itself. Delivery is stopped before
+      the delivery checkpoint and before any pull request. An owner gate is
+      published with no default; the artifact phases are reopened for a design
+      decision."
+    type: info
+    date: "2026-12-07"
+  - text: "Retro on the manual-check failure. The fixture evaluated the committed
+      rules as data and proved the rule set is ordered and correct, but it could
+      not prove that the harness applies those rules to glob, that list exists, or
+      that shell directory inference covers find /; the readiness gate, the
+      contract author and the coder all treated the rules as the behaviour. The
+      manual check was scheduled precisely to catch this and did. Improve: for any
+      claim about a harness permission surface, require one live-session probe per
+      tool class before the contract is written, not only a rule-evaluation
+      fixture; and never model a tool action the installed harness does not
+      expose."
+    type: retro
+    date: "2026-12-07"

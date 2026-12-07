@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-427"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-dbc372e95aebaffec3575414e8278d17"
+  key: "idem-4d4c2afd9c3d79ec1b0b24d8402175a7"
   outcome: "applied"
 blockers: []
 questions:
@@ -13,4 +13,8 @@ questions:
     askedAt: "2026-12-06T21:42:42.310Z"
     expires: "2026-12-07T06:00:00Z"
     default: "approve one fourth remediation and readiness iteration"
+  - ref: 2
+    text: "Reference-host check: the committed permission block does not meet GH-427's required behaviour. shell 'find / -maxdepth 2 -name passwd' SUCCEEDED; glob '/etc/*.conf' returned 0 matches with no refusal and no directory named; the harness 2.3.2 has NO list tool; and the bound's persisted-running-part source session_part is empty (live data is in session_message). Decide the path: (a) narrow the ticket's scope to read/grep/edit containment with shell and glob declared residuals and the AC amended, (b) adopt a narrow shell allowlist plus a glob-safe mechanism (a new decision), (c) move containment to a harness plugin or sandbox, or (d) stop the change. No default: this is an owner scope decision."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-07T00:11:45.723Z"
 decisions: []
