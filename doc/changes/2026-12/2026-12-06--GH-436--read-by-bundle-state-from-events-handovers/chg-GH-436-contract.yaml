@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 76
+revision: 77
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -794,6 +794,8 @@ work:
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
         - "tests/checks/contract-lifecycle-name.test.ts"
+        - "tests/checks/artifact-grammar.test.ts"
+        - "tests/checks/artifact-self-containment.test.ts"
         - "tests/behaviour/pm-notes-lint-divergence.test.ts"
         - "tests/behaviour/entrypoint-help.test.ts"
         - "tests/behaviour/entrypoint-composition.test.ts"
