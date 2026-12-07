@@ -1186,3 +1186,45 @@ notes:
       declared residual.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-08 wiring (the `--from-phase` production facts) complete as
+      commit f4d8ef52876c139cd4c9ca907900934404a4b476 plus the fix commit
+      4ee70ca712f270b68a6c52b2aa71df6f33ba0ac6. The production composition now
+      supplies `readPhaseMessageFacts` from the stored contract criteria and the
+      confirmed handover, so `commit --from-phase` works through the shipped
+      entrypoint. The derivation maps a numeric projected phase id to `PH-<nn>`
+      for the scope lookup and refuses an unresolved phase rather than
+      inventing a body. tests/behaviour/commit-from-phase.test.ts 3 pass 0 fail
+      (the third case composes the production program over a temp checkout and
+      asserts the derived subject, the criteria and handover body,
+      messageSource template and transport none). The pre-existing
+      error-table-sync red on `input.context.phases.find` and the
+      `change.handover.v1` comment was repaired under the union scope;
+      tests/checks/ci-checks.test.ts 48 pass 0 fail.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-09 (Retire the phase family into workflow and admit
+      delivery) complete as commit 7bcf257220e4198442f5c00e7a8fef30e000958a.
+      S01 authored ODR-0008 with @decision-advisor and registered it in the
+      register and the index. S02 retired the family from the composed surface
+      (no `commands.phase` mount, no alias) and kept `workflow status` and
+      `workflow reopen` with the RFIND-/VFACT- reason; the delivered completion
+      engine remains an internal `commit --phase` seam. S03 added the admission
+      guard: `workflow next` evaluates the preflight again before the delivery
+      state and the first `step done` refuses while it is red, with the RFIND-.
+      S04 ran the five consumer suites (70 pass 0 fail) and verified the four
+      shell fallbacks are executable and invoke no CLI verb. S05 updated the
+      built lifecycle prompt and the pm-notes lint remediation text. The
+      prompt-required set is 39 names with `review` last. Declared verify exits:
+      typecheck 0; lifecycle-names 0; prompt-inventory 0; schema-examples 0;
+      cmd-01 0. The structure-suite verify exits 1 on 13 pre-existing failures
+      from earlier phases whose carriers are declared in no phase
+      (event-state-additivity, cross-repository-contract, supervision-additivity,
+      supervision-error-family, port-contract-inventory, vocabulary-conformance,
+      memory-lint-docs, telemetry-contract, rename-drill-doc, legacy-confinement,
+      content-inventory); the same run at 4ee70ca had 16 failures and this change
+      fixed three, so PH-09 introduces none. `lint change GH-436` reports only
+      change.paths.unmodified (the PH-01 state-additivity baseline residual).
+    type: info
+    date: "2026-12-07"
