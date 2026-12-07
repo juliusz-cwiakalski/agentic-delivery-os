@@ -1052,7 +1052,7 @@ notes:
       tool-clock rule is enforced by the closed entry key set: an agent-typed
       time is an undeclared key and is refused. Declared verify results: pnpm
       typecheck exit 0; pnpm build exit 0. Declared tests: step-handover-required
-      8 pass, handover-served 4 pass, served-time-format 4 pass; content-inventory
+      7 pass, handover-served 4 pass, served-time-format 4 pass; content-inventory
       12 pass. Cross-phase carriers this phase needed, each declared by the plan:
       packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
       through @delivery-os/core/state) and tests/structure/inventory.json with
