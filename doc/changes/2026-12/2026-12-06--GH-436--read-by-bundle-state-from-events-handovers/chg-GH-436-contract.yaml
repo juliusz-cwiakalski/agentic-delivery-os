@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 77
+revision: 78
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -950,6 +950,17 @@ work:
         - "tests/checks/prompt-conformance.test.ts"
         - "tests/checks/changeset-lifecycle-guidance.test.ts"
         - "tests/checks/coordinator-sequence.test.ts"
+        - "tests/checks/milestone-gate.test.ts"
+        - "tests/gate/changeset-precheck-wiring.test.ts"
+        - "tests/gate/gate-wiring-invariants.test.ts"
+        - "tests/checks/new-code-naming.test.ts"
+        - "scripts/checks/new-code-naming.baseline.json"
+        - "tests/checks/privacy-release.test.ts"
+        - "tests/structure/changeset-additivity.test.ts"
+        - "tests/fixtures/pins/changeset-baseline.json"
+        - ".dependency-cruiser.cjs"
+        - ".changeset/gh-227-commit-primitive-minor.md"
+        - ".changeset/pm-notes-lint-minor.md"
       steps:
         - id: "PH-13-S01"
           action: "Add the two new invariant checks, wire them into the aggregate chain ahead of the exports-parity tail, and update every pin that chain string pins — the exact chain assertion in tests/checks/ci-checks.test.ts, tests/checks/license-ci-binding.test.ts and tests/checks/privacy-ci-wiring.test.ts; no workflow line and no CI-topology pin changes, which #467 owns"
@@ -966,6 +977,12 @@ work:
         - id: "PH-13-S07"
           action: "Update the six conformance pins the retirement touches: tests/checks/agent-role-conformance.test.ts, doc-conformance.test.ts, lane-push-surfaces.test.ts, prompt-conformance.test.ts, changeset-lifecycle-guidance.test.ts and coordinator-sequence.test.ts"
           verify: [{cite: "typecheck"}]
+        - id: "PH-13-S08"
+          action: "Author the caller inventory this phase declares and AC-37 requires — scripts/checks/retired-consumer-inventory.ts and tests/checks/retired-consumer-inventory.test.ts — because both are declared add and neither exists on the branch, and carry them into the same aggregate wiring S01 lands"
+          verify: [{cite: "ci-checks"}]
+        - id: "PH-13-S09"
+          action: "Revert the documentation reconciliation's edits to the two pre-existing changesets .changeset/gh-227-commit-primitive-minor.md and .changeset/pm-notes-lint-minor.md, so the branch carries only this change's own .changeset/gh-436-read-by-bundle-state-from-events-handovers-minor.md, as TC-RELEASE-001 forbids editing a pre-existing pending changeset"
+          verify: [{cite: "structure-suite"}]
       verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
       dependsOn: ["PH-02", "PH-03", "PH-05", "PH-06", "PH-07", "PH-09", "PH-10", "PH-11", "PH-12"]
       handover:
