@@ -57,13 +57,18 @@ export {
   type StateDriverKind,
 } from "#contracts";
 export {
+  type DefinitionOfDone,
+  type DefinitionOfDoneFinding,
+  definitionOfDoneOf,
+} from "../domain/change-brief.js";
+export {
   buildFindingRaise,
   buildFindingTransition,
   buildReviewVerdict,
   buildVerdictClosures,
+  FINDING_OPEN_STATUSES,
   type FindingRaiseInput,
   type FindingTransitionInput,
-  FINDING_OPEN_STATUSES,
   type FoldedFinding,
   findFinding,
   findingRouteOf,
@@ -77,33 +82,18 @@ export {
   type ReviewEventRequest,
 } from "../domain/finding-lifecycle.js";
 export {
-  isLargeChange,
-  isReviewReader,
-  REVIEW_READERS,
-  type ReviewReader,
-  type ReviewRoundFinding,
-  type ReviewRoundsAnswer,
-  reviewRoundCeiling,
-  reviewRoundsAllowed,
-} from "../domain/review-rounds.js";
-export {
-  type DefinitionOfDone,
-  type DefinitionOfDoneFinding,
-  definitionOfDoneOf,
-} from "../domain/change-brief.js";
-export {
   draftHandover,
   emitHandoverDocument,
   emitHandoverEntry,
   emptyHandoverDocument,
+  type HandoverDocumentParse,
+  type HandoverEntryParse,
+  type HandoverIssue,
   handoverDocumentBytes,
   handoverDocumentOverBound,
   handoverEntryBytes,
   handoverEntryOf,
   handoverEntryOverBound,
-  type HandoverDocumentParse,
-  type HandoverEntryParse,
-  type HandoverIssue,
   isHandoverEvidenceKind,
   isHandoverPhase,
   isToolEventTime,
@@ -113,6 +103,16 @@ export {
   unrecordedEvidenceRuns,
   withHandoverEntry,
 } from "../domain/handover-draft.js";
+export {
+  isLargeChange,
+  isReviewReader,
+  REVIEW_READERS,
+  type ReviewReader,
+  type ReviewRoundFinding,
+  type ReviewRoundsAnswer,
+  reviewRoundCeiling,
+  reviewRoundsAllowed,
+} from "../domain/review-rounds.js";
 export {
   buildStepDoneEvent,
   buildStepReopenEvent,

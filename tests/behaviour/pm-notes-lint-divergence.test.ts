@@ -117,7 +117,9 @@ describe("TC-F5-004 a hand-edited completion yields exactly one lint.phases.dive
       expect(summary).toContain(`phases.${PHASE}.completed`);
       expect(summary).toContain(`document=${T1}`);
       expect(summary).toContain(`fold=${T2}`);
-      expect(summary).toContain("re-derive the document from phase list");
+      expect(summary).toContain(
+        "re-derive the document from `workflow status`, or record the missing transition through the workflow guard",
+      );
       // Exactly one finding of that identity, and no success payload beside it.
       expect(run.envelope?.data).toBeUndefined();
       expect(occurrences(JSON.stringify(run.envelope), "lint.phases.divergent")).toBe(1);

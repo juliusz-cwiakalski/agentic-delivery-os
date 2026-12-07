@@ -73,7 +73,7 @@ describe("TC-INV-005 the five prompt surfaces read the plan source through the c
     const step = block(pm, '<step id="9">', "</step>");
     assertReadsTheContractProjection("pm.md step 9", step);
     // The step is the DoD check itself, and the whole prompt stays clean too.
-    expect(step).toContain("DoD check (phase 10)");
+    expect(step).toContain("DoD check (state: dod)");
     expect(step).toContain(
       "pm-notes `notes:` entry naming the plan phase id, commit hash, and test result",
     );

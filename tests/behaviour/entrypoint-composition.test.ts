@@ -20,7 +20,6 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -51,6 +50,10 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "contract",
   "preflight",
   "sync",
+  "context",
+  "step",
+  "workflow",
+  "review",
 ];
 
 const withExtras = (): CommandProgram => {

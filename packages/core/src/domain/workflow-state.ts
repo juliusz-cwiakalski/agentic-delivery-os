@@ -128,10 +128,7 @@ export const foldWorkflowState = (
  * lifecycle name that projects onto it, so a re-completion after a reopen
  * carries a distinct ordinal and never replays the earlier event key.
  */
-export const completionCountOf = (
-  events: readonly CapsuleEvent[],
-  state: WorkflowState,
-): number =>
+export const completionCountOf = (events: readonly CapsuleEvent[], state: WorkflowState): number =>
   events.filter((event) => {
     if (event.kind !== "phase.transition" || !isRecord(event.payload)) return false;
     if (event.payload.operation !== "complete") return false;

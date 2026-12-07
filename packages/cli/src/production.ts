@@ -223,6 +223,7 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
+  LINT_CHANGE_GATE_SET,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -245,6 +246,7 @@ import {
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
   orderProjectEntries,
+  PREFLIGHT_GATE_SET,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
@@ -349,13 +351,13 @@ import {
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
-  type ContractDocument,
   CONTRACT_MILESTONE_NONE,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
+  type ContractDocument,
   type ContractMilestoneExpectation,
   type CoordinatorProgressState,
   type CredentialFailureProjection,
@@ -9010,9 +9012,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         return undefined;
       };
-      const gateVerdict = (
-        matches: (gateSet: string) => boolean,
-      ): boolean | undefined => {
+      const gateVerdict = (matches: (gateSet: string) => boolean): boolean | undefined => {
         const gate = latestGate(matches);
         if (gate === undefined) return undefined;
         const gates = Array.isArray(gate.gates) ? gate.gates : [];
@@ -9028,9 +9028,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         return undefined;
       })();
-      const declared = document.work.phases.flatMap((phase) =>
-        phase.steps.map((step) => step.id),
-      );
+      const declared = document.work.phases.flatMap((phase) => phase.steps.map((step) => step.id));
       const doneSteps = foldStepState(events).done;
       const stepsComplete =
         declared.length === 0 ? undefined : declared.every((step) => doneSteps.includes(step));
@@ -9060,10 +9058,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const findingsClosed = [...findingStatus.values()].every(
         (status) => status === "closed" || status === "withdrawn" || status === "accepted",
       );
-      const fold = foldWorkflowState(
-        deriveWorkflowShape(document),
-        workflowTransitionsOf(events),
-      );
+      const fold = foldWorkflowState(deriveWorkflowShape(document), workflowTransitionsOf(events));
       const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
       const pullRequestPattern = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/u;
       const requestOpen =
@@ -9079,11 +9074,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 : undefined;
             })()
           : undefined;
-      const lintPasses = gateVerdict((gateSet) => gateSet === "change.lint.v1");
-      const preflightPassed = gateVerdict((gateSet) => gateSet === "change.preflight.v1");
-      const gatesGreen = gateVerdict((gateSet) =>
-        gateSet.startsWith("delivery.merge.gates.v1"),
-      );
+      const lintPasses = gateVerdict((gateSet) => gateSet === LINT_CHANGE_GATE_SET);
+      const preflightPassed = gateVerdict((gateSet) => gateSet === PREFLIGHT_GATE_SET);
+      const gatesGreen = gateVerdict((gateSet) => gateSet.startsWith("delivery.merge.gates.v1"));
       const criteriaProved =
         document.criteria.length === 0
           ? true

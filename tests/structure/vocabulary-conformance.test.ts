@@ -224,7 +224,7 @@ describe("TC-DPKCONF-001 the clean tree passes the narrowed sweep", () => {
   test("every declared documentation surface is clean and the full commands glob is walked", () => {
     const outcome = scanTreeDocs(ROOT);
     expect(outcome.findings).toEqual([]);
-    expect(outcome.commandPages).toBe(50);
+    expect(outcome.commandPages).toBe(54);
     // The count can never move without naming the page that moved it.
     expect(outcome.pages.some((page) => page.endsWith("milestones/m6/commands/state.md"))).toBe(
       true,
@@ -238,6 +238,13 @@ describe("TC-DPKCONF-001 the clean tree passes the narrowed sweep", () => {
     expect(outcome.pages.some((page) => page.endsWith("milestones/m6/commands/preflight.md"))).toBe(
       true,
     );
+    // GH-436 adds the context-bundle, step, workflow and review command pages.
+    for (const page of ["context.md", "step.md", "workflow.md", "review.md"]) {
+      expect(
+        outcome.pages.some((entry) => entry.endsWith(`milestones/m6/commands/${page}`)),
+        page,
+      ).toBe(true);
+    }
     expect(outcome.filesScanned).toBeGreaterThan(42);
   });
 

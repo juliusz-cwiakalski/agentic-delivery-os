@@ -120,20 +120,20 @@ const runtimeOf = (events: readonly CapsuleEvent[]): WorkflowCommandRuntime => (
   runId: "workflow-write",
 });
 
-const nextOf = (events: readonly CapsuleEvent[]): Record<string, unknown> => {
+const nextOf = async (events: readonly CapsuleEvent[]): Promise<Record<string, unknown>> => {
   const definition = createWorkflowCommandDefinition(runtimeOf(events));
-  const result = definition.handler({
+  const result = (await definition.handler({
     command: "workflow",
     flags: {},
     argv: [],
     positionals: ["next", "GH-999"],
     brand: { binaryName: "jaiship" } as never,
-  }) as Record<string, unknown>;
+  })) as Record<string, unknown>;
   return result.data as Record<string, unknown>;
 };
 
 describe("TC-20 the next line names the bundle and the judgment question", () => {
-  test("a delivery state names state, phase, step, agent, bundle and guards with no judgment", () => {
+  test("a delivery state names state, phase, step, agent, bundle and guards with no judgment", async () => {
     const events = [
       completed("intake", 1),
       completed("contract", 2),
@@ -141,7 +141,7 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
       completed("pre_code_read", 4),
       event("step.done", { step: "PH-01-S01", phase: "PH-01", role: "coder" }, 5),
     ];
-    const next = nextOf(events);
+    const next = await nextOf(events);
     expect(next.state).toBe("delivery");
     expect(next.phase).toBe("PH-02");
     expect(next.step).toBe("PH-02-S01");
@@ -154,7 +154,7 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
     expect(next.judgment).toBeUndefined();
   });
 
-  test("a review state names the question and the options", () => {
+  test("a review state names the question and the options", async () => {
     const events = [
       completed("intake", 1),
       completed("contract", 2),
@@ -162,7 +162,7 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
       completed("pre_code_read", 4),
       completed("delivery", 5),
     ];
-    const next = nextOf(events);
+    const next = await nextOf(events);
     expect(next.state).toBe("review");
     expect(next.agent).toBe("reviewer");
     expect(next.bundle).toBe("jaiship context bundle --for reviewer --ref GH-999");
@@ -174,16 +174,16 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
     ]);
   });
 
-  test("the human next screen prints guards and the judgment line", () => {
+  test("the human next screen prints guards and the judgment line", async () => {
     const events = [completed("intake", 1)];
     const definition = createWorkflowCommandDefinition(runtimeOf(events));
-    const result = definition.handler({
+    const result = (await definition.handler({
       command: "workflow",
       flags: {},
       argv: [],
       positionals: ["next", "GH-999"],
       brand: { binaryName: "jaiship" } as never,
-    }) as Record<string, unknown>;
+    })) as Record<string, unknown>;
     const text = definition.humanText?.(result.data, { binaryName: "jaiship" } as never, {
       verbose: false,
     });

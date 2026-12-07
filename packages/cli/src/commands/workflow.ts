@@ -30,13 +30,13 @@ import {
   foldWorkflowState,
   isWorkflowReopenReason,
   planWorkflowCompletion,
+  WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
   type WorkflowGuardFacts,
   type WorkflowTransition,
   workflowStateOf,
   workflowTransitionsFromRegistry,
   workflowTransitionsOf,
-  WORKFLOW_STATE_GUARDS,
 } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
 import {
@@ -217,8 +217,7 @@ const nextHandler = async (
   if (fold.state === "preflight" && runtime.admission !== undefined) {
     const admitted = await runtime.admission(changeRef);
     if (!admitted.ok) {
-      const finding =
-        admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
       return refusalOf(admitted.code, `${admitted.detail}${finding}`);
     }
   }

@@ -255,7 +255,10 @@ const seedChange = (
   void options;
 };
 
-const buildProbe = async (refs: readonly string[], seed: (repo: string) => void): Promise<Probe> => {
+const buildProbe = async (
+  refs: readonly string[],
+  seed: (repo: string) => void,
+): Promise<Probe> => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   process.env.GIT_AUTHOR_NAME = "GH-436 fixture";
