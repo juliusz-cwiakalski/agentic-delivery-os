@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 81
+revision: 82
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -87,7 +87,7 @@ criteria:
   - {id: "AC-06", type: "example", statement: "Given any bundle or fetch, when it is served, then no event, comment, commit, artifact byte or worktree change results."}
   - {id: "AC-07", type: "example", statement: "Given brief change, when it runs, then the envelope carries the state, the typed open items, the flags with unmet add-ons, one line per accepted decision and the last handover summary, and no timestamp, duration, token count or retrospective note."}
   - {id: "AC-08", type: "example", statement: "Given step done GH-436 PH-01-S02, when it lands, then one step.done event over the step identifier is appended and the contract file is byte-identical afterwards."}
-  - {id: "AC-09", type: "property", statement: "The state workflow status and workflow next print equals the fold over the change's events alone, and removing a step.done or phase.transition event changes it."}
+  - {id: "AC-09", type: "property", statement: "The state workflow status and workflow next print is the merge of the change's legacy registry transitions and its capsule transitions, with capsule precedence per state so a capsule transition overrides the registry for the same state and the resulting order is deterministic; removing a step.done or phase.transition event changes it; a workflow reopen retains the prior completions and makes the reopened state current, never collapsing to intake; the delivery.workflow.v1 envelope discloses stateSource as events, registry or mixed, with the per-state sources disclosed additively where they differ; and the registry read is the legacy path for a change delivered under the retired family, a new change is events-only, and dropping the fallback after the last legacy change is a recorded residual and never a blocker."}
   - {id: "AC-10", type: "example", statement: "Given a phase whose next phase runs in a fresh session, when its last step is marked done without a handover, then the write is refused naming the required handover and nothing lands."}
   - {id: "AC-11", type: "example", statement: "Given a confirmed handover for PH-05, when the PH-06 bundle is built, then the bundle carries that handover and no earlier transcript."}
   - {id: "AC-12", type: "example", statement: "Given commit --from-phase PH-02, when the commit lands, then the subject is the phase title, the body carries the phase criteria then the handover done and deviations lines, messageSource is template and no model call is made."}
