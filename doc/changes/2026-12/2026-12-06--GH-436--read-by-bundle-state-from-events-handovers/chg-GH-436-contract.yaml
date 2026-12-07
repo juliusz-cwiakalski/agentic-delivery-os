@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 104
+revision: 105
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -552,7 +552,7 @@ work:
     - id: "PH-04"
       title: "Record step state as events and fold the workflow"
       goal: "A step is an event over its identifier, the state is the fold over the events, and the tool records a state's completion when its guard passes."
-      criteria: ["AC-08", "AC-09", "AC-20", "AC-26", "AC-44", "AC-45"]
+      criteria: ["AC-08", "AC-09", "AC-20", "AC-26", "AC-44", "AC-45", "AC-46", "AC-47"]
       paths:
         - {path: "packages/core/src/domain/step-state.ts", edit: "add"}
         - {path: "packages/core/src/domain/workflow-state.ts", edit: "add"}
@@ -608,6 +608,11 @@ work:
         - "tests/structure/state-scope.test.ts"
         - {path: "tests/behaviour/workflow-guard-completion.test.ts", edit: "add"}
         - {path: "tests/behaviour/workflow-merge-sources.test.ts", edit: "add"}
+        - "packages/core/src/contracts/workflow.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: "tests/behaviour/workflow-legacy-facts.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Append step.done and step.reopen events from the tool clock and refuse a caller-supplied time"
@@ -633,6 +638,18 @@ work:
           paths:
             - "packages/core/src/domain/workflow-state.ts"
             - {path: "tests/behaviour/workflow-merge-sources.test.ts", edit: "add"}
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S06"
+          action: "Read the three delivery guard facts from authoritative phase-level evidence when a lane records no step event or handover entry, keep the event read for a lane that has them, disclose factSource and the per-fact sources on the delivery.workflow.v1 envelope beside stateSource without backfilling a step.done, and author tests/behaviour/workflow-legacy-facts.test.ts beside the events-only case in tests/behaviour/workflow-guard-completion.test.ts"
+          paths:
+            - "packages/core/src/domain/workflow-state.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/contracts/workflow.ts"
+            - "packages/core/src/contracts/index.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+            - {path: "tests/behaviour/workflow-legacy-facts.test.ts", edit: "add"}
+            - "tests/behaviour/workflow-guard-completion.test.ts"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}]
       dependsOn: ["PH-01"]
