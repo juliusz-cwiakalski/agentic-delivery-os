@@ -67,6 +67,8 @@ const pageFor = (command: string): string => {
   if (command === "contract") return `${M6_PAGE_ROOT}/contract.md`;
   // GH-435: the preflight documents itself in the same M6 root.
   if (command === "preflight") return `${M6_PAGE_ROOT}/preflight.md`;
+  // GH-436: the context-bundle family documents itself in the same M6 root.
+  if (command === "context") return `${M6_PAGE_ROOT}/context.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

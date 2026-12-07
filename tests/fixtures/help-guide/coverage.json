@@ -42,7 +42,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/state.md",
     "doc/planning/oss-tooling/milestones/m6/commands/decisions.md",
     "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/preflight.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/context.md"
   ],
   "commands": [
     "status",
@@ -80,6 +81,7 @@
     "decisions",
     "contract",
     "preflight",
-    "sync"
+    "sync",
+    "context"
   ]
 }

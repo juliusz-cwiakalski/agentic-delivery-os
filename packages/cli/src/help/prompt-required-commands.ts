@@ -52,8 +52,10 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "contract",
   // GH-435 appends the preflight as the thirty-fifth, before the tail.
   "preflight",
-  // GH-412 appends the lane's sync as the thirty-sixth and last.
+  // GH-412 appends the lane's sync as the thirty-sixth.
   "sync",
+  // GH-436 appends the context-bundle family as the thirty-seventh, after sync.
+  "context",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

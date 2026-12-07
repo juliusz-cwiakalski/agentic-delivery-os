@@ -1500,7 +1500,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> preflight GH-435", "<binary> preflight GH-435 --json"],
   ),
-  // GH-412: the lane's sync before the pull request is the thirty-sixth and last.
+  // GH-412: the lane's sync before the pull request.
   m4PageEntry("sync")(
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",
@@ -1512,6 +1512,27 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ],
     ],
     ["<binary> sync GH-242", "<binary> sync GH-242 --check"],
+  ),
+  // GH-436: the context-bundle family documents itself in the M6 root, after sync.
+  m6PageEntry("context")(
+    ["context"],
+    "Serve a role its mandatory bundle, or one section on demand, with a host-local read record",
+    [
+      "<binary> context bundle <ref> --for <role> [--phase <PH-nn>] [--ref <ref>]",
+      "<binary> context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>]",
+    ],
+    [
+      ["--for <role>", "The role the bundle is built for (bundle only)"],
+      ["--role <role>", "The role the bundle or section is built for"],
+      ["--phase <PH-nn>", "The phase whose sections and handover the bundle carries"],
+      ["--ref <ref>", "Read a change from outside a lane"],
+      ["--section <id>", "The one section `context get` serves"],
+      ["--reason <text>", "Why the section was fetched (get only)"],
+    ],
+    [
+      "<binary> context bundle GH-436 --for coder --phase PH-02",
+      "<binary> context get GH-436 --section contract.goal --role reviewer --ref GH-436",
+    ],
   ),
 ];
 

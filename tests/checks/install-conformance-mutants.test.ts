@@ -45,18 +45,19 @@ const writeCoverage = (root: string, coverage: Coverage): void => {
 export const familyViolations = (actual: readonly string[]): readonly string[] => {
   const failures: string[] = [];
   const expected = [...PROMPT_REQUIRED_COMMANDS];
-  if (actual.length !== 36) failures.push(`count ${actual.length} != 36`);
+  if (actual.length !== 37) failures.push(`count ${actual.length} != 37`);
   for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
   for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
-  if (actual.at(-1) !== "sync") failures.push("tail is not sync");
-  if (actual.at(-2) !== "preflight") failures.push("preflight is not immediately before sync");
-  if (actual.at(-3) !== "contract") failures.push("contract is not immediately before preflight");
-  if (actual.at(-4) !== "decisions") failures.push("decisions is not immediately before contract");
-  if (actual.at(-5) !== "state") failures.push("state is not immediately before decisions");
-  if (actual.at(-6) !== "push") failures.push("push is not immediately before state");
-  if (actual.at(-7) !== "provider") failures.push("provider is not immediately before push");
-  if (actual.at(-8) !== "loop") failures.push("loop is not immediately before provider");
-  if (actual.at(-9) !== "install") failures.push("install is not immediately before loop");
+  if (actual.at(-1) !== "context") failures.push("tail is not context");
+  if (actual.at(-2) !== "sync") failures.push("sync is not immediately before context");
+  if (actual.at(-3) !== "preflight") failures.push("preflight is not immediately before sync");
+  if (actual.at(-4) !== "contract") failures.push("contract is not immediately before preflight");
+  if (actual.at(-5) !== "decisions") failures.push("decisions is not immediately before contract");
+  if (actual.at(-6) !== "state") failures.push("state is not immediately before decisions");
+  if (actual.at(-7) !== "push") failures.push("push is not immediately before state");
+  if (actual.at(-8) !== "provider") failures.push("provider is not immediately before push");
+  if (actual.at(-9) !== "loop") failures.push("loop is not immediately before provider");
+  if (actual.at(-10) !== "install") failures.push("install is not immediately before loop");
   return failures;
 };
 
@@ -95,15 +96,17 @@ describe("TC-INST-104 each conformance gate fails by name on an injected fixture
     expect(familyViolations([...PROMPT_REQUIRED_COMMANDS, "doctor"])).toContain(
       "undeclared doctor",
     );
-    expect(familyViolations([...PROMPT_REQUIRED_COMMANDS].reverse())).toContain("tail is not sync");
+    expect(familyViolations([...PROMPT_REQUIRED_COMMANDS].reverse())).toContain(
+      "tail is not context",
+    );
     // The `loop` removal control keeps its named failure (DOD-8) at the merged
     // count, and the `provider` removal control keeps its own.
     const withoutLoop = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "loop");
     expect(familyViolations(withoutLoop)).toContain("missing loop");
-    expect(familyViolations(withoutLoop)).toContain("count 35 != 36");
+    expect(familyViolations(withoutLoop)).toContain("count 36 != 37");
     const withoutProvider = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "provider");
     expect(familyViolations(withoutProvider)).toContain("missing provider");
-    expect(familyViolations(withoutProvider)).toContain("count 35 != 36");
+    expect(familyViolations(withoutProvider)).toContain("count 36 != 37");
   });
 
   test("the help-entry mutant names the missing entry", () => {
