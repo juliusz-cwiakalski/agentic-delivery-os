@@ -386,3 +386,55 @@ notes:
       configured key would be unwired."
     type: info
     date: "2026-12-06"
+  - text: "PH-04 (Reconcile the current-truth docs, run the reference-host check,
+      and record the release) completed at commit
+      7c651a0a129056d82f421f27c1d17256c93c58f8. Reconciled the five
+      current-truth pages, the operator note and the per-repository-state
+      migration guide: the committed permission block and its ordered
+      external-directory-first read/glob/grep/list/edit and shell arms with the
+      default-root-only state allow and operator remedy (harness-adapters,
+      state-layer, config-layer, operator note, migration guide); the timed-out
+      classification with both inputs and the transcript read's
+      runningToolCall projection (harness-adapters); the over-bound terminal arm,
+      detail.commandLine envelope member and tool-call-bound evidence family
+      (dispatch-engine); the lane.tool-call-bound key table row, Lane branch
+      list, eleven-key count, defaults prose and dispatch-lane eight-key read
+      list (config-layer); the state stanza and TC-03 row in the F-9 invariants
+      and the five-check conformance table (agents-and-commands); and the
+      operator note's Nine limits with the default-root-only allow and the
+      tool-call bound named. Focused tests: TC-01 29/29, TC-02 9/9, TC-03 5/5,
+      TC-04 6/6 (49 pass / 0 fail combined). Gates: doc-distribution-guard pass
+      (96 docs, no drift); ts-invariants pass (23 static checks plus
+      seat-binding 0 findings over 24 agents and v1-frontmatter 42 definitions
+      0 violations); ts-aggregate pass exit 0 on the committed clean tree at
+      7c651a0a1: lint/format/typecheck/build pass, bun battery 15161 pass / 4
+      skip / 0 fail over 1788 files in 1369.5 s, boundaries, memory,
+      forbidden-literals, vocabulary-prose, id-prefix-register,
+      prompt-conformance, help-guide and exports-parity all pass; the two
+      .ados-claude guard tests pass 22/22 once the generated tree was committed.
+      The unrelated load-sensitive TC-DAEMON-121 exceeded its 250 ms budget once
+      under the parallel battery (251.77 ms) but passed in isolation (234.77 ms)
+      and in the green aggregate (246.09 ms max). PH-04-S02, the PM's
+      reference-host manual check from a scratch worktree at the branch tip, is
+      handed over and was not performed by the coder; it remains the confirming
+      evidence for the glob/grep/list ordering, the shell scanner-inferred class
+      and the live running-part read. Deviations beyond the declared PH-04 doc
+      paths, all forced by the gates: the vocabulary-prose rule replaced the
+      stanza's 'the product roots' with 'product roots' in every agent, the
+      built prompt and TC-03; the PH-03 wiring files previously named; and the
+      invariant fixtures updated for the new key/file/exports
+      (scripts/checks/no-shell-dispatch.ts, config-lane, config-schema,
+      dispatch-contract-invariance, the operator contract baseline, the port
+      contract inventory, the content-inventory map and inventory.json). No
+      product behaviour beyond the contract was added. Change-level lint:
+      `jaiship lint change GH-427` at head 7c651a0a1 answers
+      change.paths.out-of-scope at packages/cli/src/edge.ts (and would next name
+      the PH-03 wiring files and the invariant fixtures) because contract
+      revision 35 declares none of those write paths; the PM or contract-author
+      must add packages/cli/src/edge.ts, packages/core/src/contracts/dispatch.ts,
+      packages/core/src/config/defaults.ts and the updated invariant fixtures to
+      the PH-03/PH-04 declared paths, then re-run lint change and preflight.
+      This is a contract-path omission, not a code change; the aggregate gate is
+      green on the current head."
+    type: info
+    date: "2026-12-07"

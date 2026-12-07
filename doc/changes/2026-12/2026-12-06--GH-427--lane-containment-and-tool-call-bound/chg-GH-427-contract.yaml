@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 35
-generatedBy: "contract add@0.1.0"
+revision: 36
+generatedBy: "contract revise@0.1.0"
 title: "A lane reads and searches only inside its checkout, and a tool call is bounded"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -161,13 +161,16 @@ work:
       criteria: ["AC-02", "AC-05"]
       paths:
         - "packages/core/src/config/catalog.ts"
+        - "packages/core/src/config/defaults.ts"
         - "packages/core/src/contracts/harness.ts"
         - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/contracts/dispatch.ts"
         - "packages/core/src/app/dispatch.ts"
         - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
         - "packages/core/src/domain/index.ts"
         - "packages/adapters/src/harness/opencode-transcript.ts"
         - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
         - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
         - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
       steps:
@@ -175,6 +178,7 @@ work:
           action: "Declare `lane.tool-call-bound` with its 2,700,000 ms default and the 0-disabled rule, and add the pure over-bound decision."
           paths:
             - "packages/core/src/config/catalog.ts"
+            - "packages/core/src/config/defaults.ts"
             - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
             - "packages/core/src/domain/index.ts"
           verify: [{gate: "ts-typecheck"}]
@@ -183,9 +187,11 @@ work:
           paths:
             - "packages/core/src/contracts/harness.ts"
             - "packages/core/src/contracts/index.ts"
+            - "packages/core/src/contracts/dispatch.ts"
             - "packages/core/src/app/dispatch.ts"
             - "packages/adapters/src/harness/opencode-transcript.ts"
             - "packages/cli/src/production.ts"
+            - "packages/cli/src/edge.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S03"
           action: "The acceptance test `tests/behaviour/dispatch-tool-call-bound.test.ts` already exists authored-red at its declared read-only path (TC-02, committed by `@acceptance-author`); the coder implements the bound in PH-03-S01 and PH-03-S02 to make it green and must not edit it, and this step adds only the TC-04 default-headroom test `tests/checks/tool-call-bound-default.test.ts`, because TC-03 belongs to PH-02. The phase closes only when TC-02 and TC-04 are green; record the green split in pm-notes as this phase's delivery evidence."
@@ -212,6 +218,14 @@ work:
         - "doc/guides/migrating-to-per-repository-state.md"
         - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
+        - "scripts/checks/no-shell-dispatch.ts"
+        - "tests/behaviour/config-lane.test.ts"
+        - "tests/behaviour/config-schema.test.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
       steps:
         - id: "PH-04-S01"
           action: "State the permission block, its boundary, its ordered external-directory-first rule for read, glob, grep, list and edit and for a shell command's external working directory and scanner-inferred directories, and the default-root-only state allow with the operator remedy on the harness-adapters, state-layer and config-layer pages; state the `timed-out` classification with both inputs (a bounded invocation and a running tool call over `lane.tool-call-bound`) on the harness-adapters page; extend the harness-adapters transcript-read seam section with its bounded running-part projection so the page names the running-call source the bound reads; state the over-bound terminal arm on the dispatch-engine page; state the state locations, the state-root limitation and the tool-call bound on the operator note, and change its `Seven limits are stated` to nine declared limits with both new limits named (the default-root-only state allow and the tool-call bound); add the `lane.tool-call-bound` row with its 2,700,000 ms default, its 0-disables rule and its consumer (the dispatch liveness watch) to the config-layer key table, name it in the `Lane branch` definition row's key list, change `All ten keys are policy-as-data` to eleven keys, name the bound and its 0-disables rule in the defaults paragraph beside the cap, the CI bound and the resume-start bound, and update the dispatch-lane paragraph's `declares seven keys` to eight with the bound in its composed read list; state on the per-repository-state migration guide that the default-root-only containment denies an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root to lane tools and name the operator remedy; update the agents-and-commands page's `Delivery-integration invariants (F-9)` list with the state stanza and its deterministic check TC-03, and its prompt-and-document-conformance table so the deterministic-check count and rows include TC-03; and keep every page's `ados_distribution` marker current."
