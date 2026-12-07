@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 99
+revision: 100
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -191,6 +191,14 @@ facts:
      check: {kind: "command", target: ["bun", "test", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/spend-phase-fallback.test.ts", "tests/behaviour/retro-chain.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], observed: "70 tests pass across the five files with 0 failures"}}
   - {id: "VFACT-34", statement: "The narrowed work section declares no path under .github/workflows/ and none of the CI-topology pin files, so this change touches no CI file.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml#work.phases", observed: "thirteen declared phases and no path among them begins with .github/, and none is tests/fixtures/pins/workflow-topology.json or tests/checks/namespace-gate-binding.test.ts"}}
+  - {id: "VFACT-35", statement: "The delivered delivery guard reads stepsComplete from step.done events, handoversConfirmed from the handover store and docsReconciled from a doc-syncer step.done, so a lane that records no step event and no handover entry reads all three unknown.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#workflowGuardFacts", observed: "stepsComplete folds the declared step identifiers against foldStepState(events).done; handoversConfirmed requires one entry per handover-required phase in readHandoverDocument; docsReconciled requires a step.done whose payload role is doc-syncer; this change's capsule holds no step.done event and the change folder holds no handover document"}}
+  - {id: "VFACT-36", statement: "The pm-notes notes carry one completion entry for each of the ten delivered plan phases PH-01 to PH-10, naming the phase, a forty-hex phase commit and the tests that ran, except PH-02, whose commit appears only in the consolidated delivery-progress entry.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-pm-notes.yaml#notes", observed: "PH-01, PH-03, PH-04, PH-05, PH-06, PH-07, PH-08, PH-09 and PH-10 each open a note with Plan phase PH-<nn> and a forty-hex phase commit and carry a Declared tests line; PH-02 has no dedicated entry and its commit 76415b699 is listed in the delivery-progress note beside the other nine"}}
+  - {id: "VFACT-37", statement: "The legacy phase registry records this change's system_spec_update completion, and all thirty-eight goal.docs pages exist on disk, so the docsReconciled observation has both halves on this lane.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-pm-notes.yaml#phases", observed: "system_spec_update reads completed 2026-12-07T18:55:06.397Z, mirrored by the change's delivery.registry.v1 phase-state record, and every one of the thirty-eight pages in goal.docs exists"}}
+  - {id: "VFACT-38", statement: "The workflow projection carries stateSource and the additive stateSources only, so the fact-source disclosure is a new field rather than a restatement of an existing one.",
+     check: {kind: "read", target: "packages/core/src/contracts/workflow.ts#WorkflowStatusProjection", observed: "stateSource is required and stateSources is optional on a mixed read; neither the projection nor the next answer declares a factSource or a per-fact source map"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which section identifiers and envelope shape does a bundle carry?", choice: "The section names of the pack as identifiers, and the Markdown envelope with a one-block header per role",
