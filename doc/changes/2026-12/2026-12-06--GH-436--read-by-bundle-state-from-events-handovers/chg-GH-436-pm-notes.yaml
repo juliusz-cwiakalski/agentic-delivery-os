@@ -991,7 +991,7 @@ notes:
     date: "2026-12-07"
   - text: >-
       Plan phase PH-04 (Record step state as events and fold the workflow)
-      complete as phase commit PENDING_SHA. Steps S01 to S03 ran in declared
+      complete as phase commit 0835ea0436a1fc3cc4c561ea70c0c873fe913a53. Steps S01 to S03 ran in declared
       order: S01 added the step fold and the two event builders over the stable
       identifier, with the gating append (a refused append is the command's
       refusal and the capsule bytes are restored) and the
