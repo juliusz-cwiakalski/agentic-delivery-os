@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 71
+revision: 72
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -587,7 +587,7 @@ work:
           action: "Mount step done, step reopen and the workflow family behind the shipped entrypoint"
           verify: [{cite: "prompt-inventory"}]
         - id: "PH-04-S04"
-          action: "Evaluate each lifecycle state's guard in the single place the guards are evaluated and, when a state's guard passes, append exactly one phase.transition event with operation complete for that state through the delivered capsule write, so one producer and one write path record each completion, a state already complete appends nothing, a red or unknown guard appends nothing, and no step event is backfilled and no history is fabricated"
+          action: "Evaluate each lifecycle state's guard in the single place the guards are evaluated and, when a state's guard passes, append exactly one phase.transition event with operation complete for that state through the delivered capsule write, so one producer and one write path record each completion under one rule for every state and with no per-state special case, a state already complete appends nothing, a red or unknown guard appends nothing, and no step event is backfilled and no history is fabricated"
           paths:
             - "packages/core/src/domain/workflow-state.ts"
             - "packages/cli/src/commands/workflow.ts"
