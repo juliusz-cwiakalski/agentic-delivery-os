@@ -3849,6 +3849,7 @@ export {
 export {
   WORKFLOW_DELIVERY_FACTS,
   WORKFLOW_FACT_SOURCES,
+  WORKFLOW_GUARD_FACTS,
   WORKFLOW_NEXT_FIELDS,
   WORKFLOW_REOPEN_REASON_PREFIXES,
   WORKFLOW_SCHEMA_ID,
@@ -3863,6 +3864,9 @@ export {
   type WorkflowDeliveryFact,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
+  type WorkflowGuardFact,
+  type WorkflowGuardFactObservation,
+  type WorkflowGuardFactSource,
   type WorkflowNext,
   type WorkflowNextField,
   type WorkflowReopenReasonPrefix,

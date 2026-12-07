@@ -22,6 +22,7 @@ import {
   type PhaseTransitionRecord,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
+  type WorkflowGuardFactObservation,
   WORKFLOW_STATES,
 } from "@delivery-os/core/contracts";
 import {
@@ -82,6 +83,7 @@ export type WorkflowAdmission =
 /** The guard facts a read surface supplies and the evidence each delivery fact came from. */
 type WorkflowGuardRead = {
   readonly facts: WorkflowGuardFacts;
+  readonly observations: readonly WorkflowGuardFactObservation[];
   readonly factSource: WorkflowFactSource;
   readonly factSources?: WorkflowFactSourceMap;
 };
@@ -219,6 +221,7 @@ const statusHandler = async (
       ? {}
       : { stateSources: inputs.transitions.stateSources }),
     ...(guardRead === undefined ? {} : { factSource: guardRead.factSource }),
+    ...(guardRead === undefined ? {} : { factObservations: guardRead.observations }),
     ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
     branch,
   });
@@ -268,6 +271,7 @@ const nextHandler = async (
       ? {}
       : { stateSources: inputs.transitions.stateSources }),
     ...(guardRead === undefined ? {} : { factSource: guardRead.factSource }),
+    ...(guardRead === undefined ? {} : { factObservations: guardRead.observations }),
     ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
   });
   // The ONE producer (GH-436 AC-44, DEC-11): evaluate the folded state's guard
@@ -328,6 +332,7 @@ const nextHandler = async (
         ...(afterMerge.stateSources === undefined ? {} : { stateSources: afterMerge.stateSources }),
         factSource: guardRead.factSource,
         ...(guardRead.factSources === undefined ? {} : { factSources: guardRead.factSources }),
+        factObservations: guardRead.observations,
       });
     }
   }

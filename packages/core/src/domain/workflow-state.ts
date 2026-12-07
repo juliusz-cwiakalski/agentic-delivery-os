@@ -13,6 +13,7 @@ import {
   CONTRACT_DEFAULT_EXECUTOR,
   type ContractDocument,
   WORKFLOW_DELIVERY_FACTS,
+  WORKFLOW_GUARD_FACTS,
   WORKFLOW_SCHEMA_ID,
   WORKFLOW_SHAPE_STATES,
   WORKFLOW_STATE_AGENTS,
@@ -20,6 +21,8 @@ import {
   type WorkflowDeliveryFact,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
+  type WorkflowGuardFact,
+  type WorkflowGuardFactObservation,
   type WorkflowNext,
   type WorkflowShape,
   type WorkflowState,
@@ -344,34 +347,14 @@ export const WORKFLOW_STATE_GUARDS = {
 } as const satisfies Readonly<Record<WorkflowState, readonly string[]>>;
 
 /**
- * The guard facts a state's exit owes, named so one read surface can supply each
- * (AC-44; DEC-11). A fact is `true` when the read surface observed the condition
- * met, `false` when it observed it unmet, and absent when it could not observe
- * it at all. The producer never assumes a fact: an absent one leaves the guard
- * unknown and nothing is recorded.
+ * The guard facts a state's exit owes (AC-44; DEC-11). The vocabulary lives in
+ * the contracts tier; a fact is `true` when the read surface observed the
+ * condition met, `false` when it observed it unmet, and absent when it could not
+ * observe it at all. The producer never assumes a fact: an absent one leaves the
+ * guard unknown and nothing is recorded.
  */
-export const WORKFLOW_GUARD_FACTS = [
-  "ticketBound",
-  "diagnosisRecorded",
-  "contractValidated",
-  "lintPasses",
-  "preflightPassed",
-  "noMaterialFinding",
-  "stepsComplete",
-  "handoversConfirmed",
-  "docsReconciled",
-  "diffComplete",
-  "noFurtherRound",
-  "reviewVerdictStands",
-  "gatesGreen",
-  "criteriaProved",
-  "findingsClosed",
-  "definitionOfDoneMet",
-  "requestOpen",
-] as const;
-
-/** One guard fact a read surface supplies. */
-export type WorkflowGuardFact = (typeof WORKFLOW_GUARD_FACTS)[number];
+export { WORKFLOW_GUARD_FACTS };
+export type { WorkflowGuardFact };
 
 /**
  * The one declarative guard table (12, the state table).
@@ -542,6 +525,11 @@ export type WorkflowInput = {
   readonly factSource?: WorkflowFactSource;
   /** The per-fact source, supplied additively only when the delivery facts differ. */
   readonly factSources?: WorkflowFactSourceMap;
+  /**
+   * The observation of each guard fact, supplied additively by the read surface
+   * (AC-47). Absent leaves the folded state's guard facts disclosed as unknown.
+   */
+  readonly factObservations?: readonly WorkflowGuardFactObservation[];
 };
 
 /** Project `workflow next` from the fold (AC-20). */
@@ -565,6 +553,23 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     binary: input.binary,
   });
   const judgment = workflowJudgmentOf(fold.state, input.changeRef, input.binary);
+  // The folded state's own exit guard is disclosed fact by fact (AC-47): each
+  // required fact carries the value the read surface observed and one bounded
+  // reason naming its evidence; a fact it could not observe reads unknown.
+  const observedFacts = new Map(
+    (input.factObservations ?? []).map((entry) => [entry.id, entry] as const),
+  );
+  const facts = WORKFLOW_STATE_GUARD_FACTS[fold.state].map((id) => {
+    const observed = observedFacts.get(id);
+    if (observed !== undefined) return observed;
+    return {
+      id,
+      met: "unknown" as const,
+      source:
+        input.factSource === "phase-commits" ? ("phase-commits" as const) : ("events" as const),
+      reason: "no observation was supplied for this fact",
+    };
+  });
   // The phase and the step name the plan's position only in delivery; a review
   // or a definition-of-done round reads the state and the judgment instead.
   const phaseShown = fold.state === "delivery" ? (position?.phase ?? phase) : undefined;
@@ -579,6 +584,7 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
     factSource: input.factSource ?? "events",
     ...(input.factSources === undefined ? {} : { factSources: input.factSources }),
+    facts,
   };
   return judgment === undefined
     ? base
@@ -594,6 +600,7 @@ export const buildWorkflowStatus = (
   input: WorkflowInput & { readonly branch: string },
 ): WorkflowStatusProjection => {
   const shape = deriveWorkflowShape(input.document);
+  const next = buildWorkflowNext(input);
   return {
     schemaVersion: WORKFLOW_SCHEMA_ID,
     changeRef: input.changeRef,
@@ -605,8 +612,9 @@ export const buildWorkflowStatus = (
     ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
     factSource: input.factSource ?? "events",
     ...(input.factSources === undefined ? {} : { factSources: input.factSources }),
+    ...(next.facts === undefined ? {} : { facts: next.facts }),
     branch: input.branch,
-    next: buildWorkflowNext(input),
+    next,
   };
 };
 

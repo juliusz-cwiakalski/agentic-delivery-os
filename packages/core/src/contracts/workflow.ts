@@ -96,6 +96,63 @@ export type WorkflowFactSourceMap = Readonly<
   Partial<Record<WorkflowDeliveryFact, WorkflowFactSource>>
 >;
 
+/**
+ * The guard facts a state's exit owes, named so one read surface can supply each
+ * (AC-44; DEC-11). A fact is `true` when the read surface observed the condition
+ * met, `false` when it observed it unmet, and absent when it could not observe
+ * it at all. The producer never assumes a fact: an absent one leaves the guard
+ * unknown and nothing is recorded.
+ */
+export const WORKFLOW_GUARD_FACTS = [
+  "ticketBound",
+  "diagnosisRecorded",
+  "contractValidated",
+  "lintPasses",
+  "preflightPassed",
+  "noMaterialFinding",
+  "stepsComplete",
+  "handoversConfirmed",
+  "docsReconciled",
+  "diffComplete",
+  "noFurtherRound",
+  "reviewVerdictStands",
+  "gatesGreen",
+  "criteriaProved",
+  "findingsClosed",
+  "definitionOfDoneMet",
+  "requestOpen",
+] as const;
+
+/** One guard fact a read surface supplies. */
+export type WorkflowGuardFact = (typeof WORKFLOW_GUARD_FACTS)[number];
+
+/**
+ * The evidence surface one guard fact was read from (AC-47 additive disclosure):
+ * the lane's events, the phase-level evidence (`phase-commits`) or a `mixed` read
+ * of the two, the tracker, the contract, the change's diff, or the pm-notes
+ * register.
+ */
+export type WorkflowGuardFactSource =
+  | "events"
+  | "phase-commits"
+  | "mixed"
+  | "tracker"
+  | "contract"
+  | "git"
+  | "notes";
+
+/**
+ * One guard fact's observed value and the evidence it was read from (AC-47).
+ * `reason` is one bounded line naming that evidence — the phase whose evidence is
+ * missing, the path absent from the diff — never prose.
+ */
+export type WorkflowGuardFactObservation = {
+  readonly id: WorkflowGuardFact;
+  readonly met: boolean | "unknown";
+  readonly source: WorkflowGuardFactSource;
+  readonly reason: string;
+};
+
 /** The three shapes that parameterize the state set (15 part 3). */
 export const WORKFLOW_SHAPES = ["light", "flagged", "phased"] as const;
 
@@ -177,6 +234,8 @@ export type WorkflowStatusProjection = {
   readonly factSource: WorkflowFactSource;
   /** The per-fact source, present additively only where the delivery facts differ. */
   readonly factSources?: WorkflowFactSourceMap;
+  /** Each guard fact of the folded state's exit guard, with its evidence (AC-47, additive). */
+  readonly facts?: readonly WorkflowGuardFactObservation[];
   readonly branch: string;
   readonly next: WorkflowNext;
 };
@@ -197,6 +256,8 @@ export type WorkflowNext = {
   readonly factSource: WorkflowFactSource;
   /** The per-fact source, present additively only where the delivery facts differ. */
   readonly factSources?: WorkflowFactSourceMap;
+  /** Each guard fact of the folded state's exit guard, with its evidence (AC-47, additive). */
+  readonly facts?: readonly WorkflowGuardFactObservation[];
   readonly judgment?: string;
   readonly options?: readonly string[];
 };

@@ -73,7 +73,9 @@ type PhaseSpec = {
 
 const PHASES: readonly PhaseSpec[] = [
   { id: "PH-01", title: "First", path: "src/legacy-one.ts", required: false },
-  { id: "PH-02", title: "Second", path: "src/legacy-two.ts", required: true },
+  // PH-02 declares a directory: the diff names files under it, so this path
+  // proves the trailing-slash match (AC-46).
+  { id: "PH-02", title: "Second", path: "src/legacy-two/", required: true },
   { id: "PH-03", title: "Third", path: "src/legacy-three.ts", required: true },
 ];
 
@@ -297,7 +299,7 @@ const seedRegistry = (repo: string, home: string, environment: Environment, ref:
 
 /** Commit one phase's source and return the real commit SHA the notes cite. */
 const commitPhase = (repo: string, path: string, title: string): string => {
-  const absolute = join(repo, path);
+  const absolute = join(repo, path.endsWith("/") ? `${path}index.ts` : path);
   mkdirSync(dirname(absolute), { recursive: true });
   writeFileSync(absolute, `export const present = "${title}";\n`, "utf8");
   git(repo, ["add", "--", path]);
@@ -414,6 +416,18 @@ const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
 
+type FactRow = {
+  readonly id?: string;
+  readonly met?: boolean | "unknown";
+  readonly source?: string;
+  readonly reason?: string;
+};
+
+const factsOf = (data: Record<string, unknown>): readonly FactRow[] => data.facts as FactRow[];
+
+const factById = (data: Record<string, unknown>, id: string): FactRow | undefined =>
+  factsOf(data).find((fact) => fact.id === id);
+
 const eventsOf = (repo: string, ref: string): CapsuleEvent[] => {
   const file = join(repo, folderOf(ref), "events.jsonl");
   if (!existsSync(file)) return [];
@@ -442,6 +456,17 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(statusData.state).toBe("delivery");
     expect(statusData.factSource).toBe("phase-commits");
     expect(statusData.factSources).toBeUndefined();
+    // AC-47: the envelope names each delivery guard fact, its value, its source
+    // and one bounded reason, so a reader sees which fact is false and why.
+    const statusFacts = factsOf(statusData);
+    expect(statusFacts.map((fact) => fact.id)).toEqual([
+      "stepsComplete",
+      "handoversConfirmed",
+      "docsReconciled",
+    ]);
+    expect(statusFacts.every((fact) => fact.met === true)).toBe(true);
+    expect(statusFacts.every((fact) => fact.source === "phase-commits")).toBe(true);
+    expect(String(statusFacts[0]?.reason)).toContain("every declared path is in the diff");
     const statusNext = statusData.next as Record<string, unknown>;
     expect(statusNext.step).toBe("PH-01-S01");
     expect(statusNext.factSource).toBe("phase-commits");
@@ -458,6 +483,12 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(nextData.state).toBe("review");
     expect(nextData.factSource).toBe("phase-commits");
     expect(nextData.factSources).toBeUndefined();
+    // The projected next state discloses its own exit guard facts; no review
+    // verdict is recorded yet, so noFurtherRound reads unknown.
+    expect(factsOf(nextData)).toMatchObject([
+      { id: "diffComplete", met: true },
+      { id: "noFurtherRound", met: "unknown" },
+    ]);
 
     // Exactly one completion landed, and no step.done was backfilled.
     const events = eventsOf(probe.root, ref);
@@ -486,6 +517,14 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(missingData.state).toBe("delivery");
     expect(missingData.completed).toBeUndefined();
     expect(missingData.factSource).toBe("phase-commits");
+    // The missing completion names PH-02 in both facts that stand on it.
+    expect(factById(missingData, "stepsComplete")).toMatchObject({
+      met: false,
+      source: "phase-commits",
+    });
+    expect(String(factById(missingData, "stepsComplete")?.reason)).toContain("PH-02");
+    expect(factById(missingData, "handoversConfirmed")).toMatchObject({ met: false });
+    expect(String(factById(missingData, "handoversConfirmed")?.reason)).toContain("PH-02");
     expect(eventsOf(probe.root, MISSING_ENTRY.ref).length).toBe(missingEntryBefore);
 
     // docsReconciled is unmet when a goal.docs page is absent, even though every
@@ -497,6 +536,10 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(missingDocData.state).toBe("delivery");
     expect(missingDocData.completed).toBeUndefined();
     expect(missingDocData.factSource).toBe("phase-commits");
+    expect(factById(missingDocData, "docsReconciled")).toMatchObject({ met: false });
+    expect(String(factById(missingDocData, "docsReconciled")?.reason)).toContain(
+      "feature-legacy-923.md",
+    );
     expect(eventsOf(probe.root, MISSING_DOC.ref).length).toBe(missingDocBefore);
   }, 180_000);
 });

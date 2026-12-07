@@ -350,6 +350,10 @@ import {
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
+import type {
+  WorkflowGuardFactObservation,
+  WorkflowGuardFactSource,
+} from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
@@ -8996,18 +9000,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return { ok: true, folder: located.folder, file, bytes, document: document.document };
     };
-    // GH-436 AC-44, DEC-11, RFIND-02: the facts the one completion producer
-    // evaluates. Each fact is read from a delivered surface — the tracker, the
-    // capsule events, the finding fold, the git merge base, the handover store,
-    // the declared docs pages, or the PR note the PM records — and is left absent
-    // only when that surface genuinely cannot observe it, so an unknown guard
-    // records nothing rather than assuming the condition met.
+    // GH-436 AC-44, AC-47, DEC-11, DEC-40, RFIND-02: the facts the one completion
+    // producer evaluates. Each fact is read from a delivered surface — the
+    // tracker, the capsule events, the finding fold, the git merge base, the
+    // handover store, the declared docs pages, or the PR note the PM records — and
+    // is left absent only when that surface genuinely cannot observe it, so an
+    // unknown guard records nothing rather than assuming the condition met. Every
+    // observation names its source and one bounded reason, so the envelope
+    // discloses which fact is false and why, and the DEC-40 subject extends to
+    // the per-fact disclosure.
     const workflowGuardFacts = async (
       changeRef: string,
       document: ContractDocument,
       events: readonly CapsuleEvent[],
     ): Promise<{
       readonly facts: WorkflowGuardFacts;
+      readonly observations: readonly WorkflowGuardFactObservation[];
       readonly factSource: WorkflowFactSource;
       readonly factSources?: WorkflowFactSourceMap;
     }> => {
@@ -9135,38 +9143,68 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return gitBranches.changedPathsSince({ ref: mergeBase });
       };
       const pathInDiff = (path: string, changed: readonly string[]): boolean => {
-        const normalized = path.replace(/^\.\//u, "");
+        // A declared directory names its trailing slash; the diff names files
+        // under it, so the slash is dropped before the prefix test (AC-46).
+        const trimmed = path.replace(/^\.\//u, "").replace(/\/+$/u, "");
+        if (trimmed.length === 0) return true;
         return (
-          changed.includes(normalized) ||
-          changed.some((entry) => entry.startsWith(`${normalized}/`))
+          changed.includes(trimmed) || changed.some((entry) => entry.startsWith(`${trimmed}/`))
         );
       };
+      // A bounded, deterministic value list: up to three names then a count, never
+      // prose (AC-47).
+      const listOf = (values: readonly string[]): string =>
+        values.length <= 3
+          ? values.join(", ")
+          : `${values.slice(0, 3).join(", ")} +${values.length - 3} more`;
       // stepsComplete from phase-level evidence: every declared phase names a
       // verified phase commit and carries every path it declares in the diff.
+      const missingPhaseCommits: string[] = [];
+      const missingDeclaredPaths: string[] = [];
       const stepsCompleteFromPhaseCommits = async (): Promise<boolean | undefined> => {
         if (document.work.phases.length === 0) return undefined;
         const commits = new Map<string, string | undefined>();
         for (const phase of document.work.phases) {
-          commits.set(phase.id, await phaseCommitOf(phase.id));
+          const sha = await phaseCommitOf(phase.id);
+          commits.set(phase.id, sha);
+          if (sha === undefined) missingPhaseCommits.push(phase.id);
         }
-        if (document.work.phases.some((phase) => commits.get(phase.id) === undefined)) {
-          return false;
-        }
+        if (missingPhaseCommits.length > 0) return false;
         const changed = await legacyChangedPaths();
         if (changed === undefined) return undefined;
-        return document.work.phases.every((phase) =>
-          phase.paths.every((declaredPath) => pathInDiff(declaredPath.path, changed)),
-        );
+        for (const phase of document.work.phases) {
+          for (const declaredPath of phase.paths) {
+            if (!pathInDiff(declaredPath.path, changed)) {
+              missingDeclaredPaths.push(declaredPath.path);
+            }
+          }
+        }
+        return missingDeclaredPaths.length === 0;
       };
       let stepsComplete: boolean | undefined;
       let stepsSource: WorkflowFactSource;
+      let stepsReason: string;
       if (hasStepEvents) {
-        stepsComplete =
-          declared.length === 0 ? undefined : declared.every((step) => doneSteps.includes(step));
+        const missingSteps = declared.filter((step) => !doneSteps.includes(step));
+        stepsComplete = declared.length === 0 ? undefined : missingSteps.length === 0;
         stepsSource = "events";
+        stepsReason =
+          declared.length === 0
+            ? "no step is declared"
+            : missingSteps.length === 0
+              ? `every declared step (${declared.length}) has a step.done event`
+              : `step(s) without a step.done event: ${listOf(missingSteps)}`;
       } else {
         stepsComplete = await stepsCompleteFromPhaseCommits();
         stepsSource = "phase-commits";
+        stepsReason =
+          stepsComplete === true
+            ? `every phase (${document.work.phases.length}) names a verified phase commit and every declared path is in the diff`
+            : stepsComplete === false
+              ? missingPhaseCommits.length > 0
+                ? `phase(s) without a verified pm-notes completion commit: ${listOf(missingPhaseCommits)}`
+                : `path(s) absent from the diff: ${listOf(missingDeclaredPaths)}`
+              : "the merge base or the changed paths could not be read";
       }
       // handoversConfirmed per required phase: a confirmed entry is an event
       // read; where the capsule holds no entry, the phase commit plus its
@@ -9176,6 +9214,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       );
       const handoverPhaseSources: WorkflowFactSource[] = [];
       const handoverPhaseMet: boolean[] = [];
+      const unmetHandoverPhases: string[] = [];
       for (const phase of requiredPhases) {
         if (handoverEntries.some((entry) => entry.phase === phase.id)) {
           handoverPhaseMet.push(true);
@@ -9185,6 +9224,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const sha = await phaseCommitOf(phase.id);
         handoverPhaseMet.push(sha !== undefined);
         handoverPhaseSources.push("phase-commits");
+        if (sha === undefined) unmetHandoverPhases.push(phase.id);
       }
       const handoverSources = new Set(handoverPhaseSources);
       const handoversSource: WorkflowFactSource =
@@ -9200,23 +9240,41 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         : requiredPhases.length === 0
           ? true
           : handoverPhaseMet.every(Boolean);
+      const handoversReason =
+        handoversConfirmed === true
+          ? requiredPhases.length === 0
+            ? "no phase requires a handover"
+            : `every handover-required phase (${requiredPhases.length}) has a confirmed entry or its phase commit`
+          : handoversConfirmed === false
+            ? `handover-required phase(s) without an entry and without a phase commit: ${listOf(unmetHandoverPhases)}`
+            : "the handover store could not be read";
       // `docsReconciled`: every declared page exists on disk and the
       // reconciliation landed. A step-event lane reads the doc-syncer step; a
       // legacy lane reads the recorded `system_spec_update` completion.
+      const missingDocs =
+        document.goal.docs === "none"
+          ? []
+          : document.goal.docs.filter((page) => !existsSync(join(cwd, page)));
       let docsReconciled: boolean | undefined;
       let docsSource: WorkflowFactSource;
+      let docsReason: string;
       if (document.goal.docs === "none" || document.goal.docs.length === 0) {
         docsReconciled = true;
         docsSource = hasStepEvents ? "events" : "phase-commits";
-      } else if (document.goal.docs.some((page) => !existsSync(join(cwd, page)))) {
+        docsReason = "the change declares no docs page";
+      } else if (missingDocs.length > 0) {
         docsReconciled = false;
         docsSource = hasStepEvents ? "events" : "phase-commits";
+        docsReason = `docs page(s) absent on disk: ${listOf(missingDocs)}`;
       } else if (hasStepEvents) {
         const reconciled = events.some(
           (event) => event.kind === "step.done" && recordOf(event.payload)?.role === "doc-syncer",
         );
         docsReconciled = reconciled ? true : undefined;
         docsSource = "events";
+        docsReason = reconciled
+          ? `every declared docs page (${document.goal.docs.length}) exists and the doc-syncer step is recorded`
+          : "the doc-syncer step is not recorded";
       } else {
         const legacyTransitions = readChangeTransitionsTolerant(store, changeRef);
         const recorded =
@@ -9227,15 +9285,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           );
         docsReconciled = recorded;
         docsSource = "phase-commits";
+        docsReason = recorded
+          ? `every declared docs page (${document.goal.docs.length}) exists and the system_spec_update completion is recorded`
+          : "the system_spec_update completion is not recorded";
       }
       // `diffComplete`: the diff against the merge base. A resolvable base with a
       // non-empty changed-path set is a complete diff; an unresolvable base is
       // unknown, and an empty set is observed unmet.
+      let diffReason = "the merge base or the changed paths could not be read";
       const diffComplete = await (async (): Promise<boolean | undefined> => {
         const mergeBase = await mergeBaseOf();
         if (mergeBase === undefined) return undefined;
         const changed = await gitBranches.changedPathsSince({ ref: mergeBase });
-        return changed === undefined ? undefined : changed.length > 0;
+        if (changed === undefined) return undefined;
+        diffReason =
+          changed.length === 0
+            ? "the diff against the merge base is empty"
+            : `the diff against the merge base has ${changed.length} changed path(s)`;
+        return changed.length > 0;
       })();
       // `noFurtherRound`: `review rounds allowed` refuses the round after the
       // latest recorded verdict. No verdict is unknown, never "no further round".
@@ -9253,6 +9320,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
         return answer.allowed ? false : true;
       })();
+      const noFurtherRoundReason =
+        latestReviewRound === undefined
+          ? "no review verdict is recorded"
+          : noFurtherRound === true
+            ? `the round after the latest verdict (round ${latestReviewRound.round}) is refused`
+            : `the next review round (${latestReviewRound.round + 1}) is allowed`;
       const fold = foldWorkflowState(deriveWorkflowShape(document), workflowTransitionsOf(events));
       const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
       const pullRequestPattern = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/u;
@@ -9272,38 +9345,130 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const lintPasses = gateVerdict((gateSet) => gateSet === LINT_CHANGE_GATE_SET);
       const preflightPassed = gateVerdict((gateSet) => gateSet === PREFLIGHT_GATE_SET);
       const gatesGreen = gateVerdict((gateSet) => gateSet.startsWith("delivery.merge.gates.v1"));
-      const criteriaProved =
-        document.criteria.length === 0
-          ? true
-          : document.criteria.every((criterion) =>
-              document.proofs.obligations.some(
-                (obligation) => obligation.criterion === criterion.id,
-              ),
-            );
-      const facts: WorkflowGuardFacts = { contractValidated: true, findingsClosed, criteriaProved };
-      const put = (key: WorkflowGuardFact, value: boolean | undefined): void => {
+      const unprovedCriteria = document.criteria.filter(
+        (criterion) =>
+          !document.proofs.obligations.some((obligation) => obligation.criterion === criterion.id),
+      );
+      const criteriaProved = document.criteria.length === 0 ? true : unprovedCriteria.length === 0;
+      const unconfirmedFlags = document.flags.active.filter((flag) => !classifiedFlags.has(flag));
+      const openFindings = foldedFindings.filter((finding) => finding.open);
+      const openMaterialFindings = openFindings.filter(
+        (finding) => finding.materiality === "material",
+      );
+      const gateReason = (value: boolean | undefined, label: string): string =>
+        value === true
+          ? `the latest ${label} gate passed`
+          : value === false
+            ? `the latest ${label} gate failed`
+            : `no ${label} gate outcome is recorded`;
+      // Each fact carries the value read and one bounded reason naming its
+      // evidence, so a reader sees which fact is false and why (AC-47).
+      const facts: WorkflowGuardFacts = {};
+      const observations: WorkflowGuardFactObservation[] = [];
+      const put = (
+        key: WorkflowGuardFact,
+        value: boolean | undefined,
+        source: WorkflowGuardFactSource,
+        reason: string,
+      ): void => {
         if (value !== undefined) facts[key] = value;
+        observations.push({ id: key, met: value === undefined ? "unknown" : value, source, reason });
       };
-      put("ticketBound", ticketBound);
-      put("diagnosisRecorded", diagnosisRecorded);
-      put("noMaterialFinding", noMaterialFinding);
-      put("diffComplete", diffComplete);
-      put("noFurtherRound", noFurtherRound);
-      put("lintPasses", lintPasses);
-      put("preflightPassed", preflightPassed);
-      put("stepsComplete", stepsComplete);
-      put("handoversConfirmed", handoversConfirmed);
-      put("docsReconciled", docsReconciled);
-      put("reviewVerdictStands", latestReviewRound?.pass);
-      put("gatesGreen", gatesGreen);
-      put("definitionOfDoneMet", fold.completed.includes("dod") ? true : undefined);
-      put("requestOpen", requestOpen);
+      put(
+        "ticketBound",
+        ticketBound,
+        "tracker",
+        ticketBound === true
+          ? `the tracker observed ${changeRef}`
+          : ticketBound === false
+            ? `the tracker did not find ${changeRef}`
+            : `the tracker observation of ${changeRef} was unreadable`,
+      );
+      put(
+        "diagnosisRecorded",
+        diagnosisRecorded,
+        "events",
+        document.facts.length === 0
+          ? "the contract records no diagnosis fact"
+          : unconfirmedFlags.length === 0
+            ? `the contract records ${document.facts.length} diagnosis fact(s) and every active flag is classified`
+            : `active flag(s) without a change.classified event: ${listOf(unconfirmedFlags)}`,
+      );
+      put(
+        "contractValidated",
+        true,
+        "contract",
+        "the contract parses as change.contract.v1",
+      );
+      put("lintPasses", lintPasses, "events", gateReason(lintPasses, "lint change"));
+      put(
+        "preflightPassed",
+        preflightPassed,
+        "events",
+        gateReason(preflightPassed, "preflight"),
+      );
+      put(
+        "noMaterialFinding",
+        noMaterialFinding,
+        "events",
+        openMaterialFindings.length === 0
+          ? "no material finding is open"
+          : `open material finding(s): ${listOf(openMaterialFindings.map((finding) => finding.id))}`,
+      );
+      put("stepsComplete", stepsComplete, stepsSource, stepsReason);
+      put("handoversConfirmed", handoversConfirmed, handoversSource, handoversReason);
+      put("docsReconciled", docsReconciled, docsSource, docsReason);
+      put("diffComplete", diffComplete, "git", diffReason);
+      put("noFurtherRound", noFurtherRound, "events", noFurtherRoundReason);
+      put(
+        "reviewVerdictStands",
+        latestReviewRound?.pass,
+        "events",
+        latestReviewRound === undefined
+          ? "no review verdict is recorded"
+          : `the latest review verdict on round ${latestReviewRound.round} is ${latestReviewRound.pass ? "pass" : "fail"}`,
+      );
+      put("gatesGreen", gatesGreen, "events", gateReason(gatesGreen, "delivery merge"));
+      put(
+        "criteriaProved",
+        criteriaProved,
+        "contract",
+        document.criteria.length === 0
+          ? "the contract declares no criterion"
+          : unprovedCriteria.length === 0
+            ? `every criterion (${document.criteria.length}) has a proof obligation`
+            : `criterion(s) without a proof obligation: ${listOf(unprovedCriteria.map((criterion) => criterion.id))}`,
+      );
+      put(
+        "findingsClosed",
+        findingsClosed,
+        "events",
+        openFindings.length === 0
+          ? "no finding is open"
+          : `open finding(s): ${listOf(openFindings.map((finding) => finding.id))}`,
+      );
+      put(
+        "definitionOfDoneMet",
+        fold.completed.includes("dod") ? true : undefined,
+        "events",
+        fold.completed.includes("dod")
+          ? "the dod state is recorded complete"
+          : "the dod completion is not recorded",
+      );
+      put(
+        "requestOpen",
+        requestOpen,
+        "notes",
+        requestOpen === true
+          ? "a pull request URL is recorded in pm-notes"
+          : "no pull request URL is recorded in pm-notes",
+      );
       const factDisclosure = workflowFactSourceOf({
         stepsComplete: stepsSource,
         handoversConfirmed: handoversSource,
         docsReconciled: docsSource,
       });
-      return { facts, ...factDisclosure };
+      return { facts, observations, ...factDisclosure };
     };
     // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
     // one host-local read record per bundle or fetch. The store lives under the
