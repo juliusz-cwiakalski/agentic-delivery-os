@@ -1070,3 +1070,47 @@ notes:
       it is a PH-04-declared path, reported rather than edited here.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-06 (Implement the finding life cycle and earned rounds)
+      complete as phase commit 67eddef603770c259836b1337c99653fd82ce128.
+      Steps S01 to S03 ran in declared order: S01 added the five finding
+      statuses with their declared transitions, the tool-allocated RFIND-<nn>
+      identifier, the acceptance rule (authority, a non-empty reason and an
+      expiry; a material finding only by the CEO), the withdraw-by-the-raiser
+      rule and the refusal of an illegal transition with nothing appended; S02
+      routed a finding by its ten categories (coder, contract-author or PM) and
+      decided the earned round from the material findings in the round before,
+      with the ceiling of two, three for a large change, the third needing the
+      goal or a decision to have changed, and the recorded ceiling raise; S03
+      added the open-finding rule to the definition of done projection and
+      mounted `review finding add|resolve|accept|withdraw|list`, `review rounds
+      allowed` and `review verdict` behind the shipped entrypoint, with the M6
+      reference page, the prompt-required append (thirty-nine to forty, tail
+      `review`) and every declared family-count pin. `review.finding` and the
+      round decision ride the delivered kinds: the round decision is the
+      delivered `review.verdict` (iteration and verdict), the delivered
+      `round-decision` fold input, and no wire kind was added. Declared verify
+      results: pnpm typecheck exit 0; pnpm build exit 0;
+      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (forty names,
+      `review` last). Declared tests: review-finding-resolve 4 pass,
+      review-finding-accept 4 pass, review-finding-lifecycle 6 pass,
+      definition-of-done-findings 4 pass; the twenty-three declared
+      family-count suites 201 pass 0 fail in one run; content-inventory 12 pass.
+      Cross-phase carriers this phase needed, each declared by the plan:
+      packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
+      through @delivery-os/core/state) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. Reported, never edited, carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the new
+      `review` M6 page reads unregistered to the rename-drill,
+      telemetry-contract, forbidden-literals, doc-conformance and distribution
+      guards), tests/structure/cli-edge-seam.test.ts TC-BOUND-002 (the humanText
+      family list must also gain context, step, workflow and review) and
+      tests/structure/state-scope.test.ts TC-STATE-023 (the state-consumer list
+      must gain commands/step.ts, commands/workflow.ts and commands/review.ts);
+      both are PH-04-declared paths, reported rather than edited here. `lint
+      change GH-436` reports only change.paths.unmodified (PH-01's declared
+      state-additivity-baseline path), the declared residual this delivery
+      carries.
+    type: info
+    date: "2026-12-07"
