@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 93
+revision: 94
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -876,7 +876,7 @@ work:
         nextInputs: ["The read store and the rate the retrospective reads"]
     - id: "PH-11"
       title: "Write the definitions through the toolsmith and regenerate the plugin"
-      goal: "Every agent and command definition teaches the new families, the plugin is regenerated from the authored source, and the inventory row names the new surface; the definition texts are authored by @toolsmith under the PM's dispatch before this phase runs, and this phase's own steps are the mechanical regeneration and the inventory row."
+      goal: "Every agent and command definition teaches the new families, the plugin is regenerated from the authored source, the definition-surface check proves no definition instructs a lifecycle completion, and the inventory row names the new surface; the definition texts are authored by @toolsmith under the PM's dispatch before this phase runs, and this phase's own steps are the mechanical regeneration, the inventory row and the one check it authors."
       criteria: ["AC-34", "AC-43"]
       paths:
         - ".opencode/agents/pm.md"
@@ -893,12 +893,30 @@ work:
         - ".opencode/agents/reviewer.md"
         - "tests/fixtures/prompt-inventory/lifecycle.json"
         - "tests/checks/contract-prompt-surfaces.test.ts"
+        - ".opencode/agents/contract-author.md"
+        - ".opencode/agents/acceptance-author.md"
+        - ".opencode/agents/doc-syncer.md"
+        - ".opencode/agents/committer.md"
+        - ".opencode/commands/write-contract.md"
+        - ".opencode/commands/check-readiness.md"
+        - ".opencode/commands/sync-docs.md"
+        - ".ados-claude/agents/contract-author.md"
+        - ".ados-claude/agents/acceptance-author.md"
+        - ".ados-claude/agents/doc-syncer.md"
+        - ".ados-claude/skills/write-contract/SKILL.md"
+        - ".ados-claude/skills/check-readiness/SKILL.md"
+        - ".ados-claude/skills/sync-docs/SKILL.md"
       steps:
         - id: "PH-11-S02"
           action: "Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
           verify: [{cite: "plugin-current"}]
         - id: "PH-11-S03"
           action: "Update the agent and command inventory row in .opencode/README.md that names the definitions' new surface"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-11-S04"
+          action: "Author tests/checks/definition-surface.test.ts so it asserts that no definition under .opencode/agents/ or .opencode/commands/ instructs a lifecycle completion by any spelling, including commit --phase, and that the generated plugin matches its source"
+          paths:
+            - {path: "tests/checks/definition-surface.test.ts", edit: "add"}
           verify: [{cite: "prompt-inventory"}]
       verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
       dependsOn: ["PH-09"]
