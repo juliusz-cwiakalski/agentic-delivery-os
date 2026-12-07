@@ -836,3 +836,73 @@ notes:
       to change if the process is to grow the boundary it needs."
     type: retro
     date: "2026-12-06"
+  - text: "DoR pass 5 verdict (the single pass authorized by CEO-D-196): NOT_READY,
+      Pause Required: no (the stop-and-split was pre-authorized, so no new human
+      question is raised). Facets PASS: spec_completeness, ac_quality,
+      plan_coverage, test_traceability, decision_capture, plan_doc_update_coverage,
+      plan_code_area_coverage, dod_defined. FAIL: cross_artifact_consistency and
+      system_spec_consistency, on two narrow items. Six of the ten facets now pass,
+      including the three coverage facets that failed at pass 4, and three of the
+      four authorized fixes are confirmed by mechanism: the acceptance suite is
+      inside a declared scope, verified with the shipped computeStagingPlan; the
+      dispatch-order note and AC-43 are committed and executable; and PROOF-43 and
+      the removed flag reference are closed. The two blockers are: (1) PROOF-36's
+      observable (a) demands that the acceptance author's commit hold ONLY the
+      suite, which the shipped staging rule cannot produce, because the author's
+      mandatory preflight appends a gate.outcome event to the tracked events.jsonl
+      and the commit primitive always stages tracked pending files, so the file set
+      is the suite plus the change folder - no ordering avoids it; the fix is the
+      wording 'the commit adds the suite and no path under packages/ or scripts/,
+      the change folder's capsule files may ride along', with TC-36 and PH-01-S02
+      aligned and git named as the file-set reader, and (2) AC-42's recording home
+      is temporally impossible, because it is a post-merge observation recorded at
+      dod_check, which is phase 10, before pr_creation and the merge; the fix is to
+      name the post-merge closeout home and drop the dod_check clause. The minors:
+      PH-01-S02 still calls the suite commit the first delivery commit; DEC-18
+      claims a legibility the PM notes do not carry (one pm-notes order entry or
+      the clause dropped); DEC-26's 'adds no criterion' conflicts with the
+      acceptance author's unconditional criterion step; and AC-36's 'one case per
+      acceptance criterion' has no referent once DEC-26 says no criterion is added."
+    type: decision
+    date: "2026-12-07"
+  - text: "STOP under CEO-D-196, with no sixth pass. The lane stops at dor_check; dor_check
+      is not complete and delivery has not started. State: branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers, HEAD 4cd1575d4 plus
+      the commits of this run, tree clean apart from the untracked pass-5 verdict,
+      four phases complete (clarify_scope, specification 6321bc285, test_planning
+      17c3cac38, delivery_planning 4cd1575d4), contract revision 47 with lint pass
+      and zero escalations, preflight 7 of 7 with 77 commands and 0 misses, plan
+      validate valid with tier full and readyForDevelopment true. Nothing pushed;
+      no pull request. The split the owner pre-authorized, as the PM would shape it:
+      one ticket for the acceptance-admission seam carrying AC-35, AC-36, PROOF-35,
+      PROOF-36, TC-35, TC-36, DEC-26, the PH-01 acceptance-suite path, the pm-notes
+      base-run record and its own admission mechanics, because that seam has failed
+      five readiness passes and its two remaining defects are both artefacts of
+      cramming a process seam into a plan section; and T3 keeps its five other
+      parts, with AC-42's post-merge home corrected in two lines (drop the dod_check
+      clause, name closeout) and the four minors closed, which is a bounded
+      re-shape that should pass a pass on the narrowed content. The alternative,
+      if the seam must stay here, is the same four edits and one more pass, which
+      the owner has already declined to authorize."
+    type: blocker
+    date: "2026-12-07"
+  - text: "Product defect found while driving this lane, recorded for a follow-up ticket.
+      Ordinary CLI state access leaves a holderless fence file behind
+      (~/.jaiship-state/projects/<key>/fence.default.lock), and acquireFence
+      refuses whenever the file is present, while recoverFence is reachable only
+      from the supervisor and coordinator loops and has no CLI verb. The effect: a
+      CLI invocation that dies between taking the fence and releasing it blocks
+      every mutating command on that project, for every lane, until the file ages
+      or a supervisor happens to tick. Observed: one fence held for twenty minutes
+      with no holder at OS level (no flock, no fd, no lsof), and after a guarded
+      removal a new token-bearing fence was recreated within nine seconds by
+      ordinary reads with no holder, so deletion is not a remedy. Cost in this
+      lane: roughly forty refused writes across eight phases, each a fail-fast
+      state.lock.busy, and two runner calls that burned their whole retry budget.
+      A second, smaller defect: the change-arm write surfaces this as
+      fallback.internal, which hides the real cause from an operator. Proposal to
+      the owner, not created autonomously: one ticket for fence recovery, with a
+      CLI verb or an acquire-time stale recovery, and the internal-to-busy
+      mapping fixed."
+    type: risk
+    date: "2026-12-07"
