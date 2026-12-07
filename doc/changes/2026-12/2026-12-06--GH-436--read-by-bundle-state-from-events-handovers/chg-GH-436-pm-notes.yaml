@@ -1146,3 +1146,43 @@ notes:
       this delivery carries.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-08 (Derive the phase commit subject and body) complete as
+      phase commit 0d2f13245bbda008ced811a93176e1fdc9414648. Steps S01 and S02
+      ran in declared order: S01 added
+      packages/core/src/domain/phase-commit-message.ts, the pure derivation
+      that reuses the delivered `phaseTitleViolation` lint and composes the
+      phase criteria then the handover's done and deviations, bounded to ten
+      lines at 72 columns; S02 added `commit --from-phase <id>` over the
+      delivered draft path in packages/cli/src/commands/commit.ts: the subject
+      is `<skeleton type>(<ref>): <phase title>` (the type is the skeleton's
+      declared type, `chore` for a plan phase with no lifecycle mapping), the
+      body is the phase criteria then the handover done and deviations,
+      messageSource is template, transport is none, and the standalone code
+      commit keeps its one model call. packages/core/src/domain/commit-act.ts
+      gained `draftPreservesRefs`, so a derived draft's own criteria
+      identifiers are validated without the invented-tracker-reference
+      rejection. Declared verify results: pnpm typecheck exit 0;
+      tests/checks/contract-schema-examples.test.ts and
+      tests/checks/id-prefix-register.test.ts 31 pass 0 fail. Declared tests:
+      tests/behaviour/commit-from-phase.test.ts 2 pass 0 fail (subject, body
+      order, messageSource template, no transport request) and
+      tests/behaviour/commit-subject-derived.test.ts 3 pass 0 fail (no
+      free-subject flag; the phase subject is the stored title; the standalone
+      path still makes one transport call). Cross-phase carriers, each declared
+      by the plan: packages/core/src/domain/index.ts and
+      packages/core/src/index.ts (PH-02 barrels) and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. GAP reported to the PM, not edited under the phase path
+      rule: the real composition must supply `readPhaseMessageFacts` from the
+      stored contract and the confirmed handover; that wiring belongs in
+      packages/cli/src/edge.ts (and the production commit options), neither of
+      which PH-08 declares, so until the carrier is declared the shipped
+      `commit --from-phase` refuses `commit.phase-facts-unavailable` in
+      production while the derivation itself is proven. Declared
+      packages/core/src/domain/commit-staging.ts stayed unmodified
+      (change.paths.unmodified); `lint change GH-436` still reports only that
+      declared residual.
+    type: info
+    date: "2026-12-07"
