@@ -113,13 +113,15 @@ export type WorkflowCommandRuntime = {
   /**
    * The guard facts the one completion producer evaluates (GH-436 AC-44,
    * DEC-11): a read surface supplies what it observed of each state's exit
-   * guard. Absent means the producer records nothing and `next` stays a read.
+   * guard. A tracker or a git observation may be asynchronous, so the read
+   * surface may answer a promise; absent means the producer records nothing and
+   * `next` stays a read.
    */
   readonly guardFacts?: (
     changeRef: string,
     document: ContractDocument,
     events: readonly CapsuleEvent[],
-  ) => WorkflowGuardFacts;
+  ) => WorkflowGuardFacts | Promise<WorkflowGuardFacts>;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -252,7 +254,7 @@ const nextHandler = async (
   let recorded: WorkflowCompletionPlan | undefined;
   let projected = next;
   if (runtime.guardFacts !== undefined) {
-    const facts = runtime.guardFacts(changeRef, document, events);
+    const facts = await runtime.guardFacts(changeRef, document, events);
     const plan = planWorkflowCompletion({
       state: fold.state,
       completed: fold.completed,

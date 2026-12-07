@@ -332,12 +332,15 @@ import {
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
   deriveWorkflowShape,
+  foldFindings,
   foldStepState,
   foldWorkflowState,
   handoverEntryOf,
+  isLargeChange,
   mergeWorkflowTransitions,
   parseHandoverValue,
   previousPhaseOf,
+  reviewRoundsAllowed,
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   workflowStateOf,
@@ -8990,16 +8993,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return { ok: true, folder: located.folder, file, bytes, document: document.document };
     };
-    // GH-436 AC-44, DEC-11: the facts the one completion producer evaluates. Each
-    // fact is read from a delivered surface — the change's capsule events, its
-    // contract, its handover store, or the PR note the PM records — and is left
-    // absent when that surface cannot observe it, so an unknown guard records
-    // nothing rather than assuming the condition met.
-    const workflowGuardFacts = (
+    // GH-436 AC-44, DEC-11, RFIND-02: the facts the one completion producer
+    // evaluates. Each fact is read from a delivered surface — the tracker, the
+    // capsule events, the finding fold, the git merge base, the handover store,
+    // the declared docs pages, or the PR note the PM records — and is left absent
+    // only when that surface genuinely cannot observe it, so an unknown guard
+    // records nothing rather than assuming the condition met.
+    const workflowGuardFacts = async (
       changeRef: string,
       document: ContractDocument,
       events: readonly CapsuleEvent[],
-    ): WorkflowGuardFacts => {
+    ): Promise<WorkflowGuardFacts> => {
       const recordOf = (value: unknown): Record<string, unknown> | undefined =>
         typeof value === "object" && value !== null && !Array.isArray(value)
           ? (value as Record<string, unknown>)
@@ -9023,15 +9027,58 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (gates.length === 0) return undefined;
         return gates.every((entry) => recordOf(entry)?.verdict === "pass");
       };
-      const latestReview = ((): boolean | undefined => {
-        for (let index = events.length - 1; index >= 0; index -= 1) {
-          const event = events[index];
-          if (event === undefined || event.kind !== "review.verdict") continue;
-          const verdict = recordOf(event.payload)?.verdict;
-          if (typeof verdict === "string") return verdict === "pass";
+      const latestReviewRound = ((): { readonly round: number; readonly pass: boolean } | undefined => {
+        let latest: { readonly round: number; readonly pass: boolean } | undefined;
+        for (const event of events) {
+          if (event.kind !== "review.verdict") continue;
+          const payload = recordOf(event.payload);
+          const iteration = payload?.iteration;
+          const verdict = payload?.verdict;
+          if (typeof iteration !== "number" || typeof verdict !== "string") continue;
+          if (latest === undefined || iteration >= latest.round) {
+            latest = { round: iteration, pass: verdict === "pass" };
+          }
         }
-        return undefined;
+        return latest;
       })();
+      // `ticketBound`: the tracker read the composition already performs. An
+      // observed work item binds the lane; a not-found is observed unmet; an
+      // unreadable tracker is unknown and never assumed bound.
+      const ticketBound = await (async (): Promise<boolean | undefined> => {
+        const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
+        if (issueNumber === undefined) return undefined;
+        try {
+          const observation = await client.readWorkItemObservation(issueNumber);
+          if (observation.observation === "observed") return true;
+          if (observation.observation === "not-found") return false;
+          return undefined;
+        } catch {
+          return undefined;
+        }
+      })();
+      // `diagnosisRecorded`: the contract records the diagnosis (at least one
+      // verified fact) and every active flag has its `change.classified`
+      // confirmation. No fact recorded yet is unknown, never met.
+      const classifiedFlags = new Set(
+        events.flatMap((event) => {
+          if (event.kind !== "change.classified") return [];
+          const flags = recordOf(event.payload)?.flags;
+          return Array.isArray(flags)
+            ? flags.filter((flag): flag is string => typeof flag === "string")
+            : [];
+        }),
+      );
+      const diagnosisRecorded =
+        document.facts.length === 0
+          ? undefined
+          : document.flags.active.every((flag) => classifiedFlags.has(flag));
+      // `noMaterialFinding`: the finding fold. No standing material finding is
+      // the observable condition; a raised or resolved material finding stands.
+      const foldedFindings = foldFindings(events);
+      const noMaterialFinding = !foldedFindings.some(
+        (finding) => finding.materiality === "material" && finding.open,
+      );
+      const findingsClosed = foldedFindings.every((finding) => !finding.open);
       const declared = document.work.phases.flatMap((phase) => phase.steps.map((step) => step.id));
       const doneSteps = foldStepState(events).done;
       const stepsComplete =
@@ -9049,19 +9096,44 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           entries.some((entry) => entry.phase === phase),
         );
       }
-      // A finding is closed only at its terminal statuses; a raised or resolved
-      // one still stands. The latest event per identifier is authoritative.
-      const findingStatus = new Map<string, string>();
-      for (const event of events) {
-        if (event.kind !== "review.finding") continue;
-        const payload = recordOf(event.payload);
-        const id = typeof payload?.id === "string" ? payload.id : undefined;
-        const status = typeof payload?.status === "string" ? payload.status : undefined;
-        if (id !== undefined && status !== undefined) findingStatus.set(id, status);
-      }
-      const findingsClosed = [...findingStatus.values()].every(
-        (status) => status === "closed" || status === "withdrawn" || status === "accepted",
-      );
+      // `docsReconciled`: for a docs-bearing goal, each declared page must exist
+      // on disk and the reconciliation must have landed (a `doc-syncer` step).
+      // The docs-none goal has nothing to reconcile.
+      const docsReconciled = ((): boolean | undefined => {
+        if (document.goal.docs === "none") return true;
+        const pages = document.goal.docs;
+        if (pages.length === 0) return true;
+        if (pages.some((page) => !existsSync(join(cwd, page)))) return false;
+        const reconciled = events.some(
+          (event) => event.kind === "step.done" && recordOf(event.payload)?.role === "doc-syncer",
+        );
+        return reconciled ? true : undefined;
+      })();
+      // `diffComplete`: the diff against the merge base. A resolvable base with a
+      // non-empty changed-path set is a complete diff; an unresolvable base is
+      // unknown, and an empty set is observed unmet.
+      const diffComplete = await (async (): Promise<boolean | undefined> => {
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return undefined;
+        const changed = await gitBranches.changedPathsSince({ ref: mergeBase });
+        return changed === undefined ? undefined : changed.length > 0;
+      })();
+      // `noFurtherRound`: `review rounds allowed` refuses the round after the
+      // latest recorded verdict. No verdict is unknown, never "no further round".
+      const noFurtherRound = ((): boolean | undefined => {
+        if (latestReviewRound === undefined) return undefined;
+        const answer = reviewRoundsAllowed({
+          reader: "reviewer",
+          round: latestReviewRound.round + 1,
+          findings: foldedFindings.map((finding) => ({
+            ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+            ...(finding.category === undefined ? {} : { category: finding.category }),
+            ...(finding.round === undefined ? {} : { round: finding.round }),
+          })),
+          largeChange: isLargeChange(document),
+        });
+        return answer.allowed ? false : true;
+      })();
       const fold = foldWorkflowState(deriveWorkflowShape(document), workflowTransitionsOf(events));
       const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
       const pullRequestPattern = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/u;
@@ -9093,12 +9165,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const put = (key: WorkflowGuardFact, value: boolean | undefined): void => {
         if (value !== undefined) facts[key] = value;
       };
+      put("ticketBound", ticketBound);
+      put("diagnosisRecorded", diagnosisRecorded);
+      put("noMaterialFinding", noMaterialFinding);
+      put("diffComplete", diffComplete);
+      put("noFurtherRound", noFurtherRound);
       put("lintPasses", lintPasses);
       put("preflightPassed", preflightPassed);
       put("stepsComplete", stepsComplete);
       put("handoversConfirmed", handoversConfirmed);
-      put("docsReconciled", document.goal.docs === "none" ? true : undefined);
-      put("reviewVerdictStands", latestReview);
+      put("docsReconciled", docsReconciled);
+      put("reviewVerdictStands", latestReviewRound?.pass);
       put("gatesGreen", gatesGreen);
       put("definitionOfDoneMet", fold.completed.includes("dod") ? true : undefined);
       put("requestOpen", requestOpen);

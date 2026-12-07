@@ -27,10 +27,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { BrandIdentity, CapsuleEvent } from "@delivery-os/core/contracts";
+import type {
+  BrandIdentity,
+  CapsuleEvent,
+  CredentialPort,
+} from "@delivery-os/core/contracts";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import { runEntrypoint } from "../../packages/cli/src/entrypoint";
+import {
+  createProductionComposer,
+  type ProductionCompositionFacts,
+} from "../../packages/cli/src/production";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -452,4 +460,312 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     expect(dataOf(reread).completed).toBeUndefined();
     expect(eventsOf(probe.root, unknownRef).length).toBe(unknownBefore);
   });
+});
+
+// ---------------------------------------------------------------------------
+// TC-43b (GH-436, AC-44; PROOF-45) — the e2e case seeds NO phase state.
+//
+// The first TC-43 case pre-records intake, preflight and review so the producer
+// can be exercised in one sequence. This case records no `phase.transition` at
+// all: it records only the facts the delivered read surfaces observe — a bound
+// ticket on the tracker, a diagnosed contract with a real docs page, the
+// `change.classified` flags, the lint/preflight/merge gate outcomes, every
+// declared step (one landed by the doc-syncer), and one review verdict — then
+// lets `workflow next` through the shipped entrypoint record every completion
+// from intake to pr. A guard whose genuine fact cannot be observed records
+// nothing, so if this case cannot leave a state the missing fact is reported.
+// ---------------------------------------------------------------------------
+
+const E2E_REF = "GH-913";
+
+const E2E_CONTRACT = (ref: string): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${ref}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the no-state end-to-end probe"',
+    "milestone: none",
+    'kind: "feature"',
+    "goal:",
+    '  statement: "the probe advances from intake to pr on its own facts"',
+    "  docs:",
+    '    - "doc/spec/features/feature-merge-probe.md"',
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe advances"}',
+    "facts:",
+    '  - {id: "VFACT-01", statement: "the probe source exists",',
+    '     check: {kind: "read", target: "src/one.ts", observed: "the file exists"}}',
+    "decisions: { taken: [], openQuestions: [] }",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe advances",',
+    '       observable: "the state fold", predicate: "it reaches pr", method: "test",',
+    '       notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red",',
+    "       requiredForMerge: true}",
+    "  tests:",
+    '    - {id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe advances"}',
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "First"',
+    '      goal: "one"',
+    '      criteria: ["AC-01"]',
+    '      paths: ["src/one.ts"]',
+    "      steps:",
+    '        - {id: "PH-01-S01", action: "One", verify: [{gate: "pnpm check"}]}',
+    '      verify: [{gate: "pnpm check"}]',
+    "      dependsOn: []",
+    "      handover: {required: false, nextInputs: []}",
+    '    - id: "PH-02"',
+    '      title: "Docs"',
+    '      goal: "two"',
+    '      criteria: ["AC-01"]',
+    '      paths: ["doc/spec/features/feature-merge-probe.md"]',
+    "      steps:",
+    '        - {id: "PH-02-S01", action: "Two", verify: [{gate: "pnpm check"}]}',
+    '      verify: [{gate: "pnpm check"}]',
+    "      dependsOn: []",
+    "      handover: {required: false, nextInputs: []}",
+    "      executor: doc-syncer",
+    '    - id: "PH-03"',
+    '      title: "Third"',
+    '      goal: "three"',
+    '      criteria: ["AC-01"]',
+    '      paths: ["src/three.ts"]',
+    "      steps:",
+    '        - {id: "PH-03-S01", action: "Three", verify: [{gate: "pnpm check"}]}',
+    '      verify: [{gate: "pnpm check"}]',
+    "      dependsOn: []",
+    "      handover: {required: false, nextInputs: []}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+const E2E_PM_NOTES = (ref: string): string =>
+  [
+    `change_id: ${ref}`,
+    'title: "the no-state end-to-end probe"',
+    "notes:",
+    '  - text: "pull request https://example.test/acme/probe/pull/9 is open"',
+    "    type: info",
+    '    date: "2026-12-07"',
+    "",
+  ].join("\n");
+
+const E2E_DOCS_PAGE = "doc/spec/features/feature-merge-probe.md";
+
+/** The facts the delivered surfaces observe; there is no `phase.transition`. */
+const e2eFacts = (ref: string): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    seedLine(ref, 2, "change.classified", "contract", {
+      flag: "",
+      flags: [],
+      revision: 1,
+      reason: "confirmed none; removed none; kind feature; shape 3 phases",
+      changeRef: ref,
+    }),
+    lintGate(ref, 3, "pass"),
+    seedLine(ref, 4, "gate.outcome", "verify", {
+      gateSet: "change.preflight.v1",
+      headSha: "0".repeat(40),
+      gates: [{ gateId: "citations", verdict: "pass", reason: "clean" }],
+    }),
+    stepDone(ref, 5, "PH-01-S01"),
+    seedLine(ref, 6, "step.done", "step", {
+      step: "PH-02-S01",
+      phase: "PH-02",
+      role: "doc-syncer",
+    }),
+    stepDone(ref, 7, "PH-03-S01"),
+    reviewVerdict(ref, 8),
+    mergeGate(ref, 9),
+  ].join("");
+
+type E2eProbe = {
+  readonly root: string;
+  readonly facts: ProductionCompositionFacts;
+  readonly brand: BrandIdentity;
+};
+
+/** A synthetic credential port so the tracker read reaches the injected transport. */
+const SYNTHETIC_CREDENTIALS: CredentialPort = {
+  resolve: () => ({ ok: true, material: { value: "synthetic-e2e" } }),
+};
+
+/** The tracker read the e2e composes: one open work item with no comments page. */
+const E2E_GITHUB_TRANSPORT = {
+  send: async (request: { readonly url: string }) => {
+    if (/\/issues\/913$/u.test(request.url)) {
+      return {
+        status: 200,
+        body: { number: 913, title: "The no-state probe", state: "open", labels: [] },
+      };
+    }
+    return { status: 404, body: {} };
+  },
+};
+
+const buildE2eProbe = (ref: string): E2eProbe => {
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  process.env.GIT_AUTHOR_NAME = "GH-436 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-436 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh436-e2e-"));
+  const repo = createRepository(base, "checkout");
+  git(repo, ["branch", "-m", "main-tools"]);
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), CONFIG, "utf8");
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), CI, "utf8");
+  mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
+    join(repo, "doc/planning/concepts/id-prefix-register.yaml"),
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the base"]);
+  // The change lives on its own branch, so the diff against the merge base is
+  // the change's own and `diffComplete` can observe it.
+  git(repo, ["checkout", "-B", `feat/${ref}/no-state-e2e`]);
+  const folder = folderOf(ref);
+  mkdirSync(join(repo, folder), { recursive: true });
+  writeFileSync(join(repo, folder, `chg-${ref}-contract.yaml`), E2E_CONTRACT(ref), "utf8");
+  writeFileSync(join(repo, folder, `chg-${ref}-pm-notes.yaml`), E2E_PM_NOTES(ref), "utf8");
+  writeFileSync(join(repo, folder, "events.jsonl"), e2eFacts(ref), "utf8");
+  mkdirSync(join(repo, "src"), { recursive: true });
+  writeFileSync(join(repo, "src/one.ts"), "export const one = 1;\n", "utf8");
+  writeFileSync(join(repo, "src/three.ts"), "export const three = 3;\n", "utf8");
+  mkdirSync(join(repo, "doc/spec/features"), { recursive: true });
+  writeFileSync(
+    join(repo, E2E_DOCS_PAGE),
+    "# Feature: Merge Probe\n\nThe probe page the e2e declares.\n",
+    "utf8",
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "feat: seed the no-state probe"]);
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const brand = SYNTHETIC_BRAND;
+  const environment = {
+    HOME: home,
+    PATH: "/usr/bin:/bin",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  };
+  const facts: ProductionCompositionFacts = {
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+    repositoryFacts: { originUrl: "https://github.com/example-org/example-repo" },
+    credentials: SYNTHETIC_CREDENTIALS,
+    githubTransport: E2E_GITHUB_TRANSPORT,
+  };
+  root = repo;
+  return { root: repo, facts, brand };
+};
+
+const runE2e = async (probe: E2eProbe, argv: readonly string[]): Promise<Run> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runEntrypoint(["--json", ...argv], {
+    streams: { stdout, stderr },
+    environment: probe.facts.environment,
+    declaredWorkingName: probe.brand.binaryName,
+    composeProgram: (brand) =>
+      createProductionComposer(probe.facts)(brand, { command: "workflow", groupScoped: false }),
+    clock: { now: () => 1 },
+    newRunId: () => "run-no-state-e2e",
+  });
+  const text = stdout.value.trim();
+  return {
+    exitCode,
+    ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+  };
+};
+
+describe("TC-43b the tool records every completion from intake to pr on facts alone", () => {
+  test("a change that seeds no phase state leaves intake through pr through the entrypoint", async () => {
+    const probe = buildE2eProbe(E2E_REF);
+    const stepsBefore = stepDoneCount(eventsOf(probe.root, E2E_REF));
+    expect(stepsBefore).toBe(3);
+    expect(completionsOf(eventsOf(probe.root, E2E_REF)).size).toBe(0);
+
+    // The state the producer leaves, in order. The change is phased (three
+    // phases), so `pre_code_read` runs; the docs goal is real, so delivery and
+    // dod observe the page and the doc-syncer step.
+    const planned: readonly { readonly leaves: string; readonly next: string }[] = [
+      { leaves: "intake", next: "contract" },
+      { leaves: "contract", next: "preflight" },
+      { leaves: "preflight", next: "pre_code_read" },
+      { leaves: "pre_code_read", next: "delivery" },
+      { leaves: "delivery", next: "review" },
+      { leaves: "review", next: "gates" },
+      { leaves: "gates", next: "dod" },
+      { leaves: "dod", next: "pr" },
+      { leaves: "pr", next: "pr" },
+    ];
+
+    const before = eventsOf(probe.root, E2E_REF).length;
+    for (const [index, step] of planned.entries()) {
+      const outcome = await runE2e(probe, ["workflow", "next", E2E_REF]);
+      expect(outcome.exitCode).toBe(0);
+      const data = dataOf(outcome);
+      expect(data.state).toBe(step.next);
+      expect(data.completed).toEqual({
+        state: step.leaves,
+        verdict: "pass",
+        ordinal: expect.any(Number),
+      });
+      const events = eventsOf(probe.root, E2E_REF);
+      expect(events.length).toBe(before + index + 1);
+      const appended = events[events.length - 1];
+      expect(appended?.kind).toBe("phase.transition");
+      expect(appended?.writer).toBe("phase");
+      expect(appended?.payload).toEqual({
+        phaseId: step.leaves,
+        operation: "complete",
+        outcome: "landed",
+      });
+    }
+
+    // Every state carries exactly one completion, and no step was backfilled.
+    const completions = completionsOf(eventsOf(probe.root, E2E_REF));
+    for (const state of [
+      "intake",
+      "contract",
+      "preflight",
+      "pre_code_read",
+      "delivery",
+      "review",
+      "gates",
+      "dod",
+      "pr",
+    ]) {
+      expect(completions.get(state)).toBe(1);
+    }
+    expect(stepDoneCount(eventsOf(probe.root, E2E_REF))).toBe(stepsBefore);
+
+    // A settled change appends nothing more.
+    const settled = eventsOf(probe.root, E2E_REF).length;
+    const again = await runE2e(probe, ["workflow", "next", E2E_REF]);
+    expect(again.exitCode).toBe(0);
+    expect(dataOf(again).state).toBe("pr");
+    expect(dataOf(again).completed).toBeUndefined();
+    expect(eventsOf(probe.root, E2E_REF).length).toBe(settled);
+  }, 180_000);
 });
