@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { createProductionDependencies } from "../../packages/cli/src/edge";
 import { runCli } from "../../packages/cli/src/index";
+import { QUEUE_GRAPH_DOCUMENT_NAME } from "../../packages/core/src/contracts/queue";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
@@ -83,10 +84,9 @@ describe("TC-PROJ-021 write placement and override honouring", () => {
       const homeDefault = join(host.home, harness.brand.stateDirectoryName);
       expect(existsSync(homeDefault)).toBe(false);
 
-      expect(
-        (await harness.run(["phase", "complete", REF, "delivery", "--no-commit", "--json"]))
-          .exitCode,
-      ).toBe(0);
+      // The delivered project-store writes: `queue add` and `dispatch` land every
+      // artifact under the project root. The retired completion verb wrote the
+      // same root; the surviving delivered writers are the ones this asserts.
       expect((await harness.run(["queue", "add", REF, "--priority", "5", "--json"])).exitCode).toBe(
         0,
       );
@@ -98,7 +98,7 @@ describe("TC-PROJ-021 write placement and override honouring", () => {
       expect(artifacts).toContain("header.default.json");
       expect(artifacts).toContain("documents.default");
       expect(list(join(harness.stateLocation, "documents.default"))).toContain(
-        `phase-state.${REF}.json`,
+        QUEUE_GRAPH_DOCUMENT_NAME,
       );
       // No artifact at the host root and nothing under the home default.
       expect(list(host.hostRoot)).toEqual(["host-index.json", "projects"]);

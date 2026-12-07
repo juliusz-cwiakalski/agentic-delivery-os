@@ -13,7 +13,10 @@ setDefaultTimeout(120_000);
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
-import { QUEUE_ENTRY_KEY_PREFIX } from "../../packages/core/src/contracts/queue";
+import {
+  QUEUE_ENTRY_KEY_PREFIX,
+  QUEUE_GRAPH_DOCUMENT_NAME,
+} from "../../packages/core/src/contracts/queue";
 import {
   createProductionProjectsHarness,
   namesOf,
@@ -57,8 +60,8 @@ const seedPmNotes = (checkout: string): void => {
   writeFileSync(join(folder, `chg-${REF}-pm-notes.yaml`), PM_NOTES);
 };
 
-const phaseDocumentPath = (projectRoot: string): string =>
-  join(projectRoot, `documents.${WORKSPACE}`, `phase-state.${REF}.json`);
+/** The delivered documents-dir projection each project store writes (queue add). */
+const QUEUE_GRAPH_DOCUMENT_RELATIVE = `documents.${WORKSPACE}/${QUEUE_GRAPH_DOCUMENT_NAME}`;
 
 const ledgerPath = (projectRoot: string): string => join(projectRoot, `ledger.${WORKSPACE}.jsonl`);
 
@@ -134,38 +137,27 @@ describe("TC-PROJ-001 two checkouts, one ref: disjoint phase and queue state", (
       expect(queueA.exitCode).toBe(0);
       expect(queueB.exitCode).toBe(0);
 
-      const phaseA1 = await a.run(["phase", "complete", REF, "delivery", "--no-commit", "--json"]);
-      const phaseA2 = await a.run([
-        "phase",
-        "complete",
-        REF,
-        "system_spec_update",
-        "--no-commit",
-        "--json",
-      ]);
-      const phaseB = await b.run(["phase", "complete", REF, "delivery", "--no-commit", "--json"]);
-      expect(phaseA1.exitCode).toBe(0);
-      expect(phaseA2.exitCode).toBe(0);
-      expect(phaseB.exitCode).toBe(0);
+      // The delivered project-store write: each checkout records its own
+      // dispatch attempts in its own project root. The retired completion verb
+      // wrote the same per-project store; dispatch is the delivered survivor, so
+      // the per-project record counts still prove the stores are segregated.
+      const dispatchA1 = await a.run(["dispatch", REF, "--json"]);
+      const dispatchA2 = await a.run(["dispatch", REF, "--json"]);
+      const dispatchB = await b.run(["dispatch", REF, "--json"]);
+      expect(dispatchA1.exitCode).toBe(0);
+      expect(dispatchA2.exitCode).toBe(0);
+      expect(dispatchB.exitCode).toBe(0);
 
       // Two distinct project roots under the shared host root.
       expect(a.stateLocation.startsWith(join(host.hostRoot, "projects"))).toBe(true);
       expect(b.stateLocation.startsWith(join(host.hostRoot, "projects"))).toBe(true);
 
-      const documentA = JSON.parse(readFileSync(phaseDocumentPath(a.stateLocation), "utf8")) as {
-        readonly phases?: Record<string, { readonly completed?: string | null }>;
-      };
-      const documentB = JSON.parse(readFileSync(phaseDocumentPath(b.stateLocation), "utf8")) as {
-        readonly phases?: Record<string, { readonly completed?: string | null }>;
-      };
-      const completedA = Object.values(documentA.phases ?? {}).filter(
-        (entry) => entry.completed !== null && entry.completed !== undefined,
-      ).length;
-      const completedB = Object.values(documentB.phases ?? {}).filter(
-        (entry) => entry.completed !== null && entry.completed !== undefined,
-      ).length;
-      expect(completedA).toBe(2);
-      expect(completedB).toBe(1);
+      // Each project's own store holds its own records: two attempts in A, one
+      // in B (the same 2-vs-1 shape the retired completion projection carried).
+      const attemptsA = readDispatchAttempts(a.store);
+      const attemptsB = readDispatchAttempts(b.store);
+      expect(attemptsA.ok ? attemptsA.records.length : -1).toBe(2);
+      expect(attemptsB.ok ? attemptsB.records.length : -1).toBe(1);
 
       const recordsA = queueRecordsOf(a.stateLocation);
       const recordsB = queueRecordsOf(b.stateLocation);
@@ -180,12 +172,8 @@ describe("TC-PROJ-001 two checkouts, one ref: disjoint phase and queue state", (
 
       // The delivered layout: the same artifact names under each root, and no
       // store artifact directly under the host root.
-      expect(a.fileList(a.stateLocation)).toContain(
-        `documents.${WORKSPACE}/phase-state.${REF}.json`,
-      );
-      expect(b.fileList(b.stateLocation)).toContain(
-        `documents.${WORKSPACE}/phase-state.${REF}.json`,
-      );
+      expect(a.fileList(a.stateLocation)).toContain(QUEUE_GRAPH_DOCUMENT_RELATIVE);
+      expect(b.fileList(b.stateLocation)).toContain(QUEUE_GRAPH_DOCUMENT_RELATIVE);
       const atHost = namesOf(host.hostRoot);
       for (const forbidden of HOST_ROOT_STORE_ARTIFACTS) expect(atHost).not.toContain(forbidden);
     } finally {
@@ -227,9 +215,11 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
 
       await a.run(["queue", "add", REF, "--priority", "1", "--json"]);
       await b.run(["queue", "add", REF, "--priority", "5", "--json"]);
-      await a.run(["phase", "complete", REF, "delivery", "--no-commit", "--json"]);
-      await a.run(["phase", "complete", REF, "system_spec_update", "--no-commit", "--json"]);
-      await b.run(["phase", "complete", REF, "delivery", "--no-commit", "--json"]);
+      // The delivered project-store write that replaces the retired completion
+      // verb: two attempts in A, one in B, each in that checkout's own root.
+      await a.run(["dispatch", REF, "--json"]);
+      await a.run(["dispatch", REF, "--json"]);
+      await b.run(["dispatch", REF, "--json"]);
 
       const outputs = new Map<ProductionProjectsHarness, string[]>();
       const capture = async (harness: ProductionProjectsHarness, argv: readonly string[]) => {
@@ -240,18 +230,19 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
         return run;
       };
 
-      const phaseListA = await capture(a, ["phase", "list", REF, "--json"]);
-      const phaseListB = await capture(b, ["phase", "list", REF, "--json"]);
-      expect(phaseListA.exitCode).toBe(0);
-      expect(phaseListB.exitCode).toBe(0);
-      const completedCount = (run: { readonly envelope?: Record<string, unknown> }): number => {
-        const phases = dataOf(run).phases as Record<string, { readonly completed?: string | null }>;
-        return Object.values(phases).filter(
-          (entry) => entry.completed !== null && entry.completed !== undefined,
-        ).length;
+      // The per-ref read surface that replaces the retired completion list:
+      // `dispatch attempts` reads each checkout's own project store, so the
+      // 2-vs-1 count still proves the read is scoped to the invoking checkout.
+      const attemptsReadA = await capture(a, ["dispatch", "attempts", "--ref", REF, "--json"]);
+      const attemptsReadB = await capture(b, ["dispatch", "attempts", "--ref", REF, "--json"]);
+      expect(attemptsReadA.exitCode).toBe(0);
+      expect(attemptsReadB.exitCode).toBe(0);
+      const attemptCount = (run: { readonly envelope?: Record<string, unknown> }): number => {
+        const attempts = dataOf(run).attempts as readonly unknown[];
+        return attempts.length;
       };
-      expect(completedCount(phaseListA)).toBe(2);
-      expect(completedCount(phaseListB)).toBe(1);
+      expect(attemptCount(attemptsReadA)).toBe(2);
+      expect(attemptCount(attemptsReadB)).toBe(1);
 
       const queueListA = await capture(a, ["queue", "list", "--json"]);
       const queueListB = await capture(b, ["queue", "list", "--json"]);
@@ -272,7 +263,9 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
       expect(statusA.exitCode).toBe(0);
       expect(statusB.exitCode).toBe(0);
 
+      const attemptsBeforeA = readDispatchAttempts(a.store);
       const attemptsBeforeB = readDispatchAttempts(b.store);
+      expect(attemptsBeforeA.ok).toBe(true);
       expect(attemptsBeforeB.ok).toBe(true);
       const dispatchA = await capture(a, ["dispatch", REF, "--json"]);
       const dispatchB = await capture(b, ["dispatch", REF, "--json"]);
@@ -281,8 +274,12 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
       const attemptsAfterB = readDispatchAttempts(b.store);
       expect(attemptsA.ok).toBe(true);
       expect(attemptsAfterB.ok).toBe(true);
-      if (!attemptsA.ok || !attemptsBeforeB.ok || !attemptsAfterB.ok) return;
-      expect(attemptsA.records).toHaveLength(1);
+      if (!attemptsA.ok || !attemptsBeforeA.ok || !attemptsBeforeB.ok || !attemptsAfterB.ok) {
+        return;
+      }
+      // One more dispatch appends exactly one attempt to the invoking checkout's
+      // own ledger and never touches the other's.
+      expect(attemptsA.records).toHaveLength(attemptsBeforeA.records.length + 1);
       expect(attemptsAfterB.records).toHaveLength(attemptsBeforeB.records.length + 1);
 
       // The other project's key, root, and state location never appear.

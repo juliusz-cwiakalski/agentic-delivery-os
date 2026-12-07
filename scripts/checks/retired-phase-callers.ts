@@ -11,8 +11,8 @@
  * check's; the live composed surface it owns is the program the entrypoint
  * builds.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { renderRootHelp } from "../../packages/cli/src/help";
 import { PROMPT_REQUIRED_COMMANDS } from "../../packages/cli/src/help/prompt-required-commands";
 
@@ -28,6 +28,50 @@ export const SHELL_FALLBACKS = [
 
 /** A retired CLI verb invocation: a `phase list`, `phase complete` or `phase reopen`. */
 export const RETIRED_INVOCATION = /\bphase\s+(?:list|complete|reopen)\b/u;
+
+/**
+ * A retired verb as an argv element a test hands the composed program, e.g.
+ * `run(["phase", "complete", ...])`. The test corpus is required by DEC-34:
+ * a retirement's caller inventory includes the test files that invoke it.
+ */
+export const TEST_RETIRED_INVOCATION = /(["'])phase\1\s*,\s*(["'])(?:list|complete|reopen)\2/u;
+
+/**
+ * A file that composes the delivered program is a live caller of the composed
+ * surface. A test that mounts the internal command module directly (for the
+ * retained `commit --phase` seam) is not the composed surface this check owns,
+ * exactly as `.opencode/**` is PH-11's surface rather than this one's.
+ */
+export const PRODUCTION_COMPOSITION = /createProductionComposer|createProductionProjectsHarness/u;
+
+/** The repository directory that carries the live test callers. */
+export const TEST_CORPUS_DIRECTORY = "tests" as const;
+
+/** Every TypeScript file under `tests/`, recursively; an absent tree is empty. */
+const walkTypeScript = (directory: string): readonly string[] => {
+  const files: string[] = [];
+  let entries: string[];
+  try {
+    entries = readdirSync(directory);
+  } catch {
+    return files;
+  }
+  for (const name of entries) {
+    const path = join(directory, name);
+    let regular: boolean;
+    try {
+      regular = statSync(path).isFile();
+    } catch {
+      continue;
+    }
+    if (regular) {
+      if (path.endsWith(".ts")) files.push(path);
+      continue;
+    }
+    files.push(...walkTypeScript(path));
+  }
+  return files;
+};
 
 export type RetiredCallerFailure = {
   readonly id: string;
@@ -67,6 +111,25 @@ export const runRetiredPhaseCallers = (root = process.cwd()): readonly RetiredCa
     }
     if (RETIRED_INVOCATION.test(text)) {
       failures.push({ id: script, detail: "the fallback invokes the retired phase family" });
+    }
+  }
+  // DEC-34: the caller inventory includes the test files that invoke the retired
+  // command, so the corpus includes `tests/`. Only a file that composes the
+  // delivered program is a live caller of the composed surface; a test that
+  // mounts the internal command module directly is not this check's surface.
+  for (const file of walkTypeScript(join(root, TEST_CORPUS_DIRECTORY))) {
+    let text: string;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    if (!PRODUCTION_COMPOSITION.test(text)) continue;
+    if (TEST_RETIRED_INVOCATION.test(text)) {
+      failures.push({
+        id: relative(root, file),
+        detail: "the production-composed test invokes the retired phase family",
+      });
     }
   }
   return failures;
