@@ -929,3 +929,38 @@ notes:
       stops with no further pass, per the owner's budget direction."
     type: decision
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-01 (Declare the bundle, step, finding and handover
+      contracts) complete as phase commit fe4a80c417e9cffdc886b3acccd5508cc4b059da.
+      Steps S02 to S06 ran in declared order: S02 added the context-bundle,
+      step, review, workflow, handover and read-telemetry contracts and exported
+      them through contracts/index.ts; S03 moved the capsule envelope to
+      delivery.capsule.event.v3 with fifteen kinds and seven writers, delivered
+      the two fold rows, and registered step.done and review.finding; S04 added
+      change.event.time.forbidden to the machine and documented tables and
+      contextFor to the contract schema plus schemas/handover.schema.json; S05
+      added the executed two-writer concurrency rehearsal; S06 rebuilt packages
+      dist. Declared verify results: pnpm typecheck exit 0 (packages and
+      tests/types); schema-examples 5 pass 0 fail; capsule-conformance 5 pass 0
+      fail. Declared tests: tests/structure/capsule-contract.test.ts 11 pass 0
+      fail; tests/behaviour/event-append-concurrency-rehearsal.test.ts 1 pass 0
+      fail; tests/structure/error-table.test.ts TC-30 3 pass 0 fail. The
+      commit primitive disclosed one scope-drift path, tests/types/capsule.type-test.ts,
+      because pnpm typecheck compiles it and it pinned the old v2 writer and
+      envelope unions; it was updated with the v3 vocabularies and is the only
+      undeclared edit. Open gap for the PM, not fixed under the PH-01 path
+      rule: four mechanical count carriers still pin the outgoing totals and
+      keep pnpm test red: tests/checks/error-table-sync.test.ts (202/201 and
+      BASELINE_ROWS.length + 168 at lines 1087-1191, 1801-1889, 2005-2006),
+      doc/spec/features/feature-metrics.md line 262 and 350 (202 entries / 201
+      delivered / +168), doc/spec/features/feature-ceremony-runner.md lines 341,
+      364 and 392 (202 identities), tests/behaviour/capsule-fold-inputs.test.ts
+      (the two T3-only rows are now delivered), tests/structure/event-additivity-inventory.test.ts
+      and tests/fixtures/events/additivity-baseline.json (the 13-kind baseline),
+      tests/behaviour/capsule-reader.test.ts line 195 (13-kind pin),
+      tests/structure/content-inventory.test.ts and tests/structure/inventory.json
+      (six new contract modules), and the other Appendix D carriers named by
+      tests/structure/error-table.test.ts. None of those paths is declared by
+      any phase, so they were reported rather than edited.
+    type: info
+    date: "2026-12-07"
