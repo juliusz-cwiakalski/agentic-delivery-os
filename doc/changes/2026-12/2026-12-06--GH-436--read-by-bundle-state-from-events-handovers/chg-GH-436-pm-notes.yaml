@@ -909,6 +909,35 @@ notes:
       internal-to-busy mapping fixed."
     type: risk
     date: "2026-12-07"
+  - text: "Delivery progress and the two defects it exposed, recorded at the stop. Phases
+      PH-01 through PH-10 are delivered and committed (fe4a80c4, 76415b699,
+      00fb861f0, 0835ea043, 771746f, 67eddef, 34b62d716, 0d2f13245, 7bcf25722,
+      d83c0fa1e, with their carrier and evidence commits), and PH-11's definitions
+      are authored by @toolsmith and committed here. Two findings block a green,
+      reviewable end state. (1) CRITICAL, discovered by the toolsmith at the last
+      structural phase: nothing the change ships lands a state COMPLETION. With
+      the phase family retired, only workflow reopen writes phase.transition, and
+      only with operation reopen; ODR-0008 and DEC-11 say the tool records a
+      completion when its guard passes, but no producer was planned or built. The
+      fold therefore never advances, and a PM following the new definitions cannot
+      leave contract, delivery, gates, dod or pr. That makes the delivered product
+      unusable as an end-to-end lifecycle, and it is a contract gap, not a prompt
+      gap: the phase that evaluates each guard had to mount the completion write
+      and no phase does. (2) The carrier tail: the battery carries 27 red tests
+      whose files no phase declares (event-state-additivity, cross-repository
+      contract, supervision additivity and error family, port contract inventory,
+      vocabulary conformance, memory lint docs, telemetry contract,
+      rename-drill-doc, legacy confinement, content inventory, plus the
+      prompt-inventory fixture, contract-prompt-surfaces, contract-lifecycle-name,
+      agent-role-conformance and coordinator-sequence pins), and four definition
+      and fixture files the toolsmith had to touch are likewise undeclared. A
+      further contract revision and one remediation pass are required before the
+      quality gates can pass, and the review would certainly fail the change on
+      finding (1) first. Recorded honestly rather than papered over with
+      backfilled step events: the fold currently reads PH-01-S02 because the coder
+      delivered the step-event mechanism but recorded none of its own steps."
+    type: blocker
+    date: "2026-12-07"
   - text: "Split executed under CEO-D-198. The acceptance-admission seam is now
       ticket #469 (T3 follow-up: the acceptance-admission seam), minted with the
       readiness evidence from passes 3 to 5. Leaving this change: the

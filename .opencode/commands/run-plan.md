@@ -11,7 +11,7 @@ claude:
 ---
 
 <purpose>
-Run the IMPLEMENTATION PLAN phase-by-phase for a tracked change. Record each plan phase's evidence as a pm-notes `notes:` entry and commit through the `commit` primitive after every finished phase; at the lifecycle boundary run `phase complete <workItemRef> delivery`. Automatically resumes from the first phase without recorded evidence on subsequent invocations.
+Run the IMPLEMENTATION PLAN phase-by-phase for a tracked change, reading each phase from its role bundle. Record every step as a `step done` event, confirm each phase handover, and commit each phase with `commit --from-phase`. The lifecycle state is never typed: the tool records a transition when its guard passes, and you follow the next command it prints. Automatically resumes from the first step without a landing on subsequent invocations.
 Add the delivery's changeset before the first gate run, so a plan phase that edits release-affecting surface is not failed by a missing changeset after a battery run.
 </purpose>
 
@@ -36,8 +36,8 @@ Examples:
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
-<rule>Requirements: `contract show <workItemRef>` renders a contract; a change on the earlier shape carries `chg-<workItemRef>-spec.md` (for change.type and slug) and `chg-<workItemRef>-test-plan.md`.</rule>
+<rule>Read path: `context bundle <workItemRef> --for coder --phase <PH-nn>` serves the coder's mandatory sections in the declared order. Never read the whole contract file; fetch a missing section with `context get <workItemRef> --section <id> --role coder --reason "<why>"`.</rule>
+<rule>Plan source: never located by file name. The bundle's `work` section is the plan, and `plan validate <workItemRef>` names the plan artifact — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
 <rule>Legacy plan: a markdown plan is readable through the same answer; `plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 <rule>Never reference `doc/changes/current/` in edits or evidence.</rule>
@@ -64,10 +64,11 @@ Defaults (no directive): phasesToRun=1; askForReview=true; one commit per plan p
 </directive_parsing>
 
 <plan_parsing_rules>
-<rule>Plan source: the artifact `plan validate <workItemRef>` names; read its phases in `id` order (`PH-01`, `PH-02`, ... for a contract).</rule>
-<rule>Each phase declares its title, criteria, paths, steps, verify commands and dependencies (optional `executor`); a plan document declares `kind`, `scope` (files, packages, folders), optional `interactions`, `doneArtifacts`, `leases`, `weightClass`, and `leaseClass`.</rule>
-<rule>Declared scope is authoritative: execute only what a phase declares; `plan diff <workItemRef>` observes deviation.</rule>
-<rule>Plan-phase completion evidence: one `notes:` entry per completed plan phase in `chg-<workItemRef>-pm-notes.yaml`, naming the plan phase id, commit hash, and test result. The phase command records lifecycle phases only (`clarify_scope`..`pr_creation`). Never rewrite declared YAML scope to record progress.</rule>
+<rule>Plan source: the artifact `plan validate <workItemRef>` names, read through the bundle's `work` section with its phases in `id` order (`PH-01`, `PH-02`, ... for a contract).</rule>
+<rule>Each phase declares its title, criteria, paths, steps, verify commands and dependencies (optional `executor`, optional `handover`); a plan document declares `kind`, `scope` (files, packages, folders), optional `interactions`, `doneArtifacts`, `leases`, `weightClass`, and `leaseClass`.</rule>
+<rule>Declared scope is authoritative: execute only what a phase declares; `plan diff <workItemRef>` observes deviation. Refuse an edit outside the declared set and report the missing carrier to the PM.</rule>
+<rule>Step progress is an event: one `step done <workItemRef> <PH-nn-Snn>` per step, and the fold names the next step. A pm-notes `notes:` entry per completed plan phase names the plan phase id, the phase commit, and the test result. Never rewrite declared scope to record progress and never add a `tasks` key.</rule>
+<rule>Handover: a phase that requires one refuses its last step without a confirmed entry — `step handover <workItemRef> --phase <PH-nn>` drafts it, and the last `step done ... --handover <file>` lands it.</rule>
 <rule>Acceptance evidence: report PASSED or FAILED with the commit and test result.</rule>
 <rule>Legacy `chg-<workItemRef>-plan.md`: parse `### Phase N` headings as before; `plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 </plan_parsing_rules>
@@ -81,11 +82,11 @@ Defaults (no directive): phasesToRun=1; askForReview=true; one commit per plan p
 </core_principles>
 
 <phase_execution_rules>
-Admission, once per invocation before the first selected phase: run `preflight <workItemRef>`. A miss exits 1 with an `RFIND-`; make no edit, publish the blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`), and STOP.
+Admission, once per invocation before the first selected phase: run `workflow next <workItemRef>`. It re-runs `preflight <workItemRef>` on the current base and names the state, the phase, the step and the bundle command; a miss refuses with an `RFIND-`. On a miss make no edit, publish the blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`), and STOP.
 
 For each selected phase (a phase whose `executor` is not `coder` is handed to that executor — `@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data` — and its report is the phase's evidence):
 
-1. Read the phase's declared scope and its requirements (the contract's steps, criteria and proofs, or the spec/test-plan on the earlier shape). If the phase has no pending work and its acceptance evidence already exists, treat it as completion-only.
+1. Read the phase from `context bundle <workItemRef> --for coder --phase <PH-nn>`: its declared work, steps, criteria and proofs. If the phase has no pending step and its acceptance evidence already exists, treat it as completion-only.
 2. Execute the phase:
    a. Form the internal contract (goal, inputs, outputs, success checks).
    b. Discover relevant files inside the declared scope only.
@@ -94,18 +95,19 @@ For each selected phase (a phase whose `executor` is not `coder` is handed to th
    e. Run the phase's declared tests and quick validations.
 3. Close the phase:
    a. Run the phase's declared quality evidence; capture PASS/FAIL.
-   b. Append one pm-notes `notes:` entry naming the plan phase id, commit hash, and test result. Never write progress into the plan and never add a `tasks` key. If the phase cannot close, publish the blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).
-   c. Commit with `commit <workItemRef>`, using actual values for the outcome, supported `why` from the spec/plan, and observed verification.
-   d. At the lifecycle delivery boundary, run `phase complete <workItemRef> delivery` (with `--no-commit` when the request carries `"no commit"`).
+   b. Append one pm-notes `notes:` entry naming the plan phase id, the phase commit, and the test result. Never write progress into the plan and never add a `tasks` key. If the phase cannot close, publish the blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).
+   c. Land the phase's remaining steps with `step done <workItemRef> <PH-nn-Snn>`, and land a required handover with the last step.
+   d. Commit the phase with `commit <workItemRef> --from-phase <PH-nn>`; the subject is the phase title and the body carries the criteria, then the handover's `done` and `deviations`. Never compose the message by hand and never type a lifecycle completion: the tool records the transition when its guard passes, and the answer names the next command.
 4. Stop after phasesToRun. If askForReview=true, pause with a summary.
    </phase_execution_rules>
 
 <commit_rules>
 <rule>Use the `commit` primitive (or the thin `@committer`) for every commit; never run raw `git add`/`git commit`.</rule>
-<rule>One commit per completed plan phase; the primitive computes the staging set, safety verdict, and message.</rule>
+<rule>One commit per completed plan phase, derived with `commit <workItemRef> --from-phase <PH-nn>`: the primitive computes the staging set, the safety verdict and the message.</rule>
+<rule>The stage and event writes (`step done`, `step reopen`, `review`, `state apply`) land their own commit; never re-stage their files in another commit.</rule>
 <rule>Ensure no unrelated changes bleed across commits.</rule>
-<rule>A phase with no code changes still records its pm-notes evidence and commits if the primitive finds pending work.</rule>
-<rule>Pass only actual single-line values; omit unsupported fields and never pass template/placeholders or phase metadata.</rule>
+<rule>A phase with no code changes still lands its steps and commits the pm-notes evidence if the primitive finds pending work.</rule>
+<rule>Pass only actual values through the derived path; never pass template/placeholders or compose a subject.</rule>
 </commit_rules>
 
 <partial_failure_policy>
@@ -128,20 +130,20 @@ No file edits, no commits. Output a structured summary: starting phase, phasesTo
 </dry_run_behavior>
 
 <output_contract>
-<item>Append pm-notes evidence per completed plan phase (unless dry run); never write progress into the plan.</item>
-<item>Produce one primitive commit per completed plan phase, plus the lifecycle completion at the boundary.</item>
-<item>Emit a concise summary: phases executed, gates status, deferrals, next phase.</item>
-<item>On all phases complete: announce completion.</item>
+<item>Land every step with `step done`; append a pm-notes evidence entry per completed plan phase (unless dry run); never write progress into the plan.</item>
+<item>Produce one derived phase commit per completed plan phase (`commit --from-phase`).</item>
+<item>Emit a concise summary: phases executed, gates status, deferrals, the state and next command the tool printed.</item>
+<item>On all phases complete: announce completion and the lifecycle state the tool now reports.</item>
 </output_contract>
 
 <process>
 1. Parse $ARGUMENTS: first token → workItemRef; remainder → directives.
 2. Validate workItemRef format (uppercase prefix + hyphen + digits).
-3. Resolve the change's requirements and the plan source via discovery_rules; derive slug & change.type; validate presence.
+3. Resolve the change's requirements through the bundle and the plan source via discovery_rules; derive slug & change.type; validate presence.
 4. Validate the plan source (at least one phase; on the earlier shape, at least one phase with tasks).
 5. Ensure correct branch per branch_rules.
 6. Parse directives; decide phasesToRun, commitMode, askForReview, dryRun.
-7. Identify the start phase (earliest without recorded pm-notes evidence or missing acceptance evidence).
+7. Identify the start step (`workflow next <workItemRef>` names the first declared step without a landing).
 8. If dryRun: output summary; STOP.
 9. Detect quality gate commands (cache).
 10. Loop phases applying phase_execution_rules & partial_failure_policy.
