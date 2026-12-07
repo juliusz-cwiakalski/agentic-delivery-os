@@ -655,6 +655,7 @@ import { createStateCommandDefinition, type StateCommandRuntime } from "./comman
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
 import { createSteerCommandDefinition, type SteerCommandRuntime } from "./commands/steer.js";
 import { createStepCommandDefinition, type StepCommandRuntime } from "./commands/step.js";
+import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
 import {
   createSuperviseCommandDefinition,
   type SuperviseCommandRuntime,
@@ -4782,6 +4783,8 @@ export type ConfigProgramOptions = {
   /** GH-436: the step and workflow families over the change's events. */
   readonly step?: StepCommandRuntime;
   readonly workflow?: WorkflowCommandRuntime;
+  /** GH-436: the finding life cycle and the earned-round decision. */
+  readonly review?: ReviewCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6296,6 +6299,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.workflow !== undefined) {
     commands.workflow = createWorkflowCommandDefinition(options.workflow);
+  }
+  if (options.review !== undefined) {
+    commands.review = createReviewCommandDefinition(options.review);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

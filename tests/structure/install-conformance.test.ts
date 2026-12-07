@@ -1,7 +1,7 @@
 /**
  * GH-346 TC-INST-100..103 — the declared conformance surface.
  *
- * The prompt-required set is exactly 39 by name and order with `workflow` last, `step` before it,
+ * The prompt-required set is exactly 40 by name and order with `workflow` last, `step` before it,
  * `context` before that, `sync` before that, `preflight` before that, `contract` before that,
  * `decisions` before that, `state` before that, and `install` twelfth-from-last; every lifecycle entry has a full static help entry; the M4 reference page
  * exists and the page-root mapping resolves it; and the coverage inventory agrees
@@ -28,21 +28,22 @@ const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };
 
-describe("TC-INST-100 the composed set is exactly 39 by name and order", () => {
+describe("TC-INST-100 the composed set is exactly 40 by name and order", () => {
   test("workflow is last, step before it, context before that, and sync, preflight, contract, decisions and state immediately before them, with install twelfth-from-last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("workflow");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("decisions");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("decisions");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "install")).toHaveLength(1);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([
       "status",
@@ -84,6 +85,7 @@ describe("TC-INST-100 the composed set is exactly 39 by name and order", () => {
       "context",
       "step",
       "workflow",
+      "review",
     ]);
   });
 
@@ -95,20 +97,21 @@ describe("TC-INST-100 the composed set is exactly 39 by name and order", () => {
         failures.push(`count ${actual.length} != ${expected.length}`);
       for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
       for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
-      if (actual.at(-1) !== "workflow") failures.push("tail is not workflow");
-      if (actual.at(-2) !== "step") failures.push("step is not immediately before workflow");
-      if (actual.at(-3) !== "context") failures.push("context is not immediately before step");
-      if (actual.at(-4) !== "sync") failures.push("sync is not immediately before context");
-      if (actual.at(-5) !== "preflight") failures.push("preflight is not immediately before sync");
-      if (actual.at(-6) !== "contract")
+      if (actual.at(-2) !== "workflow") failures.push("tail is not workflow");
+      if (actual.at(-1) !== "review") failures.push("tail is not review");
+      if (actual.at(-3) !== "step") failures.push("step is not immediately before workflow");
+      if (actual.at(-4) !== "context") failures.push("context is not immediately before step");
+      if (actual.at(-5) !== "sync") failures.push("sync is not immediately before context");
+      if (actual.at(-6) !== "preflight") failures.push("preflight is not immediately before sync");
+      if (actual.at(-7) !== "contract")
         failures.push("contract is not immediately before preflight");
-      if (actual.at(-7) !== "decisions")
+      if (actual.at(-8) !== "decisions")
         failures.push("decisions is not immediately before contract");
-      if (actual.at(-8) !== "state") failures.push("state is not immediately before decisions");
-      if (actual.at(-9) !== "push") failures.push("push is not immediately before state");
-      if (actual.at(-10) !== "provider") failures.push("provider is not immediately before push");
-      if (actual.at(-11) !== "loop") failures.push("loop is not immediately before provider");
-      if (actual.at(-12) !== "install") failures.push("install is not immediately before loop");
+      if (actual.at(-9) !== "state") failures.push("state is not immediately before decisions");
+      if (actual.at(-10) !== "push") failures.push("push is not immediately before state");
+      if (actual.at(-11) !== "provider") failures.push("provider is not immediately before push");
+      if (actual.at(-12) !== "loop") failures.push("loop is not immediately before provider");
+      if (actual.at(-13) !== "install") failures.push("install is not immediately before loop");
       return failures;
     };
     expect(comparator([...PROMPT_REQUIRED_COMMANDS])).toEqual([]);

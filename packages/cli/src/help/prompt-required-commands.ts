@@ -60,6 +60,8 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // thirty-ninth, after context (DEC-29: context, step, workflow, then review).
   "step",
   "workflow",
+  // GH-436 appends the review family as the fortieth and last (DEC-29).
+  "review",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

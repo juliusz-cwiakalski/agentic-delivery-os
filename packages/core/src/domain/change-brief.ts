@@ -90,6 +90,48 @@ export type ChangeBriefHandoverInput = {
   readonly deviations: readonly string[];
 };
 
+/** One finding the definition of done reads: its identity, status and route. */
+export type DefinitionOfDoneFinding = {
+  readonly id: string;
+  readonly status: string;
+  readonly route?: string;
+};
+
+/** The definition of done rule over the change's findings (DEC-23, AC-17). */
+export type DefinitionOfDone = {
+  readonly met: boolean;
+  readonly openFindings: readonly string[];
+  readonly findings: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly open: boolean;
+    readonly route?: string;
+  }[];
+};
+
+/** The statuses that close a finding for the definition of done (AC-17). */
+const SETTLED_FINDING_STATUSES = new Set(["closed", "withdrawn", "accepted"]);
+
+/**
+ * The definition of done view's open-finding rule (DEC-23, AC-17).
+ *
+ * A finding is settled only when it is closed, withdrawn or accepted; any other
+ * status is open and the definition of done is not met. The view is a pure
+ * projection of the folded `review.finding` records and carries no time.
+ */
+export const definitionOfDoneOf = (
+  findings: readonly DefinitionOfDoneFinding[],
+): DefinitionOfDone => {
+  const projected = findings.map((finding) => ({
+    id: finding.id,
+    status: finding.status,
+    open: !SETTLED_FINDING_STATUSES.has(finding.status),
+    ...(finding.route === undefined ? {} : { route: finding.route }),
+  }));
+  const openFindings = projected.filter((finding) => finding.open).map((finding) => finding.id);
+  return { met: openFindings.length === 0, openFindings, findings: projected };
+};
+
 /** The inputs the projection consumes; every one is injected. */
 export type ChangeBriefInput = {
   readonly document: ContractDocument;

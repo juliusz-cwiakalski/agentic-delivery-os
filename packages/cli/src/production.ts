@@ -9059,6 +9059,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       runId: "workflow-write",
     };
+    const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "review-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "review-write",
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -9124,6 +9148,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       context: contextRuntime,
       step: stepRuntime,
       workflow: workflowRuntime,
+      review: reviewRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {

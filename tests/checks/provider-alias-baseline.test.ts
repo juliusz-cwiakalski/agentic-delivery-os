@@ -56,6 +56,9 @@ const GH436_CLAUSE =
 /** The GH-436 clause: the step and workflow families appended after `context`. */
 const GH436_STEP_WORKFLOW_CLAUSE =
   " Regenerated deliberately for GH-436's step and workflow families: the help cell's Commands list gained the `step` and `workflow` lines immediately after `context` (the thirty-nine-family set; `step` 38th, `workflow` 39th and last), and every other cell is byte-unchanged.";
+/** The GH-436 clause: the review family appended after `workflow`. */
+const GH436_REVIEW_CLAUSE =
+  " Regenerated deliberately for GH-436's review family: the help cell's Commands list gained the `review` line immediately after `workflow` (the forty-family set; `workflow` 39th, `review` 40th and last), and every other cell is byte-unchanged.";
 /** The GH-415 clause: the `install` help line's definitions wording. */
 const GH415_CLAUSE =
   " The help cell's `install` line also carries GH-415's definitions wording alongside the two GH-435 lines, and every other cell is byte-unchanged.";
@@ -219,6 +222,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const contextSummary = helpEntryFor(["context"])?.summary;
     const stepSummary = helpEntryFor(["step"])?.summary;
     const workflowSummary = helpEntryFor(["workflow"])?.summary;
+    const reviewSummary = helpEntryFor(["review"])?.summary;
     for (const summary of [
       productsSummary,
       clonesSummary,
@@ -233,31 +237,33 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       contextSummary,
       stepSummary,
       workflowSummary,
+      reviewSummary,
     ]) {
       expect(summary).toBeDefined();
     }
     // The live product and clone lines sit immediately after supervise, ahead of
     // the unchanged install/loop/provider/push/state/decisions/contract/preflight/
-    // sync rows and GH-436's appended context tail.
-    expect(afterOther.at(-14)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
-    expect(afterOther.at(-13)).toBe(`  products  ${productsSummary ?? ""}`);
-    expect(afterOther.at(-12)).toBe(`  clones  ${clonesSummary ?? ""}`);
-    expect(afterOther.at(-11)).toBe(`  loop  ${loopSummary ?? ""}`);
-    expect(afterOther.at(-10)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-9)).toBe(`  push  ${pushSummary ?? ""}`);
-    expect(afterOther.at(-8)).toBe(`  state  ${stateSummary ?? ""}`);
-    expect(afterOther.at(-7)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
-    expect(afterOther.at(-6)).toBe(`  contract  ${contractSummary ?? ""}`);
-    expect(afterOther.at(-5)).toBe(`  preflight  ${preflightSummary ?? ""}`);
-    expect(afterOther.at(-4)).toBe(`  sync  ${syncSummary ?? ""}`);
-    expect(afterOther.at(-3)).toBe(`  context  ${contextSummary ?? ""}`);
-    expect(afterOther.at(-2)).toBe(`  step  ${stepSummary ?? ""}`);
-    expect(afterOther.at(-1)).toBe(`  workflow  ${workflowSummary ?? ""}`);
+    // sync rows and GH-436's appended context/step/workflow/review tail.
+    expect(afterOther.at(-15)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
+    expect(afterOther.at(-14)).toBe(`  products  ${productsSummary ?? ""}`);
+    expect(afterOther.at(-13)).toBe(`  clones  ${clonesSummary ?? ""}`);
+    expect(afterOther.at(-12)).toBe(`  loop  ${loopSummary ?? ""}`);
+    expect(afterOther.at(-11)).toBe(`  provider  ${providerSummary ?? ""}`);
+    expect(afterOther.at(-10)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-9)).toBe(`  state  ${stateSummary ?? ""}`);
+    expect(afterOther.at(-8)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
+    expect(afterOther.at(-7)).toBe(`  contract  ${contractSummary ?? ""}`);
+    expect(afterOther.at(-6)).toBe(`  preflight  ${preflightSummary ?? ""}`);
+    expect(afterOther.at(-5)).toBe(`  sync  ${syncSummary ?? ""}`);
+    expect(afterOther.at(-4)).toBe(`  context  ${contextSummary ?? ""}`);
+    expect(afterOther.at(-3)).toBe(`  step  ${stepSummary ?? ""}`);
+    expect(afterOther.at(-2)).toBe(`  workflow  ${workflowSummary ?? ""}`);
+    expect(afterOther.at(-1)).toBe(`  review  ${reviewSummary ?? ""}`);
     // Removing the two new lines yields exactly the pre-GH-408 set.
     const withoutNew = afterOther.filter(
       (row) => !row.startsWith("  products  ") && !row.startsWith("  clones  "),
     );
-    expect(withoutNew).toHaveLength(beforeOther.length + 11);
+    expect(withoutNew).toHaveLength(beforeOther.length + 12);
     // GH-434 phase 13 B8: the blockers row moved to the two-armed help, so the
     // expected pre-GH-408 set takes that one row from the live render.
     const liveBlockersRow = afterOther.find((row) => row.startsWith("  blockers  "));
@@ -277,17 +283,18 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       `  context  ${contextSummary ?? ""}`,
       `  step  ${stepSummary ?? ""}`,
       `  workflow  ${workflowSummary ?? ""}`,
+      `  review  ${reviewSummary ?? ""}`,
     ]);
     expect(beforeOther).toHaveLength(25);
     expect(loopOther).toHaveLength(26);
-    expect(afterOther).toHaveLength(38);
+    expect(afterOther).toHaveLength(39);
     expect(before.rows).toHaveLength(26);
-    expect(after.rows).toHaveLength(39);
+    expect(after.rows).toHaveLength(40);
   });
 
   test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436 and GH-415 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}`,
     );
   });
 

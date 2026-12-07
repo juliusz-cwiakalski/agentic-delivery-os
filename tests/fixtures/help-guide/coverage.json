@@ -45,7 +45,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
     "doc/planning/oss-tooling/milestones/m6/commands/context.md",
     "doc/planning/oss-tooling/milestones/m6/commands/step.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/review.md"
   ],
   "commands": [
     "status",
@@ -86,6 +87,7 @@
     "sync",
     "context",
     "step",
-    "workflow"
+    "workflow",
+    "review"
   ]
 }

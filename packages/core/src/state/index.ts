@@ -57,6 +57,41 @@ export {
   type StateDriverKind,
 } from "#contracts";
 export {
+  buildFindingRaise,
+  buildFindingTransition,
+  buildReviewVerdict,
+  buildVerdictClosures,
+  type FindingRaiseInput,
+  type FindingTransitionInput,
+  FINDING_OPEN_STATUSES,
+  type FoldedFinding,
+  findFinding,
+  findingRouteOf,
+  foldFindings,
+  isFindingOpen,
+  isFindingSettled,
+  isMechanicalRaiser,
+  isReviewFindingId,
+  nextFindingId,
+  type ReviewEventBuild,
+  type ReviewEventRequest,
+} from "../domain/finding-lifecycle.js";
+export {
+  isLargeChange,
+  isReviewReader,
+  REVIEW_READERS,
+  type ReviewReader,
+  type ReviewRoundFinding,
+  type ReviewRoundsAnswer,
+  reviewRoundCeiling,
+  reviewRoundsAllowed,
+} from "../domain/review-rounds.js";
+export {
+  type DefinitionOfDone,
+  type DefinitionOfDoneFinding,
+  definitionOfDoneOf,
+} from "../domain/change-brief.js";
+export {
   draftHandover,
   emitHandoverDocument,
   emitHandoverEntry,

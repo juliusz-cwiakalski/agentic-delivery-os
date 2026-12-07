@@ -53,8 +53,9 @@ export const workingNameEnvironmentVariables = (environmentPrefix: string): read
 
 /**
  * The one prompt-required command set, re-exported for the help inventory and
- * the conformance checks. The set carries the step and workflow families, so an
- * invocation outside it fails closed before any family reads state.
+ * the conformance checks. The set carries the step, workflow and review
+ * families, so an invocation outside it fails closed before any family reads
+ * state.
  */
 export { PROMPT_REQUIRED_COMMANDS, type PromptRequiredCommand };
 
