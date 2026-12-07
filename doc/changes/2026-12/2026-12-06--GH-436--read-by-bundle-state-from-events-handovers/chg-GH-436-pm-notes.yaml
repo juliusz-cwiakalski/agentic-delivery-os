@@ -1371,4 +1371,60 @@ notes:
       appended after `sync`."
     type: info
     date: "2026-12-07"
+  - text: "Plan phase PH-11 (Write the definitions through the toolsmith and regenerate
+      the plugin) complete as phase commit
+      c91dcfb8b15713fffb8da318ecb3ee2279931f18, with the prompt adoption in
+      86c089d7459979790715fa9b5acd30620c71492b and the definition-surface check in
+      7b33ed2c5a36a270fb69da44347b8531f80ef225. The PM dispatched @toolsmith for
+      the definition authoring; the coder ran only the mechanical steps. S02
+      regenerated .ados-claude from the canonical .opencode source with
+      scripts/build-claude-plugin.sh, 24 agents and 18 skills, idempotent across
+      two consecutive builds. S03 updated the .opencode/README.md inventory row.
+      S04 authored tests/checks/definition-surface.test.ts (AC-34): no definition
+      instructs a lifecycle completion by any spelling and the delivery definitions
+      name the guarded producer, with a planted-violation case. The adoption
+      absorbed all nine brief corrections across the contract author, the acceptance
+      author, the doc-syncer, write-contract, check-readiness, sync-docs, the
+      readiness reviewer, the reviewer and the PM, and made the CEO definitions
+      mechanical only. Tests that ran: prompt-conformance 16 prompts clean,
+      help-guide-coverage, v1-frontmatter 42 files, retired-phase-callers,
+      retired-consumer-inventory, contract-agent-inventory 8 pass,
+      contract-plugin-current 10 pass, milestone-prompts 17 pass, definition-surface
+      and its negative case. The prompt-required set stays 39 with `review` last."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-12 (Reconcile the current truth and the reference pages)
+      complete as phase commit ebe479ae3f28cf02f1c0cde311c56ae4a998864f. The
+      executor was @doc-syncer. It created feature-context-bundle.md,
+      feature-workflow-family.md and feature-finding-lifecycle.md and reconciled
+      the current-truth pages, the guides, AGENTS.md, doc/00-index.md, the glossary,
+      the CLI command registry, the M6 command pages, the quality test-specs and the
+      forbidden-literals registry rows, and it wrote the change's own changeset.
+      Tests that ran: forbidden-literals 0 violations, vocabulary-prose,
+      namespace-tree, namespace-conformance 21 pass, help-guide-coverage 5 pass,
+      doc-distribution no drift across 96 docs, retired-phase-callers,
+      prompt-conformance 16 prompts, memory-lint-docs, rename-drill-doc,
+      contract-doc-registration, namespace-doc-battery 13 pass, telemetry-contract
+      and legacy-confinement 25 pass, content-inventory 12 pass, and doc-conformance
+      65 pass with the stale pin set left to PH-13. The writer-identity wording was
+      reconciled later in 7b33ed2c5."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-13 (Prove the surface through the entrypoint and ship the
+      release) complete across phase commit
+      dbe362734d465686f86a0b875ffc0f7bbc0265dd and its predecessors
+      e6e7a3f3c and 377d200354fa8898e82774a8b9f09879dce914e7. It wired
+      retired-phase-callers.ts and the new checks into the aggregate chain,
+      authored change-surface-entrypoint.test.ts (TC-31) and
+      retired-consumer-inventory.ts with its test, updated the conformance pins to
+      the delivered truth, adapted the two artifact suites, reverted the two foreign
+      changesets, renamed the project-spelled symbol rather than baselining it,
+      authored the definition-surface check's companion work and committed the
+      review evidence. Tests that ran at the boundary: the full aggregate pnpm check
+      exit 0 over all twenty steps with boundaries clean, the full behaviour battery
+      9627 pass with 4 skip and 0 fail, the full checks battery 2092 pass 0 fail,
+      and pnpm build and typecheck exit 0."
+    type: info
+    date: "2026-12-07"
+
 
