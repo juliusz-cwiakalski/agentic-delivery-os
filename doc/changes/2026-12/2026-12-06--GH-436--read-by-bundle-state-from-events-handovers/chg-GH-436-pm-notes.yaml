@@ -1304,3 +1304,45 @@ notes:
       with the store's consumer.
     type: info
     date: "2026-12-07"
+  - text: "Independent review round 1 verdict: FAIL (code-review/review-iter-1.yaml; nine
+      findings recorded as review.finding events, RFIND-01 to RFIND-09, the round
+      closed by review verdict with round_earned=yes, and the DoD now reads not
+      met). Three are material. RFIND-01: two completion producers survive, because
+      the atomic `commit --phase` form still writes a lifecycle completion that an
+      agent names, with no guard, while PH-04-S04 requires one producer and one
+      write path; the reviewer shows the production phase runtime carries no
+      capsule port on that path, so a change advanced through it records no
+      progress event at all. RFIND-02, and the reviewer's one-thing-first: the
+      producer's guard facts are incomplete, since six of the declared facts are
+      never supplied and docsReconciled is set only for a docs-none goal, so
+      `workflow next` cannot complete intake, pre_code_read, review, delivery, dod
+      or pr on a real docs-bearing change, and this change reached review only
+      through the registry fallback. RFIND-03: AC-34's proof file
+      tests/checks/definition-surface.test.ts was declared add and never authored.
+      The mediums and lows: the printed state is not a pure fold over events and
+      discloses no source; AGENTS.md and feature-capsule.md still call `phase` a
+      live command when only the writer identity survives; `commit --help` still
+      advertises `--phase` and omits `--from-phase`; the scope-isolation probes
+      moved off the lifecycle completion, so no test proves its per-project
+      scoping; a frozen GH-242 phrase table is rewritten at read time; and the
+      fetch rate reads 100 percent against a 10 percent target with nothing
+      recorded to reconcile it. Judged satisfied on inspection: the bundle family,
+      the brief, the derived commit, the finding life cycle and the DoD, state
+      apply, the reviewer outside a lane, and the code quality of the layering fix.
+      Judged not satisfied: AC-09, AC-23 and AC-44, and AC-34."
+    type: decision
+    date: "2026-12-07"
+  - text: "Review remediation plan, round 2 after it. Reopen delivery on RFIND-01 and
+      fix in this order: RFIND-02 first, by defining each guard fact's producer in
+      a delivered surface and supplying all of them from the composition, with an
+      end-to-end test that seeds no state, uses real docs and leaves intake through
+      pr; then RFIND-01, by removing the completion write from the atomic
+      `commit --phase` form so the guard producer is the only writer, updating
+      committer.md and the help text with it; then RFIND-03, by authoring
+      tests/checks/definition-surface.test.ts or re-pointing the proof to a test
+      that exists, without weakening it; then the mediums RFIND-04 to RFIND-07 and
+      the lows if cheap. The aggregate must stay green throughout, and the review
+      will be re-run as round 2 on the delta."
+    type: info
+    date: "2026-12-07"
+
