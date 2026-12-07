@@ -240,7 +240,7 @@ const openItemOf = (ranked: ReturnType<typeof rankedOpenItems>[number]): ChangeB
  * bytes, and no field can carry a timestamp, a duration, a token count or a
  * retrospective note because the payload type declares none.
  */
-export const projectChangeBrief = (input: ChangeBriefInput): ChangeBriefPayload => {
+export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPayload => {
   const document = input.document;
   const openItems =
     input.openItems === undefined ? [] : rankedOpenItems(input.openItems).map(openItemOf);

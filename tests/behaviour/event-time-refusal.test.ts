@@ -16,7 +16,10 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { callerTimeRefusal } from "../../packages/core/src/domain/capsule";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
-import { buildStepDoneEvent, buildStepReopenEvent } from "../../packages/core/src/state/index";
+import {
+  buildStepDoneEvent,
+  buildStepReopenEvent,
+} from "../../packages/core/src/domain/step-state";
 
 const port: ContractYamlPort = {
   parse: (text) => {

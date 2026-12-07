@@ -32,7 +32,6 @@ import {
   type StateStorePort,
   type WORKFLOW_STATES,
 } from "#contracts";
-import { type WorkflowTransition, workflowStateOf } from "../domain/workflow-state.js";
 import { createArtifactBoundary } from "./artifact-boundary.js";
 
 /** The registry's declared record-key prefix (one in-flight history per change). */
@@ -544,17 +543,22 @@ export const WORKFLOW_LIFECYCLE_STATE_SET = {
   pr_creation: ["pr"],
 } as const satisfies Readonly<Record<string, readonly (typeof WORKFLOW_STATES)[number][]>>;
 
+/** One recorded lifecycle transition projected onto the nine-state vocabulary. */
+export type RegistryWorkflowTransition = {
+  readonly phaseId: string;
+  readonly operation: "complete" | "reopen";
+};
+
 export const workflowTransitionsFromRegistry = (
   transitions: readonly PhaseTransitionRecord[],
-): readonly WorkflowTransition[] =>
+  workflowStateOf: (phaseId: string) => WorkflowState | undefined,
+): readonly RegistryWorkflowTransition[] =>
   transitions.flatMap((transition) => {
-    const states =
-      (WORKFLOW_LIFECYCLE_STATE_SET as Readonly<Record<string, readonly WorkflowState[]>>)[
-        transition.phaseId
-      ] ??
-      (workflowStateOf(transition.phaseId) === undefined
-        ? []
-        : [workflowStateOf(transition.phaseId) as WorkflowState]);
+    const mapped = (
+      WORKFLOW_LIFECYCLE_STATE_SET as Readonly<Record<string, readonly WorkflowState[]>>
+    )[transition.phaseId];
+    const direct = workflowStateOf(transition.phaseId);
+    const states = mapped ?? (direct === undefined ? [] : [direct]);
     return states.map((state) => ({
       phaseId: state,
       operation: transition.operation,

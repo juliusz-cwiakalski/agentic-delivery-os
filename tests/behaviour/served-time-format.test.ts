@@ -18,7 +18,7 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { buildContextBundle } from "../../packages/core/src/domain/context-bundle";
-import { projectChangeBrief } from "../../packages/core/src/domain/change-brief";
+import { changeBriefProjection } from "../../packages/core/src/domain/change-brief";
 import {
   draftHandover,
   isToolEventTime,
@@ -143,7 +143,7 @@ describe("TC-25 every served time is a tool time in RFC 3339 milliseconds", () =
       flags: [],
       handover: ENTRY,
     });
-    const brief = projectChangeBrief({
+    const brief = changeBriefProjection({
       document,
       state: "delivery",
       handover: { phase: ENTRY.phase, done: ENTRY.done, deviations: ENTRY.deviations },

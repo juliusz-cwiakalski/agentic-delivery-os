@@ -37,7 +37,7 @@ import {
   isReviewReader,
   REVIEW_READERS,
   reviewRoundsAllowed,
-} from "@delivery-os/core/state";
+} from "@delivery-os/core";
 import type { CommandDefinition } from "../index.js";
 import {
   renderReviewFindingListText,

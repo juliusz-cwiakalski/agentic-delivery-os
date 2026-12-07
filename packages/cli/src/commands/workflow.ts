@@ -35,9 +35,9 @@ import {
   type WorkflowGuardFacts,
   type WorkflowTransition,
   workflowStateOf,
-  workflowTransitionsFromRegistry,
   workflowTransitionsOf,
-} from "@delivery-os/core/state";
+} from "@delivery-os/core";
+import { workflowTransitionsFromRegistry } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
 import {
   renderWorkflowNextText,
@@ -145,7 +145,7 @@ const transitionsOf = (
 ) => {
   const fromEvents = workflowTransitionsOf(events);
   if (fromEvents.length > 0 || runtime.legacyTransitions === undefined) return fromEvents;
-  return workflowTransitionsFromRegistry(runtime.legacyTransitions(changeRef));
+  return workflowTransitionsFromRegistry(runtime.legacyTransitions(changeRef), workflowStateOf);
 };
 
 type Folded = {

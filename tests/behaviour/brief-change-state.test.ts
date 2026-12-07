@@ -19,7 +19,7 @@ import {
   type ContractYamlPort,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
-import { projectChangeBrief } from "../../packages/core/src/domain/change-brief";
+import { changeBriefProjection } from "../../packages/core/src/domain/change-brief";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 
 const port: ContractYamlPort = {
@@ -175,7 +175,7 @@ describe("TC-07 the brief carries state and open items and no timing", () => {
   });
 
   test("a verified absence is classified, never silent", async () => {
-    const payload = projectChangeBrief({ document: documentOf(), state: "contract" });
+    const payload = changeBriefProjection({ document: documentOf(), state: "contract" });
     expect(payload.missing).toEqual(["open-items", "handover"]);
     expect(payload.handover).toEqual({ state: "absent" });
     expect(payload.openItems).toEqual([]);

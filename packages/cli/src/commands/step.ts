@@ -39,7 +39,7 @@ import {
   parseHandoverEntryValue,
   unrecordedEvidenceRuns,
   withHandoverEntry,
-} from "@delivery-os/core/state";
+} from "@delivery-os/core";
 import type { CommandDefinition } from "../index.js";
 import { renderStepDoneText, renderStepReopenText } from "../output/step-text.js";
 

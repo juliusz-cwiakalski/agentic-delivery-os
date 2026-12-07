@@ -331,6 +331,16 @@ import {
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
+  deriveWorkflowShape,
+  foldStepState,
+  foldWorkflowState,
+  handoverEntryOf,
+  parseHandoverValue,
+  previousPhaseOf,
+  type WorkflowGuardFact,
+  type WorkflowGuardFacts,
+  workflowStateOf,
+  workflowTransitionsOf,
   type WorkspaceLocatedMember,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
@@ -482,14 +492,8 @@ import {
   createDaemonLockPort,
   createNodeStateEdge,
   createStateStore,
-  deriveWorkflowShape,
   ensureEconomicsExhaustionRecord,
   foldPhaseState,
-  foldStepState,
-  foldWorkflowState,
-  handoverEntryOf,
-  parseHandoverValue,
-  previousPhaseOf,
   readAuditLedger,
   readBlockerLedger,
   readChangeTransitionsTolerant,
@@ -498,10 +502,7 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
-  type WorkflowGuardFact,
-  type WorkflowGuardFacts,
   workflowTransitionsFromRegistry,
-  workflowTransitionsOf,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
@@ -8891,7 +8892,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const effective =
         transitions.length > 0 || !ledger.ok
           ? transitions
-          : workflowTransitionsFromRegistry(ledger.value.transitions);
+          : workflowTransitionsFromRegistry(ledger.value.transitions, workflowStateOf);
       return foldWorkflowState(deriveWorkflowShape(read.document), effective).state;
     };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {

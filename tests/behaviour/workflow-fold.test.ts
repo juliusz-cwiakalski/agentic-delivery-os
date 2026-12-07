@@ -20,9 +20,10 @@ import type {
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import {
   foldWorkflowState,
-  workflowTransitionsFromRegistry,
+  workflowStateOf,
   workflowTransitionsOf,
-} from "../../packages/core/src/state/index";
+} from "../../packages/core/src/domain/workflow-state";
+import { workflowTransitionsFromRegistry } from "../../packages/core/src/state/index";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -203,27 +204,33 @@ describe("TC-09 the state equals the fold over the events alone", () => {
       timestamp: `2026-12-07T10:0${String(index)}:00.000Z`,
       outcome: "landed",
     });
-    const transitions = workflowTransitionsFromRegistry([
-      record("clarify_scope", "complete", 1),
-      record("specification", "complete", 2),
-      record("test_planning", "complete", 3),
-      record("delivery_planning", "complete", 4),
-      record("dor_check", "complete", 5),
-    ]);
+    const transitions = workflowTransitionsFromRegistry(
+      [
+        record("clarify_scope", "complete", 1),
+        record("specification", "complete", 2),
+        record("test_planning", "complete", 3),
+        record("delivery_planning", "complete", 4),
+        record("dor_check", "complete", 5),
+      ],
+      workflowStateOf,
+    );
     expect(foldWorkflowState("phased", transitions).state).toBe("delivery");
     // A completed review reopened becomes current again: the reopen clears the
     // completed mark, so the fold lands on it.
-    const reopened = workflowTransitionsFromRegistry([
-      record("clarify_scope", "complete", 1),
-      record("specification", "complete", 2),
-      record("test_planning", "complete", 3),
-      record("delivery_planning", "complete", 4),
-      record("dor_check", "complete", 5),
-      record("delivery", "complete", 6),
-      record("system_spec_update", "complete", 7),
-      record("review_fix", "complete", 8),
-      record("review_fix", "reopen", 9),
-    ]);
+    const reopened = workflowTransitionsFromRegistry(
+      [
+        record("clarify_scope", "complete", 1),
+        record("specification", "complete", 2),
+        record("test_planning", "complete", 3),
+        record("delivery_planning", "complete", 4),
+        record("dor_check", "complete", 5),
+        record("delivery", "complete", 6),
+        record("system_spec_update", "complete", 7),
+        record("review_fix", "complete", 8),
+        record("review_fix", "reopen", 9),
+      ],
+      workflowStateOf,
+    );
     expect(foldWorkflowState("phased", reopened).state).toBe("review");
   });
 });

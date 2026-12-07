@@ -40,7 +40,7 @@ import {
   SERVED_READ_AMPLIFICATION_TARGET,
 } from "../../packages/core/src/domain/bundle-measures";
 import {
-  projectChangeBrief,
+  changeBriefProjection,
   renderChangeBriefHuman,
 } from "../../packages/core/src/domain/change-brief";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
@@ -300,7 +300,7 @@ describe("TC-32 the brief reports the fetch rate and the amplification", () => {
 
   test("the brief carries the report and renders the target lines, never a gate", async () => {
     const report = bundleReadReport(records, 1000);
-    const payload = projectChangeBrief({
+    const payload = changeBriefProjection({
       document: DOCUMENT,
       state: "delivery",
       readTelemetry: report,

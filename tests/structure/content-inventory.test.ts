@@ -1808,7 +1808,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "changeBriefNextCommand",
     "definitionOfDoneOf",
     "isChangeBriefPayload",
-    "projectChangeBrief",
+    "changeBriefProjection",
     "renderChangeBriefHuman",
   ],
   "core/src/domain/change-open-items.ts": [

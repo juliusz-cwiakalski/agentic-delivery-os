@@ -10,7 +10,7 @@
 import {
   type BundleReadReport,
   projectBrief,
-  projectChangeBrief,
+  changeBriefProjection,
   renderBriefHuman,
 } from "@delivery-os/core";
 import {
@@ -87,7 +87,7 @@ const changeHandler = (
   const handover = runtime.handover(ref);
   const readTelemetry = runtime.readTelemetry?.(ref);
   return {
-    data: projectChangeBrief({
+    data: changeBriefProjection({
       document: read.document,
       state: runtime.state(ref),
       ...(openItems.document === undefined ? {} : { openItems: openItems.document }),
