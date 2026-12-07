@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 90
+revision: 91
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -525,7 +525,7 @@ work:
           action: "Project the state, the ranked open items, the flags with unmet add-ons, the accepted decisions and the handover summary"
           verify: [{cite: "id-register"}]
         - id: "PH-03-S02"
-          action: "Mount brief change with no positional grammar change and print the state and the next allowed command"
+          action: "Mount brief change with no positional grammar change, print the state and the next allowed command, and print the measured bundle fetch rate against its target from the host-local store"
           verify: [{cite: "schema-examples"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01", "PH-02"]
