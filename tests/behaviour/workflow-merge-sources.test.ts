@@ -15,26 +15,29 @@
  * `events`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import {
-  ensureProjectIdentityMarkerText,
-  readProjectIdentityMarker,
-} from "../../packages/adapters/src/file/project-identity";
-import { nodeRepositoryIo, readCheckoutIdentity } from "../../packages/adapters/src/repo/index";
-import type { BrandIdentity, CapsuleEvent } from "../../packages/core/src/contracts/index";
-import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import { resolveCloneScope, stateScopeRoots } from "../../packages/core/src/app/state-scope";
-import {
-  appendPhaseTransition,
-  createNodeStateEdge,
-  createStateStore,
-} from "../../packages/core/src/state/index";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import {
   createProductionComposer,
   type ProductionCompositionFacts,
 } from "../../packages/cli/src/production";
+import type { BrandIdentity, CapsuleEvent } from "../../packages/core/src/contracts/index";
+import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import {
+  appendPhaseTransition,
+  createNodeStateEdge,
+  createStateStore,
+} from "../../packages/core/src/state/index";
+import { cloneScopeFor, stateOverrideVariable } from "../fixtures/projects/state-scope";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -224,27 +227,29 @@ const seedChange = (repo: string, ref: string, events: string): void => {
   writeFileSync(join(repo, folder, "events.jsonl"), events, "utf8");
 };
 
-/** The project state root the production composition resolves for the same facts. */
-const projectStateRoot = (input: {
+/**
+ * The state root the production composition resolves for the same facts. The
+ * real-checkout scope fixture resolves it through the delivered policy and the
+ * delivered adapter seam, so the store directory this suite seeds is the one
+ * the composed program reads. An absolute host-root override wins; otherwise the
+ * root is the current default `<home>/<stateDirectoryName>`, the root a fresh
+ * home with no prior identity resolves.
+ */
+const stateRootFor = (input: {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly homeDirectory: string;
   readonly brand: BrandIdentity;
 }): string => {
-  const scope = resolveCloneScope({
-    environment: input.environment,
-    environmentPrefix: input.brand.environmentPrefix,
-    stateDirectoryName: input.brand.stateDirectoryName,
-    homeDirectory: input.homeDirectory,
-    checkout: readCheckoutIdentity({ cwd: input.cwd, io: nodeRepositoryIo() }),
-    ports: {
-      readMarker: (commonDir) => readProjectIdentityMarker(commonDir),
-      writeMarker: (commonDir, text) => ensureProjectIdentityMarkerText(commonDir, text),
-      newProjectIdentifier: () => globalThis.crypto.randomUUID().replace(/-/gu, ""),
-    },
-  });
-  if (!scope.ok) throw new Error(`scope resolution failed: ${scope.error.code}`);
-  return stateScopeRoots(scope.value).projectRoot;
+  const hostRoot =
+    input.environment[stateOverrideVariable(input.brand)] ??
+    `${input.homeDirectory}/${input.brand.stateDirectoryName}`;
+  return cloneScopeFor({
+    cwd: input.cwd,
+    hostRoot,
+    home: input.homeDirectory,
+    brand: input.brand,
+  }).scope.stateLocation;
 };
 
 /** Seed the delivered registry with one completion per state, in order. */
@@ -255,7 +260,7 @@ const seedRegistry = (
   ref: string,
   states: readonly string[],
 ): void => {
-  const stateDirectory = projectStateRoot({
+  const stateDirectory = stateRootFor({
     environment,
     cwd: repo,
     homeDirectory: home,
@@ -285,7 +290,9 @@ const seedRegistry = (
   });
 };
 
-const buildProbe = (seed: (repo: string, home: string, environment: Environment) => void): Probe => {
+const buildProbe = (
+  seed: (repo: string, home: string, environment: Environment) => void,
+): Probe => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   process.env.GIT_AUTHOR_NAME = "GH-436 fixture";
@@ -372,14 +379,18 @@ describe("TC-44 the state merges the registry and the capsule under capsule prec
     const mixed = "GH-913";
     const probe = buildProbe((repo, home, environment) => {
       seedChange(repo, registryOnly, opened(registryOnly));
-      seedChange(repo, capsuleOnly, [
-        opened(capsuleOnly),
-        completed(capsuleOnly, 2, "intake"),
-        completed(capsuleOnly, 3, "contract"),
-        completed(capsuleOnly, 4, "preflight"),
-        completed(capsuleOnly, 5, "pre_code_read"),
-        completed(capsuleOnly, 6, "delivery"),
-      ].join(""));
+      seedChange(
+        repo,
+        capsuleOnly,
+        [
+          opened(capsuleOnly),
+          completed(capsuleOnly, 2, "intake"),
+          completed(capsuleOnly, 3, "contract"),
+          completed(capsuleOnly, 4, "preflight"),
+          completed(capsuleOnly, 5, "pre_code_read"),
+          completed(capsuleOnly, 6, "delivery"),
+        ].join(""),
+      );
       seedChange(repo, mixed, [opened(mixed), reopened(mixed, "delivery")].join(""));
       seedRegistry(repo, home, environment, registryOnly, SEVEN_STATES);
       seedRegistry(repo, home, environment, mixed, SEVEN_STATES);

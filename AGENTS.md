@@ -183,7 +183,7 @@ doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/
 
 A change on the earlier shape keeps `chg-<workItemRef>-spec.md`, `chg-<workItemRef>-plan.yaml` and `chg-<workItemRef>-test-plan.md`. Every role reads either shape: the plan source is the contract's `work` section projected as the plan, or the plan document, and it is never located by file name (`plan validate <ref>` names the artifact).
 
-`events.jsonl` is written only by the command that owns the event: `phase`, `commit`, `verify`, `contract`, `step`, `review`, and closeout. `candidates/` holds one candidate per file. Closeout validates the capsule, records one promotion decision per candidate, and appends the terminal `capsule.closed` event; see [Change Capsule](doc/spec/features/feature-capsule.md).
+`events.jsonl` is written only by the writer identity that owns the event kind: the `phase` identity (appended by the `workflow` family — `workflow next`, `workflow reopen` and `step reopen`), `commit`, `verify`, `contract`, the `step` identity (appended by the `step` command), the `review` identity (appended by the `review` command), and closeout. `candidates/` holds one candidate per file. Closeout validates the capsule, records one promotion decision per candidate, and appends the terminal `capsule.closed` event; see [Change Capsule](doc/spec/features/feature-capsule.md).
 
 Branches: `<type>/<workItemRef>/<slug>` (e.g., `feat/GH-456/some-feature`)
 

@@ -23,25 +23,20 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, dirname } from "node:path";
-import {
-  ensureProjectIdentityMarkerText,
-  readProjectIdentityMarker,
-} from "../../packages/adapters/src/file/project-identity";
-import { nodeRepositoryIo, readCheckoutIdentity } from "../../packages/adapters/src/repo/index";
-import type { BrandIdentity, CapsuleEvent } from "../../packages/core/src/contracts/index";
-import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import { resolveCloneScope, stateScopeRoots } from "../../packages/core/src/app/state-scope";
-import {
-  appendPhaseTransition,
-  createNodeStateEdge,
-  createStateStore,
-} from "../../packages/core/src/state/index";
+import { dirname, join } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import {
   createProductionComposer,
   type ProductionCompositionFacts,
 } from "../../packages/cli/src/production";
+import type { BrandIdentity, CapsuleEvent } from "../../packages/core/src/contracts/index";
+import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import {
+  appendPhaseTransition,
+  createNodeStateEdge,
+  createStateStore,
+} from "../../packages/core/src/state/index";
+import { cloneScopeFor, stateOverrideVariable } from "../fixtures/projects/state-scope";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -246,37 +241,34 @@ afterEach(() => {
   }
 });
 
-/** The project state root the production composition resolves for the same facts. */
-const projectStateRoot = (input: {
+/**
+ * The state root the production composition resolves for the same facts. The
+ * real-checkout scope fixture resolves it through the delivered policy and the
+ * delivered adapter seam, so the store directory this suite seeds is the one
+ * the composed program reads. An absolute host-root override wins; otherwise the
+ * root is the current default `<home>/<stateDirectoryName>`, the root a fresh
+ * home with no prior identity resolves.
+ */
+const stateRootFor = (input: {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly homeDirectory: string;
   readonly brand: BrandIdentity;
 }): string => {
-  const scope = resolveCloneScope({
-    environment: input.environment,
-    environmentPrefix: input.brand.environmentPrefix,
-    stateDirectoryName: input.brand.stateDirectoryName,
-    homeDirectory: input.homeDirectory,
-    checkout: readCheckoutIdentity({ cwd: input.cwd, io: nodeRepositoryIo() }),
-    ports: {
-      readMarker: (commonDir) => readProjectIdentityMarker(commonDir),
-      writeMarker: (commonDir, text) => ensureProjectIdentityMarkerText(commonDir, text),
-      newProjectIdentifier: () => globalThis.crypto.randomUUID().replace(/-/gu, ""),
-    },
-  });
-  if (!scope.ok) throw new Error(`scope resolution failed: ${scope.error.code}`);
-  return stateScopeRoots(scope.value).projectRoot;
+  const hostRoot =
+    input.environment[stateOverrideVariable(input.brand)] ??
+    `${input.homeDirectory}/${input.brand.stateDirectoryName}`;
+  return cloneScopeFor({
+    cwd: input.cwd,
+    hostRoot,
+    home: input.homeDirectory,
+    brand: input.brand,
+  }).scope.stateLocation;
 };
 
 /** Record the legacy `system_spec_update` completion in the delivered registry. */
-const seedRegistry = (
-  repo: string,
-  home: string,
-  environment: Environment,
-  ref: string,
-): void => {
-  const stateDirectory = projectStateRoot({
+const seedRegistry = (repo: string, home: string, environment: Environment, ref: string): void => {
+  const stateDirectory = stateRootFor({
     environment,
     cwd: repo,
     homeDirectory: home,
@@ -363,7 +355,11 @@ const buildProbe = (): Probe => {
         commit: phaseCommits.get(`${fixture.ref}:${phase.id}`) as string,
       }),
     );
-    writeFileSync(join(repo, folder, `chg-${fixture.ref}-contract.yaml`), CONTRACT(fixture.ref, fixture.docs), "utf8");
+    writeFileSync(
+      join(repo, folder, `chg-${fixture.ref}-contract.yaml`),
+      CONTRACT(fixture.ref, fixture.docs),
+      "utf8",
+    );
     writeFileSync(
       join(repo, folder, `chg-${fixture.ref}-pm-notes.yaml`),
       PM_NOTES(fixture.ref, entries),

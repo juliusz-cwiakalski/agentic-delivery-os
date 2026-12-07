@@ -46,38 +46,52 @@ const requiredPhrases = (cell: string): readonly string[] => {
 };
 
 /**
- * Phrases the GH-436 retirement supersedes in the frozen GH-242 phrase table.
- * The retired family is replaced by `workflow`; the frozen table's required
- * phrase is rewritten to the delivered truth and the retired phrase becomes
- * stale, so the scan keeps pinning both directions without weakening a row.
+ * The two GH-242 §16.1.1 rows this change re-pins, carried as committed test
+ * data (GH-436; DEC-34, DEC-38). The GH-242 artifact is a frozen historical
+ * change folder and is never rewritten at read time; instead the scan reads its
+ * frozen rows and substitutes these declared re-pins, exactly as the GH-382
+ * "re-pinned, not loosened" case does. Each retired phrase moves to the row's
+ * stale column (asserted absent) and each delivered phrase enters its required
+ * column (asserted present), so both directions stay pinned and the change is
+ * visible as data rather than a silent rewrite of the oracle.
  */
-const SUPERSEDED_REQUIRED: readonly { readonly retired: string; readonly delivered: string }[] = [
+const GH242_REPINNED_ROWS: readonly PhraseRow[] = [
   {
-    retired: "the phase command runs inside a delivery session",
-    delivered: "the retained transition form runs inside a delivery session",
+    page: "feature-pm-notes-lint-and-phase-transitions.md",
+    stale: [
+      "The phase command refuses a `complete` invocation inside a delivery session with `commit.session.context-refused`",
+      "the six `commit.*` identities",
+      "session refusal",
+      "the phase command runs inside a delivery session",
+    ],
+    required: [
+      "the retained transition form runs inside a delivery session",
+      "the five `commit.*` identities",
+      "the completion carries no session refusal",
+    ],
+    owner: "Phase 3 (ordering/staging); Phase 2 co-owns session/five-row text",
   },
   {
-    retired:
+    page: "feature-delivery-lifecycle.md",
+    stale: [
+      "all commits route through `@committer`",
+      "No agent prompt other than `@committer` performs a direct `git commit`",
+      "`@committer` is the **only** commit path",
       "lifecycle commits route through the `commit` primitive (standalone or the atomic phase completion)",
-    delivered:
+      "phase state is written only through the `phase` family",
+    ],
+    required: [
       "lifecycle commits route through the `commit` primitive (standalone or the derived `commit --from-phase`)",
-  },
-  {
-    retired: "phase state is written only through the `phase` family",
-    delivered: "lifecycle state is written only through the `workflow` family",
+      "`@committer` is a thin executor that invokes `commit`",
+      "lifecycle state is written only through the `workflow` family",
+    ],
+    owner: "Phase 10",
   },
 ];
 
-const supersede = (row: PhraseRow): PhraseRow => {
-  const retired = row.required.filter((phrase) =>
-    SUPERSEDED_REQUIRED.some((entry) => entry.retired === phrase),
-  );
-  const required = row.required.map(
-    (phrase) => SUPERSEDED_REQUIRED.find((entry) => entry.retired === phrase)?.delivered ?? phrase,
-  );
-  return { ...row, required, stale: [...row.stale, ...retired] };
-};
+const REPINNED_BY_PAGE = new Map(GH242_REPINNED_ROWS.map((row) => [row.page, row]));
 
+/** The frozen GH-242 rows exactly as the artifact states them (never rewritten). */
 const rowsOf = (specText: string): readonly PhraseRow[] => {
   const section = tableSection(specText);
   const rows: PhraseRow[] = [];
@@ -98,8 +112,19 @@ const rowsOf = (specText: string): readonly PhraseRow[] => {
       owner: ownerCell ?? "",
     });
   }
-  return rows.map(supersede);
+  return rows;
 };
+
+/**
+ * The rows the scan reads: the frozen GH-242 rows with the two declared re-pins
+ * substituted for their pages. Every other frozen row is read verbatim.
+ */
+const reconciledRowsOf = (specText: string): readonly PhraseRow[] =>
+  rowsOf(specText).map((row) =>
+    row.page !== undefined && REPINNED_BY_PAGE.has(row.page)
+      ? (REPINNED_BY_PAGE.get(row.page) as PhraseRow)
+      : row,
+  );
 
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
@@ -118,7 +143,7 @@ const behaviorSpecPages = [
 
 describe("TC-DOCREC-004 scope: behavior-spec phrase-table rows", () => {
   test("the table carries both behavior-spec rows and names phase 3", () => {
-    const rows = rowsOf(read(SPEC));
+    const rows = reconciledRowsOf(read(SPEC));
     for (const page of behaviorSpecPages) {
       const row = rows.find((entry) => entry.page === page);
       expect(row, page).toBeDefined();
@@ -129,7 +154,7 @@ describe("TC-DOCREC-004 scope: behavior-spec phrase-table rows", () => {
   });
 
   test("every behavior-spec stale phrase is absent and every required phrase is present", () => {
-    const rows = rowsOf(read(SPEC));
+    const rows = reconciledRowsOf(read(SPEC));
     const failures: string[] = [];
     for (const page of behaviorSpecPages) {
       const row = rows.find((entry) => entry.page === page);
@@ -153,13 +178,69 @@ describe("TC-DOCREC-004 scope: behavior-spec phrase-table rows", () => {
   test("the scan is non-vacuous: a mutated copy fails", () => {
     const original = read("doc/spec/features/feature-commit-primitive.md");
     const mutated = `${original}\n| \`commit.session.context-refused\` |`;
-    const row = rowsOf(read(SPEC)).find((entry) => entry.page === "feature-commit-primitive.md");
+    const row = reconciledRowsOf(read(SPEC)).find(
+      (entry) => entry.page === "feature-commit-primitive.md",
+    );
     expect(row).toBeDefined();
     const residue = stripRequired(mutated, row?.required ?? []);
     const detected = (row?.stale ?? []).some((phrase) =>
       residue.toLowerCase().includes(phrase.toLowerCase()),
     );
     expect(detected).toBe(true);
+  });
+
+  test("the frozen GH-242 table is untouched and the re-pin is this change's declared data", () => {
+    // The frozen artifact still states the retired phrases in its required
+    // column: the scan never mutates it at read time.
+    const frozen = rowsOf(read(SPEC));
+    const frozenPmNotes = frozen.find(
+      (row) => row.page === "feature-pm-notes-lint-and-phase-transitions.md",
+    );
+    const frozenLifecycle = frozen.find((row) => row.page === "feature-delivery-lifecycle.md");
+    expect(frozenPmNotes?.required).toContain("the phase command runs inside a delivery session");
+    expect(frozenLifecycle?.required).toContain(
+      "lifecycle commits route through the `commit` primitive (standalone or the atomic phase completion)",
+    );
+    expect(frozenLifecycle?.required).toContain(
+      "phase state is written only through the `phase` family",
+    );
+
+    // The declared re-pin moves each retired phrase to stale and asserts the
+    // delivered truth, so both directions stay pinned.
+    const repinnedPmNotes = REPINNED_BY_PAGE.get("feature-pm-notes-lint-and-phase-transitions.md");
+    const repinnedLifecycle = REPINNED_BY_PAGE.get("feature-delivery-lifecycle.md");
+    expect(repinnedPmNotes?.stale).toContain("the phase command runs inside a delivery session");
+    expect(repinnedPmNotes?.required).toContain(
+      "the retained transition form runs inside a delivery session",
+    );
+    for (const retired of [
+      "lifecycle commits route through the `commit` primitive (standalone or the atomic phase completion)",
+      "phase state is written only through the `phase` family",
+    ]) {
+      expect(repinnedLifecycle?.stale).toContain(retired);
+      expect(repinnedLifecycle?.required).not.toContain(retired);
+    }
+    expect(repinnedLifecycle?.required).toContain(
+      "lifecycle commits route through the `commit` primitive (standalone or the derived `commit --from-phase`)",
+    );
+    expect(repinnedLifecycle?.required).toContain(
+      "lifecycle state is written only through the `workflow` family",
+    );
+
+    // The reconciled scan substitutes the re-pin for exactly those two pages and
+    // every other frozen row is read verbatim.
+    const reconciled = reconciledRowsOf(read(SPEC));
+    expect(reconciled.map((row) => row.page)).toEqual(frozen.map((row) => row.page));
+    for (const row of reconciled) {
+      if (
+        row.page === "feature-pm-notes-lint-and-phase-transitions.md" ||
+        row.page === "feature-delivery-lifecycle.md"
+      ) {
+        expect(row).toEqual(REPINNED_BY_PAGE.get(row.page as string));
+      } else {
+        expect(row).toEqual(frozen.find((entry) => entry.page === row.page));
+      }
+    }
   });
 });
 
@@ -456,7 +537,7 @@ const CLI_COMMAND_CLAIMS = [
 
 describe("TC-DOCREC-003 scope: full phrase-table rows", () => {
   test("the fixture covers exactly the §16.1.1 page set and the generic row", () => {
-    const rows = rowsOf(read(SPEC));
+    const rows = reconciledRowsOf(read(SPEC));
     const pages = rows.flatMap((row) => (row.page === undefined ? [] : [row.page]));
     expect(pages).toEqual([...FULL_PHRASE_PAGES]);
     const generic = rows.filter((row) => row.page === undefined);
@@ -467,7 +548,7 @@ describe("TC-DOCREC-003 scope: full phrase-table rows", () => {
   });
 
   test("every named stale phrase is absent and every required phrase is present", () => {
-    const rows = rowsOf(read(SPEC));
+    const rows = reconciledRowsOf(read(SPEC));
     const failures: string[] = [];
     for (const row of rows) {
       if (row.page === undefined) continue;
@@ -488,7 +569,7 @@ describe("TC-DOCREC-003 scope: full phrase-table rows", () => {
   });
 
   test("the generic behavioral-primitives row is covered across its page set", () => {
-    const rows = rowsOf(read(SPEC));
+    const rows = reconciledRowsOf(read(SPEC));
     const generic = rows.find((row) => row.page === undefined);
     expect(generic).toBeDefined();
     const texts = GENERIC_PHRASE_PAGES.map((page) => ({
@@ -531,7 +612,9 @@ describe("TC-DOCREC-003 scope: full phrase-table rows", () => {
   });
 
   test("the full scan is non-vacuous: a stale phrase in a temp copy fails", () => {
-    const row = rowsOf(read(SPEC)).find((entry) => entry.page === "feature-autonomous-delivery.md");
+    const row = reconciledRowsOf(read(SPEC)).find(
+      (entry) => entry.page === "feature-autonomous-delivery.md",
+    );
     expect(row).toBeDefined();
     const mutated = `${read("doc/spec/features/feature-autonomous-delivery.md")}\n| \`gh pr merge --squash\` |`;
     const residue = stripRequired(mutated, row?.required ?? []);

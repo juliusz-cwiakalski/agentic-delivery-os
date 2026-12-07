@@ -10,6 +10,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
 setDefaultTimeout(120_000);
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
@@ -23,7 +24,7 @@ import {
   type ProductionProjectsHarness,
 } from "../fixtures/projects/production";
 import { createHostFixture } from "../fixtures/projects/state-scope";
-import { createRepository, removeDirectory } from "../fixtures/projects/temp-repos";
+import { createRepository, git, removeDirectory } from "../fixtures/projects/temp-repos";
 import { writeProviderProfilesConfig } from "../fixtures/queue/production/harness";
 
 const REF = "GH-241";
@@ -297,6 +298,239 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
       for (const harness of harnesses) harness.dispose();
       removeDirectory(base);
       host.dispose();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// RFIND-07: the lifecycle completion is scoped per project.
+//
+// The guarded producer (`workflow next`) is the one writer of a
+// `phase.transition complete` (DEC-11). Its write is the change capsule in the
+// invoking checkout — the per-project state ledger the fold reads (DEC-09,
+// DEC-37) — so two checkouts working one ref each carry their own completion
+// and neither touches the other. The probe seeds intake as already complete in
+// both, completes `contract` in A only, and asserts B has not moved; then it
+// completes `contract` in B and asserts A has not moved.
+
+const WORKFLOW_REF = "GH-912";
+
+const workflowFolder = (ref: string): string => `doc/changes/2026-11/2026-11-11--${ref}--same-ref`;
+
+/** A minimal valid contract: one phase, two steps, the fold's shape states. */
+const WORKFLOW_CONTRACT = (ref: string): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${ref}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the lifecycle scope probe"',
+    'milestone: "M2: Workstation"',
+    'kind: "feature"',
+    "goal:",
+    '  statement: "the lifecycle scope probe"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+    "facts: []",
+    "decisions: { taken: [], openQuestions: [] }",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs",',
+    '       observable: "the test result", predicate: "it exits zero", method: "test",',
+    '       notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red",',
+    "       requiredForMerge: true}",
+    "  tests:",
+    '    - {id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe runs"}',
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Deliver the probe"',
+    '      goal: "the probe lands"',
+    '      criteria: ["AC-01"]',
+    '      paths: ["src/probe.ts"]',
+    "      steps:",
+    '        - {id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}',
+    '        - {id: "PH-01-S02", action: "Test the probe", verify: [{gate: "pnpm check"}]}',
+    '      verify: [{gate: "pnpm check"}]',
+    "      dependsOn: []",
+    "      handover: {required: true, nextInputs: []}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+const workflowEvent = (
+  ref: string,
+  sequence: number,
+  kind: string,
+  writer: string,
+  payload: Readonly<Record<string, unknown>>,
+): string =>
+  `${JSON.stringify({
+    schemaId: "delivery.capsule.event.v3",
+    sequence,
+    eventKey: `seed-${String(sequence)}`,
+    workItemRef: ref,
+    runId: "seed",
+    kind,
+    writer,
+    occurredAt: "2026-11-11T10:00:00.000Z",
+    payload,
+  })}\n`;
+
+/** Seed one change at `contract`: intake complete and the lint gate green. */
+const seedWorkflowChange = (checkout: string, ref: string, seedKey: string): void => {
+  const folder = workflowFolder(ref);
+  mkdirSync(join(checkout, folder), { recursive: true });
+  writeFileSync(join(checkout, folder, `chg-${ref}-contract.yaml`), WORKFLOW_CONTRACT(ref));
+  const events = [
+    `${JSON.stringify({
+      schemaId: "delivery.capsule.event.v3",
+      sequence: 1,
+      eventKey: seedKey,
+      workItemRef: ref,
+      runId: "seed",
+      kind: "capsule.opened",
+      writer: "contract",
+      occurredAt: "2026-11-11T10:00:00.000Z",
+      payload: { contractVersion: "delivery.capsule.v1", workItemRef: ref },
+    })}\n`,
+    workflowEvent(ref, 2, "phase.transition", "phase", {
+      phaseId: "intake",
+      operation: "complete",
+      outcome: "landed",
+    }),
+    workflowEvent(ref, 3, "gate.outcome", "verify", {
+      gateSet: "change.lint.v1",
+      headSha: "0".repeat(40),
+      gates: [{ gateId: "parse-and-schema", verdict: "pass", reason: "clean" }],
+    }),
+  ].join("");
+  writeFileSync(join(checkout, folder, "events.jsonl"), events);
+  git(checkout, ["add", "-A"]);
+  git(checkout, ["commit", "-m", "chore: seed the lifecycle scope probe"]);
+};
+
+const readWorkflowLedger = (checkout: string, ref: string): readonly Record<string, unknown>[] => {
+  const path = join(checkout, workflowFolder(ref), "events.jsonl");
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+};
+
+const contractCompletions = (
+  ledger: readonly Record<string, unknown>[],
+): readonly Record<string, unknown>[] =>
+  ledger.filter(
+    (event) =>
+      event.kind === "phase.transition" &&
+      (event.payload as { readonly phaseId?: unknown } | undefined)?.phaseId === "contract" &&
+      (event.payload as { readonly operation?: unknown } | undefined)?.operation === "complete",
+  );
+
+const stateOf = (run: { readonly envelope?: Record<string, unknown> }): unknown =>
+  dataOf(run).state;
+
+describe("TC-PROJ-001 the lifecycle completion is scoped per project", () => {
+  test("the guard producer completing a state in one checkout never advances the other", async () => {
+    const GIT_KEYS = [
+      "GIT_CONFIG_GLOBAL",
+      "GIT_CONFIG_SYSTEM",
+      "GIT_AUTHOR_NAME",
+      "GIT_AUTHOR_EMAIL",
+      "GIT_COMMITTER_NAME",
+      "GIT_COMMITTER_EMAIL",
+    ] as const;
+    const saved = new Map<string, string | undefined>(
+      GIT_KEYS.map((key) => [key, process.env[key]]),
+    );
+    process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+    process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+    process.env.GIT_AUTHOR_NAME = "GH-288 fixture";
+    process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+    process.env.GIT_COMMITTER_NAME = "GH-288 fixture";
+    process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+    const host = createHostFixture("lifecycle-scope");
+    const base = `${host.hostRoot}-repos`;
+    const harnesses: ProductionProjectsHarness[] = [];
+    try {
+      const checkoutA = createRepository(base, "lifecycle-a");
+      const checkoutB = createRepository(base, "lifecycle-b");
+      seedWorkflowChange(checkoutA, WORKFLOW_REF, "seed-a");
+      seedWorkflowChange(checkoutB, WORKFLOW_REF, "seed-b");
+      const a = createProductionProjectsHarness({
+        label: "lifecycle-a",
+        host,
+        workingDirectory: checkoutA,
+        originUrl: "https://github.com/owner/repo-a.git",
+      });
+      const b = createProductionProjectsHarness({
+        label: "lifecycle-b",
+        host,
+        workingDirectory: checkoutB,
+        originUrl: "https://github.com/owner/repo-b.git",
+      });
+      harnesses.push(a, b);
+
+      // Both checkouts start at `contract`, each read from its own ledger.
+      const beforeA = await a.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      const beforeB = await b.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      expect(beforeA.exitCode).toBe(0);
+      expect(beforeB.exitCode).toBe(0);
+      expect(stateOf(beforeA)).toBe("contract");
+      expect(stateOf(beforeB)).toBe("contract");
+      const ledgerABefore = readWorkflowLedger(checkoutA, WORKFLOW_REF).length;
+      const ledgerBBefore = readWorkflowLedger(checkoutB, WORKFLOW_REF).length;
+
+      // The guard producer completes `contract` in A only.
+      const nextA = await a.run(["workflow", "next", WORKFLOW_REF, "--json"]);
+      expect(nextA.exitCode).toBe(0);
+      expect((dataOf(nextA).completed as { readonly state?: unknown }).state).toBe("contract");
+
+      // A advances; B does not. Each reads its own project's state, events-only.
+      const afterA = await a.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      const afterB = await b.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      expect(stateOf(afterA)).toBe("preflight");
+      expect(dataOf(afterA).stateSource).toBe("events");
+      expect(stateOf(afterB)).toBe("contract");
+      expect(dataOf(afterB).stateSource).toBe("events");
+
+      // A's own ledger carries the completion; B's own ledger is untouched, and
+      // each ledger carries only its own opening marker.
+      const ledgerA = readWorkflowLedger(checkoutA, WORKFLOW_REF);
+      const ledgerB = readWorkflowLedger(checkoutB, WORKFLOW_REF);
+      expect(ledgerA.length).toBe(ledgerABefore + 1);
+      expect(ledgerB.length).toBe(ledgerBBefore);
+      expect(ledgerA.some((event) => event.eventKey === "seed-a")).toBe(true);
+      expect(ledgerA.some((event) => event.eventKey === "seed-b")).toBe(false);
+      expect(ledgerB.some((event) => event.eventKey === "seed-b")).toBe(true);
+      expect(ledgerB.some((event) => event.eventKey === "seed-a")).toBe(false);
+      expect(contractCompletions(ledgerA)).toHaveLength(1);
+      expect(contractCompletions(ledgerB)).toHaveLength(0);
+
+      // B now completes its own `contract`; A stays where it was.
+      const nextB = await b.run(["workflow", "next", WORKFLOW_REF, "--json"]);
+      expect(nextB.exitCode).toBe(0);
+      expect((dataOf(nextB).completed as { readonly state?: unknown }).state).toBe("contract");
+      const finalA = await a.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      const finalB = await b.run(["workflow", "status", WORKFLOW_REF, "--json"]);
+      expect(stateOf(finalA)).toBe("preflight");
+      expect(stateOf(finalB)).toBe("preflight");
+      expect(contractCompletions(readWorkflowLedger(checkoutA, WORKFLOW_REF))).toHaveLength(1);
+      expect(contractCompletions(readWorkflowLedger(checkoutB, WORKFLOW_REF))).toHaveLength(1);
+    } finally {
+      for (const harness of harnesses) harness.dispose();
+      removeDirectory(base);
+      host.dispose();
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 });
