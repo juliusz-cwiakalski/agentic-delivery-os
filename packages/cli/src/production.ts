@@ -477,6 +477,9 @@ import {
   ensureEconomicsExhaustionRecord,
   foldPhaseState,
   foldWorkflowState,
+  handoverEntryOf,
+  parseHandoverValue,
+  previousPhaseOf,
   readAuditLedger,
   readBlockerLedger,
   readChangeTransitionsTolerant,
@@ -8898,6 +8901,40 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       state: (ref) => foldedStateOf(ref),
     };
+    // GH-436 F-5: the committed handover store. One entry per phase in
+    // `chg-<ref>-handovers.yaml` under `change.handover.v1`; a read never
+    // creates the file and an unreadable file is a classified refusal.
+    const readHandoverDocument = (
+      ref: string,
+    ):
+      | {
+          readonly ok: true;
+          readonly folder: string;
+          readonly file: string;
+          readonly bytes?: string;
+          readonly document?: import("@delivery-os/core/contracts").HandoverDocument;
+        }
+      | { readonly ok: false; readonly code: string; readonly detail: string } => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const file = `${located.folder}/chg-${ref}-handovers.yaml`;
+      if (!existsSync(file)) return { ok: true, folder: located.folder, file };
+      const bytes = readFileSync(file, "utf8");
+      const parsed = contractYamlParse(bytes);
+      if (!parsed.ok) {
+        return { ok: false, code: "change.schema.invalid", detail: `${file}: ${parsed.reason}` };
+      }
+      const document = parseHandoverValue(parsed.value);
+      if (!document.ok) {
+        const first = document.issues[0];
+        return {
+          ok: false,
+          code: "change.schema.invalid",
+          detail: `${file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { ok: true, folder: located.folder, file, bytes, document: document.document };
+    };
     // GH-436 F-1: the context bundle reads the same contract seam and writes one
     // host-local read record per bundle or fetch. The store lives under the
     // host state root and is never committed; a failed append never blocks the
@@ -8905,6 +8942,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
       read: contractRead,
       state: (ref) => foldedStateOf(ref),
+      // The bundle for one phase serves the phase before it (AC-11): the
+      // confirmed entry only, never a transcript or an earlier step history.
+      handover: (ref, phase) => {
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const previous = previousPhaseOf(read.document, phase);
+        if (previous === undefined) return undefined;
+        const store = readHandoverDocument(ref);
+        return store.ok ? handoverEntryOf(store.document, previous) : undefined;
+      },
       nowIso,
       appendRead: (record: ReadTelemetryRecord) => {
         try {
@@ -8941,6 +8988,43 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }),
       snapshot: snapshotCapsule,
       restore: restoreCapsule,
+      handover: {
+        read: readHandoverDocument,
+        readEntry: (path) => {
+          if (!existsSync(path)) {
+            return {
+              ok: false,
+              code: "change.ref.unresolved",
+              detail: `the handover entry file ${path} does not exist`,
+            };
+          }
+          const parsed = contractYamlParse(readFileSync(path, "utf8"));
+          return parsed.ok
+            ? { ok: true, value: parsed.value }
+            : { ok: false, code: "change.schema.invalid", detail: `${path}: ${parsed.reason}` };
+        },
+        write: ({ file, bytes }) => {
+          try {
+            const temporary = `${file}.tmp`;
+            writeFileSync(temporary, bytes, "utf8");
+            renameSync(temporary, file);
+            return { ok: true };
+          } catch (error) {
+            return {
+              ok: false,
+              code: "state.write.failed",
+              detail: error instanceof Error ? error.message : String(error),
+            };
+          }
+        },
+        restore: ({ file, bytes }) => {
+          if (bytes === undefined) {
+            if (existsSync(file)) rmSync(file);
+            return;
+          }
+          writeFileSync(file, bytes, "utf8");
+        },
+      },
       commit: (files, subject, body) =>
         commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
       nowIso,

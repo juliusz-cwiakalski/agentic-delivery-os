@@ -57,6 +57,28 @@ export {
   type StateDriverKind,
 } from "#contracts";
 export {
+  draftHandover,
+  emitHandoverDocument,
+  emitHandoverEntry,
+  emptyHandoverDocument,
+  handoverDocumentBytes,
+  handoverDocumentOverBound,
+  handoverEntryBytes,
+  handoverEntryOf,
+  handoverEntryOverBound,
+  type HandoverDocumentParse,
+  type HandoverEntryParse,
+  type HandoverIssue,
+  isHandoverEvidenceKind,
+  isHandoverPhase,
+  isToolEventTime,
+  parseHandoverEntryValue,
+  parseHandoverValue,
+  previousPhaseOf,
+  unrecordedEvidenceRuns,
+  withHandoverEntry,
+} from "../domain/handover-draft.js";
+export {
   buildStepDoneEvent,
   buildStepReopenEvent,
   declaredStepIds,

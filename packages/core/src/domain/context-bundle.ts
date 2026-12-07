@@ -182,10 +182,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const itemWithin = (value: unknown, itemId: string): unknown => {
+  // A handover is addressed by the phase it belongs to: `handover.PH-05` resolves
+  // the entry whose `phase` is PH-05, never a key of that name (DEC-03, AC-11).
   if (Array.isArray(value)) {
-    return value.find((entry) => isRecord(entry) && entry.id === itemId);
+    return value.find((entry) => isRecord(entry) && (entry.id === itemId || entry.phase === itemId));
   }
   if (isRecord(value)) {
+    if (value.phase === itemId) return value;
     for (const key of ["phases", "taken", "openQuestions", "obligations", "tests"]) {
       const nested = value[key];
       if (!Array.isArray(nested)) continue;
