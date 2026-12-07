@@ -7,6 +7,7 @@
  * entry. The binary name always arrives through the branding seam.
  */
 import type { BrandIdentity } from "@delivery-os/core/contracts";
+import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 
 /** One help page: a command path plus its five declared sections. */
 export type HelpEntry = {
@@ -1692,7 +1693,13 @@ export const renderHelp = (help: HelpEntry, brand: BrandIdentity): string => {
 
 /** Root help with the command families named explicitly. */
 export const renderRootHelp = (brand: BrandIdentity): string => {
-  const families = COMMAND_HELP.filter((help) => help.path.length === 1)
+  // The root lists exactly the composed families (GH-436 DEC-11): a retired
+  // family keeps its frozen page for a direct `--help` read, but it is not a
+  // live root command and is never advertised as one.
+  const live = new Set<string>(PROMPT_REQUIRED_COMMANDS);
+  const families = COMMAND_HELP.filter(
+    (help) => help.path.length === 1 && help.path[0] !== undefined && live.has(help.path[0]),
+  )
     .map((help) => `  ${help.path[0]}  ${help.summary}`)
     .join("\n");
   const base = renderHelp(ROOT_HELP, brand);

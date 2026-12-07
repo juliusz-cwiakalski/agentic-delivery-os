@@ -71,7 +71,7 @@ describe("TC-SPAWN-004 the binding is the delivered per-spawn resolution", () =>
       // After the phase-7 repin the family is prompt-required AND composed (a
       // registered extra would be dropped, so this is the composed set).
       expect([...PROMPT_REQUIRED_COMMANDS]).toContain("loop");
-      expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+      expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
       expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
       expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
       expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");

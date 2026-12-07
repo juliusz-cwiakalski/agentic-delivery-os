@@ -304,6 +304,7 @@ import {
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
+  runPreflight,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
@@ -9003,7 +9004,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       },
     };
+    // GH-436 DEC-15: the admission guard runs the preflight again on the
+    // current base before the delivery state is reported and before the first
+    // step write. A pass writes no artifact byte; a miss carries its RFIND-.
+    const admission = async (
+      ref: string,
+    ): Promise<
+      | { readonly ok: true }
+      | { readonly ok: false; readonly code: string; readonly detail: string; readonly finding?: string }
+    > => {
+      const outcome = await runPreflight(preflightRuntime, ref);
+      return outcome.ok
+        ? { ok: true }
+        : {
+            ok: false,
+            code: outcome.code,
+            detail: outcome.detail,
+            ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
+          };
+    };
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
+      admission,
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok
@@ -9065,6 +9086,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
+      admission,
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok

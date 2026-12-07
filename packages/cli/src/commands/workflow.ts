@@ -56,6 +56,16 @@ export type WorkflowCapsuleSnapshot = {
   readonly bytes: string | undefined;
 };
 
+/** The admission verdict: a green preflight or the miss that blocks delivery. */
+export type WorkflowAdmission =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly finding?: string;
+    };
+
 /** Everything the `workflow` handlers read or write; all I/O is injected. */
 export type WorkflowCommandRuntime = {
   readonly read: (changeRef: string) => WorkflowContractRead;
@@ -63,6 +73,12 @@ export type WorkflowCommandRuntime = {
   /** The delivered phase ledger, read only when the capsule carries no transition. */
   readonly legacyTransitions?: (changeRef: string) => readonly PhaseTransitionRecord[];
   readonly branch: () => Promise<string> | string;
+  /**
+   * The delivery guard (GH-436 DEC-15, AC-22): `workflow next` evaluates the
+   * preflight again on the current base before it reports the delivery state,
+   * and a miss blocks the transition with its `RFIND-`. Absent admits.
+   */
+  readonly admission?: (changeRef: string) => Promise<WorkflowAdmission> | WorkflowAdmission;
   /** The gating capsule append; a refusal is the command's refusal. */
   readonly append: (request: {
     readonly changeRef: string;
@@ -161,28 +177,40 @@ const statusHandler = async (
   };
 };
 
-const nextHandler = (
+const nextHandler = async (
   runtime: WorkflowCommandRuntime,
   positionals: readonly string[],
   brand: BrandIdentity,
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const changeRef = positionals[1];
   if (!isChangeRef(changeRef)) {
     return invocationFailure("workflow next requires: next <ref>");
   }
   const inputs = foldInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const next = buildWorkflowNext({
+    changeRef,
+    document: inputs.value.read.document,
+    events: inputs.value.events.events,
+    binary: brand.binaryName,
+    transitions: inputs.transitions,
+  });
+  // The admission guard runs again before the delivery state is reported
+  // (GH-436 DEC-15): a green preflight writes no artifact byte, a miss blocks
+  // the transition with its RFIND-.
+  if (next.state === "preflight" && runtime.admission !== undefined) {
+    const admitted = await runtime.admission(changeRef);
+    if (!admitted.ok) {
+      const finding =
+        admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
+    }
+  }
   return {
     data: {
       arm: "workflow-next",
       changeRef,
-      ...buildWorkflowNext({
-        changeRef,
-        document: inputs.value.read.document,
-        events: inputs.value.events.events,
-        binary: brand.binaryName,
-        transitions: inputs.transitions,
-      }),
+      ...next,
       nextCommand: `workflow status ${changeRef}`,
     },
   };

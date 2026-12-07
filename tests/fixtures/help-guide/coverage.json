@@ -54,7 +54,6 @@
     "queue",
     "lanes",
     "blockers",
-    "phase",
     "commit",
     "lint",
     "plan",

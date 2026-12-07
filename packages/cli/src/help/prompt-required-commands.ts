@@ -14,7 +14,6 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -60,7 +59,8 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // thirty-ninth, after context (DEC-29: context, step, workflow, then review).
   "step",
   "workflow",
-  // GH-436 appends the review family as the fortieth and last (DEC-29).
+  // GH-436 retires `phase` into `workflow` and leaves review as the
+  // thirty-ninth and last member (DEC-11, DEC-29).
   "review",
 ] as const;
 

@@ -609,7 +609,6 @@ import {
 import { createMergeCommandDefinition, type MergeCommandRuntime } from "./commands/merge.js";
 import { createMetricsCommandDefinition, type MetricsCommandRuntime } from "./commands/metrics.js";
 import {
-  createPhaseCommandDefinition,
   type PhaseCommandRuntime,
   type PhaseCommitEvidence,
   type PhaseCommitExtension,
@@ -5679,7 +5678,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
     const phaseRuntime =
       extension === undefined ? options.phase : { ...options.phase, commit: extension };
     const committedPhaseRuntime = { ...phaseRuntime };
-    commands.phase = createPhaseCommandDefinition(committedPhaseRuntime);
+    // GH-436 DEC-11: the `phase` family is retired from the composed surface and
+    // no alias is mounted. The delivered completion engine stays an internal
+    // seam for `commit --phase`; `workflow` owns the lifecycle verbs.
     if (options.commit !== undefined && extension !== undefined) {
       commands.commit = createCommitCommandDefinition(
         createCommitCommandRuntime(options.commit, {

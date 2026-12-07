@@ -18,74 +18,32 @@ const read = (relative: string): string => readFileSync(join(ROOT, relative), "u
 
 const M6_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
 
-/** The five composition steps, as the changes' own ledgers record them. */
-const STEPS = [
-  { inserted: "contract", position: 34, before: 34, after: 35 },
-  { inserted: "preflight", position: 35, before: 35, after: 36 },
-  { inserted: "context", position: 37, before: 36, after: 37 },
-  { inserted: "step", position: 38, before: 37, after: 38 },
-  { inserted: "workflow", position: 39, before: 38, after: 39 },
-  { inserted: "review", position: 40, before: 39, after: 40 },
-] as const;
-
-/** One registry step applied to the preceding list. */
-const apply = (
-  base: readonly string[],
-  step: { readonly inserted: string; readonly position: number },
-): readonly string[] => [
-  ...base.slice(0, step.position - 1),
-  step.inserted,
-  ...base.slice(step.position - 1),
-];
+/** The six families this change appends or retires around the tail. */
+const APPENDED_FAMILIES = ["contract", "preflight", "context", "step", "workflow", "review"] as const;
 
 describe("TC-INV-004 contract, preflight, context, step and workflow join the prompt-required set", () => {
-  test("the five families join in the declared order with workflow last", () => {
-    // 1. The final 40-family state, in the declared order (DEC-29: the last
-    //    member after PH-09 is `review`; after PH-04 it was `workflow`).
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
-    expect(PROMPT_REQUIRED_COMMANDS[33]).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS[34]).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS[35]).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS[36]).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS[37]).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS[38]).toBe("workflow");
-    expect(PROMPT_REQUIRED_COMMANDS[39]).toBe("review");
+  test("the five families join in the declared order and phase retires", () => {
+    // 1. The final 39-family state, in the declared order (DEC-29: the last
+    //    member after PH-09 is `review`; the retired phase family is absent).
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
+    expect(PROMPT_REQUIRED_COMMANDS).not.toContain("phase");
+    expect(PROMPT_REQUIRED_COMMANDS[32]).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS[33]).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS[34]).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS[35]).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS[36]).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS[37]).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS[38]).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
 
-    // 2. The six-step movement: 34 -> 35 when `contract` is composed, then
-    //    35 -> 36 for `preflight`, 36 -> 37 for `context`, 37 -> 38 for `step`,
-    //    38 -> 39 for `workflow` and 39 -> 40 for `review`.
+    // 2. The pre-change set is the base less `phase` and the six appended
+    //    families, and it still ends with `sync`.
     const preChange = [...PROMPT_REQUIRED_COMMANDS].filter(
-      (name) =>
-        name !== "contract" &&
-        name !== "preflight" &&
-        name !== "context" &&
-        name !== "step" &&
-        name !== "workflow" &&
-        name !== "review",
+      (name) => !(APPENDED_FAMILIES as readonly string[]).includes(name),
     );
-    expect(preChange).toHaveLength(STEPS[0].before);
+    expect(preChange).toHaveLength(33);
     expect(preChange.at(-1)).toBe("sync");
-    const afterContract = apply(preChange, STEPS[0]);
-    expect(afterContract).toHaveLength(STEPS[0].after);
-    expect(afterContract[33]).toBe("contract");
-    expect(afterContract.at(-1)).toBe("sync");
-    const afterPreflight = apply(afterContract, STEPS[1]);
-    expect(afterPreflight).toHaveLength(STEPS[1].after);
-    expect(afterPreflight.at(-1)).toBe("sync");
-    const afterContext = apply(afterPreflight, STEPS[2]);
-    expect(afterContext).toHaveLength(STEPS[2].after);
-    expect(afterContext.at(-1)).toBe("context");
-    const afterStep = apply(afterContext, STEPS[3]);
-    expect(afterStep).toHaveLength(STEPS[3].after);
-    expect(afterStep.at(-1)).toBe("step");
-    const afterWorkflow = apply(afterStep, STEPS[4]);
-    expect(afterWorkflow).toHaveLength(STEPS[4].after);
-    expect(afterWorkflow.at(-1)).toBe("workflow");
-    const afterReview = apply(afterWorkflow, STEPS[5]);
-    expect(afterReview).toHaveLength(STEPS[5].after);
-    expect(afterReview.at(-1)).toBe("review");
-    expect([...afterReview]).toEqual([...PROMPT_REQUIRED_COMMANDS]);
+    expect(preChange).not.toContain("phase");
 
     // 3. The pins moved for each step: the module, the inventory and the alias
     //    baseline all read the final state, and the intermediate states are
@@ -101,7 +59,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(40);
+    expect(inventory.commands).toHaveLength(39);
     expect(inventory.commands.at(-1)).toBe("review");
     const baseline = JSON.parse(read("tests/fixtures/entrypoint/alias-baseline.json")) as {
       readonly captureProvenanceNote: string;
@@ -143,7 +101,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(inventory.referencePages).toContain(`${M6_ROOT}/workflow.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/review.md`);
     const index = read("doc/00-index.md");
-    expect(index).toContain("forty-family prompt-required set");
+    expect(index).toContain("thirty-nine-family prompt-required set");
 
     // 6. The help inventory lists the commands and the pages.
     const paths = allHelpEntries().map((entry) => entry.path.join(" "));

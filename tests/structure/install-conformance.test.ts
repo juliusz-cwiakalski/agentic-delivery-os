@@ -30,7 +30,7 @@ const coverage = JSON.parse(
 
 describe("TC-INST-100 the composed set is exactly 40 by name and order", () => {
   test("workflow is last, step before it, context before that, and sync, preflight, contract, decisions and state immediately before them, with install twelfth-from-last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
@@ -51,8 +51,7 @@ describe("TC-INST-100 the composed set is exactly 40 by name and order", () => {
       "queue",
       "lanes",
       "blockers",
-      "phase",
-      "commit",
+          "commit",
       "lint",
       "plan",
       "verify",

@@ -15,7 +15,6 @@ export const DELIVERED_FAMILIES = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",

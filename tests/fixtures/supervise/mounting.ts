@@ -11,7 +11,6 @@ export const BASE_FAMILIES = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",

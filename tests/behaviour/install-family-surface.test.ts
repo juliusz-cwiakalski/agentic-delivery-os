@@ -154,7 +154,7 @@ describe("TC-INST-002 root help and each entry's own help come from the static i
       .split("\n")
       .filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line))
       .map((line) => line.trimStart().split("  ")[0]);
-    expect(families).toHaveLength(40);
+    expect(families).toHaveLength(39);
     expect(families.at(-12)).toBe("loop");
     expect(families.at(-11)).toBe("provider");
     expect(families.at(-10)).toBe("push");

@@ -115,6 +115,23 @@ export type StepCommandRuntime = {
   readonly restore?: (snapshot: StepCapsuleSnapshot) => void;
   /** The handover store the last step's entry lands in (DEC-03); absent = uncomposed. */
   readonly handover?: StepHandoverStore;
+  /**
+   * The delivery guard (GH-436 DEC-15, AC-22): the first step write refuses
+   * while the admission preflight is red. Absent admits.
+   */
+  readonly admission?: (
+    changeRef: string,
+  ) => Promise<{ readonly ok: true } | {
+    readonly ok: false;
+    readonly code: string;
+    readonly detail: string;
+    readonly finding?: string;
+  }> | { readonly ok: true } | {
+    readonly ok: false;
+    readonly code: string;
+    readonly detail: string;
+    readonly finding?: string;
+  };
   readonly commit: (
     files: readonly string[],
     subject: string,
@@ -201,6 +218,15 @@ const doneHandler = async (
   }
   const read = runtime.read(changeRef);
   if (!read.ok) return refusalOf(read.code, read.detail);
+  // GH-436 DEC-15: the first step write of the delivery phase refuses while the
+  // admission preflight is red on the current base. A pass writes nothing.
+  if (runtime.admission !== undefined) {
+    const admitted = await runtime.admission(changeRef);
+    if (!admitted.ok) {
+      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
+    }
+  }
   const phaseId = phaseOfDeclaredStep(read.document, step);
   if (phaseId === undefined) {
     return refusalOf("change.schema.invalid", `the step ${step} is not declared by ${changeRef}`);
@@ -336,7 +362,8 @@ const doneHandler = async (
         `the handover file is ${String(handoverDocumentBytes(next))} bytes; the cap is 65536 (nothing is truncated)`,
       );
     }
-    const written = runtime.handover?.write({
+    const writeHandover = runtime.handover?.write;
+    const written = writeHandover?.({
       file: handoverStore.file,
       bytes: emitHandoverDocument(next),
     });

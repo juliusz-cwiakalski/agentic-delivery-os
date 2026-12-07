@@ -41,8 +41,8 @@ const familyLines = (help: string): readonly string[] =>
   help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line));
 
 describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () => {
-  test("the mounted set is the captured 23-entry base plus every appended family, count 37", () => {
-    expect(BASE_FAMILIES).toHaveLength(23);
+  test("the mounted set is the captured 22-entry base plus every appended family, count 39", () => {
+    expect(BASE_FAMILIES).toHaveLength(22);
     expect(MOUNTED_FAMILIES).toEqual([
       ...BASE_FAMILIES,
       "metrics",
@@ -64,7 +64,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
       "review",
     ]);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "supervise")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("supervise");
     expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("install");
@@ -81,10 +81,10 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
   });
 
-  test("root --help lists the declared tail among 40 families and supervise still the twenty-fifth", () => {
+  test("root --help lists the declared tail among 39 families and supervise still the twenty-fourth", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
     const families = familyLines(help);
-    expect(families).toHaveLength(40);
+    expect(families).toHaveLength(39);
     expect(families.at(-17)?.trimStart().startsWith("metrics  ")).toBe(true);
     expect(families.at(-16)?.trimStart().startsWith("supervise  ")).toBe(true);
     expect(families.at(-13)?.trimStart().startsWith("install  ")).toBe(true);
@@ -104,7 +104,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
     }
   });
 
-  test("every family-count pin reads 40 and no stale 23 to 39 remains", () => {
+  test("every family-count pin reads 39 and no stale 23 to 38 remains", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -113,11 +113,11 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
         .split("\n")
         .filter((line) => !line.includes("BASE_FAMILIES") && !line.includes("MOUNTED_FAMILIES"))
         .join("\n");
-      if (/toHaveLength\((?:2[3-9]|3[0-9])\)/u.test(withoutMountingFixture)) {
-        failures.push(`${file}: stale family-count pin 23 to 39`);
+      if (/toHaveLength\((?:2[3-8]|3[0-8])\)/u.test(withoutMountingFixture)) {
+        failures.push(`${file}: stale family-count pin 23 to 38`);
       }
-      if (!/toHaveLength\(40\)|.toBe\(\s*40\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 40`);
+      if (!/toHaveLength\(39\)|.toBe\(\s*39\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 39`);
       }
     }
     expect(failures).toEqual([]);
@@ -153,7 +153,8 @@ describe("TC-SUP-096 the mount changes no other family", () => {
     }
     const families = allHelpEntries()
       .filter((entry) => entry.path.length === 1)
-      .map((entry) => entry.path[0]);
+      .map((entry) => entry.path[0])
+      .filter((name) => name !== "phase");
     expect([...families].sort()).toEqual([...MOUNTED_FAMILIES].sort());
     expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
     expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");

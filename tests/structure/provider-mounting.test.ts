@@ -34,14 +34,14 @@ const familyRows = (text: string): readonly string[] => {
   return rows;
 };
 
-describe("TC-MOUNT-005 the declarative set is exactly 40 with review last", () => {
+describe("TC-MOUNT-005 the declarative set is exactly 39 with review last", () => {
   test("the set equals the mounted fixture element for element", () => {
-    expect(MOUNTED_FAMILIES).toHaveLength(40);
+    expect(MOUNTED_FAMILIES).toHaveLength(39);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
   });
 
-  test("review is last, workflow 39th, step 38th, context 37th, sync 36th, preflight 35th, contract 34th, decisions 33rd, state 32nd, push 31st, provider 30th, loop 29th, install 28th and supervise 25th by index", () => {
+  test("review is last, workflow 38th, step 37th, context 36th, sync 35th, preflight 34th, contract 33rd, decisions 32nd, state 31st, push 30th, provider 29th, loop 28th, install 27th and supervise 24th by index", () => {
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
@@ -56,17 +56,17 @@ describe("TC-MOUNT-005 the declarative set is exactly 40 with review last", () =
     expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("loop");
     expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("supervise");
-    expect(PROMPT_REQUIRED_COMMANDS.indexOf("provider")).toBe(29);
-    expect(PROMPT_REQUIRED_COMMANDS.indexOf("loop")).toBe(28);
-    expect(PROMPT_REQUIRED_COMMANDS.indexOf("install")).toBe(27);
-    expect(PROMPT_REQUIRED_COMMANDS.indexOf("supervise")).toBe(24);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("provider")).toBe(28);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("loop")).toBe(27);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("install")).toBe(26);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("supervise")).toBe(23);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "provider")).toHaveLength(1);
   });
 
-  test("both bins render the same 40 family rows in the same order", () => {
+  test("both bins render the same 39 family rows in the same order", () => {
     const alias = familyRows(renderRootHelp(brandOf("delivery-os")));
     const primary = familyRows(renderRootHelp(brandOf("jaiship")));
-    expect(alias).toHaveLength(40);
+    expect(alias).toHaveLength(39);
     expect(primary).toEqual(alias);
     expect(alias.at(-12)).toBe("loop");
     expect(alias.at(-11)).toBe("provider");
@@ -97,7 +97,7 @@ describe("TC-MOUNT-004 the composition guard only advertises the declared set", 
     expect(Object.keys(selected.commands)).toEqual([...PROMPT_REQUIRED_COMMANDS]);
     expect(Object.keys(selected.commands)).not.toContain("synthetic-extra");
     expect(Object.keys(selected.commands)).not.toContain("config");
-    expect(Object.keys(selected.commands)).toHaveLength(40);
+    expect(Object.keys(selected.commands)).toHaveLength(39);
   });
 
   test("a missing declared family throws by name instead of shipping a partial surface", () => {
@@ -130,13 +130,13 @@ describe("TC-MOUNT-006 every PINNING_FILES entry reads 40 and the set is derived
           !line.includes("toHaveLength\\("),
       )
       .join("\n");
-    if (!/toHaveLength\(40\)|\.toBe\(\s*40\s*,?\s*\)/su.test(text)) {
-      findings.push(`${path}: no family-count pin 40`);
+    if (!/toHaveLength\(39\)|\.toBe\(\s*39\s*,?\s*\)/su.test(text)) {
+      findings.push(`${path}: no family-count pin 39`);
     }
     if (
-      /toHaveLength\((?:2[3-9]|3[0-9])\)|\.toBe\(\s*(?:2[3-9]|3[0-9])\s*,?\s*\)/su.test(current)
+      /toHaveLength\((?:2[3-8]|3[0-8])\)|\.toBe\(\s*(?:2[3-8]|3[0-8])\s*,?\s*\)/su.test(current)
     ) {
-      findings.push(`${path}: current-value pin 23-39 survives`);
+      findings.push(`${path}: current-value pin 23-38 survives`);
     }
     return findings;
   };
@@ -154,7 +154,7 @@ describe("TC-MOUNT-006 every PINNING_FILES entry reads 40 and the set is derived
     }
   });
 
-  test("every listed file exists and carries a 40 pin with no current 23-39", () => {
+  test("every listed file exists and carries a 39 pin with no current 23-38", () => {
     const findings: string[] = [];
     for (const path of PINNING_FILES) {
       if (!existsSync(join(ROOT, path))) findings.push(`${path}: listed file does not exist`);
@@ -188,10 +188,10 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
     expect(failures).toEqual([]);
   });
 
-  test("operators, metrics (23 of 40), loop, install, provider, push, state, decisions, contract, preflight, sync, context, step, workflow and review hold the shifted tail", () => {
-    expect(read("tests/structure/supervision-mounting.test.ts")).toContain("among 40 families");
+  test("operators, metrics (index 22 of 39), loop, install, provider, push, state, decisions, contract, preflight, sync, context, step, workflow and review hold the shifted tail", () => {
+    expect(read("tests/structure/supervision-mounting.test.ts")).toContain("among 39 families");
     expect(read("tests/structure/metrics-mounting.test.ts")).toContain(
-      "metrics mounts at 23 of 40",
+      "metrics mounts at index 22 of 39",
     );
     expect(read("tests/structure/install-conformance.test.ts")).toContain(
       'expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow")',
@@ -213,24 +213,26 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
     );
   });
 
-  test("every suite that carried a stale detector names the widened 23 to 39 set", () => {
+  test("every suite that carried a stale detector names the widened 23 to 38 set", () => {
     const failures: string[] = [];
     for (const path of PINNING_FILES) {
       const text = read(path);
       if (text.includes("2[3456789]")) failures.push(`${path}: stale class is not widened`);
       if (text.includes("toHaveLength\\(2[")) {
-        if (!text.includes("2[3-9]") || !text.includes("3[0-9]")) {
-          failures.push(`${path}: stale class is not the widened 23 to 39`);
+        if (!text.includes("2[3-8]") || !text.includes("3[0-8]")) {
+          failures.push(`${path}: stale class is not the widened 23 to 38`);
         }
       }
       if (
         text.includes("stale family-count pin") &&
         !(
-          (text.includes("2[3-9]") && text.includes("3[0-9]")) ||
-          text.includes("[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]")
+          (text.includes("2[3-8]") && text.includes("3[0-8]")) ||
+          text.includes(
+            "[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]",
+          )
         )
       ) {
-        failures.push(`${path}: stale detector does not cover 33 to 39`);
+        failures.push(`${path}: stale detector does not cover 23 to 38`);
       }
     }
     expect(failures).toEqual([]);

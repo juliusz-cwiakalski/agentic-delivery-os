@@ -32,7 +32,7 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.map((row) => row.trimStart().split("  ")[0]).sort()).toEqual(
       [...PROMPT_REQUIRED_COMMANDS].sort(),
     );
-    expect(rows).toHaveLength(40);
+    expect(rows).toHaveLength(39);
     expect(rows.at(-9)?.trimStart().startsWith("state  ")).toBe(true);
     expect(rows.at(-8)?.trimStart().startsWith("decisions  ")).toBe(true);
     expect(rows.at(-7)?.trimStart().startsWith("contract  ")).toBe(true);
@@ -44,11 +44,17 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.at(-1)?.trimStart().startsWith("review  ")).toBe(true);
   });
 
-  test("the static entry set carries each family exactly once at the root", () => {
+  test("the root renders each live family exactly once and keeps the retired page static", () => {
+    // GH-436 DEC-11: the composed root is the prompt-required set; the retired
+    // `phase` page stays readable as frozen reference text but is not a live
+    // root family.
     const roots = allHelpEntries()
       .filter((entry) => entry.path.length === 1)
       .map((entry) => entry.path[0]);
-    expect([...roots].sort()).toEqual([...PROMPT_REQUIRED_COMMANDS].sort());
+    expect([...roots].filter((name) => name !== "phase").sort()).toEqual(
+      [...PROMPT_REQUIRED_COMMANDS].sort(),
+    );
+    expect(roots).toContain("phase");
     expect(new Set(roots).size).toBe(roots.length);
   });
 
