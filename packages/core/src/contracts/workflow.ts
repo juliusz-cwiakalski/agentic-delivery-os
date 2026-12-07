@@ -46,6 +46,28 @@ export const WORKFLOW_STATE_AGENTS = {
   pr: "pr-manager",
 } as const satisfies Readonly<Record<WorkflowState, string>>;
 
+/**
+ * The two recorded sources a state transition can come from (GH-436 AC-09,
+ * AC-45; DEC-37): a capsule `phase.transition` event, or the delivered phase
+ * registry a change in flight still carries. Capsule precedence is per state.
+ */
+export const WORKFLOW_TRANSITION_SOURCES = ["events", "registry"] as const;
+
+/** One recorded transition source. */
+export type WorkflowTransitionSource = (typeof WORKFLOW_TRANSITION_SOURCES)[number];
+
+/**
+ * The source a whole read discloses: one recorded source, or `mixed` when the
+ * fold whose precedence merged both. The per-state map discloses each state's
+ * source additively when the read is mixed.
+ */
+export type WorkflowStateSource = WorkflowTransitionSource | "mixed";
+
+/** The per-state source of a mixed read, for the states that contribute. */
+export type WorkflowStateSourceMap = Readonly<
+  Partial<Record<WorkflowState, WorkflowTransitionSource>>
+>;
+
 /** The three shapes that parameterize the state set (15 part 3). */
 export const WORKFLOW_SHAPES = ["light", "flagged", "phased"] as const;
 
@@ -119,6 +141,10 @@ export type WorkflowStatusProjection = {
   readonly shape: WorkflowShape;
   readonly flags: readonly string[];
   readonly state: WorkflowState;
+  /** Where the fold read its transitions: `events`, `registry` or `mixed`. */
+  readonly stateSource: WorkflowStateSource;
+  /** The per-state source, present additively only on a mixed read. */
+  readonly stateSources?: WorkflowStateSourceMap;
   readonly branch: string;
   readonly next: WorkflowNext;
 };
@@ -131,6 +157,10 @@ export type WorkflowNext = {
   readonly agent: string;
   readonly bundle?: string;
   readonly guards: readonly string[];
+  /** Where the fold read its transitions: `events`, `registry` or `mixed`. */
+  readonly stateSource: WorkflowStateSource;
+  /** The per-state source, present additively only on a mixed read. */
+  readonly stateSources?: WorkflowStateSourceMap;
   readonly judgment?: string;
   readonly options?: readonly string[];
 };

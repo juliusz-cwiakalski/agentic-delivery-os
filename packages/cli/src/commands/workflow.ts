@@ -29,11 +29,12 @@ import {
   deriveWorkflowShape,
   foldWorkflowState,
   isWorkflowReopenReason,
+  mergeWorkflowTransitions,
   planWorkflowCompletion,
   WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
   type WorkflowGuardFacts,
-  type WorkflowTransition,
+  type WorkflowTransitionMerge,
   workflowStateOf,
   workflowTransitionsOf,
 } from "@delivery-os/core";
@@ -137,15 +138,23 @@ const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
 });
 
-/** The transitions the fold reads: the capsule's own, else the delivered registry's. */
+/**
+ * The transitions the fold reads: the capsule's own merged with the delivered
+ * registry's under capsule precedence per state (GH-436 AC-09, AC-45; DEC-37).
+ * The registry is the legacy path only, so a change that records no capsule
+ * transition still reports the registry's history and its `registry` source.
+ */
 const transitionsOf = (
   runtime: WorkflowCommandRuntime,
   changeRef: string,
   events: readonly CapsuleEvent[],
-) => {
+): WorkflowTransitionMerge => {
   const fromEvents = workflowTransitionsOf(events);
-  if (fromEvents.length > 0 || runtime.legacyTransitions === undefined) return fromEvents;
-  return workflowTransitionsFromRegistry(runtime.legacyTransitions(changeRef), workflowStateOf);
+  const fromRegistry =
+    runtime.legacyTransitions === undefined
+      ? []
+      : workflowTransitionsFromRegistry(runtime.legacyTransitions(changeRef), workflowStateOf);
+  return mergeWorkflowTransitions(fromRegistry, fromEvents);
 };
 
 type Folded = {
@@ -160,7 +169,7 @@ const foldInputs = (
   | {
       readonly ok: true;
       readonly value: Folded;
-      readonly transitions: readonly WorkflowTransition[];
+      readonly transitions: WorkflowTransitionMerge;
     }
   | { readonly ok: false; readonly code: string; readonly detail: string } => {
   const read = runtime.read(changeRef);
@@ -189,7 +198,11 @@ const statusHandler = async (
     document: inputs.value.read.document,
     events: inputs.value.events.events,
     binary: brand.binaryName,
-    transitions: inputs.transitions,
+    transitions: inputs.transitions.transitions,
+    stateSource: inputs.transitions.stateSource,
+    ...(inputs.transitions.stateSources === undefined
+      ? {}
+      : { stateSources: inputs.transitions.stateSources }),
     branch,
   });
   return {
@@ -210,7 +223,7 @@ const nextHandler = async (
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const document = inputs.value.read.document;
   const events = inputs.value.events.events;
-  const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions);
+  const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions.transitions);
   // The admission guard runs again before the delivery state is reported
   // (GH-436 DEC-15): a green preflight writes no artifact byte, a miss blocks
   // the transition with its RFIND-.
@@ -226,7 +239,11 @@ const nextHandler = async (
     document,
     events,
     binary: brand.binaryName,
-    transitions: inputs.transitions,
+    transitions: inputs.transitions.transitions,
+    stateSource: inputs.transitions.stateSource,
+    ...(inputs.transitions.stateSources === undefined
+      ? {}
+      : { stateSources: inputs.transitions.stateSources }),
   });
   // The ONE producer (GH-436 AC-44, DEC-11): evaluate the folded state's guard
   // with the facts the read surface supplied and, when it passes and the state
@@ -276,12 +293,15 @@ const nextHandler = async (
       // The command prints the state that now stands: the appended completion
       // has advanced the fold, so the caller sees the next work, not the state
       // it just left.
+      const afterMerge = transitionsOf(runtime, changeRef, after.events);
       projected = buildWorkflowNext({
         changeRef,
         document,
         events: after.events,
         binary: brand.binaryName,
-        transitions: transitionsOf(runtime, changeRef, after.events),
+        transitions: afterMerge.transitions,
+        stateSource: afterMerge.stateSource,
+        ...(afterMerge.stateSources === undefined ? {} : { stateSources: afterMerge.stateSources }),
       });
     }
   }

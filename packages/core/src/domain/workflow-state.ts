@@ -19,7 +19,10 @@ import {
   type WorkflowNext,
   type WorkflowShape,
   type WorkflowState,
+  type WorkflowStateSource,
+  type WorkflowStateSourceMap,
   type WorkflowStatusProjection,
+  type WorkflowTransitionSource,
 } from "#contracts";
 import { capsulePhaseEventKey } from "./capsule.js";
 import { foldStepState, isStepId } from "./step-state.js";
@@ -82,6 +85,78 @@ export const workflowTransitionsOf = (
       ? []
       : [{ phaseId, operation: operation as WorkflowTransition["operation"] }];
   });
+
+/** The merged fold inputs: the transitions, the whole-read source and the per-state map. */
+export type WorkflowTransitionMerge = {
+  readonly transitions: readonly WorkflowTransition[];
+  readonly stateSource: WorkflowStateSource;
+  /** Present only on a mixed read: the source of each contributing state. */
+  readonly stateSources?: WorkflowStateSourceMap;
+};
+
+/** Group transitions by their folded nine-state name, preserving each group's order. */
+const transitionsByState = (
+  transitions: readonly WorkflowTransition[],
+): ReadonlyMap<WorkflowState, readonly WorkflowTransition[]> => {
+  const grouped = new Map<WorkflowState, WorkflowTransition[]>();
+  for (const transition of transitions) {
+    const state = workflowStateOf(transition.phaseId);
+    if (state === undefined) continue;
+    const list = grouped.get(state);
+    if (list === undefined) grouped.set(state, [transition]);
+    else list.push(transition);
+  }
+  return grouped;
+};
+
+/**
+ * Merge the legacy registry transitions with the capsule's own (GH-436 AC-09,
+ * AC-45; DEC-37).
+ *
+ * Capsule precedence is per state: a state the capsule records (a completion, a
+ * reopen, or both) takes the capsule's transitions and ignores the registry's
+ * for that state, while a state the capsule does not record keeps the registry's
+ * history. The order is deterministic — the declared nine-state order, and each
+ * state's own recorded order within it — which is the order the fold reads, so a
+ * registry-only change reports `registry`, an events-only change `events`, and a
+ * read whose precedence used both `mixed` with the per-state map disclosed.
+ * A `workflow reopen` in the capsule therefore retains the other states'
+ * completions and makes the reopened state current instead of collapsing the
+ * change to `intake`.
+ */
+export const mergeWorkflowTransitions = (
+  registryTransitions: readonly WorkflowTransition[],
+  eventTransitions: readonly WorkflowTransition[],
+): WorkflowTransitionMerge => {
+  const registryByState = transitionsByState(registryTransitions);
+  const eventsByState = transitionsByState(eventTransitions);
+  const transitions: WorkflowTransition[] = [];
+  const stateSources: Partial<Record<WorkflowState, WorkflowTransitionSource>> = {};
+  let usedEvents = false;
+  let usedRegistry = false;
+  for (const state of WORKFLOW_STATES) {
+    const fromEvents = eventsByState.get(state);
+    if (fromEvents !== undefined && fromEvents.length > 0) {
+      transitions.push(...fromEvents);
+      stateSources[state] = "events";
+      usedEvents = true;
+      continue;
+    }
+    const fromRegistry = registryByState.get(state);
+    if (fromRegistry !== undefined && fromRegistry.length > 0) {
+      transitions.push(...fromRegistry);
+      stateSources[state] = "registry";
+      usedRegistry = true;
+    }
+  }
+  const stateSource: WorkflowStateSource =
+    usedEvents && usedRegistry ? "mixed" : usedRegistry ? "registry" : "events";
+  return {
+    transitions,
+    stateSource,
+    ...(stateSource === "mixed" ? { stateSources } : {}),
+  };
+};
 
 /** The shape a contract implies (15 part 3): phases first, then flags. */
 export const deriveWorkflowShape = (document: ContractDocument): WorkflowShape =>
@@ -431,6 +506,10 @@ export type WorkflowInput = {
    * the fold reads the capsule events alone.
    */
   readonly transitions?: readonly WorkflowTransition[];
+  /** The whole-read source the caller resolved; absent reads `events`. */
+  readonly stateSource?: WorkflowStateSource;
+  /** The per-state source, supplied only when the read is mixed. */
+  readonly stateSources?: WorkflowStateSourceMap;
 };
 
 /** Project `workflow next` from the fold (AC-20). */
@@ -464,6 +543,8 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     agent,
     ...(bundle === undefined ? {} : { bundle }),
     guards: WORKFLOW_STATE_GUARDS[fold.state],
+    stateSource: input.stateSource ?? "events",
+    ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
   };
   return judgment === undefined
     ? base
@@ -486,6 +567,8 @@ export const buildWorkflowStatus = (
     shape,
     flags: input.document.flags.active,
     state: foldWorkflowState(shape, input.transitions ?? workflowTransitionsOf(input.events)).state,
+    stateSource: input.stateSource ?? "events",
+    ...(input.stateSources === undefined ? {} : { stateSources: input.stateSources }),
     branch: input.branch,
     next: buildWorkflowNext(input),
   };

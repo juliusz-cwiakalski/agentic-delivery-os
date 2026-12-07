@@ -335,6 +335,7 @@ import {
   foldStepState,
   foldWorkflowState,
   handoverEntryOf,
+  mergeWorkflowTransitions,
   parseHandoverValue,
   previousPhaseOf,
   type WorkflowGuardFact,
@@ -8881,19 +8882,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? { ok: true, events: parsed.events, folder: located.folder, file }
         : { ok: false, code: parsed.code, detail: parsed.detail };
     };
-    // The folded state for a change in flight: the capsule's own transitions when
-    // it carries any, else the delivered phase ledger's read-side mapping.
+    // The folded state for a change in flight (GH-436 AC-09, AC-45; DEC-37): the
+    // capsule's own transitions merged with the delivered ledger's read-side
+    // mapping under capsule precedence per state, so a capsule reopen never
+    // collapses a registry-advanced change back to `intake`.
     const foldedStateOf = (ref: string): import("@delivery-os/core/contracts").WorkflowState => {
       const read = contractRead(ref);
       if (!read.ok) return "intake";
       const events = readChangeEvents(ref);
-      const transitions = events.ok ? workflowTransitionsOf(events.events) : [];
+      const fromEvents = events.ok ? workflowTransitionsOf(events.events) : [];
       const ledger = readChangeTransitionsTolerant(store, ref);
-      const effective =
-        transitions.length > 0 || !ledger.ok
-          ? transitions
-          : workflowTransitionsFromRegistry(ledger.value.transitions, workflowStateOf);
-      return foldWorkflowState(deriveWorkflowShape(read.document), effective).state;
+      const fromRegistry = ledger.ok
+        ? workflowTransitionsFromRegistry(ledger.value.transitions, workflowStateOf)
+        : [];
+      const merged = mergeWorkflowTransitions(fromRegistry, fromEvents);
+      return foldWorkflowState(deriveWorkflowShape(read.document), merged.transitions).state;
     };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
       read: (ref) => {
