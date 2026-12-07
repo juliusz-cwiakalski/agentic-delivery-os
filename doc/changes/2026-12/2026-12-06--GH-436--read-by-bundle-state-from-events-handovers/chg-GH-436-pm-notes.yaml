@@ -1114,3 +1114,35 @@ notes:
       carries.
     type: info
     date: "2026-12-07"
+  - text: >-
+      Plan phase PH-07 (Apply an operation list as one transaction) complete as
+      phase commit 34b62d716e6e376ae94196a15d3ec1cfc4836986. Steps S01 and S02
+      ran in declared order: S01 added packages/core/src/domain/state-apply.ts,
+      the pure whole-list validation (the operations file shape, the two
+      delivered commands with their flags as fields and the owning role, the
+      finding identifiers allocated from the next free number in operation
+      order, and the contract operation's step patch built from the raw stored
+      phase) and the transaction ordering (nothing is written until every
+      operation validates); S02 mounted `state apply <ref> --from-file
+      <ops.yaml>` behind the shipped entrypoint through the state command, the
+      production composition and the delivered `runContractWrite` in recording
+      mode: every finding event and the recorded contract event are appended,
+      then one commit lands with the derived subject `docs(<ref>): apply <n>
+      operations` and one body line per operation, and a refusal restores the
+      capsule and contract bytes. Declared verify results: pnpm typecheck exit
+      0; tests/checks/contract-schema-examples.test.ts and
+      tests/checks/id-prefix-register.test.ts 31 pass 0 fail. Declared test:
+      tests/behaviour/state-apply-transaction.test.ts 2 pass 0 fail (eleven
+      operations become one commit and eleven events; a failing operation
+      applies none and leaves the contract bytes unchanged). Affected suite:
+      tests/structure/content-inventory.test.ts 12 pass 0 fail after
+      tests/structure/inventory.json and the executable allowance gained the new
+      module. Cross-phase carriers, each declared by the plan:
+      packages/core/src/domain/index.ts and packages/core/src/index.ts (PH-02
+      barrels) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. `lint change GH-436` reports only change.paths.unmodified
+      (PH-01's declared state-additivity-baseline path), the declared residual
+      this delivery carries.
+    type: info
+    date: "2026-12-07"
