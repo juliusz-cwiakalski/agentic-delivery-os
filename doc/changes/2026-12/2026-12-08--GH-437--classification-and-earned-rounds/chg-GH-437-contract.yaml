@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 11
+generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -66,7 +66,7 @@ goal:
     - {id: "NG-09", statement: "No new decision record for #154: it is already closed as superseded by T1 and T4, and this change records the supersession in current truth"}
     - {id: "NG-10", statement: "No new capsule event kind and no change.classified payload field: the proposal writes nothing and the correction uses the delivered classify event"}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a contract with three phases, or one active flag below three phases, or neither, when workflow status runs, then the shape reads phased, flagged or light and the shape's state order includes pre_code_read only for flagged and phased."}
+  - {id: "AC-01", type: "example", statement: "Given a contract with three or more phases, or a decision that needs a record, or one active flag below three phases, or neither, when workflow status runs, then the shape reads phased, flagged or light and the shape's state order includes pre_code_read only for flagged and phased."}
   - {id: "AC-02", type: "example", statement: "Given a change whose named paths match a surface-map pattern, when contract classify runs with neither --confirm nor --remove, then it prints each proposed flag with the pattern, history or coverage fact that proposed it and writes no event or byte."}
   - {id: "AC-03", type: "example", statement: "Given a proposed environment-bound flag and a PM removal whose reason cites a stored VFACT-, when contract classify --remove lands, then the removal is recorded with the VFACT- and the shape recomputes; a PM removal without a resolvable VFACT- is refused, and an owner-only flag is refused until the owner's answer is recorded, with its reason."}
   - {id: "AC-04", type: "property", statement: "For any change, the map the proposal reads equals the map at the merge base, a working-tree edit to the map changes no proposal, and an unresolvable base reports the map unreadable rather than empty."}
@@ -76,10 +76,12 @@ criteria:
   - {id: "AC-08", type: "example", statement: "Given a material finding in design, contract, security or data, when it is added, then its answer names the flag and add-ons to declare and the classify command that declares them; a useful or cosmetic finding, or a severity word alone, names no escalation."}
   - {id: "AC-09", type: "example", statement: "Given obligation PROOF-01, when the reviewer runs obligation mutate, then the tool copies the tree to a temporary directory, applies the declared fault set, runs the obligation under the command policy, records the result in a host-local store and prints it, and the source tree, the contract and the committed capsule are unchanged."}
   - {id: "AC-10", type: "example", statement: "Given the regenerated plugin, when the definitions are read, then the pre-code reader prompt instructs reproduction of the ticket, the reviewer prompt instructs mutation through obligation mutate, and the generated .ados-claude tree matches its .opencode source."}
-  - {id: "AC-11", type: "example", statement: "Given the reviewer prompts, when they are read, then a second reviewer seat runs only in round 1 and only for security, with a recorded model class different from the first seat, and no second seat runs otherwise."}
+  - {id: "AC-11", type: "example", statement: "Given the reviewer and PM prompts and the seat rows in .jaiship/config.yaml, when they are read, then a second reviewer seat runs only in round 1 and only for security, and a second seat whose resolved model equals the first seat's is refused naming the seat rows; no second seat runs otherwise."}
   - {id: "AC-12", type: "property", statement: "For any change and round, review rounds allowed refuses a further round when the previous round carried no material finding, allows it up to the ceiling when it did, records a PM or CEO ceiling raise with --allow --reason, and the reviewer requests the answer before a further round."}
   - {id: "AC-13", type: "example", statement: "Given the draft map and the past delivered diffs, when the replay runs, then it reports the flagged share with the map version and the corpus, and a map that would flag most past changes is reported before the map is frozen."}
-  - {id: "AC-14", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then they name the three shapes and the earned round, name no tier selection, and the obligation family and its page are registered."}
+  - {id: "AC-14", type: "example", statement: "Given the current-truth page set this change reconciles, when the change lands, then those pages name the three shapes and the earned round, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, and register the obligation family and its page."}
+  - {id: "AC-15", type: "example", statement: "Given the ticket's named paths at intake and a change's diff at review, when the same stateless propose read runs, then it names each proposed flag with its path source against the map read from the merge base and writes nothing; the review-time read reports a mapped path the contract does not flag as an escalation input."}
+  - {id: "AC-16", type: "example", statement: "Given a light change whose pm-notes carry no variant, when verify change runs, then its required phase set is the lite set and omits dor_check; a phased or flagged change's required set is the full set including dor_check."}
 facts:
   - {id: "VFACT-01", statement: "The three shapes parameterize the nine delivered states, and light omits pre_code_read.",
      check: {kind: "read", target: "packages/core/src/contracts/workflow.ts#WORKFLOW_SHAPE_STATES", observed: "light is intake, contract, preflight, delivery, review, gates, dod, pr; flagged and phased insert pre_code_read after preflight"}}
