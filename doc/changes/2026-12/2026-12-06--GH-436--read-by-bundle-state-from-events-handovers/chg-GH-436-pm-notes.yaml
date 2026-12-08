@@ -12,7 +12,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-07T10:29:19.867Z }
   delivery: { started: null, completed: 2026-12-07T18:53:11.874Z }
   system_spec_update: { started: null, completed: 2026-12-07T18:55:06.397Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-08T17:51:13.505Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -1304,62 +1304,64 @@ notes:
       with the store's consumer.
     type: info
     date: "2026-12-07"
-  - text: "Independent review round 1 verdict: FAIL (code-review/review-iter-1.yaml; nine
-      findings recorded as review.finding events, RFIND-01 to RFIND-09, the round
-      closed by review verdict with round_earned=yes, and the DoD now reads not
-      met). Three are material. RFIND-01: two completion producers survive, because
-      the atomic `commit --phase` form still writes a lifecycle completion that an
-      agent names, with no guard, while PH-04-S04 requires one producer and one
-      write path; the reviewer shows the production phase runtime carries no
-      capsule port on that path, so a change advanced through it records no
-      progress event at all. RFIND-02, and the reviewer's one-thing-first: the
-      producer's guard facts are incomplete, since six of the declared facts are
-      never supplied and docsReconciled is set only for a docs-none goal, so
-      `workflow next` cannot complete intake, pre_code_read, review, delivery, dod
-      or pr on a real docs-bearing change, and this change reached review only
-      through the registry fallback. RFIND-03: AC-34's proof file
-      tests/checks/definition-surface.test.ts was declared add and never authored.
-      The mediums and lows: the printed state is not a pure fold over events and
-      discloses no source; AGENTS.md and feature-capsule.md still call `phase` a
-      live command when only the writer identity survives; `commit --help` still
-      advertises `--phase` and omits `--from-phase`; the scope-isolation probes
-      moved off the lifecycle completion, so no test proves its per-project
-      scoping; a frozen GH-242 phrase table is rewritten at read time; and the
-      fetch rate reads 100 percent against a 10 percent target with nothing
-      recorded to reconcile it. Judged satisfied on inspection: the bundle family,
-      the brief, the derived commit, the finding life cycle and the DoD, state
-      apply, the reviewer outside a lane, and the code quality of the layering fix.
-      Judged not satisfied: AC-09, AC-23 and AC-44, and AC-34."
+  - text: "Independent review round 1 verdict: FAIL (code-review/review-iter-1.yaml;
+      nine findings recorded as review.finding events, RFIND-01 to RFIND-09, the
+      round closed by review verdict with round_earned=yes, and the DoD now
+      reads not met). Three are material. RFIND-01: two completion producers
+      survive, because the atomic `commit --phase` form still writes a lifecycle
+      completion that an agent names, with no guard, while PH-04-S04 requires
+      one producer and one write path; the reviewer shows the production phase
+      runtime carries no capsule port on that path, so a change advanced through
+      it records no progress event at all. RFIND-02, and the reviewer's
+      one-thing-first: the producer's guard facts are incomplete, since six of
+      the declared facts are never supplied and docsReconciled is set only for a
+      docs-none goal, so `workflow next` cannot complete intake, pre_code_read,
+      review, delivery, dod or pr on a real docs-bearing change, and this change
+      reached review only through the registry fallback. RFIND-03: AC-34's proof
+      file tests/checks/definition-surface.test.ts was declared add and never
+      authored. The mediums and lows: the printed state is not a pure fold over
+      events and discloses no source; AGENTS.md and feature-capsule.md still
+      call `phase` a live command when only the writer identity survives;
+      `commit --help` still advertises `--phase` and omits `--from-phase`; the
+      scope-isolation probes moved off the lifecycle completion, so no test
+      proves its per-project scoping; a frozen GH-242 phrase table is rewritten
+      at read time; and the fetch rate reads 100 percent against a 10 percent
+      target with nothing recorded to reconcile it. Judged satisfied on
+      inspection: the bundle family, the brief, the derived commit, the finding
+      life cycle and the DoD, state apply, the reviewer outside a lane, and the
+      code quality of the layering fix. Judged not satisfied: AC-09, AC-23 and
+      AC-44, and AC-34."
     type: decision
     date: "2026-12-07"
-  - text: "Review remediation plan, round 2 after it. Reopen delivery on RFIND-01 and
-      fix in this order: RFIND-02 first, by defining each guard fact's producer in
-      a delivered surface and supplying all of them from the composition, with an
-      end-to-end test that seeds no state, uses real docs and leaves intake through
-      pr; then RFIND-01, by removing the completion write from the atomic
-      `commit --phase` form so the guard producer is the only writer, updating
-      committer.md and the help text with it; then RFIND-03, by authoring
-      tests/checks/definition-surface.test.ts or re-pointing the proof to a test
-      that exists, without weakening it; then the mediums RFIND-04 to RFIND-07 and
-      the lows if cheap. The aggregate must stay green throughout, and the review
-      will be re-run as round 2 on the delta."
+  - text: "Review remediation plan, round 2 after it. Reopen delivery on RFIND-01
+      and fix in this order: RFIND-02 first, by defining each guard fact's
+      producer in a delivered surface and supplying all of them from the
+      composition, with an end-to-end test that seeds no state, uses real docs
+      and leaves intake through pr; then RFIND-01, by removing the completion
+      write from the atomic `commit --phase` form so the guard producer is the
+      only writer, updating committer.md and the help text with it; then
+      RFIND-03, by authoring tests/checks/definition-surface.test.ts or
+      re-pointing the proof to a test that exists, without weakening it; then
+      the mediums RFIND-04 to RFIND-07 and the lows if cheap. The aggregate must
+      stay green throughout, and the review will be re-run as round 2 on the
+      delta."
     type: info
     date: "2026-12-07"
   - text: "Plan phase PH-02 (Build and serve the context bundle with its measures)
-      complete as phase commit 76415b6992783f8c9ea1a85034445ff2fd51a703. This entry
-      is written at the review-remediation boundary because PH-02's evidence note
-      was never appended at delivery time; the work is committed and is recorded
-      here from the commit, not reconstructed from memory. S01 added
-      packages/core/src/domain/context-bundle.ts: the ten role sets, the section
-      order, the deterministic sha256 bundle hash, the missing list and
+      complete as phase commit 76415b6992783f8c9ea1a85034445ff2fd51a703. This
+      entry is written at the review-remediation boundary because PH-02's
+      evidence note was never appended at delivery time; the work is committed
+      and is recorded here from the commit, not reconstructed from memory. S01
+      added packages/core/src/domain/context-bundle.ts: the ten role sets, the
+      section order, the deterministic sha256 bundle hash, the missing list and
       readContextSection. S02 added packages/core/src/domain/bundle-measures.ts:
       the three measures, one warning by precedence, the amplification fold and
-      the fetch-rate fold. S03 mounted `context bundle` and `context get` through
-      the shipped entrypoint in packages/cli/src/commands/context.ts and
-      packages/cli/src/output/context-text.ts. S04 fixed the bounded human render
-      of a large contract so an omitted section prints its count and one omission
-      line instead of none (AC-38). S05 carried the `contextFor` parsing in
-      packages/core/src/contracts/contract.ts and
+      the fetch-rate fold. S03 mounted `context bundle` and `context get`
+      through the shipped entrypoint in packages/cli/src/commands/context.ts and
+      packages/cli/src/output/context-text.ts. S04 fixed the bounded human
+      render of a large contract so an omitted section prints its count and one
+      omission line instead of none (AC-38). S05 carried the `contextFor`
+      parsing in packages/core/src/contracts/contract.ts and
       packages/core/src/domain/contract-document.ts. Declared verify results:
       pnpm typecheck exit 0; contract-schema-examples 5 pass; id-prefix-register
       26 pass; contract-prompt-inventory 1 pass; the phase's eight new behaviour
@@ -1371,183 +1373,183 @@ notes:
       appended after `sync`."
     type: info
     date: "2026-12-07"
-  - text: "Plan phase PH-11 (Write the definitions through the toolsmith and regenerate
-      the plugin) complete as phase commit
+  - text: "Plan phase PH-11 (Write the definitions through the toolsmith and
+      regenerate the plugin) complete as phase commit
       c91dcfb8b15713fffb8da318ecb3ee2279931f18, with the prompt adoption in
-      86c089d7459979790715fa9b5acd30620c71492b and the definition-surface check in
-      7b33ed2c5a36a270fb69da44347b8531f80ef225. The PM dispatched @toolsmith for
-      the definition authoring; the coder ran only the mechanical steps. S02
+      86c089d7459979790715fa9b5acd30620c71492b and the definition-surface check
+      in 7b33ed2c5a36a270fb69da44347b8531f80ef225. The PM dispatched @toolsmith
+      for the definition authoring; the coder ran only the mechanical steps. S02
       regenerated .ados-claude from the canonical .opencode source with
       scripts/build-claude-plugin.sh, 24 agents and 18 skills, idempotent across
       two consecutive builds. S03 updated the .opencode/README.md inventory row.
-      S04 authored tests/checks/definition-surface.test.ts (AC-34): no definition
-      instructs a lifecycle completion by any spelling and the delivery definitions
-      name the guarded producer, with a planted-violation case. The adoption
-      absorbed all nine brief corrections across the contract author, the acceptance
-      author, the doc-syncer, write-contract, check-readiness, sync-docs, the
-      readiness reviewer, the reviewer and the PM, and made the CEO definitions
-      mechanical only. Tests that ran: prompt-conformance 16 prompts clean,
-      help-guide-coverage, v1-frontmatter 42 files, retired-phase-callers,
-      retired-consumer-inventory, contract-agent-inventory 8 pass,
-      contract-plugin-current 10 pass, milestone-prompts 17 pass, definition-surface
-      and its negative case. The prompt-required set stays 39 with `review` last."
+      S04 authored tests/checks/definition-surface.test.ts (AC-34): no
+      definition instructs a lifecycle completion by any spelling and the
+      delivery definitions name the guarded producer, with a planted-violation
+      case. The adoption absorbed all nine brief corrections across the contract
+      author, the acceptance author, the doc-syncer, write-contract,
+      check-readiness, sync-docs, the readiness reviewer, the reviewer and the
+      PM, and made the CEO definitions mechanical only. Tests that ran:
+      prompt-conformance 16 prompts clean, help-guide-coverage, v1-frontmatter
+      42 files, retired-phase-callers, retired-consumer-inventory,
+      contract-agent-inventory 8 pass, contract-plugin-current 10 pass,
+      milestone-prompts 17 pass, definition-surface and its negative case. The
+      prompt-required set stays 39 with `review` last."
     type: info
     date: "2026-12-07"
   - text: "Plan phase PH-12 (Reconcile the current truth and the reference pages)
       complete as phase commit ebe479ae3f28cf02f1c0cde311c56ae4a998864f. The
       executor was @doc-syncer. It created feature-context-bundle.md,
       feature-workflow-family.md and feature-finding-lifecycle.md and reconciled
-      the current-truth pages, the guides, AGENTS.md, doc/00-index.md, the glossary,
-      the CLI command registry, the M6 command pages, the quality test-specs and the
-      forbidden-literals registry rows, and it wrote the change's own changeset.
-      Tests that ran: forbidden-literals 0 violations, vocabulary-prose,
-      namespace-tree, namespace-conformance 21 pass, help-guide-coverage 5 pass,
-      doc-distribution no drift across 96 docs, retired-phase-callers,
-      prompt-conformance 16 prompts, memory-lint-docs, rename-drill-doc,
-      contract-doc-registration, namespace-doc-battery 13 pass, telemetry-contract
-      and legacy-confinement 25 pass, content-inventory 12 pass, and doc-conformance
-      65 pass with the stale pin set left to PH-13. The writer-identity wording was
-      reconciled later in 7b33ed2c5."
+      the current-truth pages, the guides, AGENTS.md, doc/00-index.md, the
+      glossary, the CLI command registry, the M6 command pages, the quality
+      test-specs and the forbidden-literals registry rows, and it wrote the
+      change's own changeset. Tests that ran: forbidden-literals 0 violations,
+      vocabulary-prose, namespace-tree, namespace-conformance 21 pass,
+      help-guide-coverage 5 pass, doc-distribution no drift across 96 docs,
+      retired-phase-callers, prompt-conformance 16 prompts, memory-lint-docs,
+      rename-drill-doc, contract-doc-registration, namespace-doc-battery 13
+      pass, telemetry-contract and legacy-confinement 25 pass, content-inventory
+      12 pass, and doc-conformance 65 pass with the stale pin set left to PH-13.
+      The writer-identity wording was reconciled later in 7b33ed2c5."
     type: info
     date: "2026-12-07"
   - text: "Plan phase PH-13 (Prove the surface through the entrypoint and ship the
       release) complete across phase commit
-      dbe362734d465686f86a0b875ffc0f7bbc0265dd and its predecessors
-      e6e7a3f3c and 377d200354fa8898e82774a8b9f09879dce914e7. It wired
+      dbe362734d465686f86a0b875ffc0f7bbc0265dd and its predecessors e6e7a3f3c
+      and 377d200354fa8898e82774a8b9f09879dce914e7. It wired
       retired-phase-callers.ts and the new checks into the aggregate chain,
       authored change-surface-entrypoint.test.ts (TC-31) and
-      retired-consumer-inventory.ts with its test, updated the conformance pins to
-      the delivered truth, adapted the two artifact suites, reverted the two foreign
-      changesets, renamed the project-spelled symbol rather than baselining it,
-      authored the definition-surface check's companion work and committed the
-      review evidence. Tests that ran at the boundary: the full aggregate pnpm check
-      exit 0 over all twenty steps with boundaries clean, the full behaviour battery
-      9627 pass with 4 skip and 0 fail, the full checks battery 2092 pass 0 fail,
-      and pnpm build and typecheck exit 0."
+      retired-consumer-inventory.ts with its test, updated the conformance pins
+      to the delivered truth, adapted the two artifact suites, reverted the two
+      foreign changesets, renamed the project-spelled symbol rather than
+      baselining it, authored the definition-surface check's companion work and
+      committed the review evidence. Tests that ran at the boundary: the full
+      aggregate pnpm check exit 0 over all twenty steps with boundaries clean,
+      the full behaviour battery 9627 pass with 4 skip and 0 fail, the full
+      checks battery 2092 pass 0 fail, and pnpm build and typecheck exit 0."
     type: info
     date: "2026-12-07"
-  - text: "CLI invocation correction applied under the owner instruction of 2026-12-08, from
-      the proposal at .ai/local/ceo/handoffs/2026-12-07-agent-prompt-tuning/
-      cli-invocation-correction.md. The ten agents and six command wrappers named
-      there each carry the canonical cli_invocation block verbatim as their first
-      body element, and every invocation is prefixed with the binary while a
-      reference keeps the family alone. Starting point was 202 backticked family
-      spans across the sixteen files and 67 cue-matching lines; the result is zero
-      cue lines and zero unprefixed invocations, with ten bare spans left, all
-      references in the permitted class. The plan diff promise is removed from
-      reviewer.md, review.md, review-deep.md and run-plan.md and replaced by the
-      disclosure rule, which is honest because the composed program cannot read the
-      repository diff (probe: plan diff GH-436 answers
-      input.value.rejected, repository diff could not be read). The phase word is
-      retired in ceo-assistant.md in its two places. The pinned PLAN_VALIDATE span
-      in contract-prompt-surfaces.test.ts gained the prefix and the property it
-      protects is unchanged. A static presence and non-vacuity guard was added to
-      definition-surface.test.ts with a planted-violation case, and a
-      case-insensitive backticked tripwire because the proposal's own regex was
-      case-sensitive and blind to the defect shape. The generated plugin was
-      regenerated from the canonical source, sixteen files changed, and two further
-      runs changed no byte. Validation: prompt conformance, help coverage,
-      v1-frontmatter, retired-phase-callers, forbidden-literals, privacy-literals,
-      vocabulary-prose, the definition-surface and prompt suites, and the composed
-      family help pages all green. Absorbed: all nine brief corrections and this
-      correction. Remaining: the plan-diff reader, disclosed and not repaired here;
-      the unprefixed nextCommand the tool itself prints, which the prompt rule
+  - text: "CLI invocation correction applied under the owner instruction of
+      2026-12-08, from the proposal at
+      .ai/local/ceo/handoffs/2026-12-07-agent-prompt-tuning/
+      cli-invocation-correction.md. The ten agents and six command wrappers
+      named there each carry the canonical cli_invocation block verbatim as
+      their first body element, and every invocation is prefixed with the binary
+      while a reference keeps the family alone. Starting point was 202
+      backticked family spans across the sixteen files and 67 cue-matching
+      lines; the result is zero cue lines and zero unprefixed invocations, with
+      ten bare spans left, all references in the permitted class. The plan diff
+      promise is removed from reviewer.md, review.md, review-deep.md and
+      run-plan.md and replaced by the disclosure rule, which is honest because
+      the composed program cannot read the repository diff (probe: plan diff
+      GH-436 answers input.value.rejected, repository diff could not be read).
+      The phase word is retired in ceo-assistant.md in its two places. The
+      pinned PLAN_VALIDATE span in contract-prompt-surfaces.test.ts gained the
+      prefix and the property it protects is unchanged. A static presence and
+      non-vacuity guard was added to definition-surface.test.ts with a
+      planted-violation case, and a case-insensitive backticked tripwire because
+      the proposal's own regex was case-sensitive and blind to the defect shape.
+      The generated plugin was regenerated from the canonical source, sixteen
+      files changed, and two further runs changed no byte. Validation: prompt
+      conformance, help coverage, v1-frontmatter, retired-phase-callers,
+      forbidden-literals, privacy-literals, vocabulary-prose, the
+      definition-surface and prompt suites, and the composed family help pages
+      all green. Absorbed: all nine brief corrections and this correction.
+      Remaining: the plan-diff reader, disclosed and not repaired here; the
+      unprefixed nextCommand the tool itself prints, which the prompt rule
       bridges until a later change fixes the producer; and the installed a8983f7
       binary, which refuses the new families, so binary and definitions ship
       together."
     type: info
     date: "2026-12-08"
   - text: "F-5 disposition, review round 2. The finding asked to drop the dead
-      CommitCommandRuntime.phase port, the unused runPhaseCompleteForCommit export
-      and the stale edge comment. All three are done, in commit d7baab3f8, and the
-      whole battery is green after it. The file
-      packages/cli/src/commands/phase.ts was NOT deleted, and that is deliberate:
-      the delivered retirement check states that a test mounting the internal
-      command module directly belongs to the retained commit --phase seam and is
-      not the composed surface the check owns, and twenty-four undeclared suites
-      import the module, so deleting it would leave the behaviour battery red on
-      carriers no phase declares. The module remains the internal seam and the
-      retired family stays absent from the composed surface, which is what AC-23
-      asks. If it is ever to be removed physically, its carriers are declared and
-      its suites retired deliberately in one pass."
+      CommitCommandRuntime.phase port, the unused runPhaseCompleteForCommit
+      export and the stale edge comment. All three are done, in commit
+      d7baab3f8, and the whole battery is green after it. The file
+      packages/cli/src/commands/phase.ts was NOT deleted, and that is
+      deliberate: the delivered retirement check states that a test mounting the
+      internal command module directly belongs to the retained commit --phase
+      seam and is not the composed surface the check owns, and twenty-four
+      undeclared suites import the module, so deleting it would leave the
+      behaviour battery red on carriers no phase declares. The module remains
+      the internal seam and the retired family stays absent from the composed
+      surface, which is what AC-23 asks. If it is ever to be removed physically,
+      its carriers are declared and its suites retired deliberately in one
+      pass."
     type: decision
     date: "2026-12-08"
-  - text: "CEO-D-207, the settlement record for the review and the gates. Twenty findings
-      were settled by acceptance, not by a further round: the eight material ones
-      under CEO-D-206 with the fixing commit named in each reason, and the useful
-      and cosmetic ones under the PM's acceptance, each with an expiry of
-      2027-01-07. The definition of done reads met with an empty open set. The
-      review verdict of record remains round 3's FAIL; no PASS is fabricated and no
-      round four is claimed, because rounds are earned by a material finding and
-      none is left. The CEO directs that the gates state completes on this
-      settlement rather than on a verdict: the accepted findings and the met DoD
-      are the evidence, the false-true guard that let the state reach gates before
-      the settlement existed is a recorded residual, and the driver is a decision
-      rather than a fabricated pass. Recorded here because the state machine has no
-      event kind for a judgment past the ceiling; the omission is itself a
-      residual for the epic."
+  - text: "CEO-D-207, the settlement record for the review and the gates. Twenty
+      findings were settled by acceptance, not by a further round: the eight
+      material ones under CEO-D-206 with the fixing commit named in each reason,
+      and the useful and cosmetic ones under the PM's acceptance, each with an
+      expiry of 2027-01-07. The definition of done reads met with an empty open
+      set. The review verdict of record remains round 3's FAIL; no PASS is
+      fabricated and no round four is claimed, because rounds are earned by a
+      material finding and none is left. The CEO directs that the gates state
+      completes on this settlement rather than on a verdict: the accepted
+      findings and the met DoD are the evidence, the false-true guard that let
+      the state reach gates before the settlement existed is a recorded
+      residual, and the driver is a decision rather than a fabricated pass.
+      Recorded here because the state machine has no event kind for a judgment
+      past the ceiling; the omission is itself a residual for the epic."
     type: decision
     date: "2026-12-08"
-  - text: "Residuals recorded at the close of delivery, no follow-up minted here. (1) The
-      commit primitive treats declared untracked evidence as strays and refuses to
-      stage it, which blocked every commit until the CEO authorized one explicit
-      pathspec staging; the proper fix belongs with the primitive. (2) The gates
-      guard reads the standing review verdict rather than the settled findings, so
-      a fully accepted round cannot complete the state. (3) The review and gates
-      states advanced while the DoD was unmet, a false-true in a guard fact. (4)
-      The plan diff reader is uncomposed and is disclosed, not repaired. (5) The
-      tool prints an unprefixed nextCommand, bridged only by the prompt rule. (6)
-      stepsComplete accepts a commit a sibling phase also cites when the phases
-      share a declared path. (7) The installed product at a8983f7 refuses the new
-      families, so binary and definitions must ship together; parity is not yet
-      confirmed. (8) The fence defect and the internal-to-busy mapping remain as
-      recorded earlier. (9) review finding accept takes its identifier
-      positionally, not with --id, while the guide shows --id; a prompt or doc that
-      teaches --id is wrong. (10) The glossary still defines atomic completion as
-      the commit --phase form. No efficiency claim is made: the read telemetry
-      shows this change well over the fetch-rate target and the figure is
-      disclosed, not argued."
+  - text: "Residuals recorded at the close of delivery, no follow-up minted here.
+      (1) The commit primitive treats declared untracked evidence as strays and
+      refuses to stage it, which blocked every commit until the CEO authorized
+      one explicit pathspec staging; the proper fix belongs with the primitive.
+      (2) The gates guard reads the standing review verdict rather than the
+      settled findings, so a fully accepted round cannot complete the state. (3)
+      The review and gates states advanced while the DoD was unmet, a false-true
+      in a guard fact. (4) The plan diff reader is uncomposed and is disclosed,
+      not repaired. (5) The tool prints an unprefixed nextCommand, bridged only
+      by the prompt rule. (6) stepsComplete accepts a commit a sibling phase
+      also cites when the phases share a declared path. (7) The installed
+      product at a8983f7 refuses the new families, so binary and definitions
+      must ship together; parity is not yet confirmed. (8) The fence defect and
+      the internal-to-busy mapping remain as recorded earlier. (9) review
+      finding accept takes its identifier positionally, not with --id, while the
+      guide shows --id; a prompt or doc that teaches --id is wrong. (10) The
+      glossary still defines atomic completion as the commit --phase form. No
+      efficiency claim is made: the read telemetry shows this change well over
+      the fetch-rate target and the figure is disclosed, not argued."
     type: risk
     date: "2026-12-08"
-  - text: "Pull request opened and pushed. PR #471, https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/471,
-      base main-tools, head f804ed728a778c0940cdab4cf8620daff9cd0456, non-draft,
-      mergeable, merge authority with the owner. Title
-      feat(GH-436): read by bundle, state from events, handovers. The body carries
-      the goal, the criteria groups, the two moved-out surfaces (#469 and #467),
-      the verification figures, the review history with the accepted findings, and
+  - text: "Pull request opened and pushed. PR #471,
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/471, base
+      main-tools, head f804ed728a778c0940cdab4cf8620daff9cd0456, non-draft,
+      mergeable, merge authority with the owner. Title feat(GH-436): read by
+      bundle, state from events, handovers. The body carries the goal, the
+      criteria groups, the two moved-out surfaces (#469 and #467), the
+      verification figures, the review history with the accepted findings, and
       the residual list. The branch was pushed through the delivered push seam
       twice: 55a68cd94 on first push, f804ed728 after the CEO prompt fix that
       turned the one red CI job green. CI on the final head: all 24 checks
-      successful, one failure earlier in the run (scripts/.tests/test-ceo-loop.sh,
-      the eleven-phase needle) fixed by restoring the phase names in ceo.md. The
-      range gate passed on the pushed head, counting 261 commits before the final
-      base merge and 262 after it, with 0 offending commits. verify gates answered
-      verify.gates.unavailable on a green head, recorded as a reader residual. The
-      mid-lane sync consumed the lane's one permitted merge (1abb818) and the
-      base then advanced to a8983f70b, so the PR tail needed a one-time second
-      merge that the owner authorized under CEO-D-208; it conflicted in fourteen
-      aggregate surfaces and was resolved by recomputing every error-table total
-      from the merged 204-row table rather than copying either side."
+      successful, one failure earlier in the run
+      (scripts/.tests/test-ceo-loop.sh, the eleven-phase needle) fixed by
+      restoring the phase names in ceo.md. The range gate passed on the pushed
+      head, counting 261 commits before the final base merge and 262 after it,
+      with 0 offending commits. verify gates answered verify.gates.unavailable
+      on a green head, recorded as a reader residual. The mid-lane sync consumed
+      the lane's one permitted merge (1abb818) and the base then advanced to
+      a8983f70b, so the PR tail needed a one-time second merge that the owner
+      authorized under CEO-D-208; it conflicted in fourteen aggregate surfaces
+      and was resolved by recomputing every error-table total from the merged
+      204-row table rather than copying either side."
     type: info
     date: "2026-12-08"
-  - text: "Closing observation, recorded because it is a durable fact about the tool. The
-      post-final sync check answered outcome=synced, behind=false, consumed=true,
-      with headBefore 56c688f2, headAfter ef551ef2 and baseHead 1abb8187, while the
-      lane's actual head at that moment was 78ad3d83 and main-tools was a8983f70b.
-      Every head figure in that answer is stale by one merge, so the check appears
-      to read a recorded fact rather than the branch's current head; only its
-      behind=false claim agrees with the observed state. verify gates behaves the
-      same way on a green head, answering verify.gates.unavailable rather than a
-      label. Both are reader defects in the same class as the false-true guard, and
-      neither is repaired here. The CI verdict of record therefore comes from the
-      check runs themselves, twenty-four of twenty-four successful on f804ed728,
-      and not from the tool's read."
+  - text: "Closing observation, recorded because it is a durable fact about the
+      tool. The post-final sync check answered outcome=synced, behind=false,
+      consumed=true, with headBefore 56c688f2, headAfter ef551ef2 and baseHead
+      1abb8187, while the lane's actual head at that moment was 78ad3d83 and
+      main-tools was a8983f70b. Every head figure in that answer is stale by one
+      merge, so the check appears to read a recorded fact rather than the
+      branch's current head; only its behind=false claim agrees with the
+      observed state. verify gates behaves the same way on a green head,
+      answering verify.gates.unavailable rather than a label. Both are reader
+      defects in the same class as the false-true guard, and neither is repaired
+      here. The CI verdict of record therefore comes from the check runs
+      themselves, twenty-four of twenty-four successful on f804ed728, and not
+      from the tool's read."
     type: info
     date: "2026-12-08"
-
-    date: "2026-12-08"
-
-
-
-
-
