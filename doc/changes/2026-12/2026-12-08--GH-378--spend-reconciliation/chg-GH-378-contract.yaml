@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 7
+revision: 8
 generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
@@ -312,7 +312,7 @@ work:
         required: true
         nextInputs: ["The capture shape the attribution phase folds"]
     - id: "PH-05"
-      title: "Attribute a native dispatch's spend to its seat"
+      title: "Map a native dispatch's spend to its seat"
       goal: "A step carries the seat the dispatch nominated as its role and model."
       criteria: ["AC-07"]
       paths:
