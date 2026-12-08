@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -54,6 +54,10 @@ criteria:
   - {id: "AC-09", type: "example", statement: "Given the current-truth pages, when the change lands, then feature-spend.md states the reconciled-basis-or-refusal rule instead of the retired outside-at-exit-0 rule, feature-provider-engine.md states the ninth cause and the fail-closed gate, feature-harness-adapters.md states the usage-row bound, and no current-truth page states the retired rule as current."}
   - {id: "AC-10", type: "property", statement: "For a session whose switch rows and usage rows together exceed the delivered row bound, the per-session read folds every usage row up to the usage bound, so a session with at most the bound's usage rows contributes its session-row token totals; beyond the bound the truncation is disclosed with its bound and the deltas, and the same session is named in the report's divergence entries rather than folded as the session's truth."}
   - {id: "AC-11", type: "property", statement: "Given a report whose verdict is within tolerance, when the change lands, then every delivered figure is unchanged (tokensByClass, perPhase, perAgent, restarts, amplification, breakdowns, telemetryState, both totals and the tolerance) and its cost basis reads observed."}
+  - {id: "AC-12", type: "property", statement: "Given this change's criteria, when the acceptance phase delivers, then one acceptance case per criterion exists at that phase's declared paths, every case fails on the pre-implementation tree, and the acceptance phase is first in the work order with every implementation phase depending on it."}
+  - {id: "AC-13", type: "example", statement: "Given a park record and its announcement written with cause budget-unreconciled, when the delivered delivery.provider.park.v1 and delivery.provider.announcement.v1 readers read them, then both return the records unchanged with the schema identity still v1, the park's generation identity distinct from every other cause's, and no migration step declared or run."}
+  - {id: "AC-14", type: "property", statement: "For any closeout capture append and park append racing on one state root, each lands whole or not at all: one acquires the fence, the loser is refused state.lock.busy and lands on retry, the ledger ends with both records at consecutive sequences with verifying checksums, and a reconciliation read taken while the fence is held either folds whole records only or refuses state.store.torn, so no figure is torn and no record is counted twice."}
+  - {id: "AC-15", type: "property", statement: "Every consumer of the changed report shape states the same total, the same basis and the same unit as the report it consumes: the status digest's section 8 telemetry block, the metrics dispatch block, the brief's spend citation, spend change, and the retro evidence pass."}
 facts:
   - {id: "VFACT-01", statement: "The per-session message read is one SQL statement whose LIMIT is a row bound of 512, shared by the delivered capture and the identity-only projection.",
      check: {kind: "read", target: "packages/adapters/src/harness/telemetry-opencode.ts#messageSql", observed: "the current generation selects assistant, agent-switched and model-switched rows with ORDER BY seq LIMIT 512; MAX_MESSAGES_PER_SESSION is 512 and MAX_AGENT_MODEL_GROUPS is 16"}}
