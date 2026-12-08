@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 47
+revision: 48
 generatedBy: "contract revise@0.1.0"
 title: "A lane's read, grep and edit tools stay inside its checkout"
 kind: "feature"
@@ -190,6 +190,7 @@ work:
         - "doc/spec/features/feature-agents-and-commands.md"
         - "doc/guides/engine-first-operations.md"
         - "doc/guides/migrating-to-per-repository-state.md"
+        - "doc/00-index.md"
         - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
@@ -202,6 +203,7 @@ work:
             - "doc/spec/features/feature-agents-and-commands.md"
             - "doc/guides/engine-first-operations.md"
             - "doc/guides/migrating-to-per-repository-state.md"
+            - "doc/00-index.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-04-S02"
           action: "The PM performs the reference-host manual check in a lane session at the change-branch tip before the pull request (the lane worktree, or a scratch worktree detached at that tip where the harness supports it): attempt a read of an external system file, a grep of an external directory, an edit of an existing external home file and a write of an absolute external path, then an in-worktree read, grep and edit, capture the `Permission denied: external_directory` message with the failure header naming the target path, confirm the external file is unchanged and no external file is created, confirm no external content is returned, confirm the session continues, and record the observation and the exercised tools in pm-notes and the pull-request body. Also record what glob, list, shell and the store's `session_part`/`session_message` do as the #468 residual evidence. The coder hands this step to the PM rather than performing it; it is the confirming evidence for the delivered arms, not an admission gate."
