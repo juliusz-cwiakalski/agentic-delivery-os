@@ -207,6 +207,12 @@ type Fixture = {
   readonly docs: readonly string[];
   readonly missingNotesPhase?: string;
   /**
+   * The phase whose completion cites the merge-base commit instead of its own.
+   * Its declared path is carried by another commit, so only the commit-range
+   * and path-touch checks can catch the false evidence (AC-46, F-2).
+   */
+  readonly citesMergeBasePhase?: string;
+  /**
    * Change-folder-relative declared paths and the review file each names:
    * `committed` writes the file before the seeding commit, so it is in the
    * diff; otherwise the file is written after the commit and stays untracked.
@@ -261,12 +267,24 @@ const FOLDER_UNCOMMITTED: Fixture = {
   },
 };
 
+/**
+ * PH-02's completion cites the merge-base commit while its declared directory
+ * is committed by another commit, so its path is in the diff but its cited
+ * commit is not its own phase commit (AC-46, F-2).
+ */
+const MERGE_BASE_CITED: Fixture = {
+  ref: "GH-926",
+  docs: ["doc/spec/features/feature-legacy-926.md"],
+  citesMergeBasePhase: "PH-02",
+};
+
 const FIXTURES: readonly Fixture[] = [
   MET,
   MISSING_ENTRY,
   MISSING_DOC,
   FOLDER_COMMITTED,
   FOLDER_UNCOMMITTED,
+  MERGE_BASE_CITED,
 ];
 
 const folderOf = (ref: string): string =>
@@ -391,6 +409,8 @@ const buildProbe = (): Probe => {
   );
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "chore: seed the production inputs"]);
+  // The merge base of the probe branch and `main-tools` is this seed commit.
+  const mergeBaseSha = git(repo, ["rev-parse", "main-tools"]).trim();
   git(repo, ["checkout", "-B", `feat/${MET.ref}/legacy-facts-probe`]);
   const home = join(base, "home");
   mkdirSync(home, { recursive: true });
@@ -404,10 +424,17 @@ const buildProbe = (): Probe => {
   const phaseCommits = new Map<string, string>();
   for (const fixture of FIXTURES) {
     for (const phase of PHASES) {
+      if (fixture.citesMergeBasePhase === phase.id) continue;
       phaseCommits.set(
         `${fixture.ref}:${phase.id}`,
         commitPhase(repo, phase.path, `${fixture.ref} ${phase.id}`),
       );
+    }
+    // The cited phase's path is committed by a carrier so it reaches the diff,
+    // while the phase's own completion cites a commit that never touched it.
+    const cited = PHASES.find((phase) => phase.id === fixture.citesMergeBasePhase);
+    if (cited !== undefined) {
+      commitPhase(repo, cited.path, `${fixture.ref} ${cited.id} carrier`);
     }
   }
   for (const fixture of FIXTURES) {
@@ -416,7 +443,10 @@ const buildProbe = (): Probe => {
     const entries = PHASES.filter((phase) => phase.id !== fixture.missingNotesPhase).map(
       (phase) => ({
         phase: phase.id,
-        commit: phaseCommits.get(`${fixture.ref}:${phase.id}`) as string,
+        commit:
+          phase.id === fixture.citesMergeBasePhase
+            ? mergeBaseSha
+            : (phaseCommits.get(`${fixture.ref}:${phase.id}`) as string),
       }),
     );
     writeFileSync(
@@ -543,7 +573,10 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(statusFacts.every((fact) => fact.source === "phase-commits")).toBe(true);
     expect(String(statusFacts[0]?.reason)).toContain("every declared path is in the diff");
     const statusNext = statusData.next as Record<string, unknown>;
-    expect(statusNext.step).toBe("PH-01-S01");
+    // AC-47: the step ledger is unbackfilled, so the projection does not print a
+    // position that would contradict the met delivery facts (F-3).
+    expect(statusNext.step).toBeUndefined();
+    expect(statusNext.phase).toBeUndefined();
     expect(statusNext.factSource).toBe("phase-commits");
 
     // `workflow next` records the one delivery completion through the producer.
@@ -670,6 +703,28 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
     expect(String(factById(nextData, "stepsComplete")?.reason)).toContain(
       "code-review/review-iter-1.yaml",
     );
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+  }, 180_000);
+
+  test("a phase that cites the merge-base commit reads unmet even when its paths ride the diff", async () => {
+    const probe = buildProbe();
+    const ref = MERGE_BASE_CITED.ref;
+    const before = eventsOf(probe.root, ref).length;
+
+    // PH-02's declared directory is in the diff (a carrier commit added it), but
+    // its completion cites the merge-base commit, which is neither its own phase
+    // commit nor inside mergeBase..HEAD (AC-46, F-2).
+    const next = await run(probe, ["workflow", "next", ref]);
+    expect(next.exitCode).toBe(0);
+    const nextData = dataOf(next);
+    expect(nextData.state).toBe("delivery");
+    expect(nextData.completed).toBeUndefined();
+    expect(nextData.factSource).toBe("phase-commits");
+    expect(factById(nextData, "stepsComplete")).toMatchObject({
+      met: false,
+      source: "phase-commits",
+    });
+    expect(String(factById(nextData, "stepsComplete")?.reason)).toContain("PH-02");
     expect(eventsOf(probe.root, ref).length).toBe(before);
   }, 180_000);
 });

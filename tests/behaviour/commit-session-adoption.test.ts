@@ -70,10 +70,7 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
         expect(dataOf(phaseCentric)).toMatchObject({ atomic: true });
         // GH-436 RFIND-01: the phase scope lands the commit, never a lifecycle
         // completion; the guarded `workflow next` producer is the only writer.
-        expect(dataOf(phaseCentric).stagedFiles).toEqual([
-          "src/existing.ts",
-          "src/new-file.ts",
-        ]);
+        expect(dataOf(phaseCentric).stagedFiles).toEqual(["src/existing.ts", "src/new-file.ts"]);
         expect(transitionPayloads(harness)).toHaveLength(0);
         expect(commitCount(harness)).toBe(baselineCommits + 1);
       },

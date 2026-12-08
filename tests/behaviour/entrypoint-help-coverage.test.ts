@@ -44,17 +44,15 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.at(-1)?.trimStart().startsWith("review  ")).toBe(true);
   });
 
-  test("the root renders each live family exactly once and keeps the retired page static", () => {
+  test("the root renders each live family exactly once and the retired family is absent", () => {
     // GH-436 DEC-11: the composed root is the prompt-required set; the retired
-    // `phase` page stays readable as frozen reference text but is not a live
-    // root family.
+    // `phase` family has no live help entry (AC-23), while its M1 reference page
+    // stays frozen as a snapshot.
     const roots = allHelpEntries()
       .filter((entry) => entry.path.length === 1)
       .map((entry) => entry.path[0]);
-    expect([...roots].filter((name) => name !== "phase").sort()).toEqual(
-      [...PROMPT_REQUIRED_COMMANDS].sort(),
-    );
-    expect(roots).toContain("phase");
+    expect([...roots].sort()).toEqual([...PROMPT_REQUIRED_COMMANDS].sort());
+    expect(roots).not.toContain("phase");
     expect(new Set(roots).size).toBe(roots.length);
   });
 

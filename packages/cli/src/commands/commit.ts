@@ -70,6 +70,12 @@ export type CommitCommandRuntime = {
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly runAct: (request: CommitActRequest) => Promise<CommitActOutcome>;
   readonly currentHead: () => Promise<string | undefined>;
+  /**
+   * The composed phase runtime and its plan-disclosure extension, carried so a
+   * caller can read a projected plan phase beside `readContext` (GH-435
+   * TC-WRITE-006). `commit --phase` records no lifecycle completion through it
+   * (GH-436 DEC-11).
+   */
   readonly phase?: {
     readonly runtime: PhaseCommandRuntime;
     readonly extension: PhaseCommitExtension;

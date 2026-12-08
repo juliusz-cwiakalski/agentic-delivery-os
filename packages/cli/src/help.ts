@@ -402,45 +402,6 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     "blockers",
   ),
   entry(
-    ["phase"],
-    "Read and write lifecycle phase state",
-    ["<binary> phase <list|complete|reopen> [options]"],
-    [["--no-commit", "Record the transition without a commit"]],
-    [
-      "<binary> phase list GH-242",
-      "<binary> phase complete GH-242 delivery",
-      '<binary> phase reopen GH-242 review_fix "scope gap"',
-    ],
-    "phase",
-  ),
-  entry(
-    ["phase", "list"],
-    "List phase state",
-    ["<binary> phase list <ref>"],
-    [],
-    ["<binary> phase list GH-242", "<binary> phase list GH-242 --json"],
-    "phase",
-  ),
-  entry(
-    ["phase", "complete"],
-    "Complete a lifecycle phase",
-    ["<binary> phase complete <ref> <phase> [--no-commit]"],
-    [["--no-commit", "Record the transition without a commit"]],
-    [
-      "<binary> phase complete GH-242 delivery",
-      "<binary> phase complete GH-242 delivery --no-commit",
-    ],
-    "phase",
-  ),
-  entry(
-    ["phase", "reopen"],
-    "Reopen a completed lifecycle phase",
-    ["<binary> phase reopen <ref> <phase> <reason>"],
-    [],
-    ['<binary> phase reopen GH-242 review_fix "review found a gap"'],
-    "phase",
-  ),
-  entry(
     ["commit"],
     "Create one commit through the commit primitive",
     ["<binary> commit [<ref>] [--phase <phase>] [--from-phase <id>] [--dry-run]"],
@@ -455,11 +416,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ],
       ["--dry-run", "Compute the staging set and message without committing"],
     ],
-    [
-      "<binary> commit",
-      "<binary> commit GH-436 --from-phase PH-04",
-      "<binary> commit --dry-run",
-    ],
+    ["<binary> commit", "<binary> commit GH-436 --from-phase PH-04", "<binary> commit --dry-run"],
     "commit",
   ),
   entry(

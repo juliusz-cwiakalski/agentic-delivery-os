@@ -193,13 +193,16 @@ const workflowCompletionMessage = (input: {
   readonly changeRef: string;
   readonly state: string;
   readonly guards: readonly string[];
-}): { readonly subject: string; readonly body: string } => ({
-  subject: `chore(${input.changeRef}): ${input.state} complete`,
-  body: [
-    ...wrapCommitLine(`State: ${input.state}`),
-    ...wrapCommitLine(`Guards: ${input.guards.join("; ")}`),
-  ].join("\n"),
-});
+}): { readonly subject: string; readonly body: string } => {
+  const guards = input.guards;
+  return {
+    subject: `chore(${input.changeRef}): ${input.state} complete`,
+    body: [
+      ...wrapCommitLine(`State: ${input.state}`),
+      ...wrapCommitLine(`Guards: ${guards.join("; ")}`),
+    ].join("\n"),
+  };
+};
 
 /**
  * The transitions the fold reads: the capsule's own merged with the delivered

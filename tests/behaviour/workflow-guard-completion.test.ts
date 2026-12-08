@@ -27,11 +27,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type {
-  BrandIdentity,
-  CapsuleEvent,
-  CredentialPort,
-} from "@delivery-os/core/contracts";
+import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";

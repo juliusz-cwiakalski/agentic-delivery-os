@@ -358,6 +358,7 @@ import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
+  CONTRACT_SCHEMA_ID,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleEvent,
   type CapsuleEventKind,
@@ -9042,7 +9043,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (gates.length === 0) return undefined;
         return gates.every((entry) => recordOf(entry)?.verdict === "pass");
       };
-      const latestReviewRound = ((): { readonly round: number; readonly pass: boolean } | undefined => {
+      const latestReviewRound = (():
+        | { readonly round: number; readonly pass: boolean }
+        | undefined => {
         let latest: { readonly round: number; readonly pass: boolean } | undefined;
         for (const event of events) {
           if (event.kind !== "review.verdict") continue;
@@ -9113,35 +9116,79 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               });
             })()
           : ([] as readonly string[]);
-      const phaseCommitCache = new Map<string, string | undefined>();
-      // The entry names the phase and a forty-hex phase commit; the commit must
-      // exist, so the link is verified rather than trusted from prose.
-      const phaseCommitOf = async (phaseId: string): Promise<string | undefined> => {
-        if (phaseCommitCache.has(phaseId)) return phaseCommitCache.get(phaseId);
+      type PhaseCompletion = {
+        readonly entry: string | undefined;
+        readonly commit: string | undefined;
+      };
+      const phaseCompletionCache = new Map<string, PhaseCompletion>();
+      // The completion entry names the phase and a forty-hex phase commit; the
+      // commit must exist, so the link is verified rather than trusted from prose.
+      // The entry text is kept beside the commit so stepsComplete can read the
+      // test statement it carries (AC-46).
+      const phaseCompletionOf = async (phaseId: string): Promise<PhaseCompletion> => {
+        const cached = phaseCompletionCache.get(phaseId);
+        if (cached !== undefined) return cached;
         const escaped = phaseId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
         // The completion entry opens by naming the phase and carries its phase
         // commit; a mid-body mention of another phase is never a completion.
         const entryPattern = new RegExp(`^\\s*(?:Plan\\s+)?phase\\s+${escaped}\\b`, "iu");
         const completionEntries = noteTexts.filter(
-          (entry) => entryPattern.test(entry) && /(?:phase commit|complete as commit)/iu.test(entry),
+          (entry) =>
+            entryPattern.test(entry) && /(?:phase commit|complete as commit)/iu.test(entry),
         );
-        let found: string | undefined;
+        let completion: PhaseCompletion = { entry: undefined, commit: undefined };
         for (const entry of completionEntries) {
           const sha = /[0-9a-f]{40}/u.exec(entry)?.[0];
           if (sha === undefined) continue;
           if (await gitBranches.resolveRef({ ref: sha })) {
-            found = sha;
+            completion = { entry, commit: sha };
             break;
           }
         }
-        phaseCommitCache.set(phaseId, found);
-        return found;
+        phaseCompletionCache.set(phaseId, completion);
+        return completion;
       };
-      const legacyChangedPaths = async (): Promise<readonly string[] | undefined> => {
-        const mergeBase = await mergeBaseOf();
-        if (mergeBase === undefined) return undefined;
-        return gitBranches.changedPathsSince({ ref: mergeBase });
+      const phaseCommitOf = async (phaseId: string): Promise<string | undefined> =>
+        (await phaseCompletionOf(phaseId)).commit;
+      // A bounded statement that the tests ran: the word "test" or "suite"
+      // within one line and no more than 160 characters of a result, a test
+      // file, or the word "ran" (AC-46). A completion entry without it is not
+      // the evidence the criterion names.
+      const ENTRY_STATES_TESTS =
+        /\b(?:tests?|suites?)\b[^\n]{0,160}?(?:\bpass(?:ed)?\b|\bfail(?:ed)?\b|\bran\b|\bgreen\b|\bred\b|\bexit\s*[0-9]|\.test\.[cm]?[jt]s)/iu;
+      // The cited commit is in `mergeBase..HEAD`: not reachable from the merge
+      // base and reachable from HEAD, so the merge base and an ancestor-only
+      // commit cannot stand as a phase's own commit (`rev-list --count`).
+      const commitInPhaseRange = async (sha: string, mergeBase: string): Promise<boolean> => {
+        const aheadOfBase = await gitBranches.countCommits({ ref: sha, since: mergeBase });
+        if (aheadOfBase === undefined || aheadOfBase === 0) return false;
+        const aheadOfHead = await gitBranches.countCommits({ ref: sha, since: "HEAD" });
+        return aheadOfHead === 0;
       };
+      // The repository-relative paths one commit touched, read from its own
+      // bounded diff; the paths are the `diff --git` headers.
+      const commitChangedPaths = async (sha: string): Promise<readonly string[] | undefined> => {
+        const read = await gitBranches.readMergedDiff({ squashSha: sha });
+        // A truncated diff cannot prove the declared-path touch either way, so
+        // the fact reads unknown rather than unmet.
+        if (read === undefined || read.truncated) return undefined;
+        const paths: string[] = [];
+        for (const line of read.text.split("\n")) {
+          if (!line.startsWith("diff --git ")) continue;
+          const marker = line.lastIndexOf(" b/");
+          if (marker < 0) continue;
+          let candidate = line.slice(marker + 3);
+          if (candidate.startsWith('"') && candidate.endsWith('"'))
+            candidate = candidate.slice(1, -1);
+          if (candidate.startsWith("b/")) candidate = candidate.slice(2);
+          if (candidate.length > 0) paths.push(candidate);
+        }
+        return paths;
+      };
+      const legacyChangedPaths = async (
+        mergeBase: string,
+      ): Promise<readonly string[] | undefined> =>
+        gitBranches.changedPathsSince({ ref: mergeBase });
       // A declared path inside the change folder is written change-folder-relative
       // (`code-review/review-iter-1.yaml`), and the diff names repository-relative
       // paths, so the folder prefix is resolved once for the fallback test.
@@ -9176,19 +9223,42 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ? values.join(", ")
           : `${values.slice(0, 3).join(", ")} +${values.length - 3} more`;
       // stepsComplete from phase-level evidence: every declared phase names a
-      // verified phase commit and carries every path it declares in the diff.
+      // verified phase commit, states the tests it ran, cites a commit inside
+      // `mergeBase..HEAD` that touched at least one of its declared paths, and
+      // carries every path it declares in the diff (AC-46).
       const missingPhaseCommits: string[] = [];
+      const outOfRangePhaseCommits: string[] = [];
+      const phaseCompletionWithoutTests: string[] = [];
+      const phaseCommitWithoutDeclaredPath: string[] = [];
       const missingDeclaredPaths: string[] = [];
       const stepsCompleteFromPhaseCommits = async (): Promise<boolean | undefined> => {
         if (document.work.phases.length === 0) return undefined;
-        const commits = new Map<string, string | undefined>();
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return undefined;
         for (const phase of document.work.phases) {
-          const sha = await phaseCommitOf(phase.id);
-          commits.set(phase.id, sha);
-          if (sha === undefined) missingPhaseCommits.push(phase.id);
+          const completion = await phaseCompletionOf(phase.id);
+          if (completion.commit === undefined) {
+            missingPhaseCommits.push(phase.id);
+            continue;
+          }
+          if (!ENTRY_STATES_TESTS.test(completion.entry ?? "")) {
+            phaseCompletionWithoutTests.push(phase.id);
+            continue;
+          }
+          if (!(await commitInPhaseRange(completion.commit, mergeBase))) {
+            outOfRangePhaseCommits.push(phase.id);
+            continue;
+          }
+          if (phase.paths.length > 0) {
+            const touched = await commitChangedPaths(completion.commit);
+            if (touched === undefined) return undefined;
+            const touchesDeclaredPath = phase.paths.some((declaredPath) =>
+              pathInDiff(declaredPath.path, touched),
+            );
+            if (!touchesDeclaredPath) phaseCommitWithoutDeclaredPath.push(phase.id);
+          }
         }
-        if (missingPhaseCommits.length > 0) return false;
-        const changed = await legacyChangedPaths();
+        const changed = await legacyChangedPaths(mergeBase);
         if (changed === undefined) return undefined;
         for (const phase of document.work.phases) {
           for (const declaredPath of phase.paths) {
@@ -9197,7 +9267,40 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
           }
         }
-        return missingDeclaredPaths.length === 0;
+        return (
+          missingPhaseCommits.length === 0 &&
+          outOfRangePhaseCommits.length === 0 &&
+          phaseCompletionWithoutTests.length === 0 &&
+          phaseCommitWithoutDeclaredPath.length === 0 &&
+          missingDeclaredPaths.length === 0
+        );
+      };
+      const stepsMissingReason = (): string => {
+        const problems: string[] = [];
+        if (missingPhaseCommits.length > 0) {
+          problems.push(
+            `phase(s) without a verified pm-notes completion commit: ${listOf(missingPhaseCommits)}`,
+          );
+        }
+        if (outOfRangePhaseCommits.length > 0) {
+          problems.push(
+            `phase(s) citing the merge base or a commit outside mergeBase..HEAD: ${listOf(outOfRangePhaseCommits)}`,
+          );
+        }
+        if (phaseCompletionWithoutTests.length > 0) {
+          problems.push(
+            `phase(s) whose completion states no test that ran: ${listOf(phaseCompletionWithoutTests)}`,
+          );
+        }
+        if (phaseCommitWithoutDeclaredPath.length > 0) {
+          problems.push(
+            `phase(s) whose cited commit touches none of its declared paths: ${listOf(phaseCommitWithoutDeclaredPath)}`,
+          );
+        }
+        if (missingDeclaredPaths.length > 0) {
+          problems.push(`path(s) absent from the diff: ${listOf(missingDeclaredPaths)}`);
+        }
+        return problems.join("; ");
       };
       let stepsComplete: boolean | undefined;
       let stepsSource: WorkflowFactSource;
@@ -9217,11 +9320,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         stepsSource = "phase-commits";
         stepsReason =
           stepsComplete === true
-            ? `every phase (${document.work.phases.length}) names a verified phase commit and every declared path is in the diff`
+            ? `every phase (${document.work.phases.length}) names a verified phase commit, states the tests it ran, cites a commit in mergeBase..HEAD touching a declared path, and every declared path is in the diff`
             : stepsComplete === false
-              ? missingPhaseCommits.length > 0
-                ? `phase(s) without a verified pm-notes completion commit: ${listOf(missingPhaseCommits)}`
-                : `path(s) absent from the diff: ${listOf(missingDeclaredPaths)}`
+              ? stepsMissingReason()
               : "the merge base or the changed paths could not be read";
       }
       // handoversConfirmed per required phase: a confirmed entry is an event
@@ -9390,7 +9491,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         reason: string,
       ): void => {
         if (value !== undefined) facts[key] = value;
-        observations.push({ id: key, met: value === undefined ? "unknown" : value, source, reason });
+        observations.push({
+          id: key,
+          met: value === undefined ? "unknown" : value,
+          source,
+          reason,
+        });
       };
       put(
         "ticketBound",
@@ -9412,19 +9518,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? `the contract records ${document.facts.length} diagnosis fact(s) and every active flag is classified`
             : `active flag(s) without a change.classified event: ${listOf(unconfirmedFlags)}`,
       );
-      put(
-        "contractValidated",
-        true,
-        "contract",
-        "the contract parses as change.contract.v1",
-      );
+      put("contractValidated", true, "contract", `the contract parses as ${CONTRACT_SCHEMA_ID}`);
       put("lintPasses", lintPasses, "events", gateReason(lintPasses, "lint change"));
-      put(
-        "preflightPassed",
-        preflightPassed,
-        "events",
-        gateReason(preflightPassed, "preflight"),
-      );
+      put("preflightPassed", preflightPassed, "events", gateReason(preflightPassed, "preflight"));
       put(
         "noMaterialFinding",
         noMaterialFinding,

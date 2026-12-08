@@ -5679,8 +5679,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
       extension === undefined ? options.phase : { ...options.phase, commit: extension };
     const committedPhaseRuntime = { ...phaseRuntime };
     // GH-436 DEC-11: the `phase` family is retired from the composed surface and
-    // no alias is mounted. The delivered completion engine stays an internal
-    // seam for `commit --phase`; `workflow` owns the lifecycle verbs.
+    // no alias is mounted. The phase runtime and its plan-disclosure extension
+    // stay composed for the commit runtime's read seam; `commit --phase` records
+    // no lifecycle completion and `workflow` owns the lifecycle verbs.
     if (options.commit !== undefined && extension !== undefined) {
       commands.commit = createCommitCommandDefinition(
         createCommitCommandRuntime(options.commit, {

@@ -572,11 +572,23 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
   });
   // The phase and the step name the plan's position only in delivery; a review
   // or a definition-of-done round reads the state and the judgment instead.
-  const phaseShown = fold.state === "delivery" ? (position?.phase ?? phase) : undefined;
+  // A lane whose delivery facts come from phase commits holds no step event, so
+  // its ledger projection would contradict those met facts; the unbackfilled
+  // position is suppressed rather than printed beside them (AC-47).
+  const positionFromUnbackfilledLedger =
+    input.factSource === "phase-commits" && steps.done.length === 0;
+  const phaseShown =
+    fold.state === "delivery" && !positionFromUnbackfilledLedger
+      ? (position?.phase ?? phase)
+      : undefined;
+  const stepShown =
+    fold.state === "delivery" && position !== undefined && !positionFromUnbackfilledLedger
+      ? position.step
+      : undefined;
   const base = {
     state: fold.state,
     ...(phaseShown === undefined ? {} : { phase: phaseShown }),
-    ...(fold.state === "delivery" && position !== undefined ? { step: position.step } : {}),
+    ...(stepShown === undefined ? {} : { step: stepShown }),
     agent,
     ...(bundle === undefined ? {} : { bundle }),
     guards: WORKFLOW_STATE_GUARDS[fold.state],
