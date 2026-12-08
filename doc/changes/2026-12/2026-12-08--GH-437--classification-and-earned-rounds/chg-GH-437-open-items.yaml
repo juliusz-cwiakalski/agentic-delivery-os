@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-437"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-55d6868002032d2d2b0edfaf593b8032"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Sign off the protected-path flag for GH-437 (T4): the change creates the repository surface map, which the map itself declares a protected path, and decision 38 lets a map-touching change widen a pattern and never narrow one. The contract carries protected-path and AC-05/AC-06 enforce it; this gate asks for the owner's signature on the map's first declared pattern set."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-08T19:57:17.739Z"
+decisions: []
