@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -168,7 +168,21 @@ decisions:
    default: "Two seats whose resolved model value is equal are the same class, and the second seat is refused"}
 proofs:
   obligations: []
-  tests: []
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/workflow-shape.test.ts", case: "the shape follows the stored flags and phase count"}
+    - {id: "TC-02", path: "tests/behaviour/contract-classify-propose.test.ts", case: "a proposal names its source and writes nothing"}
+    - {id: "TC-03", path: "tests/behaviour/contract-classify-correction.test.ts", case: "a PM correction is recorded with its VFACT-"}
+    - {id: "TC-04", path: "tests/behaviour/surface-map-merge-base.test.ts", case: "the map read is the merge-base read"}
+    - {id: "TC-05", path: "tests/checks/surface-map-narrowing.test.ts", case: "a removed pattern is a narrowing unless a broader pattern covers it"}
+    - {id: "TC-06", path: "tests/checks/surface-map-ci-check.test.ts", case: "the aggregate check reports a mapped surface the contract does not flag"}
+    - {id: "TC-07", path: "tests/behaviour/context-bundle-light-coder.test.ts", case: "a light coder bundle carries the ticket and the card"}
+    - {id: "TC-08", path: "tests/behaviour/review-escalation.test.ts", case: "a material finding names the flag and a severity word names none"}
+    - {id: "TC-09", path: "tests/behaviour/obligation-mutate.test.ts", case: "the mutation runs in a copy and leaves the source unchanged"}
+    - {id: "TC-10", path: "tests/checks/reader-prompt-surface.test.ts", case: "the pre-code reader reproduces and the reviewer mutates"}
+    - {id: "TC-11", path: "tests/checks/reviewer-second-seat.test.ts", case: "the second seat is security-only in round one"}
+    - {id: "TC-12", path: "tests/behaviour/review-rounds-earned.test.ts", case: "a round after a non-material round is refused"}
+    - {id: "TC-13", path: "tests/checks/surface-map-replay.test.ts", case: "the replay reports the flagged share"}
+    - {id: "TC-14", path: "tests/checks/t4-current-truth.test.ts", case: "current truth names the three shapes and no tier selection"}
 work:
   phases:
     - id: "PH-01"
