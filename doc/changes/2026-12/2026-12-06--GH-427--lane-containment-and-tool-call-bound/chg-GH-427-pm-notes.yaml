@@ -11,7 +11,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-08T21:23:46.357Z }
   dor_check: { started: null, completed: 2026-12-08T23:17:14.669Z }
   delivery: { started: null, completed: 2026-12-08T23:19:36.341Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-08T23:32:10.314Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
