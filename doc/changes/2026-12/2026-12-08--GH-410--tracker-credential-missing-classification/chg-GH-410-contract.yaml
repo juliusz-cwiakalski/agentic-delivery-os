@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 16
+revision: 17
 generatedBy: "contract set@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
 goal:
-  statement: "A command that issues a tracker request names a missing or rejected tracker credential instead of reporting provider.payload.invalid: an absent credential refuses before any request with config.credential.missing, while a 401/403 is a post-response rejection classified provider.auth.rejected; both exit 1 and name the identifier-only source and the operation, while a malformed authenticated answer stays the adapter-local provider.payload.invalid at exit 2; the mapping covers the work-item observation, the merged-request read and a tracker write, so a closeout write refusal is the credential identity at exit 1 and never closeout.write.failed at exit 2."
+  statement: "A command that issues a tracker request names a missing or rejected tracker credential instead of reporting provider.payload.invalid: an absent credential refuses before any request with config.credential.missing, while a 401/403 is a post-response rejection classified provider.auth.rejected at the acting-command edges (the observation read, the merged-request read and the closeout write); the primitive get and send keep provider.payload.invalid with httpStatus so status keeps its adapter-local class and exit 0; both credential identities exit 1 and name the identifier-only source and the operation, while a malformed authenticated answer stays provider.payload.invalid at exit 2, and a closeout write refusal is the credential identity at exit 1 and never closeout.write.failed at exit 2."
   docs:
     - "doc/spec/features/feature-result-contract.md"
     - "doc/spec/features/feature-adapter-ports.md"
@@ -16,26 +16,28 @@ goal:
     - "doc/spec/features/feature-commit-primitive.md"
     - "doc/spec/features/feature-blockers.md"
     - "doc/spec/features/feature-provider-client-seeds.md"
+    - "doc/spec/features/feature-status-digest.md"
   scope:
     in:
       - "Carry the classified credential identity and its identifier-only projection on the GitHub work-item observation read, beside the normalized work item."
-      - "Map a tracker 401/403 to provider.auth.rejected and keep a malformed authenticated 200 as provider.payload.invalid."
-      - "Carry the same identity across the merged-request read and the tracker write path, so threadStep and a closeout write refuse at exit 1 with the credential identity, never provider.payload.invalid or closeout.write.failed at exit 2."
+      - "Classify a tracker 401/403 as provider.auth.rejected at the acting-command edges (the observation read, findMergedDeliveryRequest and the closeout write adapter), while get and send keep provider.payload.invalid with httpStatus for every non-2xx including 401/403."
+      - "Keep the status source class adapter-local: a 401/403 on a status source stays failureClass provider.payload.invalid, never an error-table identity, with status exit 0 and unchanged digest lines."
+      - "Map a closeout write credential failure to the credential identity at exit 1, never closeout.write.failed at exit 2, and keep a malformed authenticated write response as provider.payload.invalid."
       - "Render a trusted, source-named credential refusal from closeout and queue reconcile at exit 1 with zero requests."
       - "Prove every tracker-reading acting surface classifies identically and every non-reading surface issues zero tracker requests."
-      - "Reconcile the result-contract, adapter-ports, closeout, scheduling, workflow, commit, blockers and provider-client-seeds pages and record the lockstep changeset."
+      - "Reconcile the result-contract, adapter-ports, closeout, scheduling, workflow, commit, blockers, provider-client-seeds and status-digest pages and record the lockstep changeset."
     interfaces:
       - {id: "API-01", surface: "GithubClient.readWorkItemObservation and listBlockedByDependents", impact: "modified", contract: "A credential resolution failure carries config.credential.missing with its identifier-only source/reason/remedy projection on the invalid observation; a 401/403 carries provider.auth.rejected; a malformed authenticated 2xx stays invalid with no credential code."}
       - {id: "API-02", surface: "closeout refusal for a tracker credential failure", impact: "modified", contract: "Exits 1 with config.credential.missing (absence) or provider.auth.rejected (401/403), names the identifier-only source and the closeout target read, sends zero requests, and never returns provider.payload.invalid for a credential failure."}
       - {id: "API-03", surface: "queue reconcile tracker read", impact: "modified", contract: "Surfaces the carried credential code at its declared domain kind and exit, with a bounded identifier-only summary naming the source, and appends nothing."}
-      - {id: "API-5", surface: "GithubClient get and send, findMergedDeliveryRequest, and the closeout write runner", impact: "modified", contract: "A 401/403 carries provider.auth.rejected with httpStatus preserved; the merged-request read preserves that code so threadStep refuses at exit 1; a closeout write credential failure exits 1 with the credential identity, never closeout.write.failed at exit 2, while a malformed authenticated write response stays provider.payload.invalid."}
+      - {id: "API-5", surface: "GithubClient get and send, findMergedDeliveryRequest, the closeout write adapter and runCloseout", impact: "modified", contract: "get and send keep provider.payload.invalid with httpStatus for every non-2xx including 401/403; findMergedDeliveryRequest carries provider.auth.rejected for a 401/403 so threadStep refuses at exit 1; the closeout write adapter maps a provider write 401/403 to a CloseoutWriteOutcome code provider.auth.rejected and runCloseout returns that identity at exit 1, never closeout.write.failed at exit 2; a malformed authenticated write response stays provider.payload.invalid at exit 2."}
   nonGoals:
     - {id: "NG-01", statement: "No legacy definitions installer work (#415)."}
     - {id: "NG-02", statement: "No pm-liveness flake work and no queue orphan-lease work."}
     - {id: "NG-03", statement: "No cloud or private-part surface, name, or dependency."}
     - {id: "NG-04", statement: "No new credential strategy or store and no change to ADR-0014; the resolution path itself is unchanged."}
     - {id: "NG-05", statement: "No new error-table row; config.credential.missing and provider.auth.rejected are reused."}
-    - {id: "NG-06", statement: "No change to status behaviour and no change to commit or blockers, which read no tracker surface."}
+    - {id: "NG-06", statement: "No change to status behaviour: get and send stay provider.payload.invalid with httpStatus, so a status source that answers 401/403 keeps failureClass provider.payload.invalid, status exits 0 and its digest lines are unchanged."}
     - {id: "NG-07", statement: "No CI workflow, CI job, or CI-topology pin change."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given the declared tracker credential reference github-read resolves as absent (GITHUB_TOKEN unset or empty), when closeout runs against a change whose tracker work item must be read, then it exits 1 with config.credential.missing before any provider request, the refusal names the source literal:GITHUB_TOKEN and the closeout target read with no credential value, and the injected counting transport records zero requests."}
