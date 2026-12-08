@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -244,8 +244,8 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Derive the proposed flags from the surface, history and coverage"
-      goal: "The tool proposes flags from the map, the delivered changes' declared paths and a coverage run, and the PM confirms; a correction is recorded with its reason."
-      criteria: ["AC-02", "AC-03"]
+      goal: "The tool proposes flags from the map, the delivered changes' declared paths and a coverage run at intake and at review, and the PM confirms; a correction is recorded with its reason."
+      criteria: ["AC-02", "AC-03", "AC-15"]
       paths:
         - {path: "packages/core/src/domain/flag-proposal.ts", edit: "add"}
         - "packages/core/src/domain/index.ts"
@@ -256,6 +256,7 @@ work:
         - ".jaiship/config.yaml"
         - {path: "tests/behaviour/contract-classify-propose.test.ts", edit: "add"}
         - {path: "tests/behaviour/contract-classify-correction.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-classify-intake-review.test.ts", edit: "add"}
         - "tests/behaviour/contract-cli-classify.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
@@ -271,6 +272,9 @@ work:
         - id: "PH-02-S03"
           action: "Record each PM correction through the delivered classify write with its VFACT- or owner answer, and refuse a removal without one"
           verify: [{cite: "typecheck"}]
+        - id: "PH-02-S04"
+          action: "Serve the same stateless proposal at intake from the ticket's named paths and at review from the diff against the same merge-base map, so the review read reports a mapped path the contract does not flag without writing"
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01"]
       handover:
@@ -279,7 +283,7 @@ work:
     - id: "PH-03"
       title: "Read the surface map in lint and in the aggregate CI check"
       goal: "lint change and a new aggregate-chain check read the map from the merge base and raise the two map codes; the draft map is replayed over past diffs."
-      criteria: ["AC-04", "AC-06", "AC-13"]
+      criteria: ["AC-04", "AC-05", "AC-06", "AC-13"]
       paths:
         - "packages/core/src/domain/lint-change.ts"
         - {path: "packages/core/src/domain/surface-map.ts", edit: "add"}
@@ -294,37 +298,50 @@ work:
         - "tests/checks/ci-checks.test.ts"
         - "tests/checks/license-ci-binding.test.ts"
         - "tests/checks/privacy-ci-wiring.test.ts"
+        - "tests/gate/gate-wiring-invariants.test.ts"
+        - "tests/gate/changeset-precheck-wiring.test.ts"
+        - "tests/checks/milestone-gate.test.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
         - "package.json"
         - "doc/spec/features/feature-result-contract.md"
         - "doc/spec/features/feature-change-write-transaction.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
       steps:
         - id: "PH-03-S01"
-          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed"
+          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed, reading the owner's sign-off from the delivered change.classified event that blockers answer --flag appends"
           verify: [{cite: "typecheck"}]
         - id: "PH-03-S02"
-          action: "Add the surface-map check to the aggregate chain and update the three exact-chain pins"
+          action: "Add the surface-map check to the aggregate chain and update the six chain pins (the three check suites and the three gate suites), re-pinning the chain statement in feature-quality-gates-and-pr.md"
           verify: [{cite: "ci-checks"}]
         - id: "PH-03-S03"
           action: "Replay the past diffs against the draft map and report the flagged share with the map version and the corpus"
           verify: [{cite: "typecheck"}]
+        - id: "PH-03-S04"
+          action: "Change the two map rows' consequence and hint in the error table from the not_landed T4 deferral to landed and move the two pin suites with them"
+          verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
       dependsOn: ["PH-01"]
       handover:
-        required: false
-        nextInputs: []
+        required: true
+        nextInputs: ["The replay's flagged share with the map version and the corpus"]
     - id: "PH-04"
       title: "Make the light shape's coder the first reader"
-      goal: "A light change runs no pre_code_read, the coder bundle carries the ticket and the card, and a card that leaves a ticket check uncovered is refused."
-      criteria: ["AC-01", "AC-07"]
+      goal: "A light change runs no pre_code_read, the coder bundle carries the ticket and the card, a card that leaves a ticket check uncovered is refused, and the verifier's required set derives from the shape."
+      criteria: ["AC-01", "AC-07", "AC-16"]
       paths:
         - "packages/core/src/domain/context-bundle.ts"
         - "packages/core/src/contracts/context-bundle.ts"
         - "packages/core/src/domain/workflow-state.ts"
         - "packages/core/src/contracts/workflow.ts"
+        - "packages/cli/src/commands/phase.ts"
+        - "packages/core/src/domain/pm-notes-lint.ts"
         - {path: "tests/behaviour/context-bundle-light-coder.test.ts", edit: "add"}
         - {path: "tests/behaviour/workflow-shape.test.ts", edit: "add"}
+        - {path: "tests/behaviour/verify-change-shape-variant.test.ts", edit: "add"}
         - "tests/behaviour/context-bundle-mandatory-set.test.ts"
         - "tests/behaviour/context-bundle-envelope.test.ts"
         - "doc/spec/features/feature-context-bundle.md"
@@ -334,7 +351,10 @@ work:
           action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
-          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it"
+          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision that needs a record as phased"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S03"
+          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01"]
@@ -426,7 +446,7 @@ work:
         nextInputs: []
     - id: "PH-07"
       title: "Write the reader prompts through the toolsmith and regenerate the plugin"
-      goal: "The pre-code reader reproduces, the reviewer mutates, the second seat is security-only in round 1, and the plugin is regenerated from the authored source."
+      goal: "The pre-code reader reproduces, the reviewer mutates, the second seat is security-only in round 1 and refuses an equal model read from the seat rows, and the plugin is regenerated from the authored source."
       criteria: ["AC-10", "AC-11"]
       paths:
         - ".opencode/agents/readiness-reviewer.md"
@@ -437,6 +457,7 @@ work:
         - ".opencode/commands/review.md"
         - ".opencode/commands/run-plan.md"
         - ".opencode/README.md"
+        - {path: ".jaiship/config.yaml", access: "read"}
         - ".ados-claude/agents/readiness-reviewer.md"
         - ".ados-claude/agents/reviewer.md"
         - ".ados-claude/agents/pm.md"
@@ -468,6 +489,10 @@ work:
       criteria: ["AC-14"]
       paths:
         - "doc/spec/features/"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-plan-schema.md"
         - "doc/guides/change-lifecycle.md"
         - "doc/guides/definition-of-ready.md"
         - "doc/guides/opencode-agents-and-commands-guide.md"
@@ -483,7 +508,7 @@ work:
           action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides"
           verify: [{cite: "help-pages"}]
         - id: "PH-08-S02"
-          action: "Update the reference pages, the command registry, the index rows and the glossary, and remove the tier selection"
+          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, and state the sign-off carrier"
           verify: [{cite: "help-pages"}]
       verify: [{cite: "help-pages"}]
       dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07"]
@@ -500,6 +525,7 @@ work:
         - {path: "tests/checks/reader-prompt-surface.test.ts", edit: "add"}
         - {path: "tests/checks/reviewer-second-seat.test.ts", edit: "add"}
         - {path: "tests/checks/t4-current-truth.test.ts", edit: "add"}
+        - {path: ".jaiship/config.yaml", access: "read"}
         - "tests/checks/contract-plugin-current.test.ts"
         - "tests/checks/agent-role-conformance.test.ts"
         - {path: ".changeset/gh-437-classification-and-earned-rounds-minor.md", edit: "add"}
@@ -512,7 +538,7 @@ work:
           action: "Prove the new families through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
           verify: [{cite: "prompt-inventory"}]
         - id: "PH-09-S03"
-          action: "Author the three static checks the reader prompts and the current truth need"
+          action: "Author the three static checks the reader prompts and the current truth need, including the second-seat check that resolves both seats from .jaiship/config.yaml and refuses an equal model"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
       dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
