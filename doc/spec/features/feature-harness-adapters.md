@@ -75,7 +75,9 @@ product's default state root `~/.jaiship-state/*` and `/**`, beside the matching
 `read` allows and `edit` denies (TDR-0089 C-1). Rules are ordered and the last match
 wins. The delivered containment covers a lane's `read`, `grep` and `edit` of an
 external path: `external_directory` is checked before the tool's own action, and a
-denial names the external directory boundary (`<dir>/*`). The worktree and its
+denial reads `Permission denied: external_directory`, the tool's failure header
+naming the target path while the permission message itself prints no literal
+directory string. The worktree and its
 `tmp` are inside the location, so they need no rule; the state root is outside the
 worktree, so only the committed allow reaches it. A state root resolved outside
 the default — an absolute `<PREFIX>_STATE_DIR` override, a repository-local

@@ -134,9 +134,10 @@ the same procedure above with `<host root>` meaning the override path.
 lane configuration's permission block allows only the default `~/.jaiship-state/**`
 (TDR-0089 C-2/D2). A host root resolved through an absolute `<PREFIX>_STATE_DIR`
 override, a repository-local default, or the prior identity's root is outside that
-static allow, so a lane's read, grep and edit tools are denied there with the
-external directory named. The typed commands still open the resolved root; the
-confinement is the harness tool surface. The operator remedy is to extend the
+static allow, so a lane's read, grep and edit tools are denied there with
+`Permission denied: external_directory`, the tool's failure header naming the
+target path. The typed commands still open the resolved root; the confinement is
+the harness tool surface. The operator remedy is to extend the
 committed `.opencode/opencode.jsonc` block with the resolved root in a later
 change, or to run the lane without the override after moving the prior root with
 `install migrate`. Shell, glob and list are not contained and the withdrawn
