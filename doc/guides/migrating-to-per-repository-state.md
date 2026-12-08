@@ -140,9 +140,11 @@ confinement is the harness tool surface. The operator remedy is to extend the
 committed `.opencode/opencode.jsonc` block with the resolved root in a later
 change, or to run the lane without the override after moving the prior root with
 `install migrate`. Shell, glob and list are not contained and the withdrawn
-tool-call bound's live source is absent on the installed `2.3.2` store; each is a
-residual tracked by #468 with its refuting evidence on the
-[harness adapters page](../spec/features/feature-harness-adapters.md#lane-containment-permissions).
+tool-call bound's live source is absent on the installed `2.3.2` store: a live
+`bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`; an
+external `glob /etc/*.conf` returned `0 matches` with no refusal and no directory
+named; the harness exposes no list tool; and the store keeps `session_part` empty
+with live data in `session_message`. #468 tracks each residual.
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
 variable, with its unchanged precedence: that variable first, then the

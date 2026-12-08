@@ -381,7 +381,12 @@ top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loade
 by the harness from the lane's worktree, not a product configuration key in this
 catalog (TDR-0089 C-1). Shell, glob, list and the withdrawn `lane.tool-call-bound`
 running-part read are #468 residuals, not configuration: no such key is declared,
-defaulted, or read. See [Harness Adapters](feature-harness-adapters.md#lane-containment-permissions).
+defaulted, or read. The reference-host check on harness `2.3.2` refuted each: a
+live `bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`;
+an external `glob /etc/*.conf` returned `0 matches` with no refusal and no
+directory named; no list tool exists; and `session_part` holds 0 rows with live
+data in `session_message`. #468 tracks each residual. See
+[Harness Adapters](feature-harness-adapters.md#lane-containment-permissions).
 
 ## The lane configuration branch
 

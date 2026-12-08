@@ -61,9 +61,11 @@ resolved root; the confinement is the harness tool surface only. The operator
 remedy is to extend the committed block with the resolved root in a later change,
 or to run the lane without the override after migrating the prior root with
 `install migrate`. Shell, glob and list are not contained and the withdrawn
-tool-call bound's live source is absent on the installed `2.3.2` store; each is a
-residual tracked by #468 with its refuting evidence on the
-[harness adapters page](feature-harness-adapters.md#lane-containment-permissions).
+tool-call bound's live source is absent on the installed `2.3.2` store: a live
+`bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`; an
+external `glob /etc/*.conf` returned `0 matches` with no refusal and no directory
+named; the harness exposes no list tool; and the store keeps `session_part` empty
+with live data in `session_message`. #468 tracks each residual.
 
 The append-only, schema-versioned JSONL ledger is the single durable truth. The declared driver kinds select only the read/index strategy over that same ledger: `jsonl` reads by verified scan, `sqlite` maintains a disposable derived index that is rebuilt from verified ledger truth whenever it is missing, corrupt, or divergent. No operation, result, or type on the public port discriminates by driver kind.
 

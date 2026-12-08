@@ -501,3 +501,52 @@ notes:
       what the probe shows, not from what the documentation promises."
     type: retro
     date: "2026-12-08"
+  - text: "PH-03 (Remove the refuted tool-call-bound mechanisms and their tests)
+      completed across commits bac9ed1d1 (the bound rule, catalog/defaults key,
+      contracts, dispatch evaluation and terminate arm, transcript projection,
+      production/edge wiring removed), 48bd12d3b (the bound tests deleted, the
+      invariant and fixture expectations reverted, and the operator note and
+      current-truth pages freed of the bound) and a5be618c0 (the final operator
+      bound bullet removed). The lifecycle-phase command committed these on the
+      branch while the coder worked, so the phase's content is split across
+      those three commits; the delivered read/grep/edit block and the seat state
+      stanza are untouched. Focused runs: TC-01 tests/checks/harness-lane-
+      containment.test.ts + TC-03 tests/checks/seat-prompts-name-state.test.ts
+      26 pass / 0 fail; config-lane, config-schema, dispatch-contract-invariance
+      and content-inventory 106 pass / 0 fail. Verify gates: ts-typecheck pass
+      exit 0, ts-lint pass exit 0 (180 warnings, 0 errors), ts-format pass exit
+      0, ts-invariants pass (21 static checks plus seat-binding and
+      v1-frontmatter), exports-parity pass, doc-distribution-guard pass (96
+      docs, no drift). Deleted: packages/core/src/domain/dispatch-tool-call.ts,
+      tests/behaviour/dispatch-tool-call-bound.test.ts and
+      tests/checks/tool-call-bound-default.test.ts; reverted the lane key and
+      fixture expectations (catalog, defaults, operator baseline 102->101, port
+      contract inventory, content inventory) and the dispatch-tool-call module
+      from the no-shell-dispatch surface."
+    type: info
+    date: "2026-12-08"
+  - text: "PH-04 (Reconcile the narrowed pages, record the residuals, and close
+      the release) completed at commit 597aaf52a. Reconciled the six narrowed
+      pages and the changeset: harness-adapters states the read/grep/edit block
+      and names shell, glob, list and the withdrawn bound's live source as #468
+      residuals with the reference-host refuting evidence; state-layer and the
+      per-repository-state migration guide state the default-root-only allow and
+      the override limitation in the read/grep/edit scope with the residuals;
+      config-layer states the key-free containment; agents-and-commands already
+      carries the state stanza and TC-03; the operator note gains the shell/glob/
+      list/bound residual (Nine limits). The changeset description now states
+      the narrowed change and names the residuals. TDR-0089 and the decision
+      index already record the narrowed scope and #468 at commit 574fc3914, so
+      they needed no edit. Gates: doc-distribution-guard pass (96 docs, no
+      drift); ts-invariants pass (21 static checks plus seat-binding 0 findings
+      and v1-frontmatter 42 definitions 0 violations); ts-aggregate pass exit 0
+      on the committed tree at 597aaf52a (lint/format/typecheck/build pass, bun
+      battery 15138 pass / 4 skip / 0 fail across 1786 files in 1822.24 s,
+      boundaries, memory, forbidden-literals, new-code-naming, vocabulary-prose,
+      namespace-tree, id-prefix-register, prompt-conformance, help-guide and
+      exports-parity all pass). PH-04-S02, the PM's reference-host manual check
+      of the delivered read/grep/edit arms from a scratch worktree at the
+      branch tip, is handed over and was not performed by the coder. No product
+      behaviour beyond the contract was added."
+    type: info
+    date: "2026-12-08"
