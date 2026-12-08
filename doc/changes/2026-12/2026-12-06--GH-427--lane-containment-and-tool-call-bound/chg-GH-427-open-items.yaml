@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-427"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d443ba707b5a0b8a37d6fc61599e8d41"
+  key: "idem-e9d4446c519009e9b5acbee5e633347c"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "DoR iteration 3 returned NOT_READY with two mechanical majors. (a) TDR-0089 still states the running-part store shape as verified on installed 2.3.2 in three places while its own Evidence labels it an assumption with no live store read; the record and the contract must say one thing. (b) tests/checks/harness-lane-containment.test.ts exempts the state root in isExternal, so the committed state-root allow rules are never evaluated and AC-01's state-root readability is unproven. Both fixes are scoped and mechanical. Approve one fourth remediation and readiness iteration, or stop for human remediation?"
-    owner: "juliusz-cwiakalski"
-    askedAt: "2026-12-06T21:42:42.310Z"
-    expires: "2026-12-07T06:00:00Z"
-    default: "approve one fourth remediation and readiness iteration"
+questions: []
 decisions: []
