@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 4
-generatedBy: "contract add@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -151,6 +151,27 @@ proofs:
     - {id: "TC-15", path: "tests/behaviour/spend-report-consumers.test.ts", case: "the status digest section 8 block, metrics, the brief, spend change and the retro evidence pass each state the report's total, basis and unit for one fixture"}
 work:
   phases:
+    - id: "PH-08"
+      title: "Write the acceptance suite before implementation"
+      goal: "Every criterion has an executable acceptance case before any implementation phase runs, and every implementation phase depends on this one."
+      criteria: ["AC-12"]
+      paths:
+        - {path: "tests/behaviour/spend-acceptance.test.ts", edit: "add"}
+        - {path: "tests/behaviour/provider-budget-acceptance.test.ts", edit: "add"}
+        - {path: "tests/behaviour/harness-attribution-acceptance.test.ts", edit: "add"}
+      steps:
+        - id: "PH-08-S01"
+          action: "Write one acceptance case per criterion at the phase's declared paths, each case stated from the criterion alone and never from a planned implementation"
+          verify: [{cite: "structure"}]
+        - id: "PH-08-S02"
+          action: "Run the acceptance suite on the pre-implementation tree and record every case red, so each implementation phase has a failing leg to turn green"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "structure"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The acceptance cases each implementation phase turns green"]
+      executor: "acceptance-author"
     - id: "PH-01"
       title: "Extend the spend, telemetry and provider contracts"
       goal: "The reconciled basis, the cost unit and the unreconciled gate have a typed home, and every closed set moves with its pins."
@@ -181,7 +202,7 @@ work:
           action: "Move every closed-set pin with the constants: the contract inventory fixture, the cause taxonomy row with its subject and attributable flag, the evidence-bounds suite that fixes the 15 and 18 field allowlists, the spend and telemetry contract suites, the content inventory and the port inventory"
           verify: [{cite: "structure"}]
       verify: [{cite: "typecheck"}, {cite: "structure"}]
-      dependsOn: []
+      dependsOn: ["PH-08"]
       handover:
         required: true
         nextInputs: ["The contract members PH-02 and PH-03 consume", "The closed-set positions PH-03 maps"]
@@ -222,14 +243,14 @@ work:
           action: "Keep the read side one measurement path: the fold opens no store and the metrics block cites the same report, proven by the read-contract and determinism suites"
           verify: [{cite: "spend-suite"}]
       verify: [{cite: "typecheck"}, {cite: "spend-suite"}, {cite: "metrics-suite"}]
-      dependsOn: ["PH-01"]
+      dependsOn: ["PH-01", "PH-08"]
       handover:
         required: true
         nextInputs: ["The report members the gate projects", "The unit statement the digests carry"]
     - id: "PH-03"
-      title: "Fail the budget gate closed on unreconciled spend"
+      title: "Enforce a closed budget gate on unreconciled spend"
       goal: "The gate measures the reconciled figure and parks with the typed reason when it cannot."
-      criteria: ["AC-05", "AC-06"]
+      criteria: ["AC-05", "AC-06", "AC-13"]
       paths:
         - "packages/core/src/provider/budgets.ts"
         - "packages/core/src/provider/announcements.ts"
@@ -238,6 +259,7 @@ work:
         - "packages/core/src/provider/simulate.ts"
         - "packages/cli/src/edge.ts"
         - {path: "tests/behaviour/provider-budget-unreconciled.test.ts", edit: "add"}
+        - {path: "tests/behaviour/provider-park-compat.test.ts", edit: "add"}
         - "tests/behaviour/provider-budgets.test.ts"
         - "tests/behaviour/provider-announcements.test.ts"
         - "tests/behaviour/provider-parks.test.ts"
@@ -256,8 +278,11 @@ work:
         - id: "PH-03-S03"
           action: "Project the reconciliation claim and the reconciled figures across the one spend-totals port, and carry the claim in the simulate fixture so an offline evaluation states what it measured"
           verify: [{cite: "provider-suite"}]
+        - id: "PH-03-S04"
+          action: "Read a park record and its announcement carrying the new cause back through the delivered delivery.provider.park.v1 and announcement readers, keeping the schema identity at v1 and changing no reader validation, so no migration is needed"
+          verify: [{cite: "provider-suite"}]
       verify: [{cite: "typecheck"}, {cite: "provider-suite"}]
-      dependsOn: ["PH-01", "PH-02"]
+      dependsOn: ["PH-01", "PH-02", "PH-08"]
       handover:
         required: true
         nextInputs: ["The gate outcome and the announcement the status surfaces render"]
@@ -282,7 +307,7 @@ work:
           action: "Disclose a surviving truncation with its bound and the omitted count read from the store's own index, and seed the store fixture with a switch-heavy session whose usage rows are within the usage bound"
           verify: [{cite: "harness-suite"}]
       verify: [{cite: "typecheck"}, {cite: "harness-suite"}]
-      dependsOn: ["PH-01"]
+      dependsOn: ["PH-01", "PH-08"]
       handover:
         required: true
         nextInputs: ["The capture shape the attribution phase folds"]
@@ -307,10 +332,39 @@ work:
           action: "Fold a spawned seat's stream through the production sink into the report and prove the work item, phase, role and model rows with the lane disclosed absent"
           verify: [{cite: "harness-suite"}]
       verify: [{cite: "typecheck"}, {cite: "harness-suite"}]
-      dependsOn: ["PH-02", "PH-04"]
+      dependsOn: ["PH-02", "PH-04", "PH-08"]
       handover:
         required: true
         nextInputs: ["The reported attribution the reviewer reads", "The lane residual the spec page states"]
+    - id: "PH-09"
+      title: "Align every consumer of the reconciled report"
+      goal: "The status digest's section 8 telemetry block, the metrics dispatch block, the brief, spend change and the retro evidence pass state the same figure and the same basis as the report they consume."
+      criteria: ["AC-15"]
+      paths:
+        - "packages/core/src/domain/status.ts"
+        - "packages/core/src/domain/metrics.ts"
+        - "packages/core/src/domain/metrics-text.ts"
+        - "packages/core/src/domain/brief.ts"
+        - "packages/core/src/domain/spend-change.ts"
+        - "packages/core/src/domain/spend-change-text.ts"
+        - "packages/core/src/domain/retro.ts"
+        - {path: "tests/behaviour/spend-report-consumers.test.ts", edit: "add"}
+        - "tests/behaviour/brief-spend-citation.test.ts"
+        - "tests/behaviour/spend-change-landed.test.ts"
+        - "tests/behaviour/metrics-dispatch.test.ts"
+        - "tests/behaviour/retro-collect.test.ts"
+      steps:
+        - id: "PH-09-S01"
+          action: "Cite the one report in the status digest's section 8 telemetry block, the metrics dispatch block and the brief, so each states the same total, the same basis and the same unit as the report"
+          verify: [{cite: "metrics-suite"}]
+        - id: "PH-09-S02"
+          action: "Carry the same basis and unit statement through spend change and the retro evidence pass, and assert each consumer's figure against the report for one fixture"
+          verify: [{cite: "spend-suite"}]
+      verify: [{cite: "typecheck"}, {cite: "spend-suite"}, {cite: "metrics-suite"}]
+      dependsOn: ["PH-02", "PH-03", "PH-08"]
+      handover:
+        required: true
+        nextInputs: ["The consumer figures the release proof reads"]
     - id: "PH-06"
       title: "Reconcile the current truth with the reconciled basis"
       goal: "Every current-truth page states the rule this change ships, and the retired rule is absent."
@@ -338,19 +392,20 @@ work:
           action: "Add the doc-conformance re-pin row whose stale column holds the retired outside-at-exit-0 sentence and whose required column holds the reconciled-basis rule"
           verify: [{cite: "checks"}]
       verify: [{cite: "checks"}]
-      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05"]
+      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05", "PH-08"]
       handover:
         required: false
         nextInputs: []
       executor: "doc-syncer"
     - id: "PH-07"
       title: "Prove the surface through the entrypoint and ship the release"
-      goal: "Every criterion is proven through the assembled entrypoint and the release artifacts are recorded."
-      criteria: ["AC-01", "AC-05", "AC-06", "AC-08", "AC-09"]
+      goal: "Every criterion is proven through the assembled entrypoint, the two writers are rehearsed on one fence, and the release artifacts are recorded."
+      criteria: ["AC-01", "AC-05", "AC-06", "AC-08", "AC-09", "AC-14"]
       paths:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/help.ts"
         - {path: ".changeset/gh-378-spend-reconciliation-minor.md", edit: "add"}
+        - {path: "tests/behaviour/spend-reconciliation-fence.test.ts", edit: "add"}
         - "tests/structure/provider-contract.test.ts"
         - "tests/behaviour/provider-budgets.test.ts"
         - "tests/behaviour/spend-reconciliation.test.ts"
@@ -359,10 +414,13 @@ work:
           action: "Prove the reconciled report, the parked gate and the new vocabulary through the shipped entrypoint over the production composition, and reconcile any carrier the battery names as a gap"
           verify: [{cite: "spend-suite"}]
         - id: "PH-07-S02"
+          action: "Race one closeout capture append and one park append on the one state fence, prove one whole landing each, the loser refused state.lock.busy and landing on retry, and a reconciliation read that folds whole records or refuses state.store.torn"
+          verify: [{cite: "spend-suite"}]
+        - id: "PH-07-S03"
           action: "Run the structure, checks, provider, harness, metrics and boundary gates until green, and record the lockstep changeset for the five packages"
           verify: [{cite: "structure"}]
       verify: [{cite: "typecheck"}, {cite: "structure"}, {cite: "checks"}, {cite: "boundaries"}]
-      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05", "PH-06"]
+      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05", "PH-06", "PH-08"]
       handover:
         required: false
         nextInputs: []
