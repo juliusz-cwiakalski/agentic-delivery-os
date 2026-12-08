@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 46
-generatedBy: "contract set@0.1.0"
+revision: 47
+generatedBy: "contract revise@0.1.0"
 title: "A lane's read, grep and edit tools stay inside its checkout"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -148,7 +148,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Remove the refuted tool-call-bound mechanisms and their tests"
-      goal: "The change branch's committed tree carries no `lane.tool-call-bound` key, default, decision module, running-part read, dispatch evaluation, terminate arm or bound test: the design was added and withdrawn within the branch, so those paths are net-zero against the base and are not declared. Its delivered footprint against the base is the reverted bound text on the config-layer, harness-adapters and operator-note pages, and the two source files the withdrawn design briefly touched sit at their committed shape. The delivered read, grep and edit block and the state stanza are untouched."
+      goal: "The change branch's committed tree carries no `lane.tool-call-bound` key, default, decision module, running-part read, dispatch evaluation, terminate arm or bound test: the design was added and withdrawn within the branch, so those paths are net-zero against the base and are not declared. Its delivered footprint against the base is the reverted bound text on the config-layer, harness-adapters and operator-note pages, and the two source files the withdrawn design briefly touched are semantically unchanged against the base, carrying only formatting edits. The delivered read, grep and edit block and the state stanza are untouched."
       criteria: ["AC-04"]
       paths:
         - "packages/core/src/contracts/dispatch.ts"
