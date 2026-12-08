@@ -164,7 +164,6 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
                 outcome: runEndedAt === null ? null : runOutcomeOf(session.idle_outcome),
               }
           : null;
-        const runningToolCall = runningToolCallOf(opened, current, input.sessionId);
 
         const messageSql = current
           ? "SELECT data, time_created FROM session_message WHERE session_id = ? AND type = 'assistant' ORDER BY seq DESC LIMIT ?"
@@ -184,7 +183,6 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
             message: bounded,
             recordedAt: isoOf(row.time_created),
             ...(run === undefined ? {} : { run }),
-            ...(runningToolCall === undefined ? {} : { runningToolCall }),
           };
         }
         // `no-message` never suppresses the run facts: they are columns of the
@@ -193,7 +191,6 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
           ok: false,
           reason: "no-message",
           ...(run === undefined ? {} : { run }),
-          ...(runningToolCall === undefined ? {} : { runningToolCall }),
         };
       } catch {
         return { ok: false, reason: "unreadable" };

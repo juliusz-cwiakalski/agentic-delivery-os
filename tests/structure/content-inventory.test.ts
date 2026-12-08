@@ -289,7 +289,6 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "adapters/src/harness/opencode-transcript.ts": [
     "createOpencodeTranscriptReader",
-    "RUNNING_PART_LIMIT",
     "TRANSCRIPT_STATEMENT_LIMIT",
   ],
   "core/src/domain/dispatch-log.ts": [
@@ -478,7 +477,6 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_LIVENESS_VERDICTS",
     "evaluateDispatchLiveness",
   ],
-  "core/src/domain/dispatch-tool-call.ts": ["evaluateDispatchToolCallBound"],
   "core/src/domain/daemon-lane.ts": ["classifyLaneProgress", "nextSpawnOrdinal", "shapeDaemonLane"],
   "core/src/domain/memory-lint.ts": ["evaluateMemory"],
   "adapters/src/time-zone/index.ts": ["createIntlZonePort"],

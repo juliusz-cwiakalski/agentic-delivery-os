@@ -6554,9 +6554,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // resolved `lane` section beside the restart bound and the cadence; the
       // observation path holds no raw key lookup.
       resumeStartBoundMs: lane.resumeStartBoundMs,
-      // GH-427 DM-3: the running tool-call bound, resolved once from the `lane`
-      // branch beside the resume-start bound; 0 disables it.
-      toolCallBoundMs: lane.toolCallBoundMs,
       // GH-426 F-1/F-2: the run-lifecycle read and the declared capability are
       // ALWAYS composed on the run path — the injected fact when the embedder
       // supplies one, otherwise the delivered opencode reader over the resolved

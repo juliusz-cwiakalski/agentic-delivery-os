@@ -8347,11 +8347,6 @@ export type DispatchComposition = {
    */
   readonly resumeStartBoundMs?: number;
   /**
-   * GH-427 DM-3: the resolved `lane.tool-call-bound`, read once at composition
-   * like the delivered `lane.*` keys; `0` disables the bound.
-   */
-  readonly toolCallBoundMs?: number;
-  /**
    * GH-426 F-1/F-2: the run-lifecycle read over the delivered
    * `session-introspection` family, and the adapter's declared capability. Both
    * are always composed on the run path; absent keeps a delivered double's
@@ -8865,9 +8860,6 @@ export const createDispatchCommandRuntime = (
         ...(composition.resumeStartBoundMs === undefined
           ? {}
           : { resumeStartBoundMs: composition.resumeStartBoundMs }),
-        ...(composition.toolCallBoundMs === undefined
-          ? {}
-          : { toolCallBoundMs: composition.toolCallBoundMs }),
         ...(composition.sessionActivityRead === undefined
           ? {}
           : { sessionActivityRead: composition.sessionActivityRead }),

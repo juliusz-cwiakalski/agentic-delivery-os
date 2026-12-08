@@ -183,7 +183,6 @@
     "src/domain/dispatch-result.ts",
     "src/domain/dispatch-resume-observation.ts",
     "src/domain/dispatch-resume.ts",
-    "src/domain/dispatch-tool-call.ts",
     "src/domain/dispatch-tracker.ts",
     "src/domain/doctor.ts",
     "src/domain/economics-budget.ts",

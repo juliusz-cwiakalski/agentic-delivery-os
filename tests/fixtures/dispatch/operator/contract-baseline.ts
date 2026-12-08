@@ -168,7 +168,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // GH-435 DM-6: the command policy's declaration grows it by the
   // `commandPolicy` branch and its one `allow` leaf; GH-426 DM-4 adds the one
   // `lane.resume-start-bound` leaf.
-  configurationKeyCount: 102,
+  configurationKeyCount: 101,
   opencode: {
     supportedOperations: [
       "spawn",
