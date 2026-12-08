@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-437"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-147f0995d66dd644183b4360b14174db"
+  key: "idem-e20c4961d39705fd1a88765c9ae5c560"
   outcome: "applied"
 blockers:
   - ref: 2
@@ -11,6 +11,11 @@ blockers:
     owner: "juliusz-cwiakalski"
     due: "PH-01"
     raisedAt: "2026-12-08T21:00:46.551Z"
+  - ref: 3
+    text: "The ceiling raise is written as a passing review verdict and closes resolved findings. 'jaiship review rounds allowed GH-437 --reader pre-code-reader --round 4 --allow --reason ...' appended a review.verdict event with iteration 4, verdict pass and artifact 'ceiling-raised: <reason>' (packages/cli/src/commands/review.ts:396-401), and the same landing path closes every resolved finding (buildVerdictClosures, line 470), so RFIND-19 was closed by a governance record rather than by a reader's judgment on contract revision 22. The design says --allow records a round decision with a reason, not a verdict (design pack 15 section 6; doc/spec/features/feature-finding-lifecycle.md section 3.5 names a round decision), so the write kind should be a round decision that closes nothing, or the raise should record at a round number that no reader verdict uses. Consequence observed: the definition of done read met with no reader verdict on the corrected revision, and the raise consumed the round-4 slot. Fix options: (a) write the raise as a round-decision event that closes no finding, or (b) keep the verdict event but exclude ceiling-raised artifacts from buildVerdictClosures."
+    owner: "juliusz-cwiakalski"
+    due: "PH-01"
+    raisedAt: "2026-12-08T22:37:32.731Z"
 questions:
   - ref: 1
     text: "Sign off the protected-path flag for GH-437 (T4): the change creates the repository surface map, which the map itself declares a protected path, and decision 38 lets a map-touching change widen a pattern and never narrow one. The contract carries protected-path and AC-05/AC-06 enforce it; this gate asks for the owner's signature on the map's first declared pattern set."
