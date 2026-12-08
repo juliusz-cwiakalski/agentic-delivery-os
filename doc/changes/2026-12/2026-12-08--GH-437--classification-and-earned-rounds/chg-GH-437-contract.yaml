@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 16
-generatedBy: "contract revise@0.1.0"
+revision: 17
+generatedBy: "contract set@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -23,6 +23,7 @@ goal:
     - "doc/spec/features/feature-open-items-store.md"
     - "doc/spec/features/feature-capsule.md"
     - "doc/spec/features/feature-plan-schema.md"
+    - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
     - "doc/guides/change-lifecycle.md"
     - "doc/guides/definition-of-ready.md"
     - "doc/guides/opencode-agents-and-commands-guide.md"
@@ -46,9 +47,10 @@ goal:
       - "The generated plugin regenerated for the reader prompts"
       - "The draft map replayed over past diffs, with the flagged share reported before the map is frozen"
       - "The #154 tier selection superseded by the three shapes"
+      - "The verifier's required phase set derived from the contract shape when the pm-notes variant is absent"
     interfaces:
       - {id: "API-1", surface: "surfaceMap branch of .jaiship/config.yaml", impact: "added", contract: "patterns named per flag plus a protected list, read from the merge base, widened and never narrowed"}
-      - {id: "API-2", surface: "contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>] --role <role>", impact: "modified", contract: "with neither --confirm nor --remove it prints the proposed flags with their source and writes nothing; a correction is the delivered write"}
+      - {id: "API-2", surface: "contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>] [--paths <path,...>] --role <role>", impact: "modified", contract: "with neither --confirm nor --remove it proposes and writes nothing, printing each proposed flag with the pattern, history or coverage fact that proposed it; the intake invocation carries the ticket's named paths as --paths, read by the PM who holds the tracker read, and the review invocation reads the change's diff against the merge base through the delivered GitBranchSeam.changedPathsSince wired in packages/cli/src/production.ts, so the runtime gains no tracker read"}
       - {id: "API-3", surface: "lint change step 4", impact: "modified", contract: "reads the map from the merge base and raises change.map.protected and change.map.narrowed instead of reporting the map verified-empty"}
       - {id: "API-4", surface: "obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer", impact: "added", contract: "copies the tree, applies the declared fault set, runs the obligation under the command policy and records a host-local result"}
       - {id: "API-5", surface: "context bundle --for coder on a light change", impact: "modified", contract: "carries the ticket and the card and refuses a card that leaves a ticket check without an obligation"}
