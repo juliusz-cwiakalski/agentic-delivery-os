@@ -3069,7 +3069,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/status.ts": ["collectStatusFacts", "createStatusCommandDefinition"],
   "cli/src/commands/brief.ts": ["createBriefCommandDefinition"],
   "cli/src/commands/lint.ts": ["createLintCommandDefinition"],
-  "cli/src/commands/phase.ts": ["createPhaseCommandDefinition", "runPhaseCompleteForCommit"],
+  "cli/src/commands/phase.ts": ["createPhaseCommandDefinition"],
   "cli/src/commands/preflight.ts": ["createPreflightCommandDefinition"],
   "cli/src/output/preflight-text.ts": [
     "PREFLIGHT_MAX_HUMAN_BYTES",

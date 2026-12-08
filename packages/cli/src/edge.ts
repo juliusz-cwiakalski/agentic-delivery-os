@@ -608,11 +608,11 @@ import {
 } from "./commands/lint.js";
 import { createMergeCommandDefinition, type MergeCommandRuntime } from "./commands/merge.js";
 import { createMetricsCommandDefinition, type MetricsCommandRuntime } from "./commands/metrics.js";
-import {
-  type PhaseCommandRuntime,
-  type PhaseCommitEvidence,
-  type PhaseCommitExtension,
-  type PhasePlanRead,
+import type {
+  PhaseCommandRuntime,
+  PhaseCommitEvidence,
+  PhaseCommitExtension,
+  PhasePlanRead,
 } from "./commands/phase.js";
 import { createPlanCommandDefinition, type PlanCommandRuntime } from "./commands/plan.js";
 import {
@@ -1363,7 +1363,6 @@ export const createProductionCommitRuntimeOptions = (
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */
 export const createCommitCommandRuntime = (
   options: CommitRuntimeOptions,
-  phase?: { readonly runtime: PhaseCommandRuntime; readonly extension: PhaseCommitExtension },
 ): CommitCommandRuntime => ({
   sessionFacts: () =>
     typeof options.sessionFacts === "function" ? options.sessionFacts() : options.sessionFacts,
@@ -1394,7 +1393,6 @@ export const createCommitCommandRuntime = (
     phase: request.skeleton.phaseId ?? "standalone",
   })),
   currentHead: () => options.git.head(),
-  ...(phase === undefined ? {} : { phase }),
   ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
 });
 
@@ -4774,7 +4772,6 @@ export type ConfigProgramOptions = {
   /** GH-435: the preflight that runs before any reader and again at admission. */
   readonly preflight?: PreflightCommandRuntime;
   readonly plan?: PlanRuntimeOptions;
-  readonly phase?: PhaseCommandRuntime;
   readonly commit?: CommitRuntimeOptions;
   readonly push?: PushCommandRuntime;
   /** GH-412: the lane's sync before the pull request. */
@@ -5672,25 +5669,11 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   if (options.plan !== undefined) {
     commands.plan = createPlanCommandDefinition(createPlanCommandRuntime(options.plan));
   }
-  if (options.phase !== undefined) {
-    const extension =
-      options.commit === undefined ? undefined : createPhaseCommitExtension(options.commit);
-    const phaseRuntime =
-      extension === undefined ? options.phase : { ...options.phase, commit: extension };
-    const committedPhaseRuntime = { ...phaseRuntime };
+  if (options.commit !== undefined) {
     // GH-436 DEC-11: the `phase` family is retired from the composed surface and
-    // no alias is mounted. The phase runtime and its plan-disclosure extension
-    // stay composed for the commit runtime's read seam; `commit --phase` records
-    // no lifecycle completion and `workflow` owns the lifecycle verbs.
-    if (options.commit !== undefined && extension !== undefined) {
-      commands.commit = createCommitCommandDefinition(
-        createCommitCommandRuntime(options.commit, {
-          runtime: committedPhaseRuntime,
-          extension,
-        }),
-      );
-    }
-  } else if (options.commit !== undefined) {
+    // no alias is mounted. `commit --phase` records no lifecycle completion; the
+    // guarded `workflow next` producer is the only writer of a `phase.transition
+    // complete`, and `workflow` owns the lifecycle verbs.
     commands.commit = createCommitCommandDefinition(createCommitCommandRuntime(options.commit));
   }
   if (options.push !== undefined) {

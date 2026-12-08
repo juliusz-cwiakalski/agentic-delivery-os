@@ -215,6 +215,7 @@ export type CommitHarness = {
   readonly faults: CommitHarnessFaults;
   readonly events: string[];
   readonly phaseDefinition: CommandDefinition;
+  readonly phaseExtension: ReturnType<typeof createPhaseCommitExtension>;
   readonly commitDefinition: CommandDefinition;
   readonly commitRuntime: CommitCommandRuntime;
   runCommit(args: readonly string[], options?: { readonly json?: boolean }): Promise<CommitRun>;
@@ -441,7 +442,6 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
           ? { resolveRef: async () => undefined }
           : { resolveRef: async () => options.resolvedRef ?? undefined }),
     },
-    { runtime: phaseRuntimeWithCommit, extension },
   );
   const commitDefinition = createCommitCommandDefinition(commitRuntime);
 
@@ -515,6 +515,7 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
     faults,
     events,
     phaseDefinition: phaseAtomicDefinition,
+    phaseExtension: extension,
     commitDefinition,
     commitRuntime,
     runPhase: (args, runOptions) => runDefinition(phaseAtomicDefinition, "phase", args, runOptions),

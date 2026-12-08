@@ -34,7 +34,6 @@ import {
   type StateJsonValue,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
-import type { PhaseCommandRuntime, PhaseCommitExtension } from "./phase.js";
 
 /** The resolved change context read at the edge. */
 export type CommitContext = {
@@ -70,16 +69,6 @@ export type CommitCommandRuntime = {
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly runAct: (request: CommitActRequest) => Promise<CommitActOutcome>;
   readonly currentHead: () => Promise<string | undefined>;
-  /**
-   * The composed phase runtime and its plan-disclosure extension, carried so a
-   * caller can read a projected plan phase beside `readContext` (GH-435
-   * TC-WRITE-006). `commit --phase` records no lifecycle completion through it
-   * (GH-436 DEC-11).
-   */
-  readonly phase?: {
-    readonly runtime: PhaseCommandRuntime;
-    readonly extension: PhaseCommitExtension;
-  };
   /** The non-gating capsule append point (GH-240 F-2, DEC-2). */
   readonly capsule?: CapsuleProducerPort;
 };

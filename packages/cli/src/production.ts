@@ -544,8 +544,6 @@ import {
   createDispatchOperatorRuntime,
   createLoopLedgerPort,
   createMergeCommandRuntime,
-  createPhaseCommandRuntime,
-  createPhaseCommitExtension,
   createPlanCommandRuntime,
   createProductionCommitRuntimeOptions,
   createProviderSpendTotalsPort,
@@ -3449,19 +3447,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
     });
-    const phaseRuntime = createPhaseCommandRuntime({
-      store,
-      changesDirectory,
-      fs: notesFs,
-      writeFile: (file, text) => {
-        writeFileSync(file, text);
-      },
-      nowIso,
-      newFenceToken,
-      readChangeFolder,
-    });
-    const phaseExtension = createPhaseCommitExtension(commitOptions);
-    const committedPhaseRuntime = { ...phaseRuntime, commit: phaseExtension };
 
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
@@ -9795,7 +9780,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
       },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
-      phase: committedPhaseRuntime,
       commit: commitOptions,
       push: pushRuntime,
       sync: syncRuntime,
