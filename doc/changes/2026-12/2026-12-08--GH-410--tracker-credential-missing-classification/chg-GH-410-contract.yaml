@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract add@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -97,6 +97,10 @@ facts:
      check: {kind: "read", target: "packages/adapters/src/io/provider-transport.ts#ProviderReadFailure", observed: "The union is CredentialResolutionFailure, ProviderPayloadFailure and ProviderNotFoundFailure; no provider.auth.rejected constructor exists and get and send return providerPayloadFailure for every non-2xx including 401/403, so the primitive stays unchanged."}}
   - {id: "VFACT-24", statement: "A failed closeout step maps to closeout.write.failed regardless of the provider failure.",
      check: {kind: "read", target: "packages/core/src/domain/closeout.ts#runCloseout", observed: "When any step outcome is failed the command returns {kind: closeout, code: closeout.write.failed} at exit 2, so a write 401/403 never surfaces the credential identity."}}
+  - {id: "VFACT-25", statement: "The closeout write adapter returns the provider write result unchanged and CloseoutWriteOutcome carries a string code, so a write 401/403 can be mapped to provider.auth.rejected at the adapter edge and runCloseout can return it instead of closeout.write.failed.",
+     check: {kind: "read", target: ["packages/core/src/domain/closeout.ts#executeOperation", "packages/core/src/contracts/closeout.ts#CloseoutWriteOutcome"], observed: "executeOperation returns provider.writeWorkItem and provider.transitionWorkItem unchanged; the CloseoutWriteOutcome failure is {ok: false, code: string, detail: string}; runCloseout currently maps any failed step to closeout.write.failed."}}
+  - {id: "VFACT-26", statement: "status maps any non-config provider failure code into failureClass, and the status spec forbids an error-table identity there.",
+     check: {kind: "read", target: ["packages/cli/src/edge.ts#providerFailure", "doc/spec/features/feature-status-digest.md#Error identity reuse"], observed: "providerFailure returns {reason: read-failed, failureClass: failure.code} for every code except config.credential.missing; the spec states failureClass is an adapter-local class such as provider.payload.invalid and is never an error-table identity."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which identity does an unauthenticated tracker answer (401 or 403) carry?", choice: "provider.auth.rejected at exit 1, while an absent credential stays config.credential.missing.",
