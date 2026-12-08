@@ -243,6 +243,58 @@ notes:
     type: retro
     date: "2026-12-08"
   - text: >-
+      Contract authored and green, then revised to clear two gate findings.
+      Revision 11 (was 1) over ten writes, one commit each from 638a3933f to
+      c9e14994f. jaiship lint change GH-378 passes all nine steps and jaiship
+      preflight GH-378 passes 131 checks with 0 misses and 53 of 53 commands
+      executed (citations 23, commands 53, literals 40, obligations 15, gates 0,
+      versions 0, typed-block skipped). Counts at revision 11: AC-01..AC-15,
+      VFACT-01..VFACT-14 plus the corrected anchor, DEC-01..DEC-09, OQ-01..OQ-04,
+      PROOF-01..PROOF-15, TC-01..TC-15, PH-01..PH-09, RSK-01..RSK-06, NG-01..NG-07,
+      API-1..API-7. Two findings were cleared and both were real. RFIND-84
+      refused work.phases[2].title because the declared verb filter has no
+      "fail"; PH-03 became "Enforce a closed budget gate on unreconciled spend".
+      RFIND-30 refused facts[11].check.target[2] because the anchor
+      telemetrySinkFor resolves to no symbol; verified that the name exists only
+      as an optional property of OpencodeHarnessOptions at
+      packages/adapters/src/harness/opencode.ts:105 with call sites at :633 and
+      :730, so VFACT-12 now anchors the enclosing type and its claim is
+      unchanged. Two further latent defects surfaced only after the title fix and
+      were also real: PH-05's title began with "Attribute", also outside the verb
+      filter (RFIND-33), and two paths pointed at nothing (RFIND-41). The author
+      used contract set --section work rather than add because add updates phases
+      in place and only set writes the array in form order, which is how the
+      acceptance phase reached the front.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Flags confirmed by the PM as contract and data, and the classification
+      raised no content revision (revision stayed 11; commit 06ff9f729, event
+      change.classified sequence 22 carrying flags contract and data). contract
+      fires because spend --json is an interface consumed by five surfaces.
+      data fires because API-4 widens the closed cause vocabulary of the
+      persisted provider.park record delivery.provider.park.v1 under
+      provider.parks by a ninth member, which changes what is stored and what an
+      older reader must tolerate; the design pack's test, "if this is wrong, can
+      it change what the system does, what is stored, or who can access what",
+      answers yes. Confirming was the only direction available to the PM, since
+      data is one of the owner's four and is removed only by the owner, so
+      nothing was de-escalated. The ticket carried no typed block, so the
+      light-card rule did not apply and the change went to the author. Both
+      flags' add-ons are discharged in the contract rather than promised:
+      acceptance tests written first as PH-08 with executor acceptance-author
+      placed FIRST in the work array, because the coder executes phases in array
+      order and a dependency edge alone is the trap GH-436's gate caught; a
+      concurrency rehearsal as AC-14 with PROOF-14, TC-14 and PH-07-S02, narrowed
+      honestly to whole records or a typed refusal because verifyLedger classifies
+      a truncated tail so the read refuses rather than tears; older-reader
+      tolerance of the new cause as AC-13 with PROOF-13 and TC-13, grounded in
+      parkFromJson accepting any string cause, with no schema bump and no
+      migration; and a consumer check across the digest section 8, metrics, brief,
+      spend change and the retro evidence pass as AC-15 with PROOF-15 and PH-09.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
       Not this change, stated so the contract cannot absorb it silently. The
       diagnosis, the four causes and the required behaviours are all inside the
       ticket; what is out of scope is any second measurement path or a harness
