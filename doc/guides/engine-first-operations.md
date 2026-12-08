@@ -609,14 +609,6 @@ exist:
   harness tool surface. Extend the committed `.opencode/opencode.jsonc` block with
   the resolved root in a later change, or run the lane without the override after
   migrating the prior root with `install migrate`.
-- **The running tool-call bound terminates the run, never restarts it.** A tool
-  call strictly older than `lane.tool-call-bound` (default 2 700 000 ms, more than
-  twice the measured 1 187 336 ms full battery) is terminated and classified
-  `timed-out`/`max-restarts` with the command line in the machine envelope's
-  `detail.commandLine`; the over-bound arm consumes no restart ordinal. A value of
-  `0` disables the bound, and a host slower than roughly twice the reference
-  raises the key per repository. An unanswered running-call read leaves the bound
-  absent and discloses `tool-call-bound:<reason>` rather than terminating.
 
 The broader suites behind these contracts are specified in
 [Test Specification: Dispatch Engine](../quality/test-specs/test-spec-dispatch-engine.md)
