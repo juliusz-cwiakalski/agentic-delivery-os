@@ -1530,6 +1530,22 @@ notes:
       from the merged 204-row table rather than copying either side."
     type: info
     date: "2026-12-08"
+  - text: "Closing observation, recorded because it is a durable fact about the tool. The
+      post-final sync check answered outcome=synced, behind=false, consumed=true,
+      with headBefore 56c688f2, headAfter ef551ef2 and baseHead 1abb8187, while the
+      lane's actual head at that moment was 78ad3d83 and main-tools was a8983f70b.
+      Every head figure in that answer is stale by one merge, so the check appears
+      to read a recorded fact rather than the branch's current head; only its
+      behind=false claim agrees with the observed state. verify gates behaves the
+      same way on a green head, answering verify.gates.unavailable rather than a
+      label. Both are reader defects in the same class as the false-true guard, and
+      neither is repaired here. The CI verdict of record therefore comes from the
+      check runs themselves, twenty-four of twenty-four successful on f804ed728,
+      and not from the tool's read."
+    type: info
+    date: "2026-12-08"
+
+    date: "2026-12-08"
 
 
 
