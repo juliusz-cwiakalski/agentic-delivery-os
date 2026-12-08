@@ -120,10 +120,14 @@ breaks stuck detection (INV-DM-1) and can cause double-merge races.
 
 <rule id="verify-pm-finalization" severity="must">
 **MUST verify PM finalization before merging.** Before you merge any ready
-item, run `jaiship verify change <ref>`, `jaiship workflow status <ref>` and `jaiship brief change <ref>`;
-every lifecycle state must be complete (the fold reports the `pr` state), the
-definition of done must be met, and `jaiship review finding list <ref>` must show no open
-finding. If finalization is incomplete, do not merge — publish the gap as a typed
+item, run `jaiship verify change <ref>`, `jaiship workflow status <ref>` and `jaiship brief change <ref>`.
+Finalization reads the 11 phases of the lifecycle registry (clarify_scope,
+specification, test_planning, delivery_planning, dor_check, delivery,
+system_spec_update, review_fix, quality_gates, dod_check, pr_creation) alongside the
+workflow fold and the definition of done: every lifecycle state must be complete
+(the fold reports the `pr` state), the definition of done must be met, and
+`jaiship review finding list <ref>` must show no open finding. If finalization
+is incomplete, do not merge — publish the gap as a typed
 blocker with `jaiship blockers publish`, then route back to
 `deliver-ticket.sh <ref> --resume-prompt "finalize the remaining lifecycle states"`.
 </rule>
