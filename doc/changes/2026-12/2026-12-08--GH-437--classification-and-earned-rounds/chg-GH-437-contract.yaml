@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 5
+revision: 6
 generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -73,7 +73,7 @@ criteria:
   - {id: "AC-09", type: "example", statement: "Given obligation PROOF-01, when the reviewer runs obligation mutate, then the tool copies the tree to a temporary directory, applies the declared fault set, runs the obligation under the command policy, records the result in a host-local store and prints it, and the source tree, the contract and the committed capsule are unchanged."}
   - {id: "AC-10", type: "example", statement: "Given the regenerated plugin, when the definitions are read, then the pre-code reader prompt instructs reproduction of the ticket, the reviewer prompt instructs mutation through obligation mutate, and the generated .ados-claude tree matches its .opencode source."}
   - {id: "AC-11", type: "example", statement: "Given the reviewer prompts, when they are read, then a second reviewer seat runs only in round 1 and only for security, with a recorded model class different from the first seat, and no second seat runs otherwise."}
-  - {id: "AC-12", type: "property", statement: "For any change and round, review rounds allowed refuses a further round when the previous round carried no material finding, allows it up to the ceiling when it did, and the reviewer requests the answer before a further round."}
+  - {id: "AC-12", type: "property", statement: "For any change and round, review rounds allowed refuses a further round when the previous round carried no material finding, allows it up to the ceiling when it did, records a PM or CEO ceiling raise with --allow --reason, and the reviewer requests the answer before a further round."}
   - {id: "AC-13", type: "example", statement: "Given the draft map and the past delivered diffs, when the replay runs, then it reports the flagged share with the map version and the corpus, and a map that would flag most past changes is reported before the map is frozen."}
   - {id: "AC-14", type: "example", statement: "Given the current-truth pages and the reference pages, when the change lands, then they name the three shapes and the earned round, name no tier selection, and the obligation family and its page are registered."}
 facts:
