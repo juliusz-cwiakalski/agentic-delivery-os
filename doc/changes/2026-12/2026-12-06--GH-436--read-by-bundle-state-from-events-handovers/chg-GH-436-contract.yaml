@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 111
+revision: 112
 generatedBy: "contract add@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
@@ -785,6 +785,10 @@ work:
         - "tests/behaviour/capsule-commit-producer.test.ts"
         - "tests/behaviour/commit-command.test.ts"
         - "tests/behaviour/commit-session-adoption.test.ts"
+        - {path: "packages/cli/src/commands/phase.ts", edit: "delete"}
+        - "tests/behaviour/contract-scope-bridge.test.ts"
+        - "tests/fixtures/commit/harness.ts"
+        - "tests/fixtures/pilot/harness.ts"
       steps:
         - id: "PH-08-S01"
           action: "Compose the phase commit subject and body from the phase title, its criteria and its handover"

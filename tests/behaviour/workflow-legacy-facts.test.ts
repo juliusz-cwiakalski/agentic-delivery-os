@@ -137,7 +137,12 @@ const CONTRACT = (fixture: Fixture): string => {
   ].join("\n");
 };
 
-type NotesEntry = { readonly phase: string; readonly commit: string };
+type NotesEntry = {
+  readonly phase: string;
+  readonly commit: string;
+  /** Keep the phase commit but omit the test statement (AC-46, F-2). */
+  readonly withoutTests?: boolean;
+};
 
 const PM_NOTES = (ref: string, entries: readonly NotesEntry[]): string =>
   [
@@ -145,8 +150,12 @@ const PM_NOTES = (ref: string, entries: readonly NotesEntry[]): string =>
     'title: "the legacy guard-facts probe"',
     "notes:",
     ...entries.flatMap((entry) => [
-      `  - text: "Plan phase ${entry.phase} complete as phase commit ${entry.commit}.`,
-      '      Declared tests: the phase probe passed."',
+      ...(entry.withoutTests === true
+        ? [`  - text: "Plan phase ${entry.phase} complete as phase commit ${entry.commit}."`]
+        : [
+            `  - text: "Plan phase ${entry.phase} complete as phase commit ${entry.commit}.`,
+            '      Declared tests: the phase probe passed."',
+          ]),
       "    type: info",
       '    date: "2026-12-07"',
     ]),
@@ -213,6 +222,22 @@ type Fixture = {
    */
   readonly citesMergeBasePhase?: string;
   /**
+   * The phase whose completion names its own commit but states no test that ran,
+   * so only the test-statement check can catch the incomplete evidence
+   * (AC-46, F-2).
+   */
+  readonly noTestStatementPhase?: string;
+  /**
+   * The phase whose completion names an in-range commit that touches a different
+   * declared path, so only the commit-touches-a-declared-path check can catch
+   * the mismatch while the phase's own path still rides another commit's diff
+   * (AC-46, F-2).
+   */
+  readonly citesWrongPathPhase?: {
+    readonly phase: string;
+    readonly commitOf: string;
+  };
+  /**
    * Change-folder-relative declared paths and the review file each names:
    * `committed` writes the file before the seeding commit, so it is in the
    * diff; otherwise the file is written after the commit and stays untracked.
@@ -278,6 +303,28 @@ const MERGE_BASE_CITED: Fixture = {
   citesMergeBasePhase: "PH-02",
 };
 
+/**
+ * PH-02's completion names its own phase commit but states no test that ran, so
+ * the fact reads unmet on the test-statement half of the criterion (AC-46, F-2).
+ */
+const NO_TEST_STATEMENT: Fixture = {
+  ref: "GH-927",
+  docs: ["doc/spec/features/feature-legacy-927.md"],
+  noTestStatementPhase: "PH-02",
+};
+
+/**
+ * PH-02's completion cites PH-03's in-range commit, which touches PH-03's path
+ * and not PH-02's directory; PH-02's own commit still carries its path in the
+ * diff, so only the commit-touches-a-declared-path check can catch the mismatch
+ * (AC-46, F-2).
+ */
+const WRONG_PATH_CITED: Fixture = {
+  ref: "GH-928",
+  docs: ["doc/spec/features/feature-legacy-928.md"],
+  citesWrongPathPhase: { phase: "PH-02", commitOf: "PH-03" },
+};
+
 const FIXTURES: readonly Fixture[] = [
   MET,
   MISSING_ENTRY,
@@ -285,6 +332,8 @@ const FIXTURES: readonly Fixture[] = [
   FOLDER_COMMITTED,
   FOLDER_UNCOMMITTED,
   MERGE_BASE_CITED,
+  NO_TEST_STATEMENT,
+  WRONG_PATH_CITED,
 ];
 
 const folderOf = (ref: string): string =>
@@ -446,7 +495,12 @@ const buildProbe = (): Probe => {
         commit:
           phase.id === fixture.citesMergeBasePhase
             ? mergeBaseSha
-            : (phaseCommits.get(`${fixture.ref}:${phase.id}`) as string),
+            : phase.id === fixture.citesWrongPathPhase?.phase
+              ? (phaseCommits.get(
+                  `${fixture.ref}:${fixture.citesWrongPathPhase.commitOf}`,
+                ) as string)
+              : (phaseCommits.get(`${fixture.ref}:${phase.id}`) as string),
+        ...(phase.id === fixture.noTestStatementPhase ? { withoutTests: true } : {}),
       }),
     );
     writeFileSync(
@@ -725,6 +779,55 @@ describe("TC-45 a legacy change reads its delivery facts from phase-level eviden
       source: "phase-commits",
     });
     expect(String(factById(nextData, "stepsComplete")?.reason)).toContain("PH-02");
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+  }, 180_000);
+
+  test("a phase whose completion states no test reads unmet even with its own commit", async () => {
+    const probe = buildProbe();
+    const ref = NO_TEST_STATEMENT.ref;
+    const before = eventsOf(probe.root, ref).length;
+
+    // PH-02's completion names its verified own phase commit and its declared
+    // path is in the diff, but the entry states no test that ran, so the fact
+    // reads unmet on the test-statement half (AC-46, F-2).
+    const next = await run(probe, ["workflow", "next", ref]);
+    expect(next.exitCode).toBe(0);
+    const nextData = dataOf(next);
+    expect(nextData.state).toBe("delivery");
+    expect(nextData.completed).toBeUndefined();
+    expect(nextData.factSource).toBe("phase-commits");
+    expect(factById(nextData, "stepsComplete")).toMatchObject({
+      met: false,
+      source: "phase-commits",
+    });
+    const reason = String(factById(nextData, "stepsComplete")?.reason);
+    expect(reason).toContain("states no test");
+    expect(reason).toContain("PH-02");
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+  }, 180_000);
+
+  test("a phase whose cited commit touches another declared path reads unmet", async () => {
+    const probe = buildProbe();
+    const ref = WRONG_PATH_CITED.ref;
+    const before = eventsOf(probe.root, ref).length;
+
+    // PH-02's completion cites PH-03's in-range commit, which touches PH-03's
+    // path and not PH-02's directory; PH-02's own commit keeps its path in the
+    // diff, so only the declared-path touch check catches the mismatch (AC-46,
+    // F-2).
+    const next = await run(probe, ["workflow", "next", ref]);
+    expect(next.exitCode).toBe(0);
+    const nextData = dataOf(next);
+    expect(nextData.state).toBe("delivery");
+    expect(nextData.completed).toBeUndefined();
+    expect(nextData.factSource).toBe("phase-commits");
+    expect(factById(nextData, "stepsComplete")).toMatchObject({
+      met: false,
+      source: "phase-commits",
+    });
+    const reason = String(factById(nextData, "stepsComplete")?.reason);
+    expect(reason).toContain("touches none of its declared paths");
+    expect(reason).toContain("PH-02");
     expect(eventsOf(probe.root, ref).length).toBe(before);
   }, 180_000);
 });
