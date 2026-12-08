@@ -591,3 +591,24 @@ notes:
       the follow-up note above, which the coder may not revise."
     type: info
     date: "2026-12-08"
+  - text: "PH-04-S02 reference-host manual check of the narrowed delivery, at tip
+      33c5fe894 (the lane worktree itself; the nested harness session attaches to
+      the project root, so a detached scratch worktree could not be used and the
+      lane's own checkout at the branch tip was the session root, which carries
+      the delivered config). Delivered arms, verbatim: read /etc/hosts refused
+      with 'Permission denied: external_directory' and the tool header naming the
+      target path; grep of /etc refused the same way; an external edit of an
+      existing home file refused the same way and the file stayed unchanged; an
+      external write of an absolute home path refused the same way and no file
+      appeared. In-worktree arms: README.md read returned its first line, grep
+      GH-427 returned 100 matches (cap), and an edit of ./tmp/manual-edit-
+      probe.txt succeeded (1 replacement). The session continued after every
+      refusal. Residual evidence re-confirmed on the same tip: glob /etc/*.conf
+      answers 'No files found' while 38 such files exist (silent, no containment
+      message); no list tool exists; shell 'find / -maxdepth 2 -name passwd'
+      succeeds and returns /etc/passwd; session_part holds 0 rows and
+      session_message 694,701. The refusal text is the external_directory class
+      plus the tool's target path, not a literal directory string; AC-01/AC-02
+      are aligned to that observed wording."
+    type: info
+    date: "2026-12-08"
