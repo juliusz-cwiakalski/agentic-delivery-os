@@ -7,6 +7,10 @@
  * value is validated once at the edge and passed inward typed.
  */
 import {
+  CONTEXT_BUNDLE_CONTEXT_FOR_KEYS,
+  CONTEXT_BUNDLE_ROLES,
+  CONTEXT_BUNDLE_SECTION_ORDER,
+  type ContextBundleSection,
   CONTRACT_ACCESS_VALUES,
   CONTRACT_COMMAND_ORIGINS,
   CONTRACT_DEFAULT_ACCESS,
@@ -28,6 +32,8 @@ import {
   type ContractCommandOrigin,
   type ContractCommandSlot,
   type ContractCommandSpec,
+  type ContractContextFor,
+  type ContractContextForRole,
   type ContractCriterion,
   type ContractCriterionVector,
   type ContractDocument,
@@ -850,6 +856,49 @@ const parseProofs = (
   return { obligations, tests };
 };
 
+const parseContextFor = (
+  value: unknown,
+  field: string,
+  validator: ContractValidator,
+): ContractContextFor | undefined => {
+  const record = validator.object(value, field, [], [...CONTEXT_BUNDLE_ROLES]);
+  if (record === undefined) return undefined;
+  const addOn: Record<string, ContractContextForRole> = {};
+  for (const role of CONTEXT_BUNDLE_ROLES) {
+    if (!(role in record)) continue;
+    const roleField = `${field}.${role}`;
+    const roleRecord = validator.object(
+      record[role],
+      roleField,
+      [],
+      [...CONTEXT_BUNDLE_CONTEXT_FOR_KEYS],
+    );
+    if (roleRecord === undefined) continue;
+    const sectionsOf = (key: "include" | "exclude"): readonly string[] | undefined => {
+      if (!(key in roleRecord)) return undefined;
+      const items = validator.lines(roleRecord[key], `${roleField}.${key}`);
+      if (items === undefined) return undefined;
+      const invalidSection = items.find(
+        (item) => !(CONTEXT_BUNDLE_SECTION_ORDER as readonly string[]).includes(item),
+      );
+      if (invalidSection !== undefined) {
+        return validator.fail(
+          `${roleField}.${key}`,
+          `the section ${invalidSection} is not a declared bundle section`,
+        );
+      }
+      return items;
+    };
+    const include = sectionsOf("include");
+    const exclude = sectionsOf("exclude");
+    addOn[role] = {
+      ...(include === undefined ? {} : { include: include as readonly ContextBundleSection[] }),
+      ...(exclude === undefined ? {} : { exclude: exclude as readonly ContextBundleSection[] }),
+    };
+  }
+  return addOn as ContractContextFor;
+};
+
 const parseWork = (
   value: unknown,
   validator: ContractValidator,
@@ -887,7 +936,7 @@ const parseWork = (
       item,
       field,
       ["id", "title", "goal", "criteria", "paths", "steps", "verify", "dependsOn", "handover"],
-      ["executor"],
+      ["executor", "contextFor"],
     );
     if (record === undefined) continue;
     const id = validator.line(record.id, `${field}.id`);
@@ -914,6 +963,10 @@ const parseWork = (
         `${field}.executor`,
         CONTRACT_EXECUTORS,
       );
+    }
+    let contextFor: ContractContextFor | undefined;
+    if ("contextFor" in record) {
+      contextFor = parseContextFor(record.contextFor, `${field}.contextFor`, validator);
     }
     const stepItems = validator.list(record.steps, `${field}.steps`);
     const steps: ContractWorkStep[] = [];
@@ -958,6 +1011,7 @@ const parseWork = (
         dependsOn,
         handsOver,
         ...(executor === undefined ? {} : { executor }),
+        ...(contextFor === undefined ? {} : { contextFor }),
       });
     }
   }
@@ -1305,6 +1359,20 @@ export const emitContractDocument = (document: ContractDocument): string => {
     out.push(`        nextInputs: ${flowStringList(phase.handsOver.nextInputs)}`);
     if (phase.executor !== undefined && phase.executor !== CONTRACT_DEFAULT_EXECUTOR) {
       out.push(`      executor: ${quote(phase.executor)}`);
+    }
+    if (phase.contextFor !== undefined) {
+      out.push("      contextFor:");
+      for (const role of CONTEXT_BUNDLE_ROLES) {
+        const addOn = phase.contextFor[role];
+        if (addOn === undefined) continue;
+        out.push(`        ${role}:`);
+        if (addOn.include !== undefined) {
+          out.push(`          include: ${flowStringList(addOn.include)}`);
+        }
+        if (addOn.exclude !== undefined) {
+          out.push(`          exclude: ${flowStringList(addOn.exclude)}`);
+        }
+      }
     }
   }
   if (document.work.commands !== undefined && document.work.commands.length > 0) {

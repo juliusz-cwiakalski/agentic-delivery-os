@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-CHANGE-AND-EXIT-TAXONOMY
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-18
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The `verify` command family: ledger-only `verify change` verification against a change's declared full or LITE phase set, a declaration-plus-registry overlay with per-phase precedence, the eleven-token delivery result vocabulary and its total projection/derivation taxonomy, one total exit taxonomy with the documented state-unverified divergence, the additive verify.ledger.incomplete identity beside reused lint.* and state.* identities, the `verify.gates.*` (including the narrowed-scope refusal) and `verify.deploy.*` rows of the sibling verify surfaces, a deterministic classification summary, and the non-zero guarantee for incomplete or unverifiable deliveries."
 links:
-  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349"]
+  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349", "GH-436"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0032"]
   contracts:
     - "packages/core/src/contracts/delivery-result.ts"
@@ -87,7 +87,7 @@ Verification merges two evidence sources with an explicit per-phase rule:
 | `completed: <timestamp>` | latest transition `reopen` | open; registry wins |
 | `completed: null` or key absent | latest transition `complete` | completed; registry wins |
 
-The rule is per phase because the two sources can legitimately differ phase-by-phase, notably during the append-then-document-write window of the phase write path. Registry evidence overrides the declaration for every phase it mentions; the declaration decides every phase the registry does not mention. Missing registry evidence is never negative evidence.
+The rule is per phase because the two sources can legitimately differ phase-by-phase, notably during the append-then-document-write window of the transition write path. Registry evidence overrides the declaration for every phase it mentions; the declaration decides every phase the registry does not mention. Missing registry evidence is never negative evidence.
 
 Registry reads are presence-tolerant but verification-strict:
 

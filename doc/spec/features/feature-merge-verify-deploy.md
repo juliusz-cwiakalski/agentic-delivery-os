@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-29
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -59,7 +59,7 @@ projection (exit `1`), reached before any provider read and before any
 verification or transaction append, and never the contained `fallback.internal`.
 
 `merge` is the lifecycle merge path. The coordinator verifies finalization with
-`verify change` and `phase list`, then runs `merge <ref>` for each ready item;
+`verify change` and `workflow status`, then runs `merge <ref>` for each ready item;
 the platform merge command (`gh pr merge`, `glab mr merge`) is not the primary
 path, and `@pr-manager` never merges.
 

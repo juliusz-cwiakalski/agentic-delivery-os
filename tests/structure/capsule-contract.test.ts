@@ -156,14 +156,16 @@ describe("TC-CAP-001 capsule location resolution", () => {
 
 describe("TC-CAP-002 capsule contract", () => {
   test("the schema id and the closed vocabularies are exactly declared", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v2");
-    expect(CAPSULE_EVENT_KINDS.length).toBe(13);
-    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(13);
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v3");
+    expect(CAPSULE_EVENT_KINDS.length).toBe(15);
+    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(15);
     expect([...CAPSULE_WRITERS].sort()).toEqual([
       "closeout",
       "commit",
       "contract",
       "phase",
+      "review",
+      "step",
       "verify",
     ]);
   });

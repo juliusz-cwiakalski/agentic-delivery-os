@@ -590,6 +590,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "change.role.forbidden",
       "change.file.legacy",
       "change.migrate.loss",
+      // GH-436 appends the caller-supplied-time refusal row (AC-26); the
+      // pre-change snapshot is never edited for an additive row.
+      "change.event.time.forbidden",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

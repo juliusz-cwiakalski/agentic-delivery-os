@@ -1,0 +1,575 @@
+/**
+ * The `step` family (GH-436 F-2; DEC-12, DEC-13; AC-08, AC-19, AC-26).
+ *
+ * `done` and `reopen` are the two verbs. A step's progress is an event over the
+ * stable identifier `PH-<nn>-S<nn>`: the contract file is never edited, and the
+ * append is gating (a refused append is the command's refusal, with the capsule
+ * bytes restored so nothing survives a retry). Every landing commits the event
+ * log through the delivered commit primitive and prints the folded state and the
+ * next allowed command. Nothing is interactive.
+ */
+
+import {
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  CONTRACT_DEFAULT_EXECUTOR,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  HANDOVER_ENTRY_MAX_BYTES,
+  type HandoverDocument,
+  type HandoverEntry,
+  STEP_ROLES,
+  type StepRole,
+} from "@delivery-os/core/contracts";
+import {
+  buildStepDoneEvent,
+  buildStepReopenEvent,
+  draftHandover,
+  emitHandoverDocument,
+  emptyHandoverDocument,
+  foldStepState,
+  handoverDocumentBytes,
+  handoverDocumentOverBound,
+  handoverEntryBytes,
+  handoverEntryOf,
+  handoverEntryOverBound,
+  isHandoverPhase,
+  isStepId,
+  nextWorkflowStep,
+  parseHandoverEntryValue,
+  unrecordedEvidenceRuns,
+  withHandoverEntry,
+} from "@delivery-os/core";
+import type { CommandDefinition } from "../index.js";
+import { renderStepDoneText, renderStepReopenText } from "../output/step-text.js";
+
+/** One stored contract read; the same shape the contract and context families consume. */
+export type StepContractRead =
+  | { readonly ok: true; readonly ref: string; readonly document: ContractDocument }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One capsule read plus the events file the landing commits. */
+export type StepEventsRead =
+  | {
+      readonly ok: true;
+      readonly events: readonly CapsuleEvent[];
+      readonly folder: string;
+      readonly file: string;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** The capsule bytes a refused landing restores. */
+export type StepCapsuleSnapshot = {
+  readonly folder: string;
+  readonly bytes: string | undefined;
+};
+
+/** One stored handover read: the file, its committed bytes and the parsed document. */
+export type StepHandoverRead =
+  | {
+      readonly ok: true;
+      readonly folder: string;
+      readonly file: string;
+      readonly bytes?: string;
+      readonly document?: HandoverDocument;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** The confirmed entry file the executor writes and `step done --handover` reads. */
+export type StepHandoverEntryRead =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One handover-store write or its declared refusal. */
+export type StepHandoverWriteResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** The handover store the `step` family reads and lands through (DEC-03). */
+export type StepHandoverStore = {
+  readonly read: (changeRef: string) => StepHandoverRead;
+  /** Read and parse the confirmed entry file the executor names with `--handover`. */
+  readonly readEntry: (path: string) => StepHandoverEntryRead;
+  /** Write the document atomically under the change folder. */
+  readonly write: (input: {
+    readonly file: string;
+    readonly bytes: string;
+  }) => StepHandoverWriteResult;
+  /** Restore a document's pre-write bytes (deleting it when it did not exist). */
+  readonly restore: (input: { readonly file: string; readonly bytes: string | undefined }) => void;
+};
+
+/** Everything the `step` handlers read or write; all I/O is injected. */
+export type StepCommandRuntime = {
+  readonly read: (changeRef: string) => StepContractRead;
+  readonly events: (changeRef: string) => StepEventsRead;
+  /** The gating capsule append; a refusal is the command's refusal. */
+  readonly append: (request: {
+    readonly changeRef: string;
+    readonly kind: "step.done" | "phase.transition";
+    readonly writer: "step" | "phase";
+    readonly eventKey: string;
+    readonly payload: Readonly<Record<string, unknown>>;
+  }) => CapsuleAppendResult;
+  readonly snapshot?: (folder: string) => StepCapsuleSnapshot;
+  readonly restore?: (snapshot: StepCapsuleSnapshot) => void;
+  /** The handover store the last step's entry lands in (DEC-03); absent = uncomposed. */
+  readonly handover?: StepHandoverStore;
+  /**
+   * The delivery guard (GH-436 DEC-15, AC-22): the first step write refuses
+   * while the admission preflight is red. Absent admits.
+   */
+  readonly admission?: (changeRef: string) =>
+    | Promise<
+        | { readonly ok: true }
+        | {
+            readonly ok: false;
+            readonly code: string;
+            readonly detail: string;
+            readonly finding?: string;
+          }
+      >
+    | { readonly ok: true }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly finding?: string;
+      };
+  readonly commit: (
+    files: readonly string[],
+    subject: string,
+    body?: string,
+  ) => Promise<
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
+  readonly nowIso: () => string;
+  readonly runId: string;
+};
+
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isChangeRef = (value: string | undefined): value is string =>
+  value !== undefined && CHANGE_REF.test(value);
+
+const stringFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): string | undefined => {
+  const value = flags[name];
+  return typeof value === "string" ? value : undefined;
+};
+
+const invocationFailure = (summary: string) => ({
+  error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
+});
+
+/** The domain kind a declared code belongs to, so the envelope classifies it. */
+const kindOf = (code: string): "change" | "state" | "commit" =>
+  code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
+
+const refusalOf = (code: string, summary: string) => ({
+  error: { kind: kindOf(code), code, summary },
+});
+
+/** The next allowed command after a landing. */
+const nextAfter = (
+  changeRef: string,
+  done: readonly string[],
+  document: ContractDocument,
+): string => {
+  const position = nextWorkflowStep(document, done);
+  return position === undefined
+    ? `workflow next ${changeRef}`
+    : `step done ${changeRef} ${position.step}`;
+};
+
+/** The phase a step belongs to, when the contract declares the step. */
+const phaseOfDeclaredStep = (document: ContractDocument, step: string): string | undefined =>
+  document.work.phases.find((phase) => phase.steps.some((entry) => entry.id === step))?.id;
+
+/** The role a landing records: the flag, else the phase's executor, else the coder. */
+const roleOf = (
+  flags: Readonly<Record<string, string | true>>,
+  document: ContractDocument,
+  phaseId: string,
+): StepRole | undefined => {
+  const explicit = stringFlag(flags, "--role");
+  if (explicit !== undefined) {
+    return (STEP_ROLES as readonly string[]).includes(explicit)
+      ? (explicit as StepRole)
+      : undefined;
+  }
+  const phase = document.work.phases.find((entry) => entry.id === phaseId);
+  const executor = phase?.executor ?? CONTRACT_DEFAULT_EXECUTOR;
+  return (STEP_ROLES as readonly string[]).includes(executor) ? (executor as StepRole) : undefined;
+};
+
+/** One landing's outcome, appended only when the write is whole. */
+const landingFailure = (result: Extract<CapsuleAppendResult, { readonly ok: false }>) =>
+  refusalOf(result.code, `${result.detail}${result.retryable === true ? " (retryable)" : ""}`);
+
+const doneHandler = async (
+  runtime: StepCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const changeRef = positionals[1];
+  const step = positionals[2];
+  if (!isChangeRef(changeRef) || step === undefined || !isStepId(step)) {
+    return invocationFailure("step done requires: done <ref> <PH-nn-Snn> [--role <role>]");
+  }
+  const read = runtime.read(changeRef);
+  if (!read.ok) return refusalOf(read.code, read.detail);
+  // GH-436 DEC-15: the first step write of the delivery phase refuses while the
+  // admission preflight is red on the current base. A pass writes nothing.
+  if (runtime.admission !== undefined) {
+    const admitted = await runtime.admission(changeRef);
+    if (!admitted.ok) {
+      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
+    }
+  }
+  const phaseId = phaseOfDeclaredStep(read.document, step);
+  if (phaseId === undefined) {
+    return refusalOf("change.schema.invalid", `the step ${step} is not declared by ${changeRef}`);
+  }
+  const role = roleOf(flags, read.document, phaseId);
+  if (role === undefined) {
+    return refusalOf(
+      "change.schema.invalid",
+      `the role is not one of ${STEP_ROLES.join(", ")}; next: step done ${changeRef} ${step} --role coder`,
+    );
+  }
+  const before = runtime.events(changeRef);
+  if (!before.ok) return refusalOf(before.code, before.detail);
+  if (foldStepState(before.events).done.includes(step)) {
+    return {
+      data: {
+        arm: "step",
+        changeRef,
+        step,
+        phase: phaseId,
+        status: "done",
+        appended: false,
+        alreadyDone: true,
+        nextCommand: nextAfter(changeRef, foldStepState(before.events).done, read.document),
+      },
+    };
+  }
+  const doneBefore = foldStepState(before.events).done;
+  const doneSet = new Set(doneBefore);
+  const phase = read.document.work.phases.find((entry) => entry.id === phaseId);
+  const handoverPath = stringFlag(flags, "--handover");
+  let handoverStore: Extract<StepHandoverRead, { readonly ok: true }> | undefined;
+  let handoverEntry: HandoverEntry | undefined;
+  if (handoverPath !== undefined) {
+    if (runtime.handover === undefined) {
+      return refusalOf(
+        "change.schema.invalid",
+        `the handover store is not configured; next: step handover ${changeRef} --phase ${phaseId}`,
+      );
+    }
+    const entryRead = runtime.handover.readEntry(handoverPath);
+    if (!entryRead.ok) return refusalOf(entryRead.code, entryRead.detail);
+    const parsed = parseHandoverEntryValue(entryRead.value);
+    if (!parsed.ok) {
+      const first = parsed.issues[0];
+      return refusalOf(
+        "change.schema.invalid",
+        `the confirmed handover is invalid: ${first?.field ?? "<entry>"} ${first?.detail ?? ""}`,
+      );
+    }
+    handoverEntry = parsed.entry;
+    if (handoverEntry.phase !== phaseId) {
+      return refusalOf(
+        "change.schema.invalid",
+        `the handover entry names ${handoverEntry.phase}, not the step's phase ${phaseId}`,
+      );
+    }
+    // A handover lands with the last step of its phase: while a step of the
+    // phase is open, the phase has not finished and nothing is written (AC-10).
+    const openStep = phase?.steps.find(
+      (declared) => declared.id !== step && !doneSet.has(declared.id),
+    );
+    if (openStep !== undefined) {
+      return refusalOf(
+        "change.schema.invalid",
+        `the handover lands with the last step of ${phaseId}; ${openStep.id} is still open`,
+      );
+    }
+    if (handoverEntryOverBound(handoverEntry)) {
+      return refusalOf(
+        "change.budget.exceeded",
+        `the handover entry is ${String(handoverEntryBytes(handoverEntry))} bytes; the cap is ${String(HANDOVER_ENTRY_MAX_BYTES)} (nothing is truncated)`,
+      );
+    }
+    // Evidence names a run the tool recorded; a line claiming a run the log does
+    // not carry is refused before anything lands (DEC-13).
+    const unrecorded = unrecordedEvidenceRuns(handoverEntry, before.events);
+    if (unrecorded.length > 0) {
+      return refusalOf(
+        "change.schema.invalid",
+        `the handover claims run ${unrecorded[0] ?? ""}, which the tool did not record`,
+      );
+    }
+    const storeRead = runtime.handover.read(changeRef);
+    if (!storeRead.ok) return refusalOf(storeRead.code, storeRead.detail);
+    handoverStore = storeRead;
+  } else if (runtime.handover !== undefined && phase !== undefined) {
+    const lastOpen = phase.steps
+      .filter((declared) => declared.id !== step)
+      .every((declared) => doneSet.has(declared.id));
+    if (lastOpen && phase.handsOver.required) {
+      const storeRead = runtime.handover.read(changeRef);
+      if (!storeRead.ok) return refusalOf(storeRead.code, storeRead.detail);
+      if (handoverEntryOf(storeRead.document, phaseId) === undefined) {
+        return refusalOf(
+          "change.schema.invalid",
+          `the last step of ${phaseId} requires its handover; next: step handover ${changeRef} --phase ${phaseId}, then step done ${changeRef} ${step} --handover <file>`,
+        );
+      }
+    }
+  }
+  const built = buildStepDoneEvent({
+    changeRef,
+    step,
+    role,
+    events: before.events,
+    ...(stringFlag(flags, "--session") === undefined
+      ? {}
+      : { session: stringFlag(flags, "--session") as string }),
+  });
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const handoverFileName =
+    handoverStore === undefined
+      ? undefined
+      : (handoverStore.file.split("/").pop() ?? handoverStore.file);
+  const eventPayload =
+    handoverFileName === undefined
+      ? built.request.payload
+      : { ...built.request.payload, handover: handoverFileName };
+  const snapshot = runtime.snapshot?.(before.folder);
+  const handoverBefore =
+    handoverStore === undefined
+      ? undefined
+      : { file: handoverStore.file, bytes: handoverStore.bytes };
+  const rollback = (): void => {
+    if (handoverBefore !== undefined) runtime.handover?.restore(handoverBefore);
+    if (snapshot !== undefined) runtime.restore?.(snapshot);
+  };
+  if (handoverStore !== undefined && handoverEntry !== undefined) {
+    const base = handoverStore.document ?? emptyHandoverDocument(changeRef, "step handover");
+    const next = withHandoverEntry(base, handoverEntry);
+    if (handoverDocumentOverBound(next)) {
+      return refusalOf(
+        "change.budget.exceeded",
+        `the handover file is ${String(handoverDocumentBytes(next))} bytes; the cap is 65536 (nothing is truncated)`,
+      );
+    }
+    const writeHandover = runtime.handover?.write;
+    const written = writeHandover?.({
+      file: handoverStore.file,
+      bytes: emitHandoverDocument(next),
+    });
+    if (written !== undefined && !written.ok) {
+      rollback();
+      return refusalOf(written.code, written.detail);
+    }
+  }
+  const landed = runtime.append({
+    changeRef,
+    kind: "step.done",
+    writer: "step",
+    eventKey: built.request.eventKey,
+    payload: eventPayload,
+  });
+  if (!landed.ok) {
+    rollback();
+    return landingFailure(landed);
+  }
+  const after = runtime.events(changeRef);
+  if (!after.ok) {
+    rollback();
+    return refusalOf(after.code, after.detail);
+  }
+  const handoverSuffix = handoverStore === undefined ? "" : "\nHandover: " + phaseId;
+  const committed = await runtime.commit(
+    handoverStore === undefined ? [after.file] : [handoverStore.file, after.file],
+    `chore(${changeRef}): step done ${step}${handoverStore === undefined ? "" : " with handover"}`,
+    `Step: ${step}\nPhase: ${phaseId}\nRole: ${role}${handoverSuffix}`,
+  );
+  if (!committed.ok) {
+    rollback();
+    return refusalOf(committed.code, committed.detail);
+  }
+  const done = foldStepState(after.events).done;
+  return {
+    data: {
+      arm: "step",
+      changeRef,
+      step,
+      phase: phaseId,
+      status: "done",
+      appended: landed.appended,
+      commitSha: committed.sha,
+      ...(handoverStore === undefined ? {} : { handover: phaseId }),
+      nextCommand: nextAfter(changeRef, done, read.document),
+    },
+  };
+};
+
+const reopenHandler = async (
+  runtime: StepCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const changeRef = positionals[1];
+  const step = positionals[2];
+  const reason = stringFlag(flags, "--reason");
+  if (!isChangeRef(changeRef) || step === undefined || !isStepId(step)) {
+    return invocationFailure("step reopen requires: reopen <ref> <PH-nn-Snn> --reason <text>");
+  }
+  if (reason === undefined || reason.trim().length === 0) {
+    return invocationFailure("step reopen requires a non-empty --reason");
+  }
+  const read = runtime.read(changeRef);
+  if (!read.ok) return refusalOf(read.code, read.detail);
+  const phaseId = phaseOfDeclaredStep(read.document, step);
+  if (phaseId === undefined) {
+    return refusalOf("change.schema.invalid", `the step ${step} is not declared by ${changeRef}`);
+  }
+  const before = runtime.events(changeRef);
+  if (!before.ok) return refusalOf(before.code, before.detail);
+  if (!foldStepState(before.events).done.includes(step)) {
+    return refusalOf(
+      "change.schema.invalid",
+      `the step ${step} is not done; next: step done ${changeRef} ${step}`,
+    );
+  }
+  const built = buildStepReopenEvent({ changeRef, step, events: before.events });
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const snapshot = runtime.snapshot?.(before.folder);
+  const landed = runtime.append({
+    changeRef,
+    kind: "phase.transition",
+    writer: "phase",
+    eventKey: built.request.eventKey,
+    payload: built.request.payload,
+  });
+  if (!landed.ok) {
+    if (snapshot !== undefined) runtime.restore?.(snapshot);
+    return landingFailure(landed);
+  }
+  const after = runtime.events(changeRef);
+  if (!after.ok) return refusalOf(after.code, after.detail);
+  const committed = await runtime.commit(
+    [after.file],
+    `chore(${changeRef}): step reopen ${step}`,
+    `Step: ${step}\nReason: ${reason}`,
+  );
+  if (!committed.ok) {
+    if (snapshot !== undefined) runtime.restore?.(snapshot);
+    return refusalOf(committed.code, committed.detail);
+  }
+  return {
+    data: {
+      arm: "step",
+      changeRef,
+      step,
+      phase: phaseId,
+      status: "pending",
+      appended: landed.appended,
+      commitSha: committed.sha,
+      reason,
+      nextCommand: `step done ${changeRef} ${step}`,
+    },
+  };
+};
+
+/** Render the drafted handover for a person: four confirmable fields and the bounds. */
+const renderHandoverDraft = (data: unknown): string | undefined => {
+  if (typeof data !== "object" || data === null) return undefined;
+  const record = data as Record<string, unknown>;
+  if (record.arm !== "step-handover" || typeof record.draft !== "object" || record.draft === null) {
+    return undefined;
+  }
+  const draft = record.draft as Record<string, unknown>;
+  const lines = (value: unknown): readonly string[] =>
+    Array.isArray(value) ? value.map((entry) => String(entry)) : [];
+  const field = (name: string): readonly string[] => {
+    const values = lines(draft[name]);
+    return values.length === 0 ? ["  none"] : values.map((value) => `  - ${value}`);
+  };
+  return [
+    `step handover ${String(record.changeRef ?? "")} ${String(record.phase ?? "")}`,
+    `bytes=${String(record.bytes ?? 0)} cap=${String(HANDOVER_ENTRY_MAX_BYTES)}`,
+    "done:",
+    ...field("done"),
+    "deviations:",
+    ...field("deviations"),
+    "openRisks:",
+    ...field("openRisks"),
+    "nextInputs:",
+    ...field("nextInputs"),
+    `next ${String(record.nextCommand ?? "")}`,
+  ].join("\n");
+};
+
+/** Draft the four handover fields from the phase's events and print them (PH-05-S01). */
+const handoverHandler = (
+  runtime: StepCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const changeRef = positionals[1];
+  const phase = stringFlag(flags, "--phase");
+  if (!isChangeRef(changeRef) || phase === undefined || !isHandoverPhase(phase)) {
+    return invocationFailure("step handover requires: handover <ref> --phase <PH-nn>");
+  }
+  const read = runtime.read(changeRef);
+  if (!read.ok) return refusalOf(read.code, read.detail);
+  const events = runtime.events(changeRef);
+  if (!events.ok) return refusalOf(events.code, events.detail);
+  const draft = draftHandover({
+    document: read.document,
+    phase,
+    events: events.events,
+  });
+  if (draft === undefined) {
+    return refusalOf("change.schema.invalid", `the phase ${phase} is not declared by ${changeRef}`);
+  }
+  const bytes = handoverEntryBytes(draft);
+  const lastStep = read.document.work.phases.find((entry) => entry.id === phase)?.steps.at(-1)?.id;
+  return {
+    data: {
+      arm: "step-handover",
+      changeRef,
+      phase,
+      draft,
+      bytes,
+      overBound: bytes > HANDOVER_ENTRY_MAX_BYTES,
+      nextCommand: `step done ${changeRef} ${lastStep ?? "<step>"} --handover <file>`,
+    },
+  };
+};
+
+const VERBS = ["done", "reopen", "handover"] as const;
+
+/** Build the `step` command definition over the injected runtime. */
+export const createStepCommandDefinition = (runtime: StepCommandRuntime): CommandDefinition => ({
+  flags: ["--role", "--reason", "--session", "--phase", "--handover"],
+  requiresValue: ["--role", "--reason", "--session", "--phase", "--handover"],
+  positionals: { max: 3 },
+  humanSuccess: true,
+  humanText: (data) =>
+    renderStepDoneText(data) ?? renderStepReopenText(data) ?? renderHandoverDraft(data),
+  handler: ({ flags, positionals }) => {
+    const verb = positionals[0];
+    if (verb === "done") return doneHandler(runtime, flags, positionals);
+    if (verb === "reopen") return reopenHandler(runtime, flags, positionals);
+    if (verb === "handover") return handoverHandler(runtime, flags, positionals);
+    return invocationFailure(`step requires one of: ${VERBS.join(", ")}`);
+  },
+});

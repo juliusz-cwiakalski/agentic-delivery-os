@@ -9,7 +9,7 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable Definition of Done: the post-implementation acceptance gate (dod_check) that closes delivery, including the read-only variant-aware verify-change ledger verdict."
 links:
-  related_changes: ["GH-177", "GH-226", "GH-300", "GH-418", "GH-435"]
+  related_changes: ["GH-177", "GH-226", "GH-300", "GH-418", "GH-435", "GH-436"]
 ---
 
 # Definition of Done (DoD)
@@ -23,7 +23,7 @@ The Definition of Done is the **post-implementation acceptance gate** (`dod_chec
 | Phase | 10. `dod_check` |
 | Owner | `@reviewer` (audit via `/review`) → `@pm` (final check) |
 | Commands | `/review <ref>` (phase 8 `review_fix`), `verify change <ref>` (read-only ledger verdict), then `@pm` runs the final `dod_check`; `verify gates <ref>` supplies the recorded merge-battery evidence, citing its suite breadth and mirrored CI job; a narrowed run refuses at exit `1` and records no fresh verification |
-| Inputs | `chg-<ref>-contract.yaml` (rendered with `contract show <ref>`: the criteria, the proofs and the `work` section) + every declared work phase complete, evidenced by a per-phase `notes:` entry in `chg-<ref>-pm-notes.yaml` naming the plan phase id, commit hash, and test result + implementation + `chg-<ref>-pm-notes.yaml`. A change on the earlier shape supplies `chg-<ref>-spec.md` (incl. its DoD and AC), `chg-<ref>-plan.yaml` and `chg-<ref>-test-plan.md` instead. |
+| Inputs | `chg-<ref>-contract.yaml` (rendered with `contract show <ref>`: the criteria, the proofs and the `work` section) + every declared plan phase's work complete, evidenced by a per-phase `notes:` entry in `chg-<ref>-pm-notes.yaml` naming the plan phase id, commit hash, and test result + the folded state from `workflow status <ref>` + `review finding list <ref>` with every finding closed, withdrawn or accepted + implementation + `chg-<ref>-pm-notes.yaml`. A change on the earlier shape supplies `chg-<ref>-spec.md` (incl. its DoD and AC), `chg-<ref>-plan.yaml` and `chg-<ref>-test-plan.md` instead. |
 | Output | `DONE` (proceed to PR) or a reopened phase with a remediation task |
 
 ## Two layers of "Done"
@@ -37,7 +37,9 @@ The final `dod_check` (phase 10, run by `@pm`) then confirms the whole checklist
 
 Finalization is variant-aware. `verify change <ref>` reads the declared `full` or `lite` variant and its required phase set, merges the pm-notes declaration with the verified delivery-registry history, and reports whether the ledger is complete. An incomplete or unverifiable ledger is a non-zero failure naming the missing phases; only a fully completed declared variant yields `finished` and exit `0`. The command is read-only and does not substitute for the merge gates: run `verify gates <ref>` for lifecycle, CI, push parity, owner-label, and squash-preflight evidence; a cited run also names the CI job whose suite breadth it mirrors, and a narrowed declaration refuses instead of reporting full green. Human review and approval remain external; landing is the merge transaction's surface.
 
-Two phase vocabularies are distinct here. **Lifecycle phases** (`clarify_scope`..`pr_creation`) are tracked in the pm-notes `phases:` map and the delivery registry the `phase` command writes. **Plan phases** (the contract's `work.phases`, or the numbered `phases[]` of a `chg-<ref>-plan.yaml` on the earlier shape) are evidenced by per-phase pm-notes `notes:` entries naming the plan phase id, commit hash, and test result. `verify change` judges lifecycle phases; plan-phase completion is judged from the pm-notes notes entries. Declared plan scope is never mutated to record progress.
+Two phase vocabularies are distinct here. **Lifecycle states** (`intake`..`pr`, which map the eleven lifecycle phase names) are the fold over the change's capsule events, and `workflow status` reads them; the delivery registry remains the transition ledger for a change in flight and for `verify change`. **Plan phases** (the contract's `work.phases`, or the numbered `phases[]` of a `chg-<ref>-plan.yaml` on the earlier shape) are evidenced by per-phase pm-notes `notes:` entries naming the plan phase id, commit hash, and test result. `verify change` judges lifecycle phases; plan-phase completion is judged from the pm-notes notes entries. Declared plan scope is never mutated to record progress.
+
+The definition of done also reads the finding life cycle. A finding is settled only when it is `closed`, `withdrawn` or `accepted`; any other status is open and the definition of done is not met. `review finding list <ref>` carries that verdict, and the `dod` state's guard requires every finding settled ([Finding Life Cycle](../spec/features/feature-finding-lifecycle.md)).
 
 ## Each change defines its own DoD
 

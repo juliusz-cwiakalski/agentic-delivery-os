@@ -47,7 +47,10 @@ describe("TC-CAP-008 commit capsule producer", () => {
     );
   });
 
-  test("the phase-scoped commit appends phase.transition and commit.landed", async () => {
+  test("the phase-scoped commit appends commit.landed and no lifecycle transition", async () => {
+    // GH-436 RFIND-01: `commit --phase` keeps its phase-scoped staging and
+    // message, but it records no `phase.transition`; the guarded `workflow next`
+    // producer is the only writer of a lifecycle completion.
     const producer = makeRecordingProducer();
     await withCommitHarness(
       async (harness) => {
@@ -57,10 +60,10 @@ describe("TC-CAP-008 commit capsule producer", () => {
         harness.coreTransport.push({ kind: "success", message: validMessage() });
         const run = await harness.runCommit([COMMIT_REF, "--phase", "delivery"]);
         expect(run.exitCode).toBe(0);
-        const kinds = producer.calls.map((call) => call.kind).sort();
-        expect(kinds).toEqual(["commit.landed", "phase.transition"]);
-        const phase = producer.calls.find((call) => call.kind === "phase.transition");
-        expect(phase?.payload.commitSha).toBe(commitDataOf(run).commitSha as string);
+        const kinds = producer.calls.map((call) => call.kind);
+        expect(kinds).toEqual(["commit.landed"]);
+        const landed = producer.calls.find((call) => call.kind === "commit.landed");
+        expect(landed?.payload.commitSha).toBe(commitDataOf(run).commitSha as string);
       },
       { seedFiles: SEED, capsule: producer.port },
     );

@@ -20,7 +20,7 @@
     "check:forbidden-literals": "bun run scripts/checks/forbidden-literals.ts",
     "check:namespace-tree": "bun run scripts/checks/namespace-tree.ts",
     "check:privacy-literals": "bun run scripts/checks/privacy-literals.ts",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && bun run scripts/checks/changeset-precheck.ts && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/id-prefix-register.ts && bun run scripts/checks/harness-seat-binding.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/v1-frontmatter.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/contract-schema-examples.ts && bun run scripts/checks/exports-parity.ts",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && bun run scripts/checks/changeset-precheck.ts && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/id-prefix-register.ts && bun run scripts/checks/harness-seat-binding.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/v1-frontmatter.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/contract-schema-examples.ts && bun run scripts/checks/retired-phase-callers.ts && bun run scripts/checks/exports-parity.ts",
     "prepare": "husky",
     "build": "pnpm -r build",
     "pretypecheck": "pnpm build",
@@ -29,7 +29,8 @@
     "check:help": "bun run scripts/checks/help-guide-coverage.ts",
     "check:vocabulary-prose": "bun run scripts/checks/vocabulary-prose.ts",
     "check:memory": "bun run scripts/checks/memory-lint.ts",
-    "check:no-shell": "bun run scripts/checks/no-shell-dispatch.ts"
+    "check:no-shell": "bun run scripts/checks/no-shell-dispatch.ts",
+    "check:retired-consumers": "bun run scripts/checks/retired-consumer-inventory.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

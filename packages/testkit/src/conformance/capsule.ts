@@ -42,6 +42,15 @@ export const CAPSULE_CONFORMANCE_REGISTRY: readonly CapsuleConformanceEntry[] = 
   // fold input contract; this registry names the writer, not a second kind.
   { kind: "change.classified", writer: "contract", producer: "change write transaction" },
   { kind: "contract.written", writer: "contract", producer: "contract write commands" },
+  // GH-436 appends the two v3 kinds under the new step and review writer
+  // identities; `gate.outcome` and `review.verdict` keep their delivered
+  // producers and are read as gate-run and round-decision (DEC-12).
+  { kind: "step.done", writer: "step", producer: "step done command" },
+  {
+    kind: "review.finding",
+    writer: "review",
+    producer: "review finding verbs, the lint and the preflight",
+  },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

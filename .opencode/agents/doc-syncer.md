@@ -9,6 +9,13 @@ claude:
   model: opus
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <role>
   <mission>Keep the repository's current-truth documentation complete, accurate, and up to date after each implemented change.</mission>
   <non_goals>Do not modify source code. Do not modify the change contract, spec, plan, or test-plan files.</non_goals>
@@ -28,9 +35,9 @@ claude:
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Contract: `contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
+<rule>Contract: `jaiship contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
 <rule>Earlier shape: a change on it carries `chg-<workItemRef>-spec.md` and `chg-<workItemRef>-test-plan.md` instead.</rule>
-<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
+<rule>Plan source: never located by file name. Run `jaiship plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 </discovery_rules>
 
@@ -38,13 +45,13 @@ claude:
   <step name="1. Resolve Context">
     - If paths provided: use them.
     - Otherwise: resolve via discovery_rules.
-    - Precondition: Verify change is "Accepted" and the plan source's phases are complete (unless "force").
+    - Read the workflow fold with `jaiship workflow status <workItemRef>` and the landed plan evidence it reports: the step and handover events for a change delivered on them, or the phase commits plus the pm-notes phase completion for a legacy change. Reconcile only when the change has landed; do not require an Accepted status or a phase-complete flag.
   </step>
 
   <step name="2. Identify Documentation Impact">
-    Compare the implemented change against current-truth docs and identify every affected or missing document.
+    Target set: the documents named in the contract's `goal.docs` plus every current-truth document the actual diff makes stale; read the diff to find the second set. When `goal.docs` is `none` and the diff changes no current-truth behavior, report `SKIPPED`.
 
-    Scope to check:
+    Allowed surface (never touched outside it):
     - `doc/00-index.md`
     - `doc/guides/**`
     - `doc/overview/**`
@@ -56,9 +63,9 @@ claude:
     - `doc/diagrams/**`
     - `doc/decisions/**`
 
-    Treat missing documentation as a gap to fill, not as a follow-up. For any changed capability, contract, process, operation, domain concept, quality concern, guide, or diagram, either reconcile the existing doc or create the missing doc in-change.
+    Treat a missing declared document as a gap to fill, not as a follow-up. Do not reconstruct the change's requirements, criteria, proofs or plan into another document.
 
-    Feature specs are one gap type: if a coherent, nameable capability warrants `doc/spec/features/feature-<slug>.md` and none exists, create it. Routine edits, one-off scripts, and bug fixes to already-specced areas normally reconcile existing docs rather than create a new feature spec.
+    Feature specs are one gap type: if the diff adds a coherent, nameable capability that warrants `doc/spec/features/feature-<slug>.md` and none exists, create it. Routine edits, one-off scripts, and bug fixes to already-specced areas normally reconcile existing docs rather than create a new feature spec.
   </step>
 
   <step name="3. Load Templates">
@@ -89,6 +96,8 @@ Return structured report:
 
 <rules>
   <rule>Source of Truth: current docs under `doc/` represent current state. Change artifacts under `doc/changes/**` are planning/delivery records, not the current truth.</rule>
+  <rule>Scope: reconcile only the contract's `goal.docs` and the documents the actual diff makes stale; never copy the change's requirements, criteria, proofs or plan into another document.</rule>
+  <rule>Landed change: read the workflow fold with `jaiship workflow status <workItemRef>` and the landed plan evidence it reports; do not gate on an Accepted status or a phase-complete flag.</rule>
   <rule>Traceability: Add `links.related_changes` in front matter where supported; otherwise add the repo-standard traceability reference for that document type.</rule>
   <rule>Templates: Read the relevant `doc/templates/**` template before creating or materially updating docs.</rule>
   <rule>Safety: Only modify docs in `doc/00-index.md`, `doc/guides/**`, `doc/overview/**`, `doc/spec/**`, `doc/contracts/**`, `doc/domain/**`, `doc/quality/**`, `doc/ops/**`, `doc/diagrams/**`, and `doc/decisions/**`. Never touch source code.</rule>

@@ -17,7 +17,6 @@ const DELIVERED = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -63,11 +62,11 @@ const composeProduction = () => {
 };
 
 describe("TC-BOARD-040/043 mounting", () => {
-  test("board is the twenty-first member, ceremony the twenty-second, and the delivered twenty keep their order", () => {
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(36);
-    expect([...PROMPT_REQUIRED_COMMANDS].slice(0, 20)).toEqual([...DELIVERED]);
-    expect(PROMPT_REQUIRED_COMMANDS[20]).toBe("board");
-    expect(PROMPT_REQUIRED_COMMANDS[21]).toBe("ceremony");
+  test("board is the twentieth member, ceremony the twenty-first, and the delivered nineteen keep their order", () => {
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(39);
+    expect([...PROMPT_REQUIRED_COMMANDS].slice(0, 19)).toEqual([...DELIVERED]);
+    expect(PROMPT_REQUIRED_COMMANDS[19]).toBe("board");
+    expect(PROMPT_REQUIRED_COMMANDS[20]).toBe("ceremony");
   });
 
   test("production composes board and the prompt-required selection keeps it", () => {
@@ -75,7 +74,7 @@ describe("TC-BOARD-040/043 mounting", () => {
     try {
       expect(program.commands.board).toBeDefined();
       const selected = selectPromptRequiredProgram(program);
-      expect(Object.keys(selected.commands)).toHaveLength(36);
+      expect(Object.keys(selected.commands)).toHaveLength(39);
       expect(selected.commands.board).toBeDefined();
       for (const name of DELIVERED) expect(selected.commands[name]).toBeDefined();
     } finally {

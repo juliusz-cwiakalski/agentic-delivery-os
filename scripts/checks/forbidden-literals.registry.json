@@ -72,6 +72,10 @@
   "registered": [
     "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
     "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/review.md",
     "doc/spec/features/feature-open-items-store.md",
     "doc/spec/features/feature-change-write-transaction.md",
     "doc/spec/features/feature-cost-join.md",
@@ -344,7 +348,10 @@
     "doc/templates/memory-retro-notes-template.md",
     "doc/spec/features/feature-contract.md",
     "doc/spec/features/feature-preflight.md",
-    "doc/spec/features/feature-command-policy.md"
+    "doc/spec/features/feature-command-policy.md",
+    "doc/spec/features/feature-context-bundle.md",
+    "doc/spec/features/feature-workflow-family.md",
+    "doc/spec/features/feature-finding-lifecycle.md"
   ],
   "priorNamespace": {
     "seeds": [

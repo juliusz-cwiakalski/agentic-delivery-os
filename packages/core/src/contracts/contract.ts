@@ -7,6 +7,8 @@
  * stored form is a declared set of rules the lint composes in a later phase.
  */
 
+import type { ContextBundleRole, ContextBundleSection } from "./context-bundle.js";
+
 /** The contract document schema name: the stable part of its identity (DM-1). */
 export const CONTRACT_SCHEMA_NAME = "change.contract" as const;
 
@@ -333,6 +335,17 @@ export type ContractProofs = {
   readonly tests: readonly ContractProofTest[];
 };
 
+/** One role's `contextFor` add-on: sections a phase may add or exclude (DEC-21). */
+export type ContractContextForRole = {
+  readonly include?: readonly ContextBundleSection[];
+  readonly exclude?: readonly ContextBundleSection[];
+};
+
+/** A phase's per-role `contextFor` add-on map (DEC-21, DEC-02). */
+export type ContractContextFor = Readonly<
+  Partial<Record<ContextBundleRole, ContractContextForRole>>
+>;
+
 /** One work phase (DM-2, DM-3). */
 export type ContractWorkPhase = {
   readonly id: string;
@@ -345,6 +358,7 @@ export type ContractWorkPhase = {
   readonly dependsOn: readonly string[];
   readonly handsOver: { readonly required: boolean; readonly nextInputs: readonly string[] };
   readonly executor?: ContractExecutor;
+  readonly contextFor?: ContractContextFor;
 };
 
 /** One work step (DM-2, DM-3). */

@@ -19,6 +19,36 @@ const scratch = mkdtempSync(join(ROOT, "tmp/tmpdir/gh346-artifact-grammar-"));
 const cwd = join(scratch, "cwd");
 const home = join(scratch, "home");
 
+/** A minimal project config so the composed program resolves one profile. */
+const CONFIG = ["commandPolicy:", "  allow:", "    - [git, diff]", ""].join("\n");
+
+/** A minimal valid contract so `workflow status` reads the delivered projection. */
+const CONTRACT = [
+  'schemaVersion: "change.contract.v1"',
+  'changeRef: "GH-346"',
+  "revision: 1",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "the probe change"',
+  'milestone: "M4: test milestone"',
+  'kind: "feature"',
+  "goal:",
+  '  statement: "the probe change"',
+  "  docs: none",
+  "  scope:",
+  '    in: ["the probe"]',
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+  "facts: []",
+  "decisions: { taken: [], openQuestions: [] }",
+  "proofs: { obligations: [], tests: [] }",
+  "work:",
+  "  phases:",
+  '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"], paths: ["src/probe.ts"], steps: [], verify: [], dependsOn: [], handover: {required: false, nextInputs: []}}',
+  "flags: {active: [], removed: [], risks: []}",
+  "",
+].join("\n");
+
 type RunResult = {
   readonly status: number | null;
   readonly stdout: string;
@@ -58,6 +88,11 @@ beforeAll(() => {
   for (const directory of [cwd, home, join(scratch, "tmp")]) {
     mkdirSync(directory, { recursive: true });
   }
+  mkdirSync(join(cwd, ".jaiship"), { recursive: true });
+  writeFileSync(join(cwd, ".jaiship/config.yaml"), CONFIG);
+  const folder = join(cwd, "doc/changes/2026-12/2026-12-04--GH-346--probe");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "chg-GH-346-contract.yaml"), CONTRACT);
   artifact = compileArtifact({
     root: ROOT,
     outDirectory: join(scratch, "artifact"),
@@ -86,7 +121,7 @@ describe("TC-BIN-068 the compiled argument slice and grammar are equivalent", ()
     // is ~112 MB, so the matrix stays at the shapes that differ.
     const matrix: readonly (readonly string[])[] = [
       ["--help"],
-      ["phase", "list", "GH-346", "--json"],
+      ["workflow", "status", "GH-346", "--json"],
       ["blockers", "list", "--json"],
       ["queue", "--help"],
     ];
@@ -110,9 +145,9 @@ describe("TC-BIN-068 the compiled argument slice and grammar are equivalent", ()
   }, 120_000);
 
   test("the user argument slice contains exactly the user arguments", () => {
-    const compiled = run(artifact, ["phase", "list", "GH-346", "--json"], cwd);
+    const compiled = run(artifact, ["workflow", "status", "GH-346", "--json"], cwd);
     expect(JSON.parse(compiled.stdout).data.changeRef).toBe("GH-346");
-    const positioned = run(artifact, ["phase", "list", "GH-346"], cwd);
+    const positioned = run(artifact, ["workflow", "status", "GH-346"], cwd);
     expect(positioned.stdout).toContain("GH-346");
     expect(positioned.stdout).not.toContain("$bunfs");
   }, 120_000);

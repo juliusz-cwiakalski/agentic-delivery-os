@@ -32,7 +32,6 @@ describe("TC-ENTRY-003 root help", () => {
       "queue",
       "lanes",
       "blockers",
-      "phase",
       "commit",
       "lint",
       "plan",
@@ -42,6 +41,8 @@ describe("TC-ENTRY-003 root help", () => {
       "spend",
       "retro",
       "daemon",
+      "workflow",
+      "review",
     ]) {
       expect(run.stdout).toContain(`  ${family}  `);
     }
@@ -65,9 +66,9 @@ describe("TC-ENTRY-003 root help", () => {
     expect(run.stderr).toBe("");
   });
 
-  test("TC-XREV-005: no review command family is added", async () => {
+  test("TC-XREV-005: the review command family is added", async () => {
     const run = await rootHelp();
-    expect(run.stdout).not.toContain("  review  ");
+    expect(run.stdout).toContain("  review  ");
     expect(run.stdout).not.toContain("  reviews  ");
     expect(run.stdout).toContain("  verify  ");
   });

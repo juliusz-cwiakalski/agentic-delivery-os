@@ -1,10 +1,10 @@
 /**
  * TC-INV-001 — the contract author and the acceptance author exist, the retired
- * writers and their three commands are gone, `/write-contract` delegates to the
- * contract author, no command binds a retired agent, both command inventories
- * equal `.opencode/commands/`, the memory map names both new roles, and no
- * suite reads a retired definition by path (GH-435 F-9, AC-F9-1, AC-G1-4,
- * AC-G1-11, DEC-13).
+ * writers and their three commands are gone, `/write-contract` is bound to the
+ * contract author and never re-delegates, no command binds a retired agent, both
+ * command inventories equal `.opencode/commands/`, the memory map names both new
+ * roles, and no suite reads a retired definition by path (GH-435 F-9, AC-F9-1,
+ * AC-G1-4, AC-G1-11, DEC-13).
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -125,13 +125,14 @@ describe("TC-INV-001 the contract author and acceptance author exist and the ret
     expect(commands).toEqual([...inventory.commands]);
   });
 
-  test("steps 7-9: the three write commands are retired, /write-contract delegates, no command binds a retired agent", () => {
+  test("steps 7-9: the three write commands are retired, /write-contract is bound to the contract author and never re-delegates, no command binds a retired agent", () => {
     for (const name of inventory.retired.commands) {
       expect(existsSync(join(ROOT, COMMANDS, `${name}.md`)), name).toBe(false);
     }
     expect(existsSync(join(ROOT, COMMANDS, "write-contract.md"))).toBe(true);
     expect(frontMatter(`${COMMANDS}/write-contract.md`).agent).toBe("contract-author");
-    expect(read(`${COMMANDS}/write-contract.md`)).toContain("Delegate to `@contract-author`");
+    // The command runs as its bound agent; a second delegation would be self-delegation.
+    expect(read(`${COMMANDS}/write-contract.md`)).not.toContain("Delegate to `@contract-author`");
     let bound = 0;
     for (const name of commands) {
       const agent = frontMatter(`${COMMANDS}/${name}.md`).agent;

@@ -324,7 +324,7 @@ describe("TC-CHGSET-055 the aggregate runs the pre-check before the test step", 
     expect(steps.filter((step) => step === PRECHECK_COMMAND)).toHaveLength(1);
     expect(steps.indexOf(PRECHECK_COMMAND)).toBe(3);
     expect(steps.indexOf(PRECHECK_COMMAND)).toBeLessThan(steps.indexOf("pnpm test"));
-    expect(steps.length).toBe(19);
+    expect(steps.length).toBe(20);
     expect(orderHolds(steps)).toBe(true);
     const aggregate = manifestScripts().check ?? "";
     for (const bypass of ["|| true", "--no-verify", "--passWithNoTests", "--filter", "--bail"]) {
@@ -400,7 +400,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
       "utf8",
     );
     const milestone = readFileSync(join(ROOT, "tests/checks/milestone-gate.test.ts"), "utf8");
-    expect(gateWiring).toContain("steps.length).toBe(19)");
+    expect(gateWiring).toContain("steps.length).toBe(20)");
     expect(milestone).toContain("parts.length).toBe(");
     // The milestone group's tripwire and memory indices move together with the
     // count; asserting the expressions keeps a one-sided edit from passing here.
@@ -412,10 +412,11 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
       expect(source).toContain(PRECHECK_COMMAND);
       expect(source).toContain("pnpm test");
     }
-    // The GH-422 `without` list carries 18 entries with the pre-check at index 3
-    // (GH-435 inserted the contract-example check before exports-parity).
+    // The GH-422 `without` list carries 19 entries with the pre-check at index 3
+    // (GH-435 inserted the contract-example check before exports-parity; GH-436
+    // inserted the retired-phase-callers check before exports-parity).
     const without = aggregateSteps().filter((step) => step !== MEMBER);
-    expect(without).toHaveLength(18);
+    expect(without).toHaveLength(19);
     expect(without.indexOf(PRECHECK_COMMAND)).toBe(3);
   });
 

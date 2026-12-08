@@ -8,16 +8,26 @@
  */
 
 /** The machine schema identifier of one capsule event line (EVT-1, DM-1). */
-export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v2" as const;
+export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v3" as const;
 
 /**
- * The delivered v1 envelope identifier, still readable by the v2 reader
- * (EVT-CAPSULE-V2: a v1 capsule is never rewritten and no content is dropped).
+ * The first delivered v1 envelope identifier, still readable by the v3 reader
+ * (EVT-CAPSULE-V3: a v1 capsule is never rewritten and no content is dropped).
  */
 export const CAPSULE_LEGACY_SCHEMA_ID = "delivery.capsule.event.v1" as const;
 
-/** The envelope identifiers the v2 reader accepts (EVT-CAPSULE-V2). */
-export const CAPSULE_ACCEPTED_SCHEMA_IDS = [CAPSULE_LEGACY_SCHEMA_ID, CAPSULE_SCHEMA_ID] as const;
+/**
+ * The delivered v2 envelope identifier, still readable by the v3 reader
+ * (EVT-CAPSULE-V3: a v2 capsule is never rewritten and no content is dropped).
+ */
+export const CAPSULE_V2_SCHEMA_ID = "delivery.capsule.event.v2" as const;
+
+/** The envelope identifiers the v3 reader accepts (EVT-CAPSULE-V3). */
+export const CAPSULE_ACCEPTED_SCHEMA_IDS = [
+  CAPSULE_LEGACY_SCHEMA_ID,
+  CAPSULE_V2_SCHEMA_ID,
+  CAPSULE_SCHEMA_ID,
+] as const;
 
 /** The capsule contract version carried by the opening event (F-1). */
 export const CAPSULE_CONTRACT_VERSION = "delivery.capsule.v1" as const;
@@ -41,7 +51,7 @@ export const CAPSULE_ENVELOPE_KEYS = [
   "payload",
 ] as const;
 
-/** The closed thirteen-kind event vocabulary (Appendix C, DEC-11). */
+/** The closed fifteen-kind event vocabulary (Appendix C, DEC-11, DEC-12). */
 export const CAPSULE_EVENT_KINDS = [
   "capsule.opened",
   "phase.transition",
@@ -57,10 +67,21 @@ export const CAPSULE_EVENT_KINDS = [
   // GH-434 appends the two v2 kinds in their declared order (DEC-11, DM-5).
   "change.classified",
   "contract.written",
+  // GH-436 appends the two v3 kinds in their declared order (DEC-12, DM-5).
+  "step.done",
+  "review.finding",
 ] as const;
 
-/** The closed five-writer vocabulary (Appendix C; GH-434 adds `contract`). */
-export const CAPSULE_WRITERS = ["phase", "commit", "verify", "closeout", "contract"] as const;
+/** The closed seven-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`). */
+export const CAPSULE_WRITERS = [
+  "phase",
+  "commit",
+  "verify",
+  "closeout",
+  "contract",
+  "step",
+  "review",
+] as const;
 
 /** The declared per-kind payload field sets; unknown keys are invalid (TC-CAP-002). */
 export const CAPSULE_PAYLOAD_FIELDS = {
@@ -122,6 +143,32 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],
     optional: ["allocations", "aliases", "storedIds"],
+  },
+  // GH-436 appends the two v3 payload shapes (DEC-12). `step.done` records the
+  // step and its phase; the handover reference names the one committed file.
+  "step.done": {
+    required: ["step", "phase", "role"],
+    optional: ["session", "evidence", "handover"],
+  },
+  // `review.finding` carries the finding record across its five-status life
+  // cycle; the tool allocates the identifier in the event log (03-schemas).
+  "review.finding": {
+    required: ["id", "status"],
+    optional: [
+      "category",
+      "materiality",
+      "nonMaterialReason",
+      "path",
+      "line",
+      "round",
+      "raisedBy",
+      "summary",
+      "cites",
+      "ticket",
+      "addressed",
+      "acceptance",
+      "checkableBy",
+    ],
   },
 } as const;
 
@@ -451,6 +498,35 @@ export type CapsuleContractWrittenPayload = {
    * proportional to the write instead of growing with the whole document.
    */
   readonly storedIds?: readonly string[];
+};
+
+/** The `step.done` event payload (DEC-12, 03-schemas). */
+export type CapsuleStepDonePayload = {
+  readonly step: string;
+  readonly phase: string;
+  readonly role: string;
+  readonly session?: string;
+  readonly evidence?: readonly Readonly<Record<string, unknown>>[];
+  readonly handover?: string;
+};
+
+/** The `review.finding` event payload (DEC-12, 03-schemas). */
+export type CapsuleReviewFindingPayload = {
+  readonly id: string;
+  readonly status: string;
+  readonly category?: string;
+  readonly materiality?: string;
+  readonly nonMaterialReason?: string;
+  readonly path?: string;
+  readonly line?: number;
+  readonly round?: number;
+  readonly raisedBy?: string;
+  readonly summary?: string;
+  readonly cites?: readonly string[];
+  readonly ticket?: string;
+  readonly addressed?: Readonly<Record<string, unknown>>;
+  readonly acceptance?: Readonly<Record<string, unknown>>;
+  readonly checkableBy?: string;
 };
 
 /** The parsed candidate model (F-4, DM-2). */

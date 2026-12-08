@@ -1,0 +1,231 @@
+---
+ados_distribution: internal
+id: SPEC-WORKFLOW-FAMILY
+status: Current
+created: 2026-12-07
+last_updated: 2026-12-07
+owners: ["engineering"]
+service: delivery-os
+summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
+links:
+  related_changes: ["GH-436"]
+  related_decisions: ["ODR-0008"]
+  contracts:
+    - "packages/core/src/contracts/workflow.ts"
+    - "packages/core/src/contracts/step.ts"
+    - "packages/core/src/contracts/handover.ts"
+    - "packages/core/src/domain/workflow-state.ts"
+    - "packages/core/src/domain/step-state.ts"
+    - "packages/core/src/domain/handover-draft.ts"
+    - "packages/core/src/domain/phase-commit-message.ts"
+    - "packages/cli/src/commands/workflow.ts"
+    - "packages/cli/src/commands/step.ts"
+    - "packages/cli/src/commands/commit.ts"
+---
+
+# Feature: Workflow Family
+
+> **Role of this Document:** Source of truth for the lifecycle command family, the folded change state, step progress as an event, the cross-phase handover and the derived phase commit. The contract the state reads is [Change Contract](feature-contract.md); the role readings that each next line names are [Context Bundle](feature-context-bundle.md); the finding life cycle the review state hosts is [Finding Life Cycle](feature-finding-lifecycle.md); the decision that supersedes the earlier family name is [ODR-0008](../../decisions/ODR-0008-supersede-the-phase-family-with-workflow.md).
+
+## 1. Overview
+
+A change's lifecycle state is a fold over its own events. `workflow status` prints that fold, `workflow next` prints the next allowed work and records a state completion when its guard passes, and `workflow reopen` records a reopen with the finding or verified fact that authorised it. No agent types a transition. The command surface carries `workflow`, `step`, `context` and `review`; it carries no `phase` family and no alias for one.
+
+The nine shipped states are `intake`, `contract`, `preflight`, `pre_code_read`, `delivery`, `review`, `gates`, `dod` and `pr`. A shape selects the states a change runs: a light change runs all but `pre_code_read`, while a flagged or phased change runs all nine. Step progress comes from the same event stream: a `step.done` event marks one `PH-<nn>-S<nn>` identifier done and a `phase.transition` event over that identifier with operation `reopen` marks it pending again.
+
+A phase hands the next session a bounded artifact rather than its transcript. The tool drafts the four confirmable fields from the phase's events, the executor confirms them, and the last step of a phase requiring a handover lands the entry with the step. The entry is committed in `chg-<ref>-handovers.yaml` under `change.handover.v1`, and the next phase's bundle serves that entry alone.
+
+The phase commit is derived, not composed. `commit --from-phase <id>` takes the stored phase's title, its criteria and its confirmed handover, and produces the subject and body with `messageSource: template`, no transport and no model call.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A state written by an agent is an estimate that cannot be audited, a step tracked by editing the contract makes progress indistinguishable from scope, and a fresh session that must resume a phase has no bounded input except a transcript.
+- **Affected Users:** The PM, the coder, the doc-syncer, the acceptance author, every reader that enters a phase, and a reviewer or operator reading the folded state.
+- **Business Impact:** One append-only record of progress replaces typed state and edited plans. The fold makes the state reproducible from the events alone, the guard makes a completion a tool decision, the handover bounds what a fresh session reads, and the derived commit keeps the message aligned with the phase it names.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** One state fold, one completion rule and one bounded handover per phase, with every write printing the resulting state and the next command.
+- **KPIs:** Transitions typed by an agent: **0**. Step progress written into a contract: **0**. Phase commits that select a transport: **0**. Handovers that exceed 1 KiB per entry: **0**. Steps of a phase that closes without a required handover: **0**.
+
+## 3. User Experience & Functionality
+
+### 3.1 Command surface
+
+```text
+jaiship workflow status <ref>
+jaiship workflow next <ref>
+jaiship workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>
+
+jaiship step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>] [--handover <file>]
+jaiship step reopen <ref> <PH-nn-Snn> --reason <text>
+jaiship step handover <ref> --phase <PH-nn>
+
+jaiship commit [<ref>] --from-phase <id> [--dry-run]
+```
+
+The global `--json`, `--verbose` and `--pretty` flags are accepted. No verb reads stdin and none prompts. `--phase <phase>` remains the commit primitive's atomic record-plus-commit form and is not combined with `--from-phase`.
+
+### 3.2 The nine states and their shapes
+
+| State | Agent | Tracker column | Shape that runs it |
+|---|---|---|---|
+| `intake` | `pm` | Planning | light, flagged, phased |
+| `contract` | `contract-author` | Planning | light, flagged, phased |
+| `preflight` | `runner` | Planning | light, flagged, phased |
+| `pre_code_read` | `readiness-reviewer` | Planning | flagged, phased |
+| `delivery` | `coder` | Delivery | light, flagged, phased |
+| `review` | `reviewer` | Review | light, flagged, phased |
+| `gates` | `runner` | Review | light, flagged, phased |
+| `dod` | `pm` | Review | light, flagged, phased |
+| `pr` | `pr-manager` | Request open | light, flagged, phased |
+
+The shape is `phased` at three or more declared phases, `flagged` when the contract carries an active flag, and `light` otherwise. The eleven delivered lifecycle phase names project onto the nine states: `clarify_scope` onto `intake`; `specification`, `test_planning` and `delivery_planning` onto `contract`; `dor_check` onto `pre_code_read`; `delivery` and `system_spec_update` onto `delivery`; `review_fix` onto `review`; `quality_gates` onto `gates`; `dod_check` onto `dod`; and `pr_creation` onto `pr`. The read side accepts either a nine-state name or a delivered lifecycle name in a `phase.transition` record.
+
+### 3.3 The fold
+
+A `phase.transition` event with operation `complete` marks its state completed; one with operation `reopen` clears it. The current state is the first state of the shape's order that is not completed; when every state has completed, the last state stands. A `phase.transition` whose `phaseId` is a step identifier belongs to the step fold and never to the state fold.
+
+The step position is the first declared step with no `step.done` event in contract order. The phase and the agent come from that step's phase, so `workflow next` in delivery names the phase, the step, the executor and the bundle command for that executor.
+
+### 3.4 Guard evaluation and the one completion
+
+Each state declares its exit guard as a set of named facts. A read surface observes each fact as true, false or absent. Any observed false fact makes the guard red, any unobserved required fact makes it unknown, and only a complete set observed true passes. A red or unknown guard records nothing.
+
+`workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive with the subject `chore(<ref>): <state> complete`, and prints the next state. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
+
+At admission, `workflow next` re-runs `preflight <ref>` on the current base when the folded state is `preflight`. A green preflight writes no artifact byte and admits; a miss returns its classified refusal with its mechanical `RFIND-` and records no completion. The first `step done` of a phase refuses while the admission preflight is red.
+
+### 3.5 `workflow status` and `workflow next`
+
+`workflow status <ref>` prints the change, its shape, its flags, the folded state, the branch and the next block. Its payload is `delivery.workflow.v1`.
+
+`workflow next <ref>` prints the state, the phase, the step, the agent, the bundle command and the guards when the state needs no judgment. When the state needs judgment, it names the question and the options instead: the review round and its verdict commands, the pre-code reader's round and ceiling, or the PM's definition-of-done evidence.
+
+### 3.6 `workflow reopen`
+
+`workflow reopen <ref> <state> --reason <RFIND-nn|VFACT-nn>` appends one `phase.transition` with operation `reopen` and records the reason in the landing commit's body. Only an `RFIND-` finding reference or a `VFACT-` verified fact reference is accepted. The reopened state becomes the first not-completed state of the shape's order, so the change returns to it.
+
+### 3.7 Step progress as an event
+
+A step's progress is an event over the stable identifier `PH-<nn>-S<nn>`. The contract file stays byte-identical across the whole phase.
+
+- `step done` appends one `step.done` event carrying the step, its phase, the recorded role (`coder`, `doc-syncer` or `acceptance-author`) and the optional session. The append is gating: a refusal is the command's refusal and the capsule bytes are restored.
+- `step reopen` appends one `phase.transition` over the step identifier with operation `reopen`; the identifier is stable across the cycle, so a later `done` reuses it.
+- A step that is already done reports `already done` and appends nothing; a reopen of a pending step is refused.
+- Every landing commits the event log through the commit primitive, so progress is on the branch and not only in the worktree.
+
+### 3.8 The handover
+
+The handover file is `chg-<ref>-handovers.yaml` in the change folder, under `change.handover.v1`. It carries the header `schemaVersion`, `changeRef`, `revision` and `generatedBy`, and one entry per phase. An entry carries `phase`, `done`, `deviations`, `openRisks`, `nextInputs` and `evidence`, and is at most 1 KiB. The whole document is at most 64 KiB.
+
+`step handover <ref> --phase <PH-nn>` drafts the four confirmable fields from the phase's events: the landed steps with their declared actions, the steps the events reopened, the gate failures recorded between the phase's first and last step, and the phase's declared `nextInputs`. The executor confirms the entry and writes it to a file. The phase's last `step done ... --handover <file>` lands the entry and the step in one transaction. A phase whose handover is required refuses its last step without a confirmed entry.
+
+The bundle serves the previous phase's entry only. It never serves a transcript, a step history or an event body.
+
+### 3.9 The derived phase commit
+
+`commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier) and derives the message:
+
+- The subject is `<type>(<ref>): <phase title>`, with the type the skeleton declares.
+- The body carries the phase's criteria, then one `Done:` line per handover done item, then one `Deviations:` line per handover deviation, bounded to ten lines at 72 columns.
+- The envelope reports `messageSource: template`, `transport: none` and no model call.
+
+A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged. A missing stored phase is refused rather than given an invented body.
+
+### 3.10 Edge cases and refusals
+
+- A state outside the nine, a reopen reason outside `RFIND-` and `VFACT-`, or an undeclared step identifier is refused before anything is appended.
+- A capsule append refusal is the command's refusal; the restored bytes leave the event log as it was.
+- A guard that cannot observe a required fact records nothing and leaves the fold where it was.
+- A handover entry over its bound or a document over its bound is refused with nothing landed.
+- A commit that combines `--phase` and `--from-phase` is refused as an invocation error.
+
+## 4. Technical Architecture & Codebase Map
+
+### 4.1 High-level design
+
+The fold and the next projection are pure functions over the parsed contract and the change's events. The command handler reads the contract and the events, resolves legacy transitions for a change in flight, evaluates the guard, appends at most one completion, commits the event log and returns the projection. The CLI edge owns rendering and exit codes.
+
+### 4.2 Core components
+
+| Path | Responsibility |
+|---|---|
+| `packages/core/src/contracts/workflow.ts` | The schema identifier, nine states, agents, shapes, tracker columns, reopen prefixes, next fields and projection types. |
+| `packages/core/src/domain/workflow-state.ts` | The state fold, legacy mapping, shape derivation, guard table and evaluation, completion plan and next projection. |
+| `packages/core/src/contracts/step.ts` | The step identifier grammar, roles, statuses and evidence kinds. |
+| `packages/core/src/domain/step-state.ts` | The step fold, done and reopen append builders, and the caller-time refusal. |
+| `packages/core/src/contracts/handover.ts` | The handover schema identifier, file pattern, header and entry keys, and both bounds. |
+| `packages/core/src/domain/handover-draft.ts` | The draft from events, the entry parser, the canonical emission and the byte bounds. |
+| `packages/core/src/domain/phase-commit-message.ts` | The derived phase subject and body, its bounds and its title refusal. |
+| `packages/cli/src/commands/workflow.ts` | The status, next and reopen handlers and the one completion write. |
+| `packages/cli/src/commands/step.ts` | The done, reopen and handover handlers and the admission guard. |
+| `packages/cli/src/commands/commit.ts` | The `--from-phase` handler and the retained `--phase` atomic form. |
+
+### 4.3 Data architecture
+
+State and step transitions live in the change capsule's `events.jsonl` as `phase.transition` records. A completion event's payload is `phaseId`, `operation` and `outcome`; a step landing is a `step.done` record. The handover is the one committed prose artifact, and the contract stores no progress.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security and privacy
+
+Every write runs through the capsule append fence and the commit primitive. The handover carries bounded prose and evidence digests, never a credential or a transcript. No caller-supplied time is accepted.
+
+### 5.2 Performance and scalability
+
+The fold is one pass over the change's events. Guard evaluation walks the declared fact set of one state. The handover draft is linear in the phase's steps and events. A phase commit derivation makes no model or network call.
+
+### 5.3 Localization and accessibility
+
+The machine payload is the authority. The human render prints the state, the phase, the step, the agent and the next command; a state that needs judgment prints the question and the options.
+
+## 6. Quality Assurance Strategy
+
+### 6.1 Testing approach
+
+| Level | Location | Scope |
+|---|---|---|
+| Behaviour | `tests/behaviour/step-done-event.test.ts` | One event per landing and a byte-identical contract |
+| Behaviour | `tests/behaviour/workflow-fold.test.ts` | The state equals the fold over the events alone |
+| Behaviour | `tests/behaviour/workflow-next.test.ts` | The next line and the judgment question |
+| Behaviour | `tests/behaviour/workflow-completion.test.ts` | The tool records the completion and the fold advances |
+| Behaviour | `tests/behaviour/workflow-reopen.test.ts` | A finding and a verified fact reopen with a reason |
+| Behaviour | `tests/behaviour/step-handover.test.ts` | A required handover refuses the last step, and the next bundle serves it |
+| Behaviour | `tests/behaviour/phase-commit-derivation.test.ts` | The subject, the body and `messageSource: template` |
+| Behaviour | `tests/behaviour/preflight-admission.test.ts` | The admission re-run blocks or admits |
+| Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The families through the shipped entrypoint |
+
+## 7. Operational and Support
+
+### 7.1 Configuration
+
+The family adds no configuration key. The branch name and the tracker column are read from the change's own facts.
+
+### 7.2 Observability
+
+Every write prints the resulting state and the next allowed command. The completion commit subject names the state; the reopen commit body names the reason.
+
+## 8. Dependencies and Risks
+
+- **Risk: a guard fact is never observed, so no completion is recorded.** `workflow next` leaves the state in place and names the guards; the PM decides the judgment the state carries.
+- **Risk: an undeclared handover blocks a phase close.** The draft command names the file the last step expects, and the refusal names the required handover.
+- **Risk: a caller uses the earlier family name.** The command surface has no such family; a caller receives the invocation refusal and the root help names `workflow`.
+
+## 9. Glossary and References
+
+| Term | Meaning |
+|---|---|
+| Workflow state | One of the nine states the fold produces. |
+| Guard | The named facts a state must observe before its completion is recorded. |
+| Step event | A `step.done` record over a `PH-<nn>-S<nn>` identifier. |
+| Handover | The bounded per-phase entry the next phase's bundle serves. |
+| Derived phase commit | The `commit --from-phase` message computed from the stored phase and its handover. |
+
+- [Change Contract](feature-contract.md)
+- [Context Bundle](feature-context-bundle.md)
+- [Finding Life Cycle](feature-finding-lifecycle.md)
+- [Change Lifecycle Guide](../../guides/change-lifecycle.md)
+- [ODR-0008](../../decisions/ODR-0008-supersede-the-phase-family-with-workflow.md)

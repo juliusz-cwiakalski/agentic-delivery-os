@@ -14,7 +14,6 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -52,8 +51,17 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "contract",
   // GH-435 appends the preflight as the thirty-fifth, before the tail.
   "preflight",
-  // GH-412 appends the lane's sync as the thirty-sixth and last.
+  // GH-412 appends the lane's sync as the thirty-sixth.
   "sync",
+  // GH-436 appends the context-bundle family as the thirty-seventh, after sync.
+  "context",
+  // GH-436 appends the step and workflow families as the thirty-eighth and
+  // thirty-ninth, after context (DEC-29: context, step, workflow, then review).
+  "step",
+  "workflow",
+  // GH-436 retires `phase` into `workflow` and leaves review as the
+  // thirty-ninth and last member (DEC-11, DEC-29).
+  "review",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

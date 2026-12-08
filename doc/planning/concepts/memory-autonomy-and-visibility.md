@@ -108,6 +108,7 @@ Three channels of self-improvement, in increasing strength:
 | contract-author | Yes | Light | Recurring ticket ambiguity; criteria and proof anti-patterns; work sections that broke down | Contract form and schema guidance, clarification templates |
 | acceptance-author | Yes | Light | Escaped-defect classes | Acceptance-test patterns, coverage map |
 | readiness-reviewer | Yes | No episodic memory | DoR escape patterns | DoR checklist |
+| pre-code-reader | Yes | **No episodic memory** (independence) | DoR escape patterns, and which bundle sections readers fetch on demand | DoR checklist and the bundle mandatory sets |
 | decision-critic | Yes | **None** (strictest independence) | Challenge technique | Decision-review checklist |
 | decision-advisor | Reads heavily | Light | Framing patterns | Decision templates; cites the shared decision archive |
 | doc-syncer | Yes | Light | Doc drift patterns | Doc handbook, templates |
@@ -116,6 +117,10 @@ Three channels of self-improvement, in increasing strength:
 | external-researcher | Yes | Light | Source quality, search strategy | Fleet-scope heuristics |
 | designer, editor, meeting-organizer | Some | Light | product preferences | Preferences, templates |
 | committer, pr-manager, runner | Events only | **None by design** | - | - |
+
+The pre-code reader is a role, not a new agent file: the readiness
+reviewer renders it in the `pre_code_read` state until the reader prompt
+lands, and both provider profiles stay at twenty-four seats.
 
 Two deliberate exclusions:
 

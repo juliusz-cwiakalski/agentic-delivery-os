@@ -2385,4 +2385,15 @@ export const ERROR_TABLE = [
     projectionClass: "user-validation",
     summary: "`state migrate`: the migration would drop a fact that has no home in the contract.",
   },
+  {
+    code: "change.event.time.forbidden",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Remove the caller-supplied time and retry; the capsule append runtime stamps every event from its injected clock in UTC RFC 3339 with milliseconds, and nothing landed.",
+    projectionClass: "user-validation",
+    summary: "The capsule append runtime refused an event append carrying a caller-supplied time.",
+  },
 ] as const satisfies readonly ErrorTableEntry[];

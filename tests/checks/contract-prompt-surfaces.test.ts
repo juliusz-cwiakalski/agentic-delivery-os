@@ -26,7 +26,7 @@ const PLAN_FILE = /-plan\.yaml/;
 /** The projection's canonical phrase, identical on every surface. */
 const PROJECTION = "contract projection";
 /** The read that resolves the plan source on either shape. */
-const PLAN_VALIDATE = "`plan validate <workItemRef>`";
+const PLAN_VALIDATE = "`jaiship plan validate <workItemRef>`";
 /** A line that names the plan file: the control planted into a passing surface. */
 const PLANTED_PLAN_FILE =
   "- Verify plan completion: for `chg-<workItemRef>-plan.yaml`, every declared plan phase.";
@@ -73,7 +73,7 @@ describe("TC-INV-005 the five prompt surfaces read the plan source through the c
     const step = block(pm, '<step id="9">', "</step>");
     assertReadsTheContractProjection("pm.md step 9", step);
     // The step is the DoD check itself, and the whole prompt stays clean too.
-    expect(step).toContain("DoD check (phase 10)");
+    expect(step).toContain("DoD check (state: dod)");
     expect(step).toContain(
       "pm-notes `notes:` entry naming the plan phase id, commit hash, and test result",
     );

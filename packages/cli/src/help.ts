@@ -7,6 +7,7 @@
  * entry. The binary name always arrives through the branding seam.
  */
 import type { BrandIdentity } from "@delivery-os/core/contracts";
+import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 
 /** One help page: a command path plus its five declared sections. */
 export type HelpEntry = {
@@ -178,6 +179,15 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["<binary> brief"],
     [],
     ["<binary> brief", "<binary> brief --json"],
+    "brief",
+  ),
+  // GH-436: the brief's change arm is state plus typed open items (DEC-07).
+  entry(
+    ["brief", "change"],
+    "Read the PM brief as state plus typed open items",
+    ["<binary> brief change <ref>"],
+    [],
+    ["<binary> brief change GH-436", "<binary> brief change GH-436 --json"],
     "brief",
   ),
   entry(
@@ -392,53 +402,21 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     "blockers",
   ),
   entry(
-    ["phase"],
-    "Read and write lifecycle phase state",
-    ["<binary> phase <list|complete|reopen> [options]"],
-    [["--no-commit", "Record the transition without a commit"]],
-    [
-      "<binary> phase list GH-242",
-      "<binary> phase complete GH-242 delivery",
-      '<binary> phase reopen GH-242 review_fix "scope gap"',
-    ],
-    "phase",
-  ),
-  entry(
-    ["phase", "list"],
-    "List phase state",
-    ["<binary> phase list <ref>"],
-    [],
-    ["<binary> phase list GH-242", "<binary> phase list GH-242 --json"],
-    "phase",
-  ),
-  entry(
-    ["phase", "complete"],
-    "Complete a lifecycle phase",
-    ["<binary> phase complete <ref> <phase> [--no-commit]"],
-    [["--no-commit", "Record the transition without a commit"]],
-    [
-      "<binary> phase complete GH-242 delivery",
-      "<binary> phase complete GH-242 delivery --no-commit",
-    ],
-    "phase",
-  ),
-  entry(
-    ["phase", "reopen"],
-    "Reopen a completed lifecycle phase",
-    ["<binary> phase reopen <ref> <phase> <reason>"],
-    [],
-    ['<binary> phase reopen GH-242 review_fix "review found a gap"'],
-    "phase",
-  ),
-  entry(
     ["commit"],
     "Create one commit through the commit primitive",
-    ["<binary> commit [<ref>] [--phase <phase>] [--dry-run]"],
+    ["<binary> commit [<ref>] [--phase <phase>] [--from-phase <id>] [--dry-run]"],
     [
-      ["--phase <phase>", "Complete the lifecycle phase atomically with the commit"],
+      [
+        "--phase <phase>",
+        "Scope the staging set to a lifecycle phase's plan phases (records no lifecycle completion)",
+      ],
+      [
+        "--from-phase <id>",
+        "Derive the subject and body from the stored phase title, criteria and handover",
+      ],
       ["--dry-run", "Compute the staging set and message without committing"],
     ],
-    ["<binary> commit", "<binary> commit GH-242 --phase delivery", "<binary> commit --dry-run"],
+    ["<binary> commit", "<binary> commit GH-436 --from-phase PH-04", "<binary> commit --dry-run"],
     "commit",
   ),
   entry(
@@ -1500,7 +1478,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> preflight GH-435", "<binary> preflight GH-435 --json"],
   ),
-  // GH-412: the lane's sync before the pull request is the thirty-sixth and last.
+  // GH-412: the lane's sync before the pull request.
   m4PageEntry("sync")(
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",
@@ -1512,6 +1490,111 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ],
     ],
     ["<binary> sync GH-242", "<binary> sync GH-242 --check"],
+  ),
+  // GH-436: the context-bundle family documents itself in the M6 root, after sync.
+  m6PageEntry("context")(
+    ["context"],
+    "Serve a role its mandatory bundle, or one section on demand, with a host-local read record",
+    [
+      "<binary> context bundle <ref> --for <role> [--phase <PH-nn>] [--ref <ref>]",
+      "<binary> context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>]",
+    ],
+    [
+      ["--for <role>", "The role the bundle is built for (bundle only)"],
+      ["--role <role>", "The role the bundle or section is built for"],
+      ["--phase <PH-nn>", "The phase whose sections and handover the bundle carries"],
+      ["--ref <ref>", "Read a change from outside a lane"],
+      ["--section <id>", "The one section `context get` serves"],
+      ["--reason <text>", "Why the section was fetched (get only)"],
+    ],
+    [
+      "<binary> context bundle GH-436 --for coder --phase PH-02",
+      "<binary> context get GH-436 --section contract.goal --role reviewer --ref GH-436",
+    ],
+  ),
+  // GH-436: the step family records progress as an event over the step id.
+  m6PageEntry("step")(
+    ["step"],
+    "Record a step's landing or reopen as an event over its stable identifier",
+    [
+      "<binary> step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>]",
+      "<binary> step reopen <ref> <PH-nn-Snn> --reason <text>",
+    ],
+    [
+      ["--role <role>", "The role the landing records: coder, doc-syncer or acceptance-author"],
+      ["--session <id>", "The session the landing was observed in"],
+      ["--reason <text>", "Why the step is reopened (reopen only)"],
+    ],
+    [
+      "<binary> step done GH-436 PH-03-S01",
+      '<binary> step reopen GH-436 PH-03-S01 --reason "RFIND-01"',
+    ],
+  ),
+  // GH-436: the workflow family prints the folded state and records a reopen.
+  m6PageEntry("workflow")(
+    ["workflow"],
+    "Print the folded change state and the next allowed step, and record a reopen",
+    [
+      "<binary> workflow status <ref>",
+      "<binary> workflow next <ref>",
+      "<binary> workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>",
+    ],
+    [["--reason <RFIND-<nn>|VFACT-<nn>>", "The finding or verified fact the reopen cites"]],
+    [
+      "<binary> workflow status GH-436",
+      "<binary> workflow next GH-436",
+      "<binary> workflow reopen GH-436 delivery --reason RFIND-01",
+    ],
+  ),
+  // GH-436: the review family owns the finding life cycle and the earned round.
+  m6PageEntry("review")(
+    ["review"],
+    "Record a finding's life cycle, decide whether a further round is allowed, and record the closing verdict",
+    [
+      "<binary> review finding add <ref> --category <category> --raised-by <role> --summary <text> [--materiality <m>] [--round <n>] [--path <p>] [--line <n>]",
+      "<binary> review finding resolve <ref> <RFIND-nn> --by <role> (--step <PH-nn-Snn> | --note <text>)",
+      "<binary> review finding accept <ref> <RFIND-nn> --by <pm|ceo> --reason <text> --expires <YYYY-MM-DD>",
+      "<binary> review finding withdraw <ref> <RFIND-nn> --by <role>",
+      "<binary> review finding list <ref>",
+      "<binary> review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round <n> [--allow --reason <text>]",
+      "<binary> review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>",
+    ],
+    [
+      ["--category <category>", "One of the ten finding categories"],
+      [
+        "--materiality <materiality>",
+        "material, useful or cosmetic; a reader's finding declares one",
+      ],
+      ["--raised-by <role>", "pre-code-reader, reviewer, coder, lint or preflight"],
+      ["--summary <text>", "The one-line finding"],
+      ["--round <n>", "The round the reader raised it in"],
+      [
+        "--non-material-reason <text>",
+        "What would make a design, contract, security or data finding material",
+      ],
+      ["--path <path>", "The repository path the finding is on"],
+      ["--line <n>", "The line on that path"],
+      ["--cites <list>", "Comma-separated identifiers the finding cites"],
+      ["--ticket <locator>", "The tracker locator the finding cites"],
+      ["--checkable-by <checker>", "lint or reader: who confirms the fix"],
+      ["--by <role>", "The addressing, accepting or withdrawing role"],
+      ["--step <PH-nn-Snn>", "The step that addresses the finding (resolve)"],
+      ["--note <text>", "One line of what addresses the finding, when no step does"],
+      ["--reason <text>", "The acceptance reason, or the recorded ceiling-raise reason"],
+      ["--expires <YYYY-MM-DD>", "The date the acceptance expires"],
+      ["--reader <reader>", "pre-code-reader or reviewer: the seat the round belongs to"],
+      ["--verdict <pass|fail>", "The recorded verdict of the round"],
+      ["--allow", "Record the PM's or CEO's ceiling raise for one change"],
+      ["--goal-changed", "The goal or a decision changed between rounds (the third round)"],
+    ],
+    [
+      '<binary> review finding add GH-436 --category code --materiality material --raised-by reviewer --summary "the fold drops a reopen" --round 1',
+      "<binary> review finding resolve GH-436 RFIND-01 --by coder --step PH-02-S02",
+      '<binary> review finding accept GH-436 RFIND-02 --by pm --reason "the wording is cosmetic" --expires 2026-12-31',
+      "<binary> review finding list GH-436",
+      "<binary> review rounds allowed GH-436 --reader reviewer --round 2",
+      "<binary> review verdict GH-436 --reader reviewer --round 1 --verdict pass",
+    ],
   ),
 ];
 
@@ -1584,7 +1667,13 @@ export const renderHelp = (help: HelpEntry, brand: BrandIdentity): string => {
 
 /** Root help with the command families named explicitly. */
 export const renderRootHelp = (brand: BrandIdentity): string => {
-  const families = COMMAND_HELP.filter((help) => help.path.length === 1)
+  // The root lists exactly the composed families (GH-436 DEC-11): a retired
+  // family keeps its frozen page for a direct `--help` read, but it is not a
+  // live root command and is never advertised as one.
+  const live = new Set<string>(PROMPT_REQUIRED_COMMANDS);
+  const families = COMMAND_HELP.filter(
+    (help) => help.path.length === 1 && help.path[0] !== undefined && live.has(help.path[0]),
+  )
     .map((help) => `  ${help.path[0]}  ${help.summary}`)
     .join("\n");
   const base = renderHelp(ROOT_HELP, brand);

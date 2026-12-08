@@ -198,6 +198,7 @@ import {
   parseMemberRef,
   parseProjectIdentityMarker,
   payloadFieldViolations,
+  type PhaseCommitFacts,
   planDispatchResume,
   planOriginOf,
   prioritizeQueueEntry,
@@ -545,7 +546,7 @@ import {
   type BoardRepositoryLoad,
   createBoardCommandDefinition,
 } from "./commands/board.js";
-import { createBriefCommandDefinition } from "./commands/brief.js";
+import { type ChangeBriefRuntime, createBriefCommandDefinition } from "./commands/brief.js";
 import {
   type CeremonyCommandResult,
   type CeremonyCommandRuntime,
@@ -566,6 +567,7 @@ import {
   type ConfigResolvedSnapshot,
   createConfigCommandDefinition,
 } from "./commands/config.js";
+import { type ContextCommandRuntime, createContextCommandDefinition } from "./commands/context.js";
 import {
   type ContractCommandRuntime,
   createContractCommandDefinition,
@@ -606,12 +608,11 @@ import {
 } from "./commands/lint.js";
 import { createMergeCommandDefinition, type MergeCommandRuntime } from "./commands/merge.js";
 import { createMetricsCommandDefinition, type MetricsCommandRuntime } from "./commands/metrics.js";
-import {
-  createPhaseCommandDefinition,
-  type PhaseCommandRuntime,
-  type PhaseCommitEvidence,
-  type PhaseCommitExtension,
-  type PhasePlanRead,
+import type {
+  PhaseCommandRuntime,
+  PhaseCommitEvidence,
+  PhaseCommitExtension,
+  PhasePlanRead,
 } from "./commands/phase.js";
 import { createPlanCommandDefinition, type PlanCommandRuntime } from "./commands/plan.js";
 import {
@@ -653,12 +654,18 @@ import { createSpendCommandDefinition, type SpendCommandRuntime } from "./comman
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
 import { createSteerCommandDefinition, type SteerCommandRuntime } from "./commands/steer.js";
+import { createStepCommandDefinition, type StepCommandRuntime } from "./commands/step.js";
+import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
 import {
   createSuperviseCommandDefinition,
   type SuperviseCommandRuntime,
 } from "./commands/supervise.js";
 import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import { createVerifyCommandDefinition, type VerifyCommandRuntime } from "./commands/verify.js";
+import {
+  createWorkflowCommandDefinition,
+  type WorkflowCommandRuntime,
+} from "./commands/workflow.js";
 import { isProductsListData, renderProductsText } from "./output/projects-text.js";
 import { renderClonesText } from "./output/repos-text.js";
 
@@ -887,6 +894,15 @@ export type CommitRuntimeOptions = {
   readonly newFenceToken: () => string;
   /** The repository-relative change folder for a ref (staging scope input). */
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
+  /**
+   * `commit --from-phase` facts (GH-436 F-8, RSK-08): the stored phase's title
+   * and criteria plus its confirmed handover. Absent or unresolved refuses the
+   * invocation rather than inventing a body.
+   */
+  readonly readPhaseMessageFacts?: (
+    changeRef: string,
+    phaseId: string,
+  ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly resolveRef?: () => Promise<
     { readonly ref: string; readonly refSource: "branch" | "change-folder" } | undefined
   >;
@@ -1311,6 +1327,10 @@ export type ProductionCommitRuntimeOptions = {
   readonly nowIso: () => string;
   readonly newFenceToken: () => string;
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
+  readonly readPhaseMessageFacts?: (
+    changeRef: string,
+    phaseId: string,
+  ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1335,16 +1355,21 @@ export const createProductionCommitRuntimeOptions = (
   newFenceToken: options.newFenceToken,
   readRedriveEvidence: createRedriveEvidenceReader(options.store),
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),
+  ...(options.readPhaseMessageFacts === undefined
+    ? {}
+    : { readPhaseMessageFacts: options.readPhaseMessageFacts }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */
 export const createCommitCommandRuntime = (
   options: CommitRuntimeOptions,
-  phase?: { readonly runtime: PhaseCommandRuntime; readonly extension: PhaseCommitExtension },
 ): CommitCommandRuntime => ({
   sessionFacts: () =>
     typeof options.sessionFacts === "function" ? options.sessionFacts() : options.sessionFacts,
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),
+  ...(options.readPhaseMessageFacts === undefined
+    ? {}
+    : { readPhaseMessageFacts: options.readPhaseMessageFacts }),
   resolveRef:
     options.resolveRef ??
     (async () => {
@@ -1368,7 +1393,6 @@ export const createCommitCommandRuntime = (
     phase: request.skeleton.phaseId ?? "standalone",
   })),
   currentHead: () => options.git.head(),
-  ...(phase === undefined ? {} : { phase }),
   ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
 });
 
@@ -4748,7 +4772,6 @@ export type ConfigProgramOptions = {
   /** GH-435: the preflight that runs before any reader and again at admission. */
   readonly preflight?: PreflightCommandRuntime;
   readonly plan?: PlanRuntimeOptions;
-  readonly phase?: PhaseCommandRuntime;
   readonly commit?: CommitRuntimeOptions;
   readonly push?: PushCommandRuntime;
   /** GH-412: the lane's sync before the pull request. */
@@ -4758,6 +4781,8 @@ export type ConfigProgramOptions = {
   readonly dispatch?: DispatchCommandRuntime;
   readonly status?: StatusComposition;
   readonly brief?: StatusComposition;
+  /** GH-436: the PM brief as state plus typed open items. */
+  readonly changeBrief?: ChangeBriefRuntime;
   readonly queueReady?: StatusComposition;
   readonly queue?: QueueComposition;
   readonly lanes?: QueueComposition;
@@ -4770,6 +4795,12 @@ export type ConfigProgramOptions = {
   readonly decisions?: DecisionsCommandRuntime;
   readonly state?: StateCommandRuntime;
   readonly contract?: ContractCommandRuntime;
+  readonly context?: ContextCommandRuntime;
+  /** GH-436: the step and workflow families over the change's events. */
+  readonly step?: StepCommandRuntime;
+  readonly workflow?: WorkflowCommandRuntime;
+  /** GH-436: the finding life cycle and the earned-round decision. */
+  readonly review?: ReviewCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -5638,22 +5669,11 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   if (options.plan !== undefined) {
     commands.plan = createPlanCommandDefinition(createPlanCommandRuntime(options.plan));
   }
-  if (options.phase !== undefined) {
-    const extension =
-      options.commit === undefined ? undefined : createPhaseCommitExtension(options.commit);
-    const phaseRuntime =
-      extension === undefined ? options.phase : { ...options.phase, commit: extension };
-    const committedPhaseRuntime = { ...phaseRuntime };
-    commands.phase = createPhaseCommandDefinition(committedPhaseRuntime);
-    if (options.commit !== undefined && extension !== undefined) {
-      commands.commit = createCommitCommandDefinition(
-        createCommitCommandRuntime(options.commit, {
-          runtime: committedPhaseRuntime,
-          extension,
-        }),
-      );
-    }
-  } else if (options.commit !== undefined) {
+  if (options.commit !== undefined) {
+    // GH-436 DEC-11: the `phase` family is retired from the composed surface and
+    // no alias is mounted. `commit --phase` records no lifecycle completion; the
+    // guarded `workflow next` producer is the only writer of a `phase.transition
+    // complete`, and `workflow` owns the lifecycle verbs.
     commands.commit = createCommitCommandDefinition(createCommitCommandRuntime(options.commit));
   }
   if (options.push !== undefined) {
@@ -6166,6 +6186,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   if (options.brief !== undefined) {
     commands.brief = createBriefCommandDefinition(
       createStatusCommandRuntime(options.brief, resolveProviderConfig),
+      options.changeBrief,
     );
   }
   if (options.queue !== undefined) {
@@ -6274,6 +6295,18 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.contract !== undefined) {
     commands.contract = createContractCommandDefinition(options.contract);
+  }
+  if (options.context !== undefined) {
+    commands.context = createContextCommandDefinition(options.context);
+  }
+  if (options.step !== undefined) {
+    commands.step = createStepCommandDefinition(options.step);
+  }
+  if (options.workflow !== undefined) {
+    commands.workflow = createWorkflowCommandDefinition(options.workflow);
+  }
+  if (options.review !== undefined) {
+    commands.review = createReviewCommandDefinition(options.review);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

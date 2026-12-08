@@ -1,23 +1,124 @@
 /**
- * The read-only `brief` command definition (GH-228 F-1, D6).
+ * The read-only `brief` command definition (GH-228 F-1, D6; GH-436 F-3).
  *
- * The handler owns no stream writes and chooses no exit code. It reuses
- * `collectStatusFacts` so one invocation performs exactly the same read set as
- * one status invocation; every source is injected through the same runtime.
+ * The handler owns no stream writes and chooses no exit code. The portfolio
+ * form reuses `collectStatusFacts` so one invocation performs exactly the same
+ * read set as one status invocation; every source is injected through the same
+ * runtime. The additive `change <ref>` form serves the PM's brief as state plus
+ * typed open items and reads no ledger (DEC-07, AC-07).
  */
-import { projectBrief, renderBriefHuman } from "@delivery-os/core";
-import type { BrandIdentity, BriefPayload } from "@delivery-os/core/contracts";
+import {
+  type BundleReadReport,
+  projectBrief,
+  changeBriefProjection,
+  renderBriefHuman,
+} from "@delivery-os/core";
+import {
+  type BrandIdentity,
+  type BriefPayload,
+  type ChangeOpenItemsDocument,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  type WorkflowState,
+} from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
+import { renderChangeBriefText } from "../output/change-brief-text.js";
 import { collectStatusFacts, type StatusCommandRuntime } from "./status.js";
 
 /** The brief runtime is the status runtime: the same injected reader set. */
 export type BriefCommandRuntime = StatusCommandRuntime;
 
-/** Build the `brief` command definition over the injected status readers. */
-export const createBriefCommandDefinition = (runtime: BriefCommandRuntime): CommandDefinition => ({
+/** One stored contract read; the same shape the contract and context families consume. */
+export type BriefChangeContractRead =
+  | { readonly ok: true; readonly ref: string; readonly document: ContractDocument }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One typed open-items read: the document, a verified absence, or a refusal. */
+export type BriefChangeOpenItemsRead =
+  | { readonly ok: true; readonly document?: ChangeOpenItemsDocument }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** The handover summary the brief serves, or its classified absence. */
+export type BriefChangeHandoverSummary = {
+  readonly phase: string;
+  readonly done: readonly string[];
+  readonly deviations: readonly string[];
+};
+
+/** Everything the `brief change` handler reads; all I/O is injected. */
+export type ChangeBriefRuntime = {
+  readonly read: (changeRef: string) => BriefChangeContractRead;
+  /** The typed open-items store; an absent file is a verified-empty document. */
+  readonly openItems: (changeRef: string) => BriefChangeOpenItemsRead;
+  /** The last confirmed handover entry, when one is stored. */
+  readonly handover: (changeRef: string) => BriefChangeHandoverSummary | undefined;
+  /** The folded lifecycle state, injected by the composition. */
+  readonly state: (changeRef: string) => WorkflowState;
+  /** The host-local read measures (DEC-17, AC-32); absent adds no line. */
+  readonly readTelemetry?: (changeRef: string) => BundleReadReport | undefined;
+};
+
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isChangeRef = (value: string | undefined): value is string =>
+  value !== undefined && CHANGE_REF.test(value);
+
+const invocationFailure = (summary: string) => ({
+  error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
+});
+
+const changeFailure = (code: string, summary: string) => ({
+  error: { kind: "change", code, summary },
+});
+
+/** The additive `change` verb: the PM brief as state plus typed open items (DEC-07). */
+const changeHandler = (
+  runtime: ChangeBriefRuntime,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref)) {
+    return invocationFailure("brief change requires: change <ref>");
+  }
+  const read = runtime.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const openItems = runtime.openItems(ref);
+  if (!openItems.ok) return changeFailure(openItems.code, openItems.detail);
+  const handover = runtime.handover(ref);
+  const readTelemetry = runtime.readTelemetry?.(ref);
+  return {
+    data: changeBriefProjection({
+      document: read.document,
+      state: runtime.state(ref),
+      ...(openItems.document === undefined ? {} : { openItems: openItems.document }),
+      ...(handover === undefined ? {} : { handover }),
+      ...(readTelemetry === undefined ? {} : { readTelemetry }),
+    }),
+  };
+};
+
+/** Build the `brief` command definition over the injected status and change readers. */
+export const createBriefCommandDefinition = (
+  runtime: BriefCommandRuntime,
+  change?: ChangeBriefRuntime,
+): CommandDefinition => ({
   flags: [],
-  positionals: { max: 0 },
-  humanText: (data: unknown, brand: BrandIdentity): string =>
-    renderBriefHuman(data as BriefPayload, brand),
-  handler: async () => ({ data: projectBrief(await collectStatusFacts(runtime)) }),
+  positionals: { max: 2 },
+  humanText: (data: unknown, brand: BrandIdentity): string => {
+    const changeText = renderChangeBriefText(data, brand);
+    if (changeText !== undefined) return changeText;
+    return renderBriefHuman(data as BriefPayload, brand);
+  },
+  handler: async ({ positionals }) => {
+    if (positionals[0] === "change") {
+      if (change === undefined) {
+        return invocationFailure("the brief change runtime is not configured");
+      }
+      return changeHandler(change, positionals);
+    }
+    if (positionals.length > 0) {
+      return invocationFailure("brief requires no positional, or: brief change <ref>");
+    }
+    return { data: projectBrief(await collectStatusFacts(runtime)) };
+  },
 });

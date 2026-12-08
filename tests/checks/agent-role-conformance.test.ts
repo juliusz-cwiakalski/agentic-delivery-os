@@ -17,25 +17,30 @@ const commitCommand = read(".opencode/commands/commit.md");
 const runPlan = read(".opencode/commands/run-plan.md");
 
 describe("TC-ADOPT-001 PM and coder use the phase family and commit primitive", () => {
-  test("PM completes phases through phase complete and reads through phase list", () => {
-    expect(pm).toContain("phase complete <workItemRef>");
-    expect(pm).toContain("phase list <workItemRef>");
-    expect(pm).toContain("phase reopen <workItemRef>");
+  test("PM reads and writes lifecycle state through the workflow family", () => {
+    expect(pm).toContain("workflow status <workItemRef>");
+    expect(pm).toContain("workflow next <workItemRef>");
+    expect(pm).toContain("workflow reopen <workItemRef>");
     expect(pm).toContain("plan validate <workItemRef>");
     expect(pm).toContain("blockers publish");
+    expect(pm).not.toContain("phase complete <workItemRef>");
+    expect(pm).not.toContain("phase list <workItemRef>");
   });
 
-  test("coder commits per plan phase and completes delivery at the boundary", () => {
+  test("coder commits per plan phase and follows the tool-recorded transition at the boundary", () => {
     expect(coder).toContain("commit <workItemRef>");
-    expect(coder).toContain("phase complete <workItemRef> delivery");
+    expect(coder).toContain("workflow next <workItemRef>");
+    expect(coder).toContain("step done <workItemRef>");
     expect(coder).toContain("blockers publish");
     expect(coder.toLowerCase()).toContain("pm-notes");
+    expect(coder).not.toContain("phase complete <workItemRef>");
   });
 
   test("run-plan commits through the primitive and records pm-notes evidence", () => {
     expect(runPlan).toContain("commit <workItemRef>");
-    expect(runPlan).toContain("phase complete <workItemRef> delivery");
+    expect(runPlan).toContain("workflow next <workItemRef>");
     expect(runPlan).toContain("pm-notes");
+    expect(runPlan).not.toContain("phase complete <workItemRef>");
   });
 
   test("the PM records the PR URL as a pm-notes note, not phase state", () => {
@@ -47,7 +52,8 @@ describe("TC-ADOPT-001 PM and coder use the phase family and commit primitive", 
 describe("TC-ADOPT-002 the committer is a thin executor", () => {
   test("it invokes the commit primitive", () => {
     expect(committer).toContain("commit <workItemRef>");
-    expect(committer).toContain("commit <workItemRef> --phase <phase>");
+    expect(committer).toContain("commit <workItemRef> --from-phase <id>");
+    expect(committer).not.toContain("--phase <phase>");
     expect(committer).toContain("Never run `git add`, `git commit`");
   });
 
@@ -82,13 +88,14 @@ describe("coordination role conformance", () => {
       "status",
       "blockers answer",
       "verify change",
-      "phase list",
+      "workflow status",
       "merge <ref>",
       "closeout --apply",
       "queue plan --next",
     ]) {
       expect(ceo).toContain(token);
     }
+    expect(ceo).not.toContain("phase list");
   });
 
   test("read-only roles do not commit", () => {

@@ -1,0 +1,1555 @@
+change_id: GH-436
+title: "Read by bundle, state from events, handovers (structured change
+  artifacts, T3)"
+branch: feat/GH-436/read-by-bundle-state-from-events-handovers
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-06T12:12:37.184Z }
+  specification: { started: null, completed: 2026-12-07T10:20:26.441Z }
+  test_planning: { started: null, completed: 2026-12-07T10:23:05.415Z }
+  delivery_planning: { started: null, completed: 2026-12-07T10:25:15.387Z }
+  dor_check: { started: null, completed: 2026-12-07T10:29:19.867Z }
+  delivery: { started: null, completed: 2026-12-07T18:53:11.874Z }
+  system_spec_update: { started: null, completed: 2026-12-07T18:55:06.397Z }
+  review_fix: { started: null, completed: 2026-12-08T17:51:13.505Z }
+  quality_gates: { started: null, completed: 2026-12-08T17:52:25.647Z }
+  dod_check: { started: null, completed: 2026-12-08T17:54:38.377Z }
+  pr_creation: { started: null, completed: 2026-12-08T17:57:04.753Z }
+notes:
+  - text: "State detection at session start, before any act. The GH-436 worktree
+      (the GH-436 worktree) held a clean detached HEAD at
+      0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, which is the verified
+      origin/main-tools head (the GH-435 merge, PR #463, 2026-12-06T11:54:29Z).
+      No feat/GH-436 branch existed locally or on origin; there was no pull
+      request for GH-436 (open list empty, and the all-states search for GH-436
+      returned nothing); no change folder existed for GH-436; and jaiship phase
+      list GH-436 returned an empty phases object over a verified registry read
+      (36,619 records at first read). jaiship dispatch status GH-436 reported
+      delivering true, stale false, marker active, probe live, pid 1120908,
+      attempt attempt-GH-436-1796558502300-d64070a6-b13f-4267-ad9e-df89796b71e6,
+      iterationOrdinal 1, restartsConsumed 0, harness opencode, worktreePath
+      equal to this working directory, behind false, ownerStartedAt
+      2026-12-06T12:00:38.523Z. This session is therefore the first and only
+      attempt of a live dispatched lane: no second dispatch is started and no
+      earlier attempt is resumed."
+    type: info
+    date: "2026-12-06"
+  - text: "Resume sync and branch. The change branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers was created from
+      0f40b599d70ae02b6da5c75575f4ddaf8fda0db0, the verified origin/main-tools
+      head, and jaiship sync GH-436 answered as the first act on it:
+      outcome=up-to-date, behind=false, baseRef=main-tools, baseHead=0f40b599d,
+      headBefore=0f40b599d, consumed=false, recorded=true, recordedAt
+      2026-12-06T12:03:06.459Z. Under the consumed-keyed rule the no-work arm
+      applies: consumed=false with outcome up-to-date, so no commit-range gate
+      re-run, no synced-head push and no CI read are owed at the pull request
+      phase for this start. They are owed only if a later sync answer carries
+      consumed=true while no pull request exists."
+    type: info
+    date: "2026-12-06"
+  - text: "Milestone is attached. GitHub issue GH-436 carries the existing milestone
+      'M6: Efficient change delivery' (milestone number 7, shared with epic #440
+      and the other T tickets). The milestone title is recorded verbatim and no
+      milestone is created, renamed or invented."
+    type: info
+    date: "2026-12-06"
+  - text: "Prerequisite verified delivered. T2 (#435, one contract, its lint and its
+      preflight) landed on main-tools as 0f40b599d via PR #463 on
+      2026-12-06T11:54:29Z; the master plan's A6 row requires A5, and the plan's
+      ordering constraint is satisfied. The concept pack
+      (doc/planning/concepts/structured-change-artifacts/) is on the tip (PR
+      #433). The owner's section-5 surface check of 2026-12-06 records that the
+      other live lane (#426, line B) touches the dispatch attempt/result records
+      while this lane writes change-lifecycle events, and that the two surfaces
+      are disjoint. The immediate prerequisite is met and the epic is in its
+      milestone."
+    type: info
+    date: "2026-12-06"
+  - text: "Scope, taken from the ticket body and the design pack's T3 row, in the
+      ticket's own order. (1) Bundles: a context bundle per role and phase over
+      the contract, with a missing list; a mandatory set per role that a
+      contract may add to and never remove; no fixed budget per role, the
+      removal test deciding content, and an over-large bundle warned and still
+      served (decision 65). (2) The PM brief as state plus typed open items,
+      with no timestamps, no durations, no token counts and no retrospective
+      notes, and step state as an event over a stable ID so that the contract is
+      never edited for progress and the state is a fold over the events. (3) The
+      handover, drafted by the tool from events and confirmed by the coder,
+      served to the next phase. (4) The commit subject and body derived from the
+      phase. (5) The finding life cycle: five statuses, the route by category,
+      review finding accept, and a definition of done that requires every
+      finding to be closed, withdrawn or accepted (decision 50). (6) state
+      apply, one transaction for a list of operations (decision 51; decision 59
+      gives it its name). Also in this ticket: no command is interactive and
+      every write prints the state and the next allowed command; workflow next
+      (the state, the next step, the guards, the bundle command, and the
+      question when judgment is needed); a reviewer outside a lane gets its
+      bundle with --ref (decision 52); the preflight runs again at admission to
+      delivery (decision 54); the workflow family (status, next, reopen) takes
+      the lifecycle commands from the phase family through a superseding
+      decision record and a code change (decision 60), with a reopen reason
+      accepting an RFIND- or a VFACT- reference (decision 74); the per-agent
+      memory map gains the row of the pre-code reader; read telemetry is
+      host-local. The owner's comment of 2026-12-02 adds two scope points to
+      part 2 and is binding: every event record carries its time, written by the
+      tool in UTC RFC 3339 with millisecond precision, and no agent types a date
+      or a time, the time of a note being the time of the event or of the commit
+      that recorded it."
+    type: info
+    date: "2026-12-06"
+  - text: "Out of scope, from the ticket's non-goals and the roadmap: classification
+      and earned rounds (T4, #437), recorded runs and the evidence vault (T5,
+      #438), the conflict verdict on declared paths (T6, #439), and read
+      telemetry as a committed event (it is recorded host-local and never
+      committed). Also not this change: any cloud or private-part surface."
+    type: info
+    date: "2026-12-06"
+  - text: "Process of its time. This change is itself delivered through the contract
+      (T2 delivered it at 0f40b599d): the contract's goal, criteria, facts,
+      decisions, proofs and work sections are the specification, test plan and
+      delivery plan, and the contract projection is the plan source (the
+      contract-as-scope bridge T2 delivered). The eleven lifecycle phase names
+      remain the lifecycle record for this change until the workflow family
+      lands inside it."
+    type: info
+    date: "2026-12-06"
+  - text: "Two binding procedural constraints carried by this ticket, both from the
+      pack and both recorded so the contract cannot drop them. (1) ODR-0003 C-6:
+      after M0 a rename of a locked command or family name requires a
+      superseding decision record AND a code change, never a documentation-only
+      edit; the ticket therefore carries the superseding decision record for the
+      workflow family and the code change, and until both land no document
+      claims the current family was renamed. (2) The roadmap's delivery handoff:
+      the migration reads every earlier shape and drops no content, the review
+      stays independent, and every quality gate of today still runs; a
+      per-ticket departure is recorded where it is taken."
+    type: decision
+    date: "2026-12-06"
+  - text: "Doc-risk inventory for phase 7, to be resolved by @doc-syncer. Affected
+      current-truth pages, by area: a new feature page for context bundles and
+      one for the workflow family/state fold (or an extension of
+      feature-delivery-lifecycle and
+      feature-pm-notes-lint-and-phase-transitions); feature-brief (the brief as
+      state plus typed open items); feature-capsule and feature-event-taxonomy
+      (any new event kind, the state generation, the RFC 3339 time and the
+      no-agent-typed-date rule); feature-open-items-store (the brief's
+      projection); feature-state-layer and the host-local store (read
+      telemetry); feature-contract (the bundle's source revision, the handover's
+      home if committed, the step events that never edit the contract);
+      feature-plan-schema and feature-ceremony-runner (the phase projection and
+      the commit subject/body derivation); feature-agents-and- commands and the
+      per-agent memory map (the pre-code reader row); the command reference
+      pages under doc/planning/oss-tooling/milestones/m6/ with their
+      forbidden-literals registry entries and help-coverage rows;
+      doc/00-index.md and .opencode/README.md rows; and
+      doc/guides/change-lifecycle.md."
+    type: risk
+    date: "2026-12-06"
+  - text: "Delivery hazards recorded at intake so the contract and the plan can
+      answer them, each learned from a recent lane in this epic. (1) Agent and
+      command definitions under .opencode/** are authored by @toolsmith and
+      never hand-edited; the generated .ados-claude/ tree is regenerated from
+      the source and never hand-edited. (2) The prompt-required command family
+      count and its tail member are pinned across many carriers; T2 moved the
+      set to 36 with sync last and its own intake found 43 carriers, so the plan
+      must derive every carrier by grepping the literal and verify each by
+      content, not by file name. (3) The two provider profiles each declare a
+      fixed number of per-agent seats and that count is pinned in tests and
+      fixtures; a new agent role moves both profiles and their pins in the same
+      change, and a seat inherits a binding instead of introducing a model
+      literal. (4) Any new TypeScript invariant check under scripts/checks/ must
+      be a named member of the aggregate pnpm check chain and of a CI job. (5)
+      Touching packages/** expects a changeset. (6) The suites in this
+      repository call handlers directly, so a green battery has never proved the
+      real entrypoint composition; T2's review found a critical defect that only
+      the shipped entrypoint exposed. The plan must prove the new command
+      surface through the real entrypoint, not only through handler-level
+      suites. (7) A commit that touches a declared path must be inside the
+      plan-declared scope; a contract-only change that adds files was T2's
+      second critical and was resolved by the contract-as-scope projection,
+      which this change must keep working."
+    type: risk
+    date: "2026-12-06"
+  - text: "System-spec cross-check for clarify_scope, verified against the tree at
+      0f40b599d rather than asserted. Pages read: feature-contract (the one
+      contract under change.contract.v1, seven typed sections, the contract
+      family, canonical emission, the projection), feature-preflight (the
+      preflight, the mechanical RFIND- in the envelope with no finding store),
+      feature-pm-notes-lint-and-phase-transitions (the phase family as the only
+      schema-validated write path, the nine-row idempotency matrix, atomic
+      completion staging the plan-phase scope union the change folder, the plan
+      source being the contract projection, the registry record kind
+      phase.transition, the derived phase-state projection, capsule append),
+      feature-commit-primitive (from-phase/message-source, the staging plan and
+      scopeSource, the atomic pair), feature-brief (delivery.brief.v1, the
+      owner's daily screen, no positionals, projected from the status
+      collector), feature-capsule, feature-event-taxonomy, feature-state-layer,
+      feature-open-items-store, feature-plan-schema, feature-agents-and-commands
+      and feature-command-policy. Delivered-surface facts established by
+      inspection: 40 CLI families of which 36 are prompt-required with sync as
+      the thirty-sixth and last; workflow, context, step, obligation, evidence
+      and review do not exist as families; state has exactly repair and migrate,
+      so state apply is new; brief has no subcommands and no positional, so the
+      ticket's PM brief is a new arm; no role context projection exists anywhere
+      in packages/**; no typed finding store exists and RFIND- is a
+      deterministic envelope-only identifier; the capsule's closed vocabulary is
+      thirteen kinds with five writers and already carries review.verdict
+      (closeout ingestion only) and phase.transition; the state generation is
+      the gen-<n> token with --expect-generation; the two provider profiles
+      declare 24 seats each over 24 agent files, pinned in nine named test
+      carriers; the per-agent memory map is
+      doc/planning/concepts/memory-autonomy-and-visibility.md with fifteen rows
+      and no pre-code-reader row. No page contradicts the ticket: every
+      capability it orders is absent today and additive, and every seam it
+      consumes (the contract, the preflight, the write transaction, the capsule,
+      the state layer, the commit primitive) is delivered."
+    type: info
+    date: "2026-12-06"
+  - text: "Three cross-artifact tensions found by the cross-check, each resolved by
+      a bounded PM reading so the contract is not blocked; each is reversible
+      and each stays visible at review. (T1) The locked phase name. ODR-0003 C-6
+      requires a superseding record plus a code change for a rename, and C-1
+      forbids two names for one meaning, so a compatibility alias is not the
+      default: workflow becomes the family that owns the lifecycle commands and
+      the phase name is retired in this change, with every caller updated in the
+      same change. The binding constraint the plan must honour is that the
+      repository's documented shell fallbacks (deliver-ticket.sh,
+      batch-deliver.sh, pm-liveness.sh, ceo-loop.sh) stay executable, so any
+      caller of the retired name among them is inventoried and updated, and the
+      superseding ODR records the disposition. (T2) The derived commit. Decision
+      2.4 says the phase title is the subject and the acceptance criteria and
+      the handover follow, and the relations table says an artifact or phase
+      commit carries no model call while a code commit keeps one; the ticket's
+      signal is stronger ('every commit subject on a change branch is derived').
+      PM reading: decision 2.4 governs, the derivation covers phase commits and
+      artifact commits, and the ticket's signal is met by making every commit
+      the lifecycle lands on a change branch one of those two kinds and proving
+      the derivation on them; the contract states which commit kinds exist on a
+      change branch and how the signal is tested. (T3) The pre-code reader. The
+      ticket orders the per-agent memory map to gain its row, while the pack
+      says the reader prompts and the mutation command are T4's. PM reading: T3
+      ships the role, its bundle role and its memory-map row, and until T4 lands
+      the readiness reviewer occupies the pre_code_read state, so this change
+      adds no agent definition and moves no seat (both profiles stay at 24) and
+      no roster pin moves; the agent definition, its seat and the reader prompts
+      are T4's."
+    type: decision
+    date: "2026-12-06"
+  - text: "Reversible choices left to the contract and its author, bounded by the
+      pack, so the PM does not stop the lane for a human answer. The bundle's
+      section identifiers and its emitted shape; the handover file's name,
+      shape, cap and whether it lives in the change folder; the state-apply
+      operation list's format; how the derived commit's body is composed from
+      the criteria and the handover; the brief change payload's shape and its
+      state and next-command fields; whether context get writes a host-local
+      read record per fetch and where that store's retention lives; the exact
+      guards of each workflow transition and the shape of the
+      next-allowed-command line; and the closed set of finding categories and
+      materialities with its route per category. Each is low blast radius and
+      reversible, each must be stated by the contract as a decision or an open
+      question with a default, and none may narrow the ticket's six parts or its
+      extras."
+    type: info
+    date: "2026-12-06"
+  - text: "retro: the state-store fence blocked the first clarify_scope completion.
+      jaiship phase complete GH-436 clarify_scope returned exit 2,
+      commit.atomic-abort with summary state.lock.busy, and landed nothing; the
+      same command thirty seconds later landed it as 840ed8759. The state store
+      is shared across the repository's worktrees and the parallel lane GH-426
+      is live, so a write can lose the fence to another lane. Lesson for every
+      lane of this epic: treat state.lock.busy as contention and retry the same
+      write with a bounded backoff; never read it as a phase verdict, never
+      reopen a phase or hand-edit state because of it, and expect the same on
+      contract/step/state writes while a second lane is in flight."
+    type: retro
+    date: "2026-12-06"
+  - text: "BLOCKER at the contract state: the contract-author seat is unavailable,
+      so the contract cannot be authored and no artifact phase after intake can
+      run. The @contract-author launch returned immediately with 'Weekly/Monthly
+      Limit Exhausted. Your limit will reset at 2026-12-11 13:53:15'. In the
+      declared delivery profile (.jaiship/config.yaml
+      provider.profiles.profiles.delivery) the zai-coding-plan provider serves
+      six seats besides it: contract-author, readiness-reviewer, reviewer,
+      toolsmith, decision-advisor and ceo. So the same exhaustion also blocks
+      the Definition of Ready gate, the independent review, the agent-definition
+      phase and any decision record authored by the advisor, not only the
+      authoring. The paid profile declares every seat on deepseek and the
+      preference chain is base delivery with paid as its fallback, but the
+      fallback does not engage mid-session: dispatch bound the delivery
+      profile's seats into the harness environment at session start (dispatch
+      status reports contract-author recorded zai-coding-plan/glm-5.4 and
+      binding zai-coding-plan/glm-5.4, verdict matched), and the CLI eligibility
+      probe is deliberately synchronous and park-only, so an exhausted provider
+      that no park records simply refuses at the provider. This is the class
+      GH-435 hit on the readiness-reviewer, reviewer and toolsmith seats and
+      resolved on the owner's authorization by re-binding those seats
+      (CEO-D-177, CEO-D-178). Nothing is lost: the branch is clean at 840ed8759
+      with clarify_scope complete and the change folder holding this file; the
+      failed authoring left no contract byte, event or ledger entry. Nothing is
+      skipped: the gate is not bypassed and the PM does not author the contract,
+      because only the contract-author role may write the proofs section. The
+      remedy is the owner's: bind the six zai seats to deepseek as CEO-D-177
+      did, or let the lane start a session under the paid profile, then resume
+      the contract authoring; otherwise park until the 2026-12-11T13:53:15Z
+      reset."
+    type: blocker
+    date: "2026-12-06"
+  - text: "The blocker is published through the typed channel and the tracker. The
+      change-arm question is chg-GH-436-open-items.yaml question ref 1, revision
+      1, owner juliusz-cwiakalski, askedAt 2026-12-06T12:21:44.885Z, expires
+      2026-12-11T13:53:15Z, default 'park the lane until the
+      2026-12-11T13:53:15Z reset and resume the contract authoring then; no seat
+      is re-bound and no gate is skipped by the agent', landed as commit
+      2aea2c273 with receipt idem-565e0087a620819c2a5b08ec4b7880d3 and outcome
+      applied. A plain blocker record was also committed as 4652a6800 before the
+      typed write, so the lane's durable state is on the branch at 2aea2c273 and
+      the tree is clean. Publishing cost three failures: five consecutive
+      state.lock.busy refusals in one window and one more before the successful
+      attempt, all of the form fallback.internal with summary state.lock.busy
+      and zero bytes written. The contender was identified read-only with pgrep:
+      the parallel line-B lane GH-426 is live in this repository's other
+      worktree (dispatch GH-426, pid 151601, and its own pm session), and it
+      writes the same project-scoped state ledger, so the fence is genuinely
+      shared and not stale. The lesson recorded in the retro above holds and is
+      now measured: allow a patient backoff of at least eight attempts at thirty
+      seconds for a change-arm write while a second lane is in flight, and
+      re-read blockers list to confirm the revision before claiming a write
+      landed."
+    type: info
+    date: "2026-12-06"
+  - text: "The lane stops here, parked, with nothing partial. Phase state: only
+      clarify_scope is complete (2026-12-06T12:12:37.184Z). The contract state
+      has not started and cannot start while the contract-author seat is
+      unavailable; no phase was reopened and no gate was marked complete on a
+      skipped step. Branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers carries three
+      commits over 0f40b599d: 840ed8759 (clarify_scope completion), 4652a6800
+      (the blocker and retro notes) and 2aea2c273 (the typed open-items write).
+      Nothing is pushed; the branch does not exist on origin. Resume by
+      answering question ref 1 with blockers answer GH-436 1 once the seats are
+      available, then delegating the contract authoring to @contract-author with
+      the same brief this session prepared: the ticket with its comments, this
+      file, the design pack, the delivered spec pages, the delivered code seams,
+      and the three bounded PM readings plus the six hard constraints."
+    type: info
+    date: "2026-12-06"
+  - text: "Resumed on the owner's direction after the seats moved to deepseek, and
+      the parked question was answered: blockers answer GH-436 1 landed as
+      b30efe7b3 and the open-items store is empty at revision 2. All eight
+      judgment seats resolve to deepseek/deepseek-flash on this dispatch
+      (verified from dispatch status), so the contract authoring ran on the new
+      seat."
+    type: info
+    date: "2026-12-06"
+  - text: "The contract is written and green on two of its three checks. Revision
+      22, 91,116 bytes, commits 08d535c76 through b391e3a14. Counts: 39
+      criteria, 33 facts, 28 decisions, 4 open questions, 40 obligations, 39
+      tests, 14 phases, 39 steps, 8 risks, 3 notes, 261 identifiers. lint change
+      passes all nine steps with 0 findings (44 advisory warnings, none gating)
+      and preflight passes 7 of 7 checks (32 citations, 72 commands, 40
+      literals, 39 obligations; the typed-block check is skipped and disclosed
+      because the tracker could not be read). The author made four judged
+      deviations, all recorded in its decisions and all sound on inspection: the
+      capsule envelope moves to v3 with fifteen kinds and seven writers rather
+      than the four the brief implied, because the delivered fold already
+      declares step.done and review.finding as T3-only kinds and maps the
+      gate-run and round-decision inputs onto the delivered gate.outcome and
+      review.verdict (verified in packages/core/src/contracts/capsule-fold.ts,
+      where both rows carry t3Only: true); .opencode phases keep the coder
+      executor because the executor vocabulary closes to three roles; every
+      verify command is an existing gate because the preflight runs each cited
+      command on the base; and the contract was written in fourteen writes
+      because one write exceeds the 4 KiB capsule event payload cap. The author
+      also corrected one false fact of its own (VFACT-30) and reported a real
+      repository defect it could not fix: the command-policy allowlist entry
+      [bun, run, scripts/checks] can never match a vector, because the policy
+      compares tokens by equality and a directory is not a file."
+    type: info
+    date: "2026-12-06"
+  - text: "Flags confirmed by the PM after the proposal read empty. The tool
+      proposed no flag at revision 0 because its surface map arrives in T4 and
+      the form carries no proposal from an empty contract, so the classification
+      is the PM's judgment, which is the delivered rule for the part of a
+      surface paths do not show. Confirmed: data, because this change alters a
+      persisted, versioned wire format (the capsule envelope moves to v3), adds
+      a committed store (the handover file) and a host-local one (read
+      telemetry), and changes event order and the gating rule for a
+      state-carrying append; and contract, because it retires a locked command
+      family and adds four, and adds a field to the machine contract schema.
+      Confirming landed as contract classify 278e694e8 with flags.active [data,
+      contract]. Not confirmed, with the reason recorded: environment-bound,
+      because the only CI edit is one job that adds a check and removes none,
+      and the owner gate for a CI workflow on an obligation's watchlist exists
+      to stop a gate being weakened, which this is not; security, because the
+      change reads no credential and adds no trust boundary; irreversible and
+      protected-path, because the surface map that would derive them arrives
+      with T4; first-of-a-kind and thin-coverage, because the runtime pattern
+      composes delivered seams and the proof set covers every new surface. The
+      readiness gate is asked to challenge this judgment rather than accept it."
+    type: decision
+    date: "2026-12-06"
+  - text: "Both flags' add-ons are discharged in the contract rather than promised.
+      data: the concurrency rehearsal is AC-35 with PROOF-35 and TC-35, executed
+      by PH-01-S04 (two writers, one fence, one whole landing each, no
+      interleaved append, the loser refused state.lock.busy and landing on
+      retry); acceptance tests written first are AC-36 with PROOF-36 and TC-36,
+      written by the new PH-14 whose executor is the acceptance author and on
+      which every implementation phase depends (PH-01 dependsOn PH-14), so the
+      ordering is a dependency edge and not a phase number. contract: the
+      pre-code reader is the mandatory readiness gate; the consumer check is
+      AC-37 with two obligations, PROOF-37 running the five live suites that
+      consume the surface (the MCP read mirror, verify change, the spend phase
+      attribution, the retro chain and closeout) and PROOF-38 with TC-37 being a
+      static inventory of the four shell fallbacks and the envelope consumer
+      set, because those have no runnable CI entry. Nothing was renumbered; the
+      new identifiers are AC-35 to AC-39, PROOF-35 to PROOF-40, TC-35 to TC-39,
+      VFACT-31 to VFACT-33, DEC-25 to DEC-28 and PH-14."
+    type: info
+    date: "2026-12-06"
+  - text: "Two read-surface defects were found while classifying, and both belong to
+      this change because reading a contract is its subject and its own
+      pull-request-mode read depends on it. (1) A bounded human render lies. For
+      a contract over the machine bound, contract show --json returns the honest
+      counts branch with a counts object and an omitted list, but the human
+      renderer receives that branch and prints 'none' for every section it
+      omitted, so a person reading a large contract sees an apparently empty
+      contract. The machine envelope is truthful; only the person's view is not,
+      which contradicts the delivered rule that a bounded rendering names the
+      total without changing a stored byte. Fixed in this change: DEC-25, AC-38,
+      PROOF-39, TC-38 and step PH-02-S04, one renderer branch and its test, with
+      the machine branch, the schema, the stored bytes and the 200-line human
+      bound deliberately untouched. (2) The plan reader applies the
+      configuration node budget to a contract. This one blocks the lane and is
+      recorded as its own blocker note below."
+    type: risk
+    date: "2026-12-06"
+  - text: "BLOCKER at delivery planning, with the exact error and the evidence
+      chain. jaiship plan validate GH-436 exits 1 with verdict=invalid,
+      readyForDevelopment=false, error=plan.schema.invalid field=artifact,
+      detail 'unreadable plan artifact chg-GH-436-contract.yaml'. The artifact
+      is not at fault and the contract reader proves it: contract show GH-436
+      --json returns revision 22 with its counts and contract ids reports 261
+      identifiers. The cause is one call site.
+      packages/adapters/src/file/yaml-parser.ts line 187 keys the parser's node
+      budget on the document name, using CONTRACT_NODE_BUDGET only when file ===
+      'contract' and the configuration parser's 2,048-node MAX_NODES otherwise.
+      packages/cli/src/production.ts line 8590 passes the logical name
+      'contract', which is why every contract verb parses fine;
+      packages/cli/src/edge.ts line 980, inside resolvePlanRead, passes the full
+      path instead, so the plan read of the same file is budgeted at 2,048 nodes
+      and refused as malformed. The file measures 3,887 nodes at 91,116 bytes,
+      well under the 256 KiB byte cap, and it was 2,024 nodes at revision 8,
+      which is why lint, preflight and plan validate were all green then and
+      only plan validate went red as the contract grew. The consequence is not
+      cosmetic: resolvePlanRead returns unreadable, the commit context reports
+      planPresent false, and the staging plan degrades to plan-absent (confirmed
+      by jaiship commit GH-436 --dry-run, which returns degradedScope:
+      plan-absent and a staged set of the change folder alone). In that state a
+      tracked modification is staged with drift disclosed but an untracked file
+      outside the change folder is never staged, so this lane cannot add a
+      single new source or test file through the commit primitive. Delivery is
+      therefore impossible until the running product can read the plan, and no
+      gate is skipped and nothing is hand-edited to get past it."
+    type: blocker
+    date: "2026-12-06"
+  - text: "The fix is already declared inside this change, and the only open
+      question is how it reaches the product the lane runs. The contract carries
+      AC-39, PROOF-40, TC-39, DEC-28 and step PH-02-S05: the plan source of a
+      contract is read as a contract, so the projection keeps its own bound and
+      the configuration ceiling is not globally widened. Two routes, with the
+      PM's recommendation first. (A, recommended) land that one-line change as
+      this change's first code commit, which is stageable today because it is a
+      tracked modification in the declared scope and would be staged with drift
+      disclosed; then rebuild and install the product from the branch so the
+      lane's own plan read works, and the host wrapper realigns the installed
+      product to main-tools at the next lane start, with install rollback
+      available throughout. (B) deliver the same one-line fix as its own small
+      ticket, merge it, let the standard upgrade bring the host's product to the
+      tip, then resume this lane from b391e3a14. Route B keeps the installed
+      product on main-tools and costs a full lane; route A costs one host
+      install that the product documents and can roll back. Waiving the plan
+      validate gate is not among the options: with plan-absent staging the lane
+      could not add a file, so a waiver would only move the stop later and leave
+      evidence that a change landed with no plan scope."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the plan-read ceiling is a hidden size limit on every contract,
+      and T2 shipped it one revision away from biting. The check was green at
+      revision 8 by 24 nodes and red at revision 22, so nothing in the delivery
+      of T2 could have caught it: its own contract was the largest one that
+      existed and it sat just under the limit. Lesson for this lane and the
+      epic: a size-independent guarantee (a contract up to its declared cap)
+      needs a test at the cap, not a test below it, and a reader that keys a
+      budget on a document name must be proved on every call site that reads
+      that document, not only on the one that passes the name. The same class
+      appeared twice in one afternoon, on the human render of the bounded
+      contract and on the plan projection, which suggests the next retrospective
+      should ask how many other readers of the contract resolve their inputs by
+      path."
+    type: retro
+    date: "2026-12-06"
+  - text: "Reconciled with the merged upstream fix and closed the planning gates.
+      The V-1 plan-read defect was delivered outside this change as ticket #464,
+      PR #465, squash 1abb8187, and the product is at build 1abb818, so the
+      contract now records AC-39 as a guard whose PROOF-40 runs the merged
+      tests/behaviour/contract-plan-read-budget.test.ts as definition cmd-02
+      with expectedOnBase green, TC-39 cites the merged case as suiteId TC-01,
+      step PH-02-S05 is deleted, and DEC-28 cites #464 and states why the fix is
+      not repeated. The bounded human render stays in scope as AC-38, PROOF-39,
+      TC-38 and PH-02-S04, because #464's tests assert exit 0 and echoed fields
+      and never counts or omitted, and the renderer at contract-output line 334
+      still prints none for a bounded branch. Contract revision 28, commit
+      0dc94f04e, lint change pass with 0 findings, preflight 7 of 7, plan
+      validate valid with tier full and readyForDevelopment true."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 1 verdict: NOT_READY with Pause Required: yes
+      (readiness-review/readiness-iter-1.md). Facets PASS: spec_completeness,
+      ac_quality, test_traceability, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, decision_capture, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. 1 critical, 5 major, 4
+      minor, 2 nit, 12 findings, each verified against the tree by grep or by
+      running the cited command. The critical: the coder and run-plan prompts
+      execute plan phases in id order and never reorder (coder.md lines 89 and
+      123, run-plan.md lines 67 and 76), so PH-14, the acceptance-author phase
+      on which every implementation phase depends, would run last; AC-36 and the
+      data flag's acceptance-tests-first add-on are therefore unachievable as
+      planned. The five majors: AC-21 is owned by no phase; the testkit
+      conformance registry file that must gain the two new kinds is declared by
+      no phase and is asserted by a bijection test; the retirement inventory
+      misses four live guides that still instruct phase complete, list and
+      reopen, which makes AC-33 unsatisfiable; the flags judgment is wrong
+      because the plan adds a CI job and decision 61 both earns
+      environment-bound and makes a CI workflow on an obligation's watchlist an
+      owner gate, and the open-items store was empty; and no step plans the pnpm
+      build the lane needs after a phase changes an exported symbol, because the
+      launcher reads packages dist. The minors and nits: decision 56 defers
+      contextFor and the contract adds it without citing the reversal; goal.docs
+      omits feature-event-taxonomy; the PM notes name batch-delivery.sh where
+      the file is scripts/batch-deliver.sh; broad folder declarations hide
+      undeclared edits; the final prompt-required count and its tail are
+      unspecified; and events.jsonl carries two command-owned uncommitted
+      events. The gate confirmed as sound: the #464 guard is honest (the merged
+      suite ran green on the base), the capsule wire counts are right (13 and 5
+      to 15 and 7, fold stays 10 with the two t3Only rows), AC-38 is testable
+      through the real entrypoint and correctly placed, the contract consumer
+      check names files that all exist, the four shell fallbacks invoke no CLI
+      verb, and no planned path reaches the #426 surface."
+    type: decision
+    date: "2026-12-06"
+  - text: "DoR remediation, iteration cap 3, iteration 2 next. Reopened in reverse
+      order and to be re-completed in forward order: specification (findings 5,
+      7, 8), test_planning (the re-trace of AC-36, PROOF-36, the new
+      environment-bound obligations and the retirement cases), delivery_planning
+      (findings 1, 2, 3, 4, 6, 10, 11). The critical is solved by making the
+      acceptance work run first in the order the coder actually follows, that is
+      either as the first step of PH-01 executed by the acceptance author under
+      the DEC-18 delegation pattern or by moving the acceptance phase to the
+      head of the work array, whichever the author proves against coder.md and
+      run-plan.md; re-deriving PROOF-36 to assert execution order rather than
+      only the graph edge. The flags judgment is corrected by confirming
+      environment-bound with its three add-ons and by publishing the owner gate
+      decision 61 requires for the CI workflow edit; the PM does not remove the
+      flag and does not sign the gate. The rebuild hazard is closed by a build
+      action in every phase that changes an exported symbol, with the reason
+      recorded, or by a single declared build step the later phases depend on."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the readiness gate earned its keep again, and the same class of
+      defect reached it twice in this epic. The critical was not a missing
+      requirement but an unexamined assumption about execution order: the
+      contract expressed the acceptance-first dependency as a dependsOn edge,
+      the tool validated the graph, and the coder prompt orders by id and never
+      reorders, so a valid graph produced the wrong order. T2's own gate failed
+      on the same seam in a different form (a rule read from the wrong source).
+      Lesson for the next contract author and for the DoR brief: a plan must
+      state the order the executor actually follows, and every ordering claim
+      must be checked against the executor prompt, not against the schema. The
+      second lesson is about flags: the PM confirmed two flags from the surface
+      and reasoned itself out of environment-bound because the CI edit adds a
+      check rather than weakening one, which addresses the owner gate's purpose
+      but not the flag's definition; a flag is earned by the surface a change
+      touches, and the add-on cost is not an argument to drop it."
+    type: retro
+    date: "2026-12-06"
+  - text: "Correction to two earlier notes in this file, recorded rather than
+      rewritten. The note about the data flag's add-ons names PH-01-S04 as the
+      concurrency rehearsal; after the iteration-1 remediation the rehearsal is
+      PH-01-S05, and the acceptance phase it names as PH-14 was deleted in that
+      same revision. The authoritative statement of the plan is the contract at
+      its current revision, never this ledger."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 2 verdict: NOT_READY with Pause Required: yes
+      (readiness-review/readiness-iter-2.md; 1 critical, 4 major, 3 minor, 2
+      nit, 10 findings). Facets PASS: spec_completeness, ac_quality,
+      test_traceability, decision_capture, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. Nine of the twelve
+      iteration-1 findings are closed, including the flags record, the testkit
+      registry, the guides, the rebuild steps, DEC-21 and DEC-29. The critical
+      is that iteration 1's remedy moved the acceptance work into PH-01-S01,
+      inside the coder's phase, while the repository's own definitions require
+      the acceptance author to run before the coder starts (pm.md lines 303 and
+      368, acceptance-author.md line 40, and the admission condition in
+      12-deterministic-core.md line 182); the coder's delegation list names
+      neither the acceptance author nor the toolsmith, so a step that says it
+      delegates to them is prose only. The proof was also not an ordering proof:
+      PROOF-36 reads step.done events, but step done is delivered in PH-04 and
+      the handover in PH-05, so PH-01 cannot emit them, and the event time is
+      the record time rather than the work order. The four majors: the
+      post-merge observation AC-42 is scheduled inside PH-13, before the merge
+      it observes; the retirement inventory still misses live code and docs
+      (packages/core/src/domain/dispatch-prompt.ts line 59 still prints phase
+      complete, packages/cli/src/commands/lint.ts line 143 still prints a phase
+      list remediation, doc/overview/glossary.md and doc/quality/test-specs/),
+      and goal.docs omits them; PH-01 requires a handover that the tooling
+      cannot produce until PH-05, and AC-11's serving edit is undeclared; and
+      the step-level delegation model is not supported by the prompts. The
+      minors: broad folders still hide the phase-family tests and conformance
+      pins; AC-41's fault 2 conflicts with the CI topology pin; this file
+      carried stale references (corrected above); two command-owned events are
+      uncommitted. The gate confirmed sound: DEC-20, DEC-21, DEC-26, DEC-29, the
+      capsule counts (13 and 5 to 15 and 7), the build reasoning, AC-38 and the
+      #464 guard."
+    type: decision
+    date: "2026-12-06"
+  - text: "DoR remediation 2, iteration 3 is the last one inside the cap. The
+      mechanism changes rather than the wording. The acceptance work becomes an
+      admission act before delivery, performed by the PM through
+      @acceptance-author as the lifecycle already requires, with its suite
+      declared in PH-01's paths so the coder's commit can stage it, and AC-36
+      rewritten as an admission-order criterion proved by the recorded base run
+      and the commit order, not by step.done. PH-11's definition authoring stays
+      a PM dispatch to @toolsmith, stated in DEC-18 and in the step, because the
+      executor vocabulary admits three roles and toolsmith is not one of them;
+      PH-12 uses the permitted doc-syncer executor. PH-01 to PH-04 handovers
+      become not required until the handover tooling arrives in PH-05, and
+      AC-11's serving edit is declared in PH-05. AC-42 moves out of PH-13 to a
+      post-merge closeout observation with no delivery step. The live surfaces
+      the gate named are declared and added to goal.docs, the phase-family tests
+      and conformance pins are named in PH-13, AC-41 fault 2 is aligned with the
+      CI topology pin, and AC-32 states the ten percent target line. If
+      iteration 3 still returns NOT_READY with a material finding, the lane
+      stops for the owner with both verdicts rather than starting a fourth pass,
+      and the outstanding owner gate remains the signature on the CI workflow
+      edit."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the second readiness pass caught a class the first could not, and
+      it is the more expensive one. Iteration 1 found that the plan's execution
+      order contradicted the executor; iteration 2 found that the fix
+      contradicted the process that had always required the acceptance author
+      before the coder, so a remedy that satisfied the letter of the finding
+      broke the definition the finding was protecting. The lesson: when a
+      finding is about a mechanism, the remedy must be checked against every
+      definition that names the mechanism, not only against the criterion that
+      failed, and the cheapest such check is to ask who invokes the role and
+      when, in the prompts, before writing a step that claims to. The second
+      lesson is that a proof must observe the thing it claims: an
+      execution-order criterion needs an ordering observable that exists at the
+      point of observation, and step.done was delivered three phases later."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: NOT_READY with Pause Required: yes
+      (readiness-review/readiness-iter-3.md; 1 critical, 3 major, 4 minor, 3
+      nit). Facets PASS: spec_completeness, ac_quality, test_traceability,
+      decision_capture, dod_defined. FAIL: plan_coverage,
+      cross_artifact_consistency, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. Six of the ten
+      iteration-2 findings are closed outright: the live surfaces and the
+      pending-changeset disposition, the handover ordering and AC-11, the broad
+      folders with the named phase-family suites and conformance pins, the stale
+      PM notes, the events nit, and the AC-32 target line. Convergence is real:
+      12 findings at iteration 1 with 1 critical and 5 major, 10 at iteration 2
+      with 1 critical and 4 major, 10 at iteration 3 with 1 critical and 3
+      major. The critical: DEC-30 says the new CI job's only pin is the new
+      battery check and keeps it out of TS_JOBS, which is false, because the
+      live job set is pinned exactly by
+      tests/fixtures/pins/workflow-topology.json and four exact-set assertions
+      (ci-topology-pin, merge-suite-discovery, ci-checks,
+      namespace-gate-binding, privacy-ci-wiring, license-ci-binding), and those
+      files are declared by no phase; adding the job turns them red, updating
+      them makes AC-41 fault 2 turn several checks red instead of one. The three
+      majors: PH-11 still carries no executor, so the coder prompt and run-plan
+      run it as the coder while pm.md names no toolsmith, and DEC-18 remains
+      prose rather than a modeled mechanism; PROOF-36 observes the oldest commit
+      on the change branch, which includes artifact commits and does not exclude
+      an implementation file, and DEC-26 has the coder staging the suite while
+      the acceptance author's own definition has the author commit it; and AC-42
+      is correctly out of PH-13 but has no declared closeout home. The minors
+      and nits: AC-08 still cites the deleted PH-01-S01; six paths carry
+      duplicate add declarations across two phases; goal.docs omits AGENTS.md,
+      .opencode/README.md, doc/00-index.md and
+      feature-monorepo-scaffold-toolchain.md, whose sentence that the job set is
+      unchanged the new job falsifies; AC-41 fault 3 also turns the aggregate
+      chain pin red; the pm-notes phases map cannot express the deferred
+      acceptance act; and this review's own lint event is uncommitted."
+    type: decision
+    date: "2026-12-06"
+  - text: "The lane stops here at the definition-of-ready gate with the three-pass
+      cap reached, and nothing is skipped or hand-edited. Two classes block, and
+      both are the owner's. First, the owner gate: typed question ref 1
+      (open-items revision 5) is the decision-61 signature for the
+      .github/workflows/ci.yml edit, it has no default, it is unanswered, and
+      silence never clears it; the scenario that opened it is not a defect but a
+      rule. Second, the material findings above, which are concrete and fixable
+      but would take a fourth remediation pass, and the cap exists to stop a
+      loop. State on the branch: head 792db56b9 plus the local commits of this
+      run, four phases complete (clarify_scope, specification, test_planning,
+      delivery_planning), contract revision 36 with lint change and plan
+      validate green and preflight 7 of 7 with 79 commands and 0 misses, tree
+      clean apart from command-owned events and the untracked iteration-3
+      verdict. Nothing is pushed and no pull request exists. The recommendation,
+      in order: the owner signs question ref 1 (or instructs the PM to record
+      the signature), and authorizes one further readiness pass as a recorded
+      cap raise, at which point the four blocking items are a declared
+      CI-topology pin set with a fault set that names the exact red checks, a
+      modeled PH-11 toolsmith dispatch, a PROOF-36 observable scoped to the
+      first delivery commit with the acceptance author as its committer, and a
+      declared closeout home for AC-42. Without the cap raise the alternative is
+      to narrow the change: drop the CI-job wiring and the environment-bound
+      add-ons from this ticket and ship them as their own small change, which
+      removes the critical, the owner gate and AC-41 entirely, and leaves T3's
+      six parts intact."
+    type: blocker
+    date: "2026-12-06"
+  - text: "retro: three readiness passes on one artifact is the wrong shape for a
+      change this large, and the cost is visible. Each pass found real defects,
+      and each remediation created new ones in the same seam, because a
+      42-criterion contract with 13 phases and 43 obligations is being reviewed
+      as a whole on every pass and every edit moves a cross-reference. The gate
+      is doing its job and the process around it is not: the cap exists to bound
+      the loop, but the loop is bounded at the wrong unit, since the defects in
+      iterations 2 and 3 sit almost entirely in the four sections that the flags
+      and the environment add-ons touch. Lesson for the epic: when a ticket
+      carries an environment-bound or ci surface, split the CI wiring into its
+      own change before the contract is written, or review the affected sections
+      differentially after the first pass rather than re-reading all 42
+      criteria. The second lesson is the one the owner should hear plainly: a
+      plan that edits the CI job set inherits a pin surface nobody had declared,
+      and that surface should be enumerated at intake from the pin fixtures, not
+      discovered by the third readiness pass."
+    type: retro
+    date: "2026-12-06"
+  - text: "Route B chosen by the owner under CEO-D-195, and executed as an
+      authorized scope change. The CI-job wiring and the environment-bound
+      add-ons, including AC-40, AC-41, their two proofs and tests, the new CI
+      job and the CI-topology pin surface, move out of this change to ticket
+      #467 (T3 follow-up: CI-job wiring and the declared CI topology pin
+      surface), which was minted with the readiness-iteration-3 evidence.
+      Correction to the first form of this note: the two new checks keep their
+      aggregate-chain membership, because AC-29 still requires that a named
+      check runs in CI through the delivered ts-aggregate job that runs pnpm
+      check, and the chain membership is pinned by three files PH-13-S01 names;
+      what left is the CI job wiring, the exact job battery, the mutation
+      battery, the topology edit and the job-set pins that existed only for the
+      new job. The CI owner gate (typed question ref 1) was withdrawn here and
+      is not signed for this change; the open-items store is empty at revision 6
+      and the answer records the withdrawal and the destination. This change
+      keeps T3's six parts and the non-CI extras. The narrowing also dissolves
+      the iteration-3 critical, because the CI-topology pin contradiction
+      existed only for the new job. Three majors remain and are remediated in
+      the narrowed contract: the PH-11 toolsmith dispatch must be a modeled
+      mechanism rather than prose, PROOF-36 must observe the acceptance author's
+      own commit of the suite rather than the oldest commit on the branch, and
+      AC-42 must name a closeout home. A fresh readiness pass follows on the
+      materially narrowed artifact, which is new content rather than a cap
+      raise."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: route B is the right shape and the cost of not taking it first is
+      now visible. A ticket that edits the CI job set inherits a pin surface
+      that nobody enumerated at intake, and that single omission produced the
+      iteration-3 critical, the owner gate and two of the three batteries.
+      Splitting the CI wiring into #467 keeps T3's six parts whole, removes the
+      owner gate from the lifecycle, and gives the CI surface a ticket where its
+      pin set is the subject rather than a side effect. Lesson for the M6
+      backlog: any ticket whose work touches .github/workflows or the aggregate
+      chain gets a pre-contract pin inventory, or a split, at intake."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR pass 4 verdict on the narrowed artifact: NOT_READY with Pause
+      Required: yes (readiness-review/readiness-iter-4.md; 1 critical, 3 major,
+      3 minor, 1 nit). Facets PASS: spec_completeness, ac_quality,
+      test_traceability, decision_capture, plan_doc_update_coverage,
+      dod_defined. FAIL: plan_coverage, cross_artifact_consistency,
+      system_spec_consistency, plan_code_area_coverage. The narrowing is judged
+      coherent and the iteration-3 critical is genuinely dissolved: no declared
+      path under .github, no job-set pin, no mutation battery, and
+      environment-bound removed twice over (flags.removed plus event 83) on a
+      mechanically checkable VFACT-34. AC-29 is judged honest and provable
+      through the delivered ts-aggregate job, with the caveat recorded that the
+      two new checks ride the chain only. Four blockers remain, and three of
+      them are one bounded pass: (1, critical) the acceptance suite is declared
+      in no phase, so the acceptance author's admission commit would classify it
+      stray and refuse, which is the same seam that has now failed three passes
+      and which the PM independently suspected before the pass ran; (2)
+      PROOF-36's predicate requires one commit to hold both the suite and the
+      criteria, which is unsatisfiable because contract add lands its own
+      commit; (3) the PH-11 toolsmith dispatch is not surfaced to the PM,
+      because pm step 6 runs one acceptance dispatch and one run-plan for all
+      remaining phases and never pauses at PH-11, and DEC-18's claim that the PM
+      reads the contract at every boundary is false; and (4) this very note
+      claimed the aggregate chain additions left with #467, which AC-29
+      contradicts, corrected above. The minors: PROOF-43 still carries addedBy
+      environment-bound after the flag left (the lint escalates it); AC-42's
+      audit at closeout names no auditor, since pm-notes notes are free prose
+      that closeout does not read, so the recording home is real and the audit
+      is not; and the tracker still carries blocked and human-input-needed
+      against an empty store and a withdrawn gate. The gate states that a fifth
+      remediation pass is the owner's call."
+    type: decision
+    date: "2026-12-06"
+  - text: "Status at the stop, after four readiness passes on this artifact and one
+      authorized fresh pass on the narrowed content. Phase state: clarify_scope,
+      specification, test_planning and delivery_planning complete; dor_check not
+      complete, delivery not started. Contract revision 41 with lint pass (one
+      escalation, PROOF-43's flag reference), preflight 7 of 7 with 77 commands
+      and 0 misses, plan validate valid with tier full and readyForDevelopment
+      true. Branch clean apart from two command-owned gate events and the
+      untracked iteration-4 verdict. Nothing pushed, no pull request. The
+      recommendation: one bounded fifth pass over the four blockers, all in
+      specification, test_planning and delivery_planning, with the accept-suite
+      path re-declared in PH-01, PROOF-36 rewritten to name the acceptance
+      author's commit and the base-run record separately, the PH-11 boundary
+      surfaced as a PM-read note or a pm-notes step, and PROOF-43's flag
+      reference and AC-42's auditor corrected. If the owner declines the fifth
+      pass, the alternative is to split the acceptance-admission seam into its
+      own small change, as the gate suggests, and deliver T3's remaining five
+      parts with a plain admission."
+    type: blocker
+    date: "2026-12-06"
+  - text: "Epic lesson recorded at the owner's instruction (CEO-D-196): model the
+      acceptance admission the way pm.md actually behaves, not as the design
+      pack hopes it behaves. pm.md step 6 dispatches @acceptance-author once and
+      then invokes /run-plan for every remaining phase without pausing, so a
+      mechanism that needs the PM to stop mid-run at PH-11, or that expresses
+      the acceptance act as a plan step inside the coder's phase, will not
+      execute as written however well the criterion reads. The delivered rule
+      is: an act outside the phase run is performed by the PM at a named
+      boundary and its output is declared as a path in the phase that must stage
+      it, exactly as the acceptance suite now is; an act inside the run must be
+      a step the executor can actually perform. This lesson belongs with the T3
+      material for #437 and with the prompts, whose step 6 is the thing that has
+      to change if the process is to grow the boundary it needs."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR pass 5 verdict (the single pass authorized by CEO-D-196): NOT_READY,
+      Pause Required: no (the stop-and-split was pre-authorized, so no new human
+      question is raised). Facets PASS: spec_completeness, ac_quality,
+      plan_coverage, test_traceability, decision_capture,
+      plan_doc_update_coverage, plan_code_area_coverage, dod_defined. FAIL:
+      cross_artifact_consistency and system_spec_consistency, on two narrow
+      items. Six of the ten facets now pass, including the three coverage facets
+      that failed at pass 4, and three of the four authorized fixes are
+      confirmed by mechanism: the acceptance suite is inside a declared scope,
+      verified with the shipped computeStagingPlan; the dispatch-order note and
+      AC-43 are committed and executable; and PROOF-43 and the removed flag
+      reference are closed. The two blockers are: (1) PROOF-36's observable (a)
+      demands that the acceptance author's commit hold ONLY the suite, which the
+      shipped staging rule cannot produce, because the author's mandatory
+      preflight appends a gate.outcome event to the tracked events.jsonl and the
+      commit primitive always stages tracked pending files, so the file set is
+      the suite plus the change folder - no ordering avoids it; the fix is the
+      wording 'the commit adds the suite and no path under packages/ or
+      scripts/, the change folder's capsule files may ride along', with TC-36
+      and PH-01-S02 aligned and git named as the file-set reader, and (2)
+      AC-42's recording home is temporally impossible, because it is a
+      post-merge observation recorded at dod_check, which is phase 10, before
+      pr_creation and the merge; the fix is to name the post-merge closeout home
+      and drop the dod_check clause. The minors: PH-01-S02 still calls the suite
+      commit the first delivery commit; DEC-18 claims a legibility the PM notes
+      do not carry (one pm-notes order entry or the clause dropped); DEC-26's
+      'adds no criterion' conflicts with the acceptance author's unconditional
+      criterion step; and AC-36's 'one case per acceptance criterion' has no
+      referent once DEC-26 says no criterion is added."
+    type: decision
+    date: "2026-12-07"
+  - text: "STOP under CEO-D-196, with no sixth pass. The lane stops at dor_check;
+      dor_check is not complete and delivery has not started. State: branch
+      feat/GH-436/read-by-bundle-state-from-events-handovers, HEAD 4cd1575d4
+      plus the commits of this run, tree clean apart from the untracked pass-5
+      verdict, four phases complete (clarify_scope, specification 6321bc285,
+      test_planning 17c3cac38, delivery_planning 4cd1575d4), contract revision
+      47 with lint pass and zero escalations, preflight 7 of 7 with 77 commands
+      and 0 misses, plan validate valid with tier full and readyForDevelopment
+      true. Nothing pushed; no pull request. The split the owner pre-authorized,
+      as the PM would shape it: one ticket for the acceptance-admission seam
+      carrying AC-35, AC-36, PROOF-35, PROOF-36, TC-35, TC-36, DEC-26, the PH-01
+      acceptance-suite path, the pm-notes base-run record and its own admission
+      mechanics, because that seam has failed five readiness passes and its two
+      remaining defects are both artefacts of cramming a process seam into a
+      plan section; and T3 keeps its five other parts, with AC-42's post-merge
+      home corrected in two lines (drop the dod_check clause, name closeout) and
+      the four minors closed, which is a bounded re-shape that should pass a
+      pass on the narrowed content. The alternative, if the seam must stay here,
+      is the same four edits and one more pass, which the owner has already
+      declined to authorize."
+    type: blocker
+    date: "2026-12-07"
+  - text: "Product defect found while driving this lane, recorded for a follow-up
+      ticket. Ordinary CLI state access leaves a holderless fence file behind
+      (~/.jaiship-state/projects/<key>/fence.default.lock), and acquireFence
+      refuses whenever the file is present, while recoverFence is reachable only
+      from the supervisor and coordinator loops and has no CLI verb. The effect:
+      a CLI invocation that dies between taking the fence and releasing it
+      blocks every mutating command on that project, for every lane, until the
+      file ages or a supervisor happens to tick. Observed: one fence held for
+      twenty minutes with no holder at OS level (no flock, no fd, no lsof), and
+      after a guarded removal a new token-bearing fence was recreated within
+      nine seconds by ordinary reads with no holder, so deletion is not a
+      remedy. Cost in this lane: roughly forty refused writes across eight
+      phases, each a fail-fast state.lock.busy, and two runner calls that burned
+      their whole retry budget. A second, smaller defect: the change-arm write
+      surfaces this as fallback.internal, which hides the real cause from an
+      operator. Proposal to the owner, not created autonomously: one ticket for
+      fence recovery, with a CLI verb or an acquire-time stale recovery, and the
+      internal-to-busy mapping fixed."
+    type: risk
+    date: "2026-12-07"
+  - text: "Delivery progress and the two defects it exposed, recorded at the stop.
+      Phases PH-01 through PH-10 are delivered and committed (fe4a80c4,
+      76415b699, 00fb861f0, 0835ea043, 771746f, 67eddef, 34b62d716, 0d2f13245,
+      7bcf25722, d83c0fa1e, with their carrier and evidence commits), and
+      PH-11's definitions are authored by @toolsmith and committed here. Two
+      findings block a green, reviewable end state. (1) CRITICAL, discovered by
+      the toolsmith at the last structural phase: nothing the change ships lands
+      a state COMPLETION. With the phase family retired, only workflow reopen
+      writes phase.transition, and only with operation reopen; ODR-0008 and
+      DEC-11 say the tool records a completion when its guard passes, but no
+      producer was planned or built. The fold therefore never advances, and a PM
+      following the new definitions cannot leave contract, delivery, gates, dod
+      or pr. That makes the delivered product unusable as an end-to-end
+      lifecycle, and it is a contract gap, not a prompt gap: the phase that
+      evaluates each guard had to mount the completion write and no phase does.
+      (2) The carrier tail: the battery carries 27 red tests whose files no
+      phase declares (event-state-additivity, cross-repository contract,
+      supervision additivity and error family, port contract inventory,
+      vocabulary conformance, memory lint docs, telemetry contract,
+      rename-drill-doc, legacy confinement, content inventory, plus the
+      prompt-inventory fixture, contract-prompt-surfaces,
+      contract-lifecycle-name, agent-role-conformance and coordinator-sequence
+      pins), and four definition and fixture files the toolsmith had to touch
+      are likewise undeclared. A further contract revision and one remediation
+      pass are required before the quality gates can pass, and the review would
+      certainly fail the change on finding (1) first. Recorded honestly rather
+      than papered over with backfilled step events: the fold currently reads
+      PH-01-S02 because the coder delivered the step-event mechanism but
+      recorded none of its own steps."
+    type: blocker
+    date: "2026-12-07"
+  - text: "Split executed under CEO-D-198. The acceptance-admission seam is now
+      ticket #469 (T3 follow-up: the acceptance-admission seam), minted with the
+      readiness evidence from passes 3 to 5. Leaving this change: the
+      acceptance-author-before-coder requirement (AC-36), PROOF-36 and its
+      single-commit predicate, TC-36, the PH-01 acceptance-suite path and the
+      pm-notes base-run record, DEC-26's admission modeling, AC-42's
+      closeout-auditor claim, and the DEC-18/AC-43 machinery that claimed the
+      tool proves the toolsmith dispatch. A6 keeps T3's remaining parts, which
+      are its six: bundles, the PM brief as state plus typed open items, step
+      events and the fold, handovers, the commit derived from the phase, the
+      finding life cycle and state apply, plus the workflow family, the
+      admission pre-flight, the memory-map row, host-local read telemetry, the
+      two read-surface fixes and the retirement of the phase family. Delivery
+      now runs with a plain admission: PH-01 starts with an implementation step,
+      and the toolsmith dispatch stays an operating instruction the PM carries
+      out, not a claim the tool proves. A fresh readiness pass follows on this
+      materially narrowed artifact; if it returns a new core blocker the lane
+      stops with no further pass, per the owner's budget direction."
+    type: decision
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-01 (Declare the bundle, step, finding and handover
+      contracts) complete as phase commit
+      fe4a80c417e9cffdc886b3acccd5508cc4b059da. Steps S02 to S06 ran in declared
+      order: S02 added the context-bundle, step, review, workflow, handover and
+      read-telemetry contracts and exported them through contracts/index.ts; S03
+      moved the capsule envelope to delivery.capsule.event.v3 with fifteen kinds
+      and seven writers, delivered the two fold rows, and registered step.done
+      and review.finding; S04 added change.event.time.forbidden to the machine
+      and documented tables and contextFor to the contract schema plus
+      schemas/handover.schema.json; S05 added the executed two-writer
+      concurrency rehearsal; S06 rebuilt packages dist. Declared verify results:
+      pnpm typecheck exit 0 (packages and tests/types); schema-examples 5 pass 0
+      fail; capsule-conformance 5 pass 0 fail. Declared tests:
+      tests/structure/capsule-contract.test.ts 11 pass 0 fail;
+      tests/behaviour/event-append-concurrency-rehearsal.test.ts 1 pass 0 fail;
+      tests/structure/error-table.test.ts TC-30 3 pass 0 fail. The commit
+      primitive disclosed one scope-drift path,
+      tests/types/capsule.type-test.ts, because pnpm typecheck compiles it and
+      it pinned the old v2 writer and envelope unions; it was updated with the
+      v3 vocabularies and is the only undeclared edit. Open gap for the PM, not
+      fixed under the PH-01 path rule: four mechanical count carriers still pin
+      the outgoing totals and keep pnpm test red:
+      tests/checks/error-table-sync.test.ts (202/201 and BASELINE_ROWS.length +
+      168 at lines 1087-1191, 1801-1889, 2005-2006),
+      doc/spec/features/feature-metrics.md line 262 and 350 (202 entries / 201
+      delivered / +168), doc/spec/features/feature-ceremony-runner.md lines 341,
+      364 and 392 (202 identities), tests/behaviour/capsule-fold-inputs.test.ts
+      (the two T3-only rows are now delivered),
+      tests/structure/event-additivity-inventory.test.ts and
+      tests/fixtures/events/additivity-baseline.json (the 13-kind baseline),
+      tests/behaviour/capsule-reader.test.ts line 195 (13-kind pin),
+      tests/structure/content-inventory.test.ts and
+      tests/structure/inventory.json (six new contract modules), and the other
+      Appendix D carriers named by tests/structure/error-table.test.ts. None of
+      those paths is declared by any phase, so they were reported rather than
+      edited.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-03 (Derive the PM brief from state and typed open items)
+      complete as phase commit 00fb861f0a17c1806f6f382400a895ea97f1abf2. Steps
+      S01 and S02 ran in declared order: S01 added
+      packages/core/src/domain/change-brief.ts, the pure projection that reads
+      the one contract, the ranked typed open items, the flags with their
+      add-ons and the last handover summary, and carries no timestamp, duration,
+      token count or retrospective note by type; S02 mounted `brief change
+      <ref>` behind the shipped entrypoint through the edge and the production
+      composition, printed the state and the next allowed command, and added the
+      brief change help entry. Declared verify: pnpm typecheck exit 0. Declared
+      tests: tests/behaviour/brief-change-state.test.ts 4 pass 0 fail;
+      tests/behaviour/command-non-interactive.test.ts 3 pass 0 fail; step
+      verifies tests/checks/id-prefix-register.test.ts and
+      tests/checks/contract-schema-examples.test.ts 31 pass 0 fail; the affected
+      suites tests/structure/content-inventory.test.ts 12 pass 0 fail and
+      tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail. Cross-phase
+      carriers this phase needed, each a path the plan already declares: the
+      domain barrel packages/core/src/domain/index.ts and the package barrel
+      packages/core/src/index.ts (both PH-02), and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (both PH-01), read under
+      DEC-33's superset rule; no path outside the change's declared set was
+      touched. The state still reads the composition's hardcoded `delivery`; the
+      workflow fold wired in PH-04 replaces it.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-04 (Record step state as events and fold the workflow)
+      complete as phase commit 0835ea0436a1fc3cc4c561ea70c0c873fe913a53. Steps
+      S01 to S03 ran in declared order: S01 added the step fold and the two
+      event builders over the stable identifier, with the gating append (a
+      refused append is the command's refusal and the capsule bytes are
+      restored) and the change.event.time.forbidden guard for a caller-supplied
+      time; S02 added the pure workflow fold over the change's events (nine
+      states parameterized by shape, the next step from the contract, the guards
+      and the judgment), with the delivered phase registry projected read-side
+      onto the same nine states for a change in flight; S03 mounted step done,
+      step reopen and workflow status, next and reopen behind the shipped
+      entrypoint, with the M6 reference pages, the prompt-required append and
+      every family-count pin. `workflow reopen` accepts an RFIND- or a VFACT-
+      reference and records the reason in the landing commit body, because the
+      v3 phase.transition payload set declares no reason field and the change
+      declares no contract change to it. Declared verify results: pnpm typecheck
+      exit 0; tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail (the
+      set reads thirty-nine names with `workflow` last, after context and step).
+      Declared tests: step-done-event 5 pass, workflow-fold 4 pass,
+      workflow-next-output 3 pass, event-time-refusal 4 pass. Affected suites:
+      the seventeen PINNING_FILES suites and their companion checks 242 pass 0
+      fail in one run, including content-inventory, provider-alias-baseline,
+      install-conformance, help-guide-coverage and entrypoint-help-coverage.
+      Cross-phase carriers this phase needed, each declared by the plan:
+      packages/core/src/domain/index.ts and packages/core/src/index.ts (PH-02,
+      the barrels the CLI imports through @delivery-os/core) and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. Reported, never edited, undeclared carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the
+      three new M6 pages and PH-02's context page read unregistered to
+      tests/structure/rename-drill-doc.test.ts, telemetry-contract.test.ts,
+      forbidden-literals.test.ts, doc-conformance's GH-350 phase-8 row and the
+      distribution guards), tests/structure/cli-edge-seam.test.ts TC-BOUND-002
+      (the humanText family list must gain step and workflow),
+      tests/structure/state-scope.test.ts TC-STATE-023 (the state consumer list
+      must gain commands/step.ts and commands/workflow.ts), and the error-table
+      and capsule-inventory reds carried from PH-01 (TC-XCTR-003, TC-XCTR-007,
+      TC-PORT-001, TC-SUP-046, TC-SUP-070, TC-EVT-073, TC-SYNC-001 and the two
+      feature-result-contract phrases). `workflow next` on GH-436 reads
+      PH-01-S02 because PH-01 and PH-02 never wrote step events; the fold is
+      truthful to the log and no history was fabricated.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-05 (Compose and confirm the phase handover) complete as
+      phase commit 771746fa0d8560c012d4aa9898ff41a03f5d88a7. Steps S01 to S03
+      ran in declared order: S01 added the pure handover draft over the phase's
+      events (done from the landed steps, deviations from the reopens, openRisks
+      from the gate failures inside the phase's step window, nextInputs from the
+      contract) and the `step handover --phase` verb that prints the four
+      fields; S02 landed the confirmed entry with the last `step done` in one
+      transaction (the handover file written atomically, then the gating
+      step.done carrying its file name, then one commit of both files, and every
+      refusal restores the previous handover bytes and the capsule bytes),
+      refusing a handover while another step of the phase is open, an entry over
+      its 1 KB bound (change.budget.exceeded), an entry phase that is not the
+      step's phase, and any evidence run the tool did not record; S03 served the
+      previous phase's confirmed entry in the next phase's bundle and addressed
+      it as handover.PH-<nn> by its phase field, never a transcript. DEC-13's
+      tool-clock rule is enforced by the closed entry key set: an agent-typed
+      time is an undeclared key and is refused. Declared verify results: pnpm
+      typecheck exit 0; pnpm build exit 0. Declared tests:
+      step-handover-required 7 pass, handover-served 4 pass, served-time-format
+      4 pass; content-inventory 12 pass. Cross-phase carriers this phase needed,
+      each declared by the plan: packages/core/src/state/index.ts (PH-04, the
+      barrel the CLI imports through @delivery-os/core/state) and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. packages/core/src/domain/contract-write.ts stayed
+      unmodified: the transaction is the command's (snapshot, atomic write,
+      gating append, one commit, restore on refusal), so the declared path is
+      reported unmodified (change.paths.unmodified, the only lint code left).
+      Reported, never edited, undeclared carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the new
+      M6 pages read unregistered to the rename-drill, telemetry-contract,
+      forbidden-literals, doc-conformance and distribution guards) and
+      tests/structure/cli-edge-seam.test.ts TC-BOUND-002 (the humanText family
+      list has not gained context, step, workflow or the coming review family);
+      it is a PH-04-declared path, reported rather than edited here.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-06 (Implement the finding life cycle and earned rounds)
+      complete as phase commit 67eddef603770c259836b1337c99653fd82ce128. Steps
+      S01 to S03 ran in declared order: S01 added the five finding statuses with
+      their declared transitions, the tool-allocated RFIND-<nn> identifier, the
+      acceptance rule (authority, a non-empty reason and an expiry; a material
+      finding only by the CEO), the withdraw-by-the-raiser rule and the refusal
+      of an illegal transition with nothing appended; S02 routed a finding by
+      its ten categories (coder, contract-author or PM) and decided the earned
+      round from the material findings in the round before, with the ceiling of
+      two, three for a large change, the third needing the goal or a decision to
+      have changed, and the recorded ceiling raise; S03 added the open-finding
+      rule to the definition of done projection and mounted `review finding
+      add|resolve|accept|withdraw|list`, `review rounds allowed` and `review
+      verdict` behind the shipped entrypoint, with the M6 reference page, the
+      prompt-required append (thirty-nine to forty, tail `review`) and every
+      declared family-count pin. `review.finding` and the round decision ride
+      the delivered kinds: the round decision is the delivered `review.verdict`
+      (iteration and verdict), the delivered `round-decision` fold input, and no
+      wire kind was added. Declared verify results: pnpm typecheck exit 0; pnpm
+      build exit 0; tests/checks/contract-prompt-inventory.test.ts 1 pass 0 fail
+      (forty names, `review` last). Declared tests: review-finding-resolve 4
+      pass, review-finding-accept 4 pass, review-finding-lifecycle 6 pass,
+      definition-of-done-findings 4 pass; the twenty-three declared family-count
+      suites 201 pass 0 fail in one run; content-inventory 12 pass. Cross-phase
+      carriers this phase needed, each declared by the plan:
+      packages/core/src/state/index.ts (PH-04, the barrel the CLI imports
+      through @delivery-os/core/state) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. Reported, never edited, carriers that stay red:
+      scripts/checks/forbidden-literals.registry.json (a PH-12 path, so the new
+      `review` M6 page reads unregistered to the rename-drill,
+      telemetry-contract, forbidden-literals, doc-conformance and distribution
+      guards), tests/structure/cli-edge-seam.test.ts TC-BOUND-002 (the humanText
+      family list must also gain context, step, workflow and review) and
+      tests/structure/state-scope.test.ts TC-STATE-023 (the state-consumer list
+      must gain commands/step.ts, commands/workflow.ts and commands/review.ts);
+      both are PH-04-declared paths, reported rather than edited here. `lint
+      change GH-436` reports only change.paths.unmodified (PH-01's declared
+      state-additivity-baseline path), the declared residual this delivery
+      carries.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-07 (Apply an operation list as one transaction) complete as
+      phase commit 34b62d716e6e376ae94196a15d3ec1cfc4836986. Steps S01 and S02
+      ran in declared order: S01 added packages/core/src/domain/state-apply.ts,
+      the pure whole-list validation (the operations file shape, the two
+      delivered commands with their flags as fields and the owning role, the
+      finding identifiers allocated from the next free number in operation
+      order, and the contract operation's step patch built from the raw stored
+      phase) and the transaction ordering (nothing is written until every
+      operation validates); S02 mounted `state apply <ref> --from-file
+      <ops.yaml>` behind the shipped entrypoint through the state command, the
+      production composition and the delivered `runContractWrite` in recording
+      mode: every finding event and the recorded contract event are appended,
+      then one commit lands with the derived subject `docs(<ref>): apply <n>
+      operations` and one body line per operation, and a refusal restores the
+      capsule and contract bytes. Declared verify results: pnpm typecheck exit
+      0; tests/checks/contract-schema-examples.test.ts and
+      tests/checks/id-prefix-register.test.ts 31 pass 0 fail. Declared test:
+      tests/behaviour/state-apply-transaction.test.ts 2 pass 0 fail (eleven
+      operations become one commit and eleven events; a failing operation
+      applies none and leaves the contract bytes unchanged). Affected suite:
+      tests/structure/content-inventory.test.ts 12 pass 0 fail after
+      tests/structure/inventory.json and the executable allowance gained the new
+      module. Cross-phase carriers, each declared by the plan:
+      packages/core/src/domain/index.ts and packages/core/src/index.ts (PH-02
+      barrels) and tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. `lint change GH-436` reports only change.paths.unmodified
+      (PH-01's declared state-additivity-baseline path), the declared residual
+      this delivery carries.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-08 (Derive the phase commit subject and body) complete as
+      phase commit 0d2f13245bbda008ced811a93176e1fdc9414648. Steps S01 and S02
+      ran in declared order: S01 added
+      packages/core/src/domain/phase-commit-message.ts, the pure derivation that
+      reuses the delivered `phaseTitleViolation` lint and composes the phase
+      criteria then the handover's done and deviations, bounded to ten lines at
+      72 columns; S02 added `commit --from-phase <id>` over the delivered draft
+      path in packages/cli/src/commands/commit.ts: the subject is `<skeleton
+      type>(<ref>): <phase title>` (the type is the skeleton's declared type,
+      `chore` for a plan phase with no lifecycle mapping), the body is the phase
+      criteria then the handover done and deviations, messageSource is template,
+      transport is none, and the standalone code commit keeps its one model
+      call. packages/core/src/domain/commit-act.ts gained `draftPreservesRefs`,
+      so a derived draft's own criteria identifiers are validated without the
+      invented-tracker-reference rejection. Declared verify results: pnpm
+      typecheck exit 0; tests/checks/contract-schema-examples.test.ts and
+      tests/checks/id-prefix-register.test.ts 31 pass 0 fail. Declared tests:
+      tests/behaviour/commit-from-phase.test.ts 2 pass 0 fail (subject, body
+      order, messageSource template, no transport request) and
+      tests/behaviour/commit-subject-derived.test.ts 3 pass 0 fail (no
+      free-subject flag; the phase subject is the stored title; the standalone
+      path still makes one transport call). Cross-phase carriers, each declared
+      by the plan: packages/core/src/domain/index.ts and
+      packages/core/src/index.ts (PH-02 barrels) and
+      tests/structure/inventory.json with
+      tests/structure/content-inventory.test.ts (PH-01), read under DEC-33's
+      superset rule. GAP reported to the PM, not edited under the phase path
+      rule: the real composition must supply `readPhaseMessageFacts` from the
+      stored contract and the confirmed handover; that wiring belongs in
+      packages/cli/src/edge.ts (and the production commit options), neither of
+      which PH-08 declares, so until the carrier is declared the shipped `commit
+      --from-phase` refuses `commit.phase-facts-unavailable` in production while
+      the derivation itself is proven. Declared
+      packages/core/src/domain/commit-staging.ts stayed unmodified
+      (change.paths.unmodified); `lint change GH-436` still reports only that
+      declared residual.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-08 wiring (the `--from-phase` production facts) complete as
+      commit f4d8ef52876c139cd4c9ca907900934404a4b476 plus the fix commit
+      4ee70ca712f270b68a6c52b2aa71df6f33ba0ac6. The production composition now
+      supplies `readPhaseMessageFacts` from the stored contract criteria and the
+      confirmed handover, so `commit --from-phase` works through the shipped
+      entrypoint. The derivation maps a numeric projected phase id to `PH-<nn>`
+      for the scope lookup and refuses an unresolved phase rather than inventing
+      a body. tests/behaviour/commit-from-phase.test.ts 3 pass 0 fail (the third
+      case composes the production program over a temp checkout and asserts the
+      derived subject, the criteria and handover body, messageSource template
+      and transport none). The pre-existing error-table-sync red on
+      `input.context.phases.find` and the `change.handover.v1` comment was
+      repaired under the union scope; tests/checks/ci-checks.test.ts 48 pass 0
+      fail.
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-09 (Retire the phase family into workflow and admit
+      delivery) complete as commit 7bcf257220e4198442f5c00e7a8fef30e000958a. S01
+      authored ODR-0008 with @decision-advisor and registered it in the register
+      and the index. S02 retired the family from the composed surface (no
+      `commands.phase` mount, no alias) and kept `workflow status` and `workflow
+      reopen` with the RFIND-/VFACT- reason; the delivered completion engine
+      remains an internal `commit --phase` seam. S03 added the admission guard:
+      `workflow next` evaluates the preflight again before the delivery state
+      and the first `step done` refuses while it is red, with the RFIND-. S04
+      ran the five consumer suites (70 pass 0 fail) and verified the four shell
+      fallbacks are executable and invoke no CLI verb. S05 updated the built
+      lifecycle prompt and the pm-notes lint remediation text. The
+      prompt-required set is 39 names with `review` last. Declared verify exits:
+      typecheck 0; lifecycle-names 0; prompt-inventory 0; schema-examples 0;
+      cmd-01 0. The structure-suite verify exits 1 on 13 pre-existing failures
+      from earlier phases whose carriers are declared in no phase
+      (event-state-additivity, cross-repository-contract,
+      supervision-additivity, supervision-error-family, port-contract-inventory,
+      vocabulary-conformance, memory-lint-docs, telemetry-contract,
+      rename-drill-doc, legacy-confinement, content-inventory); the same run at
+      4ee70ca had 16 failures and this change fixed three, so PH-09 introduces
+      none. `lint change GH-436` reports only change.paths.unmodified (the PH-01
+      state-additivity baseline residual).
+    type: info
+    date: "2026-12-07"
+  - text: >-
+      Plan phase PH-10 (Record host-local read telemetry and the pre-code reader
+      row) complete as phase commit d83c0fa1e615415755995982a677729c04eb73d9.
+      S01 moved the read store out of the composition into
+      packages/adapters/src/host/read-telemetry-store.ts: one JSONL record per
+      bundle and per fetch under the project state root (stateDirectory, beside
+      the harness telemetry and never the host root), per change, with role,
+      phase, section, reason and the tool's own time; a missing state root
+      refuses with state.root.missing and the context command discloses the
+      refusal as a warning while still serving the read, so no read gates. The
+      record gained the optional bytes key the amplification folds. S02 computes
+      the fetch rate per role and phase from that store
+      (computeBundleFetchRates) and the served-read amplification
+      (bundleReadReport); `brief change` now carries a readTelemetry block and
+      prints the rate against its 10 percent target and the amplification
+      against its 5x target, never as a gate. Measured on this checkout, the
+      live `brief change GH-436` printed rate 0% target 10% within and
+      amplification 0.05x target <= 5x after one coder bundle. S03 added the
+      pre-code-reader row to the per-agent memory map (role, captures, no
+      episodic memory) and a note that the role adds no agent file and both
+      profiles stay at 24 seats. Declared verify:
+      tests/checks/contract-agent-inventory.test.ts 8 pass 0 fail. Proofs:
+      tests/behaviour/context-read-telemetry.test.ts and
+      tests/checks/pre-code-reader-row.test.ts 7 pass 0 fail; the affected
+      suites brief-change-state, bundle-measures-amplification,
+      context-get-section, context-bundle-ref-reviewer and served-time-format 15
+      pass 0 fail; and tests/structure/content-inventory.test.ts 12 pass 0 fail
+      after the new module and its executable allowances were declared. Full
+      battery: pnpm typecheck and pnpm build exit 0; tests/behaviour 9605 pass 4
+      skip 14 fail and tests/structure 2198 pass 13 fail, every failure
+      pre-existing in the surfaces earlier phases left red (entry and help
+      counts, brief positionals, project scope isolation, workflow next and the
+      envelope pins) and none naming a PH-10 file. `lint change GH-436` reports
+      only change.paths.unmodified (the PH-01 state-additivity residual);
+      packages/core/src/state/index.ts stayed unmodified because the fold lives
+      with the store's consumer.
+    type: info
+    date: "2026-12-07"
+  - text: "Independent review round 1 verdict: FAIL (code-review/review-iter-1.yaml;
+      nine findings recorded as review.finding events, RFIND-01 to RFIND-09, the
+      round closed by review verdict with round_earned=yes, and the DoD now
+      reads not met). Three are material. RFIND-01: two completion producers
+      survive, because the atomic `commit --phase` form still writes a lifecycle
+      completion that an agent names, with no guard, while PH-04-S04 requires
+      one producer and one write path; the reviewer shows the production phase
+      runtime carries no capsule port on that path, so a change advanced through
+      it records no progress event at all. RFIND-02, and the reviewer's
+      one-thing-first: the producer's guard facts are incomplete, since six of
+      the declared facts are never supplied and docsReconciled is set only for a
+      docs-none goal, so `workflow next` cannot complete intake, pre_code_read,
+      review, delivery, dod or pr on a real docs-bearing change, and this change
+      reached review only through the registry fallback. RFIND-03: AC-34's proof
+      file tests/checks/definition-surface.test.ts was declared add and never
+      authored. The mediums and lows: the printed state is not a pure fold over
+      events and discloses no source; AGENTS.md and feature-capsule.md still
+      call `phase` a live command when only the writer identity survives;
+      `commit --help` still advertises `--phase` and omits `--from-phase`; the
+      scope-isolation probes moved off the lifecycle completion, so no test
+      proves its per-project scoping; a frozen GH-242 phrase table is rewritten
+      at read time; and the fetch rate reads 100 percent against a 10 percent
+      target with nothing recorded to reconcile it. Judged satisfied on
+      inspection: the bundle family, the brief, the derived commit, the finding
+      life cycle and the DoD, state apply, the reviewer outside a lane, and the
+      code quality of the layering fix. Judged not satisfied: AC-09, AC-23 and
+      AC-44, and AC-34."
+    type: decision
+    date: "2026-12-07"
+  - text: "Review remediation plan, round 2 after it. Reopen delivery on RFIND-01
+      and fix in this order: RFIND-02 first, by defining each guard fact's
+      producer in a delivered surface and supplying all of them from the
+      composition, with an end-to-end test that seeds no state, uses real docs
+      and leaves intake through pr; then RFIND-01, by removing the completion
+      write from the atomic `commit --phase` form so the guard producer is the
+      only writer, updating committer.md and the help text with it; then
+      RFIND-03, by authoring tests/checks/definition-surface.test.ts or
+      re-pointing the proof to a test that exists, without weakening it; then
+      the mediums RFIND-04 to RFIND-07 and the lows if cheap. The aggregate must
+      stay green throughout, and the review will be re-run as round 2 on the
+      delta."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-02 (Build and serve the context bundle with its measures)
+      complete as phase commit 76415b6992783f8c9ea1a85034445ff2fd51a703. This
+      entry is written at the review-remediation boundary because PH-02's
+      evidence note was never appended at delivery time; the work is committed
+      and is recorded here from the commit, not reconstructed from memory. S01
+      added packages/core/src/domain/context-bundle.ts: the ten role sets, the
+      section order, the deterministic sha256 bundle hash, the missing list and
+      readContextSection. S02 added packages/core/src/domain/bundle-measures.ts:
+      the three measures, one warning by precedence, the amplification fold and
+      the fetch-rate fold. S03 mounted `context bundle` and `context get`
+      through the shipped entrypoint in packages/cli/src/commands/context.ts and
+      packages/cli/src/output/context-text.ts. S04 fixed the bounded human
+      render of a large contract so an omitted section prints its count and one
+      omission line instead of none (AC-38). S05 carried the `contextFor`
+      parsing in packages/core/src/contracts/contract.ts and
+      packages/core/src/domain/contract-document.ts. Declared verify results:
+      pnpm typecheck exit 0; contract-schema-examples 5 pass; id-prefix-register
+      26 pass; contract-prompt-inventory 1 pass; the phase's eight new behaviour
+      suites 20 pass; the AC-39 guard (contract-plan-read-budget) 8 pass. Tests
+      that ran at the phase boundary and in the later full battery: the bundle
+      suites named by TC-01, TC-03, TC-04, TC-05, TC-21, TC-32 and TC-38, plus
+      context-get-section, context-bundle-ref-reviewer and served-time-format.
+      The prompt-required set moved 36 to 37 at this phase, with `context`
+      appended after `sync`."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-11 (Write the definitions through the toolsmith and
+      regenerate the plugin) complete as phase commit
+      c91dcfb8b15713fffb8da318ecb3ee2279931f18, with the prompt adoption in
+      86c089d7459979790715fa9b5acd30620c71492b and the definition-surface check
+      in 7b33ed2c5a36a270fb69da44347b8531f80ef225. The PM dispatched @toolsmith
+      for the definition authoring; the coder ran only the mechanical steps. S02
+      regenerated .ados-claude from the canonical .opencode source with
+      scripts/build-claude-plugin.sh, 24 agents and 18 skills, idempotent across
+      two consecutive builds. S03 updated the .opencode/README.md inventory row.
+      S04 authored tests/checks/definition-surface.test.ts (AC-34): no
+      definition instructs a lifecycle completion by any spelling and the
+      delivery definitions name the guarded producer, with a planted-violation
+      case. The adoption absorbed all nine brief corrections across the contract
+      author, the acceptance author, the doc-syncer, write-contract,
+      check-readiness, sync-docs, the readiness reviewer, the reviewer and the
+      PM, and made the CEO definitions mechanical only. Tests that ran:
+      prompt-conformance 16 prompts clean, help-guide-coverage, v1-frontmatter
+      42 files, retired-phase-callers, retired-consumer-inventory,
+      contract-agent-inventory 8 pass, contract-plugin-current 10 pass,
+      milestone-prompts 17 pass, definition-surface and its negative case. The
+      prompt-required set stays 39 with `review` last."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-12 (Reconcile the current truth and the reference pages)
+      complete as phase commit ebe479ae3f28cf02f1c0cde311c56ae4a998864f. The
+      executor was @doc-syncer. It created feature-context-bundle.md,
+      feature-workflow-family.md and feature-finding-lifecycle.md and reconciled
+      the current-truth pages, the guides, AGENTS.md, doc/00-index.md, the
+      glossary, the CLI command registry, the M6 command pages, the quality
+      test-specs and the forbidden-literals registry rows, and it wrote the
+      change's own changeset. Tests that ran: forbidden-literals 0 violations,
+      vocabulary-prose, namespace-tree, namespace-conformance 21 pass,
+      help-guide-coverage 5 pass, doc-distribution no drift across 96 docs,
+      retired-phase-callers, prompt-conformance 16 prompts, memory-lint-docs,
+      rename-drill-doc, contract-doc-registration, namespace-doc-battery 13
+      pass, telemetry-contract and legacy-confinement 25 pass, content-inventory
+      12 pass, and doc-conformance 65 pass with the stale pin set left to PH-13.
+      The writer-identity wording was reconciled later in 7b33ed2c5."
+    type: info
+    date: "2026-12-07"
+  - text: "Plan phase PH-13 (Prove the surface through the entrypoint and ship the
+      release) complete across phase commit
+      dbe362734d465686f86a0b875ffc0f7bbc0265dd and its predecessors e6e7a3f3c
+      and 377d200354fa8898e82774a8b9f09879dce914e7. It wired
+      retired-phase-callers.ts and the new checks into the aggregate chain,
+      authored change-surface-entrypoint.test.ts (TC-31) and
+      retired-consumer-inventory.ts with its test, updated the conformance pins
+      to the delivered truth, adapted the two artifact suites, reverted the two
+      foreign changesets, renamed the project-spelled symbol rather than
+      baselining it, authored the definition-surface check's companion work and
+      committed the review evidence. Tests that ran at the boundary: the full
+      aggregate pnpm check exit 0 over all twenty steps with boundaries clean,
+      the full behaviour battery 9627 pass with 4 skip and 0 fail, the full
+      checks battery 2092 pass 0 fail, and pnpm build and typecheck exit 0."
+    type: info
+    date: "2026-12-07"
+  - text: "CLI invocation correction applied under the owner instruction of
+      2026-12-08, from the proposal at
+      .ai/local/ceo/handoffs/2026-12-07-agent-prompt-tuning/
+      cli-invocation-correction.md. The ten agents and six command wrappers
+      named there each carry the canonical cli_invocation block verbatim as
+      their first body element, and every invocation is prefixed with the binary
+      while a reference keeps the family alone. Starting point was 202
+      backticked family spans across the sixteen files and 67 cue-matching
+      lines; the result is zero cue lines and zero unprefixed invocations, with
+      ten bare spans left, all references in the permitted class. The plan diff
+      promise is removed from reviewer.md, review.md, review-deep.md and
+      run-plan.md and replaced by the disclosure rule, which is honest because
+      the composed program cannot read the repository diff (probe: plan diff
+      GH-436 answers input.value.rejected, repository diff could not be read).
+      The phase word is retired in ceo-assistant.md in its two places. The
+      pinned PLAN_VALIDATE span in contract-prompt-surfaces.test.ts gained the
+      prefix and the property it protects is unchanged. A static presence and
+      non-vacuity guard was added to definition-surface.test.ts with a
+      planted-violation case, and a case-insensitive backticked tripwire because
+      the proposal's own regex was case-sensitive and blind to the defect shape.
+      The generated plugin was regenerated from the canonical source, sixteen
+      files changed, and two further runs changed no byte. Validation: prompt
+      conformance, help coverage, v1-frontmatter, retired-phase-callers,
+      forbidden-literals, privacy-literals, vocabulary-prose, the
+      definition-surface and prompt suites, and the composed family help pages
+      all green. Absorbed: all nine brief corrections and this correction.
+      Remaining: the plan-diff reader, disclosed and not repaired here; the
+      unprefixed nextCommand the tool itself prints, which the prompt rule
+      bridges until a later change fixes the producer; and the installed a8983f7
+      binary, which refuses the new families, so binary and definitions ship
+      together."
+    type: info
+    date: "2026-12-08"
+  - text: "F-5 disposition, review round 2. The finding asked to drop the dead
+      CommitCommandRuntime.phase port, the unused runPhaseCompleteForCommit
+      export and the stale edge comment. All three are done, in commit
+      d7baab3f8, and the whole battery is green after it. The file
+      packages/cli/src/commands/phase.ts was NOT deleted, and that is
+      deliberate: the delivered retirement check states that a test mounting the
+      internal command module directly belongs to the retained commit --phase
+      seam and is not the composed surface the check owns, and twenty-four
+      undeclared suites import the module, so deleting it would leave the
+      behaviour battery red on carriers no phase declares. The module remains
+      the internal seam and the retired family stays absent from the composed
+      surface, which is what AC-23 asks. If it is ever to be removed physically,
+      its carriers are declared and its suites retired deliberately in one
+      pass."
+    type: decision
+    date: "2026-12-08"
+  - text: "CEO-D-207, the settlement record for the review and the gates. Twenty
+      findings were settled by acceptance, not by a further round: the eight
+      material ones under CEO-D-206 with the fixing commit named in each reason,
+      and the useful and cosmetic ones under the PM's acceptance, each with an
+      expiry of 2027-01-07. The definition of done reads met with an empty open
+      set. The review verdict of record remains round 3's FAIL; no PASS is
+      fabricated and no round four is claimed, because rounds are earned by a
+      material finding and none is left. The CEO directs that the gates state
+      completes on this settlement rather than on a verdict: the accepted
+      findings and the met DoD are the evidence, the false-true guard that let
+      the state reach gates before the settlement existed is a recorded
+      residual, and the driver is a decision rather than a fabricated pass.
+      Recorded here because the state machine has no event kind for a judgment
+      past the ceiling; the omission is itself a residual for the epic."
+    type: decision
+    date: "2026-12-08"
+  - text: "Residuals recorded at the close of delivery, no follow-up minted here.
+      (1) The commit primitive treats declared untracked evidence as strays and
+      refuses to stage it, which blocked every commit until the CEO authorized
+      one explicit pathspec staging; the proper fix belongs with the primitive.
+      (2) The gates guard reads the standing review verdict rather than the
+      settled findings, so a fully accepted round cannot complete the state. (3)
+      The review and gates states advanced while the DoD was unmet, a false-true
+      in a guard fact. (4) The plan diff reader is uncomposed and is disclosed,
+      not repaired. (5) The tool prints an unprefixed nextCommand, bridged only
+      by the prompt rule. (6) stepsComplete accepts a commit a sibling phase
+      also cites when the phases share a declared path. (7) The installed
+      product at a8983f7 refuses the new families, so binary and definitions
+      must ship together; parity is not yet confirmed. (8) The fence defect and
+      the internal-to-busy mapping remain as recorded earlier. (9) review
+      finding accept takes its identifier positionally, not with --id, while the
+      guide shows --id; a prompt or doc that teaches --id is wrong. (10) The
+      glossary still defines atomic completion as the commit --phase form. No
+      efficiency claim is made: the read telemetry shows this change well over
+      the fetch-rate target and the figure is disclosed, not argued."
+    type: risk
+    date: "2026-12-08"
+  - text: "Pull request opened and pushed. PR #471,
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/471, base
+      main-tools, head f804ed728a778c0940cdab4cf8620daff9cd0456, non-draft,
+      mergeable, merge authority with the owner. Title feat(GH-436): read by
+      bundle, state from events, handovers. The body carries the goal, the
+      criteria groups, the two moved-out surfaces (#469 and #467), the
+      verification figures, the review history with the accepted findings, and
+      the residual list. The branch was pushed through the delivered push seam
+      twice: 55a68cd94 on first push, f804ed728 after the CEO prompt fix that
+      turned the one red CI job green. CI on the final head: all 24 checks
+      successful, one failure earlier in the run
+      (scripts/.tests/test-ceo-loop.sh, the eleven-phase needle) fixed by
+      restoring the phase names in ceo.md. The range gate passed on the pushed
+      head, counting 261 commits before the final base merge and 262 after it,
+      with 0 offending commits. verify gates answered verify.gates.unavailable
+      on a green head, recorded as a reader residual. The mid-lane sync consumed
+      the lane's one permitted merge (1abb818) and the base then advanced to
+      a8983f70b, so the PR tail needed a one-time second merge that the owner
+      authorized under CEO-D-208; it conflicted in fourteen aggregate surfaces
+      and was resolved by recomputing every error-table total from the merged
+      204-row table rather than copying either side."
+    type: info
+    date: "2026-12-08"
+  - text: "Closing observation, recorded because it is a durable fact about the
+      tool. The post-final sync check answered outcome=synced, behind=false,
+      consumed=true, with headBefore 56c688f2, headAfter ef551ef2 and baseHead
+      1abb8187, while the lane's actual head at that moment was 78ad3d83 and
+      main-tools was a8983f70b. Every head figure in that answer is stale by one
+      merge, so the check appears to read a recorded fact rather than the
+      branch's current head; only its behind=false claim agrees with the
+      observed state. verify gates behaves the same way on a green head,
+      answering verify.gates.unavailable rather than a label. Both are reader
+      defects in the same class as the false-true guard, and neither is repaired
+      here. The CI verdict of record therefore comes from the check runs
+      themselves, twenty-four of twenty-four successful on f804ed728, and not
+      from the tool's read."
+    type: info
+    date: "2026-12-08"

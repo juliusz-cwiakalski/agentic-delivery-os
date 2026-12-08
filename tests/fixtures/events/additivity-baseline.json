@@ -12,7 +12,9 @@
     "capsule.backfill-gap",
     "capsule.closed",
     "change.classified",
-    "contract.written"
+    "contract.written",
+    "step.done",
+    "review.finding"
   ],
   "dependencies": {
     "@delivery-os/adapters": {

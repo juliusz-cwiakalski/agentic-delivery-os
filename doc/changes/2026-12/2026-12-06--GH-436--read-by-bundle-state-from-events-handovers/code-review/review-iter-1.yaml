@@ -1,0 +1,226 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-436
+branch: feat/GH-436/read-by-bundle-state-from-events-handovers
+status: FAIL
+summary: >
+  The bundle, brief, handover, derived-commit and state-apply surfaces are
+  delivered and largely proved, and the retirement of the `phase` family is
+  lawful on its face. But the change's central claim — that the state is the
+  fold over the change's events and that the tool records each completion when
+  its guard passes — does not hold on a real change. The completion producer
+  never observes six of its seventeen guard facts, so `workflow next` cannot
+  leave `intake`, cannot complete `pre_code_read` or `review`, and cannot
+  complete `delivery`/`dod`/`pr` for any docs-bearing change, including this one:
+  its ledger carries zero `phase.transition` and zero `step.done` events and its
+  printed `review` state comes from the delivered registry projection, which the
+  envelope does not disclose. A second, guard-free completion path survives as
+  `commit --phase <lifecyclePhase>`, is instructed by the committer definition,
+  pinned by a conformance test and advertised by `--help`, and writes the same
+  transition to the registry. AC-34's required-for-merge proof names a test file
+  that does not exist.
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 4
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: RFIND-01
+    severity: high
+    confidence: high
+    category: design
+    location: packages/cli/src/commands/commit.ts:481
+    message: >
+      `commit --phase <lifecyclePhase>` is a second completion producer. When
+      `runtime.phase` is composed (production.ts:9315) it calls
+      `runPhaseCompleteForCommit` (packages/cli/src/commands/phase.ts:931) ->
+      `transitionTarget` -> `appendPhaseCapsule`, which writes a
+      `phase.transition` with operation `complete` for the lifecycle phase the
+      agent names and advances the delivered registry that the workflow fold
+      reads (production.ts:9249). No guard is evaluated. PH-04-S04 requires
+      "one producer and one write path record each completion under one rule for
+      every state"; DEC-09's consequence is "No transition is typed by an
+      agent"; DEC-11 and ODR-0008 C-3 say a completion is recorded only when its
+      guard passes. The path is a live instructed surface:
+      `.opencode/agents/committer.md:49` ("commit ... --phase <phase> when the
+      caller asks for an atomic lifecycle completion"),
+      `tests/checks/agent-role-conformance.test.ts:55`,
+      `tests/behaviour/capsule-commit-producer.test.ts:47`, and
+      `packages/cli/src/help.ts:448`. In production this path writes only the
+      registry (the phase runtime carries no capsule port), so a change advanced
+      through it records no capsule event at all — the opposite of the
+      append-only progress record the goal promises.
+    suggestion: >
+      Retire the lifecycle-phase arm of `commit --phase` (keeping plan-phase
+      message derivation under `--from-phase`), or route it through the same
+      guard facts and the one append. Then update committer.md, the two tests,
+      help.ts, the doc-conformance row that pins the `commit --phase`
+      completion, and the AC-44/ODR-0008 wording.
+    cites: [AC-44, DEC-09, DEC-11, ODR-0008, PH-04-S04]
+  - id: RFIND-02
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:9097
+    message: >
+      The guard facts the producer evaluates are incomplete. The closure at
+      production.ts:8995-9098 never supplies `ticketBound`,
+      `diagnosisRecorded`, `noMaterialFinding`, `diffComplete` or
+      `noFurtherRound`, and supplies `docsReconciled` only when
+      `document.goal.docs === "none"` (production.ts:9097). The declared guards
+      (workflow-state.ts:305-315) require those facts for `intake`,
+      `pre_code_read`, `delivery`, `review`, `dod`. Consequence: on a fresh
+      change `workflow next` can never complete `intake`; on any change that
+      documents its work (this one has 37 `goal.docs` entries) `delivery` and
+      `dod` can never complete, so `pr` cannot either. `workflow next GH-436`
+      returns exit 0 having appended nothing, and the instruction it hands the
+      PM (`pm.md:126`, "fix the guard and never the record") names no command
+      that can supply the missing fact. TC-43 hides this by seeding `docs: none`
+      and pre-recording intake/preflight/review in a scratch checkout.
+    suggestion: >
+      Supply every fact each state's guard names from a delivered read surface
+      (ticket binding and diagnosis for intake, the finding record for
+      noMaterialFinding, the review verdict/round for diffComplete and
+      noFurtherRound, and a real docs-reconciliation observation instead of
+      `docs === "none"`), or narrow the guard to facts that are observable. Add
+      an end-to-end test on a change with docs and no pre-seeded states.
+    cites: [AC-44, AC-09, PROOF-45, DEC-11, DEC-15]
+  - id: RFIND-03
+    severity: high
+    confidence: high
+    category: fact
+    location: >-
+      doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml:347
+    message: >
+      AC-34 / PROOF-34 (`requiredForMerge: true`, `expectedOnBase: red`) names
+      `tests/checks/definition-surface.test.ts` for TC-34 and PH-11 declares
+      that path `add` (:871), but the file does not exist and no phase step
+      authors it. Readiness iteration 6, finding 2, recorded exactly this gap at
+      revision 52; it is still open at revision 81. AC-34 is claimed, not
+      proved, and its predicate ("no definition instructs a typed phase
+      completion") is in fact contradicted by committer.md:49 and the pin at
+      agent-role-conformance.test.ts:55.
+    suggestion: >
+      Author the TC-34 check (or repoint the proof to a test that exists),
+      author it in a declared PH-11 step, and make it assert that no definition
+      instructs a lifecycle completion by any spelling, including
+      `commit --phase`.
+    cites: [AC-34, PROOF-34, TC-34, DEC-18]
+  - id: RFIND-04
+    severity: medium
+    confidence: high
+    category: design
+    non_material_reason: >-
+      the read still returns a deterministic fold; the gap is provenance
+      disclosure, not a wrong projection
+    location: packages/core/src/state/registry.ts:552
+    message: >
+      `workflow status`, `workflow next` and `brief change` report a state taken
+      from the delivered registry projection
+      (`workflowTransitionsFromRegistry`, registry.ts:552, wired at
+      production.ts:9249) whenever the capsule carries no transition, and the
+      envelope discloses no source. For this change the events alone fold to
+      `intake` (zero transitions) while the printed state is `review`. AC-09's
+      property — "the state workflow status and workflow next print equals the
+      fold over the change's events alone" — is therefore false on the change
+      itself. The fallback is also silent in the opposite direction once any
+      capsule transition exists (events win and the registry is ignored), so a
+      change can flip its state source mid-lifecycle without notice.
+    suggestion: >
+      Disclose the transition source on `delivery.workflow.v1` (e.g.
+      `stateSource: events | registry`), and either drop the registry fallback
+      before merge or narrow AC-09 to name it as a legacy read.
+    cites: [AC-09, AC-44, DEC-09]
+  - id: RFIND-05
+    severity: medium
+    confidence: high
+    category: format
+    location: AGENTS.md:186
+    message: >
+      AGENTS.md:186 reads "`events.jsonl` is written only by the command that
+      owns the event: `phase`, `commit`, `verify`, ...", and feature-capsule.md
+      similarly names `phase` as a writer. `phase` is no longer a command
+      (retired by DEC-11/ODR-0008); `phase` survives only as a capsule writer
+      identity written by `workflow next`, `workflow reopen` and `step reopen`.
+      The sentence names a retired command as a live writer in the one file
+      every session reads at start.
+    suggestion: >
+      Restate the sentence as the writer identities (`phase`, `commit`,
+      `verify`, `closeout`, `contract`, `step`, `review`) and say the `workflow`
+      and `step` families write the `phase` identity.
+    cites: [AC-33, ODR-0008, DEC-20]
+  - id: RFIND-06
+    severity: medium
+    confidence: high
+    category: format
+    location: packages/cli/src/help.ts:448
+    message: >
+      `jaiship commit --help` still documents `--phase <phase>` "Complete the
+      lifecycle phase atomically with the commit", omits the new `--from-phase`
+      flag entirely, and keeps the pre-change examples. The shipped help now
+      diverges from feature-workflow-family.md §3.1 and
+      feature-commit-primitive.md, which document
+      `commit [<ref>] [--phase <phase>] [--from-phase <id>] [--dry-run]`.
+    suggestion: >
+      Add `--from-phase <id>` to the commit help entry with its derivation, and
+      reword or remove the `--phase` completion description in line with
+      RFIND-01.
+    cites: [AC-19, AC-12, API-6]
+  - id: RFIND-07
+    severity: medium
+    confidence: medium
+    category: process
+    location: tests/behaviour/projects-scope-isolation.test.ts:143
+    message: >
+      The two projects-scope-isolation probes replaced the lifecycle completion
+      write (`phase complete ... delivery`) with `dispatch` as the per-project
+      store write. The isolation property is preserved, but no test now proves
+      that the lifecycle completion path is scoped per project — and with the
+      `commit --phase` registry path still live there is a lifecycle write whose
+      project scoping is untested.
+    suggestion: >
+      Keep the dispatch probe, and add one case that drives the retained
+      lifecycle completion (or the new `workflow next` completion) in two
+      checkouts and asserts the per-project scope, or delete the path with
+      RFIND-01 so there is nothing left to scope.
+    cites: [AC-37, AC-18]
+  - id: RFIND-08
+    severity: low
+    confidence: high
+    category: process
+    location: tests/checks/doc-conformance.test.ts:48
+    message: >
+      `SUPERSEDED_REQUIRED` rewrites the frozen GH-242 phrase table's required
+      phrases at read time and moves the retired phrase to `stale`. It keeps
+      both directions pinned for the three named phrases, but it relaxes a
+      frozen oracle in the test rather than updating the table, which is the
+      pattern DEC-34 warns against.
+    suggestion: >
+      Prefer editing the phrase table's `required`/`stale` columns in the test
+      data over a read-time rewrite, or record the relaxation as a declared
+      exception.
+    cites: [AC-33, DEC-20, DEC-34]
+  - id: RFIND-09
+    severity: low
+    confidence: high
+    category: fact
+    location: >-
+      doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml:90
+    message: >
+      The ticket's done-when line "the bundle fetch rate is measured and
+      reported, and starts near its target" is not evidenced. Running the
+      delivered tools on this change reports `rate 100% target 10% over`
+      (2 fetches over 1 bundle), i.e. ten times the target, with amplification
+      at 0.13x. AC-32 declares the rate a reported signal and not a gate, so
+      this is recorded, not blocking.
+    suggestion: >
+      Report the measured rate in the PR/closeout as over target and either
+      justify it (a reviewer reads a section instead of the whole file) or
+      adjust the target/measure before the next lane cites it.
+    cites: [AC-32, DEC-17]
+reviewed_at: 2026-12-07T19:05:40Z
+next_step: RETURN_TO_DELIVERY

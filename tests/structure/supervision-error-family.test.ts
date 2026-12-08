@@ -155,14 +155,14 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         .sort(),
     ).toEqual([...NEW_GH349_CODES].sort());
     // The tail keeps its delivered order: the two supervise rows, the one
-    // metrics row, the ten install rows, and the change kind's twenty-five rows
-    // (GH-434's nine plus GH-435's sixteen).
-    expect(entries.slice(-38).map((entry) => entry.domainKind)).toEqual([
+    // metrics row, the ten install rows, and the change kind's twenty-six rows
+    // (GH-434's nine, GH-435's sixteen and GH-436's one time-refusal row).
+    expect(entries.slice(-39).map((entry) => entry.domainKind)).toEqual([
       "supervise",
       "supervise",
       "metrics",
       ...new Array(10).fill("install"),
-      ...new Array(25).fill("change"),
+      ...new Array(26).fill("change"),
     ]);
   });
 

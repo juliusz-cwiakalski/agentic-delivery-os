@@ -925,21 +925,6 @@ const transitionTarget = async (
 };
 
 /**
- * Run one phase completion through the shared atomic path for the `commit
- * --phase` surface. The caller maps the returned phase data to DM-2.
- */
-export const runPhaseCompleteForCommit = async (
-  runtime: PhaseCommandRuntime,
-  extension: PhaseCommitExtension,
-  input: { readonly changeRef: string; readonly phaseId: string; readonly noCommit: boolean },
-): Promise<TargetSuccess | TargetFailure> =>
-  transitionTarget(
-    runtime.commit === undefined ? { ...runtime, commit: extension } : runtime,
-    { kind: "complete", changeRef: input.changeRef, phaseId: input.phaseId },
-    input.noCommit,
-  );
-
-/**
  * Build the phase command definition. `positionals.max` is the widest shape
  * (`reopen`); narrower subcommand shapes are checked by the grammar.
  */

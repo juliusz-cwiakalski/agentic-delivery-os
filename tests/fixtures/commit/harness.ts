@@ -215,6 +215,7 @@ export type CommitHarness = {
   readonly faults: CommitHarnessFaults;
   readonly events: string[];
   readonly phaseDefinition: CommandDefinition;
+  readonly phaseExtension: ReturnType<typeof createPhaseCommitExtension>;
   readonly commitDefinition: CommandDefinition;
   readonly commitRuntime: CommitCommandRuntime;
   runCommit(args: readonly string[], options?: { readonly json?: boolean }): Promise<CommitRun>;
@@ -419,30 +420,27 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
   });
   const phaseRuntimeWithCommit = { ...facts, commit: extension };
   const phaseAtomicDefinition = createPhaseCommandDefinition(phaseRuntimeWithCommit);
-  const commitRuntime = createCommitCommandRuntime(
-    {
-      store: commitStore,
-      changesDirectory: join(repo.root, "doc", "changes"),
-      fs: nodePmNotesFileSystemFacts(),
-      git: gitWithFaults,
-      safety: { scan: safety.scan },
-      commitlint,
-      transports: { coreInference: coreTransport, harnessOneShot: harnessTransport },
-      availability,
-      sessionFacts: () => sessionFacts,
-      phaseCommit: options.phaseCommit ?? true,
-      nowIso: () => clock.nextIso(),
-      newFenceToken,
-      readChangeFolder: () => COMMIT_CHANGE_DIRECTORY,
-      ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
-      ...(options.resolvedRef === undefined
-        ? { resolveRef: async () => ({ ref: COMMIT_REF, refSource: "branch" as const }) }
-        : options.resolvedRef === null
-          ? { resolveRef: async () => undefined }
-          : { resolveRef: async () => options.resolvedRef ?? undefined }),
-    },
-    { runtime: phaseRuntimeWithCommit, extension },
-  );
+  const commitRuntime = createCommitCommandRuntime({
+    store: commitStore,
+    changesDirectory: join(repo.root, "doc", "changes"),
+    fs: nodePmNotesFileSystemFacts(),
+    git: gitWithFaults,
+    safety: { scan: safety.scan },
+    commitlint,
+    transports: { coreInference: coreTransport, harnessOneShot: harnessTransport },
+    availability,
+    sessionFacts: () => sessionFacts,
+    phaseCommit: options.phaseCommit ?? true,
+    nowIso: () => clock.nextIso(),
+    newFenceToken,
+    readChangeFolder: () => COMMIT_CHANGE_DIRECTORY,
+    ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(options.resolvedRef === undefined
+      ? { resolveRef: async () => ({ ref: COMMIT_REF, refSource: "branch" as const }) }
+      : options.resolvedRef === null
+        ? { resolveRef: async () => undefined }
+        : { resolveRef: async () => options.resolvedRef ?? undefined }),
+  });
   const commitDefinition = createCommitCommandDefinition(commitRuntime);
 
   const runDefinition = async (
@@ -515,6 +513,7 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
     faults,
     events,
     phaseDefinition: phaseAtomicDefinition,
+    phaseExtension: extension,
     commitDefinition,
     commitRuntime,
     runPhase: (args, runOptions) => runDefinition(phaseAtomicDefinition, "phase", args, runOptions),

@@ -6,7 +6,7 @@ ados_distribution: redistributable
 
 id: CHANGE-CONVENTIONS
 links:
-  related_changes: ["GH-435", "GH-366", "GH-416"]
+  related_changes: ["GH-435", "GH-366", "GH-416", "GH-436"]
 ---
 
 # Unified Change Convention (Tracker-Agnostic) — Specification v1
@@ -116,7 +116,7 @@ PM progress notes are stored directly in the change folder:
 
 This file is **mandatory** for every change. It serves as:
 - PM's long-term memory for the change
-- Status tracking across sessions (phase state written only through the `phase` family)
+- Status tracking across sessions (lifecycle state written only through the `workflow` family)
 - Traceability via git history
 - Decisions, open questions, and blockers log
 
@@ -168,7 +168,7 @@ blockers: []
 notes: [] # { text, type, date }
 ```
 
-Phase state is read with `phase list <workItemRef>` and written with `phase complete`/`phase reopen`; agents never hand-edit phase timestamps. The PR URL is recorded as a pm-notes `notes:` entry, not as a phase field.
+Lifecycle state is read with `workflow status <workItemRef>` and written only by the tool: `workflow next` records a completion when its guard passes, and `workflow reopen <state> --reason <RFIND-|VFACT->` reopens a state; agents never hand-edit phase timestamps. The PR URL is recorded as a pm-notes `notes:` entry, not as a phase field.
 
 ---
 
@@ -275,7 +275,7 @@ The PM agent (`@pm`) orchestrates these phases:
 8. **review_fix** — Review and fix cycle via `@reviewer`
 9. **quality_gates** — Run builds/tests via `@runner`
 10. **dod_check** — Final acceptance gate (PM verifies all phases complete)
-11. **pr_creation** — Create PR/MR via `@pr-manager`; record the PR URL as a pm-notes `notes:` entry; land `phase complete <workItemRef> pr_creation`; run `push <workItemRef>` so the lane's own last evidence commit is on the remote; STOP
+11. **pr_creation** — Create PR/MR via `@pr-manager`; record the PR URL as a pm-notes `notes:` entry; run `workflow next <workItemRef>` so the `pr` completion is recorded when its guard passes; run `push <workItemRef>` so the lane's own last evidence commit is on the remote; STOP
 
 Phases can be reopened if gaps are discovered in later phases.
 

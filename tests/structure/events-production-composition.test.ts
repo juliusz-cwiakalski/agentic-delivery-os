@@ -26,7 +26,6 @@ const DELIVERED = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -44,13 +43,13 @@ const DELIVERED = [
 
 describe("TC-EVT-060 events production composition", () => {
   test("events is prompt-required exactly once and the delivered families survive", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(36);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "events")).toHaveLength(1);
     for (const name of DELIVERED) expect(PROMPT_REQUIRED_COMMANDS).toContain(name);
     // GH-299 appends metrics after steer, GH-295 appends supervise, GH-346
     // appends install, GH-348 appends loop, and GH-350 appends provider, so the
     // delivered tail keeps its order three positions earlier.
-    expect(PROMPT_REQUIRED_COMMANDS.slice(-16)).toEqual([
+    expect(PROMPT_REQUIRED_COMMANDS.slice(-20)).toEqual([
       "board",
       "ceremony",
       "steer",
@@ -67,6 +66,10 @@ describe("TC-EVT-060 events production composition", () => {
       "contract",
       "preflight",
       "sync",
+      "context",
+      "step",
+      "workflow",
+      "review",
     ]);
   });
 
@@ -88,7 +91,7 @@ describe("TC-EVT-060 events production composition", () => {
       expect(events?.positionals).toEqual({ max: 2 });
       expect(events?.flags).toBeUndefined();
       const selected = selectPromptRequiredProgram(program);
-      expect(Object.keys(selected.commands)).toHaveLength(36);
+      expect(Object.keys(selected.commands)).toHaveLength(39);
       expect(selected.commands.events).toBeDefined();
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -95,13 +95,17 @@ const invokeLoop = async (input: {
 };
 
 describe("the inventory repin makes loop prompt-required", () => {
-  test("the prompt-required set is 36 with loop 29th, provider 30th, push 31st, preflight 35th, sync last, and install immediately before loop", () => {
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(36);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("loop");
+  test("the prompt-required set is 40 with loop 29th, provider 30th, push 31st, preflight 35th, workflow last, and install immediately before loop", () => {
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(39);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("loop");
   });
 });
 

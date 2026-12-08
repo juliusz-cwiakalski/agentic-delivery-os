@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-RESIDENT-DAEMON
 status: Current
 created: 2026-11-08
-last_updated: 2026-11-13
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294"]
+  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294", "GH-436"]
   feature_spec: doc/spec/features/feature-resident-daemon.md
 ---
 
@@ -155,7 +155,7 @@ derived from durable state at every projection.
   installed.
 - `tests/behaviour/commit-act.test.ts`, `commit-convergence.test.ts`,
   `phase-atomic.test.ts` — the additive `logSince` read, the production
-  `phase complete` wrapper writing the intent before the commit, the owner's
+  atomic phase-mode wrapper writing the intent before the commit, the owner's
   redrive-evidence restoration through the delivered convergence row, and the
   post-crash convergence with no second commit.
 
@@ -285,7 +285,7 @@ derived from durable state at every projection.
 ### Scenario: Daemon-down one-shot continuity
 
 - **Given** no reachable daemon,
-- **When** a queue mutation, blocker answer, `phase complete`, or `commit` runs,
+- **When** a queue mutation, blocker answer, a workflow completion, or `commit` runs,
 - **Then** the intent lands through the state fence at exit `0`,
 - **And** the queue/lanes payload carries `degraded: ["daemon-unreachable"]` while
   the marker is absent once the daemon is reachable.
@@ -302,7 +302,7 @@ derived from durable state at every projection.
 
 ### Scenario: Commit crash safety
 
-- **Given** the production `phase complete` path has written a pre-commit
+- **Given** the production atomic phase-mode path has written a pre-commit
   `outbox.effect` carrying baseline HEAD, change ref, phase, and the sorted
   normalized staged path set before the commit primitive ran,
 - **When** recovery performs one bounded `logSince(baselineHead)` read,

@@ -32,19 +32,27 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.map((row) => row.trimStart().split("  ")[0]).sort()).toEqual(
       [...PROMPT_REQUIRED_COMMANDS].sort(),
     );
-    expect(rows).toHaveLength(36);
-    expect(rows.at(-5)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(rows.at(-4)?.trimStart().startsWith("decisions  ")).toBe(true);
-    expect(rows.at(-3)?.trimStart().startsWith("contract  ")).toBe(true);
-    expect(rows.at(-2)?.trimStart().startsWith("preflight  ")).toBe(true);
-    expect(rows.at(-1)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(rows).toHaveLength(39);
+    expect(rows.at(-9)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(rows.at(-8)?.trimStart().startsWith("decisions  ")).toBe(true);
+    expect(rows.at(-7)?.trimStart().startsWith("contract  ")).toBe(true);
+    expect(rows.at(-6)?.trimStart().startsWith("preflight  ")).toBe(true);
+    expect(rows.at(-5)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(rows.at(-4)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(rows.at(-3)?.trimStart().startsWith("step  ")).toBe(true);
+    expect(rows.at(-2)?.trimStart().startsWith("workflow  ")).toBe(true);
+    expect(rows.at(-1)?.trimStart().startsWith("review  ")).toBe(true);
   });
 
-  test("the static entry set carries each family exactly once at the root", () => {
+  test("the root renders each live family exactly once and the retired family is absent", () => {
+    // GH-436 DEC-11: the composed root is the prompt-required set; the retired
+    // `phase` family has no live help entry (AC-23), while its M1 reference page
+    // stays frozen as a snapshot.
     const roots = allHelpEntries()
       .filter((entry) => entry.path.length === 1)
       .map((entry) => entry.path[0]);
     expect([...roots].sort()).toEqual([...PROMPT_REQUIRED_COMMANDS].sort());
+    expect(roots).not.toContain("phase");
     expect(new Set(roots).size).toBe(roots.length);
   });
 
