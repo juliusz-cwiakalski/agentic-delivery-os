@@ -1,0 +1,373 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-378"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
+kind: "behavior-change"
+milestone: "M4: Jaiship-native delivery"
+goal:
+  statement: "The spend surface reports a reconciled cost basis or refuses to report one, a declared budget fails closed on a spend read that is not reconciled, a native dispatch's spend carries its work item, phase, role and model, and every reported cost figure states its unit instead of reading as money."
+  docs:
+    - "doc/spec/features/feature-spend.md"
+    - "doc/spec/features/feature-provider-engine.md"
+    - "doc/spec/features/feature-harness-adapters.md"
+    - "doc/spec/features/feature-telemetry-v2.md"
+    - "doc/spec/features/feature-cost-join.md"
+    - "doc/spec/features/feature-metrics.md"
+    - "doc/spec/features/feature-status-digest.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/spec/features/feature-peak-pausing.md"
+    - "doc/spec/features/feature-provider-profiles.md"
+  scope:
+    in:
+      - "The reconciliation block carrying the ingest, harness and reconciled totals, the cost basis and one entry per session beyond tolerance"
+      - "The cost total stated on the reconciled basis, or refused with the divergence named, and never the smaller ingest-only figure"
+      - "The cost unit, the absent currency and the absent conversion stated on every cost line, with the unpriced share named and tokens only when nothing is priced"
+      - "The budget gate measuring the reconciled figure and parking with the typed cause budget-unreconciled when the read is not reconciled"
+      - "The per-session harness read bounded on usage rows rather than on all rows, with a truncation disclosed instead of folded as truth"
+      - "The per-spawn telemetry sink carrying the spawned seat's binding so a step's role and model are the seat the dispatch nominated"
+    interfaces:
+      - {id: "API-1", surface: "spend --json delivery.spend.v1 reconciliation block", impact: "modified", contract: "adds observedCost, harnessCost, reconciledTotals and sessions[] inside the delivered block; no key is added to the report and the identity is unchanged"}
+      - {id: "API-2", surface: "spend --json delivery.spend.v1 costTotals", impact: "modified", contract: "adds basis (observed, reconciled or refused), units, currency, conversion, pricedTokens and unpricedTokens inside the delivered key"}
+      - {id: "API-3", surface: "spend human digest cost and reconcile lines", impact: "modified", contract: "states the basis, the unit, the absent currency, the absent conversion and the unpriced share, or states tokens only when nothing is priced, and names each diverging session"}
+      - {id: "API-4", surface: "provider budget evaluation and park vocabulary", impact: "modified", contract: "measures the reconciled figure and adds the ninth park cause, seventh condition kind, tenth skip reason and fourteenth announcement code budget-unreconciled, with the park and announcement evidence allowlists unchanged"}
+      - {id: "API-5", surface: "ProviderSpendTotals and the one spend-totals read", impact: "modified", contract: "carries the reconciliation claim and the reconciled figures, with a null cost where the basis is refused"}
+      - {id: "API-6", surface: "the harness per-session message read and its identity-only projection", impact: "modified", contract: "bounds usage rows rather than all rows and discloses a truncation beyond the bound instead of folding the truncated set as the session's truth"}
+      - {id: "API-7", surface: "the per-spawn telemetry sink and a step's claimed identity", impact: "modified", contract: "the sink carries the spawned seat's binding, so agentRole and model are the seat the dispatch nominated and a seat-less run stays disclosed absent"}
+  nonGoals:
+    - {id: "NG-01", statement: "No second measurement path: spend still never opens a harness store or a session database, and the gate consumes the same fold the report states."}
+    - {id: "NG-02", statement: "No priced currency and no conversion table: no rate source exists in this repository, so a figure stays in harness-reported units and is labelled as such rather than converted."}
+    - {id: "NG-03", statement: "No tool-count source: the unconditional no-tool-source warning and the empty toolCounts stay, because the tool-part payload shape is not recorded in the repository's store fixtures and reading it would invent a shape (recorded residual, RSK-05)."}
+    - {id: "NG-04", statement: "No new lane identity source: the lane dimension stays disclosed absent where no substrate records a lane for a spawned session (OQ-01)."}
+    - {id: "NG-05", statement: "No new error identity, no new invariant check and no CI job: the CI job set and its topology pin are untouched."}
+    - {id: "NG-06", statement: "No change to the 0.02 tolerance, the six v1 and five v2 report keys, the delivery.spend.v1 schema identity, or the declared output bounds and their drop order."}
+    - {id: "NG-07", statement: "No migration of stored telemetry: an existing step, baseline, park, announcement or capture record stays readable and is never rewritten."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a change whose captured steps carry 377018 tokens and whose harness baselines sum to 18348021 for the same sessions, when spend runs through the shipped entrypoint, then costTotals.total is the larger harness cost total with basis reconciled, or null with basis refused and the divergence named by both figures, and the ingest-only figure is never stated as the cost."}
+  - {id: "AC-02", type: "example", statement: "Given the same divergent change, when spend --json runs, then reconciliation carries observedTotals, harnessTotals, reconciledTotals, observedCost, harnessCost, the stated tolerance 0.02, the outside verdict, and one sessions entry naming each session beyond tolerance with both of its figures and no loss of the excluded-baseline count."}
+  - {id: "AC-03", type: "property", statement: "For any report the cost basis is exactly one of observed, reconciled or refused; a report whose verdict is outside never states a total below the harness cost figure; a refused basis states no total; and the digest cost line reports the same figure and the same basis the machine payload carries."}
+  - {id: "AC-04", type: "example", statement: "Given a report whose contributing records carry harness cost, when the digest and the payload render, then every cost line states the unit as harness-reported units, the currency as undeclared and the conversion as none, and names the unpriced token share or the sparse flag; given a selection where no contributing record carries a cost, then the payload total is null and the digest states no cost figure and reports tokens only."}
+  - {id: "AC-05", type: "example", statement: "Given a declared window-scope cost budget whose ceiling is below the reconciled cost of one verified read that is outside tolerance, when the budget gate runs, then the entry parks with cause and condition kind budget-exhausted on the reconciled figure, no entry is selected, and the park's five evidence fields carry the reconciled measured figure."}
+  - {id: "AC-06", type: "example", statement: "Given a declared cost or token budget over a read whose verdict is outside or unavailable and whose reconciled figure cannot be stated, when the budget gate runs, then the entry parks with cause and condition kind budget-unreconciled under the declared reconciliation park bound, no entry is selected, the provider.budget.unreconciled announcement is raised at warning, and its message names the ingest and harness figures."}
+  - {id: "AC-07", type: "example", statement: "Given a native dispatch that spawns one seat and completes a delivery, when its spend is folded, then the step records carry the work item, the phase derived from the transitions, the spawned seat as agentRole and the resolved model, no role row reads unattributed, and the lane row is absent with the unattributable-step warning rather than defaulted."}
+  - {id: "AC-08", type: "property", statement: "The provider closed sets carry exactly nine park causes, seven condition kinds, ten skip reasons and fourteen announcement codes, each new member at its declared position; the park and announcement evidence allowlists stay fifteen and eighteen; the cause taxonomy carries nine rows of which seven are attributable provider subjects; and every pinning carrier agrees with the constants."}
+  - {id: "AC-09", type: "example", statement: "Given the current-truth pages, when the change lands, then feature-spend.md states the reconciled-basis-or-refusal rule instead of the retired outside-at-exit-0 rule, feature-provider-engine.md states the ninth cause and the fail-closed gate, feature-harness-adapters.md states the usage-row bound, and no current-truth page states the retired rule as current."}
+  - {id: "AC-10", type: "property", statement: "For a session whose switch rows and usage rows together exceed the delivered row bound, the per-session read folds every usage row up to the usage bound, so a session with at most the bound's usage rows contributes its session-row token totals; beyond the bound the truncation is disclosed with its bound and the deltas, and the same session is named in the report's divergence entries rather than folded as the session's truth."}
+  - {id: "AC-11", type: "property", statement: "Given a report whose verdict is within tolerance, when the change lands, then every delivered figure is unchanged (tokensByClass, perPhase, perAgent, restarts, amplification, breakdowns, telemetryState, both totals and the tolerance) and its cost basis reads observed."}
+facts:
+  - {id: "VFACT-01", statement: "The per-session message read is one SQL statement whose LIMIT is a row bound of 512, shared by the delivered capture and the identity-only projection.",
+     check: {kind: "read", target: "packages/adapters/src/harness/telemetry-opencode.ts#messageSql", observed: "the current generation selects assistant, agent-switched and model-switched rows with ORDER BY seq LIMIT 512; MAX_MESSAGES_PER_SESSION is 512 and MAX_AGENT_MODEL_GROUPS is 16"}}
+  - {id: "VFACT-02", statement: "The per-session agent and model groups are summed from the rows that LIMIT returns, so a switch-heavy session is truncated before the groups are formed.",
+     check: {kind: "read", target: ["packages/adapters/src/harness/telemetry-opencode.ts#readMessages", "packages/adapters/src/harness/telemetry-opencode.ts#groupsOf"], observed: "the extraction loop feeds groupsOf the readMessages rows, whose source is messageSql with the row LIMIT; only the group count is disclosed as truncated"}}
+  - {id: "VFACT-03", statement: "The extraction declares the tool source absent on every record and emits an empty tool count list.",
+     check: {kind: "read", target: "packages/adapters/src/harness/telemetry-opencode.ts#groupsOf", observed: "warnings.push no-tool-source is unconditional and toolCounts is [] on every emitted record"}}
+  - {id: "VFACT-04", statement: "The closeout session-totals reader already reads the session row's five token columns, its cost and its assistant-message count in bounded queries, and it is the harness truth the reconciliation consumes.",
+     check: {kind: "read", target: "packages/adapters/src/harness/telemetry-session-totals.ts#createOpencodeSessionTotalsReader", observed: "one SELECT of cost and the five token columns from session_v2 or session by id, plus one COUNT of assistant messages; no message body is read"}}
+  - {id: "VFACT-05", statement: "The reconciliation composes one verdict per report from summed per-session baselines and token-class deviation, and discloses no per-session figure.",
+     check: {kind: "read", target: "packages/core/src/domain/spend.ts#reconciliationOf", observed: "one verdict over a summed baseline, excludedBaselineSessions counting sessions without a baseline, and no per-session entry in the block"}}
+  - {id: "VFACT-06", statement: "The cost total sums only non-null record costs and the digest states it as harness-reported units with no unit, currency or conversion statement.",
+     check: {kind: "read", target: ["packages/core/src/domain/spend.ts#costTotalsOf", "packages/core/src/domain/spend-text.ts#renderSpendHuman"], observed: "total is null only when no record is priced, and the digest line reads cost <figure> (harness-reported units; sparse, never repaired)"}}
+  - {id: "VFACT-07", statement: "The current truth states that a deviation beyond tolerance renders outside at exit 0 with both figures.",
+     check: {kind: "read", target: "doc/spec/features/feature-spend.md#Reconciliation disclosure", observed: "the page states that a deviation beyond tolerance renders outside at exit 0 with both figures, and names no cost basis"}}
+  - {id: "VFACT-08", statement: "The budget gate compares the recorded cost or token figure of one read against the ceiling and treats an absent row as zero.",
+     check: {kind: "read", target: ["packages/core/src/provider/budgets.ts#evaluateBudgets", "packages/core/src/contracts/provider.ts#ProviderSpendTotals"], observed: "measuredFigure returns totals.cost or totals.tokens, an empty read measures zero, and the totals type carries cost, tokens, newestAtMs and sparse with no reconciliation verdict"}}
+  - {id: "VFACT-09", statement: "The one spend-totals port projects the fold's cost and token totals and discards the reconciliation block the same fold computes.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#createProviderSpendTotalsPort", observed: "cost is folded.data.costTotals.total else 0 and tokens is the class sum; nothing from folded.data.reconciliation crosses the port"}}
+  - {id: "VFACT-10", statement: "The provider closed sets are eight park causes, six condition kinds, nine skip reasons and thirteen announcement codes, with park and announcement evidence allowlists of fifteen and eighteen fields.",
+     check: {kind: "read", target: ["packages/core/src/contracts/provider.ts#PARK_CAUSES", "packages/core/src/contracts/provider.ts#PROVIDER_CONDITION_KINDS", "packages/core/src/contracts/provider.ts#PROVIDER_SKIP_REASONS", "packages/core/src/contracts/provider.ts#ANNOUNCEMENT_CODES", "packages/core/src/contracts/provider.ts#PARK_EVIDENCE_FIELDS"], observed: "8, 6, 9 and 13 members; 15 park evidence fields and 18 announcement evidence fields"}}
+  - {id: "VFACT-11", statement: "The park cause taxonomy pins each cause's subject and attributable flag with six attributable causes, and a missed or extra row fails by name.",
+     check: {kind: "read", target: "tests/fixtures/provider/profile/parks/cause-taxonomy.ts#PARK_CAUSE_TAXONOMY", observed: "eight rows, six attributable provider subjects, chain-exhausted and reevaluation-cap not attributable, and the budget scope effects pinned"}}
+  - {id: "VFACT-12", statement: "A step's role and lane come only from the claimed identity, the production claim sets the lane null, and the sink factory receives the work-item ref alone although the adapter holds the resolved binding.",
+     check: {kind: "read", target: ["packages/core/src/domain/telemetry-attribution.ts#attributeStep", "packages/cli/src/production.ts#createProductionTelemetrySink", "packages/adapters/src/harness/opencode.ts#telemetrySinkFor"], observed: "agentRole and lane are dimension(claimed...), invocationClaim sets lane null, and telemetrySinkFor is called with workItemRef while the spawn's resolved binding is in scope"}}
+  - {id: "VFACT-13", statement: "The spend read side never opens a harness store, and the provider budget gate is declared a second consumer of the same fold rather than a second measurement path.",
+     check: {kind: "read", target: "doc/spec/features/feature-spend.md#Overview", observed: "the page states the command never opens a harness store, reads a session database, queries a provider, or writes state, and names the budget gate as a consumer of the same fold"}}
+  - {id: "VFACT-14", statement: "A cited verify command must match the repository command allowlist, which is read from the merge base.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy", observed: "six allowed prefixes: bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff"}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Does this change replace the delivered rule that a deviation beyond tolerance renders outside at exit 0 with both figures?", choice: "Yes. The rule is superseded: on an outside verdict the delivered surface states the reconciled (larger, harness) cost basis, or states no cost and names the divergence; it never states the smaller ingest-only figure as the cost. The supersession is recorded here and phase 7 reconciles feature-spend.md and every page that repeats the retired rule.",
+   why: "The ticket's first required behaviour and its first acceptance criterion forbid exactly the retired outcome, and the delivered page states it as current; leaving it unstated would land a silent behaviour change that phase 7 could then re-pin as delivered.", consequences: ["feature-spend.md's reconciliation section is rewritten around the basis rule and names the cost refusal.", "The doc-conformance phrase table gains a re-pin row whose stale column holds the retired sentence and whose required column holds the new rule.", "A report whose verdict is outside is no longer a pure disclosure: its cost figure changes.", "No delivered key is renamed and the schema identity is unchanged."], status: "accepted"}
+  - {id: "DEC-02", question: "What is the reconciled basis, and where is it computed?", choice: "Inside the delivered fold. reconciledTotals is the per-class larger of the observed and harness token sums; the cost figures are compared in the same block as observedCost and harnessCost; costTotals.total is the larger of the two when the verdict is outside and a harness cost exists, with costTotals.basis reconciled; when the verdict is outside and no harness cost exists the total is null with basis refused and the divergence named. Within and unavailable keep the delivered total with basis observed. Sessions beyond tolerance are named in a bounded sessions list with both figures and a counted omission.",
+   why: "The divergence is an arithmetic fact the fold already has; computing it anywhere else would be the second measurement path the delivered contract forbids.", consequences: ["The reconciliation block gains four additive members and the cost totals gain a basis.", "The report's 64 KiB bound keeps its drop order and the reconciliation members are never truncated.", "The provider port and the metrics dispatch block read the same block, so no figure is recomputed."], status: "accepted"}
+  - {id: "DEC-03", question: "How does a declared budget fail closed on a spend read that is not reconciled?", choice: "The gate measures the reconciled figure when the read carries a reconciliation claim with a stated basis, and parks with cause and condition kind budget-unreconciled when the verdict is outside or unavailable and no reconciled figure can be stated. Both scopes park: the window-scope park uses the declared reconciliation park bound, and the ticket-scope park uses the same bound because a ticket ceiling has no window to derive an expiry from. The reevaluation cap still bounds the loop. A read carrying no reconciliation claim is treated as unreconciled for every enabled budget.",
+   why: "Behaviour 2 of the ticket names the typed reason, and a gate that cannot prove headroom must not convert an undercount into eligibility; measuring the reconciled figure is what makes the ordinary ceiling park honest, and the typed reason covers the case where even that figure is unavailable.", consequences: ["PARK_CAUSES, PROVIDER_CONDITION_KINDS, PROVIDER_CONDITION_TIE_ORDER, PROVIDER_SKIP_REASONS and ANNOUNCEMENT_CODES each gain one member.", "The park and announcement evidence allowlists stay at fifteen and eighteen fields; the divergence is stated in the announcement message, not in evidence.", "The spend-totals port and every fixture that evaluates a budget carry the claim.", "No new error identity is added, because an unreconciled read parks rather than fails the entry."], status: "accepted"}
+  - {id: "DEC-04", question: "What unit does a cost figure carry, given that no currency or rate source exists in the repository?", choice: "The figure stays in harness-reported units and states that fact: costTotals carries units as the declared harness-reported unit, currency as null and conversion as none, plus pricedTokens and unpricedTokens. Every renderer that prints a cost figure states the three facts and the unpriced share, and a selection in which no contributing record carries a cost states no cost figure at all and reports tokens only.",
+   why: "The ticket's fourth behaviour accepts reporting tokens only as the honest alternative, and inventing a currency or a rate table would be exactly the practice the behaviour forbids; stating that the harness declares no currency is the truthful half of the first option.", consequences: ["The spend and metrics digests gain one clause on every cost line and lose the cost figure entirely on a fully unpriced selection.", "The payload gains units, currency, conversion, pricedTokens and unpricedTokens inside costTotals.", "No re-pricing and no conversion enters the fold."], status: "accepted"}
+  - {id: "DEC-05", question: "How does the per-session read stop truncating a switch-heavy session?", choice: "The bound counts usage rows. The read issues two bounded queries - the switch transitions and the usage rows - and merges them by sequence, so a session with at most the usage bound's assistant rows contributes every one of them; a session beyond the bound is disclosed with the bound and the omitted count read from the store's own index, and it is also named in the report's divergence entries. The identity-only projection keeps parity by using the same builder.",
+   why: "The delivered bound counts rows rather than usage rows, so switch traffic consumes the budget of the fold that then reports the truncated sum as the session's spend; the row bound was never the fact that mattered.", consequences: ["The capture and the identity-only projection change together and stay one arithmetic.", "feature-harness-adapters.md stops claiming a 512-row window and states the usage-row bound.", "A truncation that survives is disclosed and reconciled rather than silent."], status: "accepted"}
+  - {id: "DEC-06", question: "How does a native dispatch's spend carry its role and model?", choice: "The adapter passes the spawn's resolved seat binding into the telemetry sink factory, and the sink's claimed identity is that binding's agent with the binding's resolved model; a recorded audit claim for the run still wins where one exists, and a run with no seat and no claim stays absent with the unattributable-step warning. The lane stays disclosed absent because no substrate records a lane for a spawned session, and deriving it from the ref or the checkout would be a guessed value the delivered exclude-and-disclose rule forbids.",
+   why: "The spawned seat is a fact the dispatch already resolved before the session started, so attributing the session's steps to it is a recorded value rather than an inference; the incident's unattributed role row came from a claim the spawned process never carried.", consequences: ["telemetrySinkFor passes the binding, and one provider-profile change moves the sink signature with it.", "The step record's agentRole and model are the nominated seat and model for every native dispatch.", "The lane dimension is recorded as an open question with the default that it stays disclosed absent."], status: "accepted"}
+  - {id: "DEC-07", question: "Which ticket causes land in this change and which are recorded residuals?", choice: "Cause one (the row bound) lands in PH-04, cause two (cost never priced) lands in PH-02 as the unit and basis rule, and cause three (capture covers only the held identities) is answered by DEC-02 rather than by a store scan, because the delivered contract forbids a second measurement path and the reconciliation is what makes an undercount non-reportable. Cause four (tool counts declared absent without being read) is a recorded residual: the store fixture declares a session_part table but records no tool-part payload shape, so reading it would invent one.",
+   why: "The ticket's required behaviours are the requirements and the four causes are its diagnosis; three of the four are answered by the behaviours, and the fourth is a fidelity defect outside every required behaviour whose implementation would require an unverified store shape.", consequences: ["RSK-05 records the tool-count residual and the next harness-capture change owns it.", "No store query enters the spend read side.", "The reconciliation disclosure and the refusal path are the answer to an invisible session."], status: "accepted"}
+  - {id: "DEC-08", question: "Does this change add an error identity, an invariant check or a CI job?", choice: "No. An unreconciled read parks rather than fails an entry, so the error table, its documented table and their pinned counts are untouched; no new check under scripts/checks is added, so the aggregate chain, the CI job set and the workflow topology pin are untouched.",
+   why: "A park with a resume time is the delivered shape for a condition that clears by itself, and the reevaluation cap already bounds a park loop; adding an error row and a CI job for it would widen the delivery surface without an acceptance criterion.", consequences: ["No changeset entry describes a new failure identity.", "No .github/workflows path and no tests/fixtures/pins/workflow-topology.json path is declared."], status: "accepted"}
+  - {id: "DEC-09", question: "Does the metrics dispatch block and the brief cite the reconciled figures, or their own?", choice: "They cite the same report. The metrics per-dispatch block and the brief's spend citation read the fold's cost totals and reconciliation block, so the reconciled basis and the unit statement reach them without a second figure; their renderers state the unit beside the figure and their tests are updated with the shared type.",
+   why: "The delivered contract calls the same fold one measurement path for every consumer, and two surfaces stating different figures for one dispatch is the defect this change exists to remove.", consequences: ["The metrics cost totals type gains the same unit members and its digest states them.", "The brief's citation test asserts the same figure as the report for one fixture.", "No second fold and no second read."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Does a native dispatch's spend carry a lane, and from which substrate?",
+   default: "No lane identity is recorded for a spawned session, so the lane row stays absent with the unattributable-step warning and is never defaulted from the ref, the checkout path or the directory; a later change that records a lane on the dispatch attempt closes this."}
+  - {id: "OQ-02", question: "What park bound does a budget-unreconciled park use at ticket scope?",
+   default: "The same declared reconciliation park bound as the window scope (300 seconds), so no expiry is derived from a window a ticket budget does not declare; the reevaluation cap still bounds the loop."}
+  - {id: "OQ-03", question: "Does the tolerance stay one report-wide 0.02, or does a session get its own verdict?",
+   default: "One report-wide verdict at 0.02 stays; per-session entries name the diverging sessions with both figures and never carry their own verdict."}
+  - {id: "OQ-04", question: "Does a refused cost basis also apply when the verdict is unavailable rather than outside?",
+   default: "No: a report refuses only on the outside verdict the ticket names, while the gate treats unavailable as unreconciled, because a report may disclose an unverified figure with its verdict and a gate may not convert one into headroom."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A divergent report states the harness figure as the cost basis or states none, and never the ingest-only figure.", observable: "The envelope and the human digest of a change whose steps carry 377018 tokens and whose baselines sum to 18348021, read through the shipped entrypoint.", predicate: "costTotals.basis is reconciled with total equal to the larger harness cost total, or refused with total null and both figures named; no rendered line states the ingest-only total as the cost.", method: "test", notProven: "That a real harness store produces this divergence, which no fixture can assert; the fixture is hand-summed.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The machine payload exposes the ingest, harness and reconciled totals beside the verdict and each diverging session.", observable: "The delivery.spend.v1 data of the same divergent fixture.", predicate: "observedTotals, harnessTotals, reconciledTotals, observedCost, harnessCost, tolerance 0.02 and the outside verdict are present with the fixture's hand-summed values, sessions names each session beyond tolerance with both figures, and excludedBaselineSessions still counts sessions without a baseline.", method: "test", notProven: "That a consumer outside this repository reads the new members.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "No report states a cost below the harness figure, the basis is a closed value, and the two renders agree.", observable: "Every case's report of the basis fixture set, rendered both as an envelope and as a digest.", predicate: "basis is one of observed, reconciled or refused in every case; an outside report's total is never below the harness cost figure; a refused basis states no total; and each digest cost line's figure and basis equal the payload's.", method: "test", notProven: "That the harness cost is the true charge, which only the provider bill could show.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Every cost line states its unit, the undeclared currency and the absent conversion, and a fully unpriced selection states no cost.", observable: "The digest, the metrics digest and the payload for a priced selection and for a selection whose records carry no cost.", predicate: "Each cost line carries the unit, a null currency, no conversion and the unpriced share or the sparse flag; on the fully unpriced selection the payload total is null and neither digest prints a cost figure.", method: "test", notProven: "That the harness cost column is the provider's charge, which the store does not declare.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A ceiling below the reconciled cost parks on the reconciled figure before any entry is selected.", observable: "The provider resolve result, the park record and the announcement of a configured window budget over a read whose reconciled cost exceeds the ceiling.", predicate: "The entry parks with cause and condition kind budget-exhausted, the park evidence carries the reconciled measured figure and the ceiling, and the decision selects no entry.", method: "test", notProven: "That an external spawn gate honours the decision; the delivered spawn path composes the profile nomination, not this engine.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "An unreconciled read fails closed with the typed reason in both scopes and announces the divergence.", observable: "The provider resolve result, the park record and the announcement for a read whose verdict is outside or unavailable with no reconciled figure, at window and at ticket scope.", predicate: "Both scopes park with cause and condition kind budget-unreconciled, the expiry is the declared reconciliation bound, no entry is selected, provider.budget.unreconciled is raised at warning, and its message names the ingest and harness figures.", method: "test", notProven: "That a reader acts on the announcement; only the decision and the records are observed.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "A spawned seat attributes its session's spend to the work item, the phase, the role and the model.", observable: "The captured step records and the folded report of a spawn whose telemetry sink is composed with the resolved seat binding, over the delivered stream fixture.", predicate: "Each step carries the work item, the phase derived from the fixture's transitions, the spawned seat as agentRole and the binding's resolved model; the role breakdown carries that seat and no null row; the lane row is absent and carries the unattributable-step warning.", method: "test", notProven: "That a real harness run reports the same frames; the fixture is a recorded stream.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "Every provider closed set and allowlist moves coherently and every pin agrees.", observable: "The five provider constants, the two evidence allowlists, the cause taxonomy and every pinning carrier.", predicate: "Nine park causes, seven condition kinds, ten skip reasons, fourteen announcement codes with the new member at its declared position; the park and announcement allowlists are fifteen and eighteen; the taxonomy has nine rows with seven attributable provider subjects; and each pinning fixture agrees.", method: "test", notProven: "That a consumer outside this repository handles the new member.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "The current truth states the reconciled-basis rule and no current-truth page keeps the retired rule.", observable: "The phrase-table scan over the current-truth pages and the named pages themselves.", predicate: "Every required phrase of the re-pinned row is present on its page and every stale phrase is absent from every current-truth page scanned.", method: "test", notProven: "That a human reader finds the rule where they look; the scan proves the sentence, not the navigation.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The per-session read bounds usage rows, so a switch-heavy session is complete up to the bound.", observable: "The captured records of a fixture session whose switch rows plus usage rows exceed the delivered bound and whose usage rows are within the usage bound, beside the store's own session-row totals.", predicate: "The folded group token sums equal the store's session-row totals for that session; a session beyond the usage bound is disclosed with the bound and the omitted count; and the same session is named in the report's divergence entries.", method: "test", notProven: "That a live harness emits switch rows at this density; the fixture records the shape.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "A within-tolerance report keeps every delivered figure.", observable: "The same fixture report under the base and under the change.", predicate: "tokensByClass, perPhase, perAgent, restarts, amplification, breakdowns, telemetryState, both totals and the tolerance are equal, and the basis reads observed.", method: "test", notProven: "That a consumer branching on the additive members is unaffected.", test: "TC-11", expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/spend-reconciled-basis.test.ts", case: "an 18.3M harness baseline against a 377k ingest states the harness cost as the reconciled basis or refuses, never the ingest-only figure"}
+    - {id: "TC-02", path: "tests/behaviour/spend-reconciled-basis.test.ts", case: "the payload carries observed, harness and reconciled totals, both cost figures, the stated tolerance, the verdict and each diverging session"}
+    - {id: "TC-03", path: "tests/behaviour/spend-reconciled-basis.test.ts", case: "no case states a total below the harness figure, every basis is one of the three declared values, and each digest line equals the payload"}
+    - {id: "TC-04", path: "tests/behaviour/spend-cost-units.test.ts", case: "every cost line states the unit, the undeclared currency, the absent conversion and the unpriced share, and a fully unpriced selection states no cost"}
+    - {id: "TC-05", path: "tests/behaviour/provider-budget-unreconciled.test.ts", case: "a window ceiling below the reconciled cost parks with budget-exhausted on the reconciled figure and selects no entry"}
+    - {id: "TC-06", path: "tests/behaviour/provider-budget-unreconciled.test.ts", case: "an outside or unavailable read without a reconciled figure parks with budget-unreconciled at both scopes and announces the divergence"}
+    - {id: "TC-07", path: "tests/behaviour/spend-attribution-native.test.ts", case: "a spawned seat's steps carry the work item, phase, role and model, the lane is disclosed absent, and no unattributed role row remains"}
+    - {id: "TC-08", path: "tests/structure/provider-contract.test.ts", case: "the closed sets carry nine causes, seven kinds, ten skip reasons and fourteen codes with the fifteen and eighteen field allowlists unchanged and every pin agreeing"}
+    - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the re-pinned row states the reconciled-basis rule and no current-truth page states the retired outside-at-exit-0 rule"}
+    - {id: "TC-10", path: "tests/behaviour/harness-telemetry-bounds.test.ts", case: "a switch-heavy session folds every usage row up to the usage bound, discloses a truncation beyond it, and is named in the divergence entries"}
+    - {id: "TC-11", path: "tests/behaviour/spend-reconciled-basis.test.ts", case: "a within-tolerance report keeps every delivered figure and its basis reads observed"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Extend the spend, telemetry and provider contracts"
+      goal: "The reconciled basis, the cost unit and the unreconciled gate have a typed home, and every closed set moves with its pins."
+      criteria: ["AC-02", "AC-04", "AC-06", "AC-08"]
+      paths:
+        - "packages/core/src/contracts/telemetry.ts"
+        - "packages/core/src/contracts/spend.ts"
+        - "packages/core/src/contracts/provider.ts"
+        - "packages/core/src/contracts/metrics.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/structure/spend-contract.test.ts"
+        - "tests/structure/telemetry-contract.test.ts"
+        - "tests/structure/provider-contract.test.ts"
+        - "tests/structure/provider-budgets-contract.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/checks/provider-evidence-bounds.test.ts"
+        - "tests/fixtures/provider/contract-inventory.json"
+        - "tests/fixtures/provider/profile/parks/cause-taxonomy.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the reconciled totals, the two cost figures, the cost-basis vocabulary, the priced and unpriced token counts, the unit, currency and conversion constants and the bounded divergence-session shape to the telemetry and spend contracts, and export them from the contracts index"
+          verify: [{cite: "structure"}]
+        - id: "PH-01-S02"
+          action: "Add the ninth park cause, the seventh condition kind beside it in the tie order, the tenth skip reason and the fourteenth announcement code to the provider contract, and carry the reconciliation claim and the reconciled figures on ProviderSpendTotals with a nullable cost"
+          verify: [{cite: "structure"}]
+        - id: "PH-01-S03"
+          action: "Move every closed-set pin with the constants: the contract inventory fixture, the cause taxonomy row with its subject and attributable flag, the evidence-bounds suite that fixes the 15 and 18 field allowlists, the spend and telemetry contract suites, the content inventory and the port inventory"
+          verify: [{cite: "structure"}]
+      verify: [{cite: "typecheck"}, {cite: "structure"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The contract members PH-02 and PH-03 consume", "The closed-set positions PH-03 maps"]
+    - id: "PH-02"
+      title: "Reconcile the spend fold and state its basis"
+      goal: "The fold states the reconciled totals, the cost basis and the divergence, and every render states the unit."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-11"]
+      paths:
+        - "packages/core/src/domain/spend.ts"
+        - "packages/core/src/domain/spend-text.ts"
+        - "packages/core/src/domain/metrics.ts"
+        - "packages/core/src/domain/metrics-text.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: "tests/behaviour/spend-reconciled-basis.test.ts", edit: "add"}
+        - {path: "tests/behaviour/spend-cost-units.test.ts", edit: "add"}
+        - "tests/behaviour/spend-reconciliation.test.ts"
+        - "tests/behaviour/spend-disclosure.test.ts"
+        - "tests/behaviour/spend-v2-breakdown.test.ts"
+        - "tests/behaviour/spend-bounds.test.ts"
+        - "tests/behaviour/spend-determinism.test.ts"
+        - "tests/behaviour/spend-read-contract.test.ts"
+        - "tests/behaviour/spend-degradation.test.ts"
+        - "tests/behaviour/spend-v2-v1-compat.test.ts"
+        - "tests/behaviour/metrics-dispatch.test.ts"
+        - "tests/behaviour/metrics-envelope.test.ts"
+        - "tests/behaviour/metrics-bounds.test.ts"
+        - "tests/behaviour/brief-spend-citation.test.ts"
+        - "tests/fixtures/telemetry/index.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Compare the harness cost figures beside the token figures in the reconciliation, state the per-class reconciled totals and the bounded divergence entries, and choose the cost basis under the declared rule"
+          verify: [{cite: "spend-suite"}]
+        - id: "PH-02-S02"
+          action: "Render the basis, the unit, the undeclared currency, the absent conversion and the unpriced share in the spend and metrics digests, state tokens only when nothing is priced, and name each diverging session"
+          verify: [{cite: "spend-suite"}]
+        - id: "PH-02-S03"
+          action: "Keep the read side one measurement path: the fold opens no store and the metrics block cites the same report, proven by the read-contract and determinism suites"
+          verify: [{cite: "spend-suite"}]
+      verify: [{cite: "typecheck"}, {cite: "spend-suite"}, {cite: "metrics-suite"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The report members the gate projects", "The unit statement the digests carry"]
+    - id: "PH-03"
+      title: "Fail the budget gate closed on unreconciled spend"
+      goal: "The gate measures the reconciled figure and parks with the typed reason when it cannot."
+      criteria: ["AC-05", "AC-06"]
+      paths:
+        - "packages/core/src/provider/budgets.ts"
+        - "packages/core/src/provider/announcements.ts"
+        - "packages/core/src/provider/chain.ts"
+        - "packages/core/src/provider/engine.ts"
+        - "packages/core/src/provider/simulate.ts"
+        - "packages/cli/src/edge.ts"
+        - {path: "tests/behaviour/provider-budget-unreconciled.test.ts", edit: "add"}
+        - "tests/behaviour/provider-budgets.test.ts"
+        - "tests/behaviour/provider-announcements.test.ts"
+        - "tests/behaviour/provider-parks.test.ts"
+        - "tests/behaviour/provider-budget-ref.test.ts"
+        - "tests/behaviour/provider-policy-adoption.test.ts"
+        - "tests/behaviour/provider-chain-resolution.test.ts"
+        - "tests/checks/provider-budgets-cli.test.ts"
+        - "tests/fixtures/provider/simulate/index.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Measure the reconciled figure from the read's claim, park with budget-unreconciled when the verdict is outside or unavailable and no reconciled figure is stated, and treat a read with no claim as unreconciled"
+          verify: [{cite: "provider-suite"}]
+        - id: "PH-03-S02"
+          action: "Map the new cause through the condition combination, the skip reason, the announcement code and the announcement message that names both figures, with the evidence allowlist untouched"
+          verify: [{cite: "provider-suite"}]
+        - id: "PH-03-S03"
+          action: "Project the reconciliation claim and the reconciled figures across the one spend-totals port, and carry the claim in the simulate fixture so an offline evaluation states what it measured"
+          verify: [{cite: "provider-suite"}]
+      verify: [{cite: "typecheck"}, {cite: "provider-suite"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: true
+        nextInputs: ["The gate outcome and the announcement the status surfaces render"]
+    - id: "PH-04"
+      title: "Bound the harness per-session read on usage rows"
+      goal: "A switch-heavy session folds every usage row up to the usage bound, and a surviving truncation is disclosed."
+      criteria: ["AC-10"]
+      paths:
+        - "packages/adapters/src/harness/telemetry-opencode.ts"
+        - "tests/behaviour/harness-telemetry-bounds.test.ts"
+        - "tests/behaviour/harness-telemetry-opencode.test.ts"
+        - "tests/behaviour/harness-telemetry-seat-totals.test.ts"
+        - "tests/behaviour/harness-telemetry-seat-attribution.test.ts"
+        - "tests/checks/seat-binding-boundary.test.ts"
+        - "tests/fixtures/harness/opencode-store/current-generation.ts"
+        - "tests/fixtures/harness/opencode-store/build.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Split the per-session read into one bounded switch query and one bounded usage query merged by sequence, so the bound counts usage rows, and keep the identity-only projection on the same builder"
+          verify: [{cite: "harness-suite"}]
+        - id: "PH-04-S02"
+          action: "Disclose a surviving truncation with its bound and the omitted count read from the store's own index, and seed the store fixture with a switch-heavy session whose usage rows are within the usage bound"
+          verify: [{cite: "harness-suite"}]
+      verify: [{cite: "typecheck"}, {cite: "harness-suite"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The capture shape the attribution phase folds"]
+    - id: "PH-05"
+      title: "Attribute a native dispatch's spend to its seat"
+      goal: "A step carries the seat the dispatch nominated as its role and model."
+      criteria: ["AC-07"]
+      paths:
+        - "packages/adapters/src/harness/opencode.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/domain/telemetry-attribution.ts"
+        - {path: "tests/behaviour/spend-attribution-native.test.ts", edit: "add"}
+        - "tests/behaviour/harness-telemetry-attribution.test.ts"
+        - "tests/behaviour/harness-telemetry-seat-attribution.test.ts"
+        - "tests/behaviour/harness-telemetry-seat-totals.test.ts"
+        - "tests/fixtures/harness/scenarios/index.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "Pass the resolved seat binding to the telemetry sink factory and compose the sink's claimed role and model from it, keeping a recorded audit claim ahead of it and a seat-less run absent with its warning"
+          verify: [{cite: "harness-suite"}]
+        - id: "PH-05-S02"
+          action: "Fold a spawned seat's stream through the production sink into the report and prove the work item, phase, role and model rows with the lane disclosed absent"
+          verify: [{cite: "harness-suite"}]
+      verify: [{cite: "typecheck"}, {cite: "harness-suite"}]
+      dependsOn: ["PH-02", "PH-04"]
+      handover:
+        required: true
+        nextInputs: ["The reported attribution the reviewer reads", "The lane residual the spec page states"]
+    - id: "PH-06"
+      title: "Reconcile the current truth with the reconciled basis"
+      goal: "Every current-truth page states the rule this change ships, and the retired rule is absent."
+      criteria: ["AC-09"]
+      paths:
+        - "doc/spec/features/feature-spend.md"
+        - "doc/spec/features/feature-provider-engine.md"
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/features/feature-telemetry-v2.md"
+        - "doc/spec/features/feature-cost-join.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-status-digest.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/spec/features/feature-peak-pausing.md"
+        - "doc/spec/features/feature-provider-profiles.md"
+        - "tests/checks/doc-conformance.test.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "Rewrite the spend reconciliation section around the reconciled-basis-or-refusal rule, the cost-basis values, the per-session divergence and the unit statement, and state the gate's fail-closed behaviour in the provider page"
+          verify: [{cite: "checks"}]
+        - id: "PH-06-S02"
+          action: "State the usage-row bound in the harness page, the discarded-with-a-warning lane and the nominated seat attribution in the telemetry page, and reconcile the metrics, digest, brief, cost-join and peak-pause pages that cite the same figures"
+          verify: [{cite: "checks"}]
+        - id: "PH-06-S03"
+          action: "Add the doc-conformance re-pin row whose stale column holds the retired outside-at-exit-0 sentence and whose required column holds the reconciled-basis rule"
+          verify: [{cite: "checks"}]
+      verify: [{cite: "checks"}]
+      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+    - id: "PH-07"
+      title: "Prove the surface through the entrypoint and ship the release"
+      goal: "Every criterion is proven through the assembled entrypoint and the release artifacts are recorded."
+      criteria: ["AC-01", "AC-05", "AC-06", "AC-08", "AC-09"]
+      paths:
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/help.ts"
+        - {path: ".changeset/gh-378-spend-reconciliation-minor.md", edit: "add"}
+        - "tests/structure/provider-contract.test.ts"
+        - "tests/behaviour/provider-budgets.test.ts"
+        - "tests/behaviour/spend-reconciliation.test.ts"
+      steps:
+        - id: "PH-07-S01"
+          action: "Prove the reconciled report, the parked gate and the new vocabulary through the shipped entrypoint over the production composition, and reconcile any carrier the battery names as a gap"
+          verify: [{cite: "spend-suite"}]
+        - id: "PH-07-S02"
+          action: "Run the structure, checks, provider, harness, metrics and boundary gates until green, and record the lockstep changeset for the five packages"
+          verify: [{cite: "structure"}]
+      verify: [{cite: "typecheck"}, {cite: "structure"}, {cite: "checks"}, {cite: "boundaries"}]
+      dependsOn: ["PH-02", "PH-03", "PH-04", "PH-05", "PH-06"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "structure", spec: {argv: ["bun", "test", "tests/structure"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "checks", spec: {argv: ["bun", "test", "tests/checks"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "spend-suite", spec: {argv: ["bun", "test", "tests/behaviour/spend-reconciliation.test.ts", "tests/behaviour/spend-disclosure.test.ts", "tests/behaviour/spend-v2-breakdown.test.ts", "tests/behaviour/spend-bounds.test.ts", "tests/behaviour/spend-determinism.test.ts", "tests/behaviour/spend-read-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "provider-suite", spec: {argv: ["bun", "test", "tests/behaviour/provider-budgets.test.ts", "tests/behaviour/provider-announcements.test.ts", "tests/behaviour/provider-parks.test.ts", "tests/behaviour/provider-budget-ref.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "harness-suite", spec: {argv: ["bun", "test", "tests/behaviour/harness-telemetry-bounds.test.ts", "tests/behaviour/harness-telemetry-opencode.test.ts", "tests/behaviour/harness-telemetry-seat-totals.test.ts", "tests/behaviour/harness-telemetry-attribution.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "metrics-suite", spec: {argv: ["bun", "test", "tests/behaviour/metrics-dispatch.test.ts", "tests/behaviour/metrics-envelope.test.ts", "tests/behaviour/metrics-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "verify-on-base", readBy: ["coder"], text: "Every verify command is an existing repository gate or an existing test path, because the preflight executes each cited command on the base. A new test file belongs in proofs only. This worktree's launcher runs packages/cli/bin/jaiship.ts and resolves @delivery-os/* to packages/*/dist, so after any step that adds or changes an exported symbol run a build before the next jaiship call in the lane; a build is not on the command allowlist and must never be cited as a verify command."}
+  - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "Four ticket causes map onto this change as DEC-07 states. The per-session row bound lands in PH-04, the never-priced cost lands in PH-02 as the unit and basis rule, and the held-identities-only capture is answered by the reconciled basis rather than by a store scan, because the delivered contract forbids a second measurement path. The tool-count cause is a recorded residual: the store fixture declares a session_part table but no tool-part payload shape, so reading it would invent one. The lane dimension stays disclosed absent because no substrate records a lane for a spawned session; OQ-01 carries the default and the follow-up."}
+  - {name: "dispatch-order", readBy: ["pm"], text: "Delivery runs PH-01, PH-02, PH-03, PH-04, PH-05 in one lane, then the PM dispatches @doc-syncer for PH-06, then the coder runs PH-07. PH-03 depends on PH-02 because the port projects the report's reconciliation block, and PH-05 depends on PH-04 because the attribution test folds the capture the bound change fixes. The changeset is one lockstep minor across the five packages and no CI file moves."}
