@@ -9,7 +9,7 @@ phases:
   specification: { started: null, completed: 2026-12-08T21:19:18.452Z }
   test_planning: { started: null, completed: 2026-12-08T21:21:10.810Z }
   delivery_planning: { started: null, completed: 2026-12-08T21:23:46.357Z }
-  dor_check: { started: null, completed: null }
+  dor_check: { started: null, completed: 2026-12-08T23:17:14.669Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
@@ -525,29 +525,30 @@ notes:
       from the no-shell-dispatch surface."
     type: info
     date: "2026-12-08"
-  - text: "PH-04 (Reconcile the narrowed pages, record the residuals, and close
-      the release) completed at commit 597aaf52a. Reconciled the six narrowed
-      pages and the changeset: harness-adapters states the read/grep/edit block
-      and names shell, glob, list and the withdrawn bound's live source as #468
+  - text: "PH-04 (Reconcile the narrowed pages, record the residuals, and close the
+      release) completed at commit 597aaf52a. Reconciled the six narrowed pages
+      and the changeset: harness-adapters states the read/grep/edit block and
+      names shell, glob, list and the withdrawn bound's live source as #468
       residuals with the reference-host refuting evidence; state-layer and the
       per-repository-state migration guide state the default-root-only allow and
       the override limitation in the read/grep/edit scope with the residuals;
       config-layer states the key-free containment; agents-and-commands already
-      carries the state stanza and TC-03; the operator note gains the shell/glob/
-      list/bound residual (Nine limits). The changeset description now states
-      the narrowed change and names the residuals. TDR-0089 and the decision
-      index already record the narrowed scope and #468 at commit 574fc3914, so
-      they needed no edit. Gates: doc-distribution-guard pass (96 docs, no
-      drift); ts-invariants pass (21 static checks plus seat-binding 0 findings
-      and v1-frontmatter 42 definitions 0 violations); ts-aggregate pass exit 0
-      on the committed tree at 597aaf52a (lint/format/typecheck/build pass, bun
-      battery 15138 pass / 4 skip / 0 fail across 1786 files in 1822.24 s,
-      boundaries, memory, forbidden-literals, new-code-naming, vocabulary-prose,
-      namespace-tree, id-prefix-register, prompt-conformance, help-guide and
-      exports-parity all pass). PH-04-S02, the PM's reference-host manual check
-      of the delivered read/grep/edit arms from a scratch worktree at the
-      branch tip, is handed over and was not performed by the coder. No product
-      behaviour beyond the contract was added."
+      carries the state stanza and TC-03; the operator note gains the
+      shell/glob/ list/bound residual (Nine limits). The changeset description
+      now states the narrowed change and names the residuals. TDR-0089 and the
+      decision index already record the narrowed scope and #468 at commit
+      574fc3914, so they needed no edit. Gates: doc-distribution-guard pass (96
+      docs, no drift); ts-invariants pass (21 static checks plus seat-binding 0
+      findings and v1-frontmatter 42 definitions 0 violations); ts-aggregate
+      pass exit 0 on the committed tree at 597aaf52a
+      (lint/format/typecheck/build pass, bun battery 15138 pass / 4 skip / 0
+      fail across 1786 files in 1822.24 s, boundaries, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, prompt-conformance, help-guide and exports-parity all
+      pass). PH-04-S02, the PM's reference-host manual check of the delivered
+      read/grep/edit arms from a scratch worktree at the branch tip, is handed
+      over and was not performed by the coder. No product behaviour beyond the
+      contract was added."
     type: info
     date: "2026-12-08"
   - text: "PH-04 readiness follow-up at commit 24c71dc1. The concurrent readiness
@@ -572,43 +573,42 @@ notes:
       AC-03/PROOF-03 and cites revision 10; revision 43 maps it to
       AC-02/PROOF-02); finding 6 (goal.docs omits feature-dispatch-engine, and
       PH-04-S01's agents-and-commands action did not name the residual
-      disclosure); finding 7 (the TC-03 header cites AC-04/PROOF-04); findings
-      9 and 11 (contract title and API-id padding). No code outside the removal
+      disclosure); finding 7 (the TC-03 header cites AC-04/PROOF-04); findings 9
+      and 11 (contract title and API-id padding). No code outside the removal
       scope was changed."
     type: info
     date: "2026-12-08"
   - text: "Final PH-04 state at HEAD 29639dc6b. The full ts-aggregate re-ran green
-      on the committed tree: lint/format/typecheck/build pass, bun battery
-      15138 pass / 4 skip / 0 fail across 1786 files in 1612.28 s, boundaries,
-      memory, forbidden-literals, new-code-naming, vocabulary-prose,
-      namespace-tree, id-prefix-register, prompt-conformance, help-guide and
-      exports-parity all pass. doc-distribution-guard pass (96 docs). The
-      worktree is clean of the coder's changes; one untracked file,
-      readiness-review/readiness-iter-5.md, was created by the concurrent
-      readiness gate and is left for the PM, not staged by the commit
-      primitive. PH-03 and PH-04 are delivered; the change is NOT_READY on
-      readiness iteration 5 for the contract and decision-record items named in
-      the follow-up note above, which the coder may not revise."
+      on the committed tree: lint/format/typecheck/build pass, bun battery 15138
+      pass / 4 skip / 0 fail across 1786 files in 1612.28 s, boundaries, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, prompt-conformance, help-guide and exports-parity all
+      pass. doc-distribution-guard pass (96 docs). The worktree is clean of the
+      coder's changes; one untracked file, readiness-review/readiness-iter-5.md,
+      was created by the concurrent readiness gate and is left for the PM, not
+      staged by the commit primitive. PH-03 and PH-04 are delivered; the change
+      is NOT_READY on readiness iteration 5 for the contract and decision-record
+      items named in the follow-up note above, which the coder may not revise."
     type: info
     date: "2026-12-08"
   - text: "PH-04-S02 reference-host manual check of the narrowed delivery, at tip
-      33c5fe894 (the lane worktree itself; the nested harness session attaches to
-      the project root, so a detached scratch worktree could not be used and the
-      lane's own checkout at the branch tip was the session root, which carries
-      the delivered config). Delivered arms, verbatim: read /etc/hosts refused
-      with 'Permission denied: external_directory' and the tool header naming the
-      target path; grep of /etc refused the same way; an external edit of an
-      existing home file refused the same way and the file stayed unchanged; an
-      external write of an absolute home path refused the same way and no file
-      appeared. In-worktree arms: README.md read returned its first line, grep
-      GH-427 returned 100 matches (cap), and an edit of ./tmp/manual-edit-
-      probe.txt succeeded (1 replacement). The session continued after every
-      refusal. Residual evidence re-confirmed on the same tip: glob /etc/*.conf
-      answers 'No files found' while 38 such files exist (silent, no containment
-      message); no list tool exists; shell 'find / -maxdepth 2 -name passwd'
-      succeeds and returns /etc/passwd; session_part holds 0 rows and
-      session_message 694,701. The refusal text is the external_directory class
-      plus the tool's target path, not a literal directory string; AC-01/AC-02
-      are aligned to that observed wording."
+      33c5fe894 (the lane worktree itself; the nested harness session attaches
+      to the project root, so a detached scratch worktree could not be used and
+      the lane's own checkout at the branch tip was the session root, which
+      carries the delivered config). Delivered arms, verbatim: read /etc/hosts
+      refused with 'Permission denied: external_directory' and the tool header
+      naming the target path; grep of /etc refused the same way; an external
+      edit of an existing home file refused the same way and the file stayed
+      unchanged; an external write of an absolute home path refused the same way
+      and no file appeared. In-worktree arms: README.md read returned its first
+      line, grep GH-427 returned 100 matches (cap), and an edit of
+      ./tmp/manual-edit- probe.txt succeeded (1 replacement). The session
+      continued after every refusal. Residual evidence re-confirmed on the same
+      tip: glob /etc/*.conf answers 'No files found' while 38 such files exist
+      (silent, no containment message); no list tool exists; shell 'find /
+      -maxdepth 2 -name passwd' succeeds and returns /etc/passwd; session_part
+      holds 0 rows and session_message 694,701. The refusal text is the
+      external_directory class plus the tool's target path, not a literal
+      directory string; AC-01/AC-02 are aligned to that observed wording."
     type: info
     date: "2026-12-08"
