@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -212,7 +212,7 @@ proofs:
     - {id: "TC-11", path: "tests/checks/reviewer-second-seat.test.ts", case: "the second seat is security-only in round one"}
     - {id: "TC-12", path: "tests/behaviour/review-rounds-earned.test.ts", case: "a round after a non-material round is refused"}
     - {id: "TC-13", path: "tests/checks/surface-map-replay.test.ts", case: "the replay reports the flagged share"}
-    - {id: "TC-14", path: "tests/checks/t4-current-truth.test.ts", case: "current truth names the three shapes and no tier selection"}
+    - {id: "TC-14", path: "tests/checks/t4-current-truth.test.ts", case: "current truth names the three shapes and keeps the delivered plan tier and pm-notes variant"}
     - {id: "TC-15", path: "tests/behaviour/contract-classify-intake-review.test.ts", case: "the propose read names the same flags at intake and at review"}
     - {id: "TC-16", path: "tests/behaviour/verify-change-shape-variant.test.ts", case: "the required phase set derives from the shape when the variant is absent"}
 work:
