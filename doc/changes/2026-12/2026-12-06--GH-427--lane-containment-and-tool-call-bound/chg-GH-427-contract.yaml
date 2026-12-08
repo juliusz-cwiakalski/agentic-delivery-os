@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 39
-generatedBy: "contract revise@0.1.0"
+revision: 40
+generatedBy: "contract set@0.1.0"
 title: "A lane reads, greps and edits only inside its checkout"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -44,16 +44,6 @@ facts:
      check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_SUPPORTED_VERSION_WINDOW", observed: "The window is `2.3` plus one previous minor `2.2`; the installed `opencode --version` answers `2.3.2`, inside the window."}}
   - {id: "VFACT-03", statement: "The product's default state root is derived from the brand as `~/.jaiship-state`, and a linked worktree resolves one clone identity.",
      check: {kind: "read", target: "packages/core/src/branding/index.ts#stateDirectoryName", observed: "`stateDirectoryName` is `dotDir(effectiveName)` plus `-state`, so the working name `jaiship` derives `.jaiship-state` under the home directory; the state-layer page states a linked worktree opens the same store."}}
-  - {id: "VFACT-04", statement: "An external grep is refused by the committed external-directory deny on 2.3.2 and the refusal names the boundary.",
-     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: grep an external system directory", observed: "`Error: Permission denied: external_directory`, naming the boundary; the session continued to its next action."}}
-  - {id: "VFACT-05", statement: "An external glob search is not refused on 2.3.2 and returns no directory name.",
-     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: glob an external system directory", observed: "`0 matches` with no refusal and no directory named although the directory held 38 matches; glob is a residual tracked by #468."}}
-  - {id: "VFACT-06", statement: "The installed 2.3.2 exposes no list tool.",
-     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: enumerate the tool surface", observed: "No `list` tool exists; the call is unavailable, so list is a residual tracked by #468."}}
-  - {id: "VFACT-07", statement: "Shell is not contained: a shell find of the filesystem root succeeds and returns an external password file.",
-     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: bash find / -maxdepth 2 -name passwd", observed: "The command succeeded and returned `/etc/passwd`; only the kernel refused restricted directories, so shell is a residual tracked by #468."}}
-  - {id: "VFACT-08", statement: "The 2.3.2 harness store keeps session_part empty and writes live data to session_message.",
-     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: read the harness store session_part and session_message", observed: "The store is readable but `session_part` holds 0 rows; live data is in `session_message`, so the bound's persisted-running-part source does not exist and the bound is a residual tracked by #468."}}
   - {id: "VFACT-10", statement: "The seat-binding invariant reads the committed harness configuration and asserts only the model-reference block.",
      check: {kind: "read", target: "scripts/checks/harness-seat-binding.ts#DISCOVERED_CONFIGURATIONS", observed: "`DISCOVERED_CONFIGURATIONS` is `.opencode/opencode.jsonc` and `.opencode/opencode.json`; the invariant asserts the committed agent model-reference block and reads no `permissions` block."}}
   - {id: "VFACT-11", statement: "CI regenerates the Claude plugin and fails when the generated tree is stale.",
@@ -66,6 +56,16 @@ facts:
      check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, grep and edit, naming the boundary; the header states the ordered last-match, wildcard and home-expansion semantics. The fixture is narrowed in PH-01 to drop the withdrawn glob, list and shell arms."}}
   - {id: "VFACT-15", statement: "Eight agent definitions declare their own permission lists, none declares an external_directory action, and four declare edit * allow.",
      check: {kind: "read", target: [".opencode/agents/ceo-assistant.md#permissions", ".opencode/agents/external-researcher.md#permissions", ".opencode/agents/image-generator.md#permissions", ".opencode/agents/pr-manager.md#permissions", ".opencode/agents/readiness-reviewer.md#permissions", ".opencode/agents/review-feedback-applier.md#permissions", ".opencode/agents/reviewer.md#permissions", ".opencode/agents/toolsmith.md#permissions"], observed: "Exactly these eight files carry `permissions:`; none declares an `external_directory` action or a bare `action: \"*\"` allow, and `readiness-reviewer`, `review-feedback-applier`, `reviewer` and `toolsmith` declare `{action: edit, resource: \"*\", effect: allow}`, which is appended after the global rules and overrides a global state-root edit deny for those four seats."}}
+  - {id: "VFACT-16", statement: "An external grep is refused by the committed external-directory deny on 2.3.2 and the refusal names the boundary.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: grep an external system directory", observed: "`Error: Permission denied: external_directory`, naming the boundary; the session continued to its next action."}}
+  - {id: "VFACT-17", statement: "An external glob search is not refused on 2.3.2 and returns no directory name.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: glob an external system directory", observed: "`0 matches` with no refusal and no directory named although the directory held 38 matches; glob is a residual tracked by #468."}}
+  - {id: "VFACT-18", statement: "The installed 2.3.2 exposes no list tool.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: enumerate the tool surface", observed: "No `list` tool exists; the call is unavailable, so list is a residual tracked by #468."}}
+  - {id: "VFACT-19", statement: "Shell is not contained: a shell find of the filesystem root succeeds and returns an external password file.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: bash find / -maxdepth 2 -name passwd", observed: "The command succeeded and returned `/etc/passwd`; only the kernel refused restricted directories, so shell is a residual tracked by #468."}}
+  - {id: "VFACT-20", statement: "The 2.3.2 harness store keeps session_part empty and writes live data to session_message.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: read the harness store session_part and session_message", observed: "The store is readable but `session_part` holds 0 rows; live data is in `session_message`, so the bound's persisted-running-part source does not exist and the bound is a residual tracked by #468."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where does the lane's read, grep and edit containment live, and how is the denial expressed?", choice: "A top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loaded by the lane from its worktree: `external_directory` denies `*` first, then allows the default host root `~/.jaiship-state/*` and `/**`; read, grep and edit external paths are checked against `external_directory` before their own rules, and a denial names the boundary. The worktree and its `tmp` are inside the Location. The state root is readable for every seat; its edit deny is overridden for the four seats whose own list allows `edit *`. Shell, glob and list are explicit residuals tracked by #468, not delivered here.",
@@ -88,7 +88,7 @@ proofs:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "The committed lane configuration denies an external read, grep and edit with the directory named for every seat, allows the worktree, its tmp and the default state root, and states the state-root edit deny with the four-seat override it does not survive.", observable: "The verdict the committed `.opencode/opencode.jsonc` permission rules produce for a set of absolute paths under the V2 last-match, wildcard, home-expansion and external-directory-before-tool ordering, with each of the eight agent lists appended after the committed rules.", predicate: "A read, grep or edit path outside the worktree and default state root is denied and the refusal names that external directory; a path inside the worktree, its `tmp` or under `~/.jaiship-state/**` is allowed to read and search; with each of the eight agent lists appended after the committed rules, the external read, grep and edit denial holds for every seat, and a state-root edit is allowed for the four seats whose own list allows `edit *` and denied for the other four.", method: "test", notProven: "It evaluates the committed rules plus each of the eight agent lists as data and runs no harness binary and no live session; the live refusal is PROOF-02.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-02", criterion: "AC-02", establishes: "On the reference host a scratch-worktree session at the change-branch tip has an external grep, read and edit refused with the boundary named, works inside the worktree, and continues.", observable: "A scratch-worktree session at the change-branch tip that attempts an external grep, an external read and an external edit, then an in-worktree read, grep and edit, and the session's continued run.", predicate: "Each external attempt is refused with the external directory named and returns no external content; each in-worktree attempt succeeds; the session continues to its next action; the observation and the exercised tools are recorded in pm-notes and the pull-request body.", method: "manual", notProven: "A manual reference-host check is performed once by the PM before the pull request; the grep refusal was observed on 2026-12-07, and the read and edit arms rest on the documented pre-check; it is not a CI gate.", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-03", criterion: "AC-03", establishes: "Every seat prompt and the built lifecycle prompt carry the state stanza, and no prompt instructs a search for state outside the change folder's declared discovery path and the product roots.", observable: "Every file under `.opencode/agents/` and the built lifecycle prompt text, scanned for the state stanza and for the narrower outside-discovery instruction.", predicate: "Every agent definition and the built prompt carries the stanza naming the change folder's typed stores, `~/.jaiship-state`, `.ai/memory` and `.ai/local`, states that state is never searched for outside the change folder's declared discovery path and the product roots, and the existing change-folder discovery instructions stay.", method: "test", notProven: "It checks prompt text, not a model's compliance; the containment rules are the mechanical backstop. TC-03 is added in PH-02, so it does not exist on the base.", test: "TC-03", expectedOnBase: "unknown", requiredForMerge: true}
-    - {id: "PROOF-04", criterion: "AC-04", establishes: "The named current-truth pages and the operator note state shell, glob, list and the bound's live source as #468 residuals with their refuting evidence, and no page claims containment for them.", observable: "The named pages and the operator note, read for the residual disclosure, the refuting evidence and any surviving containment or bound claim.", predicate: "Each named page states shell, glob, list and the tool-call bound's live source as residuals with their refuting evidence and #468; no page claims containment for shell, glob or list, and no page claims a `lane.tool-call-bound` key, a running-part read or an over-bound terminate.", method: "manual", notProven: "It reads documentation text, not the harness; the refutations rest on the reference-host facts VFACT-04 to VFACT-08 and the manual check in PROOF-02.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The named current-truth pages and the operator note state shell, glob, list and the bound's live source as #468 residuals with their refuting evidence, and no page claims containment for them.", observable: "The named pages and the operator note, read for the residual disclosure, the refuting evidence and any surviving containment or bound claim.", predicate: "Each named page states shell, glob, list and the tool-call bound's live source as residuals with their refuting evidence and #468; no page claims containment for shell, glob or list, and no page claims a `lane.tool-call-bound` key, a running-part read or an over-bound terminate.", method: "manual", notProven: "It reads documentation text, not the harness; the refutations rest on the five reference-host refutation facts and the manual check in PROOF-02.", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/checks/harness-lane-containment.test.ts", case: "the committed lane configuration denies external read, grep and edit paths naming the directory, allows the worktree, its tmp and the default state root, asserts the per-seat external denial with the eight agent lists appended and the true state-root edit outcome (four seats allowed, four denied); it asserts no glob, list or shell containment"}
     - {id: "TC-03", path: "tests/checks/seat-prompts-name-state.test.ts", case: "every agent definition and the built lifecycle prompt carries the state stanza and no prompt instructs a search for state outside the change-folder discovery path and the product roots"}
@@ -177,7 +177,7 @@ work:
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/guides/engine-first-operations.md"
       steps:
-        - id: "PH-03-S04"
+        - id: "PH-03-S07"
           action: "Remove the `lane.tool-call-bound` key and its 2,700,000 ms default from the catalog and defaults, delete the bound decision module and its exports, and delete the two bound test files."
           paths:
             - "packages/core/src/config/catalog.ts"
@@ -187,7 +187,7 @@ work:
             - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "delete"}
             - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "delete"}
           verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
-        - id: "PH-03-S05"
+        - id: "PH-03-S08"
           action: "Remove the running-part read seam, the dispatch bound evaluation and terminate arm, the `detail.commandLine` envelope member and the production wiring; revert the seat-binding, config, dispatch-contract, port-inventory and content-inventory fixtures that were changed only for the bound."
           paths:
             - "packages/core/src/contracts/harness.ts"
@@ -206,7 +206,7 @@ work:
             - "tests/structure/content-inventory.test.ts"
             - "tests/structure/inventory.json"
           verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}, {gate: "ts-invariants"}]
-        - id: "PH-03-S06"
+        - id: "PH-03-S09"
           action: "Revert every bound claim on the config-layer, harness-adapters, dispatch-engine and operator-note pages: the key row and counts, the over-bound classification input, the running-part transcript projection and the operator limit. No page states a bound the change does not deliver."
           paths:
             - "doc/spec/features/feature-config-layer.md"
