@@ -149,3 +149,47 @@ notes:
       requires-GITHUB_TOKEN lines and exit 0.
     type: risk
     date: "2026-12-08"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (round 1, verdict fail; Pause Required:
+      no). Facets FAIL: spec_completeness, test_traceability,
+      cross_artifact_consistency, plan_doc_update_coverage,
+      plan_code_area_coverage. Facets PASS: ac_quality, plan_coverage,
+      decision_capture, system_spec_consistency, dod_defined. Four material
+      findings: RFIND-01 (plan_code_area_coverage) PH-02 omits
+      packages/core/src/app/queue.ts, where QueueReconcileMutationResult pins
+      kind provider and reconcileSweep drops the carried projection, so DEC-06 and
+      API-03 cannot be delivered from the declared paths; RFIND-02
+      (test_traceability) the ticket's reference-naming requirement is proven only
+      for closeout, not for merge, dispatch and queue reconcile, and DEC-03's
+      source-names assertion has no criterion or obligation; RFIND-03
+      (spec_completeness) requirement 2 is scoped to the observation read, so a
+      401/403 on findMergedDeliveryRequest still yields provider.payload.invalid at
+      exit 2 through closeout's threadStep; RFIND-04 (plan_doc_update_coverage)
+      doc/spec/features/feature-provider-client-seeds.md states the reversed
+      observation-read mapping and is in neither goal.docs nor PH-03. Four
+      non-blocking: RFIND-05 (AC-05 manual versus the delivered error-table-sync
+      checks), RFIND-06 (RSK-05's rate-limit claim is false because GitHub uses
+      403 and 429), RFIND-07 (the security add-on's mapped review and the consumer
+      check's coverage), RFIND-08 (OQ-01 duplicates DEC-01). The verdict record is
+      readiness-review/readiness-iter-1.md; the findings are review finding
+      events. The lane stops here per CEO-D-201: no delivery is started and no
+      remediation pass is run in this prep lane.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      BLOCKER (product defect, outside GH-410's scope): the delivered workflow
+      preflight guard cannot pass for a ticket with no typed block, so the fold
+      cannot leave preflight. The preflight records the typed-block check as
+      verdict skipped in its change.preflight.v1 gate set
+      (packages/cli/src/commands/preflight.ts maps the check status straight to
+      the gate verdict), while gateVerdict requires every check verdict to equal
+      pass (packages/cli/src/production.ts), so preflightPassed is false and
+      workflow next records no preflight completion. Evidence: events.jsonl
+      sequences 7, 9 and 14 all carry typed-block skipped; workflow next GH-410
+      returned state preflight with preflightPassed met false. The fix is a
+      separate change (a skipped preflight check must not fail the guard, or an
+      absent typed block must record pass); do not hand-edit events or add a typed
+      block to the ticket to force the fold. The defect is published as a typed
+      change-arm question so the owner or CEO can decide its home.
+    type: blocker
+    date: "2026-12-08"
