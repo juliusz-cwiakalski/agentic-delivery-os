@@ -1,0 +1,228 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-410"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
+kind: "fix"
+milestone: "M4: Jaiship-native delivery"
+goal:
+  statement: "A command that issues a tracker request names a missing or rejected tracker credential instead of reporting provider.payload.invalid: it refuses before any request with config.credential.missing for an absent credential or provider.auth.rejected for a 401/403, at exit 1, naming the identifier-only source and the operation, while a malformed authenticated answer stays the adapter-local provider.payload.invalid at exit 2."
+  docs:
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-adapter-ports.md"
+    - "doc/spec/features/feature-closeout.md"
+    - "doc/spec/features/feature-scheduling-engine.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-commit-primitive.md"
+    - "doc/spec/features/feature-blockers.md"
+  scope:
+    in:
+      - "Carry the classified credential identity and its identifier-only projection on the GitHub work-item observation read, beside the normalized work item."
+      - "Map a tracker 401/403 to provider.auth.rejected and keep a malformed authenticated 200 as provider.payload.invalid."
+      - "Render a trusted, source-named credential refusal from closeout and queue reconcile at exit 1 with zero requests."
+      - "Prove every tracker-reading acting surface classifies identically and every non-reading surface issues zero tracker requests."
+      - "Reconcile the result-contract, adapter-ports, closeout, scheduling, workflow, commit and blockers pages and record the lockstep changeset."
+    interfaces:
+      - {id: "API-01", surface: "GithubClient.readWorkItemObservation and listBlockedByDependents", impact: "modified", contract: "A credential resolution failure carries config.credential.missing with its identifier-only source/reason/remedy projection on the invalid observation; a 401/403 carries provider.auth.rejected; a malformed authenticated 2xx stays invalid with no credential code."}
+      - {id: "API-02", surface: "closeout refusal for a tracker credential failure", impact: "modified", contract: "Exits 1 with config.credential.missing (absence) or provider.auth.rejected (401/403), names the identifier-only source and the closeout target read, sends zero requests, and never returns provider.payload.invalid for a credential failure."}
+      - {id: "API-03", surface: "queue reconcile tracker read", impact: "modified", contract: "Surfaces the carried credential code at its declared domain kind and exit, with a bounded identifier-only summary naming the source, and appends nothing."}
+  nonGoals:
+    - {id: "NG-01", statement: "No legacy definitions installer work (#415)."}
+    - {id: "NG-02", statement: "No pm-liveness flake work and no queue orphan-lease work."}
+    - {id: "NG-03", statement: "No cloud or private-part surface, name, or dependency."}
+    - {id: "NG-04", statement: "No new credential strategy or store and no change to ADR-0014; the resolution path itself is unchanged."}
+    - {id: "NG-05", statement: "No new error-table row; config.credential.missing and provider.auth.rejected are reused."}
+    - {id: "NG-06", statement: "No change to status behaviour and no change to commit or blockers, which read no tracker surface."}
+    - {id: "NG-07", statement: "No CI workflow, CI job, or CI-topology pin change."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given the declared tracker credential reference github-read resolves as absent (GITHUB_TOKEN unset or empty), when closeout runs against a change whose tracker work item must be read, then it exits 1 with config.credential.missing before any provider request, the refusal names the source literal:GITHUB_TOKEN and the closeout target read with no credential value, and the injected counting transport records zero requests."}
+  - {id: "AC-02", type: "example", statement: "Given a GitHub fixture transport, when the work-item read answers 401 or 403 then the observation carries provider.auth.rejected and the command refuses at exit 1 with that identity, never provider.payload.invalid; when an authenticated read answers a malformed 200 then the observation stays invalid with no credential code and the command refuses with the adapter-local provider.payload.invalid at exit 2."}
+  - {id: "AC-03", type: "example", statement: "Given any tracker read whose declared credential resolves as absent or empty, when the client builds the request, then no request reaches the transport without a bearer and the counting transport records zero requests."}
+  - {id: "AC-04", type: "example", statement: "Given each acting surface driven with an absent tracker credential and a counting transport, then every command that issues a tracker request (closeout, merge, dispatch, queue reconcile) classifies the failure identically as a credential identity at exit 1 with zero requests, commit and blockers issue zero tracker requests and are unaffected, and the read-only workflow guard read and status degrade to unknown at exit 0."}
+  - {id: "AC-05", type: "example", statement: "Given the documented error table and the exit taxonomy, when the change lands, then config.credential.missing and provider.auth.rejected are documented as the credential identities at exit 1, provider.payload.invalid remains the adapter-local platform identity at exit 2, and no new error-table row is added."}
+  - {id: "AC-06", type: "example", statement: "Given the tracker credential is absent, when status runs, then it still exits 0 and each affected section prints requires GITHUB_TOKEN (github-read) as on the base."}
+facts:
+  - {id: "VFACT-01", statement: "The environment credential port fails an absent or empty value as config.credential.missing with reason variable-absent.",
+     check: {kind: "read", target: "packages/adapters/src/credentials/index.ts#materialFrom", observed: "value undefined or empty returns credentialMissing(sourceKey, variable-absent); the source identity of a literal key is literal:GITHUB_TOKEN."}}
+  - {id: "VFACT-02", statement: "The GitHub client resolves the bearer before it sends, so no request leaves with an absent bearer today.",
+     check: {kind: "read", target: "packages/adapters/src/github/client.ts#authorizedHeaders", observed: "Every get, send and read path calls authorizedHeaders first and returns the resolution failure before constructing a request."}}
+  - {id: "VFACT-03", statement: "The GitHub observation read drops the classified identity on a credential resolution failure.",
+     check: {kind: "read", target: ["packages/adapters/src/github/client.ts#readObservation", "packages/adapters/src/github/client.ts#listBlockedByDependents"], observed: "Both return {observation: invalid, detail: headers.code} and set no optional code field."}}
+  - {id: "VFACT-04", statement: "The primitive GitHub read maps every non-2xx, including 401 and 403, to the adapter-local payload failure with its httpStatus.",
+     check: {kind: "read", target: ["packages/adapters/src/github/client.ts#get", "packages/adapters/src/github/client.ts#send"], observed: "Any status outside 200-299 becomes providerPayloadFailure(detail, response.status); 404 alone is provider.not-found on get."}}
+  - {id: "VFACT-05", statement: "GitHub normalization maps a non-2xx work-item answer, including 401 and 403, to an invalid observation with no code.",
+     check: {kind: "read", target: "packages/adapters/src/github/normalize.ts#normalizeWorkItemObservation", observed: "status outside 200-299 returns {observation: invalid, detail: GitHub returned HTTP <status>} with no code field."}}
+  - {id: "VFACT-06", statement: "The closeout observation union already carries an optional preserved classified identity on its invalid variant.",
+     check: {kind: "read", target: "packages/core/src/contracts/closeout.ts#CloseoutReadObservation", observed: "The invalid variant carries detail and an optional code documented as a preserved classified identity such as a credential/config failure."}}
+  - {id: "VFACT-07", statement: "The closeout domain maps an invalid observation with no code to provider.payload.invalid.",
+     check: {kind: "read", target: "packages/core/src/domain/closeout.ts#ticketStep", observed: "observation invalid returns would-refuse with reason provider.payload.invalid."}}
+  - {id: "VFACT-08", statement: "The production closeout plan already throws the carried code identity before the domain step runs.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#planFacts", observed: "When the invalid observation carries a code other than provider.payload.invalid, it resolves the code to its error-table row and throws kind plus code."}}
+  - {id: "VFACT-09", statement: "Queue reconcile surfaces the observation code when present and otherwise provider.outage.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#readTrackerDeliveryState", observed: "An invalid observation returns failureCode observation.code when defined, else provider.outage."}}
+  - {id: "VFACT-10", statement: "The queue reconcile edge hardcodes the provider kind for a tracker read failure, so a config code would be contained at exit 2.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#reconcileQueueEntries", observed: "A failed sweep with kind provider returns {ok: false, kind: provider, code: swept.code}; a config.credential.missing code under the provider kind is contained as fallback.internal."}}
+  - {id: "VFACT-11", statement: "Merge already maps the credential identities to exit 1.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#mergeReadCodeOf", observed: "config.credential.missing and provider.auth.rejected pass through; provider.payload.invalid with httpStatus 401 or 403 becomes provider.auth.rejected; every other fault defaults to provider.outage."}}
+  - {id: "VFACT-12", statement: "config.credential.missing is an error-table row while provider.payload.invalid is adapter-local and is not a row.",
+     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts#ERROR_TABLE", observed: "config.credential.missing is declared (config, user, not_landed, user-validation, exit 1); provider.payload.invalid appears in no row and is projected platform-provider at exit 2 by the classifier."}}
+  - {id: "VFACT-13", statement: "status renders its credential prerequisite as a name-only suffix and exits 0.",
+     check: {kind: "read", target: "packages/core/src/domain/status.ts#prerequisiteSuffix", observed: "The human digest appends ' | requires <sourceKey> (<referenceName>)'; with GITHUB_TOKEN absent status exits 0 and prints requires GITHUB_TOKEN (github-read)."}}
+  - {id: "VFACT-14", statement: "Dispatch admission already refuses an absent truth-read credential before any session.",
+     check: {kind: "read", target: "doc/quality/test-specs/test-spec-dispatch-engine.md#Scenario: admission preflight and read classification", observed: "An unresolvable truth-read credential refuses pre-session with config.credential.missing at exit 1, names the reference, issues zero provider requests, and a 401/403 on the admission read maps to provider.auth.rejected."}}
+  - {id: "VFACT-15", statement: "commit and blockers compose no tracker client at this tip.",
+     check: {kind: "read", target: ["packages/cli/src/commands/commit.ts#CommitCommandRuntime", "packages/cli/src/commands/blockers.ts#BlockersCommandRuntime"], observed: "Neither runtime type declares a tracker read, a provider client, or a credential port; commit reads the plan and state and blockers reads the change open-items store."}}
+  - {id: "VFACT-16", statement: "The workflow guard read treats a non-observed tracker answer as unknown and never refuses.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#ticketBound", observed: "An observed work item reads true, a not-found reads false, and every other outcome returns undefined inside a try/catch."}}
+  - {id: "VFACT-17", statement: "The delivered Jira observation read already carries the non-payload failure code, which is the pattern this change mirrors for GitHub.",
+     check: {kind: "read", target: "packages/adapters/src/jira/client.ts#readObservation", observed: "A resolution failure returns invalid with detail and with code set to the failure code whenever it is not provider.payload.invalid."}}
+  - {id: "VFACT-18", statement: "The admission harness composes the real production program over an injected credential port and provider transport and records every request URL.",
+     check: {kind: "read", target: "tests/fixtures/dispatch/admission.ts#createAdmissionHarness", observed: "createProductionComposer receives the counted credential port, the githubTransport and the git child runner; run returns requests, credentialResolutions, spawns, leases and attempts."}}
+  - {id: "VFACT-19", statement: "The existing GitHub closeout suite pins 401, 403 and 500 as invalid and is the carrier this change updates.",
+     check: {kind: "read", target: "tests/behaviour/providers/github-closeout.test.ts#401/403/500 are invalid, not an unavailable surface", observed: "The case asserts observation invalid for each of 401, 403 and 500 with no credential code."}}
+  - {id: "VFACT-20", statement: "The result-contract page currently states the mapping this change reverses for 401 and 403.",
+     check: {kind: "read", target: "doc/spec/features/feature-result-contract.md#Documented error table", observed: "The page states an authentication, transport, or server failure on a non-404 provider read maps to provider.payload.invalid, while a credential-port resolution failure remains config.credential.missing."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which identity does an unauthenticated tracker answer (401 or 403) carry?", choice: "provider.auth.rejected at exit 1, while an absent credential stays config.credential.missing.",
+   why: "The error table reserves config.credential.missing for a credential that did not resolve and provider.auth.rejected for a rejected one; dispatch (TDR-0019) and the merge landing map already use provider.auth.rejected for 401/403.", consequences: ["401/403 exit 1 and are never provider.payload.invalid.", "A missing credential keeps config.credential.missing.", "Both are credential identities and neither is a new row."], status: "accepted"}
+  - {id: "DEC-02", question: "Where is the classified identity carried?", choice: "On the observation read (readObservation, normalizeWorkItemObservation, listBlockedByDependents) as code plus the identifier-only source/reason/remedy projection, while get and send keep provider.payload.invalid with httpStatus for their delivered consumers.",
+   why: "This is the least invasive seam, mirrors the delivered Jira observation read, and preserves the merge and dispatch mappings that already read httpStatus.", consequences: ["closeout and queue reconcile observe the code and its projection.", "merge and dispatch keep their delivered classification without a rewrite.", "A malformed authenticated 200 keeps no credential code."], status: "accepted"}
+  - {id: "DEC-03", question: "How does the refusal name the reference and the scope?", choice: "The closeout and queue reconcile paths render a bounded, identifier-only summary naming the source (literal:GITHUB_TOKEN) and the operation; config.credential.missing carries the trusted-refusal marker so the classifier forwards it.",
+   why: "The generic table summary names neither the source nor the operation, and the trusted-refusal marker is the delivered mechanism for a bounded credential summary.", consequences: ["The envelope names the source and the operation and carries no credential value.", "The marker is honoured only for config.credential.missing; provider.auth.rejected is not config-shaped.", "A test asserts the source appears."], status: "accepted"}
+  - {id: "DEC-04", question: "Which surfaces does this change touch, given the ticket names more than read the tracker?", choice: "closeout, merge, dispatch and queue reconcile classify the credential failure; commit and blockers issue no tracker request and are proven to issue zero; the workflow guard read and status degrade to unknown at exit 0.",
+   why: "The delivered tree shows commit and blockers compose no tracker client and workflow's ticket-bound read is optional guard evidence that already degrades; inventing a refusal there would change unrelated behaviour.", consequences: ["The criterion covers only commands that issue a tracker request.", "A fact records the non-reading surfaces and the degrading ones.", "No refusal is invented for a command that reads no tracker."], status: "accepted"}
+  - {id: "DEC-05", question: "Does the change add an error-table row?", choice: "No; config.credential.missing and provider.auth.rejected are reused.",
+   why: "Both rows exist at exit 1 and the ticket asks that the taxonomy and table document the mapping, not that a new identity is minted.", consequences: ["The machine and documented row counts are unchanged.", "The table sync check stays green.", "provider.payload.invalid remains adapter-local and outside the table."], status: "accepted"}
+  - {id: "DEC-06", question: "How is the queue reconcile domain-kind gap closed?", choice: "The queue edge resolves the carried code's declared domain kind instead of hardcoding provider, and forwards the bounded summary.",
+   why: "A config code under the provider kind is contained as fallback.internal at exit 2, which would hide the credential identity the ticket requires.", consequences: ["queue reconcile exits 1 with the credential identity.", "The queue failure type gains an optional summary and trusted marker.", "A test asserts the queue reconcile exit and code."], status: "accepted"}
+  - {id: "DEC-07", question: "How are the security flag's acceptance-first and zero-request add-ons discharged?", choice: "PH-01, with executor acceptance-author, authors the command-level acceptance cases and the zero-request proof before PH-02 implements; PH-03 reconciles the docs and records the release.",
+   why: "The security add-on requires acceptance tests written before the coder, and the zero-request proof is a command-level fixture over an injected credential port and counting transport.", consequences: ["The acceptance cases are red on the base for the GitHub defect and green after PH-02.", "The phase verifies use ts-typecheck until PH-03's ts-aggregate so an admission is never run over the authored-red window.", "PH-01..PH-03 run in one invocation; a resumed lane revises the expectation before admission."], status: "accepted"}
+  - {id: "DEC-08", question: "Which current-truth pages does the doc phase reconcile?", choice: "feature-result-contract, feature-adapter-ports, feature-closeout, feature-scheduling-engine, feature-workflow-family, feature-commit-primitive and feature-blockers.",
+   why: "These pages state the read mapping or the no-tracker-read fact; feature-merge-verify-deploy, feature-config-layer and nonfunctional already state the delivered credential behaviour and are read for consistency rather than edited.", consequences: ["The result-contract page's contrary 401/403 sentence is rewritten.", "The queue reconcile page adds config.credential.missing to its identity list.", "The commit and blockers pages state that they read no tracker surface."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Which identity does a 401 or 403 from the tracker carry?",
+   default: "provider.auth.rejected, the delivered rejected-credential row at exit 1; a missing credential keeps config.credential.missing and neither is provider.payload.invalid."}
+  - {id: "OQ-02", question: "Does workflow next refuse when the tracker credential is absent?",
+   default: "No; its tracker read is optional guard evidence and degrades to unknown at exit 0, exactly as status does."}
+  - {id: "OQ-03", question: "Are commit and blockers exempt from the refusal?",
+   default: "Yes; they issue no tracker request at this tip, so the criterion proves zero tracker requests and no credential resolution rather than inventing a refusal."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "closeout refuses a missing tracker credential before any request and names the source and operation.", observable: "The closeout envelope and the injected transport's request log for a change whose tracker read needs github-read, run through the production composition with a missing credential port.", predicate: "exit 1; error.code config.credential.missing; the summary names literal:GITHUB_TOKEN and the closeout target read; transport.requests is empty; no credential value appears.", method: "test", notProven: "That a closeout run against every provider names the source identically; the GitHub composition is the observable.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A 401 or 403 is a credential rejection and a malformed authenticated 200 stays a payload failure.", observable: "The observation and the command envelope for a planted 401, a planted 403 and a planted malformed 200 over the GitHub fixture transport.", predicate: "401 and 403 carry provider.auth.rejected and exit 1; the malformed 200 carries no credential code and exits 2 as provider.payload.invalid.", method: "test", notProven: "That every upstream proxy reports an expired token as 401 or 403.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "No request leaves without a resolved bearer.", observable: "The counting transport's request log for each client read with an absent or empty credential.", predicate: "requests is empty and no request carries an absent or empty Authorization header.", method: "test", notProven: "A direct caller that builds its own headers outside the client.", test: "TC-03", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Every tracker-reading acting surface classifies the credential failure identically, and the non-reading surfaces stay unaffected.", observable: "One command run per surface with an absent credential and a counting transport, through the production composition.", predicate: "closeout, merge, dispatch and queue reconcile each exit 1 with the credential identity and zero requests; commit and blockers record zero requests and no credential resolution; workflow and status exit 0 with unknown guard or digest evidence.", method: "test", notProven: "A command outside the shipped composition or a mode that does not read the tracker.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The exit taxonomy and the documented error table carry the credential mapping without a new row.", observable: "The documented error table and the exit projection in feature-result-contract.md, read beside ERROR_TABLE.", predicate: "config.credential.missing and provider.auth.rejected read as exit 1; provider.payload.invalid reads as adapter-local platform-provider at exit 2; the row count is unchanged.", method: "manual", notProven: "A reader outside this repository's documentation.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "status keeps its current degrade-with-a-reason behaviour.", observable: "The status machine digest and human digest with the tracker credential absent.", predicate: "exit 0; nine sections; affected sections carry credentialPrerequisite {github-read, GITHUB_TOKEN}; the human line reads requires GITHUB_TOKEN (github-read).", method: "test", notProven: "A section whose source does not depend on the credential.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/acceptance/tracker-credential.acceptance.test.ts", case: "closeout refuses a missing tracker credential with the source named, exit 1, config.credential.missing, and zero requests"}
+    - {id: "TC-02", path: "tests/behaviour/providers/github-credential-classification.test.ts", case: "401 and 403 carry provider.auth.rejected at exit 1 and a malformed authenticated 200 stays provider.payload.invalid at exit 2"}
+    - {id: "TC-03", path: "tests/behaviour/providers/github-credential-classification.test.ts", case: "no request leaves with an absent or empty bearer and the counting transport records zero requests"}
+    - {id: "TC-04", path: "tests/acceptance/tracker-credential.acceptance.test.ts", case: "every tracker-reading acting surface classifies a credential failure identically, commit and blockers issue zero tracker requests, and workflow and status degrade at exit 0"}
+    - {id: "TC-06", path: "tests/behaviour/status-credential-prerequisite.test.ts", case: "status degrades with requires GITHUB_TOKEN (github-read) at exit 0"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Author the tracker credential acceptance cases first"
+      goal: "The command-level acceptance cases and the zero-request proof exist before the coder changes behaviour."
+      criteria: ["AC-01", "AC-03", "AC-04"]
+      paths:
+        - {path: "tests/acceptance/tracker-credential.acceptance.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Author the command-level acceptance cases: closeout and queue reconcile with a missing credential and a counting transport exit 1 naming the source with zero requests, and the surface inventory drives merge, dispatch, commit, blockers, workflow and status."
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Classify the tracker credential failure at the observation"
+      goal: "The GitHub observation carries the credential identity and its projection, and closeout and queue reconcile refuse with exit 1 and a source-named summary."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      paths:
+        - "packages/adapters/src/github/client.ts"
+        - "packages/adapters/src/github/normalize.ts"
+        - "packages/core/src/contracts/closeout.ts"
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/queue.ts"
+        - {path: "tests/behaviour/providers/github-credential-classification.test.ts", edit: "add"}
+        - "tests/behaviour/providers/github-closeout.test.ts"
+        - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Carry the classified identity and its identifier-only projection on readObservation and listBlockedByDependents, map 401/403 to provider.auth.rejected in normalizeWorkItemObservation, and keep a malformed authenticated 200 as an invalid observation with no credential code."
+          paths:
+            - "packages/adapters/src/github/client.ts"
+            - "packages/adapters/src/github/normalize.ts"
+            - "packages/core/src/contracts/closeout.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S02"
+          action: "Render a trusted, source-named credential refusal from the closeout read and the queue reconcile path, and resolve the carried code's declared domain kind at the queue edge."
+          paths:
+            - "packages/core/src/contracts/queue.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/commands/queue.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S03"
+          action: "Update the 401/403 carrier and add the behaviour tests for 401, 403, malformed 200, zero request and queue reconcile classification."
+          paths:
+            - "tests/behaviour/providers/github-closeout.test.ts"
+            - {path: "tests/behaviour/providers/github-credential-classification.test.ts", edit: "add"}
+            - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
+          verify: [{cite: "cmd-github-closeout"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Reconcile the tracker credential docs and record the release"
+      goal: "The current-truth pages state the missing and rejected credential mapping, the non-reading surfaces, and the lockstep changeset exists."
+      criteria: ["AC-05", "AC-06"]
+      paths:
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-adapter-ports.md"
+        - "doc/spec/features/feature-closeout.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-blockers.md"
+        - {path: ".changeset/gh-410-tracker-credential-missing-classification-minor.md", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Reconcile the result-contract, adapter-ports, closeout and scheduling pages with the missing and rejected credential mapping, and state the no-tracker-read fact on the workflow, commit and blockers pages."
+          paths:
+            - "doc/spec/features/feature-result-contract.md"
+            - "doc/spec/features/feature-adapter-ports.md"
+            - "doc/spec/features/feature-closeout.md"
+            - "doc/spec/features/feature-scheduling-engine.md"
+            - "doc/spec/features/feature-workflow-family.md"
+            - "doc/spec/features/feature-commit-primitive.md"
+            - "doc/spec/features/feature-blockers.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-03-S02"
+          action: "Add the lockstep minor changeset for the five fixed packages."
+          paths:
+            - {path: ".changeset/gh-410-tracker-credential-missing-classification-minor.md", edit: "add"}
+          verify: [{gate: "ts-publish-guard"}]
+      verify: [{gate: "ts-aggregate"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-github-closeout", spec: {argv: ["bun", "test", "tests/behaviour/providers/github-closeout.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "credential-identities", readBy: ["coder", "reviewer"], text: "Two existing rows carry the credential failure: config.credential.missing (config, user, not_landed, user-validation, exit 1) for an absent or empty value, and provider.auth.rejected (provider, user, not_landed, user-validation, exit 1) for a 401 or 403. provider.payload.invalid is adapter-local at exit 2 and stays the identity for a malformed authenticated payload. The observation carries the code plus the identifier-only source, reason and remedy; the primitive get and send keep provider.payload.invalid with httpStatus, so merge and dispatch keep their delivered mapping. The closeout and queue reconcile refusal names the source (literal:GITHUB_TOKEN) and the operation; the config summary is forwarded only with the trusted-refusal marker. The queue edge must resolve the carried code's declared domain kind, because a config code under the provider kind is contained as fallback.internal at exit 2."}
+  - {name: "acceptance-first-window", readBy: ["coder", "reviewer", "pm"], text: "PH-01, with executor acceptance-author, writes tests/acceptance/tracker-credential.acceptance.test.ts before PH-02 changes code. Those cases are red on the base for the GitHub defect and green after PH-02. The phase and step verifies use ts-typecheck until PH-03, whose verify is ts-aggregate; run PH-01..PH-03 in one invocation so the delivery admission is taken before the authored-red file exists. If a lane resumes at PH-02, the PM revises the verify expectation or records the authored-red window before admission. The zero-request proof uses the injected credential port and counting transport from tests/fixtures/dispatch/admission.ts, never a live token or network."}
+  - {name: "surface-inventory", readBy: ["reviewer"], text: "The delivered tree shows which commands actually read the tracker: closeout reads the work-item observation; merge reads the work item, the open-request list, the request detail and the check runs; dispatch's admission preflight reads the work item and already refuses a missing credential pre-session; queue reconcile reads one work-item observation per examined entry. commit reads the plan and state only; blockers reads the change open-items store only; workflow's ticket-bound guard read treats a non-observed answer as unknown and never refuses; status degrades with requires GITHUB_TOKEN (github-read) at exit 0. The greenfield criterion therefore requires a refusal only where a tracker request is issued, and proves zero tracker requests where none is."}
