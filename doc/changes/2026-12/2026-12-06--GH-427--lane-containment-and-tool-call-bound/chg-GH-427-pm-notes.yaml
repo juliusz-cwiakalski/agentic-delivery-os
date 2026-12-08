@@ -577,3 +577,17 @@ notes:
       scope was changed."
     type: info
     date: "2026-12-08"
+  - text: "Final PH-04 state at HEAD 29639dc6b. The full ts-aggregate re-ran green
+      on the committed tree: lint/format/typecheck/build pass, bun battery
+      15138 pass / 4 skip / 0 fail across 1786 files in 1612.28 s, boundaries,
+      memory, forbidden-literals, new-code-naming, vocabulary-prose,
+      namespace-tree, id-prefix-register, prompt-conformance, help-guide and
+      exports-parity all pass. doc-distribution-guard pass (96 docs). The
+      worktree is clean of the coder's changes; one untracked file,
+      readiness-review/readiness-iter-5.md, was created by the concurrent
+      readiness gate and is left for the PM, not staged by the commit
+      primitive. PH-03 and PH-04 are delivered; the change is NOT_READY on
+      readiness iteration 5 for the contract and decision-record items named in
+      the follow-up note above, which the coder may not revise."
+    type: info
+    date: "2026-12-08"
