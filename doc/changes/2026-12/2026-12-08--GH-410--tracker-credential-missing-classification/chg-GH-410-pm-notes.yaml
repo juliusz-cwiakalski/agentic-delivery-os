@@ -208,3 +208,21 @@ notes:
       no delivery, no sync, no PR.
     type: decision
     date: "2026-12-08"
+  - text: >-
+      DoR iteration 3 verdict: READY (round 3 pass; Pause Required: no). All
+      readiness findings are settled: RFIND-01..12 closed by the pass verdict and
+      the new non-blocking RFIND-13 accepted by the PM as a precision nit (PH-02
+      already declares packages/cli/src/edge.ts and PH-02-S02 includes it, so the
+      closeout write bridge is in scope). The contract is revision 25 with 9
+      criteria, 26 facts, 14 decisions, 9 obligations/proofs, 8 tests and 3
+      phases. Gate evidence: `jaiship lint change GH-410` pass (reachedStep
+      measures), `jaiship preflight GH-410` pass (7 checks, 0 misses, 6 commands
+      green including the 16-file consumer check), and `jaiship plan validate
+      GH-410` valid. The workflow fold remains at preflight because the delivered
+      guard treats a skipped typed-block check as a failed preflight; the owner
+      approved fixing that separately (#473) and DEC-12 records the decision. The
+      DoR is therefore completed from the plan validate, preflight and lint change
+      evidence, not from a pre_code_read fold completion. This lane remains
+      prep-only: no delivery, no sync, no PR.
+    type: decision
+    date: "2026-12-09"
