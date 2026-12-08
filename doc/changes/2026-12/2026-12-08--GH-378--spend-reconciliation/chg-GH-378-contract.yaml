@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
@@ -436,7 +436,13 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The reconciliation read, the closeout capture append and the park append share one state-store fence, so a busy fence refuses a whole write rather than a single field.", mitigation: "The write stays all-or-nothing and the refused writer retries; PH-07-S02 rehearses the race and asserts the loser's state.lock.busy and its landing on retry."}
+    - {id: "RSK-02", statement: "One closed-set member moves five pinned sets, a taxonomy row, two evidence allowlists and every carrier fixture at once, so a single missed pin makes the change incoherent.", mitigation: "PH-01 moves the constants and all their pins in one phase, and its verify runs the structure suite, which fails by name on the pin that disagrees."}
+    - {id: "RSK-03", statement: "A verify command that cites a new test path fails on the base tree, because preflight executes every cited command on the merge base.", mitigation: "New test files are declared in proofs only; every verify slot cites a command that exists on the base and matches the allowlist prefix at an argument boundary."}
+    - {id: "RSK-04", statement: "The capture builder and the identity-only projection can diverge if only one of them is moved to the usage-row bound.", mitigation: "Both read paths use the same builder, and TC-10 and the harness suite assert their parity on the same fixture session."}
+    - {id: "RSK-05", statement: "The tool-count source stays absent, so the unconditional no-tool-source warning and the empty tool counts survive this change as a recorded residual.", mitigation: "Recorded as NG-03 and DEC-07; the next harness-capture change owns the store shape and reads it only after it is recorded."}
+    - {id: "RSK-06", statement: "A fail-closed budget gate can park deliveries while the reconciliation reads outside tolerance, including deliveries that would otherwise proceed.", mitigation: "The park carries the typed cause, the declared reconciliation bound and the reevaluation cap, so it clears on its own and never becomes a terminal refusal."}
 notes:
   - {name: "verify-on-base", readBy: ["coder"], text: "Every verify command is an existing repository gate or an existing test path, because the preflight executes each cited command on the base. A new test file belongs in proofs only. This worktree's launcher runs packages/cli/bin/jaiship.ts and resolves @delivery-os/* to packages/*/dist, so after any step that adds or changes an exported symbol run a build before the next jaiship call in the lane; a build is not on the command allowlist and must never be cited as a verify command."}
   - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "Four ticket causes map onto this change as DEC-07 states. The per-session row bound lands in PH-04, the never-priced cost lands in PH-02 as the unit and basis rule, and the held-identities-only capture is answered by the reconciled basis rather than by a store scan, because the delivered contract forbids a second measurement path. The tool-count cause is a recorded residual: the store fixture declares a session_part table but no tool-part payload shape, so reading it would invent one. The lane dimension stays disclosed absent because no substrate records a lane for a spawned session; OQ-01 carries the default and the follow-up."}
