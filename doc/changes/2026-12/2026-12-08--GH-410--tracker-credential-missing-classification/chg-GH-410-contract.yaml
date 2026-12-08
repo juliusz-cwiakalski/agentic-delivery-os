@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 18
-generatedBy: "contract set@0.1.0"
+revision: 19
+generatedBy: "contract revise@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -93,8 +93,8 @@ facts:
      check: {kind: "read", target: ["packages/core/src/app/queue.ts#QueueReconcileMutationResult", "packages/core/src/app/queue.ts#reconcileSweep"], observed: "The failed variant is {ok: false, kind: provider, code: string}; reconcileSweep returns that shape from read.failureCode and carries no summary, source, reason or remedy."}}
   - {id: "VFACT-22", statement: "The merged-request read and the comment-resolution step discard a 401/403 as provider.payload.invalid.",
      check: {kind: "read", target: ["packages/adapters/src/github/client.ts#findMergedDeliveryRequest", "packages/core/src/domain/closeout.ts#threadStep"], observed: "A get payload failure returns {observation: invalid, detail} with no code; threadStep maps an invalid merged request to provider.payload.invalid at exit 2."}}
-  - {id: "VFACT-23", statement: "The provider read and write failure union has no rejected-credential variant, so get and send cannot carry provider.auth.rejected today.",
-     check: {kind: "read", target: "packages/adapters/src/io/provider-transport.ts#ProviderReadFailure", observed: "The union is CredentialResolutionFailure, ProviderPayloadFailure and ProviderNotFoundFailure; no provider.auth.rejected constructor exists and get and send return providerPayloadFailure for every non-2xx including 401/403."}}
+  - {id: "VFACT-23", statement: "The provider read and write failure union has no rejected-credential variant, so get and send keep provider.payload.invalid with httpStatus and the 401/403 classification lives at the acting-command edges.",
+     check: {kind: "read", target: "packages/adapters/src/io/provider-transport.ts#ProviderReadFailure", observed: "The union is CredentialResolutionFailure, ProviderPayloadFailure and ProviderNotFoundFailure; no provider.auth.rejected constructor exists and get and send return providerPayloadFailure for every non-2xx including 401/403, so the primitive stays unchanged."}}
   - {id: "VFACT-24", statement: "A failed closeout step maps to closeout.write.failed regardless of the provider failure.",
      check: {kind: "read", target: "packages/core/src/domain/closeout.ts#runCloseout", observed: "When any step outcome is failed the command returns {kind: closeout, code: closeout.write.failed} at exit 2, so a write 401/403 never surfaces the credential identity."}}
 decisions:
