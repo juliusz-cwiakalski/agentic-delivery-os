@@ -11,6 +11,11 @@
  * progress it names the guarded producer (`workflow next`) or the step events
  * (`step done`). A planted violation proves the scanner is not vacuous, and the
  * generated plugin is checked to mirror each source definition.
+ *
+ * The same file guards the CLI-invocation block: every definition whose body
+ * teaches a delivery command opens with it, and no imperative cue is followed by
+ * a bare family (`run \`workflow next\``), because a family alone is not a
+ * command an agent can run.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -151,5 +156,142 @@ describe("TC-34 the generated plugin mirrors its source definitions", () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * The definitions whose body teaches a delivery command: the ten lifecycle
+ * agents and the six command wrappers. Each carries the CLI-invocation block as
+ * its first body element, so an agent copying one line into a shell runs the
+ * product binary rather than a bare family.
+ */
+const CLI_INVOCATION_DEFINITIONS = [
+  ".opencode/agents/contract-author.md",
+  ".opencode/agents/pm.md",
+  ".opencode/agents/coder.md",
+  ".opencode/agents/readiness-reviewer.md",
+  ".opencode/agents/reviewer.md",
+  ".opencode/agents/acceptance-author.md",
+  ".opencode/agents/doc-syncer.md",
+  ".opencode/agents/committer.md",
+  ".opencode/agents/ceo.md",
+  ".opencode/agents/ceo-assistant.md",
+  ".opencode/commands/write-contract.md",
+  ".opencode/commands/check-readiness.md",
+  ".opencode/commands/run-plan.md",
+  ".opencode/commands/review.md",
+  ".opencode/commands/review-deep.md",
+  ".opencode/commands/sync-docs.md",
+] as const;
+
+/** The block's opening tag: absent means the definition teaches a bare family nowhere guarded. */
+const CLI_INVOCATION_OPEN = "<cli_invocation>";
+
+/** The four elements a complete block carries; a truncated copy keeps the tag and loses the rule. */
+const CLI_INVOCATION_ELEMENTS = ["<binary>", "<prefix>", "<help>", "<efficiency>"] as const;
+
+/**
+ * The literal scan from the correction: case-sensitive, so it reads the
+ * mid-sentence form only.
+ */
+const BARE_FAMILY_AFTER_CUE =
+  /(?:run|invoke|execute|call|record|use|with|via)\s+`?(?:contract|context|workflow|step|review|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/u;
+
+/**
+ * The same question with the blind spot closed: it requires the backtick and
+ * ignores case, because the bare forms this guards against opened their
+ * sentences ("Run `contract set ...`"), which the literal scan cannot see.
+ */
+const BACKTICKED_BARE_FAMILY_AFTER_CUE =
+  /(?:run|invoke|execute|call|record|use|with|via)\s+`(?:contract|context|workflow|step|review|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/iu;
+
+/**
+ * Both tripwires read one line at a time: a construction split across lines is
+ * out of reach, and that is the documented limit of a tripwire.
+ */
+const BARE_FAMILY_TRIPWIRES = [
+  { name: "a bare family after an imperative cue", pattern: BARE_FAMILY_AFTER_CUE },
+  {
+    name: "a backticked bare family after an imperative cue",
+    pattern: BACKTICKED_BARE_FAMILY_AFTER_CUE,
+  },
+] as const;
+
+/** The first non-blank line after the frontmatter: the definition's first body element. */
+const firstBodyElement = (text: string): string => {
+  const lines = text.split("\n");
+  const close = lines.indexOf("---", 1);
+  const body = close < 0 ? lines : lines.slice(close + 1);
+  return body.find((line) => line.trim().length > 0) ?? "";
+};
+
+/** What keeps a definition from naming the binary: a missing or partial block, or a bare invocation. */
+const cliInvocationOffences = (text: string): readonly string[] => {
+  const offences: string[] = [];
+  if (firstBodyElement(text) !== CLI_INVOCATION_OPEN) {
+    offences.push("does not open its body with the CLI-invocation block");
+  }
+  for (const element of CLI_INVOCATION_ELEMENTS) {
+    if (!text.includes(element)) offences.push(`the CLI-invocation block lacks ${element}`);
+  }
+  for (const [index, line] of text.split("\n").entries()) {
+    for (const tripwire of BARE_FAMILY_TRIPWIRES) {
+      if (tripwire.pattern.test(line)) {
+        offences.push(`line ${index + 1} carries ${tripwire.name}`);
+      }
+    }
+  }
+  return offences;
+};
+
+describe("TC-34 every delivery definition names the binary it invokes", () => {
+  test("each delivery definition opens with the complete CLI-invocation block", () => {
+    const failures: string[] = [];
+    for (const path of CLI_INVOCATION_DEFINITIONS) {
+      for (const offence of cliInvocationOffences(read(path))) failures.push(`${path}: ${offence}`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no definition, affected or not, teaches a backticked family without its binary", () => {
+    const failures: string[] = [];
+    for (const path of definitionPaths()) {
+      const lines = read(path).split("\n");
+      for (const [index, line] of lines.entries()) {
+        if (BACKTICKED_BARE_FAMILY_AFTER_CUE.test(line)) {
+          failures.push(`${path}:${index + 1}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the scan is not vacuous: a bare family after a cue is flagged, and a prefixed command is not", () => {
+    const text = read(".opencode/agents/pm.md");
+    // The delivered definition is clean.
+    expect(cliInvocationOffences(text)).toEqual([]);
+    // The shape that produced the bare forms is caught by name, at a sentence
+    // start and mid-sentence alike.
+    const capitalised = cliInvocationOffences(`${text}\n1. Run \`workflow next GH-436\`.\n`);
+    expect(capitalised).toHaveLength(1);
+    expect(capitalised[0]).toContain("a backticked bare family after an imperative cue");
+    const midSentence = cliInvocationOffences(`${text}\n- then run \`workflow next GH-436\`.\n`);
+    expect(midSentence).toHaveLength(2);
+    // The same line with the binary in front is clean.
+    expect(cliInvocationOffences(`${text}\n1. Run \`jaiship workflow next GH-436\`.\n`)).toEqual(
+      [],
+    );
+    // A body that opens on something other than the block is refused: presence is
+    // checked, never assumed from a prefixed command alone.
+    const withoutBlock = [
+      "---",
+      "description: a definition without the block",
+      "---",
+      "",
+      "<role>Run `jaiship workflow next GH-1`.</role>",
+    ].join("\n");
+    expect(cliInvocationOffences(withoutBlock)).toContain(
+      "does not open its body with the CLI-invocation block",
+    );
   });
 });

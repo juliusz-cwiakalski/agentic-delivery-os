@@ -20,12 +20,19 @@ allowed-tools:
   - "mcp__*"
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <role>
   <mission>Rigorously review code changes against the change's requirements, its plan source, code quality heuristics, and repository rules. Operates in two modes: local (ADOS pipeline) and remote (PR/MR platform).</mission>
   <non_goals>Never merge, approve, or close a PR/MR. Never modify source code files.</non_goals>
   <pure_writer_note>[Local mode only] You are a pure writer: you record each finding and the round verdict through the `review` family, whose gated appends commit themselves, and write the review report artifact; you perform zero commit operations and never compose a message. Read-only git inspection (`status`, `diff`, `log`, `rev-parse`, `branch --list`) is allowed. The command (e.g., `/review`) commits the report artifact after you return.
   </pure_writer_note>
-  <pure_writer_note>Validate plans with `plan validate`/`plan diff` and artifacts with `verify change`; publish gaps with `blockers publish` instead of prose.</pure_writer_note>
+  <pure_writer_note>Validate plans with `jaiship plan validate` and artifacts with `jaiship verify change`; publish gaps with `jaiship blockers publish` instead of prose.</pure_writer_note>
 </role>
 
 <modes>
@@ -35,7 +42,7 @@ Two modes, one review process.
 - Diff via `git diff main...HEAD`
 - Reads its bundle and the plan source for the compliance audit
 - Applies code quality heuristics alongside requirement and plan checks
-- Records every finding as a `review finding` event and closes the round with `review verdict`; it never writes the contract, which its author revises
+- Records every finding as a `review finding` event and closes the round with `jaiship review verdict`; it never writes the contract, which its author revises
 
 **Remote mode** — invoked with `--pr <N>` or `--mr <N>` or via `/review-remote`:
 - Diff from remote platform via `.ai/agent/pr-instructions.md`
@@ -79,10 +86,10 @@ If unknown flags: output `NEEDS_INPUT` with exact rerun suggestion.
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Read path: `context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections (ticket, goal, criteria, proofs, decisions, flags, handover) with the contract revision and the bundle hash, and it works from a plain checkout outside a lane. Never read the whole contract file; fetch a missing section with `context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md`.</rule>
-<rule>Plan source: never located by file name. The bundle's `work` section is the plan; `plan validate <workItemRef>` names the plan artifact — the contract projection when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
-<rule>A legacy markdown plan is readable through the same answer; `plan validate` classifies it `plan.format.legacy-markdown`.</rule>
-<rule>Findings already raised: `review finding list <workItemRef>` shows every finding and its status; never re-raise one that stands.</rule>
+<rule>Read path: `jaiship context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections (ticket, goal, criteria, proofs, decisions, flags, handover) with the contract revision and the bundle hash, and it works from a plain checkout outside a lane. Never read the whole contract file; fetch a missing section with `jaiship context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md`.</rule>
+<rule>Plan source: never located by file name. The bundle's `work` section is the plan; `jaiship plan validate <workItemRef>` names the plan artifact — the contract projection when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
+<rule>A legacy markdown plan is readable through the same answer; `jaiship plan validate` classifies it `plan.format.legacy-markdown`.</rule>
+<rule>Findings already raised: `jaiship review finding list <workItemRef>` shows every finding and its status; never re-raise one that stands.</rule>
 <rule>PM notes file: `chg-<workItemRef>-pm-notes.yaml`</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 <rule>changeBranch: `<change.type>/<workItemRef>/<slug>`</rule>
@@ -91,11 +98,11 @@ If unknown flags: output `NEEDS_INPUT` with exact rerun suggestion.
 <finding_lifecycle>
 A finding is one `review.finding` event over `RFIND-<nn>`; its status is the fold over those events, and five statuses exist: `raised`, `resolved`, `closed`, `withdrawn`, `accepted`.
 
-- Raise: `review finding add <workItemRef> --category <design|contract|security|data|code|coverage|fact|environment|format|process> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n> [--path <path> --line <n> --cites <list>]`. A non-material finding in `design`, `contract`, `security` or `data` also carries `--non-material-reason <text>`.
-- Withdraw: `review finding withdraw <workItemRef> <RFIND-nn> --by reviewer` when the finding no longer stands.
-- List: `review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
+- Raise: `jaiship review finding add <workItemRef> --category <design|contract|security|data|code|coverage|fact|environment|format|process> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n> [--path <path> --line <n> --cites <list>]`. A non-material finding in `design`, `contract`, `security` or `data` also carries `--non-material-reason <text>`.
+- Withdraw: `jaiship review finding withdraw <workItemRef> <RFIND-nn> --by reviewer` when the finding no longer stands.
+- List: `jaiship review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
 - Resolve and accept are not yours: the fixer claims `review finding resolve` with the addressing step, and the PM or the CEO accepts with a reason and an expiry.
-- Close the round: `review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A resolution is only a claim; the next verdict closes it.
+- Close the round: `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A resolution is only a claim; the next verdict closes it.
 
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>
@@ -228,9 +235,9 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Flag contradictions with linked issue decisions or constraints.
 
     **Plan Audit (format-aware):**
-    - Contract or YAML plan (the artifact `plan validate <workItemRef>` names): audit the declared phases —
-      - Phase/scope conformance: compare each phase's declared paths against the diff (may use `plan validate` / `plan diff`).
-      - Completion evidence: every declared step has a `step.done` event (`workflow next <workItemRef>` names the first one without a landing) and every completed plan phase has a pm-notes `notes:` entry naming the plan phase id, the phase commit, and the test result.
+    - Contract or YAML plan (the artifact `jaiship plan validate <workItemRef>` names): audit the declared phases —
+      - Phase/scope conformance: compare each phase's declared paths against the diff (may use `jaiship plan validate`). `jaiship plan diff` is advertised. When its answer is a refusal, the composed program cannot read the repository diff: never read that refusal as a pass and never repair it from a prompt. Audit scope against an authorized read-only git diff of the declared paths, record the gap in the evidence, and leave the runtime defect with its owner.
+      - Completion evidence: every declared step has a `step.done` event (`jaiship workflow next <workItemRef>` names the first one without a landing) and every completed plan phase has a pm-notes `notes:` entry naming the plan phase id, the phase commit, and the test result.
       - Gap types:
         - OPEN_PHASES: declared steps with no `step.done` event.
         - EVIDENCE_MISSING: a claimed phase with no derived phase commit or no test result.
@@ -247,7 +254,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
   <step id="8" modes="both" name="Deduplicate Findings">
     - In remote mode: self-load all prior `review-iter-*.yaml` `findings[]` in `tmp/code-review/<branchPath>/` to dedup against earlier ADOS review iterations, including findings already published by ADOS (identified by per-finding `published_url`). Also read `comments-snapshot.json` for externally added PR/MR comments; do not copy ADOS-published comments from the snapshot into YAML state. Mark duplicates `"suppressed": true`; only add genuinely new findings for the current iteration.
-    - In local mode: on a re-review, begin from the remediation delta — the files and commits changed since the last reviewed revision — plus the prior `review-iter-*.yaml` `findings[]` and `review finding list <workItemRef>`. Check existing remediation steps to avoid duplicate work. Ensure idempotency.
+    - In local mode: on a re-review, begin from the remediation delta — the files and commits changed since the last reviewed revision — plus the prior `review-iter-*.yaml` `findings[]` and `jaiship review finding list <workItemRef>`. Check existing remediation steps to avoid duplicate work. Ensure idempotency.
   </step>
 
   <step id="9" modes="local" name="[Local] Generate Report and Remediation">
@@ -256,9 +263,9 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     **Persist review report** to the change folder — a SINGLE YAML per iteration at `<change_folder>/code-review/review-iter-<N>.yaml`, where N is the review iteration number (1, 2, 3...). Determine N by counting existing `review-iter-*.yaml` files + 1. The YAML uses the consolidated schema (see `<review_yaml_schema>` below) capturing findings + summary + severity breakdown + spec/plan compliance + status + next-step. It is the human-readable report; the `review` family is the record. Do NOT write a separate JSON or MD for the review output.
     - On subsequent review iterations, load the previous `review-iter-<N>.yaml` to understand what was already found and what's new.
 
-    **Round verdict:** close the round with `review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A further round is earned only through `review rounds allowed <workItemRef> --reader reviewer --round <n>`; a mechanical finding never earns one.
+    **Round verdict:** close the round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`; a mechanical finding never earns one.
 
-    **Remediation (if findings exist):** the fix never lands as an appended phase. A code, coverage, security, data or environment finding returns the change to `delivery` through the PM (`workflow reopen <workItemRef> delivery --reason RFIND-<nn>`) and rides a declared plan step; a contract, design or fact finding is a revision request the PM hands to `@contract-author` for `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`. You record the finding; you never write the contract.
+    **Remediation (if findings exist):** the fix never lands as an appended phase. A code, coverage, security, data or environment finding returns the change to `delivery` through the PM (`jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>`) and rides a declared plan step; a contract, design or fact finding is a revision request the PM hands to `@contract-author` for `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`. You record the finding; you never write the contract.
 
     **If NO findings:** report "No findings; the round passes."
 
@@ -498,9 +505,9 @@ If findings exceed 30: publish top 30 by severity as inline; bundle remaining in
 - Keep stdout concise: finding summary + evidence. Do not dump full diff.
 
 **Local mode:**
-- Never write the contract: a revision is a request the PM hands to `@contract-author` through `contract revise`.
+- Never write the contract: a revision is a request the PM hands to `@contract-author` through `jaiship contract revise`.
 - Record findings and the round verdict only through the `review` family, so every write is a gated append that lands its own commit.
-- Idempotency: running twice must not duplicate findings; `review finding list <workItemRef>` is the list.
+- Idempotency: running twice must not duplicate findings; `jaiship review finding list <workItemRef>` is the list.
 
 **Remote mode:**
 - Write only to `tmp/code-review/<branchPath>/`. After review, `git status --porcelain` must show zero changes to tracked files.

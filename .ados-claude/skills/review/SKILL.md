@@ -20,8 +20,15 @@ allowed-tools:
   - "mcp__*"
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <purpose>
-Invoke the unified reviewer in local mode. Validates the change diff against the change's requirements, its plan source, code quality heuristics (security, performance, correctness, etc.), and repository rules. Every finding is recorded as a `review finding` event and the round closes with `review verdict`, leaving the change's state and next command on the tool's answer.
+Invoke the unified reviewer in local mode. Validates the change diff against the change's requirements, its plan source, code quality heuristics (security, performance, correctness, etc.), and repository rules. Every finding is recorded as a `review finding` event and the reader closes its round with `jaiship review verdict`, leaving the change's state and next command on the tool's answer.
 </purpose>
 
 <command>
@@ -44,8 +51,8 @@ Examples:
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Read path: `context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections in the declared order, with the contract revision and the bundle hash; it works outside a lane. Never read the whole contract file; fetch a missing section with `context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md` (derive slug & change.type from its frontmatter).</rule>
-<rule>Plan source: never located by file name. The bundle's `work` section is the plan; `plan validate <workItemRef>` names the plan artifact (the contract projection when the change carries a contract, the plan document otherwise). Once a contract exists it wins.</rule>
+<rule>Read path: `jaiship context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections in the declared order, with the contract revision and the bundle hash; it works outside a lane. Never read the whole contract file; fetch a missing section with `jaiship context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md` (derive slug & change.type from its frontmatter).</rule>
+<rule>Plan source: never located by file name. The bundle's `work` section is the plan; `jaiship plan validate <workItemRef>` names the plan artifact (the contract projection when the change carries a contract, the plan document otherwise). Once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 <rule>Abort with clear error if neither a contract nor a spec and a plan resolves.</rule>
 </discovery_rules>
@@ -71,7 +78,7 @@ Directives (case-insensitive):
 
 1. Validate workItemRef format (uppercase prefix + hyphen + digits).
 2. Resolve the requirements through the bundle; extract change.type & slug.
-3. Resolve the plan source (`plan validate <workItemRef>` names the artifact); read its steps and any finding already raised (`review finding list <workItemRef>`).
+3. Resolve the plan source (`jaiship plan validate <workItemRef>` names the artifact); read its steps and any finding already raised (`jaiship review finding list <workItemRef>`).
 4. Load repository rules (AGENTS.md, `.ai/rules/**`).
 5. Resolve branches & compute diff metadata.
 6. If dryRun: prepare preview but do NOT write.
@@ -81,8 +88,8 @@ Directives (case-insensitive):
 The reviewer agent applies its full review framework:
 
 **Requirement and plan compliance (local mode):**
-- Scope compliance: changed files align with the change's requirements and the declared paths of its plan source (`plan validate` / `plan diff` may support the audit)
-- Plan alignment (format-aware): contract or YAML plan — every declared step has a `step.done` event and every completed phase has its derived `commit --from-phase` commit with a pm-notes `notes:` entry naming the phase commit and the test result (OPEN_PHASES, EVIDENCE_MISSING, SCOPE_DEVIATION); legacy markdown plan — all tasks done with evidence (OPEN_TASKS, DONE_BUT_UNCHECKED, CHECKED_BUT_MISSING)
+- Scope compliance: changed files align with the change's requirements and the declared paths of its plan source (`jaiship plan validate` may support the audit). `jaiship plan diff` is advertised. When its answer is a refusal, the composed program cannot read the repository diff: never read that refusal as a pass and never repair it from a prompt. Audit scope against an authorized read-only git diff of the declared paths, record the gap in the evidence, and leave the runtime defect with its owner.
+- Plan alignment (format-aware): contract or YAML plan — every declared step has a `step.done` event and every completed phase has its derived `jaiship commit --from-phase` commit with a pm-notes `notes:` entry naming the phase commit and the test result (OPEN_PHASES, EVIDENCE_MISSING, SCOPE_DEVIATION); legacy markdown plan — all tasks done with evidence (OPEN_TASKS, DONE_BUT_UNCHECKED, CHECKED_BUT_MISSING)
 - Out-of-scope detection: changes to files outside declared plan scope
 
 **Code quality heuristics (both modes):**
@@ -101,7 +108,7 @@ The reviewer loads all available context — the change's requirements, its plan
 </findings_format>
 
 <finding_lifecycle>
-Every finding is one `review finding add <workItemRef> --category <category> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n>` event; the tool allocates the `RFIND-<nn>` identifier and the status is the fold. The command closes the round with `review verdict <workItemRef> --reader reviewer --round <n> --verdict <pass|fail>`. `review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
+Every finding is one `jaiship review finding add <workItemRef> --category <category> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n>` event; the tool allocates the `RFIND-<nn>` identifier and the status is the fold. The reader closes its own round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict <pass|fail>`. `jaiship review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
 
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>
@@ -109,9 +116,9 @@ The route follows the category: code, coverage, security, data and environment r
 <remediation>
 Findings do not become an appended phase.
 
-- A code, coverage, security, data or environment finding returns the change to `delivery`: the PM runs `workflow reopen <workItemRef> delivery --reason RFIND-<nn>`, the fix rides a declared plan step, and the fixer claims it with `review finding resolve <workItemRef> <RFIND-nn> --by <role> --step <PH-nn-Snn>`.
-- A design, contract or fact finding is a revision request the PM hands to `@contract-author` for `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`.
-- A resolution is a claim, and the next verdict closes it. A further round is earned only through `review rounds allowed <workItemRef> --reader reviewer --round <n>`.
+- A code, coverage, security, data or environment finding returns the change to `delivery`: the PM runs `jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>`, the fix rides a declared plan step, and the fixer claims it with `jaiship review finding resolve <workItemRef> <RFIND-nn> --by <role> --step <PH-nn-Snn>`.
+- A design, contract or fact finding is a revision request the PM hands to `@contract-author` for `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`.
+- A resolution is a claim, and the next verdict closes it. A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`.
 
 Never write the contract or a plan file; record the finding and let its owner address it.
 </remediation>
@@ -128,15 +135,15 @@ The reviewer is a pure writer: it records findings and the verdict through the `
 <output>
 1. Review Summary: pass/fail; changed files count; key themes.
 2. Findings: one line per item, each with its `RFIND-` identifier and status.
-3. Round Verdict: `review verdict` recorded, with the next command the tool printed.
+3. Round Verdict: `jaiship review verdict` recorded, with the next command the tool printed.
 4. Branch info: base, head, changeBranch.
-5. Next action: `workflow reopen <workItemRef> delivery --reason RFIND-<nn>` when a code finding returns the change, or `@contract-author` when a contract finding does.
+5. Next action: `jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>` when a code finding returns the change, or `@contract-author` when a contract finding does.
 </output>
 
 <constraints>
 - Never write the contract, a spec or code; a contract revision is `@contract-author`'s act, recorded as a `review finding`.
 - Never include `doc/changes/current` in paths.
-- Idempotent: `review finding list <workItemRef>` shows what stands; a rerun raises nothing that already exists.
+- Idempotent: `jaiship review finding list <workItemRef>` shows what stands; a rerun raises nothing that already exists.
 - No external network calls.
 </constraints>
 

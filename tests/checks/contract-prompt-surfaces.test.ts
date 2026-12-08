@@ -26,7 +26,7 @@ const PLAN_FILE = /-plan\.yaml/;
 /** The projection's canonical phrase, identical on every surface. */
 const PROJECTION = "contract projection";
 /** The read that resolves the plan source on either shape. */
-const PLAN_VALIDATE = "`plan validate <workItemRef>`";
+const PLAN_VALIDATE = "`jaiship plan validate <workItemRef>`";
 /** A line that names the plan file: the control planted into a passing surface. */
 const PLANTED_PLAN_FILE =
   "- Verify plan completion: for `chg-<workItemRef>-plan.yaml`, every declared plan phase.";

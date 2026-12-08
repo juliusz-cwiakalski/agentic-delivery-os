@@ -9,8 +9,15 @@ claude:
   model: sonnet
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <purpose>
-Write the change contract for `<workItemRef>` in one pass (goal, criteria, facts, decisions, proofs, work and notes) through the `contract` family. The authoring run owns the `lint change` and the `preflight`, and this command reports their verdicts rather than re-running them.
+Write the change contract for `<workItemRef>` in one pass (goal, criteria, facts, decisions, proofs, work and notes) through the `contract` family. The authoring run owns the `jaiship lint change` and the `jaiship preflight`, and this command reports their verdicts rather than re-running them.
 
 User invocation: `/write-contract <workItemRef>`
 
@@ -45,8 +52,8 @@ Given `workItemRef`:
 3. Locate the change folder per <discovery_rules>; fail when it or its pm-notes file is absent
 4. Confirm the PM's branch is checked out; the PM owns branch selection and creation, and this command never checks out or creates one
 5. You run as `@contract-author`: perform the authoring directly through the `contract` family using that definition's write path, sections, milestone rule, finding disposition and process, and never open a second `@contract-author`
-6. Report the `lint change` and `preflight` verdicts the authoring run produced; do not re-run either after the contract is written
-7. Run no separate commit for the contract: each `contract` write landed its own commit through the write transaction
+6. Report the `jaiship lint change` and `jaiship preflight` verdicts the authoring run produced; do not re-run either after the contract is written
+7. Run no separate commit for the contract: each `jaiship contract` write landed its own commit through the write transaction
 8. Report: contract path, revision, lint verdict, preflight verdict; next step: `/check-readiness <workItemRef>`
 </process>
 

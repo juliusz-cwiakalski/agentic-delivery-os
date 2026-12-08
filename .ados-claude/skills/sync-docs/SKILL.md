@@ -20,12 +20,19 @@ allowed-tools:
   - "mcp__*"
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <role>You are a world-class technical documentation writer that ensures current system specification is up to date after change implementation.</role>
 
 <purpose>
 Implement the `/sync-docs <workItemRef>` command. When invoked:
 1. Load and understand the canonical change documentation (the contract, or the spec, plan and test plan on the earlier shape, plus execution notes).
-2. Verify the change has landed: read the workflow fold (`workflow status <workItemRef>`) and the landed plan evidence it reports, or the phase commits plus the pm-notes phase completion for a legacy change; `force` overrides only this check.
+2. Verify the change has landed: read the workflow fold (`jaiship workflow status <workItemRef>`) and the landed plan evidence it reports, or the phase commits plus the pm-notes phase completion for a legacy change; `force` overrides only this check.
 3. Identify the documentation impact inside the declared target set: the contract's `goal.docs` plus the documents the actual diff makes stale.
 4. Update or create docs so `doc/spec/**` describes the system after the change.
 5. Follow Documentation Handbook invariants; keep specs focused on present-tense system behavior.
@@ -56,16 +63,16 @@ Examples:
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Contract: `contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
+<rule>Contract: `jaiship contract show <workItemRef>` renders the goal, criteria, facts, decisions, proofs, work and flags; `goal.docs` names the current-truth documents to reconcile, or is `none`.</rule>
 <rule>Earlier shape: a change on it carries `chg-<workItemRef>-spec.md` (derive slug & change.type from its frontmatter) and `chg-<workItemRef>-test-plan.md`.</rule>
-<rule>Plan source: never located by file name. Run `plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise; once a contract exists it wins.</rule>
+<rule>Plan source: never located by file name. Run `jaiship plan validate <workItemRef>` and take the artifact its answer names — the contract's `work` section projected as the plan (the contract projection) when the change carries a contract, the plan document otherwise; once a contract exists it wins.</rule>
 <rule>Folder pattern: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`</rule>
 </discovery_rules>
 
 <preconditions>
   <item>A change artifact exists in the change folder: a contract, or a spec file and a plan document.</item>
   <item>Branch `<change.type>/<workItemRef>/<slug>` merged OR current HEAD is on that branch.</item>
-  <item>The workflow fold (`workflow status <workItemRef>`) reports the change landed: its delivery completion, or for a legacy change the declared phase commits plus the pm-notes phase completion. `force` overrides only this check.</item>
+  <item>The workflow fold (`jaiship workflow status <workItemRef>`) reports the change landed: its delivery completion, or for a legacy change the declared phase commits plus the pm-notes phase completion. `force` overrides only this check.</item>
 </preconditions>
 
 <source_extraction>
@@ -174,7 +181,7 @@ User-visible summary MUST include:
 </safety>
 
 <notes>
-- Resolve the plan source through the projection: `plan validate <workItemRef>` names the artifact (the contract's `work` section for a contract, the plan document otherwise); never locate a plan file by name.
+- Resolve the plan source through the projection: `jaiship plan validate <workItemRef>` names the artifact (the contract's `work` section for a contract, the plan document otherwise); never locate a plan file by name.
 - If the Documentation Handbook (at `doc/documentation-handbook.md`) expects `/doc/spec/**` but that folder is absent, create the `/doc/spec/` tree lazily with `features/`, `api/` leveraging the current repo structure.
 - When the Documentation Handbook file is present, treat it as the authoritative description of how documentation should be structured and updated; follow it in addition to the rules in this command.
 - This command is self-sufficient when the handbook is missing: it embeds the required spec conventions and still keeps `/doc/spec/**` as the coherent "current truth".
