@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -105,14 +105,14 @@ facts:
      check: {kind: "read", target: "packages/core/src/config/catalog.ts#PRODUCTION_CATALOG", observed: "provider, commit, merge, harness, github, verify, commandPolicy, metrics, lane, queue, daemon, coordinator and poll; no surfaceMap"}}
   - {id: "VFACT-11", statement: "The delivered ts-aggregate job fetches origin/main-tools and runs pnpm check, so an aggregate-chain check reads the merge base in CI.",
      check: {kind: "read", target: ".github/workflows/ci.yml#jobs.ts-aggregate", observed: "a fetch of origin/main-tools precedes the one aggregate run of pnpm check"}}
-  - {id: "VFACT-12", statement: "The aggregate chain string is pinned byte-exactly by three check suites.",
-     check: {kind: "read", target: "package.json#scripts.check", observed: "the chain ends with retired-phase-callers and exports-parity; tests/checks/ci-checks.test.ts, license-ci-binding.test.ts and privacy-ci-wiring.test.ts each pin the full string"}}
+  - {id: "VFACT-12", statement: "The aggregate chain string is pinned byte-exactly by six suites.",
+     check: {kind: "read", target: "package.json#scripts.check", observed: "the chain ends with retired-phase-callers and exports-parity; tests/checks/ci-checks.test.ts, tests/checks/license-ci-binding.test.ts, tests/checks/privacy-ci-wiring.test.ts, tests/gate/gate-wiring-invariants.test.ts, tests/gate/changeset-precheck-wiring.test.ts and tests/checks/milestone-gate.test.ts each pin the string or its computed length"}}
   - {id: "VFACT-13", statement: "The prompt-required set holds thirty-nine names with review last, and obligation is absent.",
      check: {kind: "read", target: "packages/cli/src/help/prompt-required-commands.ts#PROMPT_REQUIRED_COMMANDS", observed: "thirty-nine entries ending with review; no obligation member"}}
   - {id: "VFACT-14", statement: "The readiness reviewer occupies pre_code_read and reads its bundle with the pre-code-reader role.",
      check: {kind: "read", target: ".opencode/agents/readiness-reviewer.md", observed: "the prompt states it occupies pre_code_read and runs context bundle --for pre-code-reader"}}
-  - {id: "VFACT-15", statement: "Both provider profiles declare twenty-four seats, and reviewer and readiness-reviewer share one model in each profile.",
-     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "twenty-four seat rows; reviewer and readiness-reviewer are both zai-coding-plan/glm-5.4 in delivery and deepseek/deepseek-flash in paid"}}
+  - {id: "VFACT-15", statement: "Both provider profiles declare twenty-four seats; reviewer and readiness-reviewer share one model in each profile, and the config declares no second reviewer seat.",
+     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "twenty-four seat rows; reviewer and readiness-reviewer are both zai-coding-plan/glm-5.4 in delivery and deepseek/deepseek-flash in paid; no second reviewer seat is declared"}}
   - {id: "VFACT-16", statement: "The preflight collects and runs every obligation command under the command policy.",
      check: {kind: "read", target: "packages/core/src/domain/command-policy.ts#citedCommands", observed: "the collector includes proofs.obligations[].command beside work verify slots and command definitions"}}
   - {id: "VFACT-17", statement: "contract set never writes the flags section.",
@@ -127,6 +127,12 @@ facts:
      check: {kind: "command", target: ["bun", "test", "--help"], observed: "--coverage, --coverage-reporter=text|lcov and --coverage-dir are listed"}}
   - {id: "VFACT-22", statement: "This contract is authored on the GH-436 delivery base.",
      check: {kind: "command", target: ["git", "merge-base", "origin/main-tools", "HEAD"], observed: "197d32cab6466e82568682f2427e43fbbf174bf1 equals origin/main-tools and HEAD"}}
+  - {id: "VFACT-23", statement: "The owner's sign-off on a flag is the delivered blockers answer <ref> <item-ref> --flag <flag> write, which appends a change.classified event.",
+     check: {kind: "read", target: "packages/cli/src/commands/blockers.ts#changeAnswerHandler", observed: "with --flag the handler removes the open question and appends change.classified carrying flag, reason and changeRef; without --flag it records only the answer"}}
+  - {id: "VFACT-24", statement: "review finding add refuses a reader's finding without a declared category or materiality; a mechanical finding carries neither and never earns a round.",
+     check: {kind: "read", target: "packages/core/src/domain/finding-lifecycle.ts#buildFindingRaise", observed: "an undeclared category, or a reader finding without a materiality or round, is refused change.schema.invalid; tests/behaviour/review-finding-lifecycle.test.ts pins it"}}
+  - {id: "VFACT-25", statement: "The pm-notes variant selects the required phase set: full includes dor_check, lite omits it, and an absent variant reads full.",
+     check: {kind: "read", target: "packages/core/src/contracts/pm-notes.ts#PM_NOTES_REQUIRED_PHASES_BY_VARIANT", observed: "full is CANONICAL_PHASE_IDS with dor_check; lite is LITE_REQUIRED_PHASES without it; PM_NOTES_DEFAULT_VARIANT is full"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where does the surface map live and what shape does it take?", choice: "A typed surfaceMap branch of .jaiship/config.yaml: one pattern list per flag plus a protected list and a thinCoverageBelow threshold",
