@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 4
+revision: 5
 generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -64,7 +64,7 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a contract with three phases, or one active flag below three phases, or neither, when workflow status runs, then the shape reads phased, flagged or light and the shape's state order includes pre_code_read only for flagged and phased."}
   - {id: "AC-02", type: "example", statement: "Given a change whose named paths match a surface-map pattern, when contract classify runs with neither --confirm nor --remove, then it prints each proposed flag with the pattern, history or coverage fact that proposed it and writes no event or byte."}
-  - {id: "AC-03", type: "example", statement: "Given a proposed environment-bound flag and a PM removal whose reason cites a stored VFACT-, when contract classify --remove lands, then the removal is recorded with the VFACT- and the shape recomputes; a removal without a resolvable VFACT- is refused."}
+  - {id: "AC-03", type: "example", statement: "Given a proposed environment-bound flag and a PM removal whose reason cites a stored VFACT-, when contract classify --remove lands, then the removal is recorded with the VFACT- and the shape recomputes; a PM removal without a resolvable VFACT- is refused, and an owner-only flag is refused until the owner's answer is recorded, with its reason."}
   - {id: "AC-04", type: "property", statement: "For any change, the map the proposal reads equals the map at the merge base, a working-tree edit to the map changes no proposal, and an unresolvable base reports the map unreadable rather than empty."}
   - {id: "AC-05", type: "example", statement: "Given a diff that touches a path in the map's protected list or the map itself, when lint change runs, then change.map.protected is reported unless protected-path is active with the owner's sign-off; a diff that removes a map pattern is reported change.map.narrowed unless a broader pattern covers it."}
   - {id: "AC-06", type: "example", statement: "Given a change whose diff touches a mapped surface the contract does not flag, when the aggregate check runs, then it reports change.map.protected; the check is a named member of the aggregate chain the delivered ts-aggregate job runs, and no workflow line changes."}
