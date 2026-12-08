@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 3
+revision: 4
 generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -223,6 +223,283 @@ work:
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Derive the proposed flags from the surface, history and coverage"
+      goal: "The tool proposes flags from the map, the delivered changes' declared paths and a coverage run, and the PM confirms; a correction is recorded with its reason."
+      criteria: ["AC-02", "AC-03"]
+      paths:
+        - {path: "packages/core/src/domain/flag-proposal.ts", edit: "add"}
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/contract.ts"
+        - "packages/cli/src/output/contract-text.ts"
+        - "packages/cli/src/help.ts"
+        - ".jaiship/config.yaml"
+        - {path: "tests/behaviour/contract-classify-propose.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-classify-correction.test.ts", edit: "add"}
+        - "tests/behaviour/contract-cli-classify.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-command-policy.md"
+      steps:
+        - id: "PH-02-S01"
+          action: "Implement the proposal over the map, the delivered contracts' declared paths and the coverage run under the command policy, with each proposal naming its source"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S02"
+          action: "Make contract classify propose when neither --confirm nor --remove is given, write nothing, and print the correction command for each proposed flag"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S03"
+          action: "Record each PM correction through the delivered classify write with its VFACT- or owner answer, and refuse a removal without one"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Read the surface map in lint and in the aggregate CI check"
+      goal: "lint change and a new aggregate-chain check read the map from the merge base and raise the two map codes; the draft map is replayed over past diffs."
+      criteria: ["AC-04", "AC-06", "AC-13"]
+      paths:
+        - "packages/core/src/domain/lint-change.ts"
+        - {path: "packages/core/src/domain/surface-map.ts", edit: "add"}
+        - {path: "scripts/checks/surface-map.ts", edit: "add"}
+        - {path: "scripts/checks/surface-map-replay.ts", edit: "add"}
+        - {path: "tests/checks/surface-map.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-narrowing.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-ci-check.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-replay.test.ts", edit: "add"}
+        - {path: "tests/behaviour/surface-map-merge-base.test.ts", edit: "add"}
+        - "tests/checks/contract-lint-path-map.test.ts"
+        - "tests/checks/ci-checks.test.ts"
+        - "tests/checks/license-ci-binding.test.ts"
+        - "tests/checks/privacy-ci-wiring.test.ts"
+        - "package.json"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-change-write-transaction.md"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+      steps:
+        - id: "PH-03-S01"
+          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S02"
+          action: "Add the surface-map check to the aggregate chain and update the three exact-chain pins"
+          verify: [{cite: "ci-checks"}]
+        - id: "PH-03-S03"
+          action: "Replay the past diffs against the draft map and report the flagged share with the map version and the corpus"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Make the light shape's coder the first reader"
+      goal: "A light change runs no pre_code_read, the coder bundle carries the ticket and the card, and a card that leaves a ticket check uncovered is refused."
+      criteria: ["AC-01", "AC-07"]
+      paths:
+        - "packages/core/src/domain/context-bundle.ts"
+        - "packages/core/src/contracts/context-bundle.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/contracts/workflow.ts"
+        - {path: "tests/behaviour/context-bundle-light-coder.test.ts", edit: "add"}
+        - {path: "tests/behaviour/workflow-shape.test.ts", edit: "add"}
+        - "tests/behaviour/context-bundle-mandatory-set.test.ts"
+        - "tests/behaviour/context-bundle-envelope.test.ts"
+        - "doc/spec/features/feature-context-bundle.md"
+        - "doc/spec/features/feature-workflow-family.md"
+      steps:
+        - id: "PH-04-S01"
+          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S02"
+          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Apply the escalation a material finding earns"
+      goal: "A material finding in the four categories names the flag and add-ons and the classify command; a severity word alone names none."
+      criteria: ["AC-08", "AC-12"]
+      paths:
+        - "packages/core/src/domain/review-rounds.ts"
+        - "packages/core/src/domain/finding-lifecycle.ts"
+        - "packages/cli/src/commands/review.ts"
+        - {path: "tests/behaviour/review-escalation.test.ts", edit: "add"}
+        - {path: "tests/behaviour/review-rounds-earned.test.ts", edit: "add"}
+        - "tests/behaviour/review-finding-lifecycle.test.ts"
+        - "doc/spec/features/feature-finding-lifecycle.md"
+        - "doc/spec/features/feature-contract.md"
+      steps:
+        - id: "PH-05-S01"
+          action: "Report the escalated flag, its add-ons and the classify command on a material finding in design, contract, security or data"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-05-S02"
+          action: "Record the process finding when a material code finding shows a surface the contract missed, and name no escalation for a non-material finding or a severity word"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-05-S03"
+          action: "Keep the earned-round refusal and the reviewer's request for the answer in the prompt and the review answer"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Deliver the mutation command in a copy of the tree"
+      goal: "The reviewer requests a mutation, the tool copies the tree, applies a fault set, runs the obligation under the policy and records the result host-locally."
+      criteria: ["AC-09"]
+      paths:
+        - {path: "packages/core/src/contracts/obligation.ts", edit: "add"}
+        - {path: "packages/core/src/domain/obligation-mutate.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/obligation.ts", edit: "add"}
+        - {path: "packages/cli/src/output/obligation-text.ts", edit: "add"}
+        - {path: "packages/adapters/src/host/mutation-runner.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/adapters/src/host/index.ts"
+        - {path: "tests/behaviour/obligation-mutate.test.ts", edit: "add"}
+        - {path: "tests/checks/obligation-family-surface.test.ts", edit: "add"}
+        - {path: "doc/planning/oss-tooling/milestones/m6/commands/obligation.md", edit: "add"}
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/checks/contract-prompt-inventory.test.ts"
+        - "tests/checks/contract-prompt-surfaces.test.ts"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/checks/help-guide-coverage.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-command-policy.md"
+      steps:
+        - id: "PH-06-S01"
+          action: "Copy the tree to a temporary directory, apply the declared fault set and run the obligation under the command policy"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-06-S02"
+          action: "Record one host-local result and print it, leaving the source tree, the contract and the capsule unchanged"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-06-S03"
+          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}, {cite: "reference-pages"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-07"
+      title: "Write the reader prompts through the toolsmith and regenerate the plugin"
+      goal: "The pre-code reader reproduces, the reviewer mutates, the second seat is security-only in round 1, and the plugin is regenerated from the authored source."
+      criteria: ["AC-10", "AC-11"]
+      paths:
+        - ".opencode/agents/readiness-reviewer.md"
+        - ".opencode/agents/reviewer.md"
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/coder.md"
+        - ".opencode/commands/check-readiness.md"
+        - ".opencode/commands/review.md"
+        - ".opencode/commands/run-plan.md"
+        - ".opencode/README.md"
+        - ".ados-claude/agents/readiness-reviewer.md"
+        - ".ados-claude/agents/reviewer.md"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/coder.md"
+        - ".ados-claude/skills/check-readiness/SKILL.md"
+        - ".ados-claude/skills/review/SKILL.md"
+        - ".ados-claude/skills/run-plan/SKILL.md"
+        - "tests/checks/definition-surface.test.ts"
+        - "tests/fixtures/prompt-inventory/lifecycle.json"
+        - "tests/checks/contract-prompt-surfaces.test.ts"
+        - "tests/checks/contract-agent-inventory.test.ts"
+        - "tests/checks/agent-role-conformance.test.ts"
+        - "doc/spec/features/feature-agents-and-commands.md"
+      steps:
+        - id: "PH-07-S01"
+          action: "Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
+          verify: [{cite: "plugin-current"}]
+        - id: "PH-07-S02"
+          action: "Update the agent and command inventory row that names the definitions' new surface"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
+      dependsOn: ["PH-06"]
+      handover:
+        required: true
+        nextInputs: ["The definitions and the regenerated plugin"]
+    - id: "PH-08"
+      title: "Reconcile the current truth and the reference pages"
+      goal: "The spec pages, the guides, the registries and the reference pages describe the surface this change ships."
+      criteria: ["AC-14"]
+      paths:
+        - "doc/spec/features/"
+        - "doc/guides/change-lifecycle.md"
+        - "doc/guides/definition-of-ready.md"
+        - "doc/guides/opencode-agents-and-commands-guide.md"
+        - "AGENTS.md"
+        - "doc/00-index.md"
+        - "doc/overview/glossary.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/review.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+      steps:
+        - id: "PH-08-S01"
+          action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides"
+          verify: [{cite: "help-pages"}]
+        - id: "PH-08-S02"
+          action: "Update the reference pages, the command registry, the index rows and the glossary, and remove the tier selection"
+          verify: [{cite: "help-pages"}]
+      verify: [{cite: "help-pages"}]
+      dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07"]
+      handover:
+        required: true
+        nextInputs: ["The reconciled pages the reviewer reads"]
+      executor: "doc-syncer"
+    - id: "PH-09"
+      title: "Prove the surface through the entrypoint and ship the release"
+      goal: "The whole surface is proven through the shipped entrypoint, the new checks are chain members, and the release obligations are recorded."
+      criteria: ["AC-06", "AC-14"]
+      paths:
+        - {path: "tests/behaviour/change-surface-t4-entrypoint.test.ts", edit: "add"}
+        - {path: "tests/checks/reader-prompt-surface.test.ts", edit: "add"}
+        - {path: "tests/checks/reviewer-second-seat.test.ts", edit: "add"}
+        - {path: "tests/checks/t4-current-truth.test.ts", edit: "add"}
+        - "tests/checks/contract-plugin-current.test.ts"
+        - "tests/checks/agent-role-conformance.test.ts"
+        - {path: ".changeset/gh-437-classification-and-earned-rounds-minor.md", edit: "add"}
+        - "doc/spec/features/"
+      steps:
+        - id: "PH-09-S01"
+          action: "Add this change's changeset and reconcile the last spec deltas"
+          verify: [{cite: "help-pages"}]
+        - id: "PH-09-S02"
+          action: "Prove the new families through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-09-S03"
+          action: "Author the three static checks the reader prompts and the current truth need"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
+      dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
       handover:
         required: false
         nextInputs: []
