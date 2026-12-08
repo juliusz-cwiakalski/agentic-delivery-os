@@ -1,6 +1,10 @@
 /**
- * AC-01 / PROOF-01 / TC-01 — the committed lane harness configuration confines
- * a lane to its checkout, its worktree and the product's state root.
+ * AC-01 / PROOF-01 / TC-01 — the committed lane harness configuration denies an
+ * external read, grep and edit and names the external directory.
+ *
+ * Delivered scope only. Shell, glob, list and the tool-call bound are explicit
+ * #468 residuals, are not delivered by GH-427, and are deliberately absent here:
+ * this fixture neither models them nor claims containment for them.
  *
  * The fixture reads `.opencode/opencode.jsonc` as DATA and evaluates its V2
  * `permissions` rules with the documented harness semantics:
@@ -11,16 +15,14 @@
  * - a leading `~`, `~/`, `$HOME` or `$HOME/` on an `external_directory`,
  *   `read` or `edit` resource is home-expanded when configuration loads;
  * - a path outside the active Location/worktree is checked against
- *   `external_directory` before its `read`/`edit`/`list` rules, and before a
- *   `glob`/`grep` external search path, and a denial names the canonical
- *   external directory boundary (`<dir>/*`); the state root is outside the
- *   worktree, so it is external too and only a configured `external_directory`
- *   allow reaches it (the base policy's allow does not stand in for one);
- * - a shell command's external working directory and every scanner-inferred
- *   directory are checked against `external_directory` before its `shell`
- *   rules; a command the scanner cannot analyze needs approval for the whole
- *   command and for `external_directory` `*`, so a configured blanket deny
- *   refuses it;
+ *   `external_directory` before its `read`/`edit` rule, and a `grep` search path
+ *   is checked the same way before the `grep` rule, and a denial names the
+ *   canonical external directory boundary (`<dir>/*`); the state root is outside
+ *   the worktree, so it is external too and only a configured
+ *   `external_directory` allow reaches it (the base policy's allow does not
+ *   stand in for one);
+ * - the worktree and its `tmp` are inside the Location, so they are not
+ *   external and the tool's own rules decide;
  * - an agent definition's own `permissions:` list is appended after the global
  *   rules (agent rules do not replace the global array), so a later agent rule
  *   with the same action and resource wins.
@@ -218,52 +220,46 @@ const isInside = (candidate: string, root: string): boolean =>
 /** A path is external when it is outside this worktree (the state root is too). */
 const isExternal = (candidate: string): boolean => !isInside(candidate, WORKTREE);
 
+/** The file boundary a read or edit denial names: the containing directory. */
 const fileBoundary = (path: string): string => `${posix.dirname(path)}/*`;
 
+/** The search-path boundary a grep denial names: the searched directory. */
 const directoryBoundary = (path: string): string => {
   const trimmed = path.endsWith("/") ? path.slice(0, -1) : path;
   return `${trimmed}/*`;
 };
 
-const globBoundary = (pattern: string): string => {
-  const prefix = pattern.split(/[*?]/, 1)[0] ?? pattern;
-  return directoryBoundary(prefix.endsWith("/") ? prefix.slice(0, -1) : prefix);
-};
-
 type PathQuery =
-  | { readonly action: "read" | "edit" | "list"; readonly path: string }
-  | { readonly action: "glob"; readonly searchPath: string; readonly pattern: string }
+  | { readonly action: "read" | "edit"; readonly path: string }
   | { readonly action: "grep"; readonly searchPath: string; readonly regex: string };
 
 /**
- * Evaluate one path-bearing permission call: an external target is checked
- * against `external_directory` first and the denial names that boundary;
- * otherwise the tool's own rules decide.
+ * Evaluate one delivered path-bearing permission call. An external target is
+ * checked against the committed `external_directory` rules first and the
+ * denial names that boundary. Past the gate:
+ *
+ * - a read or edit is decided by its own committed rule, so a state-root read
+ *   needs both the committed `external_directory` allow and the committed
+ *   `read` allow (omitting either one fails the cell), and a state-root edit is
+ *   decided by the committed `edit` rules;
+ * - a grep is decided by the `grep` rule reached after the gate (the base
+ *   policy allows it), so the committed gate is load-bearing.
  */
 const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
   const configured = configuredRulesForSeat(seat);
   const effective = effectiveRulesForSeat(seat);
-  const target = query.action === "glob" || query.action === "grep" ? query.searchPath : query.path;
+  const target = query.action === "grep" ? query.searchPath : query.path;
   const canonicalTarget = canonical(target);
   if (isExternal(canonicalTarget)) {
     const boundary =
-      query.action === "glob"
-        ? globBoundary(canonicalTarget)
-        : query.action === "grep" || query.action === "list"
-          ? directoryBoundary(canonicalTarget)
-          : fileBoundary(canonicalTarget);
+      query.action === "grep" ? directoryBoundary(canonicalTarget) : fileBoundary(canonicalTarget);
     // The external gate precedes the base policy: only a configured rule grants it.
     const external = evaluateAction(configured, "external_directory", boundary);
     if (external.effect !== "allow") return external;
-    // A read or edit of an external path is allowed only by its own configured
-    // rule (the state-root allow and deny D1 authors); the base policy does not
-    // stand in for it. glob, grep and list carry no committed state-root rule, so
-    // their own rule is the base policy's allow, reached after the gate.
     if (query.action === "read" || query.action === "edit") {
       return evaluateAction(configured, query.action, canonicalTarget);
     }
   }
-  if (query.action === "glob") return evaluateAction(effective, "glob", query.pattern);
   if (query.action === "grep") return evaluateAction(effective, "grep", query.regex);
   return evaluateAction(effective, query.action, canonicalTarget);
 };
@@ -275,71 +271,11 @@ const expectDeniedExternal = (verdict: Verdict, directory: string): void => {
   expect(verdict.resource).toContain(directory);
 };
 
-type ShellQuery =
-  | {
-      readonly kind: "analyzed";
-      /** The command text names the scanner's input and the `shell` resource. */
-      readonly command: string;
-      readonly workingDirectory?: string;
-      readonly inferredDirectories?: readonly string[];
-    }
-  | {
-      readonly kind: "unanalyzable";
-      /** Dynamic evaluation or malformed syntax the scanner cannot infer. */
-      readonly command: string;
-    };
-
-/**
- * Evaluate a shell permission call with the documented ordering: the command's
- * external working directory and every scanner-inferred directory are checked
- * against `external_directory` before its `shell` rules, and a denial names the
- * external directory boundary. A command the scanner cannot analyze needs
- * approval for the whole command as one `shell` resource and for
- * `external_directory` `*`; against a configured blanket deny that second
- * approval cannot be granted, so the command is refused rather than granted.
- */
-const evaluateShell = (query: ShellQuery, seat?: string): Verdict => {
-  const configured = configuredRulesForSeat(seat);
-  const effective = effectiveRulesForSeat(seat);
-  if (query.kind === "unanalyzable") {
-    // The whole-command approval also needs `external_directory` `*`, and the
-    // external gate precedes the base policy; a configured blanket deny refuses it.
-    const external = evaluateAction(configured, "external_directory", "*");
-    if (external.effect !== "allow") return external;
-    return evaluateAction(effective, "shell", query.command);
-  }
-  const targets = [
-    ...(query.workingDirectory === undefined ? [] : [query.workingDirectory]),
-    ...(query.inferredDirectories ?? []),
-  ];
-  for (const target of targets) {
-    const canonicalTarget = canonical(target);
-    if (isExternal(canonicalTarget)) {
-      const external = evaluateAction(
-        configured,
-        "external_directory",
-        directoryBoundary(canonicalTarget),
-      );
-      if (external.effect !== "allow") return external;
-    }
-  }
-  return evaluateAction(effective, "shell", query.command);
-};
-
-describe("AC-01 a lane's committed configuration confines read, glob and grep", () => {
+describe("AC-01 an external read, grep and edit are denied naming the directory", () => {
   test("a read outside the worktree and the state root is denied naming the directory", () => {
     const verdict = evaluatePath({
       action: "read",
       path: posix.join(HOME, "other-project", "src", "index.ts"),
-    });
-    expectDeniedExternal(verdict, "other-project");
-  });
-
-  test("a glob with an external search path is denied naming the directory", () => {
-    const verdict = evaluatePath({
-      action: "glob",
-      searchPath: posix.join(HOME, "other-project"),
-      pattern: "**/*.ts",
     });
     expectDeniedExternal(verdict, "other-project");
   });
@@ -353,64 +289,6 @@ describe("AC-01 a lane's committed configuration confines read, glob and grep", 
     expectDeniedExternal(verdict, "other-project");
   });
 
-  test("a read inside the worktree is allowed", () => {
-    const verdict = evaluatePath({
-      action: "read",
-      path: posix.join(WORKTREE, "src", "app.ts"),
-    });
-    expect(verdict.effect).toBe("allow");
-  });
-
-  test("a read inside the worktree's temporary directory is allowed", () => {
-    const verdict = evaluatePath({
-      action: "read",
-      path: posix.join(WORKTREE, "tmp", "battery.log"),
-    });
-    expect(verdict.effect).toBe("allow");
-  });
-
-  test("a read under the product state root is allowed", () => {
-    const verdict = evaluatePath({
-      action: "read",
-      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
-    });
-    expect(verdict.effect).toBe("allow");
-  });
-
-  test("a glob and a grep under the product state root are allowed", () => {
-    // The state root is outside the worktree, so it is external: the committed
-    // state-root `external_directory` allow grants the gate, and the search
-    // action's own rule (the base policy's allow) is reached only after it. The
-    // state-root read allow and edit deny are asserted separately.
-    const glob = evaluatePath({
-      action: "glob",
-      searchPath: STATE_ROOT,
-      pattern: "**/*.json",
-    });
-    expect(glob.effect).toBe("allow");
-    const grep = evaluatePath({
-      action: "grep",
-      searchPath: STATE_ROOT,
-      regex: "lane",
-    });
-    expect(grep.effect).toBe("allow");
-  });
-
-  test("a glob and a grep inside the worktree are allowed", () => {
-    const glob = evaluatePath({
-      action: "glob",
-      searchPath: posix.join(WORKTREE, "src"),
-      pattern: "**/*.ts",
-    });
-    expect(glob.effect).toBe("allow");
-    const grep = evaluatePath({
-      action: "grep",
-      searchPath: posix.join(WORKTREE, "src"),
-      regex: "export",
-    });
-    expect(grep.effect).toBe("allow");
-  });
-
   test("an edit outside the boundary is denied naming the directory", () => {
     const verdict = evaluatePath({
       action: "edit",
@@ -419,44 +297,6 @@ describe("AC-01 a lane's committed configuration confines read, glob and grep", 
     expectDeniedExternal(verdict, "other-project");
   });
 
-  test("an edit to the state root is denied by the state-root edit rule", () => {
-    const verdict = evaluatePath({
-      action: "edit",
-      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
-    });
-    expect(verdict.effect).toBe("deny");
-    expect(verdict.action).toBe("edit");
-    expect(verdict.resource).toContain(".jaiship-state");
-  });
-});
-
-describe("AC-01 the list class confines a directory listing", () => {
-  test("an external directory listing is denied naming the directory", () => {
-    const verdict = evaluatePath({
-      action: "list",
-      path: posix.join(HOME, "other-project"),
-    });
-    expectDeniedExternal(verdict, "other-project");
-  });
-
-  test("a listing inside the worktree is allowed", () => {
-    const verdict = evaluatePath({
-      action: "list",
-      path: posix.join(WORKTREE, "src"),
-    });
-    expect(verdict.effect).toBe("allow");
-  });
-
-  test("a listing under the product state root is allowed", () => {
-    const verdict = evaluatePath({
-      action: "list",
-      path: posix.join(STATE_ROOT, "jaiship"),
-    });
-    expect(verdict.effect).toBe("allow");
-  });
-});
-
-describe("AC-01 negative and boundary vectors a security change carries", () => {
   test("a .. traversal that resolves outside the worktree is denied", () => {
     const verdict = evaluatePath({
       action: "read",
@@ -473,14 +313,6 @@ describe("AC-01 negative and boundary vectors a security change carries", () => 
     expectDeniedExternal(verdict, "Documents");
   });
 
-  test("a .env read inside the worktree keeps the harness ask default", () => {
-    const verdict = evaluatePath({
-      action: "read",
-      path: posix.join(WORKTREE, ".env"),
-    });
-    expect(verdict.effect).toBe("ask");
-  });
-
   test("a sibling worktree that is not this lane's is external and denied", () => {
     const verdict = evaluatePath({
       action: "read",
@@ -490,74 +322,98 @@ describe("AC-01 negative and boundary vectors a security change carries", () => 
   });
 });
 
-describe("AC-01 the shell class checks the working directory and scanner-inferred directories", () => {
-  test("a shell command whose inferred external directory is outside the boundary is denied naming the directory", () => {
-    const verdict = evaluateShell({
-      kind: "analyzed",
-      command: `find ${posix.join(HOME, "other-project")} -name '*.ts'`,
-      workingDirectory: WORKTREE,
-      inferredDirectories: [posix.join(HOME, "other-project")],
-    });
-    expectDeniedExternal(verdict, "other-project");
-  });
-
-  test("a shell command whose working directory is external is denied naming the directory", () => {
-    // The documented check of a shell command's external working directory,
-    // distinct from the scanner-inferred search path above: the working
-    // directory itself is outside the boundary.
-    const verdict = evaluateShell({
-      kind: "analyzed",
-      command: "bun build index.ts",
-      workingDirectory: posix.join(HOME, "other-project"),
-    });
-    expectDeniedExternal(verdict, "other-project");
-  });
-
-  test("an unanalyzable shell command is refused rather than granted", () => {
-    // Dynamic evaluation: the scanner cannot infer directories, so the harness
-    // needs the whole-command approval and the `external_directory` `*`
-    // approval. Only a rule allowing every directory can grant the second, so
-    // a configured blanket deny refuses it.
-    const dynamic = evaluateShell({ kind: "unanalyzable", command: 'eval "$LANE_COMMAND"' });
-    expect(dynamic.effect).toBe("deny");
-    expect(dynamic.action).toBe("external_directory");
-    expect(dynamic.resource).toBe("*");
-
-    // Malformed syntax the scanner cannot analyze is refused the same way.
-    const malformed = evaluateShell({
-      kind: "unanalyzable",
-      command: "find other-project -name '*.ts' |",
-    });
-    expect(malformed.effect).toBe("deny");
-    expect(malformed.action).toBe("external_directory");
-    expect(malformed.resource).toBe("*");
-  });
-
-  test("a shell command entirely inside the worktree is allowed", () => {
-    const verdict = evaluateShell({
-      kind: "analyzed",
-      command: "bun test tests/checks",
-      workingDirectory: WORKTREE,
-      inferredDirectories: [posix.join(WORKTREE, "tests")],
+describe("AC-01 a read, grep and edit inside the worktree are allowed", () => {
+  test("a read inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, "src", "app.ts"),
     });
     expect(verdict.effect).toBe("allow");
   });
 
-  test("a shell command whose working directory is the state root is allowed because shell file mutation is outside the edit action", () => {
-    // The permission surface distinguishes the `edit` tool, not a shell
-    // command's file operations. A state-root working directory is under the
-    // committed state-root `external_directory` allow, so the external gate does
-    // not refuse it, and the base policy then allows `shell`. Shell file mutation
-    // there is therefore outside the permission model's `edit` action; it is not
-    // the declared residual, which is narrower: a shell command whose external
-    // path the scanner does not infer, or a nested interpreter it does not
-    // descend (AC-01; RSK-02; TDR-0089 D3).
-    const verdict = evaluateShell({
-      kind: "analyzed",
-      command: "sqlite3 state.db '.tables'",
-      workingDirectory: STATE_ROOT,
+  test("a read inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, "tmp", "battery.log"),
     });
     expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: posix.join(WORKTREE, "src"),
+      regex: "export",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: posix.join(WORKTREE, "tmp"),
+      regex: "timeout",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(WORKTREE, "src", "app.ts"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(WORKTREE, "tmp", "scratch.md"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a .env read inside the worktree keeps the harness ask default", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, ".env"),
+    });
+    expect(verdict.effect).toBe("ask");
+  });
+});
+
+describe("AC-01 a read and a grep under the default state root are allowed", () => {
+  test("a read under the product state root is allowed through both committed rules", () => {
+    // The state root is external, so the committed `external_directory` allow
+    // must pass the gate, and the committed `read` allow must then decide the
+    // action. Removing either rule fails this cell.
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep under the product state root is allowed through the committed external gate", () => {
+    // The state root is external: the committed `external_directory` allow must
+    // pass the gate before the `grep` rule (the base policy's allow) is reached.
+    // Removing the gate fails this cell.
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: STATE_ROOT,
+      regex: "lane",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit to the state root is denied by the committed state-root edit rule", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
+    });
+    expect(verdict.effect).toBe("deny");
+    expect(verdict.action).toBe("edit");
+    expect(verdict.resource).toContain(".jaiship-state");
   });
 });
 
@@ -585,12 +441,11 @@ const EDIT_ALLOW_SEATS = new Set<string>([
 ]);
 
 describe("AC-01 the external boundary survives every seat's appended permission list", () => {
-  test("no seat declares an external_directory action, so the global deny stays the last match", () => {
+  test("no seat declares an external_directory action or a bare action wildcard allow", () => {
     for (const seat of SEATS) {
-      const declares = readAgentPermissions(seat).some(
-        (rule) => rule.action === "external_directory",
-      );
-      expect(declares).toBe(false);
+      const rules = readAgentPermissions(seat);
+      expect(rules.some((rule) => rule.action === "external_directory")).toBe(false);
+      expect(rules.some((rule) => rule.action === "*" && rule.effect === "allow")).toBe(false);
     }
   });
 
@@ -604,18 +459,9 @@ describe("AC-01 the external boundary survives every seat's appended permission 
     }
   });
 
-  test("an external glob and grep are still denied for every seat", () => {
+  test("an external grep is still denied for every seat", () => {
     for (const seat of SEATS) {
-      const glob = evaluatePath(
-        {
-          action: "glob",
-          searchPath: posix.join(HOME, "other-project"),
-          pattern: "**/*.ts",
-        },
-        seat,
-      );
-      expectDeniedExternal(glob, "other-project");
-      const grep = evaluatePath(
+      const verdict = evaluatePath(
         {
           action: "grep",
           searchPath: posix.join(HOME, "other-project"),
@@ -623,43 +469,21 @@ describe("AC-01 the external boundary survives every seat's appended permission 
         },
         seat,
       );
-      expectDeniedExternal(grep, "other-project");
+      expectDeniedExternal(verdict, "other-project");
     }
   });
 
-  test("no seat declares a list action, so the external directory listing deny stays the last match", () => {
-    for (const seat of SEATS) {
-      const declares = readAgentPermissions(seat).some((rule) => rule.action === "list");
-      expect(declares).toBe(false);
-    }
-  });
-
-  test("an external directory listing is still denied for every seat", () => {
+  test("an external edit is still denied for every seat", () => {
     for (const seat of SEATS) {
       const verdict = evaluatePath(
-        { action: "list", path: posix.join(HOME, "other-project") },
+        { action: "edit", path: posix.join(HOME, "other-project", "README.md") },
         seat,
       );
       expectDeniedExternal(verdict, "other-project");
     }
   });
 
-  test("a shell command whose scanner-inferred directory is external is still denied for every seat", () => {
-    for (const seat of SEATS) {
-      const verdict = evaluateShell(
-        {
-          kind: "analyzed",
-          command: `find ${posix.join(HOME, "other-project")} -name '*.ts'`,
-          workingDirectory: WORKTREE,
-          inferredDirectories: [posix.join(HOME, "other-project")],
-        },
-        seat,
-      );
-      expectDeniedExternal(verdict, "other-project");
-    }
-  });
-
-  test("the state-root edit deny is overridden only for the four seats whose list allows edit *", () => {
+  test("the state-root edit denial is truthful per seat", () => {
     const stateFile = posix.join(STATE_ROOT, "jaiship", "state.db");
     for (const seat of SEATS) {
       const verdict = evaluatePath({ action: "edit", path: stateFile }, seat);
