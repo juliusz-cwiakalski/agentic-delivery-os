@@ -1,5 +1,5 @@
 /**
- * AC-04 / PROOF-04 / TC-03 — every seat prompt and the built lifecycle prompt
+ * AC-03 / PROOF-03 / TC-03 — every seat prompt and the built lifecycle prompt
  * name where state lives, and neither instructs a search for state outside the
  * change folder's declared discovery path and product roots.
  *
@@ -15,7 +15,7 @@ import { buildLifecyclePrompt } from "../../packages/core/src/domain/dispatch-pr
 
 const AGENT_ROOT = join(process.cwd(), ".opencode", "agents");
 
-/** The exact facts the state stanza must name (AC-04, DEC-04, TDR-0089). */
+/** The exact facts the state stanza must name (AC-03, DEC-04, TDR-0089). */
 const STANZA_MARKERS = [
   "chg-<workItemRef>-pm-notes.yaml",
   "chg-<workItemRef>-open-items.yaml",
