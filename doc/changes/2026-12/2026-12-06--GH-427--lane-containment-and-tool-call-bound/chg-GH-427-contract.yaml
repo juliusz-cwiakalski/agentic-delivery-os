@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 41
+revision: 42
 generatedBy: "contract revise@0.1.0"
 title: "A lane reads, greps and edits only inside its checkout"
 kind: "feature"
@@ -258,7 +258,7 @@ flags:
   active: ["security", "contract", "first-of-a-kind"]
   removed: []
   risks:
-    - {id: "RSK-01", statement: "The external-directory deny could refuse a legitimate read of the harness's managed tool output or a host temp path, breaking a normal lane step.", mitigation: "The worktree, its `tmp` and the default state root stay allowed; PROOF-02's reference-host check exercises a normal in-worktree read, grep and edit and the session continues; the allowlist is extended only for a path the check proves necessary, as a later change against TDR-0089."}
+    - {id: "RSK-01", statement: "The external-directory deny could refuse a legitimate read of the harness's managed tool output or a host temp path, breaking a normal lane step.", mitigation: "The worktree, its `tmp` and the default state root stay allowed; PROOF-02's reference-host check exercises a normal in-worktree read, grep and edit and the session continues; a path the check proves necessary is added as a #468 follow-up against TDR-0089."}
     - {id: "RSK-02", statement: "Shell is not contained: a permitted shell command reaches the host, and the reference-host check's `find / -maxdepth 2 -name passwd` returned an external password file. #468 tracks the residual.", mitigation: "No shell containment is claimed on any page or test; the read, grep and edit block still refuses the tool classes it covers; #468 owns shell containment and any later narrow allowlist as a new decision."}
     - {id: "RSK-03", statement: "Glob is not contained: the reference-host check's external glob returned `0 matches` with no refusal and no directory named although the directory held 38 matches. #468 tracks the residual.", mitigation: "No glob containment is claimed and the pages disclose the observation; a lane can still probe through glob until #468 delivers a mechanism."}
     - {id: "RSK-04", statement: "List is not contained: the installed 2.3.2 exposes no list tool, so no list boundary is possible there. #468 tracks the residual.", mitigation: "No list containment is claimed and no page or test models a list action; #468 tracks it."}
