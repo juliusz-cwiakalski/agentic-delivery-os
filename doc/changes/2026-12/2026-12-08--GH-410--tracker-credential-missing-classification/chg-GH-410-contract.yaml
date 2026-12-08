@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
@@ -61,7 +61,7 @@ facts:
   - {id: "VFACT-09", statement: "Queue reconcile surfaces the observation code when present and otherwise provider.outage.",
      check: {kind: "read", target: "packages/cli/src/production.ts#readTrackerDeliveryState", observed: "An invalid observation returns failureCode observation.code when defined, else provider.outage."}}
   - {id: "VFACT-10", statement: "The queue reconcile edge hardcodes the provider kind for a tracker read failure, so a config code would be contained at exit 2.",
-     check: {kind: "read", target: "packages/cli/src/edge.ts#reconcileQueueEntries", observed: "A failed sweep with kind provider returns {ok: false, kind: provider, code: swept.code}; a config.credential.missing code under the provider kind is contained as fallback.internal."}}
+     check: {kind: "read", target: "packages/cli/src/edge.ts#createQueueCommandRuntime", observed: "The reconcile member returns {ok: false, kind: provider, code: swept.code} when the sweep failed with kind provider; a config.credential.missing code under the provider kind is contained as fallback.internal."}}
   - {id: "VFACT-11", statement: "Merge already maps the credential identities to exit 1.",
      check: {kind: "read", target: "packages/cli/src/production.ts#mergeReadCodeOf", observed: "config.credential.missing and provider.auth.rejected pass through; provider.payload.invalid with httpStatus 401 or 403 becomes provider.auth.rejected; every other fault defaults to provider.outage."}}
   - {id: "VFACT-12", statement: "config.credential.missing is an error-table row while provider.payload.invalid is adapter-local and is not a row.",
