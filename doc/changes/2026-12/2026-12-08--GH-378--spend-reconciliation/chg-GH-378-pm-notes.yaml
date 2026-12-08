@@ -339,6 +339,59 @@ notes:
     type: retro
     date: "2026-12-08"
   - text: >-
+      Definition of Ready round 1 returned NOT_READY, and the lane stops here
+      under the owner's own directive rather than opening a remediation round.
+      Verdict recorded as fail with round_earned yes and closed; readiness record
+      at readiness-review/readiness-iter-1.md. Facets PASS: ac_quality,
+      plan_coverage, test_traceability, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage, dod_defined. Facets FAIL:
+      spec_completeness, cross_artifact_consistency, decision_capture. Nine
+      findings: two material, six useful, one cosmetic. The two material ones,
+      grouped by root cause. (A) RFIND-01, a requirement silently narrowed: NG-04
+      and OQ-01 assert that no substrate records a lane for a spawned session,
+      but the durable delivery.dispatch.lane.v1 record under dispatch.lanes:<ref>
+      carries attemptId and sessionId, and the ticket's required behaviour 3
+      demands the lane dimension; AC-07 instead pins the lane row absent, and the
+      narrowing was carried as a defaulted open question rather than as a
+      decision or an owner escalation. (B) RFIND-02, an artifact contradicting
+      itself: notes.dispatch-order lists delivery as PH-01..PH-05, PH-06, PH-07
+      and omits PH-08 and PH-09, while work.phases[0] is PH-08; a coder following
+      the note would skip the data acceptance-tests-first add-on and the contract
+      consumer check. The useful findings cluster on proofs and verify slots that
+      do not observe what they claim (RFIND-04 RSK-04 citing a parity that TC-10
+      does not assert, RFIND-05 PH-08-S02 verifying typecheck instead of the
+      acceptance suite, RFIND-06 PH-07-S03 claiming gates its verify does not
+      run, RFIND-08 AC-07 not asserting calls greater than zero), plus
+      traceability (RFIND-03, RFIND-07 the ticket's amplification view unmapped)
+      and a naming nit (RFIND-09). The gate confirmed the classification: data
+      fires, the acceptance-first placement is correct, the concurrency narrowing
+      is honest because verifyLedger classifies a truncated tail so the read
+      refuses rather than tears, the older-reader claim is grounded in parkFromJson
+      accepting any string cause, and all eight verify commands cite allowed
+      prefixes with no new test file in a verify slot.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      Remediation is targeted but not started, and the reason is the owner's
+      instruction, not an omission. The documented path on NOT_READY is to reopen
+      the contract state with workflow reopen GH-378 contract --reason RFIND-01
+      and let the author revise; CEO-D-201 instead says that a NOT_READY gate
+      stops the lane with the findings recorded and no delivery started. So no
+      state was reopened, no contract revision was attempted, and no fourth-party
+      workaround was used. The remediation target for the delivery batch, in
+      order: RFIND-01 first, by adding a fact that names the
+      delivery.dispatch.lane.v1 record and deriving the lane dimension from it,
+      or by escalating the lane-absent de-scope to the owner as a decision, since
+      it is the one gap that would let a coder who never sees the ticket ship a
+      result the owner ruled out; then RFIND-02, which is a note-and-order
+      contradiction and cheap; then the proof and verify findings as a group,
+      because they share one root cause, namely a claim that something was
+      observed when the cited slot observes something else. Round 2 is unearned
+      and would need review rounds allowed GH-378 --reader pre-code-reader
+      --round 2 before it could run.
+    type: info
+    date: "2026-12-08"
+  - text: >-
       Not this change, stated so the contract cannot absorb it silently. The
       diagnosis, the four causes and the required behaviours are all inside the
       ticket; what is out of scope is any second measurement path or a harness
