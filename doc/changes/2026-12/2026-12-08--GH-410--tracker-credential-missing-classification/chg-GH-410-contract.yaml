@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 4
-generatedBy: "contract classify@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -138,6 +138,7 @@ work:
       handover:
         required: false
         nextInputs: []
+      executor: "acceptance-author"
     - id: "PH-02"
       title: "Classify the tracker credential failure at the observation"
       goal: "The GitHub observation carries the credential identity and its projection, and closeout and queue reconcile refuse with exit 1 and a source-named summary."
@@ -153,6 +154,7 @@ work:
         - {path: "tests/behaviour/providers/github-credential-classification.test.ts", edit: "add"}
         - "tests/behaviour/providers/github-closeout.test.ts"
         - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
+        - {path: "tests/behaviour/status-credential-prerequisite.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "Carry the classified identity and its identifier-only projection on readObservation and listBlockedByDependents, map 401/403 to provider.auth.rejected in normalizeWorkItemObservation, and keep a malformed authenticated 200 as an invalid observation with no credential code."
@@ -176,6 +178,9 @@ work:
             - {path: "tests/behaviour/providers/github-credential-classification.test.ts", edit: "add"}
             - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
           verify: [{cite: "cmd-github-closeout"}]
+        - id: "PH-02-S04"
+          action: "Rerun the delivered consumer suites (queue reconcile readable and unreadable, the MCP read mirror, verify change, merge classification and closeout capsule close) to prove the classification change did not regress them."
+          verify: [{cite: "cmd-consumer-check"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
@@ -218,6 +223,7 @@ work:
         nextInputs: []
   commands:
     - {name: "cmd-github-closeout", spec: {argv: ["bun", "test", "tests/behaviour/providers/github-closeout.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/queue-reconcile-unreadable.test.ts", "tests/behaviour/queue-reconcile.test.ts", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["security", "contract"]
   removed: []
