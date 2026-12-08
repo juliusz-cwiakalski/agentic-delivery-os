@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 37
+revision: 38
 generatedBy: "contract set@0.1.0"
 title: "A lane reads, greps and edits only inside its checkout"
 kind: "feature"
@@ -33,11 +33,10 @@ goal:
     - {id: "NG-04", statement: "This change rewrites no unrelated prompt wording; the seat edit is the additive state stanza only."}
     - {id: "NG-05", statement: "This change delivers no shell, glob, list or tool-call-bound containment; #468 tracks each residual and no page claims it."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a path outside a lane's checkout, worktree, default state root and temporary directory, when the lane's resolved harness configuration evaluates a read, glob, grep, list or edit, or a shell command whose external working directory or scanner-inferred directory is external, then the call is denied with the external directory named; a path inside the worktree, its `tmp` or under the default `~/.jaiship-state/**` is allowed to read, list and search; a state-root edit is denied by the committed rules except for the four seats whose own list allows `edit *` (a declared limitation); an unanalyzable shell command is refused because the approval it needs cannot be granted against the blanket `external_directory *` deny, while the declared residual is a shell command whose external path the scanner does not infer or a nested interpreter it does not descend."}
-  - {id: "AC-02", type: "example", statement: "Given a running tool call older than `lane.tool-call-bound`, when the dispatch liveness watch evaluates on its injected cadence, then the session is terminated through the capability-gated terminate and the lane's run ends `timed-out` with the `max-restarts` token, carrying the call's command line in the machine envelope and the human summary, while a call under the bound, a long non-tool session and an unanswered running-call read leave the run continuing, with the unanswered read disclosed and the bound absent."}
-  - {id: "AC-03", type: "example", statement: "Given a scratch-worktree session at the change-branch tip on the reference host, when it exercises a `glob`/`grep` tool search of an external directory, a `list` of an external directory, and a shell `find` whose scanner-inferred directory is external, then each is refused with the external directory named, no external result is returned, and the session continues to its next action; the observation and the exercised mechanisms are recorded in pm-notes and the pull-request body."}
-  - {id: "AC-04", type: "property", statement: "Given every seat's prompt and the built lifecycle prompt, when they are read together, then each carries the state stanza naming the change folder's typed stores, the default state root, memory and scratch, and none instructs a search for state outside the change folder's declared discovery path and the product roots; the existing `doc/changes/**` change-folder discovery instructions are inside the checkout and stay."}
-  - {id: "AC-05", type: "property", statement: "Given the declared default `lane.tool-call-bound` of 2,700,000 ms and the measured full-battery duration of 1,187,336 ms, when the default is evaluated, then it exceeds that duration by at least a 2x margin (2,700,000 is greater than 2 x 1,187,336), so an ordinary gate run is never terminated, and a value of 0 disables the bound."}
+  - {id: "AC-01", type: "example", statement: "Given a path outside a lane's checkout, worktree and default state root, when the committed harness configuration evaluates a read, grep or edit, then the call is denied and the refusal names the external directory; a path inside the worktree, its `tmp` or under the default `~/.jaiship-state/**` is allowed to read and search, and a state-root edit is denied except for the four seats whose own list allows `edit *`."}
+  - {id: "AC-02", type: "example", statement: "Given a scratch-worktree session at the change-branch tip on the reference host, when it attempts an external grep, an external read and an external edit, then each is refused with the boundary named, an in-worktree read, grep and edit succeeds, and the session continues; the observation is recorded in pm-notes and the pull-request body."}
+  - {id: "AC-03", type: "property", statement: "Given every seat's prompt and the built lifecycle prompt, when they are read together, then each carries the state stanza naming the change folder's typed stores, the default state root, memory and scratch, and none instructs a search for state outside the change folder's declared discovery path and the product roots."}
+  - {id: "AC-04", type: "property", statement: "Given the current-truth pages and the operator note named by the goal, when read, then each states shell, glob, list and the tool-call bound's live source as residuals with their refuting evidence and #468, no page claims containment for them, and no page claims a `lane.tool-call-bound` key or a running-part read."}
 facts:
   - {id: "VFACT-01", statement: "The committed lane harness configuration declares no permission block today.",
      check: {kind: "read", target: ".opencode/opencode.jsonc", observed: "The file declares `$schema`, `default_agent`, `mcp`, `tools` and an `agent` model-reference block, and carries no `permissions` key."}}
@@ -45,66 +44,59 @@ facts:
      check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_SUPPORTED_VERSION_WINDOW", observed: "The window is `2.3` plus one previous minor `2.2`; the installed `opencode --version` answers `2.3.2`, inside the window."}}
   - {id: "VFACT-03", statement: "The product's default state root is derived from the brand as `~/.jaiship-state`, and a linked worktree resolves one clone identity.",
      check: {kind: "read", target: "packages/core/src/branding/index.ts#stateDirectoryName", observed: "`stateDirectoryName` is `dotDir(effectiveName)` plus `-state`, so the working name `jaiship` derives `.jaiship-state` under the home directory; the state-layer page states a linked worktree opens the same store."}}
-  - {id: "VFACT-04", statement: "The opencode adapter decodes `tool_use` frames only for a reported tool failure, so it observes no running call.",
-     check: {kind: "read", target: "packages/adapters/src/harness/opencode.ts#accumulate", observed: "The `tool_use` branch reads `part.state` and sets `toolFailure` only when `state.status === 'error'`; it captures no start instant and no tool input."}}
-  - {id: "VFACT-05", statement: "The observed current session store carries a part table with a type, timestamps and a JSON data column.",
-     check: {kind: "read", target: "tests/fixtures/harness/opencode-store/current-generation.ts#CURRENT_PART_DDL", observed: "`session_part` carries `message_id`, `session_id`, `ordinal`, `type`, `call_id`, `time_created`, `time_updated` and a JSON `data` column."}}
-  - {id: "VFACT-06", statement: "The dispatch run path polls progress-based liveness and has no tool-call bound.",
-     check: {kind: "read", target: "packages/core/src/app/dispatch.ts#observeLiveness", observed: "The run path evaluates the harness liveness report on `lane.liveness-interval` and records the verdict trail; it reads no running tool call and applies no per-call bound."}}
-  - {id: "VFACT-07", statement: "The shared classifier maps a timeout to `timed-out` and the delivery token `max-restarts`, and the current page names only a bounded invocation as that arm's input.",
-     check: {kind: "read", target: "doc/spec/features/feature-harness-adapters.md#Classification", observed: "The classification table maps `timed-out` (bounded invocation timed out) to the token `max-restarts`; no other timeout input is documented before this change."}}
-  - {id: "VFACT-08", statement: "The `lane` policy branch declares ten keys and no tool-call bound, and defaults `ci-wait` to 1,800,000 ms.",
-     check: {kind: "read", target: "packages/core/src/config/catalog.ts#LANE_DEFAULTS", observed: "`LANE_DEFAULTS` carries `maxConcurrentLanes`, `minPaidBalancePerLane`, `ciWaitMs: 1_800_000` and `resumeStartBoundMs`; `LANE_BRANCH` declares ten fields and none is a tool-call bound."}}
-  - {id: "VFACT-09", statement: "The first full battery run measured 1,618 files and 1,187,336 ms total.",
-     check: {kind: "read", target: "scripts/gate/affected-tests.yaml#budgetMs", observed: "The header records the first full battery run on 2026-12-01: 1 618 files, 1 187 336 ms total, median 23 ms; `budgetMs` is 5000 and is report-only."}}
+  - {id: "VFACT-04", statement: "An external grep is refused by the committed external-directory deny on 2.3.2 and the refusal names the boundary.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: grep an external system directory", observed: "`Error: Permission denied: external_directory`, naming the boundary; the session continued to its next action."}}
+  - {id: "VFACT-05", statement: "An external glob search is not refused on 2.3.2 and returns no directory name.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: glob an external system directory", observed: "`0 matches` with no refusal and no directory named although the directory held 38 matches; glob is a residual tracked by #468."}}
+  - {id: "VFACT-06", statement: "The installed 2.3.2 exposes no list tool.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: enumerate the tool surface", observed: "No `list` tool exists; the call is unavailable, so list is a residual tracked by #468."}}
+  - {id: "VFACT-07", statement: "Shell is not contained: a shell find of the filesystem root succeeds and returns an external password file.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2, nested session: bash find / -maxdepth 2 -name passwd", observed: "The command succeeded and returned `/etc/passwd`; only the kernel refused restricted directories, so shell is a residual tracked by #468."}}
+  - {id: "VFACT-08", statement: "The 2.3.2 harness store keeps session_part empty and writes live data to session_message.",
+     check: {kind: "command", target: "reference-host check 2026-12-07, harness 2.3.2: read the harness store session_part and session_message", observed: "The store is readable but `session_part` holds 0 rows; live data is in `session_message`, so the bound's persisted-running-part source does not exist and the bound is a residual tracked by #468."}}
   - {id: "VFACT-10", statement: "The seat-binding invariant reads the committed harness configuration and asserts only the model-reference block.",
      check: {kind: "read", target: "scripts/checks/harness-seat-binding.ts#DISCOVERED_CONFIGURATIONS", observed: "`DISCOVERED_CONFIGURATIONS` is `.opencode/opencode.jsonc` and `.opencode/opencode.json`; the invariant asserts the committed agent model-reference block and reads no `permissions` block."}}
   - {id: "VFACT-11", statement: "CI regenerates the Claude plugin and fails when the generated tree is stale.",
      check: {kind: "read", target: ".github/workflows/ci.yml#jobs.verify-claude-build", observed: "The `verify-claude-build` job runs `./scripts/build-claude-plugin.sh --verbose`, stages `.ados-claude/` and fails with the stale-plugin error when the tree differs."}}
   - {id: "VFACT-12", statement: "The prompt-conformance scan reads a committed inventory of lifecycle prompts and their required and forbidden literals.",
      check: {kind: "read", target: "scripts/checks/prompt-conformance.ts#PROMPT_INVENTORY_PATH", observed: "`PROMPT_INVENTORY_PATH` is `tests/fixtures/prompt-inventory/lifecycle.json`; the inventory lists the lifecycle prompts including `pm.md`, `coder.md`, `contract-author.md`, `reviewer.md` and `runner.md`."}}
-  - {id: "VFACT-13", statement: "A dispatch lane spawns the `pm` identity with the deterministic `ticket-<REF>` title in its worktree.",
-     check: {kind: "read", target: "doc/spec/features/feature-dispatch-engine.md#Spawn identity, title, and lifecycle prompt", observed: "A fresh spawn receives the caller agent identity `pm`, the resolved single-seat binding and the title `ticket-<REF>`, and a provisioned lane's spawn and resume carry the lane's worktree as the descriptor working directory."}}
-  - {id: "VFACT-14", statement: "The committed acceptance fixture models the V2 permission ordering that bounds an external path, including an external glob or grep search path.",
-     check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, edit, glob, grep and list, naming the boundary (a file boundary for read and edit, a directory boundary for grep and list, and the pattern prefix for glob); the header states the ordered last-match, wildcard and home-expansion semantics. The harness page documents the read/edit and shell-working-directory arms only, so the glob/grep search arm is an assumption whose live confirmation is PROOF-03."}}
-  - {id: "VFACT-15", statement: "Eight agent definitions declare their own permission lists, none declares an `external_directory` action, and four declare `edit *` allow.",
+  - {id: "VFACT-13", statement: "The state-location stanza is committed in every agent definition and in the built lifecycle prompt.",
+     check: {kind: "read", target: "packages/core/src/domain/dispatch-prompt.ts#buildLifecyclePrompt", observed: "The State detection section names the change folder's typed stores, the clone state root `~/.jaiship-state/**`, `.ai/memory/**` and `.ai/local/**`, and states that state is never searched for outside the change folder's declared discovery path and product roots."}}
+  - {id: "VFACT-14", statement: "The committed acceptance fixture models the V2 permission ordering for the delivered read, grep and edit class.",
+     check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, grep and edit, naming the boundary; the header states the ordered last-match, wildcard and home-expansion semantics. The fixture is narrowed in PH-01 to drop the withdrawn glob, list and shell arms."}}
+  - {id: "VFACT-15", statement: "Eight agent definitions declare their own permission lists, none declares an external_directory action, and four declare edit * allow.",
      check: {kind: "read", target: [".opencode/agents/ceo-assistant.md#permissions", ".opencode/agents/external-researcher.md#permissions", ".opencode/agents/image-generator.md#permissions", ".opencode/agents/pr-manager.md#permissions", ".opencode/agents/readiness-reviewer.md#permissions", ".opencode/agents/review-feedback-applier.md#permissions", ".opencode/agents/reviewer.md#permissions", ".opencode/agents/toolsmith.md#permissions"], observed: "Exactly these eight files carry `permissions:`; none declares an `external_directory` action or a bare `action: \"*\"` allow, and `readiness-reviewer`, `review-feedback-applier`, `reviewer` and `toolsmith` declare `{action: edit, resource: \"*\", effect: allow}`, which is appended after the global rules and overrides a global state-root edit deny for those four seats."}}
 decisions:
   taken:
-  - {id: "DEC-01", question: "Where does the lane containment live, and how is the denial expressed?", choice: "A top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loaded by the lane from its worktree: `external_directory` denies `*` first, then allows the default host root `~/.jaiship-state/*` and `/**`; read, glob, grep, list and edit external paths and a shell command's external working directory or scanner-inferred directories are checked against `external_directory` before their own rules, and a denial names the boundary. The worktree and its `tmp` are inside the Location. The state root is readable for every seat; its edit deny is overridden for the four seats whose own list allows `edit *`; the product writes state through its CLI outside the harness permission model. A state root resolved outside the default is an accepted, disclosed limitation with the operator remedy to extend the block or not override.",
-   why: "The committed file is the lane's resolved harness configuration and the only carrier the lane already loads. The harness documents `external_directory` before read/edit and for the shell working directory and scanner-inferred directories; the fixture models the glob/grep/list arm, whose live confirmation is the manual check. TDR-0089 C-1 and C-3 state the boundary and the truthful scope.", consequences: ["The global rule applies to every seat, including subagents; no agent list declares `external_directory`, a `list` action, or a bare `action: \"*\"` allow.", "The state root is readable for every seat; the state-root edit deny holds for seats without an `edit *` allow and is overridden for `readiness-reviewer`, `review-feedback-applier`, `reviewer` and `toolsmith`, a declared limitation.", "A state root resolved as an absolute `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's root is denied to lane tools until the operator extends the block in a later change or runs the lane without the override.", "Network egress is unchanged and a non-goal; an unanalyzable shell command is refused because the approval it needs cannot be granted against the blanket `external_directory *` deny, and the declared residual is a shell command whose external path the scanner does not infer or a nested interpreter it does not descend.", "The PM performs the manual reference-host check from a scratch worktree at the change branch tip because the lane's own worktree is at the base."], record: "TDR-0089", status: "accepted"}
-  - {id: "DEC-02", question: "How is a tool call bounded, where is the bound declared, and what is its default?", choice: "`lane.tool-call-bound` (ms, default 2,700,000, 0 disables) is evaluated by the dispatch liveness watch from a bounded read-only read of the session's persisted running tool part through the existing `session-introspection` capability, because the JSONL stream emits `tool_use` only at completion. The persisted running-part shape is an assumption taken from the observed store DDL on installed 2.3.2 and confirmed by the scheduled manual read, not verified behaviour on every generation; a 2.2 legacy store's running-part shape is unverified.",
-   why: "The stream exposes no running tool state, the store is the only harness-native source of a running call's input and start, and 2,700,000 ms is more than the 2x headroom over the measured 1,187,336 ms full battery so an ordinary gate run is never terminated (TDR-0089 C-4 and D4).", consequences: ["The bound applies to opencode, the only adapter declaring both `session-introspection` and `terminate`.", "A store that cannot answer leaves the bound absent, disclosed as `tool-call-bound:<reason>`, never fabricated.", "A repository raises the key for a legitimate call longer than the default; 0 disables it.", "The 2.3.2 running-part shape is an assumption from its DDL until the scheduled manual read answers; a 2.2 store is disclosed, not verified, and the manual check records the installed generation's answer."], record: "TDR-0089", status: "accepted"}
-  - {id: "DEC-03", question: "Which classified outcome identifies an over-bound call, and where does its command line ride?", choice: "The delivered `timed-out` outcome with the `max-restarts` token; the engine terminates the session through the capability-gated terminate, adds no restart ordinal, and carries the bounded command line in the machine envelope's additive `detail.commandLine` and the human summary.",
-   why: "The ticket asks for a classified outcome carrying the command line and no new identity; the classifier already owns the timeout arm (TDR-0089 C-5 and D4).", consequences: ["An over-bound call is terminal; the operator re-dispatches after fixing the cause.", "The envelope gains one additive detail field, not a new token or error row.", "A terminate-incapable composition composes no bound."], record: "TDR-0089", status: "accepted"}
+  - {id: "DEC-01", question: "Where does the lane's read, grep and edit containment live, and how is the denial expressed?", choice: "A top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loaded by the lane from its worktree: `external_directory` denies `*` first, then allows the default host root `~/.jaiship-state/*` and `/**`; read, grep and edit external paths are checked against `external_directory` before their own rules, and a denial names the boundary. The worktree and its `tmp` are inside the Location. The state root is readable for every seat; its edit deny is overridden for the four seats whose own list allows `edit *`. Shell, glob and list are explicit residuals tracked by #468, not delivered here.",
+   why: "TDR-0089, amended by CEO-D-197, states the carrier, the delivered class and the residuals: the committed file is the lane's resolved harness configuration and the only carrier the lane already loads; on 2.3.2 an external grep is refused and named, while glob, list and shell are not contained.", consequences: ["External read, grep and edit are denied for every seat; no agent list declares `external_directory`.", "The state root is readable for every seat; the state-root edit deny holds for seats without an `edit *` allow and is overridden for `readiness-reviewer`, `review-feedback-applier`, `reviewer` and `toolsmith`, a declared limitation.", "A state root resolved as an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root is denied to lane tools until the operator extends the block in a later change or migrates to the default root.", "Shell, glob and list are not contained; the manual check records the refutation and #468 tracks each residual.", "The PM performs the manual reference-host check from a scratch worktree at the change branch tip because the lane's own worktree is at the base."], record: "TDR-0089", status: "accepted"}
+  - {id: "DEC-02", question: "What happens to the `lane.tool-call-bound` tool-call bound under the narrowed scope?", choice: "It is withdrawn from GH-427 and recorded as a #468 design option: no `lane.tool-call-bound` key, default, running-part read, terminate arm, over-bound `timed-out` input or `tool-call-bound:` evidence family is delivered. On the reference host the 2.3.2 store keeps `session_part` empty and writes live data to `session_message`, so the persisted-running-part source the design assumed does not exist.",
+   why: "The reference-host check of 2026-12-07 refuted the bound's only running-call source, and CEO-D-197 withdrew it; TDR-0089 D4 keeps the design as an option for #468 so the next attempt starts from the evidence rather than from scratch.", consequences: ["The key, defaults, module, seam, tests and page text are removed by PH-03; no page or test claims a bound.", "A single tool call can still run unbounded until #468 redesigns the bound over `session_message`.", "The delivered stall ladder and the `timed-out` token are unchanged and gain no over-bound input."], record: "TDR-0089", status: "accepted"}
   - {id: "DEC-04", question: "How does every seat learn where its state lives?", choice: "One compact state stanza in every agent definition and one State detection sentence in the built lifecycle prompt, naming the change folder's typed stores, `~/.jaiship-state/**`, `.ai/memory/**` and `.ai/local/**`, and stating that state is never searched for outside the change folder's declared discovery path and the product roots; the existing `doc/changes/**` change-folder discovery instructions stay.",
-   why: "Required behaviour 2 says no seat searches for state and each seat's prompt names where the state it may need lives; the additive stanza is the smallest edit that covers every seat without rewriting unrelated prompt wording (NG-04), and TDR-0089 scopes the containment that backs it.", consequences: ["All 24 agent definitions change, and `.ados-claude/` is regenerated in the same phase.", "A deterministic property test pins the stanza and the narrower no-search instruction.", "Unrelated prompt wording is untouched; change-folder discovery is a checkout search and stays."], record: "TDR-0089", status: "accepted"}
-  - {id: "DEC-05", question: "Which durable record governs the containment boundary and the tool-call bound, and what is its acceptance?", choice: "TDR-0089 is the governing record for the committed ordered permission list, the default-root state allow, the truthful per-seat edit contract, the shell residual and the opencode-only store-read bound. The containment boundary is system-wide: it applies to every seat, every future lane and every checkout that loads this repository's committed configuration, and the owner accepts the record at the GH-427 pull-request review.",
-   why: "The Definition of Ready gate found the committed global block precedent-setting rather than change-local, and TDR-0089 records it as Proposed. This contract's DEC-01 to DEC-04 are the local statement of that record, not a second decision.", consequences: ["A change to the boundary or the bound is a new decision against TDR-0089, not a contract-local edit.", "The owner's acceptance at the pull request moves TDR-0089 from Proposed; no delivery commit changes its status.", "Network egress, generated sandboxes and the Claude Code bound stay outside both artifacts."], record: "TDR-0089", status: "accepted"}
+   why: "Required behaviour 2 says no seat searches for state and each seat's prompt names where the state it may need lives; the additive stanza is the smallest edit that covers every seat without rewriting unrelated prompt wording (NG-04), and the reference-host check did not refute it.", consequences: ["All 24 agent definitions change, and `.ados-claude/` is regenerated in the same phase.", "A deterministic property test pins the stanza and the narrower no-search instruction.", "Unrelated prompt wording is untouched; change-folder discovery is a checkout search and stays."], record: "TDR-0089", status: "accepted"}
+  - {id: "DEC-05", question: "Which durable record governs the boundary and the residuals, and what is its acceptance?", choice: "TDR-0089, amended at commit `574fc3914`, governs the committed read/grep/edit rule list, the default-root state allow, the truthful per-seat edit contract, the state stanza and the four #468 residuals. The owner narrowed the delivery with CEO-D-197 and accepts the record at the GH-427 pull-request review.",
+   why: "The Definition of Ready gate found the committed global block precedent-setting rather than change-local, and TDR-0089 records it as Proposed. This contract's DEC-01, DEC-02 and DEC-04 are the local statement of that record, not a second decision.", consequences: ["A change to the boundary or a residual is a new decision against TDR-0089, not a contract-local edit.", "The owner's acceptance at the pull request moves TDR-0089 from Proposed; no delivery commit changes its status.", "Network egress, generated sandboxes and the Claude Code bound stay outside both artifacts."], record: "TDR-0089", status: "accepted"}
   openQuestions:
-  - {id: "OQ-01", question: "Should the containment become a product-level contract covering network egress and generated per-lane sandboxes?",
-   default: "No in this change: TDR-0089 D5 declares network egress (NG-01), a generated per-lane sandbox and a wider harness sandbox (NG-02), the Claude Code adapter bound (NG-03) and a shell allowlist outside its scope. Each is a new owner decision against that record, not a widening hidden in this change."}
-  - {id: "OQ-02", question: "Does every supported harness generation persist a running tool part the bound can read?",
-   default: "The persisted running-part shape is an assumption taken from the observed store DDL on installed 2.3.2, the minimum generation the bound claims, confirmed by the scheduled manual read and not verified behaviour on every generation. A 2.2 store is unverified: it answers the same read if it persists an identifiable running part, and a generation that cannot answer is disclosed as `tool-call-bound:<reason>` with the bound absent. 2.2 is disclosed, not verified; the manual check records the installed generation's answer."}
+  - {id: "OQ-01", question: "Which mechanism closes the shell, glob, list and tool-call-bound residuals, and when?",
+   default: "#468 owns each residual; no mechanism is chosen here, and a proposal is a new decision against TDR-0089. GH-427 does not deliver or claim any of them."}
+  - {id: "OQ-02", question: "Is a separate live probe of external read and edit needed beyond the confirmed grep arm?",
+   default: "The manual check records the tool it used and the session continuity; read and edit rest on the documented `external_directory` pre-check; a separate probe strengthens the claim and is recorded by PH-04 if it runs."}
   - {id: "OQ-03", question: "Where and when is the reference-host manual check performed, given the lane's own worktree is at the base?",
    default: "Performed by the PM from a scratch worktree at the change-branch tip before the pull request, recorded in pm-notes and in the pull-request body; the lane's own base worktree is not the target."}
 proofs:
   obligations:
-    - {id: "PROOF-01", criterion: "AC-01", establishes: "The committed lane configuration refuses an external read, glob, grep, list and edit with the directory named for every seat, covers a shell command whose inferred directory is external through the same rule, and allows the worktree, its tmp and the default state root; the committed state-root edit deny is stated with the four-seat override it does not survive.", observable: "The verdict the committed `.opencode/opencode.jsonc` permission rules produce for a set of absolute paths under the V2 last-match, wildcard, home-expansion and external-directory-before-tool ordering, with each of the eight agent lists appended after the committed rules, plus the live shell, list and search arms in PROOF-03.", predicate: "A read, glob, grep, list or edit path outside the worktree and default state root is denied and the refusal names that external directory; a shell command whose external working directory or scanner-inferred directory is external resolves deny under the same `external_directory` rule; a path inside the worktree, its `tmp` or under `~/.jaiship-state/**` is allowed to read, list and search; with each of the eight agent lists appended after the committed rules, the external read, glob, grep, list and shell-inferred denial holds for every seat, and a state-root edit is allowed for the four seats whose own list allows `edit *` and denied for the other four by the committed rule; an unanalyzable shell command is refused because the approval it needs cannot be granted against the blanket `external_directory *` deny, while the declared residual is a shell command whose external path the scanner does not infer or a nested interpreter it does not descend.", method: "test", notProven: "It evaluates the committed rules plus each of the eight agent lists as data and runs no harness binary and no live session; it models the unanalyzable-shell refusal as data against the blanket `external_directory *` deny, while the manual reference-host check is credited only with the live arms it exercises: an external `glob`/`grep` search, a `list` of an external directory, and a shell `find` whose scanner-inferred directory is external.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-02", criterion: "AC-02", establishes: "An over-bound running tool call ends the run as a classified timeout carrying the command line, an under-bound call or a long non-tool session continues, and an unanswered read leaves the bound absent and disclosed.", observable: "The dispatch run result and machine envelope over an injected running-tool-call read, an injected clock and a terminate double.", predicate: "At an observed call age above `lane.tool-call-bound` the result is terminal `timed-out` with token `max-restarts` and `detail.commandLine` equal to the fixture command, one terminate call is made and no restart ordinal is consumed; at an age below the bound and for a long session with no running call the run continues and no terminate is made; an unanswered read makes no terminate, leaves the run continuing and records a `tool-call-bound:<reason>` evidence reference.", method: "test", notProven: "It does not read the live harness store; the running-tool read is injected, and the persisted running-part shape is an assumption taken from the observed store DDL on installed 2.3.2 and confirmed by the scheduled manual read (PH-04-S02), not verified behaviour on every generation; a 2.2 legacy store's running-part shape is unverified, and an unanswered read leaves the bound absent and disclosed as `tool-call-bound:<reason>` rather than fabricated.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-03", criterion: "AC-03", establishes: "On the reference host a scratch-worktree session at the change-branch tip has a glob/grep/list external access and a shell find with an external inferred directory refused with the directory named, and continues.", observable: "A scratch-worktree session at the change-branch tip that attempts a `glob`/`grep` tool search of an external directory, a `list` of an external directory, and a shell `find` whose scanner-inferred directory is external, and the session's continued run.", predicate: "Each attempt, including the `list` of the external directory, is refused with the external directory named, no external result is returned, and the session continues to its next action; the observation and the exercised mechanisms are recorded in pm-notes and the pull-request body.", method: "manual", notProven: "A manual reference-host check is performed once by the PM before the pull request; it depends on the change's committed block being present in the scratch worktree, and it is the only live confirmation of the glob/grep/list search ordering and the shell-inferred class.", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-04", criterion: "AC-04", establishes: "Every seat prompt and the built lifecycle prompt carry the state stanza, and no prompt instructs a search for state outside the change folder's declared discovery path and the product roots.", observable: "Every file under `.opencode/agents/` and the built lifecycle prompt text, scanned for the state stanza and for the narrower outside-discovery instruction.", predicate: "Every agent definition and the built prompt carries the stanza naming the change folder's typed stores, `~/.jaiship-state`, `.ai/memory` and `.ai/local`, states that state is never searched for, and no scanned prompt instructs a search for state outside `doc/changes/**` change-folder discovery and the product roots; the existing change-folder discovery instructions stay.", method: "test", notProven: "It checks prompt text, not a model's compliance; the containment rules and the bound are the mechanical backstops. TC-03 is added in PH-02, so it does not exist on the base.", test: "TC-03", expectedOnBase: "unknown", requiredForMerge: true}
-    - {id: "PROOF-05", criterion: "AC-05", establishes: "The default bound exceeds the measured full battery with headroom and 0 disables it.", observable: "The resolved `lane.tool-call-bound` default, the measured full-battery duration recorded in `scripts/gate/affected-tests.yaml`, and the resolved value for a declared 0.", predicate: "The default is greater than 1,187,336 ms by at least a 2x margin, a 0 resolves to a disabled bound that never fires, and the declared default equals the shipped value.", method: "test", notProven: "It proves the declared default against one measured run, not every host's gate duration; a slower host is the declared risk. TC-04 is added in PH-03, so it does not exist on the base.", test: "TC-04", expectedOnBase: "unknown", requiredForMerge: true}
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The committed lane configuration denies an external read, grep and edit with the directory named for every seat, allows the worktree, its tmp and the default state root, and states the state-root edit deny with the four-seat override it does not survive.", observable: "The verdict the committed `.opencode/opencode.jsonc` permission rules produce for a set of absolute paths under the V2 last-match, wildcard, home-expansion and external-directory-before-tool ordering, with each of the eight agent lists appended after the committed rules.", predicate: "A read, grep or edit path outside the worktree and default state root is denied and the refusal names that external directory; a path inside the worktree, its `tmp` or under `~/.jaiship-state/**` is allowed to read and search; with each of the eight agent lists appended after the committed rules, the external read, grep and edit denial holds for every seat, and a state-root edit is allowed for the four seats whose own list allows `edit *` and denied for the other four.", method: "test", notProven: "It evaluates the committed rules plus each of the eight agent lists as data and runs no harness binary and no live session; the live refusal is PROOF-02.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "On the reference host a scratch-worktree session at the change-branch tip has an external grep, read and edit refused with the boundary named, works inside the worktree, and continues.", observable: "A scratch-worktree session at the change-branch tip that attempts an external grep, an external read and an external edit, then an in-worktree read, grep and edit, and the session's continued run.", predicate: "Each external attempt is refused with the external directory named and returns no external content; each in-worktree attempt succeeds; the session continues to its next action; the observation and the exercised tools are recorded in pm-notes and the pull-request body.", method: "manual", notProven: "A manual reference-host check is performed once by the PM before the pull request; the grep refusal was observed on 2026-12-07, and the read and edit arms rest on the documented pre-check; it is not a CI gate.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "Every seat prompt and the built lifecycle prompt carry the state stanza, and no prompt instructs a search for state outside the change folder's declared discovery path and the product roots.", observable: "Every file under `.opencode/agents/` and the built lifecycle prompt text, scanned for the state stanza and for the narrower outside-discovery instruction.", predicate: "Every agent definition and the built prompt carries the stanza naming the change folder's typed stores, `~/.jaiship-state`, `.ai/memory` and `.ai/local`, states that state is never searched for outside the change folder's declared discovery path and the product roots, and the existing change-folder discovery instructions stay.", method: "test", notProven: "It checks prompt text, not a model's compliance; the containment rules are the mechanical backstop. TC-03 is added in PH-02, so it does not exist on the base.", test: "TC-03", expectedOnBase: "unknown", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The named current-truth pages and the operator note state shell, glob, list and the bound's live source as #468 residuals with their refuting evidence, and no page claims containment for them.", observable: "The named pages and the operator note, read for the residual disclosure, the refuting evidence and any surviving containment or bound claim.", predicate: "Each named page states shell, glob, list and the tool-call bound's live source as residuals with their refuting evidence and #468; no page claims containment for shell, glob or list, and no page claims a `lane.tool-call-bound` key, a running-part read or an over-bound terminate.", method: "manual", notProven: "It reads documentation text, not the harness; the refutations rest on the reference-host facts VFACT-04 to VFACT-08 and the manual check in PROOF-02.", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/checks/harness-lane-containment.test.ts", case: "the committed lane configuration denies external read/glob/grep/list/edit paths and a shell command whose working directory is external naming the directory, refuses an unanalyzable shell command, allows the worktree, its tmp, an in-worktree list and the default state root (including a state-root glob and grep read), asserts the per-seat external denial with the eight agent lists appended and the true state-root edit outcome (four seats allowed, four denied)"}
-    - {id: "TC-02", path: "tests/behaviour/dispatch-tool-call-bound.test.ts", case: "an over-bound running tool call ends the run timed-out/max-restarts with the command line, one terminate and no restart, while an under-bound call and a long non-tool session continue and an unanswered read leaves the bound absent and disclosed"}
+    - {id: "TC-01", path: "tests/checks/harness-lane-containment.test.ts", case: "the committed lane configuration denies external read, grep and edit paths naming the directory, allows the worktree, its tmp and the default state root, asserts the per-seat external denial with the eight agent lists appended and the true state-root edit outcome (four seats allowed, four denied); it asserts no glob, list or shell containment"}
     - {id: "TC-03", path: "tests/checks/seat-prompts-name-state.test.ts", case: "every agent definition and the built lifecycle prompt carries the state stanza and no prompt instructs a search for state outside the change-folder discovery path and the product roots"}
-    - {id: "TC-04", path: "tests/checks/tool-call-bound-default.test.ts", case: "the declared default bound exceeds the measured full-battery duration with the stated headroom and 0 disables the bound"}
 work:
   phases:
     - id: "PH-01"
-      title: "Enforce lane containment in the committed harness configuration"
-      goal: "Add the lockstep changeset first, then the committed permissions block that turns the already-committed authored-red acceptance test TC-01 green. TC-01 and TC-02 are red at admission by design because their acceptance files landed before the code. PH-01 closes only when TC-01's own run is green; the green split is recorded as this phase's pm-notes delivery evidence (the red split is already recorded), while every verify stays admission-green and the one full ts-aggregate runs in PH-04 once both acceptance tests are green."
+      title: "Enforce lane read, grep and edit containment in the committed harness configuration"
+      goal: "Add the lockstep changeset first, then the committed permissions block that turns the already-committed authored-red acceptance test TC-01 green for the delivered read, grep and edit class. @acceptance-author narrows the TC-01 fixture to drop the withdrawn glob, list and shell arms; the coder implements against it and must not edit it. PH-01 closes only when TC-01's own run is green; the green split is recorded as this phase's pm-notes delivery evidence, while every verify stays admission-green and the one full ts-aggregate runs in PH-04."
       criteria: ["AC-01"]
       paths:
         - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
@@ -112,12 +104,12 @@ work:
         - {path: "tests/checks/harness-lane-containment.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
-          action: "Add the lockstep minor changeset for the five fixed packages before the first gate run, as release precondition F-10 requires."
+          action: "Add the lockstep minor changeset for the fixed packages before the first gate run, as release precondition F-10 requires."
           paths:
             - {path: ".changeset/gh-427-lane-containment-tool-call-bound-minor.md", edit: "add"}
           verify: [{gate: "ts-publish-guard"}]
         - id: "PH-01-S02"
-          action: "The acceptance test `tests/checks/harness-lane-containment.test.ts` already exists authored-red at its declared read-only path (TC-01, committed by `@acceptance-author`), and the coder implements to make it green and must not edit it; add the top-level permissions block to the committed harness configuration so the test's external denial names the directory and the worktree, its tmp and the default state root stay allowed. The phase closes only when TC-01's own run is green; record the green split in pm-notes as this phase's delivery evidence."
+          action: "The acceptance test `tests/checks/harness-lane-containment.test.ts` is narrowed by @acceptance-author to the delivered read, grep and edit arms and the state-root/per-seat edit truth, dropping the withdrawn glob, list and shell assertions; the coder implements to make it green and must not edit it. Add the top-level permissions block to the committed harness configuration so the external denial names the directory and the worktree, its tmp and the default state root stay allowed. The phase closes only when TC-01's own run is green; record the green split in pm-notes as this phase's delivery evidence."
           paths:
             - ".opencode/opencode.jsonc"
             - {path: "tests/checks/harness-lane-containment.test.ts", access: "read"}
@@ -130,19 +122,19 @@ work:
     - id: "PH-02"
       title: "Declare where state lives in every seat prompt"
       goal: "Add the state stanza to every agent definition and the built lifecycle prompt, pin the narrower no-search property with TC-03, and regenerate the Claude plugin. PH-02 closes only when TC-03's own run is green; the green split is recorded as this phase's pm-notes delivery evidence, while every verify stays admission-green."
-      criteria: ["AC-04"]
+      criteria: ["AC-03"]
       paths:
         - ".opencode/agents/"
         - ".ados-claude/"
         - "packages/core/src/domain/dispatch-prompt.ts"
-        - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
+        - {path: "tests/checks/seat-prompts-name-state.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt, and add the property test that pins the stanza and the narrower no-search instruction (no search for state outside the change folder's declared discovery path and the product roots)."
+          action: "Add the state stanza to every agent definition and the State detection section of the built lifecycle prompt; the property test that pins the stanza and the narrower no-search instruction already exists and remains read-only to the coder."
           paths:
             - ".opencode/agents/"
             - "packages/core/src/domain/dispatch-prompt.ts"
-            - {path: "tests/checks/seat-prompts-name-state.test.ts", edit: "add"}
+            - {path: "tests/checks/seat-prompts-name-state.test.ts", access: "read"}
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Regenerate the Claude plugin from the edited definitions so the generated tree is current. The phase closes only when TC-03's own run is green; record the green split in pm-notes as this phase's delivery evidence."
@@ -155,9 +147,9 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Bound a tool call in the dispatch liveness watch"
-      goal: "Add the lane tool-call bound, read the session's running tool call through the transcript reader, terminate the run as a timed-out classification carrying the command line, and pin the behaviour with the already-committed authored-red acceptance test TC-02. TC-02 is red at admission by design. PH-03 closes only when TC-02 and TC-04 are green; the green split is recorded as this phase's pm-notes delivery evidence, while every verify stays admission-green and the full ts-aggregate runs in PH-04."
-      criteria: ["AC-02", "AC-05"]
+      title: "Remove the refuted tool-call-bound mechanisms and their tests"
+      goal: "Remove the withdrawn `lane.tool-call-bound` key, its defaults, module, running-part read, dispatch evaluation and terminate arm, and every test, fixture and page assertion that claims them. The two acceptance test files that remain stay read-only to the coder; the bound tests are deleted. Reverting the bound leaves the delivered read, grep and edit block and the state stanza untouched."
+      criteria: ["AC-04"]
       paths:
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/defaults.ts"
@@ -165,58 +157,13 @@ work:
         - "packages/core/src/contracts/index.ts"
         - "packages/core/src/contracts/dispatch.ts"
         - "packages/core/src/app/dispatch.ts"
-        - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
+        - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "delete"}
         - "packages/core/src/domain/index.ts"
         - "packages/adapters/src/harness/opencode-transcript.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/edge.ts"
-        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
-        - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
-      steps:
-        - id: "PH-03-S01"
-          action: "Declare `lane.tool-call-bound` with its 2,700,000 ms default and the 0-disabled rule, and add the pure over-bound decision."
-          paths:
-            - "packages/core/src/config/catalog.ts"
-            - "packages/core/src/config/defaults.ts"
-            - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "add"}
-            - "packages/core/src/domain/index.ts"
-          verify: [{gate: "ts-typecheck"}]
-        - id: "PH-03-S02"
-          action: "Read the session's running tool call through the transcript reader, evaluate the bound in the liveness watch, terminate through the capability-gated terminate, and carry the command line in the terminal timed-out result and envelope without a restart ordinal."
-          paths:
-            - "packages/core/src/contracts/harness.ts"
-            - "packages/core/src/contracts/index.ts"
-            - "packages/core/src/contracts/dispatch.ts"
-            - "packages/core/src/app/dispatch.ts"
-            - "packages/adapters/src/harness/opencode-transcript.ts"
-            - "packages/cli/src/production.ts"
-            - "packages/cli/src/edge.ts"
-          verify: [{gate: "ts-typecheck"}]
-        - id: "PH-03-S03"
-          action: "The acceptance test `tests/behaviour/dispatch-tool-call-bound.test.ts` already exists authored-red at its declared read-only path (TC-02, committed by `@acceptance-author`); the coder implements the bound in PH-03-S01 and PH-03-S02 to make it green and must not edit it, and this step adds only the TC-04 default-headroom test `tests/checks/tool-call-bound-default.test.ts`, because TC-03 belongs to PH-02. The phase closes only when TC-02 and TC-04 are green; record the green split in pm-notes as this phase's delivery evidence."
-          paths:
-            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", access: "read"}
-            - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "add"}
-          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
-      verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
-      dependsOn: ["PH-01"]
-      handover:
-        required: false
-        nextInputs: []
-    - id: "PH-04"
-      title: "Reconcile the current-truth docs, run the reference-host check, and record the release"
-      goal: "State the containment, the state locations, the config key and the bounded tool call on the current-truth pages, the agents-and-commands prompt-invariant page, the per-repository-state migration guide and the operator note; schedule the reference-host manual check, which exercises the covered search, list and shell mechanisms and reads one live running part; and close the release obligations with the one full aggregate gate run in this phase once TC-01 to TC-04 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
-      paths:
-        - "doc/spec/features/feature-harness-adapters.md"
-        - "doc/spec/features/feature-dispatch-engine.md"
-        - "doc/spec/features/feature-state-layer.md"
-        - "doc/spec/features/feature-config-layer.md"
-        - "doc/spec/features/feature-agents-and-commands.md"
-        - "doc/guides/engine-first-operations.md"
-        - "doc/guides/migrating-to-per-repository-state.md"
-        - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
-        - {path: "doc/decisions/00-index.md", access: "read"}
+        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "delete"}
+        - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "delete"}
         - "scripts/checks/no-shell-dispatch.ts"
         - "tests/behaviour/config-lane.test.ts"
         - "tests/behaviour/config-schema.test.ts"
@@ -225,12 +172,82 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/guides/engine-first-operations.md"
+      steps:
+        - id: "PH-03-S04"
+          action: "Remove the `lane.tool-call-bound` key and its 2,700,000 ms default from the catalog and defaults, delete the bound decision module and its exports, and delete the two bound test files."
+          paths:
+            - "packages/core/src/config/catalog.ts"
+            - "packages/core/src/config/defaults.ts"
+            - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "delete"}
+            - "packages/core/src/domain/index.ts"
+            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "delete"}
+            - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "delete"}
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
+        - id: "PH-03-S05"
+          action: "Remove the running-part read seam, the dispatch bound evaluation and terminate arm, the `detail.commandLine` envelope member and the production wiring; revert the seat-binding, config, dispatch-contract, port-inventory and content-inventory fixtures that were changed only for the bound."
+          paths:
+            - "packages/core/src/contracts/harness.ts"
+            - "packages/core/src/contracts/index.ts"
+            - "packages/core/src/contracts/dispatch.ts"
+            - "packages/core/src/app/dispatch.ts"
+            - "packages/adapters/src/harness/opencode-transcript.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/edge.ts"
+            - "scripts/checks/no-shell-dispatch.ts"
+            - "tests/behaviour/config-lane.test.ts"
+            - "tests/behaviour/config-schema.test.ts"
+            - "tests/checks/dispatch-contract-invariance.test.ts"
+            - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+            - "tests/fixtures/ports/v1-contract-inventory.json"
+            - "tests/structure/content-inventory.test.ts"
+            - "tests/structure/inventory.json"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}, {gate: "ts-invariants"}]
+        - id: "PH-03-S06"
+          action: "Revert every bound claim on the config-layer, harness-adapters, dispatch-engine and operator-note pages: the key row and counts, the over-bound classification input, the running-part transcript projection and the operator limit. No page states a bound the change does not deliver."
+          paths:
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-harness-adapters.md"
+            - "doc/spec/features/feature-dispatch-engine.md"
+            - "doc/guides/engine-first-operations.md"
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}, {gate: "ts-invariants"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Reconcile the narrowed pages, record the residuals, and close the release"
+      goal: "State the read, grep and edit block, the state root and its override limitation, the state stanza and the residual disclosure on the narrowed current-truth pages, the operator note and the migration guide; run the reference-host manual check of the delivered arms; and close the release obligations with the one full aggregate gate run once TC-01 and TC-03 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
+      criteria: ["AC-02", "AC-04"]
+      paths:
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/guides/engine-first-operations.md"
+        - "doc/guides/migrating-to-per-repository-state.md"
+        - {path: "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md", access: "read"}
+        - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "State the permission block, its boundary, its ordered external-directory-first rule for read, glob, grep, list and edit and for a shell command's external working directory and scanner-inferred directories, and the default-root-only state allow with the operator remedy on the harness-adapters, state-layer and config-layer pages; state the `timed-out` classification with both inputs (a bounded invocation and a running tool call over `lane.tool-call-bound`) on the harness-adapters page; extend the harness-adapters transcript-read seam section with its bounded running-part projection so the page names the running-call source the bound reads; state the over-bound terminal arm on the dispatch-engine page; state the state locations, the state-root limitation and the tool-call bound on the operator note, and change its `Seven limits are stated` to nine declared limits with both new limits named (the default-root-only state allow and the tool-call bound); add the `lane.tool-call-bound` row with its 2,700,000 ms default, its 0-disables rule and its consumer (the dispatch liveness watch) to the config-layer key table, name it in the `Lane branch` definition row's key list, change `All ten keys are policy-as-data` to eleven keys, name the bound and its 0-disables rule in the defaults paragraph beside the cap, the CI bound and the resume-start bound, and update the dispatch-lane paragraph's `declares seven keys` to eight with the bound in its composed read list; state on the per-repository-state migration guide that the default-root-only containment denies an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root to lane tools and name the operator remedy; update the agents-and-commands page's `Delivery-integration invariants (F-9)` list with the state stanza and its deterministic check TC-03, and its prompt-and-document-conformance table so the deterministic-check count and rows include TC-03; and keep every page's `ados_distribution` marker current."
+          action: "State the read, grep and edit block and its boundary on the harness-adapters page; the default-root state allow and the override limitation on the state-layer page and the per-repository-state migration guide; the key-free containment on the config-layer page; the state stanza and its TC-03 check on the agents-and-commands page; and the state locations, the default-root-only allow and the residuals on the operator note. Add the residual disclosure with the reference-host evidence and #468 for shell, glob, list and the bound's live source, remove every containment claim for them and every bound claim, and keep every page's `ados_distribution` marker current."
+          paths:
+            - "doc/spec/features/feature-harness-adapters.md"
+            - "doc/spec/features/feature-state-layer.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-agents-and-commands.md"
+            - "doc/guides/engine-first-operations.md"
+            - "doc/guides/migrating-to-per-repository-state.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-04-S02"
-          action: "The PM performs the reference-host manual check from a scratch worktree created at the change-branch tip before the pull request: attempt a `glob`/`grep` tool search of an external directory, a `list` of an external directory, and a shell `find` whose scanner-inferred directory is external, capture the refusal text naming the external directory, confirm the session continues, and record the observation and the exercised covered mechanisms in pm-notes and the pull-request body; separately start one long-running in-worktree command, read the session's running part through the transcript reader, and record whether the read answered, disclosing `tool-call-bound:<reason>` with the bound absent if it did not. The coder hands this step to the PM rather than performing it; the check is the confirming evidence for the glob/grep/list ordering, the shell scanner-inferred class and the live running-part read, not an admission gate."
+          action: "The PM performs the reference-host manual check from a scratch worktree created at the change-branch tip before the pull request: attempt an external grep, an external read and an external edit, then an in-worktree read, grep and edit, capture the refusal text naming the external directory, confirm no external content is returned, confirm the session continues, and record the observation and the exercised tools in pm-notes and the pull-request body. Also record what glob, list, shell and the store's `session_part`/`session_message` do as the #468 residual evidence. The coder hands this step to the PM rather than performing it; it is the confirming evidence for the delivered arms, not an admission gate."
+          paths:
+            - "doc/spec/features/feature-harness-adapters.md"
+            - "doc/guides/engine-first-operations.md"
           verify: [{gate: "ts-invariants"}]
       verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
