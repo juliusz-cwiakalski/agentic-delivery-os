@@ -159,3 +159,32 @@ notes:
       are resolved and the signature is recorded."
     type: blocker
     date: "2026-12-08"
+  - text: "Ceiling raise recorded on CEO-D-216 while the tool refuses it. The directed
+      command 'jaiship review rounds allowed GH-437 --reader pre-code-reader --round 5
+      --allow --reason <reason>' answered commit.staging-blocked-untracked with exit 1
+      on 2026-12-09, because the raise's write set is empty: the change folder was
+      already committed, the working tree clean, and a phase-scoped commit could not
+      create a stageable change either. The raise and its reason are therefore stored
+      as the contract's DEC-17 (revision 24) and in this note; the tool's rounds answer
+      still reads ceiling 3 with round 5 past it, so the record and the tool answer are
+      read together. No review record and no capsule event was hand-edited. The
+      round-5 verdict already stands in the ledger as commit 41a301e90 (review verdict 5
+      pass), written by the reader, which reported round_earned=no rather than hiding
+      the ceiling position."
+    type: decision
+    date: "2026-12-09"
+  - text: "DoR completion recorded from the evidence, 2026-12-09. Lint change: verdict
+      pass at contract revision 24, reachedStep measures, findings empty, with only the
+      pre-existing warnings (change.paths.not-started, the ci-mirror-missing lines on
+      phase verify citations, and one measure line). Plan validate: valid, artifact
+      yaml:chg-GH-437-contract.yaml, tier full, readyForDevelopment true. Preflight:
+      pass, checks 7, misses 0, over 20 citations, 44 commands all exiting 0, 14
+      obligations and 40 literals. Readiness: round 5 READY with 0 material findings,
+      recorded at readiness-review/readiness-iter-5.md, every finding closed or
+      withdrawn. The workflow fold stays at preflight because preflightPassed reads
+      met:false there: the recorded typed-block check is skipped and the guard requires
+      every check to pass (ticket #473, blocker ref 2). workflow next was not forced and
+      no phase.transition was hand-edited, so the fold position is the product defect's
+      and not the artifacts'."
+    type: info
+    date: "2026-12-09"
