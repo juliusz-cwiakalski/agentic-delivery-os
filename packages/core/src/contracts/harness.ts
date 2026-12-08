@@ -517,38 +517,6 @@ export type DispatchTranscriptRun = {
 };
 
 /**
- * One persisted running tool call (GH-427 DM-3, API-4; TDR-0089 C-4).
- *
- * `startedAt` is the call's persisted start instant (the part row's
- * `time_created`), and `commandLine` is the bounded command the call carries: a
- * bash `input.command`, otherwise the rendered tool plus its input.
- * The shape is an assumption taken from the observed store DDL on installed
- * 2.3.2 and confirmed by the scheduled manual read, never a claim about every
- * supported generation.
- */
-export type DispatchRunningToolCall = {
-  readonly tool: string;
-  readonly startedAt: string;
-  readonly commandLine: string;
-};
-
-/**
- * One bounded read of the session's persisted running tool call (GH-427 API-4).
- *
- * `value: null` is "no running call". `ok: false` is "the store could not
- * answer" and leaves the bound absent rather than fabricating a call; the
- * liveness watch discloses it as `tool-call-bound:<reason>`.
- */
-export type DispatchRunningToolCallReadResult =
-  | { readonly ok: true; readonly value: DispatchRunningToolCall | null }
-  | { readonly ok: false; readonly reason: "session-unknown" | "unreadable" };
-
-/** The injected running-tool-call read; one bounded read per observation. */
-export type DispatchRunningToolCallRead = () =>
-  | DispatchRunningToolCallReadResult
-  | Promise<DispatchRunningToolCallReadResult>;
-
-/**
  * The injected adapter-owned transcript read (GH-354 API-9).
  *
  * A READ, not a member of the closed session operation set: it takes no handle,
@@ -569,15 +537,11 @@ export type DispatchTranscriptResult =
       readonly message: string;
       readonly recordedAt: string | null;
       readonly run?: DispatchTranscriptRun | null;
-      /** GH-427 DM-3: the persisted running tool call, absent when none. */
-      readonly runningToolCall?: DispatchRunningToolCall;
     }
   | {
       readonly ok: false;
       readonly reason: "session-unknown" | "no-message" | "unreadable";
       readonly run?: DispatchTranscriptRun | null;
-      /** GH-427 DM-3: the persisted running tool call, absent when none. */
-      readonly runningToolCall?: DispatchRunningToolCall;
     };
 
 export type DispatchTranscriptRead = (input: {

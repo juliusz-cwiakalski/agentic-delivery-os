@@ -11,7 +11,6 @@
  * cut can precede redaction.
  */
 import type {
-  DispatchRunningToolCall,
   DispatchTranscriptRun,
   HarnessKind,
   HarnessRunOutcome,
@@ -47,8 +46,6 @@ export type OpencodeTranscriptResult =
        * F-6: the never-started arm, which reads `idle`).
        */
       readonly run?: DispatchTranscriptRun | null;
-      /** GH-427 DM-3: the persisted running tool call, absent when none. */
-      readonly runningToolCall?: DispatchRunningToolCall;
     }
   | {
       readonly ok: false;
@@ -59,8 +56,6 @@ export type OpencodeTranscriptResult =
        * (the never-started arm, distinct from the column-less `run: null`).
        */
       readonly run?: DispatchTranscriptRun | null;
-      /** GH-427 DM-3: the persisted running tool call, absent when none. */
-      readonly runningToolCall?: DispatchRunningToolCall;
     };
 
 /** The closed run-outcome vocabulary the store's `idle_outcome` may carry. */
@@ -73,22 +68,6 @@ const runOutcomeOf = (value: unknown): HarnessRunOutcome | null =>
 
 /** The bounded statement texts, so a case can assert the read-only posture. */
 export const TRANSCRIPT_STATEMENT_LIMIT = 20;
-
-/** The bounded part rows one running-call projection reads. */
-export const RUNNING_PART_LIMIT = 20;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const parsedJsonOf = (data: unknown): Record<string, unknown> | undefined => {
-  if (typeof data !== "string") return undefined;
-  try {
-    const parsed: unknown = JSON.parse(data);
-    return isRecord(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const textOf = (data: unknown): string | undefined => {
   if (typeof data !== "string") return undefined;
@@ -133,47 +112,6 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
     } catch {
       return false;
     }
-  };
-
-  /**
-   * GH-427 DM-3: the bounded running-part projection over the same read-only
-   * handle. A part is running exactly while its JSON `state.status` is
-   * `running`; the projection answers the newest such part's tool, start
-   * instant and bounded command line, or `undefined` when none is running or
-   * the table cannot be read (the bound then stays absent, never fabricated).
-   */
-  const runningToolCallOf = (
-    opened: HarnessOpenedStore,
-    current: boolean,
-    sessionId: string,
-  ): DispatchRunningToolCall | undefined => {
-    const table = current ? "session_part" : "part";
-    try {
-      const rows = opened.handle.query(
-        `SELECT data, time_created FROM ${table} WHERE session_id = ? ORDER BY time_created DESC LIMIT ?`,
-        [sessionId, RUNNING_PART_LIMIT],
-      );
-      for (const row of rows) {
-        const data = parsedJsonOf(row.data);
-        if (data === undefined) continue;
-        const state = isRecord(data.state) ? data.state : undefined;
-        if (state === undefined || state.status !== "running") continue;
-        const input = isRecord(state.input) ? state.input : {};
-        const tool = typeof data.tool === "string" ? data.tool : "tool";
-        const command =
-          typeof input.command === "string" ? input.command : `${tool} ${JSON.stringify(input)}`;
-        const startedAt = isoOf(row.time_created);
-        if (startedAt === null) continue;
-        return {
-          tool,
-          startedAt,
-          commandLine: command.length > cap ? command.slice(0, cap) : command,
-        };
-      }
-    } catch {
-      return undefined;
-    }
-    return undefined;
   };
 
   return {

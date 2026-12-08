@@ -472,17 +472,7 @@ export type DispatchEnvelopeError = CommandResultError & {
 };
 
 /**
- * The additive dispatch envelope detail (GH-427 API-03, DM-3).
- *
- * The over-bound tool call is the delivered `timed-out`/`max-restarts` outcome;
- * its bounded command line rides here rather than in a new token or error
- * identity. Absent on every outcome that does not carry a bounded tool call.
- */
-export type DispatchEnvelopeDetail = {
-  readonly commandLine?: string;
-};
-
-/** One additive bounded episode fact on a dispatch result (GH-413 DM-4). */
+ * One additive bounded episode fact on a dispatch result (GH-413 DM-4). */
 export type DispatchEpisodeFact = {
   readonly episodeId: string;
   readonly cause: "peak-window";
@@ -515,8 +505,6 @@ export type DispatchEnvelopeData = {
   readonly push?: DispatchEnvelopePushBlock;
   /** The additive bounded peak-window episode fact (GH-413 DM-4); absent otherwise. */
   readonly episode?: DispatchEpisodeFact;
-  /** The additive bounded over-bound command line (GH-427 API-03); absent otherwise. */
-  readonly detail?: DispatchEnvelopeDetail;
   /** Present only when a bounded field was truncated. */
   readonly truncation?: {
     readonly field: string;

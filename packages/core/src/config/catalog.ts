@@ -511,9 +511,7 @@ const HARNESS_BRANCH = {
  * absent); `lane.ci-wait` is the sync tail's bounded CI read window (DM-10,
  * non-negative integer milliseconds). `lane.resume-start-bound` bounds a
  * resumed iteration's wait for the resumed run's start (GH-426 DM-4, positive
- * integer milliseconds); `lane.tool-call-bound` bounds one running tool call
- * (GH-427 DM-3, non-negative integer milliseconds; 0 disables). All eleven keys
- * are policy-as-data.
+ * integer milliseconds). All ten keys are policy-as-data.
  */
 /** The shipped additive `lane.*` defaults, declared once (GH-412 R50). */
 export const LANE_DEFAULTS = {
@@ -523,10 +521,6 @@ export const LANE_DEFAULTS = {
   // GH-426 DM-4: the resume-start bound's shipped default — four observation
   // cadences at the delivered `lane.liveness-interval` default of 30 000 ms.
   resumeStartBoundMs: 120_000,
-  // GH-427 DM-3: the running tool call's shipped bound — 2.27 times the
-  // measured 1 187 336 ms full battery, so an ordinary gate run is never
-  // terminated. 0 disables the bound.
-  toolCallBoundMs: 2_700_000,
 } as const;
 
 export const LANE_BRANCH = {
@@ -542,7 +536,6 @@ export const LANE_BRANCH = {
     "paid-balance": { type: "number" },
     "ci-wait": { type: "number" },
     "resume-start-bound": { type: "number" },
-    "tool-call-bound": { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -730,12 +723,6 @@ export type LaneSettings = {
    * `lane.liveness-interval` (the observation cadence).
    */
   readonly resumeStartBoundMs: number;
-  /**
-   * The running tool-call bound (GH-427 DM-3), in integer milliseconds; `0`
-   * disables the bound. Resolved to the shipped 2 700 000, which is more than
-   * twice the measured full-battery duration.
-   */
-  readonly toolCallBoundMs: number;
 };
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -784,8 +771,7 @@ export const resolveLaneSettings = (
       key !== "min-paid-balance-per-lane" &&
       key !== "paid-balance" &&
       key !== "ci-wait" &&
-      key !== "resume-start-bound" &&
-      key !== "tool-call-bound"
+      key !== "resume-start-bound"
     ) {
       return laneFailure("config.key.unknown", origins, `lane.${key}`);
     }
@@ -859,12 +845,6 @@ export const resolveLaneSettings = (
   ) {
     return laneFailure("config.value.invalid", origins, "lane.resume-start-bound");
   }
-  // GH-427 DM-3: the running tool-call bound is a non-negative integer; 0
-  // disables it outright, so it is a valid policy value rather than a refusal.
-  const toolCallBound = branch["tool-call-bound"] ?? LANE_DEFAULTS.toolCallBoundMs;
-  if (typeof toolCallBound !== "number" || !Number.isInteger(toolCallBound) || toolCallBound < 0) {
-    return laneFailure("config.value.invalid", origins, "lane.tool-call-bound");
-  }
   // The worktree guard (GH-412 DEC-13, R18, AC-F2-1): two lanes would share
   // one checkout, so the combination fails closed at the cap key, in the
   // delivered ConfigFailure shape (location, kind, code; no detail member).
@@ -886,7 +866,6 @@ export const resolveLaneSettings = (
       ...(typeof paidBalance === "number" ? { paidBalance } : {}),
       ciWaitMs: ciWait,
       resumeStartBoundMs: resumeStartBound,
-      toolCallBoundMs: toolCallBound,
     },
   };
 };

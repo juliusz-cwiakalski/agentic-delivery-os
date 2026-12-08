@@ -86,8 +86,6 @@ export const PRODUCTION_DEFAULTS = {
     "ci-wait": LANE_DEFAULTS.ciWaitMs,
     // GH-426 DM-4: the resume-start bound, derived from LANE_DEFAULTS.
     "resume-start-bound": LANE_DEFAULTS.resumeStartBoundMs,
-    // GH-427 DM-3: the running tool-call bound, derived from LANE_DEFAULTS.
-    "tool-call-bound": LANE_DEFAULTS.toolCallBoundMs,
   },
   queue: {
     "lease-ttl": 90000,

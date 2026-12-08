@@ -24,7 +24,6 @@ import {
   type DispatchAttemptRecord,
   type DispatchDelay,
   type DispatchEnvelopeData,
-  type DispatchEnvelopeDetail,
   type DispatchEnvelopeError,
   type DispatchEnvelopePushBlock,
   type DispatchEpisodeFact,
@@ -38,7 +37,6 @@ import {
   type DispatchObservedRun,
   type DispatchResumeMode,
   type DispatchResumeNotStartedReason,
-  type DispatchRunningToolCallRead,
   type DispatchTranscriptRead,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
@@ -90,7 +88,6 @@ import {
   dispatchStallUndecidable,
   evaluateDispatchLiveness,
 } from "../domain/dispatch-liveness.js";
-import { evaluateDispatchToolCallBound } from "../domain/dispatch-tool-call.js";
 import {
   type DispatchArtifactFacts,
   type DispatchLedgerFacts,
@@ -544,19 +541,6 @@ export type DispatchPorts = {
    * observed end.
    */
   readonly sessionActivityRead?: DispatchTranscriptRead;
-  /**
-   * GH-427 API-4: the resolved `lane.tool-call-bound` in milliseconds; `0`
-   * disables the bound. Absent keeps the delivered run path byte-identical
-   * (the delivered doubles and a composition that composes no bound).
-   */
-  readonly toolCallBoundMs?: number;
-  /**
-   * GH-427 API-4: one bounded read of the session's persisted running tool
-   * call. Absent falls back to the `sessionActivityRead` transcript seam's own
-   * bounded running-part projection; a composition that composes neither
-   * applies no bound.
-   */
-  readonly runningToolCallRead?: DispatchRunningToolCallRead;
   /**
    * GH-426 F-2: the harness's declared `session-introspection` capability,
    * injected as data (a per-kind predicate, the pattern of the last-message
@@ -1429,8 +1413,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       readonly push?: DispatchEnvelopePushBlock;
       readonly divergenceRef?: string;
       readonly detail?: NonNullable<DispatchEnvelopeError["detail"]>;
-      /** GH-427 API-03: the additive bounded over-bound command line. */
-      readonly envelopeDetail?: DispatchEnvelopeDetail;
     }): DispatchRunResult => {
       // The terminal lane record (GH-347 AC-F1-2): appended only when this
       // dispatch held a session, and never rewritten. A failed append leaves
@@ -1553,7 +1535,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                     },
             }),
         lastMessage: boundLastMessage(`${input.lastMessage}${episodeSummary()}`),
-        ...(input.envelopeDetail === undefined ? {} : { detail: input.envelopeDetail }),
         ...(input.push === undefined ? {} : { push: input.push }),
         ...(peakEpisode === undefined ? {} : { episode: peakEpisode }),
       };
@@ -1879,53 +1860,12 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       let watcherDone: Promise<void> = Promise.resolve();
       let peakPark: QueueParkRecord | undefined;
       let peakObserveRefusal: string | undefined;
-      /**
-       * GH-427 API-03/05: the over-bound terminal fact and the unanswered-read
-       * disclosures, both decided by the watcher and consumed after the
-       * session ends. Absent leaves the delivered run path byte-identical.
-       */
-      let toolCallBoundBreach:
-        | { readonly commandLine: string; readonly terminated: boolean }
-        | undefined;
-      const toolCallBoundDisclosureRefs: string[] = [];
       if (ports.waitForCadence !== undefined && ports.livenessIntervalMs !== undefined) {
         watching = true;
         const livenessMs = ports.livenessIntervalMs;
         let stopped = false;
         let cancelWait: (() => void) | undefined;
         let lastObservedAtMs: number | undefined;
-        const activityRead = ports.sessionActivityRead;
-        /**
-         * GH-427 API-4: the bounded running-call read. An explicitly composed
-         * port wins; otherwise the transcript seam's own running-part
-         * projection answers over the same read-only store. Neither composed
-         * means no bound.
-         */
-        const runningToolCallRead: DispatchRunningToolCallRead | undefined =
-          ports.runningToolCallRead ??
-          (activityRead === undefined
-            ? undefined
-            : async () => {
-                try {
-                  const result = await activityRead({
-                    harnessKind: ports.harnessKind,
-                    sessionId: session.value.sessionId,
-                    ref: ports.ref,
-                  });
-                  if (!result.ok) {
-                    return {
-                      ok: false as const,
-                      reason:
-                        result.reason === "session-unknown"
-                          ? ("session-unknown" as const)
-                          : ("unreadable" as const),
-                    };
-                  }
-                  return { ok: true as const, value: result.runningToolCall ?? null };
-                } catch {
-                  return { ok: false as const, reason: "unreadable" as const };
-                }
-              });
         const observationDue = (): boolean => {
           // Without a renewal port every wake observes exactly as delivered.
           if (ports.renewLease === undefined) return true;
@@ -1987,55 +1927,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 return;
               }
               if (report.ok) observeLiveness(livenessReadings(report.value.readings));
-              // GH-427 F-2/DEC-03: the bound is per running call, evaluated on
-              // the injected cadence after the liveness observation. It needs a
-              // terminate-capable composition; an incapable one composes no
-              // bound. A lease lost before the act takes no owner act.
-              const bound = ports.toolCallBoundMs;
-              if (
-                bound !== undefined &&
-                Number.isFinite(bound) &&
-                bound > 0 &&
-                toolCallBoundBreach === undefined &&
-                !leaseLost &&
-                declaresTerminate(ports.harness) &&
-                runningToolCallRead !== undefined
-              ) {
-                const running = await runningToolCallRead();
-                if (!running.ok) {
-                  const ref = `tool-call-bound:${running.reason}`;
-                  if (!toolCallBoundDisclosureRefs.includes(ref)) {
-                    toolCallBoundDisclosureRefs.push(ref);
-                  }
-                } else {
-                  const decision = evaluateDispatchToolCallBound({
-                    runningCall: running.value,
-                    boundMs: bound,
-                    nowIso: ports.nowIso(),
-                  });
-                  if (decision.decision === "exceeded") {
-                    const terminate = ports.harness.terminate;
-                    let terminated = false;
-                    if (terminate !== undefined) {
-                      try {
-                        const result = await terminate({
-                          handle: session.value,
-                          graceMs: ports.killGraceMs ?? 20_000,
-                        });
-                        terminated = result.ok && result.value.terminated;
-                      } catch {
-                        terminated = false;
-                      }
-                    }
-                    toolCallBoundBreach = {
-                      commandLine: decision.commandLine.slice(0, DISPATCH_MAX_LAST_MESSAGE_CHARS),
-                      terminated,
-                    };
-                    stopped = true;
-                    return;
-                  }
-                }
-              }
               const nowMs = Date.parse(ports.nowIso());
               if (Number.isFinite(nowMs)) lastObservedAtMs = nowMs;
               if (stopped) return;
@@ -2072,35 +1963,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           stopWatching();
           await watcherDone;
         }
-      }
-
-      // GH-427 API-03/DEC-03: an over-bound running tool call is terminal. The
-      // terminate already went through the capability gate in the watcher; the
-      // delivered `timed-out`/`max-restarts` classification carries the bounded
-      // command line and consumes no restart ordinal. The lease-lost answer
-      // keeps its precedence, so a lost lease returns no owner-act claim.
-      if (toolCallBoundBreach !== undefined && !leaseLost) {
-        const boundRefs = [
-          "tool-call-bound:over-bound",
-          toolCallBoundBreach.terminated
-            ? "tool-call-bound:terminated"
-            : "tool-call-bound:terminate-failed",
-          ...toolCallBoundDisclosureRefs,
-        ];
-        return record({
-          token: mr,
-          outcome: "timed-out",
-          comparison: comparisonFor({ token: mr, reads: staleReads(), urlResolved: false }),
-          corroboration: buildCorroborationRecord({ token: mr }),
-          falseSuccess: false,
-          prUrl: "",
-          urlResolved: false,
-          // The bounded command line IS the human summary: it is already cut to
-          // the declared bound, so the summary remains within it.
-          lastMessage: toolCallBoundBreach.commandLine,
-          evidenceRefs: boundRefs,
-          envelopeDetail: { commandLine: toolCallBoundBreach.commandLine },
-        });
       }
 
       // F-4: after ANY session end, before the withhold and any derivation, an
@@ -2996,7 +2858,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(appendFailureCode === undefined ? [] : ["divergence:append-failed"]),
         ...livenessRefs,
         ...carriedStallRefs,
-        ...toolCallBoundDisclosureRefs,
       ].slice(0, DISPATCH_MAX_EVIDENCE_REFS);
       const lastMessage =
         appendFailureCode === undefined
