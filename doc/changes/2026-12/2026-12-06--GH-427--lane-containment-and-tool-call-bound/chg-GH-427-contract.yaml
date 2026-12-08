@@ -1,8 +1,8 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 43
+revision: 44
 generatedBy: "contract set@0.1.0"
-title: "A lane reads, greps and edits only inside its checkout"
+title: "A lane's read, grep and edit tools stay inside its checkout"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
 goal:
@@ -24,8 +24,8 @@ goal:
       - {id: "API-01", surface: ".opencode/opencode.jsonc top-level permissions", impact: "added", contract: "An ordered V2 rule set: `external_directory` denies `*` first, then allows the default host state root `~/.jaiship-state/*` and `/**`; a read, grep or edit external path is checked against `external_directory` before its own rule, and a denial names the canonical external directory boundary. The state root is readable by every seat; its edit deny holds for a seat whose own list declares no `edit *` and is overridden for four seats (a declared limitation), and the product's CLI writes state outside the harness permission model. A state root resolved outside the default is an accepted limitation."}
       - {id: "API-02", surface: "lane.tool-call-bound configuration key", impact: "removed", contract: "The key and its 2,700,000 ms default are removed from the lane branch; no shipped default remains, and #468 owns any redesign over `session_message`."}
       - {id: "API-03", surface: "DispatchPorts tool-call-bound seam", impact: "removed", contract: "`DispatchPorts.toolCallBoundMs` and `DispatchPorts.runningToolCallRead` are removed; the dispatch run applies no per-call bound."}
-      - {id: "API-4", surface: "dispatch terminal machine envelope detail.commandLine", impact: "removed", contract: "The additive `detail.commandLine` and the over-bound terminate arm are removed; the delivered `timed-out` arm keeps only a bounded invocation as its input."}
-      - {id: "API-5", surface: "dispatch attempt evidence reference family tool-call-bound:", impact: "removed", contract: "No `tool-call-bound:` evidence family is delivered."}
+      - {id: "API-04", surface: "dispatch terminal machine envelope detail.commandLine", impact: "removed", contract: "The additive `detail.commandLine` and the over-bound terminate arm are removed; the delivered `timed-out` arm keeps only a bounded invocation as its input."}
+      - {id: "API-05", surface: "dispatch attempt evidence reference family tool-call-bound:", impact: "removed", contract: "No `tool-call-bound:` evidence family is delivered."}
   nonGoals:
     - {id: "NG-01", statement: "This change sets no network egress policy; `webfetch` and `websearch` keep the base policy and are out of scope (TDR-0089 D5)."}
     - {id: "NG-02", statement: "This change adds no generated per-lane sandbox document and no wider harness sandbox design; that is a product-level containment contract for `@decision-advisor` (TDR-0089 D5)."}
@@ -146,70 +146,30 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Remove the refuted tool-call-bound mechanisms and their tests"
-      goal: "Remove the withdrawn `lane.tool-call-bound` key, its defaults, module, running-part read, dispatch evaluation and terminate arm, and every test, fixture and page assertion that claims them. The two acceptance test files that remain stay read-only to the coder; the bound tests are deleted. Reverting the bound leaves the delivered read, grep and edit block and the state stanza untouched."
+      goal: "The change branch's committed tree carries no `lane.tool-call-bound` key, default, decision module, running-part read, dispatch evaluation, terminate arm or bound test: the design was added and withdrawn within the branch, so those paths are net-zero against the base and are not declared. Its delivered footprint against the base is the reverted bound text on the config-layer, harness-adapters and operator-note pages, and the two source files the withdrawn design briefly touched sit at their committed shape. The delivered read, grep and edit block and the state stanza are untouched."
       criteria: ["AC-04"]
       paths:
-        - "packages/core/src/config/catalog.ts"
-        - "packages/core/src/config/defaults.ts"
-        - "packages/core/src/contracts/harness.ts"
-        - "packages/core/src/contracts/index.ts"
         - "packages/core/src/contracts/dispatch.ts"
-        - "packages/core/src/app/dispatch.ts"
-        - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "delete"}
-        - "packages/core/src/domain/index.ts"
         - "packages/adapters/src/harness/opencode-transcript.ts"
-        - "packages/cli/src/production.ts"
-        - "packages/cli/src/edge.ts"
-        - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "delete"}
-        - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "delete"}
-        - "scripts/checks/no-shell-dispatch.ts"
-        - "tests/behaviour/config-lane.test.ts"
-        - "tests/behaviour/config-schema.test.ts"
-        - "tests/checks/dispatch-contract-invariance.test.ts"
-        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-        - "tests/fixtures/ports/v1-contract-inventory.json"
-        - "tests/structure/content-inventory.test.ts"
-        - "tests/structure/inventory.json"
         - "doc/spec/features/feature-config-layer.md"
         - "doc/spec/features/feature-harness-adapters.md"
-        - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/guides/engine-first-operations.md"
       steps:
         - id: "PH-03-S07"
-          action: "Remove the `lane.tool-call-bound` key and its 2,700,000 ms default from the catalog and defaults, delete the bound decision module and its exports, and delete the two bound test files."
+          action: "The two source files the withdrawn design briefly touched, `packages/core/src/contracts/dispatch.ts` and `packages/adapters/src/harness/opencode-transcript.ts`, sit at their committed shape: the tree carries no bound seam, running-part read or terminate arm, and no code edit remains."
           paths:
-            - "packages/core/src/config/catalog.ts"
-            - "packages/core/src/config/defaults.ts"
-            - {path: "packages/core/src/domain/dispatch-tool-call.ts", edit: "delete"}
-            - "packages/core/src/domain/index.ts"
-            - {path: "tests/behaviour/dispatch-tool-call-bound.test.ts", edit: "delete"}
-            - {path: "tests/checks/tool-call-bound-default.test.ts", edit: "delete"}
+            - "packages/core/src/contracts/dispatch.ts"
+            - "packages/adapters/src/harness/opencode-transcript.ts"
           verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}]
         - id: "PH-03-S08"
-          action: "Remove the running-part read seam, the dispatch bound evaluation and terminate arm, the `detail.commandLine` envelope member and the production wiring; revert the seat-binding, config, dispatch-contract, port-inventory and content-inventory fixtures that were changed only for the bound."
-          paths:
-            - "packages/core/src/contracts/harness.ts"
-            - "packages/core/src/contracts/index.ts"
-            - "packages/core/src/contracts/dispatch.ts"
-            - "packages/core/src/app/dispatch.ts"
-            - "packages/adapters/src/harness/opencode-transcript.ts"
-            - "packages/cli/src/production.ts"
-            - "packages/cli/src/edge.ts"
-            - "scripts/checks/no-shell-dispatch.ts"
-            - "tests/behaviour/config-lane.test.ts"
-            - "tests/behaviour/config-schema.test.ts"
-            - "tests/checks/dispatch-contract-invariance.test.ts"
-            - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-            - "tests/fixtures/ports/v1-contract-inventory.json"
-            - "tests/structure/content-inventory.test.ts"
-            - "tests/structure/inventory.json"
-          verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}, {gate: "ts-invariants"}]
-        - id: "PH-03-S09"
-          action: "Revert every bound claim on the config-layer, harness-adapters, dispatch-engine and operator-note pages: the key row and counts, the over-bound classification input, the running-part transcript projection and the operator limit. No page states a bound the change does not deliver."
+          action: "The config-layer and harness-adapters pages carry no bound claim: the key row, the over-bound classification input, the running-part transcript projection and the operator limit are absent, and the residual disclosure replaces them."
           paths:
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/features/feature-harness-adapters.md"
-            - "doc/spec/features/feature-dispatch-engine.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-03-S09"
+          action: "The operator note carries no bound limit: its bound text is reverted and its residual section names shell, glob, list and the bound's live source as #468 residuals with their refuting evidence. No page states a bound the change does not deliver."
+          paths:
             - "doc/guides/engine-first-operations.md"
           verify: [{gate: "doc-distribution-guard"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-lint"}, {gate: "ts-format"}, {gate: "ts-invariants"}]
@@ -219,7 +179,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the narrowed pages, record the residuals, and close the release"
-      goal: "State the read, grep and edit block, the state root and its override limitation, the state stanza and the residual disclosure on the narrowed current-truth pages, the operator note and the migration guide; run the reference-host manual check of the delivered arms; and close the release obligations with the one full aggregate gate run once TC-01 and TC-03 are green. The manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request; the coder hands step PH-04-S02 over rather than performing it."
+      goal: "The narrowed current-truth pages, the operator note and the migration guide carry the delivered containment and state stanza: the read, grep and edit block with its boundary, the default-root state allow and its override limitation, the state stanza and its TC-03 check, and the residual disclosure with the reference-host evidence and #468 on every named page. The reference-host manual check of the delivered arms and the one full aggregate gate run close the release once TC-01 and TC-03 are green; the manual check is performed by the PM from a scratch worktree at the change-branch tip before the pull request."
       criteria: ["AC-02", "AC-04"]
       paths:
         - "doc/spec/features/feature-harness-adapters.md"
@@ -232,7 +192,7 @@ work:
         - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "State the read, grep and edit block and its boundary on the harness-adapters page; the default-root state allow and the override limitation on the state-layer page and the per-repository-state migration guide; the key-free containment on the config-layer page; the state stanza and its TC-03 check on the agents-and-commands page; and the state locations, the default-root-only allow and the residuals on the operator note. Add the residual disclosure with the reference-host evidence and #468 for shell, glob, list and the bound's live source, remove every containment claim for them and every bound claim, and keep every page's `ados_distribution` marker current."
+          action: "The read, grep and edit block and its boundary sit on the harness-adapters page; the default-root state allow and the override limitation on the state-layer page and the per-repository-state migration guide; the key-free containment on the config-layer page; the state stanza and its TC-03 check on the agents-and-commands page; and the state locations, the default-root-only allow and the residual disclosure on the operator note. Every named page carries the reference-host evidence and #468 for shell, glob, list and the bound's live source, no page carries a containment claim for them or a bound claim, and every page's `ados_distribution` marker is current."
           paths:
             - "doc/spec/features/feature-harness-adapters.md"
             - "doc/spec/features/feature-state-layer.md"
