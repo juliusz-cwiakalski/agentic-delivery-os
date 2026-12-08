@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -83,8 +83,8 @@ facts:
      check: {kind: "read", target: "packages/core/src/domain/workflow-state.ts#deriveWorkflowShape", observed: "three or more phases reads phased, else any active flag reads flagged, else light"}}
   - {id: "VFACT-03", statement: "The review family ships finding add, resolve, accept, withdraw, list, rounds allowed and verdict.",
      check: {kind: "read", target: "packages/cli/src/commands/review.ts#createReviewCommandDefinition", observed: "the handler dispatches finding (add, list, resolve, accept, withdraw), rounds allowed and verdict"}}
-  - {id: "VFACT-04", statement: "The earned-round rule already refuses a round after a non-material round and caps at two rounds, three for a large change.",
-     check: {kind: "read", target: "packages/core/src/domain/review-rounds.ts#reviewRoundsAllowed", observed: "a material finding in the previous round earns the next; ceilings are 2 and 3; large is three phases or two active flags"}}
+  - {id: "VFACT-04", statement: "The earned-round rule already refuses a round after a non-material round, caps at two rounds and three for a large change, and records a PM or CEO ceiling raise with --allow --reason.",
+     check: {kind: "read", target: "packages/core/src/domain/review-rounds.ts#reviewRoundsAllowed", observed: "a material finding in the previous round earns the next; ceilings are 2 and 3; large is three phases or two active flags; --allow --reason appends a round decision carrying the reason"}}
   - {id: "VFACT-05", statement: "The owner column is declared: four PM-removable flags and four owner-only flags.",
      check: {kind: "read", target: "packages/core/src/contracts/contract.ts#CONTRACT_PM_REMOVABLE_FLAGS", observed: "contract, environment-bound, first-of-a-kind and thin-coverage are PM-removable; CONTRACT_OWNER_FLAGS holds security, data, irreversible and protected-path"}}
   - {id: "VFACT-06", statement: "contract classify has no proposal mode: it refuses unless --confirm or --remove is given.",
