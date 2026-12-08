@@ -1472,6 +1472,44 @@ notes:
       its suites retired deliberately in one pass."
     type: decision
     date: "2026-12-08"
+  - text: "CEO-D-207, the settlement record for the review and the gates. Twenty findings
+      were settled by acceptance, not by a further round: the eight material ones
+      under CEO-D-206 with the fixing commit named in each reason, and the useful
+      and cosmetic ones under the PM's acceptance, each with an expiry of
+      2027-01-07. The definition of done reads met with an empty open set. The
+      review verdict of record remains round 3's FAIL; no PASS is fabricated and no
+      round four is claimed, because rounds are earned by a material finding and
+      none is left. The CEO directs that the gates state completes on this
+      settlement rather than on a verdict: the accepted findings and the met DoD
+      are the evidence, the false-true guard that let the state reach gates before
+      the settlement existed is a recorded residual, and the driver is a decision
+      rather than a fabricated pass. Recorded here because the state machine has no
+      event kind for a judgment past the ceiling; the omission is itself a
+      residual for the epic."
+    type: decision
+    date: "2026-12-08"
+  - text: "Residuals recorded at the close of delivery, no follow-up minted here. (1) The
+      commit primitive treats declared untracked evidence as strays and refuses to
+      stage it, which blocked every commit until the CEO authorized one explicit
+      pathspec staging; the proper fix belongs with the primitive. (2) The gates
+      guard reads the standing review verdict rather than the settled findings, so
+      a fully accepted round cannot complete the state. (3) The review and gates
+      states advanced while the DoD was unmet, a false-true in a guard fact. (4)
+      The plan diff reader is uncomposed and is disclosed, not repaired. (5) The
+      tool prints an unprefixed nextCommand, bridged only by the prompt rule. (6)
+      stepsComplete accepts a commit a sibling phase also cites when the phases
+      share a declared path. (7) The installed product at a8983f7 refuses the new
+      families, so binary and definitions must ship together; parity is not yet
+      confirmed. (8) The fence defect and the internal-to-busy mapping remain as
+      recorded earlier. (9) review finding accept takes its identifier
+      positionally, not with --id, while the guide shows --id; a prompt or doc that
+      teaches --id is wrong. (10) The glossary still defines atomic completion as
+      the commit --phase form. No efficiency claim is made: the read telemetry
+      shows this change well over the fetch-rate target and the figure is
+      disclosed, not argued."
+    type: risk
+    date: "2026-12-08"
+
 
 
 
