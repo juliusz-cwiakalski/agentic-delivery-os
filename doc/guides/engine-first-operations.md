@@ -82,7 +82,9 @@ that owns it; memory lives under `.ai/memory/**` and scratch under `.ai/local/**
 State is never searched for outside the change folder's declared discovery path
 and these product roots. The committed `.opencode/opencode.jsonc` permission block
 confines a lane's read, grep and edit tools to the worktree, its `tmp` and the
-default state root, naming the external directory on a refusal. It allows the
+default state root; a denial carries the `external_directory` permission class
+with the tool's failure header naming the target path, and the permission message
+prints no literal directory string. It allows the
 default `~/.jaiship-state/**` only: a host root resolved through an absolute
 `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's
 root is denied to lane tools, and the remedy is to extend the committed block in a
