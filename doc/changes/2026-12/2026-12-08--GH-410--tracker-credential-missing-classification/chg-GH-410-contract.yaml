@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 21
+revision: 22
 generatedBy: "contract add@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
@@ -149,6 +149,7 @@ proofs:
     - {id: "TC-06", path: "tests/behaviour/status-credential-prerequisite.test.ts", case: "status degrades with requires GITHUB_TOKEN (github-read) at exit 0"}
     - {id: "TC-07", path: "tests/behaviour/credential-refusal-redaction.test.ts", case: "the refusal names only GITHUB_TOKEN and the operation and an injected canary appears in no envelope, log line or error"}
     - {id: "TC-08", path: "tests/behaviour/closeout-write-credential.test.ts", case: "a 401/403 on a closeout write exits 1 with provider.auth.rejected, never closeout.write.failed at exit 2, and a malformed authenticated write stays provider.payload.invalid"}
+    - {id: "TC-09", path: "tests/behaviour/status-rejected-credential.test.ts", case: "a tracker 401/403 on a status source keeps failureClass provider.payload.invalid, is never an error-table identity, and status exits 0 with unchanged digest lines"}
 work:
   phases:
     - id: "PH-01"
