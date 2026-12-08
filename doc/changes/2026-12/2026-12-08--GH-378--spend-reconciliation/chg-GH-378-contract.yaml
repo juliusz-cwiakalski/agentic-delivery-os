@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 9
+revision: 10
 generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
@@ -323,7 +323,7 @@ work:
         - "tests/behaviour/harness-telemetry-attribution.test.ts"
         - "tests/behaviour/harness-telemetry-seat-attribution.test.ts"
         - "tests/behaviour/harness-telemetry-seat-totals.test.ts"
-        - "tests/fixtures/harness/scenarios/index.ts"
+        - "tests/fixtures/harness/scenarios/stream.ts"
       steps:
         - id: "PH-05-S01"
           action: "Pass the resolved seat binding to the telemetry sink factory and compose the sink's claimed role and model from it, keeping a recorded audit claim ahead of it and a seat-less run absent with its warning"
