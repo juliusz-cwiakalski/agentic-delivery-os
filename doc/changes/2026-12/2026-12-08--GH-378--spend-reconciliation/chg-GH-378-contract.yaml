@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 8
+revision: 9
 generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
@@ -267,7 +267,7 @@ work:
         - "tests/behaviour/provider-policy-adoption.test.ts"
         - "tests/behaviour/provider-chain-resolution.test.ts"
         - "tests/checks/provider-budgets-cli.test.ts"
-        - "tests/fixtures/provider/simulate/index.ts"
+        - {path: "tests/fixtures/provider/policy-adoption/simulate/budget-unreconciled.json", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Measure the reconciled figure from the read's claim, park with budget-unreconciled when the verdict is outside or unavailable and no reconciled figure is stated, and treat a read with no claim as unreconciled"
@@ -276,7 +276,7 @@ work:
           action: "Map the new cause through the condition combination, the skip reason, the announcement code and the announcement message that names both figures, with the evidence allowlist untouched"
           verify: [{cite: "provider-suite"}]
         - id: "PH-03-S03"
-          action: "Project the reconciliation claim and the reconciled figures across the one spend-totals port, and carry the claim in the simulate fixture so an offline evaluation states what it measured"
+          action: "Project the reconciliation claim and the reconciled figures across the one spend-totals port, and add the simulate fixture whose spend block states an unreconciled read, so an offline evaluation reports what it measured"
           verify: [{cite: "provider-suite"}]
         - id: "PH-03-S04"
           action: "Read a park record and its announcement carrying the new cause back through the delivered delivery.provider.park.v1 and announcement readers, keeping the schema identity at v1 and changing no reader validation, so no migration is needed"
