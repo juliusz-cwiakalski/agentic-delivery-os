@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-436"
-revision: 115
-generatedBy: "contract add@0.1.0"
+revision: 116
+generatedBy: "contract revise@0.1.0"
 title: "Read by bundle, state from events, handovers (structured change artifacts, T3)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -785,7 +785,7 @@ work:
         - "tests/behaviour/capsule-commit-producer.test.ts"
         - "tests/behaviour/commit-command.test.ts"
         - "tests/behaviour/commit-session-adoption.test.ts"
-        - {path: "packages/cli/src/commands/phase.ts", edit: "delete"}
+        - "packages/cli/src/commands/phase.ts"
         - "tests/behaviour/contract-scope-bridge.test.ts"
         - "tests/fixtures/commit/harness.ts"
         - "tests/fixtures/pilot/harness.ts"
