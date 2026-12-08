@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -255,6 +255,8 @@ work:
         - "packages/cli/src/commands/contract.ts"
         - "packages/cli/src/output/contract-text.ts"
         - "packages/cli/src/help.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "packages/adapters/src/git/index.ts", access: "read"}
         - ".jaiship/config.yaml"
         - {path: "tests/behaviour/contract-classify-propose.test.ts", edit: "add"}
         - {path: "tests/behaviour/contract-classify-correction.test.ts", edit: "add"}
@@ -275,7 +277,10 @@ work:
           action: "Record each PM correction through the delivered classify write with its VFACT- or owner answer, and refuse a removal without one"
           verify: [{cite: "typecheck"}]
         - id: "PH-02-S04"
-          action: "Serve the same stateless proposal at intake from the ticket's named paths and at review from the diff against the same merge-base map, so the review read reports a mapped path the contract does not flag without writing"
+          action: "Serve the same stateless proposal at intake from the ticket's named paths passed as --paths and at review from the change's diff against the same merge-base map, so the review read reports a mapped path the contract does not flag without writing"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S05"
+          action: "Wire the review read's diff input from the delivered git branch seam in the production composition and read its changedPathsSince at the merge base, adding no tracker read to the contract runtime"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01"]
@@ -341,22 +346,36 @@ work:
         - "packages/core/src/contracts/workflow.ts"
         - "packages/cli/src/commands/phase.ts"
         - "packages/core/src/domain/pm-notes-lint.ts"
+        - "packages/core/src/domain/verify-change.ts"
+        - "packages/cli/src/commands/verify.ts"
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/mcp/src/commands/verify-artifact.ts"
+        - "packages/mcp/src/commands/gate-report.ts"
         - {path: "tests/behaviour/context-bundle-light-coder.test.ts", edit: "add"}
         - {path: "tests/behaviour/workflow-shape.test.ts", edit: "add"}
         - {path: "tests/behaviour/verify-change-shape-variant.test.ts", edit: "add"}
+        - "tests/behaviour/verify-change-classification.test.ts"
+        - "tests/behaviour/verify-change-state.test.ts"
+        - "tests/behaviour/verify-support.ts"
+        - {path: "tests/fixtures/verify-change/light-no-variant/contract.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/light-no-variant/pm-notes.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/phased-no-variant/contract.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/phased-no-variant/pm-notes.yaml", edit: "add"}
         - "tests/behaviour/context-bundle-mandatory-set.test.ts"
         - "tests/behaviour/context-bundle-envelope.test.ts"
         - "doc/spec/features/feature-context-bundle.md"
         - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
       steps:
         - id: "PH-04-S01"
           action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
-          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision that needs a record as phased"
+          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision whose stored entry carries a record as phased"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S03"
-          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check"
+          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check, and carry the same derivation through every classifyVerifyDocument call site: verify change, verify gates, the production composition and the two MCP commands"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01"]
@@ -495,6 +514,7 @@ work:
         - "doc/spec/features/feature-open-items-store.md"
         - "doc/spec/features/feature-capsule.md"
         - "doc/spec/features/feature-plan-schema.md"
+        - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
         - "doc/guides/change-lifecycle.md"
         - "doc/guides/definition-of-ready.md"
         - "doc/guides/opencode-agents-and-commands-guide.md"
@@ -507,7 +527,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
       steps:
         - id: "PH-08-S01"
-          action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides"
+          action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides, including the verifier's shape-derived required set on feature-verify-change-and-exit-taxonomy.md"
           verify: [{cite: "help-pages"}]
         - id: "PH-08-S02"
           action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, and state the sign-off carrier"
@@ -527,6 +547,7 @@ work:
         - {path: "tests/checks/reader-prompt-surface.test.ts", edit: "add"}
         - {path: "tests/checks/reviewer-second-seat.test.ts", edit: "add"}
         - {path: "tests/checks/t4-current-truth.test.ts", edit: "add"}
+        - {path: "tests/fixtures/config/two-reviewer-seats.yaml", edit: "add"}
         - {path: ".jaiship/config.yaml", access: "read"}
         - "tests/checks/contract-plugin-current.test.ts"
         - "tests/checks/agent-role-conformance.test.ts"
@@ -540,7 +561,7 @@ work:
           action: "Prove the new families through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
           verify: [{cite: "prompt-inventory"}]
         - id: "PH-09-S03"
-          action: "Author the three static checks the reader prompts and the current truth need, including the second-seat check that resolves both seats from .jaiship/config.yaml and refuses an equal model"
+          action: "Author the three static checks the reader prompts and the current truth need, including the second-seat check that reads the one reviewer seat in .jaiship/config.yaml beside the two-row fixture config and refuses an equal model"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
       dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
