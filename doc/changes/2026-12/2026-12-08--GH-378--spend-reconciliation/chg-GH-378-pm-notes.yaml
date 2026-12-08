@@ -1,0 +1,256 @@
+change_id: GH-378
+title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
+branch: feat/GH-378/spend-reconciliation
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      State detection at session start, before any act, and it observed nothing
+      to resume. The GH-378 worktree held a clean detached HEAD at
+      197d32cab6466e82568682f2427e43fbbf174bf1, which is both the local
+      main-tools head and the fetched origin/main-tools head (committer date
+      2026-12-08 19:36:04 +0100), so the lane started 0 ahead and 0 behind with
+      the merge-base equal to the head. No feat/GH-378 branch existed locally;
+      no remote head matched 378 (git ls-remote over all heads returned none);
+      no pull request existed (185 pull requests over all states swept
+      exhaustively, none with number 378 or a head ref containing 378, and a
+      GH-378 search returned nothing); no change folder existed for GH-378; and
+      no lane lease or dispatch record existed for it. The installed product is
+      jaiship 0.0.0 (build 197d32c), which matches the base tip. This is
+      therefore a first start, not a resume: no session, attempt or phase record
+      is continued.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Scope of this lane is decided by a live owner directive on the ticket,
+      and the PM states the reading explicitly because the session brief asked
+      for more. The owner comment of 2026-12-08T18:40:13Z says: prep-only lane
+      (CEO-D-201), take this ticket from clarify_scope through dor_check only,
+      stop when READY, commit the authored artifacts, do not start delivery, do
+      not sync, do not open a PR, and if the readiness gate returns NOT_READY
+      stop and record the findings without starting delivery. It states that
+      delivery follows in a scope-disjoint batch. The session brief asked for
+      all eleven phases plus a resume sync and a pull request. PM reading: the
+      owner directive governs, because it is explicit, dated on the change
+      record, carries a decision id, and is the more specific instruction. The
+      brief's own rule that no gate is ever skipped is honoured: phases 1 to 5
+      run in full and nothing is bypassed. Phases 6 to 11 are not started in
+      this lane by design, not by failure, and the lane stops at READY.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      The intake milestone gate is satisfied by observation, not assumption.
+      GitHub issue GH-378 carries the existing milestone "M4: Jaiship-native
+      delivery" (milestone number 5, an open milestone with 24 open and 36
+      closed issues). The title is recorded verbatim and no milestone is
+      created, renamed or invented. The ticket also carries the change label and
+      is open, with no assignee.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Scope, in the ticket's own terms. The observed defect is that budgets read
+      an undercounted cost: a native dispatch read cost 0.22 while the DeepSeek
+      balance fell about 3.1 USD, the harness reported 18,348,021 tokens against
+      a stream ingest of 377,018, the reconciliation verdict was explicitly
+      outside the 0.02 tolerance, and no park occurred. The ticket orders four
+      required behaviours. (1) Reconcile before reporting: where the ingest and
+      harness totals differ beyond tolerance the reconciled (larger, harness)
+      total is the cost basis, or the surface refuses to report a cost and names
+      the divergence; the smaller total is never reported as the cost. (2)
+      Budgets fail closed: a budget evaluation with an out-of-tolerance
+      reconcile parks with the typed reason budget-unreconciled rather than
+      treating the undercount as headroom. (3) Attribution: a native dispatch's
+      spend carries the work item, phase, lane, role and model, and
+      "- (unattributed)" with 0 calls is not an acceptable outcome. (4) Truthful
+      units: "harness-reported units" must state the currency and the
+      conversion, or report tokens only, because a number labelled as cost must
+      be a cost. Its four acceptance criteria map onto those four behaviours.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      The four independent causes named by the owner's read-only analysis are
+      present in the tree at 197d32cab, verified by inspection rather than
+      accepted from the comment. (1) The per-session read is capped:
+      packages/adapters/src/harness/telemetry-opencode.ts line 100 defines
+      MAX_MESSAGES_PER_SESSION = 512 and line 293 applies it as the SQL LIMIT of
+      the per-session message query, with the comment at 281-282 stating that
+      the bound counts rows and not usage rows, so a long or switch-heavy
+      session is under-counted before the (agent, model) groups are summed; the
+      per-group sum is then bounded again by MAX_AGENT_MODEL_GROUPS = 16 at line
+      97. (2) Cost is recorded, never priced: line 171 of
+      packages/core/src/domain/telemetry-ingest.ts treats an absent or invalid
+      cost as null, and packages/core/src/domain/spend-text.ts line 129 prints
+      "harness-reported units" with the sparse caveat. (3) Capture covers only
+      what an attempt held, so a session outside the held identities is
+      invisible. (4) Tool counts are declared absent without being read: line
+      521 unconditionally pushes the no-tool-source warning and line 539 emits
+      toolCounts: [].
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      System-spec cross-check, read from the tree rather than asserted.
+      doc/spec/features/feature-spend.md is the governing current-truth page:
+      SPEC-SPEND, status Current, last updated 2026-12-01, and its
+      related_changes list does not yet name GH-378. It already delivers the
+      reconciliation disclosure block with basis, harnessTotals, observedTotals,
+      the stated 0.02 tolerance, a verdict from within, outside or unavailable,
+      and excludedBaselineSessions, and it already states the provider budget
+      gate as a second consumer of the same fold rather than a second
+      measurement path. The four behaviours the ticket orders are therefore
+      extensions of a delivered surface, not a new surface: the disclosure
+      exists, and what changes is which total is the cost basis, what happens to
+      the verdict when it is outside, and whether the gate parks.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      One direct contradiction between the ticket and the current spec, which
+      the contract must retire explicitly rather than silently contradict.
+      feature-spend.md line 153 states the delivered rule: "A deviation beyond
+      tolerance renders outside at exit 0 with both figures." The ticket's
+      required behaviour 1 and its first acceptance criterion forbid exactly
+      that outcome, because rendering outside at exit 0 while still reporting
+      the smaller figure as the cost is the defect being fixed. The contract
+      therefore supersedes that sentence with the reconciled-basis-or-refusal
+      rule and must record the supersession in its decisions section, and
+      phase 7 must reconcile the spec page to the new rule. This is a
+      requirement the ticket states precisely, so it did not block intake; it
+      must not reach delivery as an unstated behaviour change.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      Doc-risk inventory for phase 7, to be resolved by @doc-syncer.
+      feature-spend.md is the primary page and needs the reconciliation
+      disclosure rule, the cost-basis rule, the units rule and the new
+      budget-unreconciled reason; feature-provider-engine.md carries the budget
+      gate that must fail closed and gain the typed park reason;
+      feature-harness-adapters.md carries the capture contract, the per-session
+      read bound and the tool-source claim; feature-telemetry-v2.md carries the
+      step and baseline families and may carry the attribution the ticket
+      requires; feature-cost-join.md carries the runId join that attribution
+      rides; feature-metrics.md composes the same figures into the per-dispatch
+      block; feature-status-digest.md section 8 and feature-brief.md cite the
+      same numbers and must not diverge; and feature-peak-pausing.md states the
+      zero-spend window evidence, which is a claim about what was billed and so
+      depends on the same basis. The error table and any closed warning or
+      reason vocabulary touch packages/core/src/contracts/error-table.ts and
+      packages/core/src/contracts/harness-telemetry.ts.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      Delivery hazards recorded at intake so the contract and its plan answer
+      them, each established from this repository rather than carried over.
+      (1) The installed binary advertises jaiship lint <ref> and
+      jaiship lint plan <ref>; it does not advertise a "lint change"
+      subcommand, so every lint citation in the contract must use the form the
+      binary actually accepts and must be verified by running it, because help
+      is a lead and not authority. (2) workflow status and workflow next refuse
+      at exit 2 with fallback.internal and "no change folder contains
+      --GH-378--" until the change folder exists, so the folder precedes every
+      state read. (3) Touching packages/** expects a changeset; a missing one
+      fails the aggregate gate. (4) Any new or changed doc under doc/ needs its
+      ados_distribution marker, and a redistributable doc must pass
+      scripts/.tests/test-doc-distribution.sh. (5) The two provider profiles
+      each declare a fixed seat count pinned in named test carriers, so a new
+      agent role moves both profiles and their pins in the same change. (6) Any
+      new TypeScript invariant check under scripts/checks/ must be a named
+      member of the aggregate pnpm check chain and of a CI job, and the CI job
+      set is pinned by tests/fixtures/pins/workflow-topology.json with
+      exact-set assertions, so a CI edit inherits that pin surface. (7) The
+      state store is shared across this repository's worktrees and other lanes
+      are live in sibling worktrees, so a write can lose the fence to
+      state.lock.busy; that is contention to retry with backoff, never a phase
+      verdict to record by hand.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      Execution-settled facts about the installed surface, recorded because help
+      is a lead and not authority and the help-page reading above is wrong in
+      one place. (1) jaiship lint change <ref> IS implemented even though the
+      lint help page lists only "lint <ref>" and "lint plan <ref>": run against
+      GH-378 it exited 2 with fallback.internal and the specific summary "the
+      change folder holds no chg-<ref>-contract.yaml", which is contract-scoped
+      validation of the requested target and not a grammar refusal. The empty
+      change folder, not the word "change", produced that failure. (2) jaiship
+      lint <ref> is the pm-notes lint and returns its verdict directly: target
+      pm-notes, variant full, class conforms, exit 0, so the pm-notes file
+      written at intake is grammar-valid. (3) The typed engine gates every state
+      read on the stored contract: workflow status and workflow next both exit 1
+      with change.schema.invalid and the summary "no contract is stored at
+      <change folder>/chg-GH-378-contract.yaml; write it with contract set
+      GH-378". A change folder and a conforming pm-notes are therefore not
+      sufficient to fold a state on build 197d32c. PM reading: clarify_scope is
+      performed and recorded in this file as prose, no phase completion is
+      claimed or hand-written for it, and the first state the tool can observe
+      on this build is the contract state. This also settles that the
+      eleven-phase map above is a legacy projection and must not be advanced by
+      hand.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Workspace loss and restore, recorded with the evidence because it changed
+      what this lane had to do. The contract write landed as 83aceb937
+      ("docs(GH-378): contract set", 2026-12-08 20:08:36 +0100, parent
+      197d32cab), containing chg-GH-378-contract.yaml at 55,299 bytes and
+      events.jsonl at 1,703 bytes. Immediately after, the lane worktree at
+      /home/juliusz/git/jaiship/jaiship-GH-378 was removed from under the
+      session and the change folder was relocated to
+      /home/juliusz/git/jaiship/.ai/local/ceo/scratch-GH-378/. The removal was
+      an actual git worktree remove, not disk corruption: .git/worktrees/ holds
+      only jaiship-GH-427 and jaiship-GH-437, the path had no .git gitfile, and
+      no prunable registration was left behind. The destination is a CEO-scratch
+      path, so the actor is the lane supervisor rather than the filesystem. What
+      survived: the branch feat/GH-378/spend-reconciliation still existed and
+      still pointed at 83aceb937, reachable from that one local ref and from
+      nothing else, and never pushed. What did not survive in git: the pm-notes
+      file, which was untracked at the time of the write and lived only in the
+      scratch folder. Repair performed by the PM: the stale shell directory was
+      archived rather than deleted to
+      /home/juliusz/git/jaiship/.ai/local/ceo/scratch-GH-378/stale-worktree-shell-2026-12-08,
+      and the worktree was re-added on the surviving branch, which checked out
+      all 6,274 files at 83aceb937. The contract and events came from the commit
+      and the pm-notes from the scratch copy; diff verified the contract and the
+      pm-notes byte-identical to their scratch originals. No artifact was
+      re-authored, no gate was bypassed, and no content was lost.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      retro: the lane lost its worktree during its own lifecycle and the only
+      reason nothing was lost is that the branch ref outlived it. Two lessons
+      worth carrying. First, an artifact commit is the durability boundary: the
+      contract was safe because its write landed its own commit before the
+      removal, while the pm-notes was untracked and survived only because a
+      scratch copy happened to exist, so a lane should commit its working
+      artifacts before a long delegation rather than after it. Second, a worktree
+      removal by a supervisor is invisible to the running session until a tool
+      call fails with "Working directory does not exist", and the session cannot
+      distinguish that from a crash, so the first act after such a failure must
+      be read-only verification of the refs rather than a repair: had the branch
+      actually been deleted, re-adding a worktree would have silently produced an
+      empty lane on the wrong base. The cost of this incident was one lost
+      delegation round-trip, not lost work.
+    type: retro
+    date: "2026-12-08"
+  - text: >-
+      Not this change, stated so the contract cannot absorb it silently. The
+      diagnosis, the four causes and the required behaviours are all inside the
+      ticket; what is out of scope is any second measurement path or a harness
+      re-query on the read side, which feature-spend.md forbids by contract and
+      which the ticket does not ask for, and any re-pricing or currency
+      conversion engine, because the ticket's behaviour 4 accepts reporting
+      tokens only as the honest alternative to a priced figure. Also out of
+      scope: the parallel lanes' surfaces in siblings worktrees (GH-402, GH-410,
+      GH-427, GH-437) and any cloud or private-part surface.
+    type: info
+    date: "2026-12-08"
