@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 13
+revision: 14
 generatedBy: "contract set@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
 goal:
-  statement: "A command that issues a tracker request names a missing or rejected tracker credential instead of reporting provider.payload.invalid: it refuses before any request with config.credential.missing for an absent credential or provider.auth.rejected for a 401/403, at exit 1, naming the identifier-only source and the operation, while a malformed authenticated answer stays the adapter-local provider.payload.invalid at exit 2; the mapping covers the work-item observation, the merged-request read and a tracker write, so a closeout write refusal is the credential identity at exit 1 and never closeout.write.failed at exit 2."
+  statement: "A command that issues a tracker request names a missing or rejected tracker credential instead of reporting provider.payload.invalid: an absent credential refuses before any request with config.credential.missing, while a 401/403 is a post-response rejection classified provider.auth.rejected; both exit 1 and name the identifier-only source and the operation, while a malformed authenticated answer stays the adapter-local provider.payload.invalid at exit 2; the mapping covers the work-item observation, the merged-request read and a tracker write, so a closeout write refusal is the credential identity at exit 1 and never closeout.write.failed at exit 2."
   docs:
     - "doc/spec/features/feature-result-contract.md"
     - "doc/spec/features/feature-adapter-ports.md"
@@ -28,7 +28,7 @@ goal:
       - {id: "API-01", surface: "GithubClient.readWorkItemObservation and listBlockedByDependents", impact: "modified", contract: "A credential resolution failure carries config.credential.missing with its identifier-only source/reason/remedy projection on the invalid observation; a 401/403 carries provider.auth.rejected; a malformed authenticated 2xx stays invalid with no credential code."}
       - {id: "API-02", surface: "closeout refusal for a tracker credential failure", impact: "modified", contract: "Exits 1 with config.credential.missing (absence) or provider.auth.rejected (401/403), names the identifier-only source and the closeout target read, sends zero requests, and never returns provider.payload.invalid for a credential failure."}
       - {id: "API-03", surface: "queue reconcile tracker read", impact: "modified", contract: "Surfaces the carried credential code at its declared domain kind and exit, with a bounded identifier-only summary naming the source, and appends nothing."}
-      - {id: "API-4", surface: "GithubClient get and send, findMergedDeliveryRequest, and the closeout write runner", impact: "modified", contract: "A 401/403 carries provider.auth.rejected with httpStatus preserved; the merged-request read preserves that code so threadStep refuses at exit 1; a closeout write credential failure exits 1 with the credential identity, never closeout.write.failed at exit 2, while a malformed authenticated write response stays provider.payload.invalid."}
+      - {id: "API-5", surface: "GithubClient get and send, findMergedDeliveryRequest, and the closeout write runner", impact: "modified", contract: "A 401/403 carries provider.auth.rejected with httpStatus preserved; the merged-request read preserves that code so threadStep refuses at exit 1; a closeout write credential failure exits 1 with the credential identity, never closeout.write.failed at exit 2, while a malformed authenticated write response stays provider.payload.invalid."}
   nonGoals:
     - {id: "NG-01", statement: "No legacy definitions installer work (#415)."}
     - {id: "NG-02", statement: "No pm-liveness flake work and no queue orphan-lease work."}
