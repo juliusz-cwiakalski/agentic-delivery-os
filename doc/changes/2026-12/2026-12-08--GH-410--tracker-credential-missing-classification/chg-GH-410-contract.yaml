@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -124,14 +124,14 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Author the tracker credential acceptance cases first"
+      title: "Write the tracker credential acceptance cases first"
       goal: "The command-level acceptance cases and the zero-request proof exist before the coder changes behaviour."
       criteria: ["AC-01", "AC-03", "AC-04"]
       paths:
         - {path: "tests/acceptance/tracker-credential.acceptance.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Author the command-level acceptance cases: closeout and queue reconcile with a missing credential and a counting transport exit 1 naming the source with zero requests, and the surface inventory drives merge, dispatch, commit, blockers, workflow and status."
+          action: "Write the command-level acceptance cases: closeout and queue reconcile with a missing credential and a counting transport exit 1 naming the source with zero requests, and the surface inventory drives merge, dispatch, commit, blockers, workflow and status."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
