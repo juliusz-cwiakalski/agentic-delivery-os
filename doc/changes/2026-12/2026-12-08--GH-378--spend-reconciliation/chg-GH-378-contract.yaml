@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
@@ -141,6 +141,10 @@ proofs:
     - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the re-pinned row states the reconciled-basis rule and no current-truth page states the retired outside-at-exit-0 rule"}
     - {id: "TC-10", path: "tests/behaviour/harness-telemetry-bounds.test.ts", case: "a switch-heavy session folds every usage row up to the usage bound, discloses a truncation beyond it, and is named in the divergence entries"}
     - {id: "TC-11", path: "tests/behaviour/spend-reconciled-basis.test.ts", case: "a within-tolerance report keeps every delivered figure and its basis reads observed"}
+    - {id: "TC-12", path: "tests/behaviour/spend-acceptance.test.ts", case: "the acceptance suite carries one case per criterion, every case is red on the pre-implementation tree, and the acceptance phase is first with every implementation phase depending on it"}
+    - {id: "TC-13", path: "tests/behaviour/provider-park-compat.test.ts", case: "a park record and its announcement carrying budget-unreconciled read back unchanged through the delivered v1 readers, with no schema-version bump and no migration"}
+    - {id: "TC-14", path: "tests/behaviour/spend-reconciliation-fence.test.ts", case: "two appends race on one fence: one whole landing each, the loser refused state.lock.busy and landing on retry, and a concurrent reconciliation read that folds whole records or refuses state.store.torn"}
+    - {id: "TC-15", path: "tests/behaviour/spend-report-consumers.test.ts", case: "the status digest section 8 block, metrics, the brief, spend change and the retro evidence pass each state the report's total, basis and unit for one fixture"}
 work:
   phases:
     - id: "PH-01"
