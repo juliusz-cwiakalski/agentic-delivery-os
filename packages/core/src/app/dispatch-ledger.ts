@@ -41,6 +41,8 @@ import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
+  HARNESS_RUN_OUTCOMES,
+  type DispatchObservedRun,
   type DispatchDivergenceRecord,
   type DispatchHandoverRecord,
   type DispatchLanePushRecord,
@@ -100,6 +102,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isInstant = (value: unknown): value is string =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
+
+/**
+ * GH-426 DM-1, NFR-9: the observed-run fact. Identifiers, two instants and one
+ * closed token only, single line and bounded; an end at or after the start. A
+ * malformed member is refused so it can never be appended.
+ */
+const isObservedRun = (value: unknown): value is DispatchObservedRun =>
+  isRecord(value) &&
+  typeof value.sessionId === "string" &&
+  value.sessionId.length > 0 &&
+  isInstant(value.startedAt) &&
+  isInstant(value.endedAt) &&
+  Date.parse(value.endedAt as string) >= Date.parse(value.startedAt as string) &&
+  HARNESS_RUN_OUTCOMES.some((outcome) => outcome === value.outcome);
 
 const isBoundedRefs = (value: unknown): value is readonly string[] =>
   Array.isArray(value) &&
@@ -183,7 +199,9 @@ const isAttemptRecord = (value: unknown): value is DispatchAttemptRecord =>
     value.mode === "running-server-client") &&
   (value.modeOrigin === undefined ||
     value.modeOrigin === "defaults" ||
-    value.modeOrigin === "configured");
+    value.modeOrigin === "configured") &&
+  // GH-426 DM-1: the observed run, optional and validated when present.
+  (value.observedRun === undefined || isObservedRun(value.observedRun));
 
 const isDivergenceRecord = (value: unknown): value is DispatchDivergenceRecord =>
   isRecord(value) &&

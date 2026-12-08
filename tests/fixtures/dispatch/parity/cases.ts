@@ -34,6 +34,7 @@ import {
   resumeWithoutLane,
 } from "./lane";
 import { trackerOutageWithArtifact, trackerOutageWithoutArtifact } from "./pm-notes";
+import { resumeObservedRun } from "./resume-observation";
 import {
   loopAtBound,
   loopBelowBound,
@@ -448,6 +449,13 @@ export const PARITY_CASES: readonly ParityCase[] = [
     group: "resume",
     declaredSeam: "lane",
     scenario: () => resumeOverPrOpen(),
+    expected: { token: "pr-open" },
+  },
+  {
+    id: "resume-observed-run",
+    group: "resume",
+    declaredSeam: "lane",
+    scenario: () => resumeObservedRun(),
     expected: { token: "pr-open" },
   },
   {

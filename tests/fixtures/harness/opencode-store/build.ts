@@ -17,6 +17,24 @@ import { tmpdir } from "node:os";
 import { HARNESS_MAX_SESSIONS } from "../../../../packages/core/src/contracts/index";
 import { CURRENT_MESSAGE_DDL, CURRENT_PART_DDL, CURRENT_SESSION_DDL } from "./current-generation";
 import { LEGACY_MESSAGE_DDL, LEGACY_PART_DDL, LEGACY_SESSION_DDL } from "./legacy-generation";
+import {
+  RUN_LIFECYCLE_LEGACY_SESSION_DDL,
+  RUN_LIFECYCLE_SESSION_DDL,
+} from "./run-lifecycle-generation";
+
+/**
+ * The observed run-lifecycle values a built store may carry (GH-426 DM-6). The
+ * three columns are seeded on the ROOT session only, which is the lane's
+ * session; every other row keeps them null.
+ */
+export type RunLifecycleSeed = {
+  /** `time_busy`: the run's persisted start, epoch milliseconds. */
+  readonly startedAt: number;
+  /** `time_idle`: the run's persisted end, or `null` while it is in flight. */
+  readonly endedAt: number | null;
+  /** `idle_outcome`: the closed outcome, or `null` when no end is published. */
+  readonly outcome: "succeeded" | "failed" | "interrupted" | null;
+};
 
 /** The work-item ref a capture stamps on its rows (never a stored column). */
 export const WORK_ITEM_REF = "GH-233";
@@ -249,20 +267,36 @@ const seed = (
     readonly variant: StoreVariant;
     readonly extraRoots: number;
     readonly rootGroups: number;
+    readonly runLifecycle?: RunLifecycleSeed;
   },
 ): BuiltStore => {
   const current = input.generation === "current";
   const variant = input.variant;
-  database.exec(current ? CURRENT_SESSION_DDL : LEGACY_SESSION_DDL);
+  const runLifecycle = input.runLifecycle;
+  // The run-lifecycle generation is the recorded shape plus exactly the three
+  // observed columns; without the option every generation keeps its DDL.
+  database.exec(
+    runLifecycle === undefined
+      ? current
+        ? CURRENT_SESSION_DDL
+        : LEGACY_SESSION_DDL
+      : current
+        ? RUN_LIFECYCLE_SESSION_DDL
+        : RUN_LIFECYCLE_LEGACY_SESSION_DDL,
+  );
   database.exec(current ? CURRENT_MESSAGE_DDL : LEGACY_MESSAGE_DDL);
   database.exec(current ? CURRENT_PART_DDL : LEGACY_PART_DDL);
 
-  const sessionColumns = current
-    ? "id, parent_id, version, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated"
-    : "id, parent_id, version, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated";
+  const deliveredColumns =
+    "id, parent_id, version, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated";
+  const sessionColumns =
+    runLifecycle === undefined
+      ? deliveredColumns
+      : `${deliveredColumns}, time_busy, time_idle, idle_outcome`;
   const costColumn = variant === "no-cost-column" ? "NULL" : "?";
+  const runPlaceholders = runLifecycle === undefined ? "" : ", ?, ?, ?";
   const insertSession = database.prepare(
-    `INSERT INTO ${current ? "session_v2" : "session"} (${sessionColumns}) VALUES (?, ?, ?, ?, ?, ${costColumn}, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO ${current ? "session_v2" : "session"} (${sessionColumns}) VALUES (?, ?, ?, ?, ?, ${costColumn}, ?, ?, ?, ?, ?, ?, ?${runPlaceholders})`,
   );
   const insertMessage = database.prepare(
     current
@@ -327,6 +361,14 @@ const seed = (
       t.updated,
     ];
     if (variant === "no-cost-column") row.splice(5, 1);
+    if (runLifecycle !== undefined) {
+      // The run-lifecycle columns belong to the lane's own session only.
+      if (identity === ROOT_SESSION) {
+        row.push(runLifecycle.startedAt, runLifecycle.endedAt, runLifecycle.outcome);
+      } else {
+        row.push(null, null, null);
+      }
+    }
     insertSession.run(...row);
   };
 
@@ -487,6 +529,8 @@ export const buildOpencodeStore = (
     readonly variant?: StoreVariant;
     readonly extraRoots?: number;
     readonly rootGroups?: number;
+    /** GH-426 DM-6: seed the session row's three run-lifecycle columns. */
+    readonly runLifecycle?: RunLifecycleSeed;
   } = {},
 ): BuiltStore => {
   const directory = mkdtempSync(join(tmpdir(), "gh335-opencode-store-"));
@@ -498,6 +542,7 @@ export const buildOpencodeStore = (
       variant: options.variant ?? "full",
       extraRoots: options.extraRoots ?? 0,
       rootGroups: options.rootGroups ?? 0,
+      ...(options.runLifecycle === undefined ? {} : { runLifecycle: options.runLifecycle }),
     });
     return { ...seeded, directory, path };
   } finally {

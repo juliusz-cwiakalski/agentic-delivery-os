@@ -149,7 +149,7 @@ describe("TC-PARITY-003 two consecutive runs are identical with zero live I/O", 
     const second = await runAllParityCases();
     expect(first).toHaveLength(PARITY_CASES.length);
     expect(second).toHaveLength(PARITY_CASES.length);
-    expect(PARITY_CASES).toHaveLength(46);
+    expect(PARITY_CASES).toHaveLength(47);
 
     /**
      * The determinism projection (GH-347 AC-F9-3, NFR-1): the FULL canonical

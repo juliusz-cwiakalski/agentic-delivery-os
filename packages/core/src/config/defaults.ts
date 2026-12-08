@@ -84,6 +84,8 @@ export const PRODUCTION_DEFAULTS = {
     "max-concurrent-lanes": LANE_DEFAULTS.maxConcurrentLanes,
     "min-paid-balance-per-lane": LANE_DEFAULTS.minPaidBalancePerLane,
     "ci-wait": LANE_DEFAULTS.ciWaitMs,
+    // GH-426 DM-4: the resume-start bound, derived from LANE_DEFAULTS.
+    "resume-start-bound": LANE_DEFAULTS.resumeStartBoundMs,
   },
   queue: {
     "lease-ttl": 90000,

@@ -488,20 +488,61 @@ export type HarnessStreamSinkContext = {
 };
 
 /**
+ * The closed run-lifecycle outcome set (GH-426 DM-1, DM-6).
+ *
+ * The values the harness store writes on the session row's run-end column
+ * (`idle_outcome`): one run of the recorded session either succeeded, failed,
+ * or was interrupted. It is a harness fact and never a classified delivery
+ * outcome, so it is declared beside the session read that publishes it and
+ * imported by every consumer.
+ */
+export const HARNESS_RUN_OUTCOMES = ["succeeded", "failed", "interrupted"] as const;
+
+export type HarnessRunOutcome = (typeof HARNESS_RUN_OUTCOMES)[number];
+
+/**
+ * The recorded session's run-lifecycle facts (GH-426 DM-6).
+ *
+ * `startedAt` is the persisted run-start instant (`time_busy`); `endedAt` is the
+ * persisted run-end instant (`time_idle`) or `null` while the run is in flight
+ * and for a run that has not ended; `outcome` is the run's closed outcome or
+ * `null` whenever no end has been published. A run is in flight exactly while
+ * `endedAt` is null or older than `startedAt` (the previous run's end is never
+ * cleared at the next start). Instants and one closed token only, single line.
+ */
+export type DispatchTranscriptRun = {
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  readonly outcome: HarnessRunOutcome | null;
+};
+
+/**
  * The injected adapter-owned transcript read (GH-354 API-9).
  *
  * A READ, not a member of the closed session operation set: it takes no handle,
  * performs no session operation, and returns the stored final assistant text
  * under the adapter's own read cap or one closed absence. It does not flatten,
  * bound, redact, or mark — that composition belongs to the query.
+ *
+ * The additive `run` member (GH-426 DM-6) carries the recorded session row's
+ * run-lifecycle facts, because they are columns of the session row and not of a
+ * message: it rides the `ok` arm and the `no-message` arm, is `null` there when
+ * the row carries no run-lifecycle columns, and is absent on `session-unknown`
+ * and `unreadable`, where no row was read. A consumer treats absent and `null`
+ * alike (no run fact).
  */
 export type DispatchTranscriptResult =
   | {
       readonly ok: true;
       readonly message: string;
       readonly recordedAt: string | null;
+      readonly run?: DispatchTranscriptRun | null;
     }
-  | { readonly ok: false; readonly reason: "session-unknown" | "no-message" | "unreadable" };
+  | {
+      readonly ok: false;
+      readonly reason: "session-unknown" | "no-message" | "unreadable";
+      readonly run?: DispatchTranscriptRun | null;
+    };
 
 export type DispatchTranscriptRead = (input: {
   readonly harnessKind: HarnessKind;

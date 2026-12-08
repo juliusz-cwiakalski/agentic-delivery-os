@@ -594,6 +594,8 @@ export {
   operatorLanesInRepository,
   operatorLaneVerdictOf,
   operatorMarkerOf,
+  messageIsFinal,
+  sessionActivityOf,
 } from "./dispatch-operator-view.js";
 export {
   buildLifecyclePrompt,
@@ -624,6 +626,28 @@ export {
   type DispatchTruthInput,
   deriveDispatchResult,
 } from "./dispatch-result.js";
+export {
+  atOrAfter,
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  type LadderDecision,
+  type LadderInput,
+  laterThan,
+  type ObservedRunFacts,
+  observeRunStart,
+  RESUME_UNOBSERVABLE_READ,
+  type ResumeStartBudget,
+  resumeStartBudget,
+  type RunEndDecision,
+  type RunObservationRead,
+  type RunStartDecision,
+  type RunStartInput,
+  type RunStartOutcome,
+  instantOf,
+  isRunInFlight,
+  runObservationOf,
+} from "./dispatch-resume-observation.js";
 export {
   admissionRefusalPair,
   admitDispatchRestart,

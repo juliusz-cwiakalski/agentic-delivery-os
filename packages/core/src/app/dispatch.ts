@@ -34,7 +34,10 @@ import {
   type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
+  type DispatchObservedRun,
   type DispatchResumeMode,
+  type DispatchResumeNotStartedReason,
+  type DispatchTranscriptRead,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
@@ -70,6 +73,14 @@ import {
   unreadableCorroborationSources,
 } from "../domain/dispatch-comparison.js";
 import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
+import {
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  resumeStartBudget,
+  type RunObservationRead,
+  runObservationOf,
+} from "../domain/dispatch-resume-observation.js";
 import {
   type DispatchLivenessReading,
   type DispatchLivenessVerdict,
@@ -108,8 +119,8 @@ import type { DispatchLeaseRenewalOutcome } from "./queue.js";
 
 /** `f` failed, `su` state-unverified, `mr` max-restarts, `po` pr-open,
  * `pou` pr-open-unverified — the few tokens this module names. */
-const [m, , po, pou, f, , mr, su] = DELIVERY_RESULT_TOKENS;
-const O_FAILED = HARNESS_OUTCOMES[2];
+const [m, , po, pou, f, , mr, su, par] = DELIVERY_RESULT_TOKENS;
+const [, O_PREMATURE_END, O_FAILED] = HARNESS_OUTCOMES;
 
 /** A local short alias: keeps the payload field type recognizable. */
 type DispatchToken = DeliveryResultToken;
@@ -521,6 +532,27 @@ export type DispatchPorts = {
   readonly initialRestarts?: number;
   readonly restartBudget?: number;
   readonly livenessIntervalMs?: number;
+  /**
+   * GH-426 F-1/F-2: the run-lifecycle read over the delivered
+   * `session-introspection` family — the recorded session row's run start, run
+   * end and outcome. Absent keeps the run path byte-identical to its delivered
+   * self (every delivered resume cell re-run unedited proves it); present runs
+   * the observation, so a resume's answer is produced only at the resumed run's
+   * observed end.
+   */
+  readonly sessionActivityRead?: DispatchTranscriptRead;
+  /**
+   * GH-426 F-2: the harness's declared `session-introspection` capability,
+   * injected as data (a per-kind predicate, the pattern of the last-message
+   * query). A composed read implies the read exists; this member lets a
+   * composition state the capability independently.
+   */
+  readonly supportsSessionIntrospection?: (kind: HarnessKind) => boolean;
+  /**
+   * GH-426 DM-4: `lane.resume-start-bound`, read once at composition like the
+   * delivered `lane.*` keys and never looked up per observation.
+   */
+  readonly resumeStartBoundMs?: number;
   /**
    * The cancellable cadence wait the watcher polls on while `collect` is
    * pending. Composition supplies the real timer; a test supplies a fake.
@@ -1213,6 +1245,21 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const budget = ports.restartBudget ?? 0;
     let resumeMode = ports.resumeMode;
     let prefillCostAcknowledged = ports.prefillCostAcknowledged;
+    /**
+     * GH-426 DM-1, DEC-5, DEC-12: the run this attempt's TERMINAL iteration
+     * observed from its start to its end. Set only by an observed resumed run;
+     * never inferred from the previous lane record and never minted.
+     */
+    let observedRun: DispatchObservedRun | undefined;
+    /**
+     * GH-426 DEC-4, DM-5: the not-observed answer appends no terminal lane
+     * record, so the lane stays `active` from its acquisition record.
+     */
+    let suppressTerminalLaneRecord = false;
+    /** GH-426 DEC-6: the observation is composed only when the read is. */
+    const observationActive = ports.sessionActivityRead !== undefined;
+    /** GH-426 F-2: the observation cadence is the delivered liveness interval. */
+    const observationCadenceMs = ports.livenessIntervalMs ?? 30_000;
     // The session identities this attempt held, in acquisition order; a later
     // resume of the same session adds nothing. A pre-session refusal leaves the
     // list empty (GH-335 DM-8, GH-422 F-5).
@@ -1228,6 +1275,60 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const laneSeatsFact = (): { readonly seats?: DispatchLaneSeats } => {
       const set = ports.seatBindingSet?.();
       return set === undefined ? {} : { seats: boundedLaneSeats(set.entries) };
+    };
+
+    /**
+     * GH-426 F-1/F-2: one bounded run-lifecycle read over the delivered
+     * introspection seam. A composed read that throws, or that answers a closed
+     * absence, is the unobservable source (A1) — never a fabricated instant.
+     */
+    const readRunColumns = async (sessionId: string): Promise<RunObservationRead> => {
+      const read = ports.sessionActivityRead;
+      if (read === undefined) return { readable: false };
+      try {
+        return runObservationOf(
+          await read({ harnessKind: ports.harnessKind, sessionId, ref: ports.ref }),
+        );
+      } catch {
+        return { readable: false };
+      }
+    };
+
+    /**
+     * GH-426 F-2, Appendix C, DEC-13: the not-observed answer. The delivered
+     * `partial` token with the closed `premature-end` outcome, exactly one
+     * attempt record and no terminal lane record, the lane left `active`. No
+     * ladder act is taken and the client is not signalled (DEC-15).
+     */
+    const notObservedAnswer = (reason: DispatchResumeNotStartedReason): DispatchRunResult => {
+      suppressTerminalLaneRecord = true;
+      const bound = ports.resumeStartBoundMs ?? 120_000;
+      return record({
+        token: par,
+        outcome: O_PREMATURE_END,
+        errorCode: "dispatch.resume-not-started",
+        envelopeErrorCode: "dispatch.resume-not-started",
+        detail: {
+          kind: "dispatch",
+          code: "dispatch.resume-not-started",
+          reason,
+        },
+        comparison: comparisonFor({
+          token: par,
+          errorCode: "dispatch.resume-not-started",
+          reads: staleReads(),
+          urlResolved: false,
+        }),
+        corroboration: buildCorroborationRecord({ token: par }),
+        falseSuccess: false,
+        prUrl: "",
+        urlResolved: false,
+        lastMessage:
+          reason === "not-started"
+            ? `resume not observed (not-started) within ${String(bound)} ms`
+            : "resume not observed (activity-unobservable)",
+        evidenceRefs: [],
+      });
     };
 
     /**
@@ -1316,7 +1417,12 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       // The terminal lane record (GH-347 AC-F1-2): appended only when this
       // dispatch held a session, and never rewritten. A failed append leaves
       // the token unchanged and is disclosed as bounded evidence (AC-F1-3).
-      if (heldSession !== undefined && ports.laneOwner !== undefined && !leaseLost) {
+      if (
+        heldSession !== undefined &&
+        ports.laneOwner !== undefined &&
+        !leaseLost &&
+        !suppressTerminalLaneRecord
+      ) {
         const terminal = appendDispatchLane(ports.store, ports.fenceToken, {
           schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
           ref: ports.ref,
@@ -1380,6 +1486,9 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
         ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
         ...(heldSessionIds.length === 0 ? {} : { sessionIds: [...heldSessionIds] }),
+        // GH-426 DM-1, DEC-12: present exactly when this attempt's terminal
+        // iteration observed its resumed run from start to end.
+        ...(observedRun === undefined ? {} : { observedRun }),
         ...(ports.harnessBinding === undefined ? {} : { binding: ports.harnessBinding }),
         // GH-335 F-1/F-2: the recorded outcome facts this run actually holds.
         ...(ports.harnessFacts === undefined
@@ -1524,6 +1633,23 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     let spawnPrompt: string | undefined = ports.resumePrompt;
     for (let iteration = 1; ; iteration += 1) {
       iterationOrdinal = iteration;
+      // GH-426 F-1: a resume iteration captures one reference instant from the
+      // injected clock immediately before the harness resume call. A fresh
+      // spawn is not a resume and captures none.
+      const resumedIteration = handle !== undefined;
+      const referenceInstant =
+        resumedIteration && observationActive && ports.waitForCadence !== undefined
+          ? ports.nowIso()
+          : undefined;
+      /** Whether this iteration observed its run's start (the ladder's gate). */
+      let iterationStartObserved = false;
+      /** The observed run start of this iteration. */
+      let iterationStartedAt: string | undefined;
+      /** The evaluation-instant truth read, re-taken at the ladder's act (DEC-18). */
+      let evaluationReads: DispatchTruthReads | undefined;
+      /** Whether the terminate act already ran for this iteration (DEC-16). */
+      let actAlreadyRun = false;
+      const iterationTerminationRefs: string[] = [];
       const session = await (async () => {
         const propagation = {
           ...(ports.harnessAgent === undefined ? {} : { agent: ports.harnessAgent }),
@@ -1651,6 +1777,58 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         pendingPreservation = undefined;
       }
       const collectPromise = ports.harness.collect({ handle: session.value });
+
+      // GH-426 F-2, Appendix B A: the bounded start wait. One bounded run-column
+      // read per cadence on the delivered cadence seam until the rule reports a
+      // start later than the reference instant, an unobservable source, or the
+      // expired bound. A read that answers a closed absence is decided on that
+      // read (one read, zero waits); an absent capability or identity is decided
+      // with zero reads and zero waits.
+      if (referenceInstant !== undefined) {
+        const sessionId = session.value.sessionId;
+        const boundMs = ports.resumeStartBoundMs ?? 120_000;
+        const declaredCapability =
+          ports.supportsSessionIntrospection?.(ports.harnessKind) ??
+          ports.sessionActivityRead !== undefined;
+        // The gate precedes the read: an absent capability or session identity is
+        // decided with zero reads and zero waits (TC-SACT-005 step 3, F-2).
+        if (!declaredCapability || sessionId.length === 0) {
+          return notObservedAnswer("activity-unobservable");
+        }
+        const schedule = resumeStartBudget({ boundMs, cadenceMs: observationCadenceMs });
+        for (let readIndex = 0; ; readIndex += 1) {
+          const read = await readRunColumns(sessionId);
+          const decision = decideRunStart({
+            referenceInstant,
+            now: ports.nowIso(),
+            boundMs,
+            declaredCapability,
+            sessionId,
+            read,
+          });
+          if (decision.decision === "started") {
+            iterationStartObserved = true;
+            iterationStartedAt = decision.startedAt;
+            break;
+          }
+          if (decision.decision === "unobservable") {
+            return notObservedAnswer("activity-unobservable");
+          }
+          if (decision.decision === "not-started") {
+            return notObservedAnswer("not-started");
+          }
+          if (readIndex >= schedule.waits) {
+            // The budget's waits are spent: the expiry decision is the answer.
+            return notObservedAnswer("not-started");
+          }
+          await maybeRenewLease();
+          const wait = ports.waitForCadence?.(observationCadenceMs);
+          if (wait === undefined) {
+            return notObservedAnswer("not-started");
+          }
+          await wait.promise;
+        }
+      }
 
       // Progress-based liveness (NFR-2, DEC-9): poll at the
       // `lane.liveness-interval` cadence while `collect` is pending, carrying
@@ -2093,6 +2271,13 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       if (!evidenceResult.ok) {
         // A session existed but its evidence could not be read (Appendix G): the
         // attempt is recorded as unevaluable at exit 2, never returned unrecorded.
+        //
+        // GH-426 DM-5 (review F-7): on a resumed iteration that OBSERVED its
+        // run's start, collection failed and no run end was observed, so the
+        // terminal lane record is withheld exactly as on every other no-end arm;
+        // the lane stays `active` from its acquisition record. A fresh spawn and
+        // a pre-change composition keep the delivered record.
+        if (iterationStartObserved) suppressTerminalLaneRecord = true;
         const reads = staleReads();
         return record({
           token: su,
@@ -2117,7 +2302,195 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       // verdict or a harness-reported timeout. A clean exit is never a stall.
       const timedOut = evidenceResult.value.timedOut;
       const stall = stalled || timedOut;
-      if (stall) {
+
+      // GH-426 F-1, Appendix B B and C0/C0a: the end observation. A client
+      // close, exit, or terminal report is neither sufficient nor necessary
+      // (DEC-2), so the invocation keeps observing the run columns at the
+      // cadence, holding the lease at the delivered renewal cadence. A stall
+      // current at collection bounds the observation at the ladder's own hold —
+      // one cadence — after which the ladder's evaluation instant applies.
+      if (iterationStartObserved && iterationStartedAt !== undefined && evidenceResult.ok) {
+        const sessionId = session.value.sessionId;
+        const holdBound = stall ? 1 : Number.POSITIVE_INFINITY;
+        let waited = 0;
+        for (;;) {
+          const endRead = await readRunColumns(sessionId);
+          const end = decideRunEnd({ sessionId, startedAt: iterationStartedAt, read: endRead });
+          if (end.decision === "ended") {
+            observedRun = end.run;
+            break;
+          }
+          if (end.decision === "unobservable") {
+            return notObservedAnswer("activity-unobservable");
+          }
+          if (waited >= holdBound) break;
+          await maybeRenewLease();
+          const endWait = ports.waitForCadence?.(observationCadenceMs);
+          if (endWait === undefined) break;
+          await endWait.promise;
+          waited += 1;
+        }
+      }
+      // GH-426 DEC-9, DEC-17: on a resumed iteration the ladder is entered only
+      // once the run's start is observed, and a run whose end is already
+      // observed at that entry takes the completed-session path (C0'), with no
+      // ladder verdict, no terminate act and no restart ordinal.
+      let ladderRoutedToCompletedSession = false;
+      if (stall && iterationStartObserved && iterationStartedAt !== undefined) {
+        const observedStart = iterationStartedAt;
+        const sessionId = session.value.sessionId;
+        const routeCompletedSession = (): void => {
+          ladderRoutedToCompletedSession = true;
+        };
+        if (observedRun !== undefined) {
+          routeCompletedSession();
+        } else {
+          {
+            // C0b / C0c to C0g: the hold is spent, so the evaluation instant is
+            // now. The lease is re-evaluated and the truth read re-taken
+            // immediately before ANY act, never carried from the entry (DEC-18).
+            await maybeRenewLease();
+            evaluationReads = await ports.readTruth();
+            const gateTerminate = ports.harness.terminate;
+            const gateCapable = declaresTerminate(ports.harness);
+            // THE NORMATIVE TABLE (review F-5): the pure rule decides the arm and
+            // this block performs the effect it names, so the tested rule and the
+            // executed rule are one. C0b precedes C0g (DEC-18): a lease lost at
+            // the evaluation instant takes the lease answer even on a composition
+            // that composes no act.
+            const ladderDecision = decideLadder({
+              stallCurrent: true,
+              endObserved: null,
+              leaseOwned: !leaseLost,
+              holdPending: false,
+              actAvailable: gateTerminate !== undefined && gateCapable,
+              startObserved: true,
+            });
+            if (ladderDecision.decision === "lose-lease") {
+              return record({
+                token: su,
+                outcome: O_FAILED,
+                errorCode: "dispatch.state-unverified",
+                comparison: comparisonFor({
+                  token: su,
+                  errorCode: "dispatch.state-unverified",
+                  reads: staleReads(),
+                  urlResolved: false,
+                }),
+                corroboration: buildCorroborationRecord({ token: su }),
+                falseSuccess: false,
+                prUrl: "",
+                urlResolved: false,
+                lastMessage: "the lease was no longer this invocation's at the ladder's act",
+                evidenceRefs: ["lease:not-owned", ...livenessRefs],
+              });
+            }
+            if (ladderDecision.decision === "no-act") {
+              // C0g: no act is available, so no re-read is owed. The delivered
+              // restart-with-no-act is NOT taken; no ordinal, no record.
+              suppressTerminalLaneRecord = true;
+              return record({
+                token: su,
+                outcome: O_FAILED,
+                errorCode: "dispatch.state-unverified",
+                comparison: comparisonFor({
+                  token: su,
+                  errorCode: "dispatch.state-unverified",
+                  reads: evaluationReads,
+                  urlResolved: false,
+                }),
+                corroboration: buildCorroborationRecord({ token: su }),
+                falseSuccess: false,
+                prUrl: "",
+                urlResolved: false,
+                lastMessage: "liveness stalled; no terminate act is composed for the resumed run",
+                evidenceRefs: [...carriedStallRefs, ...livenessRefs],
+              });
+            }
+            // C0c: the act, bounded by the delivered grace, then ONE re-read
+            // taken at the end of one full cadence (DEC-16). The no-act arm
+            // returned above, so the operation is composed here.
+            let confirmed = false;
+            try {
+              const terminated = await gateTerminate!({
+                handle: session.value,
+                graceMs: ports.killGraceMs ?? 20_000,
+              });
+              if (terminated.ok && terminated.value.terminated) {
+                confirmed = true;
+                iterationTerminationRefs.push("terminate:terminated");
+                if (terminated.value.escalated)
+                  iterationTerminationRefs.push("terminate:escalated");
+                if (terminated.value.reaped) iterationTerminationRefs.push("terminate:reaped");
+              } else {
+                iterationTerminationRefs.push("terminate:failed");
+              }
+            } catch {
+              iterationTerminationRefs.push("terminate:failed");
+            }
+            actAlreadyRun = true;
+            const reReadWait = ports.waitForCadence?.(observationCadenceMs);
+            if (reReadWait !== undefined) await reReadWait.promise;
+            const reRead = await readRunColumns(sessionId);
+            const postAct = decideRunEnd({ sessionId, startedAt: observedStart, read: reRead });
+            const published = postAct.decision === "ended" ? postAct.run : null;
+            const postActDecision = decideLadder({
+              stallCurrent: true,
+              endObserved: null,
+              leaseOwned: true,
+              holdPending: false,
+              actAvailable: true,
+              startObserved: true,
+              afterAct: { confirmed, end: published },
+            });
+            if (published === null) {
+              // C0f: no observed end. The rule must name one of the act's own
+              // answers here; a disagreement is a control-flow defect, not a
+              // silently drifted rule (review F-5).
+              if (
+                postActDecision.decision !== "act-confirmed-no-end" &&
+                postActDecision.decision !== "act-unconfirmed-no-end"
+              ) {
+                throw new Error("the ladder's arm disagrees with the decision rule");
+              }
+              // No observed end — the act's own answer, no terminal record,
+              // no restart ordinal, the lane stays active.
+              suppressTerminalLaneRecord = true;
+              return record({
+                token: su,
+                outcome: O_FAILED,
+                errorCode: "dispatch.state-unverified",
+                comparison: comparisonFor({
+                  token: su,
+                  errorCode: "dispatch.state-unverified",
+                  reads: evaluationReads,
+                  urlResolved: false,
+                }),
+                corroboration: buildCorroborationRecord({ token: su }),
+                falseSuccess: false,
+                prUrl: "",
+                urlResolved: false,
+                lastMessage: confirmed
+                  ? "liveness stalled; the terminate act published no run end"
+                  : "liveness stalled; the termination was not confirmed and published no run end",
+                evidenceRefs: [...carriedStallRefs, ...livenessRefs, ...iterationTerminationRefs],
+              });
+            }
+            observedRun = {
+              sessionId: published.sessionId,
+              startedAt: published.startedAt,
+              endedAt: published.endedAt,
+              outcome: published.outcome,
+            };
+            if (postActDecision.decision === "completed-session") {
+              // C0e: the run finished on its own inside the act's window; the
+              // completed-session path classifies from that end.
+              routeCompletedSession();
+            }
+          }
+        }
+      }
+      if (stall && !ladderRoutedToCompletedSession) {
         // GH-413 DEC-13, NFR-10: an invocation that no longer holds the lease
         // performs no owner act on the lane. Its session has ended with the
         // stall evidence; it does not terminate, restart, or resume, and it
@@ -2141,7 +2514,9 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
             evidenceRefs: ["lease:not-owned", ...livenessRefs],
           });
         }
-        const reads = await ports.readTruth();
+        // DEC-18: the truth read is re-taken at the evaluation instant when the
+        // gate already did so; it is never carried from the ladder's entry.
+        const reads = evaluationReads ?? (await ports.readTruth());
         // Terminate BEFORE any restart decision on a capable adapter; an
         // incapable adapter is never asked and (per AC-F5-4) never causes a
         // second session.
@@ -2153,8 +2528,11 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         // the delivered restart, which is a composition gap and not capability
         // dishonesty.
         const confirmationRequired = terminate !== undefined && terminateCapable;
-        let terminationConfirmed = !confirmationRequired;
-        if (terminate !== undefined && terminateCapable) {
+        let terminationConfirmed = actAlreadyRun
+          ? iterationTerminationRefs.includes("terminate:terminated")
+          : !confirmationRequired;
+        if (actAlreadyRun) terminationRefs.push(...iterationTerminationRefs);
+        if (!actAlreadyRun && terminate !== undefined && terminateCapable) {
           try {
             const terminated = await terminate({
               handle: session.value,

@@ -12,6 +12,7 @@ import type {
   DispatchTranscriptRead,
   DispatchTranscriptResult,
 } from "../../../../packages/core/src/app/dispatch-last-message";
+import type { DispatchTranscriptRun } from "../../../../packages/core/src/contracts/index";
 
 export type TranscriptCall = {
   readonly harnessKind: string;
@@ -34,6 +35,16 @@ export type TranscriptDoubleOptions = {
   readonly recordedAt?: string;
   /** Force one closed absence for every call. */
   readonly absence?: "session-unknown" | "no-message" | "unreadable";
+  /**
+   * GH-426 DM-6: the run-lifecycle facts the double publishes per session, so a
+   * status case declares what the store holds. Absent keeps `run` absent.
+   */
+  readonly runs?: Readonly<Record<string, DispatchTranscriptRun>>;
+  /**
+   * GH-426 review F-6: sessions whose row HAS the run-lifecycle columns but has
+   * never started a run — the declarations read `idle` with a null instant.
+   */
+  readonly neverStarted?: readonly string[];
 };
 
 const DEFAULT_RECORDED_AT = "2026-11-19T00:00:00.000Z";
@@ -49,16 +60,26 @@ export const createTranscriptDouble = (options: TranscriptDoubleOptions = {}): T
         ref: input.ref,
         handedNoHandle: true,
       });
+      const run = options.runs?.[input.sessionId];
+      const runMember =
+        options.neverStarted?.includes(input.sessionId) === true ? {} : { run: run ?? null };
       if (options.absence !== undefined) {
-        return { ok: false, reason: options.absence } satisfies DispatchTranscriptResult;
+        return {
+          ok: false,
+          reason: options.absence,
+          ...runMember,
+        } satisfies DispatchTranscriptResult;
       }
       const text = options.messages?.[input.sessionId];
       if (text === undefined) return { ok: false, reason: "session-unknown" };
-      if (text.length === 0) return { ok: false, reason: "no-message" };
+      if (text.length === 0) {
+        return { ok: false, reason: "no-message", ...runMember } satisfies DispatchTranscriptResult;
+      }
       return {
         ok: true,
         message: text,
         recordedAt: options.recordedAt ?? DEFAULT_RECORDED_AT,
+        ...runMember,
       } satisfies DispatchTranscriptResult;
     },
     get calls() {

@@ -1516,6 +1516,17 @@ export const ERROR_TABLE = [
     summary: "The work item declares more than one member repository.",
   },
   {
+    code: "dispatch.resume-not-started",
+    domainKind: "dispatch",
+    category: "user",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Check `dispatch status` for `sessionActivity`; re-issue the resume only once it reads `idle`, and raise `lane.resume-start-bound` for a provider start slower than the declared bound.",
+    projectionClass: "user-validation",
+    summary: "A resume was returned before the resumed run's start was observed.",
+  },
+  {
     code: "blockers.invalid-type",
     domainKind: "blockers",
     category: "user",

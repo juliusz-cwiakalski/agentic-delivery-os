@@ -173,6 +173,23 @@ export type DispatchStatusLanePushFact = {
 };
 
 /**
+ * The additive `sessionActivity` fact on a `status` answer (GH-426 DM-2,
+ * DEC-6): the closed activity state derived from the recorded session row's
+ * run-lifecycle columns, and the run instant the store published echoed
+ * verbatim. `lastActivityAt` is the in-flight run's start when `working`, the
+ * published end when `idle`, and `null` when `unknown` or when no run has
+ * started. Identifiers, one closed token, and at most one instant only.
+ */
+export const DISPATCH_SESSION_ACTIVITY_STATES = ["working", "idle", "unknown"] as const;
+
+export type DispatchSessionActivityState = (typeof DISPATCH_SESSION_ACTIVITY_STATES)[number];
+
+export type DispatchSessionActivity = {
+  readonly state: DispatchSessionActivityState;
+  readonly lastActivityAt: string | null;
+};
+
+/**
  * The live verification a read surface answers (GH-422 DM-8, DEC-8): the same
  * comparison the recorded pass makes, computed at read time over the lane's
  * binding set (or the set resolved from the current configuration) and the one
@@ -250,6 +267,18 @@ export type DispatchStatusData = {
   readonly seats?: DispatchLaneSeats;
   /** The live comparison (GH-422 DM-8); absent when no set could be compared. */
   readonly seatVerification?: DispatchSeatVerification;
+  /**
+   * The lane's session activity (GH-426 DM-2, DEC-6): the discriminator that
+   * tells a lane working without its wrapper from one that has stopped. Absent
+   * for an absent reference; present with `unknown` when the capability is
+   * declared absent, the store is unreadable, the session is unknown, or the
+   * row carries no run-lifecycle columns. `lastActivityAt` is the in-flight
+   * run's start when `working`, the published end when `idle`, and `null` when
+   * `unknown` or when no run has started. Additive and optional: every
+   * delivered member and human line stays byte-identical when the fact is
+   * absent or `unknown`.
+   */
+  readonly sessionActivity?: DispatchSessionActivity;
 };
 
 /** `dispatch log <ref> [--tail <n>]` (API-2). */

@@ -8374,6 +8374,19 @@ export type DispatchComposition = {
   /** The delivery's persisted restart count, read at run time (AC-F3-2). */
   readonly restartCount?: (ref: string) => number;
   readonly livenessIntervalMs?: number;
+  /**
+   * GH-426 DM-4: the resume-start bound, resolved once at composition from the
+   * `lane` branch. The observation path never looks the key up per read.
+   */
+  readonly resumeStartBoundMs?: number;
+  /**
+   * GH-426 F-1/F-2: the run-lifecycle read over the delivered
+   * `session-introspection` family, and the adapter's declared capability. Both
+   * are always composed on the run path; absent keeps a delivered double's
+   * answer byte-identical.
+   */
+  readonly sessionActivityRead?: DispatchPorts["sessionActivityRead"];
+  readonly supportsSessionIntrospection?: DispatchPorts["supportsSessionIntrospection"];
   readonly resumeAmplification?: string;
   readonly existingLane?: (ref: string) => DispatchLaneFacts | undefined;
   /**
@@ -8599,6 +8612,16 @@ export const createDispatchOperatorRuntime = (
           probe: composition.probe,
           ...(composition.behind === undefined ? {} : { readBehind: composition.behind }),
           ...(composition.seatFacts === undefined ? {} : { seatFacts: composition.seatFacts }),
+          // GH-426 DM-2, DEC-6: the gated run-state read, passed only when both
+          // the read and the declared capability are composed. An uncomposed
+          // read keeps the fact absent and every delivered answer byte-identical
+          // (the seatFacts precedent).
+          ...(composition.transcript === undefined
+            ? {}
+            : { sessionActivityRead: composition.transcript }),
+          ...(composition.supportsIntrospection === undefined
+            ? {}
+            : { supportsSessionIntrospection: composition.supportsIntrospection }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
         return { ok: true as const, data: read.data };
@@ -8867,6 +8890,15 @@ export const createDispatchCommandRuntime = (
         ...(composition.livenessIntervalMs === undefined
           ? {}
           : { livenessIntervalMs: composition.livenessIntervalMs }),
+        ...(composition.resumeStartBoundMs === undefined
+          ? {}
+          : { resumeStartBoundMs: composition.resumeStartBoundMs }),
+        ...(composition.sessionActivityRead === undefined
+          ? {}
+          : { sessionActivityRead: composition.sessionActivityRead }),
+        ...(composition.supportsSessionIntrospection === undefined
+          ? {}
+          : { supportsSessionIntrospection: composition.supportsSessionIntrospection }),
         ...(composition.waitForCadence === undefined
           ? {}
           : { waitForCadence: composition.waitForCadence }),

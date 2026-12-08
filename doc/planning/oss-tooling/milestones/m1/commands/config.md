@@ -52,13 +52,14 @@ $ <binary> config --debug --json | head -20
 
 ## CONFIGURATION CONSUMED BY DISPATCH
 
-The typed dispatch lane adds no configuration key and changes no default. It
-consumes four delivered policy values as data:
+The typed dispatch lane consumes these policy values as data, and its only
+catalog addition is `lane.resume-start-bound`; no delivered default moves:
 
 | Key | Default | Use |
 |---|---|---|
 | `lane.restart-budget` | `3` | The in-process restart bound. A non-positive value composes no restart policy, so the loop never auto-restarts. |
-| `lane.liveness-interval` | `30000` ms | The liveness evaluation cadence while evidence collection is pending. |
+| `lane.liveness-interval` | `30000` ms | The liveness evaluation cadence while evidence collection is pending, and the cadence at which a resumed run's start and end are observed. |
+| `lane.resume-start-bound` | `120000` ms | How long a resumed iteration awaits the resumed run's start before it answers the not-observed outcome; integer milliseconds greater than `0`, bounding the start wait only. |
 | `coordinator.kill-grace` | `20000` ms | The terminate grace: TERM first, KILL only after the grace. |
 | `queue.lease-ttl` | `90000` ms | The lease staleness bound and the ceiling on the admission fence wait. |
 

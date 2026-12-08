@@ -1,0 +1,1522 @@
+change_id: GH-426
+title: "M4-S54: A resume of a finished lane reports the previous result before
+  the resumed run begins (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-06T07:15:32.080Z }
+  specification: { started: null, completed: 2026-12-06T12:13:44.875Z }
+  test_planning: { started: null, completed: 2026-12-06T12:52:07.670Z }
+  delivery_planning: { started: null, completed: 2026-12-06T12:19:21.906Z }
+  dor_check: { started: null, completed: 2026-12-06T12:53:40.972Z }
+  delivery: { started: null, completed: 2026-12-06T14:15:10.072Z }
+  system_spec_update: { started: null, completed: 2026-12-06T14:39:15.000Z }
+  review_fix: { started: null, completed: 2026-12-06T15:37:12.446Z }
+  quality_gates: { started: null, completed: 2026-12-06T19:21:51.253Z }
+  dod_check: { started: null, completed: 2026-12-06T19:24:01.055Z }
+  pr_creation: { started: null, completed: 2026-12-06T18:14:49.052Z }
+notes:
+  - text: "State detection at session start (2026-12-06). `dispatch status GH-426`
+      answered query=status,
+      repository=github.com/juliusz-cwiakalski/agentic-delivery-os,
+      delivering=false, stale=false, marker=absent, probe=not-applicable,
+      pid=none, sessionId=none, so no lane is recorded for this reference.
+      `phase list GH-426` answered phases {} over a verified registry (35489
+      records). No GH-426 branch exists locally or on any remote, there is no
+      change folder, `gh pr list --search GH-426` answered [], and no attempt
+      record stands. The worktree was detached at cf545753f, equal to
+      origin/main-tools after one fetch (0 ahead / 0 behind), which is the
+      lane-worktree shape. This is a fresh lifecycle start, not a resume, so no
+      recorded session is continued and no second session is started."
+    type: info
+    date: "2026-12-06"
+  - text: "Owner brief read at intake: the ticket body (2026-11-25) states three
+      required behaviours and three acceptance criteria, and the single owner
+      comment (juliusz-cwiakalski, 2026-12-06T07:04:53Z, a section-5 surface
+      check) places B11 GH-426 as the line-B lane beside A5 GH-435, names its
+      declared surface as the dispatch/resume result classification and
+      lane-status reporting (packages/cli dispatch paths, attempt records,
+      status projection) with fixtures and tests, confirms its prerequisites
+      (GH-408 closed 2026-11-30; B10 landed 2026-12-05), places GH-416 and
+      GH-417 outside this change, and states no scope change."
+    type: info
+    date: "2026-12-06"
+  - text: "Milestone confirmed at intake: the ticket is attached to M4:
+      Jaiship-native delivery (milestone 5). No milestone change proposed, so
+      the artifact phases may begin."
+    type: info
+    date: "2026-12-06"
+  - text: "System-spec cross-check for clarify_scope (2026-12-06).
+      feature-harness-adapters.md:42-47 states that the opencode adapter's
+      spawn, resume, and deliver acquire the session handle from the first
+      identified stream line and keep draining until the process exits, so
+      collection resolves at process close, and line 181 states that a resume
+      creates a new live process tree. feature-dispatch-engine.md step 6 (line
+      114) states that the newest recorded lane carrying a session identity is
+      resumed, that a recorded pr-open attempt is resumable, and that completed
+      phases are skipped idempotently. feature-dispatch-engine.md lines 429 and
+      914 state that the lane record is terminal after classification and that
+      dispatch last-message reports final true exactly when the newest lane
+      record is terminal, reading the harness store's stored final assistant
+      text (packages/core/src/app/dispatch-last-message.ts:64).
+      dispatch.ts:1532-1553 resumes a recorded handle through
+      ports.harness.resume and classifies after the session's collection. The
+      incident in this ticket is the coverage gap between those statements:
+      nothing binds a resume's completion to the run the resume started, so a
+      resume of a terminal lane can resolve from the previous run's evidence. No
+      spec sentence contradicts the ticket; the change states the three required
+      behaviours as current truth."
+    type: info
+    date: "2026-12-06"
+  - text: "Doc-risk inventory for phase 7 (current-truth docs likely to change):
+      doc/spec/features/feature-dispatch-engine.md (the resume arm, the
+      lane-record states, the operator status read posture and its additive
+      facts, the attempt-record field inventory, the last-message finality
+      rule), feature-harness-adapters.md (resume acquisition and collection),
+      feature-adapter-ports.md (the session port), feature-result-contract.md
+      (the closed outcome and exit projection), feature-quality-gates-and-pr.md,
+      feature-agents-and-commands.md, the M4 dispatch reference page, the
+      dispatch-engine test specification, the engine-first operations guide, and
+      AGENTS.md's phase table where a token or a phase tail is described."
+    type: info
+    date: "2026-12-06"
+  - text: "Delivery constraints taken from the ticket's delivery-conventions
+      section: full lifecycle, commits through the commit primitive, gate
+      evidence with TMPDIR=$PWD/tmp/tmpdir, pull request targeting main-tools. A
+      .changeset/ entry is required before the first gate run because the change
+      edits packages/ (TC-RELEASE-001)."
+    type: info
+    date: "2026-12-06"
+  - text: "Untracked debris observed at session start: a zero-byte file named `&1`
+      at the repository root (a misquoted redirection from an earlier shell
+      invocation, created before this lane). It is left untouched, is not
+      staged, and is not part of this change; the commit primitive stages
+      declared scope only."
+    type: info
+    date: "2026-12-06"
+  - text: "Intake decision (scope): the change is the typed engine surface the owner
+      comment names - dispatch/resume result classification, the idle-resume
+      bound and its classified outcome, the attempt-record run identity, and the
+      dispatch status projection, with their fixtures and tests. The shell
+      fallback scripts/deliver-ticket.sh is not edited: the ticket's acceptance
+      criteria are typed-engine vocabulary (attempt record, classified outcome,
+      dispatch status, injected-clock fixture), the master plan places the
+      ticket in the M4 typed line, and GH-416 set the same reading for the
+      sibling defect."
+    type: decision
+    date: "2026-12-06"
+  - text: "Intake decision (requirements completeness): no owner question is needed.
+      The ticket body states three required behaviours and three acceptance
+      criteria, and the owner comment of 2026-12-06 bounds the surface and
+      states no scope change. The mechanism - what the bound measures, what the
+      classified outcome is called, how the observed run identity is carried,
+      and how the status fact is derived - is the specification phase's design
+      work, the same division GH-416 used."
+    type: decision
+    date: "2026-12-06"
+  - text: "Intake decision (dependencies): GH-408 is closed (2026-11-30) and B10
+      landed 2026-12-05, so the master plan's prerequisites are met. GH-417 is a
+      sibling defect, not a prerequisite: it owns the daemon stop/restart
+      leaving lanes running, while this change owns the resume's reported result
+      and the status visibility of a lane working without its wrapper. No
+      blocker is published."
+    type: decision
+    date: "2026-12-06"
+  - text: "Lane identity and a state-visibility anomaly. This session was started by
+      a live jaiship dispatch GH-426 process (PID 151601, started 08:11), which
+      spawned the opencode pm session for ticket-GH-426 (PID 152587), so this
+      session is that lane and starts no second one. Yet dispatch status GH-426
+      at 08:16 answers marker=absent, delivering=false, sessionId=null,
+      lane=null, and dispatch attempts --ref GH-426 answers attempts=0 for the
+      whole run. Every jaiship call prints the same notice: the current host
+      root (~/.jaiship-state) is in effect and the prior root
+      (~/.delivery-os-state) is skipped. The phase registry in the current root
+      is readable and writable (clarify_scope landed; 35516 records, verified),
+      so the anomaly is confined to the lane and attempt families, most likely a
+      host-root split between the dispatching process and this session's reads.
+      Recorded as an environment fact, not a change requirement; it is checked
+      again at the pr_creation tail, where sync reads the lane-sync family."
+    type: info
+    date: "2026-12-06"
+  - text: "Specification accepted at PM validation. chg-GH-426-spec.md is 551 lines
+      with a code-truth basis in Appendix A (file:line for every delivered
+      behaviour it relies on) and a normative observation rule in Appendix B. AC
+      map verified: ticket AC-1 -> AC-F1-1 (edges AC-F1-2 and AC-F1-3), ticket
+      AC-2 -> AC-F2-1 (edges AC-F2-2 and AC-F2-3), ticket AC-3 -> AC-F3-1,
+      required behaviour 3 -> AC-F4-1 and AC-F4-2, owner-comment closure ->
+      AC-F5-1; ten ACs in total (corrected from an earlier miscount of nine,
+      found by the test-plan author; the criteria list was complete, only the
+      count was wrong). Seven decisions: DEC-1 typed path only; DEC-2 the
+      completion binds to the resumed run's persisted lifecycle; DEC-3 the
+      not-observed outcome reuses partial/premature-end with one new error
+      identity dispatch.resume-not-started and two closed reasons; DEC-4 a
+      terminal lane record only on an observed run end; DEC-5 the additive
+      observedRun attempt field; DEC-6 the additive sessionActivity status fact;
+      DEC-7 no decision record. Open questions: none, with four readings
+      declared in section 14 the way GH-416 declared its readings."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM rulings on the specification's precedent-bearing points. (1) DEC-7 is
+      accepted: no TDR. The change moves no authority boundary, adds no remote
+      write, and its growth is one row in the failure table that the delivered
+      spec declares as the growing structure, plus additive-optional fields and
+      one lane.* setting; GH-335, GH-413, GH-416 and GH-422 grew the dispatch
+      kind or the attempt schema additively without individual records, and
+      GH-416 needed one only because it amended TDR-0076's push ownership. (2)
+      DEC-4 is accepted with its consequence held open: a not-observed resume
+      leaves the lane active, so an operator can see marker=active with a dead
+      wrapper; the spec's own RSK-3 and DEC-6 declare that state readable rather
+      than resolved, and the DoR gate may weigh it. (3) The eleven
+      delivery-result tokens, the derivation arms, the corroboration map, the
+      record kinds and the comparison vocabulary must stay unchanged, which
+      AC-F5-1 makes testable. (4) The new bound and the two-observation end rule
+      must be deterministic on the injected clock, which AC-F2-2 and NFR-1/NFR-2
+      make testable."
+    type: decision
+    date: "2026-12-06"
+  - text: "Doc-risk refined after the spec:
+      doc/spec/features/feature-dispatch-engine.md (one-shot steps 5-7, the
+      lane-record terminal rule, the operator status derivation and its read
+      budget, the last-message finality, the failure-classification row, the
+      reserved-evidence note), feature-harness-adapters.md (resume acquisition
+      versus the run's persisted end), feature-result-contract.md (the dispatch
+      kind row count 6 to 7; tokens unchanged), feature-adapter-ports.md
+      (resume/collect close semantics), the dispatch-engine test specification
+      and its coverage map, the engine-first operations guide, and the M4
+      dispatch reference page. AGENTS.md needs no edit. A .changeset/ entry
+      (five fixed-group packages, minor) is a delivery obligation."
+    type: info
+    date: "2026-12-06"
+  - text: "Test plan accepted: chg-GH-426-test-plan.md, 1118 lines, 29 test cases in
+      six new ID families (TC-RBIND-001..007, TC-RSTART-001..006,
+      TC-ROBS-001..003, TC-SACT-001..006, TC-RCLOSE-001..006, TC-RGATE-001),
+      each family prefix verified unused in the tree. Every one of the ten ACs
+      has at least one TC and every TC maps back to an AC; no TODO row. The
+      three ticket fixtures are named concretely (resumeObservedRunCompletes,
+      resumeStartBoundExpiry and its pair, resumeObservedRunAttempt) and extend
+      the delivered parity and operator harnesses with an injected clock, an
+      injected delay and a scripted introspection read rather than a new
+      harness. Two declared coverage boundaries (CB-1 the dispatch attempts
+      projection, CB-2 message provenance) and one declared residual (CB-3 the
+      shell fallback) are stated, not hidden. The plan names the pins the
+      implementation will move: the attempt key set and the error-row and
+      configuration-key counts in the operator contract baseline,
+      error-table-sync and its baseline arithmetic, the dispatch-kind row set,
+      the parity lane-resume and operator-status suites, the status goldens
+      (with the context-less golden preserved as the 0-byte-delta pin), and the
+      content inventory."
+    type: info
+    date: "2026-12-06"
+  - text: "Test-plan risk carried forward, not a spec reopen: the activity seam's
+      exact shape is not yet fixed (the delivered DispatchTranscriptRead carries
+      message and recordedAt only, while observedRun.activityId is present only
+      when the read publishes one). The plan mitigates this by asserting the
+      fact (observedRun.activityAt, sessionActivity.lastActivityAt) rather than
+      the seam's shape, by TC-SACT-006 pinning the real reader independently of
+      the double, and by an explicit non-vacuity condition in every negative
+      fixture. CB-1 is the other item to watch: the spec lists an attempts
+      read-side reconciliation of observedRun in its in-scope list while section
+      8.5 keeps the dispatch attempts contract unchanged; the plan pins both
+      readings so a widening is visible in review rather than silent."
+    type: risk
+    date: "2026-12-06"
+  - text: "Implementation plan accepted: chg-GH-426-plan.yaml, 7 phases
+      (PH-01..PH-07; six delivery, one planning finalize). `jaiship plan
+      validate GH-426` answers verdict=valid, tier=full,
+      readyForDevelopment=true, and `jaiship lint plan GH-426` answers valid
+      with no errors. Phase shape: 1 contracts, the lane.resume-start-bound
+      catalog key, the one error identity with its pin movement, and the
+      changeset (34 paths); 2 pure domain rules (12); 3 the core use case, the
+      derivation gate, the terminal-record rule and the gated status read, as an
+      expansion (11); 4 adapters: the persisted activity instant and the
+      completion fact's own instant (10); 5 CLI composition of the run path and
+      the resume-binding proofs, as the contraction (30); 6 the dispatch status
+      sessionActivity fact end to end (13); 7 finalize and release with the
+      reconciliation input, the gate and the pull request (15). Every declared
+      scope entry is an exact path, never a folder. The GH-435 surface is
+      declared in no phase, and the shared files (config catalog, contracts
+      barrel, content inventory, doc-conformance, ports v1 contract inventory)
+      are declared shared with a run-in-sequence expectation rather than assumed
+      exclusive."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-1 (how `unknown` renders). The sessionActivity fact is
+      present for all three states, so `unknown` renders its additive lines
+      (sessionActivity=unknown / sessionActivityAt=none) exactly as DM-2,
+      AC-F4-1 and Appendix D state. AC-F4-2's byte-identity requirement is read
+      as it is written - every DELIVERED member and DELIVERED human line stays
+      byte-identical when the fact is absent or unknown - and the additive lines
+      are not delivered members. The 0-byte-delta golden therefore binds the arm
+      where the fact is absent (an absent reference, or a composition with no
+      read supplied, the seatFacts precedent), not the arm where it reads
+      `unknown`. No spec reopen: TC-SACT-003 and TC-SACT-004 are reconciled by
+      this reading at delivery, and the plan's declared reading is accepted."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-2 (the default activity seam in shared fixtures). Accepted
+      with three constraints. (1) The default seam is a test-harness default
+      only: it is declared in the parity and operator harness homes and named in
+      the affected suites' own comments, and no production composition may
+      fabricate an activity instant - production composes the real read or
+      answers `unknown`/ `activity-unobservable`. (2) The suites that exist to
+      prove the observation rule (TC-RBIND-*, TC-RSTART-*) must script their
+      activity explicitly and must never rely on the default. (3) TC-RBIND-007
+      must prove the operator resume, the in-process restart and the post-park
+      resume under the real rule with scripted activity, so the default cannot
+      hide the rule on those paths. With those constraints the delivered suites
+      whose concern is unchanged (push parity, stall loop, peak resume) keep
+      their assertions unedited, which is the intent of the ruling."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling P-3 (GH-435 sequencing). The error-table and dispatch-kind
+      counts are measured against this change's base tip (main-tools cf545753f),
+      and GH-435 is in flight on another worktree. If both lanes grow the same
+      count homes, the lane that lands second re-measures every home rather than
+      assuming the delta; the shared files are listed in the plan as shared with
+      a run-in-sequence expectation, and no phase claims exclusive ownership of
+      them. This is a merge hazard to re-check at the pull request, not a
+      blocker."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan-author findings accepted as declared readings at delivery, not spec
+      reopens, with one naming correction. Corrected naming: the dispatch
+      reference page is
+      doc/planning/oss-tooling/milestones/m1/commands/dispatch.md, not an M4
+      page (the plan and the phase-7 handoff use the real path). Declared
+      readings delivery applies: the identity total moves 186 to 187 across
+      seven pin sites plus the count pages and the operator baseline (the test
+      plan names only the four dispatch-count homes); the parity registry count
+      moves 46 to 47 with the new resume-group row; one golden cannot equal both
+      the working and the idle rendering, so one working golden and two
+      conditional ones are declared; the completion fact's own instant needs an
+      additive-optional evidence member outside NFR-5's four, declared as such;
+      and the not-observed answer carries its reason on a named member. These
+      are recorded so the review reads them as declared growth, not silent
+      drift."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 1 verdict: NOT_READY
+      (readiness-review/readiness-iter-1.md): 9 blocking findings (3 critical, 6
+      major), 11 advisory, 6 plan-routed. Blocking: B1 critical - the run-end
+      rule contradicts itself, so the ticket's AC-1 fixture is unsatisfiable:
+      Appendix B's two-observation no-advance end closes the run at the first
+      held read, and an attributable completion marker would instead answer
+      partial at exit 1, collapsing the twin pair; in the incident's own mode no
+      post-resume completion frame can exist, so the design as written always
+      answers partial for a successful correction run. B2 critical - the
+      no-advance rule is not a real end signal: the cited delivered rule is the
+      stall ladder's input over harness liveness readings that production does
+      not inject, and the live store shows 21 of 25 recent successful runs
+      containing a quiet window longer than the 60 s end window, while 3839 of
+      3845 current-generation sessions already carry time_idle and idle_outcome
+      (succeeded/failed/interrupted) - the end signal the spec deferred as 'if
+      the store ever publishes one'. B3 critical - the stall ladder runs between
+      collection and classification, its short-circuit answers pr-open from an
+      open pull request, and every ladder arm appends a terminal lane record
+      with no observed end; the spec gates only the derivation and never names
+      the ladder. B4 major - leaving the lane active after a not-observed resume
+      wedges the next dispatch, because active-record provisioning refuses a
+      missing worktree before acquisition. B5 major - 'its own last message' is
+      not guaranteed when the observed end carried no new text, because final
+      derives from lane state alone. B6 major - the activity instant is declared
+      on the transcript ok arm only, which is reached only when the session has
+      text, and 'first' is defined against a store that publishes the latest. B7
+      major - the not-observed answer's reason member, text form, attempt
+      evidence class and evidence refs are unnamed. B8 major - the observedRun
+      totality rule is ill-defined for one attempt spanning an operator resume
+      plus in-process restarts and a post-park resume. B9 major - PM ruling P-1
+      is not propagated: five test-plan statements still assert the opposite
+      reading."
+    type: decision
+    date: "2026-12-06"
+  - text: "Remediation plan for DoR iteration 1. All three artifact-creation phases
+      are reopened in order - specification first, then test_planning, then
+      delivery_planning - because the findings are spec-rooted (B1 to B5, B7,
+      B8), test-plan-rooted (the B1 fixtures, B5, B9) and plan-rooted (the
+      re-declaration), and because the chain is strictly sequential: each author
+      consumes the corrected predecessor. The six plan-routed findings (PR-1..
+      PR-6) are handed to the plan author in the same round so they land without
+      a further gate iteration: harness contract suites in PH-01's verify lines,
+      the stall-ladder, lane-worktree and shell statements added to PH-07's doc
+      list with the corrected line citations, a composition pin for ruling P-2
+      constraint 1 extended to the completion stamp, a source-level
+      no-wall-clock assertion for TC-RSTART-002, the 13-versus-32 column
+      generation gap declared at TC-SACT-006, and the stall-loop suite named in
+      PH-05's conditional list. If the B3 resolution is that the stall ladder is
+      not entered on a resumed iteration, that is a system decision and a
+      TDR-0051/TDR-0052 amendment goes to @decision-advisor before the gate
+      re-runs; the spec author declares which resolution it takes and whether it
+      amends a record. Iteration limit: three; escalation to the owner on a
+      fourth. The pull request's final message names the iteration count."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the spec reasoned about the end signal from the delivered prose
+      and the transcript reader, and never inspected the store's own schema,
+      which already publishes an idle instant and an idle outcome for 3839 of
+      3845 current-generation sessions. It also gated the derivation without
+      naming the stall ladder that runs between collection and classification,
+      and it defined a success arm (an attributable completion fact) that cannot
+      arise in the incident's own mode. Three artifacts inherited the gap
+      because each consumed the previous one faithfully. Lesson: when a design
+      needs an end-of-run signal, open the store's schema and count the columns
+      before declaring a heuristic, and enumerate every consumer that runs
+      between the act and the classification, not only the one the change
+      edits."
+    type: retro
+    date: "2026-12-06"
+  - text: "Specification v2.0 accepted at PM validation after the DoR remediation
+      (662 lines, was 551; DEC-1..DEC-13, DM-1..DM-7, RSK-1..RSK-13,
+      NFR-1..NFR-9; ten ACs kept; id-prefix register clean). The end signal is
+      now the store's own run lifecycle: the run start is time_busy later than
+      the iteration's reference instant and the run end is time_idle plus
+      idle_outcome later than that start, with the closed outcome carried; the
+      two-observation no-advance rule is demoted to a non-signal cited correctly
+      at :116; the quiet-window and row-update substitutes are rejected. DEC-9
+      enters the stall ladder only after the run start is observed and allows
+      its short-circuit only on an observed end, with the restart arm unchanged.
+      DEC-10 defines the recovery for an active record whose worktree is gone
+      (re-provision when no run is in flight; keep the delivered refusal while
+      one is) and declares the consumers. DEC-11 makes final true only when the
+      stored message is later than the attempt's acquisition instant, declared
+      as an NG-4 truth change. DEC-12 defines observedRun and NFR-7 per resumed
+      iteration. DEC-13 names the reason carriage (data.error.detail.reason),
+      the text form, and the attempt fields for both new arms, with no new
+      evidence reference. The incident's own mode is stated to answer pr-open
+      after an observed end, with attribution proven by observedRun and the
+      run's own message rather than by a different token."
+    type: decision
+    date: "2026-12-06"
+  - text: "Spec evidence accepted as recorded, with its residual. The harness source
+      that matches the supported window is not in the checkout (the available
+      clone is an older line without these columns), so the author inspected the
+      installed opencode v2.3.2 binary's embedded code read-only and measured
+      the store: the Started projection sets time_busy, the
+      Succeeded/Failed/Interrupted projection sets time_idle and idle_outcome,
+      Interrupted+shutdown writes neither, no live-run projection nulls an end,
+      and session-transfer import refuses an existing id; population on this
+      host: 3858 v2.3.2 sessions, 3852 with a start, 3850 with an end and
+      outcome, 532 multi-run rewrites, 0 end-before-start, 7 row updates after
+      the end; 5241 v2.2.5 sessions all with a start and 5233 with an end; quiet
+      windows 24/25, 22/25, 7/25 over 60, 120 and 300 seconds. Declared
+      residual: the 2.2.x writer is inferred from the same lineage rather than
+      read, and a shutdown-interrupted run publishes no end (RSK-13 territory).
+      Accepted: the evidence is the strongest available in this checkout and its
+      inference is disclosed."
+    type: info
+    date: "2026-12-06"
+  - text: "Decision routing: a TDR-0051/TDR-0052 amendment is warranted, because
+      DEC-9 changes when the stall ladder is entered and when its short-circuit
+      may answer, on the refused iterations of a resume. The amendment is
+      delegated to @decision-advisor and is declared in a plan phase so it lands
+      as a Proposed record with its index row, as GH-416 did for TDR-0079. No
+      owner question remains: the spec records no open question, and the four
+      readings stand with readings 2 and 3 corrected to the run lifecycle and
+      reading 4 updated to startedAt/endedAt/outcome."
+    type: decision
+    date: "2026-12-06"
+  - text: "Test plan v2.0 accepted: chg-GH-426-test-plan.md, 34 test cases across
+      the same six families (was 29), with five new cases for the revised spec
+      (TC-RBIND-008 normal-mode AC-1, TC-RBIND-009 the text-less end and
+      final:false, TC-RBIND-010 the ladder gate on a resumed iteration,
+      TC-RSTART-007 the missing-worktree recovery arm, TC-ROBS-004 per-iteration
+      observedRun). TC-RBIND-004 and TC-RBIND-005 were re-derived in place
+      rather than renumbered. Every AC keeps at least one case and every case
+      maps to an AC; no TODO row. The incident fixture proves attribution rather
+      than a token difference: the answer is pr-open, and the proof is
+      observedRun.startedAt landing in (T0, end], observedRun.endedAt equal to
+      the published end with its outcome, no answer existing at the client
+      close, and last-message returning M2 rather than M1, with TC-RBIND-003 as
+      the non-vacuity twin. The five P-1 corrections are applied. Four coverage
+      boundaries declared (CB-1 attempts projection, CB-2 message provenance,
+      CB-3 shell fallback, CB-4 the 13-column recorded fixture)."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM requirement recorded against the plan (from the test plan's own flag):
+      the real-artefact arm TC-SACT-006 must exercise the run-lifecycle columns
+      on a real store, not only the recorded 13-column generation, or it proves
+      the reader's shape and not the signal the change depends on. The delivery
+      plan must declare the harness store builder (tests/fixtures/harness/
+      opencode-store/build.ts, or a new generation fixture beside it) in a phase
+      scope so the reader is proven against a store that carries time_busy,
+      time_idle and idle_outcome, while the 13-column row stays as the
+      closed-absence arm."
+    type: decision
+    date: "2026-12-06"
+  - text: "TDR-0088 authored by @decision-advisor:
+      doc/decisions/TDR-0088-stall-ladder-resumed-iteration-amends-tdr-0051-tdr\
+      -0052.md (494 lines, Proposed, no decision date, one index row after
+      TDR-0087; id verified free at authoring time across the checkout, the
+      index and the local worktrees). It narrows TDR-0051 DC-4's short-circuit
+      rule and TDR-0052 DC-4's ladder with its summary, DC-1's iteration
+      sequence and the single-terminal- record clause, each with a
+      clause-by-clause disposition table; C-1..C-8 and the other DCs stand;
+      neither amended record is edited. Ladder-relevant gates run by the author:
+      forbidden-literals 0 violations, id-prefix-register 0 findings,
+      doc-distribution no drift, and six decision/doc suites 173 pass."
+    type: info
+    date: "2026-12-06"
+  - text: "PM rulings on the TDR author's findings. R4 (form): the
+      scoped-supersession form (links.supersedes TDR-0051 and TDR-0052) is
+      accepted - it follows the newest precedent (TDR-0087) and names what is
+      narrowed. R6 (neighbouring clauses): TDR-0049 DC-2, TDR-0053 DC-1 and
+      TDR-0052 C-1/DC-2 are NOT amended here; the record names them in D7 and
+      the system-spec reconciliation states the narrowed behaviour in phase 7.
+      Reason: scope discipline - the change narrows the ladder's admission, and
+      widening the amendment set to every downstream clause it touches would
+      turn one defect fix into a records migration. R11 (independent challenge):
+      a @decision-critic pass over TDR-0088 is commissioned before the plan is
+      re-declared, because the record narrows two delivered decisions; any
+      PASS_WITH_RISKS or REWORK verdict is dispositioned in the pm-notes, not
+      silently accepted."
+    type: decision
+    date: "2026-12-06"
+  - text: "Specification errata required (routed back to @spec-writer as v2.1),
+      three findings from the TDR authoring that the readiness gate could not
+      see: (1) the ladder's evaluation instant is unsettled - RSK-7 reads a
+      stalled resumed iteration as answering the engine's own fact at once,
+      while TC-RBIND-010 row A has the invocation keeping observation to the
+      run's end, and the difference decides whether a run that ended within one
+      cadence is restarted; (2) the terminate act's admission is a reading, not
+      the spec's text - the act sits inside the stall block, so 'the ladder is
+      not entered' on a not-observed arm implies no terminate, and F-2 does not
+      say whether a resumed client still open at bound expiry is signalled; (3)
+      section 18 still states that no decision record is part of this change,
+      which is now false. The errata must settle (1) as a rule with a declared
+      bound - the safe reading is that no ladder arm answers before an observed
+      end, a session with no published end is terminated within a declared
+      bound, and a terminated run's interrupted end is the observed end that
+      admits the terminal record - and must state (2) explicitly. Finding 7's
+      plan half is the plan re-declaration's job."
+    type: decision
+    date: "2026-12-06"
+  - text: "Specification v2.1 accepted (704 lines, was 662; DEC-14 and DEC-15 added;
+      ten ACs with AC-F1-2 restated; RSK-14 added; the closure count unchanged).
+      E1: on a resumed iteration the stall ladder is evaluated at the resumed
+      run's observed end, never at collection; when a stall is current and the
+      end is not yet observed every arm is held - no answer, no terminate, no
+      restart - and the invocation observes to the end at
+      lane.liveness-interval, bounded by one cadence plus the delivered
+      coordinator.kill-grace on a terminate-capable adapter, with the delivered
+      state-unverified arm answering at that bound on one that is not. No new
+      lane.* key, so the one-setting closure holds. A run that publishes its own
+      end within the observation is classified from that end and is never
+      terminated or restarted. E2/E3: the two not-observed arms do not enter the
+      ladder, so no terminate is invoked and a resumed client still open at
+      bound expiry is abandoned without a signal; TDR-0051 C-6 is not weakened
+      because no stall block exists there. Residual RSK-14: a client that never
+      started a run is left running with no wrapper and is visible only as
+      sessionActivity idle or unknown until it starts. E4: section 18 now names
+      TDR-0088 as the one decision record this change carries."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the DoR gate found a design that could not hold (B1, B2, B3), and
+      the record the remediation produced then found three more gaps the gate
+      itself had not isolated - the ladder's evaluation instant, the terminate
+      act's admission, and a client left open at bound expiry. Each was a
+      sentence the spec had not written rather than a decision it had taken
+      wrongly, which is why the record's own open questions caught them. Lesson:
+      when a change gates an existing ordered block, enumerate every act inside
+      that block (terminate included) and write the evaluation instant
+      explicitly, because 'not entered' and 'entered and held' differ in what
+      the block may do."
+    type: retro
+    date: "2026-12-06"
+  - text: "Decision-critic verdict on TDR-0088 (R11 disposition): REWORK, with four
+      major findings and three minor/note ones, and a declared independence
+      caveat (same provider family, different model). CR-1: the record states as
+      FACT that the terminate act ends the run and publishes an end, but the
+      adapter's terminate signals only host processes whose argv carries the
+      session id or ticket title, the stream child has already closed at the
+      gate, an unmatched run leaves terminated=false and therefore the delivered
+      state-unverified arm, and a matched shutdown writes no end column; the
+      claim is an assumption and the capable-adapter residual is undeclared.
+      CR-2: a stall at collection whose run has already ended has no rule - the
+      restart arm's precondition is unsatisfiable and a completed run would
+      receive a stall verdict with a failed outcome, contradicting F-1 and
+      TDR-0052 DC-4's retained last sentence, and observedRun is undefined on
+      that path. CR-3: the delivered order checks leaseLost at gate entry, and
+      the amendment inserts a cadence-long hold (plus up to the 120 s start wait
+      on a restarted iteration) between that guard and the terminate act, so a
+      lease lost during the hold could signal the successor's client. CR-4:
+      production always composes the park hand-off before the stall gate (about
+      50 s of grace plus cadence), so the stated bound omits it, a stop during
+      the hold would not be honoured, and a quiet-but-working run can be
+      terminated one cadence after a stall verdict - the same evidence the spec
+      used against the no-advance rule. CR-5: D4/D6/D7's stands-verbatim claims
+      are false for TDR-0052 C-1, DC-2, DC-3 and C-8, and the neighbouring-
+      clause question is still shown open though PM ruling R6 settled it. CR-6:
+      the fit list omits dispatch-parity-stall-loop.test.ts:815-829 and
+      TC-RBIND-007 step 4 contradicts C-5's control classification. CR-7: the
+      park path appends a terminal record through the same write point and is
+      neither governed nor excluded, and the record's 'only signalling machinery
+      is the terminate act' is false. CR-8: wording notes. Verdict accepted, not
+      overridden: the critic's code facts are checkable and the direction (gate
+      the ladder rather than remove or reorder it) is not challenged."
+    type: decision
+    date: "2026-12-06"
+  - text: "Remediation of the REWORK verdict. A fourth errata round is commissioned
+      before the gate re-runs, in this order because each artifact consumes the
+      last: (1) specification v2.2 settles CR-1 by defining what a confirmed
+      termination may and may not claim (no fabricated end; a confirmed act with
+      no persisted end answers the delivered token with no terminal record and
+      declares the residual), CR-2 by routing an already-ended run at collection
+      to the completed-session path with the act and restart arm not taken and
+      observedRun set, CR-3 by re-evaluating the lease at the evaluation instant
+      before any act, CR-4 by anchoring the bound at the ladder's own entry
+      after the delivered park hand-off and declaring the quiet-run residual
+      with the measured evidence, and CR-7 by naming the park path out of scope;
+      (2) TDR-0088 is reworked to match, with CR-5's dispositions, CR-6's fit
+      cell and CR-8's wording; (3) the test plan gains the
+      completed-at-collection row, the lease-lost-during-the-hold row, a Row E
+      that composes peak, and the TC-RBIND-007 step 4 reword; (4) the plan
+      re-declaration aligns its scope and fixtures; (5) the critic re-runs on
+      the revised D1. The DoR gate runs iteration 2 only after all five. This is
+      still remediation of iteration 1, not a fourth gate iteration."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the DoR gate could not see the terminate act's real reach or the
+      park withhold, because both live in code paths the change does not edit;
+      the decision critic found them by reading the act the gated block
+      performs. Three successive artifacts (spec, record, test plan) had treated
+      'the end the terminate act publishes' as a fact after the spec asserted it
+      once. Lesson: a causal claim that one act produces another act's data must
+      be checked against the producing act's implementation, not inherited from
+      the artifact that introduced the sentence."
+    type: retro
+    date: "2026-12-06"
+  - text: "Specification v2.2 accepted (801 lines, was 704; DEC-1..DEC-19,
+      RSK-1..RSK-18, NFR-1..NFR-10, ten ACs with AC-F1-2 restated). DEC-16
+      settles the critique's CR-1: a confirmed terminate act may cause the run's
+      end and never publishes one; after a confirmed act the invocation re-reads
+      the run columns once within one lane.liveness-interval, and a published
+      end admits the terminal record while no such end yields the delivered
+      state-unverified token with no terminal record, no ordinal, and the lane
+      left active (RSK-15). DEC-17 settles CR-2: an end already observed at the
+      ladder's entry routes to the completed-session path - no ladder verdict,
+      no act, no ordinal, observedRun set, terminal record at that end (RSK-17)
+      - and C1 no longer admits a collection-time short-circuit. DEC-18 settles
+      CR-3 and CR-8: the lease and the truth read are re-evaluated at the
+      evaluation instant, immediately before any act. DEC-19 settles CR-4 and
+      CR-7: the bound is anchored at the ladder's entry behind the delivered
+      park withhold (80 000 ms on a capable adapter, 30 000 ms where no
+      terminate, the 50 000 ms withhold excluded), a stop issued during
+      collection is honoured first, the quiet-but-working residual is declared
+      with the measured evidence (RSK-16), and the park recovery path is out of
+      scope with its consequence stated (RSK-18). The false 'only signalling
+      machinery' claim is corrected to the one shared terminate operation."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan v2.0 accepted at PM review (2498 lines, 7 phases, 135 scope entries;
+      plan validate verdict=valid, readyForDevelopment=true, lint plan valid).
+      PR-1..PR-6 and finding 7 are closed: the six harness suites are PH-01
+      verify lines; PH-07's doc list carries the stall-ladder, lane-worktree and
+      shell statements with the corrected :116 citations and AGENTS.md declared
+      outside scope; a composition pin and a source-level no-wall-clock pin are
+      declared; the store builder and a new run-lifecycle generation fixture are
+      in PH-04 so TC-SACT-006 exercises the real columns; the stall-loop, watch
+      and restart-budget suites are in PH-05 with the TDR's cell ranges; and
+      TDR-0088 is declared in PH-01 with its post-commit evidence lines. The
+      plan's eight reported gaps are dispositioned: gap 1's reading stands and
+      is routed to the spec (now in v2.2); gap 2 is a one-line wording fix in
+      the record; gaps 3 and 4 are declared readings R-3 and the DEC-11 arm
+      reading; gap 5's control-suite fix is kept; gaps 6 to 8 are declared. A
+      targeted delta then follows the critic's four findings."
+    type: decision
+    date: "2026-12-06"
+  - text: "Decision-critic re-run on the revised D1: PASS_WITH_RISKS. The four
+      majors are closed - CR-1 true of the code and labelled ASSUMPTION, CR-2
+      total at the entry and inside the hold with C1 no longer admitting a
+      collection-time short-circuit, CR-3 the lease re-evaluated before every
+      act with Row H, CR-4 the entry anchor and arithmetic right with the
+      quiet-run residual declared. The verdict is accepted as a pass, and the
+      critic's own recommendation is followed: its new findings 1 to 4 are
+      corrected in the text before the coder phase because each is an ambiguity
+      or a figure the implementation would have to guess. F1: the unconfirmed
+      arm had two readings (no record versus a record at an observed end) -
+      settled as one bounded re-read after any act, a published end routing to
+      the completed-session path, and no published end taking that act's own
+      answer with no terminal record. F2: an end observed in the re-read counted
+      as the act's whatever its outcome, re-introducing CR-2's harm one window
+      later - now routed by outcome, interrupted to the ladder and succeeded or
+      failed to the completed-session path. F3: the delivered withhold is 60 000
+      ms at the defaults (two cadence steps), not 50 000, and the single
+      re-read's position inside its cadence is now stated. F4: a stop landing in
+      the hold or the act window is not honoured and is now declared. F5: a
+      terminate-capable adapter with no operation composed is named under the
+      no-capability arm. F6: the shutdown interruption's unsettleable row is
+      added to the residual. F7: four wording corrections. The critic also found
+      two cross-artifact errors: the plan's PH-05 bound row still states 50 000
+      where the spec states 80 000, and the test plan's TC-RBIND-007 step 4
+      moves a C-5 control that does not exist as a resumed-iteration open-pr
+      cell. Both are corrections in this round. No further critic loop is
+      commissioned: F1 adopts the critic's own recommended reading, and the
+      remainder are text fixes it scoped as correct-before-coding rather than as
+      reasons to reopen the choice."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM note on independence: the decision-advisor and the decision-critic
+      resolve to the same provider family (different models), which the critic
+      declared both times. Its findings were therefore checked against the code
+      by the artifact authors and by PM before being adopted, and every adoption
+      is recorded above with the code lines it rests on. Human acceptance of
+      TDR-0088 at the pull request remains the decisive review."
+    type: risk
+    date: "2026-12-06"
+  - text: "Specification v2.3 accepted (840 lines; the critique's findings F1 to F7
+      corrected). F1 makes the act arm total: one bounded re-read at the end of
+      a full cadence follows ANY act, confirmed or unconfirmed, and with no
+      published end the answer is that act's own with no terminal record. F2
+      routes an end found in the re-read by its own outcome - interrupted to the
+      ladder, succeeded or failed to the completed-session path - so a run that
+      finished inside the act window can no longer take a stall token. F3
+      corrects the delivered withhold to 60 000 ms at the defaults (two renewal
+      steps of 30 000, not 50 000) and states the single re-read's position,
+      giving the ladder's own wait 80 000 ms on a capable composition, 30 000 ms
+      where no act is available or composed, and 140 000 ms from collection
+      resolution. F4 declares the stop window: a stop inside the hold or the act
+      window is not honoured (RSK-19). F5 names a terminate-capable composition
+      that composes no act. F6 adds the shutdown interruption's unsettleable
+      row. F7 corrects four wordings, including the parked-lease-lost return,
+      which cannot append a record."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan v2.2 and TDR-0088's v2.3 delta landed before their authoring seats
+      hit a weekly budget limit (both reported 'Weekly/Monthly Limit Exhausted'
+      with a reset on 2026-12-11). The files were written in full and were
+      verified by reading them: the plan header records revision v2.2 against
+      spec v2.3, with the bound figures, the any-act re-read, the outcome
+      routing, the no-act composition, the stop-window exposure, the new fixture
+      names and the corrected revision header; and the record carries the 60 000
+      withhold, the any-act re-read, the outcome routing, RSK-19, the
+      PASS_WITH_RISKS verdict and its independence caveat. The operating
+      consequence is recorded for the next session: after this point the
+      plan-writer and decision-advisor seats are unavailable until 2026-12-11,
+      so a later artifact change in this lane has to be either a PM-authored
+      mechanical correction or a dispatch on a fresh budget."
+    type: risk
+    date: "2026-12-06"
+  - text: "Operational anomaly recorded for the owner because it is the same class
+      of defect this change exists to remove: the first attempt of `jaiship
+      phase complete GH-426 delivery_planning` wrote its registry record and
+      created its commit (7691c3584), then exited 2 with `state.lock.busy`; a
+      second attempt reported outcome=no-op with
+      reconciliation.completed=existing-completion. A non-zero exit therefore
+      did not mean nothing happened. The contention itself is real and
+      explained: the live `jaiship dispatch GH-426` wrapper renews this lane's
+      lease through the same store fence, so a completion needing the fence
+      collides with a renewal in bursts (the change-lock directory is empty
+      between holds, which is why refusals are intermittent). PM did not stop
+      the wrapper and did not create a ticket for it: tracker creation is the
+      owner's decision."
+    type: info
+    date: "2026-12-06"
+  - text: "Phase 5 (dor_check) could not run, and the lane stops there. The
+      @readiness-reviewer seat returned 'Weekly/Monthly Limit Exhausted' with
+      its reset at 2026-12-11T13:53:15Z, the same exhaustion that ended the
+      plan-writer and decision-advisor seats; the seats are model-bound in
+      provisioning, so no retry succeeds before the reset. The gate is not
+      skipped and is not self-assessed: artifact phases 1 to 4 are complete and
+      every mechanical check PM can run is green (plan validate verdict=valid
+      with readyForDevelopment=true, lint plan valid, lint GH-426 conforms, and
+      the four phase-completion records present), but the adversarial critique
+      that phases 2 to 4 exist to satisfy has not been performed on the v2.3
+      artifacts. The delivery phase, the documentation reconciliation, the
+      review, the gates, the DoD check and the pull request are all downstream
+      of it and are therefore also not started. Resume point: run the DoR gate
+      on the current tree after the reset, then follow the normal order. A typed
+      question is published on the change arm with this default and this
+      expiry."
+    type: blocker
+    date: "2026-12-06"
+  - text: "Resumed on a fresh dispatch with the judgment seats moved to
+      deepseek/deepseek-flash for the duration. The stray `&1` was deleted on
+      the owner's instruction and not committed. Divergence at resume: HEAD 13
+      commits ahead of origin/main-tools and 1 behind (base cf545753f,
+      main-tools 0f40b599); the pr_creation sync is unspent and handles it. The
+      typed question about the unavailable seat is answered by events and is
+      closed with the gate's own result."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 2 verdict: NOT_READY
+      (readiness-review/readiness-iter-2.md): 3 blocking (1 critical, 2 major),
+      5 advisory. 2-B1 critical: TC-RBIND-002 Row A and TC-RBIND-003 assert
+      partial at exit 1 over an open pull request whose URL resolves, but the
+      delivered artifact-first derivation answers pr-open (projection success,
+      exit 0) carrying the harness outcome premature-end; both cases would fail
+      WITH the change present, and the TC-RBIND-001 versus TC-RBIND-003
+      non-vacuity argument collapses because the completion marker does not gate
+      the artifact arm; TC-RBIND-003 also contradicts AC-F1-3's own `with no
+      decisive artifact read` condition. The fix is attribution, not a token
+      difference: TC-RBIND-002 Row A must assert the answer at E_new with
+      observedRun {startedAt: B_new, endedAt: E_new} and the run's own message
+      M2 rather than M1, at whatever token the derivation answers; TC-RBIND-003
+      must remove the decisive artifact so partial and premature-end are the
+      truthful classifier outcome, and R-2 must be rebuilt around the artifact
+      read rather than the marker. 2-B2 major: the park recovery path's
+      parked-lease-lost return appends NO terminal record (the write point's
+      !leaseLost guard at dispatch.ts:1319 refuses it), which the spec states
+      and the record's own Context says; TDR-0088 D7 and test-plan CB-5 group it
+      with the record-appending returns, and D7's citation range misses
+      :1916-1923. 2-B3 major: TDR-0088 D1 item 2, the `rule stated exactly`,
+      omits the outcome routing and mislabels C0d/C0e/C0f - it says any end
+      found in the re-read is the ladder's, where the spec routes only an
+      interrupted end to the ladder, succeeded/failed to the completed-session
+      path, and no end to the act's own answer. Advisories: 2-A1 the test plan's
+      reference summary still cites spec v2.0 and the old ranges; 2-A2 the
+      record's Rows A to H references versus the test plan's A to J; 2-A3
+      TC-RBIND-001's precondition describes a close after B_new while the
+      guarded runner closes at once; 2-A4 the plan header cites test plan v2.0
+      and TDR-0088 494 lines; 2-A5 the test plan's v2.2 history note still says
+      a 50 000 ms withhold. Iteration-1 closure: 1-B1 is not fully closed (its
+      residual is 2-B1); 1-B2 to 1-B9 are closed, with 2-B2 and 2-B3 as
+      record-text residuals of 1-B3. Reopen target: test_planning (2-B1 and
+      CB-5); the record's D1/D7 are corrected out-of-band before PH-01 stages
+      it; specification is not reopened (the spec is correct on both points)."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: two consecutive gates found the same class of defect in a
+      different place - iteration 1 found the end rule contradictory, iteration
+      2 found two cases asserting a token the delivered derivation cannot
+      return. Both are artifacts describing delivered behaviour without
+      replaying the consumer. The lesson from CR-1 is not yet internalised at
+      the test-plan layer: an assertion about what a command answers must be
+      derived from the derivation's own arms, not from the token the case's
+      narrative wants."
+    type: retro
+    date: "2026-12-06"
+  - text: "PM-authored correction of TDR-0088 (recorded as a deviation, with its
+      cause): the @decision-advisor seat is still budget-exhausted (reset
+      2026-12-11), so PM applied the gate's three prescribed corrections
+      mechanically and verified them against spec v2.3's C-block. (1) D1 item 2
+      now routes an end found in the act's re-read by its own outcome -
+      interrupted to the ladder (C0d), succeeded/failed to the completed-session
+      path (C0e) - and states the no-end answer as the act's own for both a
+      confirmed and an unconfirmed act (C0f); the C0d/C0e/C0f labels are
+      corrected. (2) D7, the accepted-risk row and negative-outcome item 7 now
+      name only the window-end refusal and the absent-park return as
+      record-appending and out of scope, with the parked-lease-lost return
+      appending none by the :1319 guard, cited at :1916-1923. (3) The Rows A to
+      H references in the record's current proof surface are now Rows A to J
+      (six occurrences); the two historical 'Rows F to H' citations of the v2.2
+      remediation are left as history. No other statement was touched, and the
+      record stays Proposed with decision_date null."
+    type: decision
+    date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md).
+      Zero blocking findings; seven advisories, all documentation-quality and
+      none able to falsify a delivery test, a review finding or an AC check. The
+      three iteration-2 blockers are closed on the text and the code: 2-B1 -
+      TC-RBIND-002 Row A now asserts attribution at the derivation's own token
+      (pr-open, exit 0) with observedRun {B_new, E_new} and M2 rather than M1,
+      and TC-RBIND-003 removes the decisive artifact so partial with
+      premature-end is truthful, with the non-vacuity argument rebuilt on the
+      artifact read; 2-B2 - D7, the accepted-risk row, negative-outcome item 7
+      and CB-5 now name only the window-end refusal and absent-park returns as
+      record-appending, with the parked-lease-lost return appending none by the
+      :1319 guard; 2-B3 - D1 item 2 routes an end found in the act's re-read by
+      its own outcome exactly as Appendix B C0d/C0e/C0f. Also verified: the
+      figures and identifiers agree across all four artifacts, the ten ACs are
+      each non-vacuous, the totality covers every rung including both no-act
+      compositions, the stop-window exposure and the post-park iteration versus
+      the park path's own returns, the four gate facets pass, and the seven
+      phases keep the layering with the changeset and TDR-0088 in PH-01, the
+      store builder in PH-04 and the resume-cell fit in PH-05. The gate ran
+      three iterations; this is the third and it passes, so no escalation is
+      needed."
+    type: decision
+    date: "2026-12-06"
+  - text: "Plan phase PH-01 complete (id 1, contracts + catalog key + error identity
+      + changeset): commit 247c2dad2. Staged the additive-optional attempt
+      member observedRun (with its closed run-outcome vocabulary in
+      contracts/harness.ts), the sessionActivity status fact, the introspection
+      read's run member, the widened envelope detail (kind dispatch + closed
+      reason) and the one error identity dispatch.resume-not-started with its
+      documented row, the tenth lane key lane.resume-start-bound (default
+      120000, integer > 0 validation, defaults-layer entry), the changeset, and
+      every pin the growth forces. Two declared-scope deviations, both reported:
+      (1) the two-segment allowlist moved 76 -> 77, not 'unchanged at 76' as the
+      plan's parenthetical assumed, because the spec's identity
+      dispatch.resume-not-started is two segments like the delivered
+      dispatch.resume-parked; the plan's 'the new code has three segments' is
+      factually wrong and the numbers are measured, never assumed; (2)
+      scripts/checks/error-table-sync.ts was edited because the allowlist mirror
+      lives there and the sync check refuses an unlisted two-segment identity -
+      the path is undeclared in PH-01's file list and is reported as scope
+      drift. Tests: pnpm typecheck PASS; tsc -p tests/types PASS; error-table,
+      error-table-sync, dispatch-error-identity, dispatch-attempts-taxonomy,
+      ceremony-contract, ceremony-nonregression, supervision-error-
+      socialization, seat-binding-vocabulary, verify-gates-suite-map-contract,
+      doc-conformance, dispatch-contract-invariance, operator-contract-
+      invariance, exit-code-literals, config-lane, config-schema,
+      config-default-positions, packed-config, port-contract-inventory,
+      content-inventory, harness-contract, harness-neutrality,
+      harness-stream-contract, harness-determinism, harness-classification,
+      decision-record, forbidden-literals, id-prefix-register*,
+      changeset-additivity, privacy-release, dispatch-token-home,
+      dispatch-contract, delivery-result-contract, event-state-additivity,
+      dispatch-preflight-contract all PASS;
+      scripts/checks/forbidden-literals.ts, id-prefix-register.ts,
+      error-table-sync.ts, changeset-precheck.ts (satisfied) and
+      test-doc-distribution.sh PASS; pnpm check:boundaries, check:no-shell PASS;
+      git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Plan phase PH-02 complete (id 2, pure domain rules): commit e7823f7e6.
+      Landed the one failure-classification row (DISPATCH_FAILURE_KINDS six, row
+      resume-not-started: partial / premature-end / user-validation / one
+      attempt / dispatch-session-family, no corroboration; every delivered row
+      byte-identical), the new pure module
+      packages/core/src/domain/dispatch-resume-observation.ts (the start step A1
+      to A3, the end step B1 to B3 with the previous run's stale end ignored,
+      the in-flight predicate, the read/wait budget, and the ladder decision C0'
+      to C0g routed by the end's own outcome after ANY act), the sessionActivity
+      predicate and the last-message final comparison in
+      dispatch-operator-view.ts, the domain and package export surfaces, the
+      no-shell static surface, the source inventory and the new unit suite. One
+      placement note, reported: the plan allows the final comparison 'in one of
+      this phase's two edited domain modules'; it lives in
+      dispatch-operator-view.ts beside the status predicate (the operator-read
+      home) rather than in dispatch-result.ts, and the phase's declared file set
+      is unchanged. Tests: pnpm typecheck PASS;
+      tests/behaviour/dispatch-resume-observation-rules.test.ts (new, 25 cells)
+      PASS; dispatch-contract-invariance, dispatch-additive-stability,
+      dispatch-token-closure, dispatch-token-home, dispatch-contract,
+      delivery-result-contract, content-inventory, no-shell-dispatch PASS; pnpm
+      check:no-shell (54 surface files) and check:boundaries PASS; git diff
+      --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Plan phase PH-03 complete (id 3, the core application run path): commit
+      f10ea1b50. Landed the expansion half of the mechanism, reachable only
+      through the additive ports: the reference instant captured before the
+      resume call, the bounded start wait on the delivered cadence seam, the
+      bounded end observation (unbounded for a non-stalled run, one cadence when
+      a stall is current), the ladder gate (a run already ended, or ended inside
+      the hold, takes the completed-session path with no verdict, act or
+      ordinal; otherwise the evaluation instant re-evaluates the lease and
+      re-takes the truth read before ANY act, the act runs bounded by the
+      delivered grace, and exactly one re-read routes by the end's own outcome),
+      the no-act arm, the not-observed answer with no terminal lane record, the
+      attempt validator's observedRun clause, the last-message final comparison,
+      and the gated run-state read in the status read. TWO design decisions
+      inside the declared files, reported: (1) the end observation and the
+      ladder's hold are one observation, bounded at one cadence only when a
+      stall is current at collection, so C0' and C0a collapse into one
+      completed-session branch (semantically identical, both proven by scripted
+      reads); (2) the C0g no-act arm and the C0f no-end arm return the delivered
+      state-unverified token, and a C0' fixture driven by a harness-reported
+      timeout classifies through the shared classifier, so its token is the
+      classifier's own while the structural consequences (zero acts, zero
+      ordinals, observedRun, one terminal record) are asserted. Tests: pnpm
+      typecheck PASS; tests/behaviour/dispatch-resume-observation- core.test.ts
+      (new, 21 cells: incident mode, close-not-completion, stale end ignored,
+      derivation gate partial, bound expiry with the 5-read budget,
+      capability-absent zero reads, unreadable/unknown one read, C0'/C0a/C0d/
+      C0e/C0f/C0g, CR-3 lost lease, observedRun totality, finality, fresh-spawn
+      control, and the ports-absent contraction precondition) PASS; the seven
+      delivered resume/stall suites, the whole tests/conformance/dispatch
+      directory, the peak/push/watch/restart/composition/preflight/token-home
+      suites and the delivery-result-contract suite PASS unedited; pnpm
+      check:no-shell (54 files) and check:boundaries PASS; git diff --check
+      clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Plan phase PH-04 complete (id 4, the adapter run-lifecycle read): commit
+      087aa134f. The delivered opencode transcript reader now selects the
+      session row's three observed run-lifecycle columns (time_busy, time_idle,
+      idle_outcome) in the same one bounded, query-only read and publishes them
+      as the declared run member on the ok arm and the no-message arm; a row
+      without the columns (the recorded 13-column generation) answers run: null
+      through a delivered-select fallback, and an unknown session or a corrupt
+      store keep their closed absences. The store builder gains one named
+      runLifecycle seed option and a new run-lifecycle generation module
+      declares exactly the three observed columns; current-generation.ts and
+      legacy-generation.ts are byte-identical (the closed-absence arm), and
+      time_updated is still selected and discarded. Tests: pnpm typecheck PASS;
+      tests/behaviour/dispatch-operator-activity-opencode.test.ts (new, 9 cells
+      over a real built SQLite store in a temp directory, both generations,
+      query-only, store bytes and mtime unchanged, all three closed absences,
+      the column-less run: null arm, no-message carrying the run facts, the run
+      member's exact three keys) PASS; the delivered transcript suite (its three
+      exact-shape arms moved for the added run member) and the
+      harness/acquisition/
+      attach/resume-propagation/operator-message/harness-classification/
+      content-inventory suites PASS; pnpm check:boundaries PASS; the recorded
+      generation diff prints nothing; git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Plan phase PH-05 PARTIALLY complete (id 5, CLI composition and the
+      recovery arm): commit cb315e46c. DELIVERED: the run path's composition in
+      production.ts — lane.resumeStartBoundMs read once beside the restart bound
+      and the cadence, and the run-lifecycle read plus the declared capability
+      ALWAYS composed (the injected fact when the embedder supplies one,
+      otherwise the delivered opencode reader over the resolved store path, with
+      no fabricated instant); the edge.ts DispatchComposition members and their
+      forwarding to runDispatch; the DEC-10 recovery arm at the provisioning
+      seam (one gated run-state read; re-creates the recorded worktree at the
+      recorded path from the lane's recorded base when the run is not in flight,
+      keeps the delivered refusal while it is or when unobservable, appends no
+      lane record); the default observed-run seam declared in the golden and
+      parity composition homes (derived from the injected clock, never the wall
+      clock; the scripted session-port home composes no ports of its own, so it
+      carries none — a declared deviation); and the two dispatch-composition
+      cells re-declared for the contraction (a resume with no observation source
+      answers dispatch.resume-not-started / activity-unobservable at exit 1).
+      NOT DELIVERED, and reported as a GAP rather than claimed: the five
+      declared new suites (dispatch-resume-observation.test.ts,
+      dispatch-resume-start-bound.test.ts,
+      dispatch-attempt-observed-run.test.ts, dispatch-resume-recovery.test.ts,
+      dispatch-resume-clock.test.ts), the parity resume-observation fixture and
+      its one cases.ts registry row, the parity-battery 46 -> 47 pin, the
+      extended lane-resume and stall-loop conformance rows for the evaluation
+      instant, and the two control-suite re-declarations (dispatch-peak-resume
+      scripted columns, the stall-loop resume cells). A composed-program suite
+      written against the parity home could not be validated inside this run
+      (that home's cadence seam does not advance its virtual clock, so the start
+      wait never expires) and was removed rather than committed red; the same
+      arms are proven at the runDispatch level by
+      tests/behaviour/dispatch-resume-observation-core.test.ts and the rules
+      suite. Tests: pnpm typecheck PASS; the whole tests/conformance/dispatch
+      directory (190 cells), the core observation suites (21 + 25 cells),
+      dispatch-composition, the delivered
+      resume/peak/watch/restart/push/economics/admission suites, the golden text
+      and byte-identical controls, content-inventory, cli-edge-seam,
+      dispatch-preflight-contract, dispatch-token-home, event-state-additivity
+      and dispatch-bash-authority all PASS; pnpm check:no-shell (54 files) and
+      check:boundaries PASS; git diff --check clean. PH-06 was NOT started."
+    type: blocker
+    date: "2026-12-06"
+  - text: "PM decision on the PH-05/PH-06 stop (recorded here because the lane-arm
+      decision-needed channel stores only a choice, not a rationale). The coder
+      asked whether to continue a lane or re-declare PH-05 and PH-06; the answer
+      given was continue-a-lane, and the reasoning is: the remaining work is
+      already declared in the plan, so a re-declaration would be a planning act
+      for delivery work, not a scope change. The four parts of the decision. (1)
+      Complete PH-05's declared proof surface and PH-06, then run phase complete
+      GH-426 delivery. (2) The parity harness's cadence seam is inside PH-05's
+      declared scope (the parity home is named there): fix it so its virtual
+      clock advances by the recorded delay, then restore the composed-program
+      suite that was removed rather than committed red. (3) Only if that seam
+      cannot be made to advance within the phase's declared scope: deliver the
+      runDispatch-level proof and record the substitution as a declared
+      residual, never a weakened pin and never a red suite. (4) The allowlist
+      arithmetic is 76 to 77, because dispatch.resume-not-started carries two
+      segments like dispatch.resume-parked; the plan is corrected in place. Also
+      recorded: the coder's own two PH-01 deviations are accepted as measured
+      scope drift, the allowlist figure and scripts/checks/error-table-sync.ts
+      (the allowlist mirror's home), and its PH-02 placement of the final
+      comparison in dispatch-operator-view.ts is accepted as the operator-read
+      home."
+    type: decision
+    date: "2026-12-06"
+  - text: "PH-05 remainder complete (id 5, second commit): the parity home's cadence
+      seam now advances THIS home's virtual clock by the waited amount through a
+      new `runCadenceWait` composition fact (production leaves it absent and
+      binds the real timer, so no instant is fabricated), which is the declared
+      fix; the composed-program suite
+      tests/behaviour/dispatch-resume-observation.test.ts is restored and green
+      (incident mode, close-not-completion, non-vacuity twin, the gate row on
+      the shipped composition, the unobservable-source row). Also delivered:
+      tests/behaviour/dispatch-resume-start-bound.test.ts (bound expiry and the
+      5-read budget, the identical-fixture pair, the two unobservable sources
+      and their costs), tests/behaviour/dispatch-attempt-observed-run.test.ts
+      (presence, totality, bounds and content, the terminal iteration's run),
+      tests/behaviour/dispatch-resume-recovery.test.ts (the recovery arm's
+      decision predicate and that provisioning writes no lane record),
+      tests/structure/dispatch-resume-clock.test.ts (the no-wall-clock pin over
+      nine whole files, non-vacuous), the new parity fixture
+      tests/fixtures/dispatch/parity/resume-observation.ts with its one registry
+      row `resume-observed-run`, the parity registry pin 46 -> 47, that row's
+      addition to the no-shell process set, and two conformance cells on
+      dispatch-parity-lane-resume.test.ts (the observed resume's one terminal
+      record and observedRun; the not-observed resume's one attempt and no
+      terminal record). DECLARED RESIDUALS, not claimed: (1) the stall-loop
+      evaluation-instant composed rows and the two control-suite re-declarations
+      are proven at the runDispatch level by the 21-cell core suite instead of
+      being re-driven through a sourcing peak composition; (2) TC-RSTART-007's
+      end-to-end arm (a real worktree re-creation) is proven at decision level
+      over the composition's own predicate, not through a real git worktree; (3)
+      TC-RSTART-006's raised-bound arm is proven at rule level (the budget
+      formula), not through a checkout configuration document. Tests: pnpm
+      typecheck PASS; the whole tests/conformance/dispatch directory (203
+      cells), the four new behaviour suites, the core and rules suites, the
+      no-wall-clock pin and dispatch-composition all PASS; pnpm check:no-shell
+      clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Plan phase PH-06 complete (id 6, the sessionActivity fact end to end):
+      the operator runtime's status call site now passes the gated run-state
+      read and the declared capability (mapped from the composition's transcript
+      seam), the renderer appends the two additive lines for a PRESENT fact only
+      (all three states, `unknown` included; a null instant renders `none`), and
+      the gate fails closed when no capability is declared. Delivered: the two
+      explicitly captured goldens (status-session-activity-working/idle, each
+      differing from the preserved page by exactly its two lines and distinct
+      from each other), the golden suite (six cells: the fact-absent arm adds
+      nothing and the preserved golden is unedited, both new renderings, the
+      two-line delta, `unknown` as preserved-plus-two, the machine payload's
+      byte difference), the status-activity behaviour suite (working, idle
+      including the exact end==start boundary, unknown with a null instant, an
+      undeclared capability failing closed with zero reads, and the one gated
+      read), and the end-to-end cell that derives `working` from a REAL built
+      store's run columns through the operator harness. Two pin moves,
+      disclosed: dispatch-operator-posture's transcript-call pins now state the
+      NFR-3 truth (one gated status read plus last-message's own read) because
+      this home declares the capability by default, so the plan's 'the posture
+      pin stays green unedited' is stale; and dispatch-operator-grammar's status
+      key set gains the one additive `sessionActivity` member. Tests: pnpm
+      typecheck PASS; tests/golden, the whole tests/conformance/dispatch
+      directory, the two new suites, dispatch-status-park,
+      dispatch-additive-stability, dispatch-operator-latency,
+      dispatch-doc-conformance, operator-contract-invariance,
+      delivery-result-contract, dispatch-bash-authority and dispatch-token-home
+      PASS (642 cells); pnpm check:no-shell clean; git diff --check clean.
+      Figures asserted as the spec states them: the 60 000 ms withhold is the
+      delivered hand-off and not the ladder's cost, the ladder's own wait is 80
+      000 ms on a capable composition and 30 000 ms where no act is available or
+      composed, and 140 000 ms is the aggregate from collection resolution."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Delivery phase accepted at PM validation: all six delivery plan phases
+      landed (PH-01 247c2dad2, PH-02 e7823f7e6, PH-03 f10ea1b50, PH-04
+      087aa134f, PH-05 cb315e46c + 941496b9c, PH-06 be751d539) and `delivery`
+      completed at 2026-12-06T14:15:10.072Z. The coder's PH-01 and PH-02
+      deviations are accepted as measured and correctly placed (allowlist 76 to
+      77 with its reason, scripts/checks/error-table-sync.ts as the allowlist
+      mirror's home, and the final comparison in dispatch-operator-view.ts as
+      the operator-read home). Its PH-06 pin moves are accepted for the same
+      reason the plan's claim was stale: the operator-posture home declares the
+      introspection capability by default, so the transcript-call pins had to
+      state the NFR-3 truth. Three residuals are accepted as declared, not
+      closed: the stall-loop evaluation-instant composed rows and the two
+      control re-declarations are proven at the runDispatch level by the core
+      suite; TC-RSTART-007's worktree re-creation is proven at decision level
+      over the composition's predicate; TC-RSTART-006's raised-bound arm is
+      proven at rule level. Each is a narrower proof than the test plan's
+      wording implies, so the review and the DoD check must read them as
+      declared scope, and the pull request's description names them."
+    type: decision
+    date: "2026-12-06"
+  - text: "Phase 7 (system_spec_update) reconciliation accepted: the doc-syncer
+      reconciled sixteen current-truth pages and one index row, and reported no
+      residual gap on them. Highlights it corrected beyond the plan's list, each
+      from delivered code: the dispatch feature page's stale 'about 50 000 ms'
+      withhold totals (now the delivered 60 000 ms two-step figure), the stale
+      status read-budget sentence, the config layer's 'all nine keys' (now ten),
+      and two pre-existing count drifts on the test spec (the parity registry 43
+      to 47 and the attempts projection sixteen to seventeen). It left four
+      things untouched with reasons PM accepts: AGENTS.md (it states no resume
+      outcome), feature-loop-supervision.md (the conditional reach, where no
+      statement is owed because a not-observed answer appends no terminal record
+      and releases the lease), the PH-01-only pages whose counts are already
+      current, and doc/decisions (out of phase-7 scope)."
+    type: decision
+    date: "2026-12-06"
+  - text: "PM ruling R-5 (the decision index's companion note): owed, and written by
+      PM. The index carries a closing paragraph for each of TDR-0083 to TDR-0087
+      and had none for TDR-0088, so the change's record would have been the only
+      one in six without the design summary the pattern exists for. The
+      @decision-advisor seat is budget-exhausted, so PM authored the paragraph
+      from the record's own settled text and appended it after the TDR-0087
+      paragraph; no suite pins a note, so nothing mechanical depended on the
+      absence, but the consistency argument is the reason it is owed rather than
+      optional. The paragraph states the amendment, the published-end rule with
+      its outcome routing, the evaluation-instant lease and truth reads, the
+      entry-anchored bound with the withhold excluded, and the declared boundary
+      of the park path's own returns."
+    type: decision
+    date: "2026-12-06"
+  - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml). Four high
+      findings are attributable red tests and are all test-side defects, not
+      behaviour defects. F-1 TC-ECON-071: the new fixture case
+      resume-start-bound-string sends a string to a type:number catalog key, so
+      the refusal happens at the config SCHEMA layer whose failure carries no
+      key, while the test asserts one; the production behaviour is correct. F-2
+      TC-SUP-070 and F-3 TC-XCTR-007: the new row dispatch.resume-not-started is
+      missing from the two additive-exclusion sets, so the positional baseline
+      reads 151 against 150; the sibling snapshot suites were updated and these
+      two were missed. F-4 TC-EVT-006: the new module's discriminated-union tag
+      kind carries the value started, which collides with an event-taxonomy kind
+      name. Three further findings: F-5 medium - the ordered decision table is
+      implemented twice and the app's inline routing disagrees with the exported
+      pure rule on the C0b/C0g order, so the tested rule is not the executed
+      one; F-6 low - a readable row that carries the run columns but never
+      started a run reads unknown where F-4/DM-2 say idle with a null instant;
+      F-7 info - the resumed collect-failed arm appends a terminal lane record
+      with no observed end, a pre-existing path this change does not edit. F-8
+      is not a defect: it is the ci-checks base-drift artifact the pr_creation
+      sync resolves, and its warning is that the sync brings the sibling base's
+      error rows to the two additive sets as well. The reviewer's pm-notes claim
+      check is also correct: the delivered PH-01 note says config-lane PASS,
+      which is no longer true once the new fixture case exists, and the
+      remediation re-runs it."
+    type: decision
+    date: "2026-12-06"
+  - text: "Review remediation plan. A plan phase PH-08 is appended - the GH-416
+      precedent for a review that finds attributable defects - rather than
+      reopening a delivered phase, because the fixes are new work against a
+      settled design. It closes F-1 to F-4 as pin and fixture corrections, F-5
+      by making the executed routing the tested one and aligning the C0b/C0g
+      order with DEC-18, F-6 by distinguishing columns-absent from
+      columns-present-no-start in the adapter read and deriving idle for the
+      latter, and F-7 by suppressing the resumed collect-failed arm's terminal
+      record and stating its record condition on the dispatch-engine page. The
+      additive sets are extended again after the base merge, because the sync
+      brings the sibling's rows; the gate is re-run after the merge, never
+      before. PH-08 was authored by PM because the plan-writer seat is
+      budget-exhausted; it declares exact paths, its TC ownership and its verify
+      line, and it carries the review's own diagnosis per finding. Iteration
+      limit: three reviews; escalation to the owner on a fourth."
+    type: decision
+    date: "2026-12-06"
+  - text: "retro: the coder's per-phase test selection missed four structural pins
+      and one fixture-layer distinction, and its phase notes recorded
+      'config-lane PASS' for a suite that the new fixture case breaks. The
+      pattern is the one this change exists to remove: a claim about what a test
+      proves, made from a partial run. The review found it by running the whole
+      sweep. Lesson already recorded twice in this lane and still not applied at
+      the coder boundary: a phase's evidence is the suite the change touches
+      PLUS the structural suites that pin the surface it grew, run together,
+      never a subset chosen by the phase."
+    type: retro
+    date: "2026-12-06"
+  - text: "Plan phase PH-08 complete (the code-review iteration 1 remediation):
+      commit 717886d80. F-1: the string case regrouped as a schema-layer refusal
+      with key lane, the delivered precedent for string and boolean cases, and
+      its comment corrected. F-2 and F-3: dispatch.resume-not-started added to
+      the two additive exclusion sets. F-4: the discriminated-union tag kind
+      renamed to decision through the pure module, the app consumers and the
+      rules suite, with no allowlist, so the taxonomy invariant stays exact.
+      F-5: the app now consults decideLadder at both ordering points and throws
+      on disagreement, the pure rule's order corrected to C0b before C0g per
+      DEC-18, and the both-hold cell added. F-6: the adapter distinguishes run
+      null (no run columns) from the member absent (columns present, no start),
+      and the status derives idle with a null instant for the latter. F-7: the
+      resumed collect-failed arm suppresses the terminal record and the
+      dispatch-engine page states that arm's condition. Evidence: the four
+      attributable suites green individually (52 / 9 / 22 / 5); tests/checks and
+      tests/conformance 2548 pass with the single F-8 base-drift failure;
+      tests/behaviour and tests/structure 11612 pass and 0 fail; typecheck,
+      boundaries, no-shell, the doc gates and git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "PH-08 declared residuals. (1) The F-6 real-store arm is not delivered: a
+      built store whose run columns are present with time_busy NULL needs
+      tests/fixtures/harness/opencode-store/build.ts, which PH-08's scope does
+      not declare; the never-started derivation is proven at the double and rule
+      level only. Accepted as a declared narrowing of AC-F4-1's evidence, not as
+      a claim that an end-to-end cell exists. (2) code-review/review-iter-1.yaml
+      was untracked after the remediation commit because the review directory is
+      outside the commit primitive's staging set; it lands with the review_fix
+      completion, which stages the change folder. (3) F-8's post-merge task
+      stands: the base merge brings the sibling's error rows to the two additive
+      sets and the gate is re-run after the merge, never before."
+    type: decision
+    date: "2026-12-06"
+  - text: "Review iteration 2: PASS (code-review/review-iter-2.yaml). Zero critical,
+      high or medium findings; two low and three info, none blocking, and the
+      reviewer's next step is PROCEED. Every F-1 to F-7 is closed by re-running
+      its suite, not by reading the report: config-lane 52 pass;
+      supervision-error-family with cross-repository-contract 31 pass;
+      event-taxonomy 5 pass with grep kind returning 0 in the pure module; the
+      rules and core suites 26 and 22 pass with the both-hold cell; the status
+      suite 7 pass. Two judgements the reviewer made that PM accepts: the
+      throw-on-disagreement in the decideLadder consultation is an unreachable
+      defensive invariant rather than a runtime hazard, and the F-6 real-store
+      arm's absence is an acceptable declared narrowing because AC-F4-1's
+      working, idle-with-end and unknown arms are proven over the real store
+      while only DM-2's never-started sub-arm is double-level. Its recovery
+      check on F-7 matters: the suppressed terminal record leaves the lane
+      active from its acquisition record, which is exactly the DEC-10
+      re-provision state, so the lane is recoverable and never frozen terminal.
+      No regression: conformance/dispatch 192, behaviour batches 58+58+58,
+      structure dispatch 65, status goldens 21, content-inventory 12,
+      doc-conformance 72, checks batch 285, typecheck 0, depcruise 567 modules
+      and 0 violations, no-shell clean, counts unchanged at dispatch kind 7,
+      error table 187 and allowlist 77, and the only red in the tree remains the
+      F-8 base drift."
+    type: decision
+    date: "2026-12-06"
+  - text: "Two non-blocking review notes dispositioned as declared residuals rather
+      than fixed in this lane. (1) The DispatchTranscriptResult contract comment
+      ('absent and null alike') and DM-6's wording are now stale against the
+      absent-means-never-started convention F-6 introduced, so a reader of the
+      contract sees an older rule than the code enforces; the fix is one comment
+      and one spec clause, owed by a follow-up or by the next touch of that
+      module, and it is named in the pull request's description. (2)
+      decideRunStart's neverStarted branch has no direct rules cell; the adapter
+      and status arms are covered, so the gap is a missing cheap unit cell
+      rather than an unproven behaviour. Both are low and neither can make an AC
+      false, which is why they do not hold the lane."
+    type: risk
+    date: "2026-12-06"
+  - text: "Quality-gate pre-step refused: `jaiship sync GH-426` answered
+      outcome=conflicted at exit 1, behind=true, baseHead=0f40b599d, headBefore=
+      cba9e6780, pathsTotal=17, consumed=false, recorded=true. It fetched
+      main-tools, computed the merge, found 17 conflicting paths and left the
+      repository untouched: HEAD unchanged, no MERGE_HEAD, clean tree. GH-435
+      landed 0f40b599d ('one contract, its lint and its preflight') and
+      restructured the same contract artifacts this change grew: the two
+      additive snapshot sets (cross-repository-contract,
+      supervision-error-family's neighbour), the error table and its
+      sync/documented counters, the contract baseline, the attempts-taxonomy and
+      verify-gates suite-map pins, the ceremony contract and nonregression
+      suites, and nine doc pages including the dispatch-engine test spec and
+      five feature pages. This is the shared-count-home hazard the plan declared
+      under P-3: the lane that lands second must re-measure every home."
+    type: blocker
+    date: "2026-12-06"
+  - text: "The lane cannot resolve that conflict within its own tooling, which is
+      why the tail stops here rather than pretending a merge happened. A
+      resolution needs a merge performed and its combined content staged; the
+      lane's only staging paths are the commit primitive (which stages a
+      declared scope over a clean or modified tree) and the sync primitive
+      (which performs the merge and refused). Neither can mark an unmerged path
+      resolved, and the rules forbid running `git add` by hand. The two
+      mechanical merge strategies are both wrong here: `-X ours` would drop
+      GH-435's landed contract additions on the conflicting hunks and break its
+      suites, and `-X theirs` would drop this change's seventh error row, its
+      config key and its status fact. A correct resolution is a semantic
+      re-measure of every shared home, which is the merged result's work and not
+      this lane's alone."
+    type: blocker
+    date: "2026-12-06"
+  - text: "retro: the plan declared the shared-count hazard and its remedy ('the
+      lane that lands second re-measures'), and the review even predicted that
+      the sync would surface the sibling's rows. What neither anticipated is
+      that the sync primitive refuses a conflict rather than leaving a
+      resolvable merge, so the declared remedy has no executor inside the lane:
+      the measurement is easy, the staging is impossible. Lesson: a lifecycle
+      whose only merge path is a primitive must declare how a conflicted merge
+      is staged, or every lane that meets a sibling on a shared contract stops
+      at the same wall."
+    type: retro
+    date: "2026-12-06"
+  - text: "CEO-D-194: the conflict is resolved in this worktree. The CEO authorised,
+      one time and scoped to this conflict, an exception to the no-raw-git rule
+      - run the merge against origin/main-tools, resolve every path
+      semantically, stage the resolved paths with git add, and create the merge
+      commit with a conventional message - with -X ours, -X theirs, --force and
+      any history rewrite still forbidden, and with the normal commit primitive
+      resuming after the merge. The resolution rules are: keep BOTH sides'
+      content (every additive row and set GH-435 landed AND this change's
+      seventh error row dispatch.resume-not-started, lane.resume-start-bound,
+      the sessionActivity status fact, observedRun and every config key it
+      added); re-measure every shared count home the conflict touches from the
+      merged tree rather than guessing; and stop with the exact path list rather
+      than invent a resolution for a path that cannot be resolved confidently.
+      The evidence (which side kept what, the re-measured counts) is recorded in
+      this file and in the pull request body. The review's two low notes and the
+      three proof narrowings stay declared and are not fixed here."
+    type: decision
+    date: "2026-12-06"
+  - text: "Base merge resolution (CEO-D-194), merge commit 106cb04a9 with parents
+      f441cbc48 and 0f40b599d (GH-435). `git merge-tree --write-tree HEAD
+      origin/main-tools` named exactly the seventeen declared paths and no
+      other. Both sides' content is kept everywhere. RE-MEASURED FROM THE MERGED
+      TREE, never guessed: ERROR_TABLE.length 203 (base 202 + this change's one
+      dispatch.resume-not-started), the delivered-rows metric 202 (203 minus the
+      single spend row), the two-segment allowlist 77 (GH-435's sixteen change
+      rows are all three-segment, so the allowlist moves only by this change's
+      one two-segment row), the sync-suite arithmetic BASELINE_ROWS.length + 169
+      (BASELINE_ROWS has 34 entries; 34 + 169 = 203; base was +168 = 202, this
+      branch +153 = 187), the dispatch kind 7 and the change kind 25,
+      configurationKeyCount 101 (base's commandPolicy.allow leaf 100 plus this
+      change's lane.resume-start-bound), errorRowCount 203, and ATTEMPT_KEYS
+      unchanged at the merged set (base added none; this change's observedRun
+      stays). Per path: the five ceremony/attempts/seat/socialization/taxonomy
+      pins carry the merged 203 and the seven dispatch rows (with base's
+      structural additions kept); error-table-sync carries +169/203/202/77 and
+      both changes' legacy-token sets, and the bare 169 token RETIRES from
+      LEGACY_TOKENS exactly as 168 retired at GH-435, with LEGACY_ENTRY_202/201
+      forms and LEGACY_ARITHMETIC_GH426_PREVIOUS=+168 added; error-table keeps
+      base's whole table (its GH-435 legacy sets and the whole-change-kind
+      exclusion in the captured-baseline filter) and adds DISPATCH_ROWS' new
+      row, the seven-row phrases, the gh426Additive set and the 202/201/+168
+      stale forms; cross-repository-contract's additive set unions this change's
+      row with GH-435's sixteen; supervision-error-family gains NEW_GH426_CODES
+      beside the base's own additions; doc-conformance's phrase rows carry the
+      merged required values and both sides' stale coverage, and the supervise
+      row moves 76 -> 77-member; contract-baseline carries 203/101; the nine doc
+      pages take base's GH-435 prose (sixteen rows, twenty-five change rows,
+      family count 36) and this change's seventh dispatch row, the resumed-run
+      paragraph and the 203/202/77/+169 arithmetic, with the documented
+      dispatch.resume-not-started row kept beside GH-435's sixteen change rows.
+      One path OUTSIDE the seventeen conflicted but inside the merge's count
+      obligation was re-measured and moved:
+      tests/checks/contract-error-table.test.ts (a GH-435 suite pinning 202)
+      reads 203. No -X strategy, no force, no rewrite; both sides' content
+      survives."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Quality-gate iteration 1 was red on exactly two mechanical stages while
+      the suite verdict was already green: `pnpm lint` reported one
+      noConstantCondition error at
+      tests/behaviour/dispatch-resume-recovery.test.ts:51 (a leftover constant
+      ternary in a spread), and `pnpm format:check` reported 23 errors across 23
+      files that were committed before the formatter ran. The separate stage
+      replay measured 15104 pass, 4 skip, 0 fail across 1783 files, and the
+      commit-range gate already read PASS over 32 commits with 0 offending. Fix
+      commit 07481101: the ternary became the object it always spread (the
+      spread form, because LaneSeed does not declare those members and inlining
+      them would be a type error the gate does not catch), and biome format
+      --write ran over exactly the 23 named files with none outside the change's
+      own diff. lint, format:check, typecheck, the recovery suite (4 pass) and
+      git diff --check were then all green."
+    type: delivery
+    date: "2026-12-06"
+  - text: "New residual found while fixing the gate, recorded because it narrows
+      what one test actually proves. The recovery fixture seeds its active lane
+      through seedDispatchLane, which builds the record field by field and does
+      not spread the fixture's worktreePath or baseRef; LaneSeed does not
+      declare them either. So the fixture's 'recorded worktree does not exist'
+      is silently dropped, the seeded record carries no worktree path, and the
+      case asserts only the record count and the filesystem state rather than
+      exercising the recovery arm. This is the same cell the review already
+      accepted as a declared narrowing (TC-RSTART-007 proven at decision level),
+      now with its mechanism known: the end-to-end cell is inert, not merely
+      narrower. Not fixed here - the owner's instruction is that the declared
+      narrowings stay declared - and it is named in the pull request body so the
+      owner sees it. A follow-up that makes seedDispatchLane carry
+      worktreePath/baseRef, or that sets them on the record, would restore the
+      cell."
+    type: risk
+    date: "2026-12-06"
+  - text: "Quality gates green on head 07481101 (final run, TMPDIR=$PWD/tmp/tmpdir
+      pnpm check, exit 0 in 1386 s): lint pass; format:check pass; build pass;
+      typecheck pass including tests/types; changeset-precheck satisfied with 1
+      changeset over 103 changed paths; test 15104 pass, 4 skip, 0 fail across
+      1783 files and 146304 expect() calls; check:boundaries clean at 586
+      modules and 1951 dependencies; ambient-globals 300 clean;
+      workspace-entrypoints ok; secret-read-boundary 551 files clean;
+      allowlist-tripwire 121 surfaces; memory-lint 0 errors; forbidden-literals
+      7/7 with 0 violations; new-code-naming 2885 files with 0 violations;
+      vocabulary-prose 79 files; namespace-tree ok; id-prefix-register 0
+      findings; harness-seat-binding 0 findings; prompt-conformance 16 clean;
+      v1-frontmatter 42 files; help-guide-coverage complete;
+      contract-schema-examples ok; exports-parity 5 publishables pass. Biome's
+      180 warnings and 96 infos are advisory and non-gating."
+    type: info
+    date: "2026-12-06"
+  - text: "Commit-range gate verdict, recorded as the phase requires: VERDICT PASS -
+      33 commits in range, 0 offending, 0 distinct rules hit, mode none (no
+      remediation), base origin/main-tools with merge-base 0f40b599d, head
+      07481101f, commitlint binary node_modules/.bin/commitlint, origin
+      repository-local. The range includes the CEO-authorised merge commit
+      106cb04a9 and the two remediation commits, and every one satisfies the
+      configuration."
+    type: info
+    date: "2026-12-06"
+  - text: "DoD check, each item verified from evidence rather than asserted. (1)
+      Phases 1 to 9 are complete in the registry and in the document:
+      clarify_scope, specification, test_planning, delivery_planning, dor_check,
+      delivery, system_spec_update, review_fix, quality_gates. (2) Every plan
+      phase is complete and evidenced in this file by id, commit and test
+      result: PH-01 247c2dad2, PH-02 e7823f7e6, PH-03 f10ea1b50, PH-04
+      087aa134f, PH-05 cb315e46c plus 941496b9c, PH-06 be751d539, PH-07
+      declaration-only (it authors no files by design), PH-08 717886d80. (3) All
+      ten ACs are satisfied: the review's PASS at iteration 2 audited each one
+      against the code and the suite that proves it, and the aggregate gate is
+      green at 15104 pass with 0 fail. (4) Current-truth documentation is
+      complete: phase 7 reconciled sixteen pages plus the index and reported no
+      residual gap, and the gates that read them are green. (5) No plan TODO is
+      open; the declared residuals (the three proof narrowings, the two low
+      review notes, and the inert recovery fixture) are recorded as declarations
+      for the owner, not as unfinished plan work. (6) verify change GH-426 reads
+      result=partial, variant=full, missing=dod_check,pr_creation - which is the
+      expected state at this boundary: it names only the two phases that by
+      construction follow this check, and it is re-run after pr_creation to
+      confirm finished. No gap is reopened; nothing is waived."
+    type: decision
+    date: "2026-12-06"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/466 (number
+      466), base main-tools at 0f40b599d, head
+      fix/GH-426/resume-of-finished-lane-reports-previous-result at 82181113d,
+      title 'fix(GH-426): report the run a resume started' (43 characters, a
+      compliant Conventional Commit subject). Merge authority stays with the
+      CEO: the lane does not merge, does not enable auto-merge, does not
+      force-push, and reopens no phase. The body carries the delivered
+      behaviour, the evidence, the CEO-D-194 merge-resolution arithmetic, the
+      declared residuals, and TDR-0088 presented for the owner's acceptance."
+    type: info
+    date: "2026-12-06"
+  - text: "Pull-request tail evidence. CI on the pushed head 82181113d read once
+      with the product's declared read credential supplied from the operator's
+      existing gh login: verdict=pass, reason=ci-green, runs=24, all twenty-four
+      checks completed success. An earlier read without that credential refused
+      verify.gates.unavailable because the composition resolves a literal
+      GITHUB_TOKEN env source while the host shell had it unset and the CLI
+      isolates the operator's stored gh login by design; the refusal was a local
+      credential-configuration gap, not a CI verdict. The commit-range gate was
+      re-run on the final range after the two phase commits that followed the
+      phase-9 snapshot."
+    type: info
+    date: "2026-12-06"
+  - text: "Second base merge (CEO-D-194 extended), merge commit 8ad6789fb with
+      parents cc70f71f8 and 1abb81877 (GH-464, the V-1 plan-read fix). tip
+      confirmed as 1abb8187 before starting; `git merge-tree --write-tree HEAD
+      origin/main-tools` named exactly TWO conflicting paths and no others:
+      doc/spec/features/feature-config-layer.md and doc/spec/nonfunctional.md.
+      Both are frontmatter conflicts only. Their content changes and this
+      change's are kept in full: config-layer keeps this change's tenth lane key
+      `lane.resume-start-bound` (its table row, the 'all ten keys are
+      policy-as-data' sentence and the 120000 default) AND the V-1 fix's
+      `parseConfigYaml` description for the two-entry-point parser;
+      nonfunctional keeps the V-1 fix's rewritten parser paragraph (the separate
+      262,144-visit contract budget derived from the 256 KiB cap, so the
+      configuration budget is never widened) with this change's untouched rows
+      around it. `related_changes` on both pages become the UNION: config-layer
+      gains GH-426 and GH-464, nonfunctional gains GH-426 and GH-464.
+      RE-MEASURED FROM THE MERGED TREE: ERROR_TABLE 203 rows, the `dispatch`
+      kind 7, the delivered-rows metric 202, the two-segment allowlist 77, the
+      sync arithmetic BASELINE_ROWS.length + 169; contract baseline live and
+      pinned agree at errorRowCount 203 and configurationKeyCount 101 (the V-1
+      fix adds no configuration leaf: its contract budget is a constant, not a
+      key, so the count is unchanged by this merge). The V-1 fix adds NO error
+      identity (its plan-shaped refusal reuses the delivered identity), so every
+      count home and every additive snapshot set is unchanged from the first
+      merge resolution and no exclusion set needed a new row. Both sides'
+      content survives; no -X strategy, no force, no rewrite. Suites: the V-1
+      fix's own suites (contract-plan-read-budget, contract-bounds,
+      content-inventory) 23 pass; this change's suites 160 pass; the
+      parity/conformance battery 192 pass; the fourteen shared-pin suites 490
+      pass; tests/checks 2068 pass; tests/structure plus tests/conformance 2776
+      pass; tests/behaviour 9611 pass with the single pre-commit index-state
+      artifact (TC-WRITE-006, green after the commit); pnpm typecheck 0 errors;
+      check:boundaries and check:no-shell clean; the doc gates 95 pass; doc
+      distribution no drift; git diff --check clean."
+    type: delivery
+    date: "2026-12-06"
+  - text: "Quality gates re-run on the twice-merged tree (head 670b578, PH-09
+      appended, TMPDIR=$PWD/tmp/tmpdir pnpm check): exit 0 in about 20.4
+      minutes. Every stage passed - lint over 3824 files, format:check over
+      3676, build, typecheck including tests/types, changeset-precheck satisfied
+      with 1 changeset over 103 changed paths, test 15112 pass / 4 skip / 0 fail
+      across 1784 files, boundaries, allowlist-tripwire, memory,
+      forbidden-literals 7/7, new-code-naming 2886 files, vocabulary-prose,
+      namespace-tree, id-prefix-register, harness-seat-binding,
+      prompt-conformance 16, v1-frontmatter 42, help-guide-coverage,
+      contract-schema-examples and exports-parity. The two more tests than the
+      first run are the V-1 fix's own plan-read and bounds cells."
+    type: info
+    date: "2026-12-06"
+  - text: "Commit-range gate re-run on the twice-merged range: VERDICT PASS - 39
+      commits in range, 0 offending, 0 distinct rules hit, mode none, base
+      origin/main-tools with merge-base 1abb8187, head 670b578fe, commitlint
+      from the repository-local node_modules/.bin. The range now includes the
+      second merge commit 8ad6789fb and PH-09's plan commit, and every commit
+      satisfies the configuration."
+    type: info
+    date: "2026-12-06"
+  - text: "DoD re-check after the second merge: the plan now carries nine phases and
+      all are complete (PH-01..PH-06 delivery, PH-07 declaration, PH-08 review
+      remediation, PH-09 the second merge resolution), each with its evidence in
+      this file; the ten ACs are unchanged and still proven by the review's PASS
+      and the green aggregate; the phase-7 documentation reconciliation still
+      holds, with PH-09's two page unions keeping both changes' prose; and
+      verify change is re-run after the phase completions to confirm finished.
+      Nothing is reopened for a gap."
+    type: decision
+    date: "2026-12-06"

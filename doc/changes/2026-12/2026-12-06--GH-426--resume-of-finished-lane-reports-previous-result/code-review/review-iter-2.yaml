@@ -1,0 +1,180 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-426
+branch: fix/GH-426/resume-of-finished-lane-reports-previous-result
+status: PASS
+summary: >-
+  Re-review of GH-426 after remediation commit 717886d80 (plan phase PH-08),
+  against spec v2.3, test plan v2.4, plan v2.3 and TDR-0088. All four
+  attributable red tests from iteration 1 are closed and green when run: F-1
+  TC-ECON-071 (the string case regrouped as a schema-layer refusal),
+  F-2 TC-SUP-070 and F-3 TC-XCTR-007 (dispatch.resume-not-started added to the
+  two additive-exclusion sets), and F-4 TC-EVT-006 (the pure module's
+  discriminant renamed kind -> decision; `kind` count in the module is zero and
+  the taxonomy invariant still keys on `kind:` members, so it remains exact).
+  F-5 is genuinely closed: the resumed-iteration run path now consults
+  decideLadder at both ordering points and the pure rule's order is C0b before
+  C0g per DEC-18, with the both-hold cell added; the throw-on-disagreement is
+  an unreachable defensive invariant (published === null forces afterAct.end
+  === null, which forces act-confirmed/unconfirmed-no-end), not a runtime
+  hazard. F-6 is closed at the adapter/derivation level (run: null = no
+  columns, member absent = columns present with no start -> idle/null), with
+  the real-store arm declared as an accepted residual because it needs the
+  store builder (build.ts) that PH-08 does not declare. F-7 is closed: the
+  resumed collect-failed arm now suppresses the terminal lane record and the
+  dispatch-engine page item 12 states that arm's condition; the lane stays
+  active from its acquisition record, which is exactly the DEC-10 recovery
+  state, so the arm is recoverable, not frozen. No regression: the mechanism,
+  the closure counts (dispatch kind 7, two-segment allowlist 77, error table
+  187, one new attempt field / status fact / read-result member / setting) and
+  the two declared pin moves are unchanged and green. Scope is clean (.github
+  and scripts/deliver-ticket.sh untouched; both re-touched files are within the
+  change's PH-06 surface). The only remaining suite failure is the declared F-8
+  base-drift artifact (ci-checks vs a one-ahead origin/main-tools), resolved by
+  the pr_creation sync. Two low findings and three informational notes remain,
+  none blocking.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 3
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: documentation
+    location: packages/core/src/contracts/harness.ts:527-532 (and spec DM-6 at chg-GH-426-spec.md:358)
+    message: >-
+      The F-6 fix makes the status/run path distinguish an ABSENT `run` member
+      (columns present, never started -> idle) from an explicit `run: null`
+      (row carries no run-lifecycle columns -> unknown), via
+      `runObservationOf` (`result.run === undefined`) and
+      `dispatch-lane-view.ts`/`sessionActivityOf`. But the contract doc comment
+      on `DispatchTranscriptResult` still states "A consumer treats absent and
+      `null` alike (no run fact)", and DM-6 defines `run: null` only for
+      "no run-lifecycle columns" or a closed absence with no "never started"
+      shape. The implemented convention is a third semantic (absent = never
+      started) that neither the contract comment nor the spec text declares, so
+      both are now stale/misleading.
+    suggestion: >-
+      Not a blocker: behaviour matches DM-2 ("idle iff readable with no run in
+      flight ... or no run has started") and every suite is green. Update the
+      contract comment and DM-6 to declare the "absent = columns present, never
+      started; null = no columns" convention (a spec/doc-syncer follow-up), or
+      replace the absence convention with an explicit discriminator (e.g.
+      `run: { startedAt: null }` or a `runColumnsPresent` flag) so a future
+      producer cannot silently emit an omitted member that reads idle.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: testing
+    location: packages/core/src/domain/dispatch-resume-observation.ts:158-165 (untested branch), tests/behaviour/dispatch-resume-observation-rules.test.ts:191-196
+    message: >-
+      The F-6 change adds a `neverStarted` branch to `decideRunStart` (a row
+      with columns present and no start yet answers `observing` until the bound,
+      then `not-started`, instead of `unobservable`). The rules suite covers
+      `runObservationOf` setting `neverStarted` and the status suite covers
+      `sessionActivityOf` reading idle, but no cell drives `decideRunStart` with
+      `read: { readable: true, run: null, neverStarted: true }`. The real-store
+      arm is the declared residual (needs build.ts), so the reader's
+      absent-for-time_busy-null mapping and this start-step branch are the two
+      unexercised pieces of the never-started path.
+    suggestion: >-
+      Add a rules cell asserting `decideRunStart` returns `observing` before the
+      bound and `not-started` at/after it for a neverStarted read (cheap, no
+      store builder needed); keep the real-store arm as the declared residual.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: info
+    confidence: high
+    category: process
+    location: tests/fixtures/harness/opencode-store/build.ts:30-37 (RunLifecycleSeed.startedAt typed number) vs PH-08 scope
+    message: >-
+      The declared-not-delivered F-6 real-store arm. A built store with the run
+      columns present and `time_busy` NULL cannot be expressed today:
+      `RunLifecycleSeed.startedAt` is `number` (not `number | null`), so proving
+      the never-started derivation over a real SQLite store needs a
+      `build.ts` change that PH-08's scope does not declare. The behaviour is
+      proven at the double/derivation level (status idle/null cell + the
+      `runObservationOf` absent-arm cell).
+    suggestion: >-
+      Judged an acceptable declared narrowing, NOT a blocking gap for AC-F4-1:
+      AC-F4-1's literal "idle with the published end" arm and its `unknown`
+      arms are proven over the real store (dispatch-operator-activity-opencode
+      steps 1-4, 6); the never-started (no-end) sub-arm is DM-2's clause, proven
+      at derivation level, and extending it to a real store is a separate
+      builder-scope change. Land the real-store arm in the phase that widens
+      build.ts (a follow-up), and note it in the closing summary.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: info
+    confidence: high
+    category: process
+    location: chg-GH-426-plan.yaml PH-08 scope:3353-3368 vs commit 717886d80
+    message: >-
+      PH-08's local file list drifted from what landed: it names
+      tests/behaviour/config-lane.test.ts and
+      tests/behaviour/dispatch-operator-activity-opencode.test.ts (neither
+      edited, correctly - F-1 landed in the fixture and the real-store arm was
+      deferred), and it omits packages/core/src/app/dispatch-lane-view.ts and
+      tests/fixtures/dispatch/operator/transcript.ts (both edited, both required
+      to thread `neverStarted` to the status derivation and the double). Both
+      omitted files are declared in the change's PH-06 scope, so this is not an
+      out-of-change edit; it is a local PH-08 declaration mismatch.
+    suggestion: >-
+      No code action. Record the two re-touched files in the PH-08 evidence note
+      so the declaration discipline stays closed; note the two declared-but-
+      untouched files as the plan's own "conditional file left untouched" case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: review_verified
+    severity: info
+    confidence: high
+    category: verification
+    location: n/a
+    message: >-
+      Verified directly this iteration. F-1..F-4 closed: 4 suites green run
+      individually (config-lane 52; supervision-error-family + cross-repository
+      31; event-taxonomy 5; rules+core+status 55). No regression in the
+      iteration-1 sound mechanism: conformance/dispatch 192 pass, behaviour
+      dispatch batches 58 + 58 + 58 pass, structure dispatch 65 pass, status
+      goldens 21 pass, content-inventory 12 pass, doc-conformance 72 pass,
+      error-table / error-table-sync / supervision-error-socialization /
+      seat-binding-vocabulary / dispatch-attempts-taxonomy 285 pass,
+      doc-distribution guard clean. typecheck: core and adapters tsc --noEmit
+      exit 0. depcruise 567 modules 1868 deps, no violations. no-shell-dispatch
+      clean (54 files). git diff --check clean. The single remaining checks
+      failure is the declared F-8 base-drift artifact in ci-checks.test.ts
+      (ts-invariants vs a one-ahead origin/main-tools adding
+      contract-schema-examples.ts), reproduced and confirmed non-GH-426.
+      Closure counts unchanged (dispatch kind 7, error table 187, two-segment
+      allowlist 77). Scope: .github/** and scripts/deliver-ticket.sh untouched
+      across the branch (git diff vs merge-base empty); both re-touched files
+      are within the change's PH-06 surface. F-7 recovery: the collect-failed
+      arm leaves the lane active from its acquisition record (new core test
+      asserts laneStates ["active"], observedRun undefined) - exactly the
+      DEC-10 re-provision state; a later resume observes the run's end, and the
+      missing-worktree recovery refuses while a run is in flight (RSK-3), so the
+      arm is recoverable, never frozen terminal.
+    suggestion: >-
+      None. F-5 throw is an unreachable invariant guard, not a hazard; the
+      neverStarted split mislabels no existing adapter arm (both the real
+      reader and the double emit explicit null for the column-less case and
+      absent only for never-started).
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-06T18:00:00Z
+next_step: PROCEED

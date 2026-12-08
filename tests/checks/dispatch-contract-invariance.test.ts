@@ -44,7 +44,7 @@ const exitOf = (token: string): number | undefined => {
 };
 
 describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
-  test("the lane branch carries the delivered keys plus the GH-404 worktree settings and the GH-413 peak-pausing setting", () => {
+  test("the lane branch carries the delivered keys plus the GH-404 worktree settings, the GH-413 peak-pausing setting, and the GH-426 resume-start bound", () => {
     expect(Object.keys(LANE_BRANCH.fields)).toEqual([
       "liveness-interval",
       "restart-budget",
@@ -55,6 +55,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "min-paid-balance-per-lane",
       "paid-balance",
       "ci-wait",
+      "resume-start-bound",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);
@@ -128,6 +129,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     expect(codes("dispatch.")).toEqual([
       "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
+      "dispatch.resume-not-started",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",
       "dispatch.session.spawn-failed",
@@ -188,6 +190,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "dispatch.state-unverified": "platform-provider",
       "dispatch.resume-parked": "platform-provider",
       "dispatch.multi-repository-unsupported": "user-validation",
+      "dispatch.resume-not-started": "user-validation",
     });
     expect(projections("queue.single-flight")).toEqual({
       "queue.single-flight": "user-validation",
@@ -213,6 +216,8 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
       "restart-budget-exceeded",
       "resume-uneconomical",
       "lifecycle-push-failure",
+      // GH-426 DM-3: the not-observed resume outcome's one row.
+      "resume-not-started",
     ]);
     const row = classifyDispatchFailure({ kind: "lifecycle-push-failure" });
     // The pinned row of spec Appendix B, verbatim, in the delivered table shape.
@@ -227,6 +232,17 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     });
     // Exit 1 arrives only through the delivered user-validation projection.
     expect(exitOf(row.token)).toBe(1);
+    // GH-426 DM-3 / Appendix C: the not-observed row, verbatim.
+    expect(classifyDispatchFailure({ kind: "resume-not-started" })).toEqual({
+      kind: "resume-not-started",
+      code: "dispatch.resume-not-started",
+      token: "partial",
+      outcome: "premature-end",
+      projectionClass: "user-validation",
+      attemptRecords: 1,
+      comparisonReason: "dispatch-session-family",
+    });
+    expect(exitOf("partial")).toBe(1);
   });
 
   test("every delivered failure row keeps its identity; the new row carries none", () => {
@@ -237,6 +253,7 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     expect(codes("restart-budget-exceeded")).toBe("dispatch.restart-budget-exceeded");
     expect(codes("resume-uneconomical")).toBe("dispatch.resume-uneconomical");
     expect(codes("lifecycle-push-failure")).toBeNull();
+    expect(codes("resume-not-started")).toBe("dispatch.resume-not-started");
   });
 
   test("the comparison-reason vocabulary gained exactly the one declared literal", () => {
@@ -255,7 +272,8 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
   });
 
   test("no error-table row, token, attempt schema, or corroboration source grew", () => {
-    // The delivered dispatch identity set is unchanged (no new error identity).
+    // The dispatch identity set carries the delivered six plus GH-426's one
+    // declared not-observed resume refusal; no second identity is added.
     const codes = (prefix: string): readonly string[] =>
       ERROR_TABLE.filter((row) => row.code.startsWith(prefix))
         .map((row) => row.code)
@@ -263,6 +281,7 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
     expect(codes("dispatch.")).toEqual([
       "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
+      "dispatch.resume-not-started",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",
       "dispatch.session.spawn-failed",

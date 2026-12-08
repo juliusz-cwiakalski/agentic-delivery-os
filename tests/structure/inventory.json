@@ -190,6 +190,7 @@
     "src/domain/dispatch-operator-view.ts",
     "src/domain/dispatch-prompt.ts",
     "src/domain/dispatch-result.ts",
+    "src/domain/dispatch-resume-observation.ts",
     "src/domain/dispatch-resume.ts",
     "src/domain/dispatch-tracker.ts",
     "src/domain/doctor.ts",

@@ -121,6 +121,9 @@ const RESERVED_TWO_SEGMENT_CODES = new Set([
   "queue.budget-unmet",
   "queue.sync-budget-exhausted",
   "dispatch.multi-repository-unsupported",
+  // GH-426 pins the not-observed resume refusal exactly; it is a kind-first
+  // two-segment code beside the delivered resume-parked, no wildcard.
+  "dispatch.resume-not-started",
   // GH-238 pins the eight resident-daemon identities exactly.
   "daemon.already-running",
   "daemon.takeover-refused",
@@ -901,8 +904,8 @@ describe("TC-VERIFY-019 verify kind and row", () => {
     expect(entries.filter((entry) => entry.domainKind === "spend")).toHaveLength(1);
     expect(entries.filter((entry) => entry.domainKind === "daemon")).toHaveLength(8);
     expect(entries.filter((entry) => entry.domainKind === "coordinator")).toHaveLength(6);
-    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(6);
-    expect(entries).toHaveLength(203);
+    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(7);
+    expect(entries).toHaveLength(204);
   });
 });
 
@@ -978,7 +981,7 @@ describe("TC-DB-003 four db identities round-trip and contain", () => {
         classifyDomainKind("db", code),
       );
     }
-    expect(entries).toHaveLength(203);
+    expect(entries).toHaveLength(204);
     expect(db).toHaveLength(4);
   });
 
@@ -1212,7 +1215,7 @@ describe("TC-WATCHDOG-003 the watchdog kind has exactly four rows and round-trip
       });
       expect(String(hint).length).toBeGreaterThan(0);
     }
-    expect(entries).toHaveLength(203);
+    expect(entries).toHaveLength(204);
   });
 
   test("the two refusal rows project user-validation and signals-absent platform-provider", () => {
@@ -1486,7 +1489,7 @@ describe("TC-BLK-007 blockers family is closed, synced, and exit-1 projected", (
       code.startsWith("blockers."),
     );
     expect(blockersReserved.sort()).toEqual([...BLOCKERS_ROWS].sort());
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
   });
 });
 
@@ -1754,6 +1757,15 @@ const DISPATCH_ROWS = [
     "user-validation",
     "The work item declares more than one member repository.",
   ],
+  [
+    "dispatch.resume-not-started",
+    "user",
+    true,
+    "not_landed",
+    "Check `dispatch status` for `sessionActivity`; re-issue the resume only once it reads `idle`, and raise `lane.resume-start-bound` for a provider start slower than the declared bound.",
+    "user-validation",
+    "A resume was returned before the resumed run's start was observed.",
+  ],
 ] as const;
 
 describe("TC-ECON-003 the dispatch kind carries the two economics rows plus the three dispatch rows (GH-239, GH-413)", () => {
@@ -1867,12 +1879,12 @@ describe("TC-ECON-003 the dispatch kind carries the two economics rows plus the 
       const row = `| ${code} | dispatch | ${category} | ${String(retryable)} | ${consequence} | ${hint} | ${projectionClass} | ${summary} |`;
       expect(doc.split(row).length - 1, code).toBe(1);
     }
-    expect(doc).toContain("`dispatch` kind carries exactly six identities");
+    expect(doc).toContain("`dispatch` kind carries exactly seven identities");
   });
 
   test("the three economics additions land and the delivered rows stay byte-identical", () => {
-    expect(entries).toHaveLength(203);
-    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(6);
+    expect(entries).toHaveLength(204);
+    expect(entries.filter((entry) => entry.domainKind === "dispatch")).toHaveLength(7);
     expect(entries.filter((entry) => entry.domainKind === "watchdog")).toHaveLength(4);
     // The delivered watchdog rows retain their exact declared columns.
     expect(entries.filter((entry) => entry.domainKind === "watchdog").slice(0, 3)).toEqual(
@@ -1964,7 +1976,7 @@ describe("TC-SPEND-009 one spend row, exit projection and table sync", () => {
 
   test("no delivered row is re-projected by the spend addition", () => {
     const delivered = entries.filter((entry) => entry.domainKind !== "spend");
-    expect(delivered).toHaveLength(202);
+    expect(delivered).toHaveLength(203);
     expect(entries.filter((entry) => entry.domainKind === "state")).toHaveLength(9);
     expect(entries.filter((entry) => entry.domainKind === "input")).toHaveLength(1);
     expect(resolveAppErrorCode("state.store.torn")).toEqual({
@@ -1983,7 +1995,7 @@ describe("TC-SPEND-009 one spend row, exit projection and table sync", () => {
     const doc = readFileSync(join(ROOT, "doc/spec/features/feature-result-contract.md"), "utf8");
     const row = `| spend.telemetry-absent | spend | user | false | not_landed | ${SPEND_HINT} | user-validation | ${SPEND_SUMMARY} |`;
     expect(doc.split(row).length - 1).toBe(1);
-    expect(doc).toContain("203 identities");
+    expect(doc).toContain("204 identities");
   });
 
   test("the documented table is complete in both directions", () => {
@@ -2390,6 +2402,9 @@ describe("TC-EVT-072 the events kind and its three identities", () => {
     // GH-445 adds the landing-subject refusal row; it is declared additive and
     // the captured baseline is never edited for it.
     const gh445Additive = new Set(["merge.landing-subject-unusable"]);
+    // GH-426 adds the one not-observed resume refusal row; it is declared
+    // additive and the captured baseline is never edited for it.
+    const gh426Additive = new Set(["dispatch.resume-not-started"]);
     const delivered = entries
       .filter(
         (entry) =>
@@ -2401,7 +2416,8 @@ describe("TC-EVT-072 the events kind and its three identities", () => {
           !gh366Additive.has(entry.code) &&
           !gh413Additive.has(entry.code) &&
           !gh412Additive.has(entry.code) &&
-          !gh445Additive.has(entry.code),
+          !gh445Additive.has(entry.code) &&
+          !gh426Additive.has(entry.code),
       )
       .sort((left, right) => (left.code < right.code ? -1 : 1));
     const captured = baseline.rows
@@ -2451,7 +2467,7 @@ describe("TC-CEREMONY-049 the ceremony kind and its two identities", () => {
       "ceremony.declaration.invalid",
       "ceremony.note-invalid",
     ]);
-    expect(entries).toHaveLength(203);
+    expect(entries).toHaveLength(204);
   });
 
   test("both rows carry the declared class and project to exit 1", () => {
@@ -2471,7 +2487,7 @@ describe("TC-CEREMONY-049 the ceremony kind and its two identities", () => {
   test("the two-segment note identity is on the exact allowlist", () => {
     expect(RESERVED_TWO_SEGMENT_CODES.has("ceremony.note-invalid")).toBe(true);
     expect(RESERVED_TWO_SEGMENT_CODES.has("ceremony.declaration.invalid")).toBe(false);
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
   });
 
   test("a kind-only ceremony lookup is contained by fallback.internal", () => {
@@ -2487,7 +2503,7 @@ describe("TC-CEREMONY-049 the ceremony kind and its two identities", () => {
     expect(doc).toContain(
       "The `ceremony` kind carries exactly the two additive ceremony-runner identities",
     );
-    expect(doc).toContain("203 machine identities");
+    expect(doc).toContain("204 machine identities");
   });
 });
 
@@ -2526,7 +2542,9 @@ const LEGACY_TOKENS = [
   "14" + "8",
   // GH-346's install rows and GH-349's three additive rows both moved the
   // totals, so the two outgoing pairs join the same full scan.
-  "17" + "0",
+  // GH-436/GH-426 move the arithmetic tail to +170, so the bare "170" form
+  // RETIRES: the number becomes the live arithmetic tail, and its stale-total
+  // wordings stay declared in LEGACY_ENTRY_170_FORMS below.
   "16" + "4",
   "16" + "3",
   "15" + "6",
@@ -2536,13 +2554,14 @@ const LEGACY_TOKENS = [
   // becomes the sync-suite arithmetic tail, and its stale-total detection moves
   // to the declared wording forms below, which the arithmetic phrase does not
   // contain.
-  // GH-436 appends one `change` row, so the bare "169" form RETIRES the same
-  // way: the number becomes the sync-suite arithmetic tail
-  // (BASELINE_ROWS.length + 169), so a bare token would flag the live
+  // GH-426 adds the one not-observed resume refusal and GH-436 the one
+  // `change.event.time.forbidden` row, so the bare "169" form RETIRES: the
+  // number becomes the sync-suite arithmetic tail
+  // (BASELINE_ROWS.length + 170), so a bare token would flag the live
   // arithmetic; its stale-total wordings stay declared in
   // LEGACY_ENTRY_169_FORMS below.
   // The bare "168" form RETIRES in the same way at GH-435: the number becomes
-  // the sync-suite arithmetic tail (BASELINE_ROWS.length + 168), so a bare
+  // the sync-suite arithmetic tail, so a bare
   // token would flag the live arithmetic; its stale delivered-row wordings stay
   // declared in LEGACY_ENTRY_168_FORMS below.
 ] as const;
@@ -2601,6 +2620,19 @@ const LEGACY_ENTRY_152_FORMS = [
   "15" + "2 machine identities",
   "15" + "2 documented",
   "entries).toHaveLength(15" + "2",
+] as const;
+/**
+ * The outgoing identity-total forms the +170 arithmetic tail retired. Each entry
+ * is a WORDING, so the declared delta line survives while a page or suite states
+ * the outgoing total as current.
+ */
+const LEGACY_ENTRY_170_FORMS = [
+  "17" + "0 entries",
+  "17" + "0 identities",
+  "17" + "0 machine identities",
+  "17" + "0 documented",
+  "entries).toHaveLength(17" + "0",
+  "toBe(17" + "0)",
 ] as const;
 /**
  * The outgoing GH-434 identity-total forms (GH-435 appended the sixteen
@@ -2768,6 +2800,7 @@ const LEGACY_ALLOWLIST_FORMS = [
     `${"7"}${"3"}`,
     `${"7"}${"4"}`,
     `${"7"}${"5"}`,
+    `${"7"}${"6"}`,
   ].flatMap((count) => [
     `${count} members`,
     `${count}-member`,
@@ -2777,13 +2810,41 @@ const LEGACY_ALLOWLIST_FORMS = [
     `size).toBe(${count})`,
   ]),
 ] as const;
+/** The outgoing GH-426 identity-total forms (203 replaced 202). */
+const LEGACY_ENTRY_202_FORMS = [
+  "20" + "2 entries",
+  "20" + "2 identities",
+  "20" + "2 machine identities",
+  "20" + "2 documented",
+  "entries).toHaveLength(20" + "2",
+  "toBe(20" + "2)",
+  "entries: 20" + "2, documented: 20" + "2",
+  "documented: 20" + "2",
+] as const;
+/** The outgoing GH-426 delivered-row forms (202 replaced 201). */
+const LEGACY_ENTRY_201_FORMS = [
+  "20" + "1 delivered",
+  "20" + "1 delivered rows",
+  "de" + "livered: 20" + "1",
+  "toHaveLength(20" + "1",
+  "toBe(20" + "1",
+  "20" + "2 entries / 20" + "1 delivered",
+  "(20" + "2 / 20" + "1",
+] as const;
+/** The outgoing arithmetic base GH-426 moved from +168 to +169. */
+const LEGACY_ARITHMETIC_GH426_PREVIOUS = `+ ${"16" + "8"}`;
+/** The outgoing arithmetic base the GH-436/GH-426 merge moved from +169 to +170. */
+const LEGACY_ARITHMETIC_PRE_MERGE_GH436 = `+ ${"16" + "9"}`;
 const LEGACY_FORM_ALTERNATION = [
   ...LEGACY_ENTRY_146_FORMS,
   ...LEGACY_ENTRY_148_FORMS,
   ...LEGACY_ENTRY_149_FORMS,
   ...LEGACY_ENTRY_152_FORMS,
+  ...LEGACY_ENTRY_170_FORMS,
   ...LEGACY_ENTRY_186_FORMS,
   ...LEGACY_ENTRY_185_FORMS,
+  ...LEGACY_ENTRY_202_FORMS,
+  ...LEGACY_ENTRY_201_FORMS,
   ...LEGACY_ENTRY_164_FORMS,
   ...LEGACY_ENTRY_167_FORMS,
   ...LEGACY_ENTRY_166_FORMS,
@@ -2799,7 +2860,7 @@ const LEGACY_FORM_ALTERNATION = [
   .map((form) => form.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
   .join("|");
 const LEGACY_PATTERN = new RegExp(
-  `\\b(${LEGACY_TOKENS.join("|")})\\b|\\${LEGACY_ARITHMETIC}|\\${LEGACY_ARITHMETIC_PREVIOUS}|\\${LEGACY_ARITHMETIC_SUPERVISE}|\\${LEGACY_ARITHMETIC_MOVED}|\\${LEGACY_ARITHMETIC_MERGED_PREVIOUS}|\\${LEGACY_ARITHMETIC_MERGED_OTHER}|\\${LEGACY_ARITHMETIC_OUTGOING}|\\${LEGACY_ARITHMETIC_GH346}|\\${LEGACY_ARITHMETIC_PRE_MERGE}|\\${LEGACY_ARITHMETIC_PRE_MERGE_INSTALL}|\\${LEGACY_ARITHMETIC_PRE_MERGE_GH350}|\\${LEGACY_ARITHMETIC_GH366}|\\${LEGACY_ARITHMETIC_GH413_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH445_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH434_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH435_PREVIOUS}|${LEGACY_FORM_ALTERNATION}`,
+  `\\b(${LEGACY_TOKENS.join("|")})\\b|\\${LEGACY_ARITHMETIC}|\\${LEGACY_ARITHMETIC_PREVIOUS}|\\${LEGACY_ARITHMETIC_SUPERVISE}|\\${LEGACY_ARITHMETIC_MOVED}|\\${LEGACY_ARITHMETIC_MERGED_PREVIOUS}|\\${LEGACY_ARITHMETIC_MERGED_OTHER}|\\${LEGACY_ARITHMETIC_OUTGOING}|\\${LEGACY_ARITHMETIC_GH346}|\\${LEGACY_ARITHMETIC_PRE_MERGE}|\\${LEGACY_ARITHMETIC_PRE_MERGE_INSTALL}|\\${LEGACY_ARITHMETIC_PRE_MERGE_GH350}|\\${LEGACY_ARITHMETIC_GH366}|\\${LEGACY_ARITHMETIC_GH413_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH445_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH434_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH435_PREVIOUS}|\\${LEGACY_ARITHMETIC_GH426_PREVIOUS}|\\${LEGACY_ARITHMETIC_PRE_MERGE_GH436}|${LEGACY_FORM_ALTERNATION}`,
   "u",
 );
 
@@ -2848,8 +2909,8 @@ describe("TC-BOARD-053 board identities and Appendix D", () => {
     expect([...DOMAIN_KINDS].filter((kind) => kind === "board")).toHaveLength(1);
   });
 
-  test("the closed two-segment allowlist holds exactly 76 members with two board codes, three steer codes, two supervise codes, one metrics code, and three retro codes", () => {
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+  test("the closed two-segment allowlist holds exactly 77 members with two board codes, three steer codes, two supervise codes, one metrics code, and three retro codes", () => {
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
     const board = [...RESERVED_TWO_SEGMENT_CODES].filter((code) => code.startsWith("board."));
     expect(board.sort()).toEqual(["board.repository-unknown", "board.state-unavailable"]);
   });
@@ -2867,23 +2928,23 @@ describe("TC-BOARD-053 board identities and Appendix D", () => {
     expect(resolveAppErrorCode("board.state-unavailable").ok).toBe(true);
   });
 
-  test("the four surfaces agree on 203 entries / 202 delivered / 76 allowlist / 2 board / 3 steer / 2 supervise / 1 metrics / 3 retro / and 173 documented", () => {
+  test("the four surfaces agree on 204 entries / 203 delivered / 77 allowlist / 2 board / 3 steer / 2 supervise / 1 metrics / 3 retro / and 173 documented", () => {
     const tableEntries = ERROR_TABLE as readonly { domainKind: string }[];
-    expect(tableEntries).toHaveLength(203);
+    expect(tableEntries).toHaveLength(204);
     const delivered = tableEntries.filter((entry) => entry.domainKind !== "spend");
-    expect(delivered).toHaveLength(202);
+    expect(delivered).toHaveLength(203);
     expect(tableEntries.filter((entry) => entry.domainKind === "board")).toHaveLength(2);
     expect(tableEntries.filter((entry) => entry.domainKind === "steer")).toHaveLength(3);
     expect(tableEntries.filter((entry) => entry.domainKind === "supervise")).toHaveLength(2);
     expect(tableEntries.filter((entry) => entry.domainKind === "metrics")).toHaveLength(1);
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
     const carrier = readFileSync(
       join(ROOT, "doc/spec/features/feature-result-contract.md"),
       "utf8",
     );
-    expect(carrier).toContain("203 machine identities");
-    expect(carrier).toContain("the same 203 identities");
-    expect(carrier).toContain("exact two-segment allowlist of 76 declared identities");
+    expect(carrier).toContain("204 machine identities");
+    expect(carrier).toContain("the same 204 identities");
+    expect(carrier).toContain("exact two-segment allowlist of 77 declared identities");
   });
 
   test("the repo-wide no-leftover scan reports no legacy count pin across the declared files", () => {
@@ -2961,8 +3022,8 @@ describe("TC-STEER-074/075/076 the steer kind and its three identities", () => {
   });
 
   test("the entry and delivered counts moved exactly once and no delivered row changed", () => {
-    expect(entries).toHaveLength(203);
-    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(202);
+    expect(entries).toHaveLength(204);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(203);
     expect(entries.filter((entry) => entry.domainKind === "board")).toHaveLength(2);
     expect(entries.filter((entry) => entry.domainKind === "ceremony")).toHaveLength(2);
     expect(entries.filter((entry) => entry.domainKind === "steer")).toHaveLength(3);
@@ -2974,8 +3035,8 @@ describe("TC-STEER-074/075/076 the steer kind and its three identities", () => {
     );
   });
 
-  test("the closed allowlist is exactly 76 members including the three steer, two supervise, one metrics, and three retro codes", () => {
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+  test("the closed allowlist is exactly 77 members including the three steer, two supervise, one metrics, and three retro codes", () => {
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
     const steer = [...RESERVED_TWO_SEGMENT_CODES].filter((code) => code.startsWith("steer."));
     expect(steer.sort()).toEqual([
       "steer.credential-value-rejected",
@@ -3008,9 +3069,9 @@ describe("TC-STEER-074/075/076 the steer kind and its three identities", () => {
       expect(doc.split(row).length - 1, entry.code).toBe(1);
     }
     expect(doc).toContain("The `steer` kind carries exactly the three steering identities");
-    expect(doc).toContain("203 machine identities");
-    expect(doc).toContain("the same 203 identities");
-    expect(doc).toContain("exact two-segment allowlist of 76 declared identities");
+    expect(doc).toContain("204 machine identities");
+    expect(doc).toContain("the same 204 identities");
+    expect(doc).toContain("exact two-segment allowlist of 77 declared identities");
   });
 
   test("four surfaces agree on the same tuple read from one tree", async () => {
@@ -3027,10 +3088,10 @@ describe("TC-STEER-074/075/076 the steer kind and its three identities", () => {
       metrics: entries.filter((entry) => entry.domainKind === "metrics").length,
     };
     expect(tuple).toEqual({
-      entries: 203,
-      documented: 203,
-      deliverd: 202,
-      allowlist: 76,
+      entries: 204,
+      documented: 204,
+      deliverd: 203,
+      allowlist: 77,
       board: 2,
       steer: 3,
       metrics: 1,
@@ -3074,8 +3135,8 @@ describe("TC-METRICS-090 the metrics kind and its one row", () => {
   });
 
   test("the entry and delivered-row counts moved and every other kind is unchanged", () => {
-    expect(entries).toHaveLength(203);
-    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(202);
+    expect(entries).toHaveLength(204);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(203);
     expect(entries.filter((entry) => entry.domainKind === "board")).toHaveLength(2);
     expect(entries.filter((entry) => entry.domainKind === "steer")).toHaveLength(3);
     expect(entries.filter((entry) => entry.domainKind === "retro")).toHaveLength(7);
@@ -3089,17 +3150,17 @@ describe("TC-METRICS-090 the metrics kind and its one row", () => {
     if (row === undefined) throw new Error("metrics row missing");
     const documented = `| ${row.code} | metrics | ${row.category} | ${String(row.retryable)} | ${row.consequence} | ${row.remediationHint} | ${row.projectionClass} | ${row.summary ?? ""} |`;
     expect(doc.split(documented).length - 1).toBe(1);
-    expect(doc).toContain("203 machine identities");
-    expect(doc).toContain("the same 203 identities");
-    expect(doc).toContain("exact two-segment allowlist of 76 declared identities");
+    expect(doc).toContain("204 machine identities");
+    expect(doc).toContain("the same 204 identities");
+    expect(doc).toContain("exact two-segment allowlist of 77 declared identities");
   });
 });
 
 describe("TC-METRICS-091 the allowlist widens by exactly one declared code", () => {
   const METRICS_CODE = "metrics.baseline-unreadable";
 
-  test("the mirror allowlist has 76 members and exactly one metrics code", () => {
-    expect(RESERVED_TWO_SEGMENT_CODES.size).toBe(76);
+  test("the mirror allowlist has 77 members and exactly one metrics code", () => {
+    expect(RESERVED_TWO_SEGMENT_CODES.size).toBe(77);
     const metricsCodes = [...RESERVED_TWO_SEGMENT_CODES].filter((code) =>
       code.startsWith("metrics."),
     );
@@ -3144,9 +3205,9 @@ describe("TC-METRICS-092 every Appendix D site moved and four surfaces agree", (
     const { runSyncCheck } = await import("../../scripts/checks/error-table-sync");
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(203);
-    expect(result.counts.documentedRows).toBe(203);
-    expect(RESERVED_TWO_SEGMENT_CODES.size).toBe(76);
+    expect(result.counts.sourceEntries).toBe(204);
+    expect(result.counts.documentedRows).toBe(204);
+    expect(RESERVED_TWO_SEGMENT_CODES.size).toBe(77);
     const syncSource = readFileSync(join(ROOT, "scripts/checks/error-table-sync.ts"), "utf8");
     expect(syncSource).toContain('"metrics.baseline-unreadable"');
     expect(syncSource).not.toContain(`metrics${"."}*`);
@@ -3182,10 +3243,10 @@ describe("TC-METRICS-092 every Appendix D site moved and four surfaces agree", (
       metrics: entries.filter((entry) => entry.domainKind === "metrics").length,
     };
     expect(tuple).toEqual({
-      entries: 203,
-      documented: 203,
-      delivered: 202,
-      allowlist: 76,
+      entries: 204,
+      documented: 204,
+      delivered: 203,
+      allowlist: 77,
       metrics: 1,
     });
   });
@@ -3201,13 +3262,13 @@ describe("TC-METRICS-092 every Appendix D site moved and four surfaces agree", (
  * the delivered-check-bound reference-behavior table to TC-SYNC-009 (the
  * milestone phase), so this case names neither.
  */
-const IDENTITY_TOTAL = 203;
-const DELIVERED_TOTAL = 202;
-const ALLOWLIST_TOTAL = 76;
+const IDENTITY_TOTAL = 204;
+const DELIVERED_TOTAL = 203;
+const ALLOWLIST_TOTAL = 77;
 /** The live sync-suite arithmetic; the pre-change form is a legacy token. */
-const LIVE_ARITHMETIC = `+ ${"16" + "9"}`;
+const LIVE_ARITHMETIC = `+ ${"17" + "0"}`;
 /** The same arithmetic as the pages spell it inside a slash-separated tuple. */
-const LIVE_ARITHMETIC_COMPACT = `+${"16" + "9"}`;
+const LIVE_ARITHMETIC_COMPACT = `+${"17" + "0"}`;
 /** The pre-change values, assembled so this file is clean under its own scan. */
 const STALE_TOTAL = `${"16"}${"4"}`;
 const STALE_DELIVERED = `${"16"}${"3"}`;
@@ -3283,8 +3344,8 @@ const SYNCS = (root: string): Promise<{ failures: readonly string[]; counts: unk
 
 const DOC_PATH = "doc/spec/features/feature-result-contract.md";
 
-describe("TC-SYNC-001 the identity total moves to 203 with the merged additive rows", () => {
-  test("both tables agree at 203 and the delta is exactly the merged additive rows", async () => {
+describe("TC-SYNC-001 the identity total moves to 204 with the merged additive rows", () => {
+  test("both tables agree at 204 and the delta is exactly the merged additive rows", async () => {
     const result = await SYNCS(ROOT);
     expect(result.failures).toEqual([]);
     const counts = result.counts as { sourceEntries: number; documentedRows: number };
@@ -3351,8 +3412,8 @@ describe("TC-SYNC-001 the identity total moves to 203 with the merged additive r
   });
 });
 
-describe("TC-SYNC-001 all seven pin sites carry 203 and none carries the stale total", () => {
-  test("every pin site reads 203 and no pre-change count survives", () => {
+describe("TC-SYNC-001 all seven pin sites carry 204 and none carries the stale total", () => {
+  test("every pin site reads 204 and no pre-change count survives", () => {
     for (const site of IDENTITY_PIN_SITES) {
       const text = readFileSync(join(ROOT, site), "utf8");
       expect(text, site).toContain(String(IDENTITY_TOTAL));
@@ -3360,7 +3421,7 @@ describe("TC-SYNC-001 all seven pin sites carry 203 and none carries the stale t
     }
   });
 
-  test("the delivered-row pin is 202 on the surface that states it", () => {
+  test("the delivered-row pin is 203 on the surface that states it", () => {
     const text = readFileSync(join(ROOT, "tests/structure/error-table.test.ts"), "utf8");
     expect(text).toContain(String(DELIVERED_TOTAL));
     expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(DELIVERED_TOTAL);
@@ -3665,18 +3726,18 @@ describe("GH-350 the provider rows and the moved counts", () => {
   });
 
   test("the table, the documented table, the delivered-rows metric and the allowlist agree", () => {
-    expect(entries).toHaveLength(203);
-    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(202);
-    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
+    expect(entries).toHaveLength(204);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(203);
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(77);
     const carrier = readFileSync(
       join(ROOT, "doc/spec/features/feature-result-contract.md"),
       "utf8",
     );
-    expect(carrier).toContain("203 machine identities");
-    expect(carrier).toContain("the same 203 identities");
+    expect(carrier).toContain("204 machine identities");
+    expect(carrier).toContain("the same 204 identities");
     expect(carrier).toContain("delivered-rows metric");
-    expect(carrier).toContain("BASELINE_ROWS.length + 169");
-    expect(carrier).toContain("exact two-segment allowlist of 76 declared identities");
+    expect(carrier).toContain("BASELINE_ROWS.length + 170");
+    expect(carrier).toContain("exact two-segment allowlist of 77 declared identities");
   });
 
   test("a current-value outgoing count fails the scan; a declared delta line survives", () => {
@@ -3739,8 +3800,8 @@ describe("TC-30 change.event.time.forbidden joins the change kind and both table
       module.runSyncCheck({ root: ROOT }),
     );
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(203);
-    expect(result.counts.documentedRows).toBe(203);
+    expect(result.counts.sourceEntries).toBe(204);
+    expect(result.counts.documentedRows).toBe(204);
   });
 
   test("the documented row appears exactly once and matches every column", () => {

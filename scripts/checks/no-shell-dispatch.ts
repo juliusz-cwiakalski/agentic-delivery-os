@@ -55,6 +55,8 @@ export const DISPATCH_FLOW_SURFACE = [
   "packages/core/src/domain/dispatch-lane-push.ts",
   "packages/core/src/domain/dispatch-prompt.ts",
   "packages/core/src/domain/dispatch-result.ts",
+  // GH-426: the pure resume-observation rules join the declared surface.
+  "packages/core/src/domain/dispatch-resume-observation.ts",
   "packages/core/src/domain/dispatch-resume.ts",
   "packages/core/src/domain/dispatch-tracker.ts",
   "packages/core/src/domain/harness-spawn-env.ts",

@@ -263,6 +263,16 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
               } binding=${entry.bindingModel ?? "none"} verdict=${entry.verdict}`,
           ),
         ]),
+    // GH-426 DM-2, DEC-6: the two additive session-activity lines, rendered only
+    // when the fact is PRESENT (all three states, `unknown` included). A null
+    // instant renders `none`, the park lines' own pattern. The fact-absent
+    // rendering is byte-identical to the preserved golden.
+    ...(data.sessionActivity === undefined
+      ? []
+      : [
+          `sessionActivity=${data.sessionActivity.state}`,
+          `sessionActivityAt=${data.sessionActivity.lastActivityAt ?? "none"}`,
+        ]),
   ];
   return `${lines.join("\n")}\n`;
 };

@@ -570,8 +570,10 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "change.lock.busy",
       "change.repair.unsafe",
       "change.repair.not-needed",
-      // GH-435 appends the sixteen contract, lint and preflight refusal rows;
-      // the pre-change snapshot is never edited for an additive row.
+      // GH-426 adds the one not-observed resume refusal row and GH-435 appends
+      // the sixteen contract, lint and preflight refusal rows; the pre-change
+      // snapshot is never edited for an additive row.
+      "dispatch.resume-not-started",
       "change.ref.unresolved",
       "change.id.duplicate",
       "change.coverage.missing",

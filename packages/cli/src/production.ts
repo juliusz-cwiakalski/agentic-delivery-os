@@ -279,7 +279,9 @@ import {
   readDispatchGate,
   readDispatchHandover,
   readDispatchLaneSyncs,
+  isRunInFlight,
   readDispatchLanes,
+  runObservationOf,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
@@ -1235,6 +1237,24 @@ export type ProductionCompositionFacts = {
   readonly credentialStoreFacts?: HarnessStoreFacts;
   readonly operatorTranscript?: DispatchTranscriptRead;
   readonly operatorSupportsIntrospection?: (kind: HarnessKind) => boolean;
+  /**
+   * GH-426 F-1: the run path's own run-lifecycle read and capability. A test
+   * home declares the observed-run seam here so its resume cells keep their
+   * delivered assertions; production leaves both absent and composes the real
+   * opencode reader, so no instant is ever fabricated (PM ruling P-2).
+   */
+  readonly runObservationRead?: DispatchTranscriptRead;
+  readonly runObservationCapability?: (kind: HarnessKind) => boolean;
+  /**
+   * GH-426: the run path's cadence wait, injected by a test home so its virtual
+   * clock advances by the waited amount exactly as the delivered golden home's
+   * seam does. Production leaves it absent and binds the real timer below; the
+   * wait carries no instant of its own, so nothing is fabricated (P-2).
+   */
+  readonly runCadenceWait?: (cadenceMs: number) => {
+    readonly promise: Promise<void>;
+    readonly cancel: () => void;
+  };
 };
 
 /** The one bounded warning an invocation outside any checkout emits (DEC-10). */
@@ -5515,6 +5535,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const waitForCadence = (
       cadenceMs: number,
     ): { readonly promise: Promise<void>; readonly cancel: () => void } => {
+      if (facts.runCadenceWait !== undefined) return facts.runCadenceWait(cadenceMs);
       let cancel = (): void => {};
       const promise = new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
@@ -5940,15 +5961,72 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               worktreePath: latest.worktreePath,
             };
           }
-          // An ACTIVE lane whose recorded worktree is missing is a real
-          // problem: the refusal names it and never re-provisions (F-4b).
+          // An ACTIVE lane whose recorded worktree is missing (GH-426 DEC-10,
+          // F-2 "The lane after a not-observed answer"): ONE recovery arm, not a
+          // command. One gated run-state read decides it: when the recorded
+          // session's run is NOT in flight the worktree is re-created at the
+          // recorded path from the lane's recorded base and the resume proceeds
+          // as delivered; while the run IS in flight, or its state cannot be
+          // observed, the delivered refusal stands — a resume would attach a
+          // second client to a working session. Provisioning never appends a
+          // lane record: the acquisition record stands and only the run path
+          // writes `dispatch.lane`.
           if (latest.worktreePath !== undefined && latest.state === "active") {
+            const runRead = facts.runObservationRead ?? facts.operatorTranscript;
+            const capability =
+              (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
+                latest.harnessKind,
+              ) ?? runRead !== undefined;
+            if (capability && runRead !== undefined && latest.sessionId.length > 0) {
+              let observation: ReturnType<typeof runObservationOf> = { readable: false };
+              try {
+                observation = runObservationOf(
+                  await runRead({
+                    harnessKind: latest.harnessKind,
+                    sessionId: latest.sessionId,
+                    ref: input.ref,
+                  }),
+                );
+              } catch {
+                observation = { readable: false };
+              }
+              // A run in flight, an unobservable source, and a row without the
+              // run columns all keep the delivered refusal.
+              if (observation.readable && !isRunInFlight(observation.run)) {
+                const recovered = await gitBranches.addWorktree({
+                  path: latest.worktreePath,
+                  baseRef: latest.baseRef ?? input.baseRef,
+                });
+                if (recovered.ok) {
+                  const recoveredEnvironment = deriveLaneWorktreeEnvironment({
+                    worktreePath: latest.worktreePath,
+                  });
+                  try {
+                    mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
+                  } catch {
+                    return {
+                      ok: false,
+                      code: "worktree-provision-refused",
+                      detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
+                    };
+                  }
+                  activeLaneEnvironment = recoveredEnvironment;
+                  return {
+                    ok: true,
+                    mode: "worktree",
+                    worktreePath: latest.worktreePath,
+                  };
+                }
+                return { ok: false, code: recovered.code, detail: recovered.detail };
+              }
+            }
             return {
               ok: false,
               code: "lane-worktree-missing",
               detail:
                 `the lane worktree ${latest.worktreePath} recorded for ${input.ref} is missing ` +
-                `while the lane is active; restore it or close the lane out — resume never re-provisions`,
+                `while the lane is active and its session's run is in flight or unobservable; ` +
+                "restore it or close the lane out — resume never re-provisions",
             };
           }
           // DEC-8: a record with no worktree context (pre-change) resumes
@@ -6521,6 +6599,33 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return restarts.ok ? restarts.restarts.length : 0;
       },
       livenessIntervalMs: lane.livenessIntervalMs,
+      // GH-426 DM-4: the resume-start bound, read ONCE at composition from the
+      // resolved `lane` section beside the restart bound and the cadence; the
+      // observation path holds no raw key lookup.
+      resumeStartBoundMs: lane.resumeStartBoundMs,
+      // GH-426 F-1/F-2: the run-lifecycle read and the declared capability are
+      // ALWAYS composed on the run path — the injected fact when the embedder
+      // supplies one, otherwise the delivered opencode reader over the resolved
+      // store path, exactly as the operator runtime composes it. No instant is
+      // ever fabricated: a failed resolution answers the closed absence.
+      sessionActivityRead:
+        facts.runObservationRead ??
+        facts.operatorTranscript ??
+        ((input) => {
+          try {
+            return createOpencodeTranscriptReader({
+              opener: createBunSqliteStoreOpener(),
+              storePath: settings.opencodeDatabasePath,
+            }).read(input);
+          } catch {
+            return { ok: false, reason: "unreadable" };
+          }
+        }),
+      supportsSessionIntrospection:
+        facts.runObservationCapability ??
+        facts.operatorSupportsIntrospection ??
+        ((kind) =>
+          harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
       waitForCadence,
       // The lane resolver seam (GH-347 API-3, AC-F9-2): the one function that
       // resolves the newest recorded lane carrying a session identity.

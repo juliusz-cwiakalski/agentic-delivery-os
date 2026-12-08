@@ -3,12 +3,12 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088"]
 ---
 
 # Engine-first delivery operations
@@ -237,7 +237,9 @@ process start, no deletion, no network call, and no read of
 `tmp/deliver-ticket/**` or `.ai/local/delivery/**`. One `status` answer costs at
 most one bounded lane read, one bounded park-record read, one bounded
 lane-push-record read, one bounded lane-sync family read, one bounded identity-only
-store projection read for the seats, and one bounded artifact or transcript read.
+store projection read for the seats, one bounded read of the recorded session's own
+run columns (taken only when the lane carries a session identity and the harness
+declares `session-introspection`), and one bounded artifact or transcript read.
 
 **Inspect a live delivery.** `dispatch status <ref>` reports `delivering`,
 `marker` (`active`, `terminal`, or `absent`), `probe` (`live`, `dead`, `unknown`,
@@ -261,6 +263,50 @@ the lane recorded a push. Read it as:
   mechanism for the lane itself.
 - `probe=unknown` (an unreadable process table) never asserts staleness: the
   durable state stands, and the answer says so rather than guessing.
+
+**Read the session activity.** The same answer carries `sessionActivity` —
+`sessionActivity=<state>` and `sessionActivityAt=<instant|none>` — whenever the
+fact is present. `working` is a run in flight on the recorded session's own row,
+and `sessionActivityAt` is then that run's start instant; `idle` is a readable row
+with no run in flight, and the instant is the published end; `unknown` is a harness
+that declares no `session-introspection`, an unreadable store, an unknown session,
+or a row without the run-lifecycle columns, and the instant is `none`. This is the
+discriminator the owner probe cannot be: the probe reads the wrapper's process
+facts, so a lane whose session keeps working after its wrapper returned can read
+`probe=unknown` or `probe=dead` while `sessionActivity` reads `working`. The fact
+costs one bounded read, taken only when the lane carries a session identity and the
+harness declares the capability, and an absent fact leaves every delivered member
+and line byte-identical (`unknown` adds only its two lines).
+
+**When a resume is not observed.** A resume whose resumed run does not start within
+`lane.resume-start-bound` (default `120 000` ms) — or whose run source cannot answer
+at all — returns one classified outcome instead of the previous run's result:
+`result=partial` with `dispatch.resume-not-started` at exit `1`, and one closed
+reason, `not-started` or `activity-unobservable`, in `detail.reason`. That
+invocation is over: one attempt record, no terminal lane record, no restart ordinal,
+no signal to the session, and the lane stays `active`. Read `sessionActivity` before
+re-issuing the resume: re-issue it once the fact reads `idle`, and raise
+`lane.resume-start-bound` when the provider's start is genuinely slower than the
+declared bound. A resume never forces a fresh spawn and never retries on its own.
+
+**A lane whose worktree was removed while it stayed active.** A not-observed resume
+leaves the lane `active`, so a later invocation must still be able to resume it. If
+the recorded worktree is gone, the next resume re-creates it at the recorded path
+from the lane's recorded base — but only when the recorded session shows no run in
+flight. While the run is in flight, or while its state cannot be observed, the
+delivered `lane-worktree-missing` refusal stands and nothing is re-provisioned,
+because resuming would attach a second client to a working session. Provisioning
+appends no lane record; the acquisition record stands, and only the run path writes
+`dispatch.lane`.
+
+**A stall on a resumed run that ends no run.** The stall ladder is admitted on a
+resumed iteration only once the run's start is observed, and it is evaluated at the
+run's own persisted end. A run that ends on its own is classified by the ordinary
+derivation and is never terminated or restarted; a terminate act may cause an end
+but never publishes one, so an act that publishes no end leaves the lane `active`
+with the typed failure answer and its stall evidence, `sessionActivity` still
+reading `working` until the run ends by itself, and the same operator exit: wait for
+`idle`, then re-issue the resume or use the delivered stop path.
 
 **Read the seats.** The same answer carries the lane's seat binding and its
 comparison against what the harness actually recorded. `seats` is one line per
@@ -330,7 +376,11 @@ nothing) or the lane predates the artifact family. It never means "nothing ran";
 **Read the PM's final message.** `dispatch last-message <ref>` returns the
 session's final assistant message, flattened to one line and bounded to 512
 characters with registered credential values replaced before the bound. `final`
-is true exactly when the lane is terminal; on a live lane the answer is the
+is true exactly when the lane is terminal **and** the stored message's own recorded
+instant is later than the acquisition instant of that terminal record's attempt: a
+message older than that instant belongs to an earlier run, so the answer stays not
+final and a resumed run that ends without writing assistant text never presents the
+previous run's message as final. On a live lane the answer is the
 latest message observed so far and may be partial, so treat it as provisional.
 The query is capability-gated: opencode supports the read, while a Claude Code
 lane declares the `session-introspection` gap and answers `capability-gap`. Every
@@ -422,6 +472,14 @@ The shell stack is the documented fallback, not a deprecated path:
   executable, and stdout is byte-identical across the two authority states.
 - Reversibility is read from the engine surface (`dispatch handover` data or the
   fleet row), never from shell output.
+
+**The shell fallback keeps its own resume behaviour (declared residual).** The
+bash wrappers are not edited by the resumed-run rule: `deliver-ticket.sh` and its
+siblings keep their own resume, so a shell resume still classifies at the client
+process's close and its answer is outside the typed binding. Their summary, exits,
+pointer, and retirement path are unchanged, and an operator who resumes through the
+shell owns that difference; the typed `dispatch <ref> --resume-prompt` is the path
+whose completion is bound to the resumed run's own persisted start and end.
 
 **Parity enforcement is typed-lane behavior (GH-386).** The typed engine
 evaluates the `pr-open` parity precondition at its derivation arm — it reads the

@@ -162,11 +162,11 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
 });
 
 describe("TC-LINT-008 the documented table and the machine table bind both ways", () => {
-  test("the delivered tree is green: 203 machine identities and 203 documented rows", async () => {
+  test("the delivered tree is green: 204 machine identities and 204 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(203);
-    expect(result.counts.documentedRows).toBe(203);
+    expect(result.counts.sourceEntries).toBe(204);
+    expect(result.counts.documentedRows).toBe(204);
   });
 
   test("each new row has exactly one documented row", () => {
