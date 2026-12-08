@@ -476,3 +476,28 @@ notes:
       harness does not expose."
     type: retro
     date: "2026-12-07"
+  - text: "Resume under the owner's narrowing (CEO-D-197), 2026-12-08. The owner
+      answered open item ref 2 and narrowed GH-427 to read, grep and edit
+      containment only. Shell containment, glob, list and the tool-call bound's
+      live source are explicit residuals tracked by #468 and are not delivered
+      here. The refuting reference-host evidence stands as recorded above (shell
+      find succeeds; glob returns 0 matches with no named refusal; no list tool in
+      2.3.2; session_part empty). The branch resumed at bb27da4cb ('blockers
+      answer'), clean, 68 commits ahead of and 1 behind origin/main-tools; the
+      destination is main-tools. The state-location stanza (ticket required
+      behaviour 2, PH-02) was not refuted and is not a containment mechanism; it
+      stays in the delivered scope, while every containment obligation is narrowed
+      to read/grep/edit. The bound implementation and every test that asserts a
+      refuted mechanism are to be removed, with the existing commits kept and the
+      adjustment landed as new commits."
+    type: info
+    date: "2026-12-08"
+  - text: "Retro on the first manual-check outcome. The gate sequence proved the
+      rule set but not the harness's application of it, and the change's own
+      manual check caught the difference before a pull request existed. That is
+      the process working as designed; the cost was a full artifact and delivery
+      cycle. Improve: for a harness-behaviour claim, run one live probe per tool
+      class at clarification time and let the ticket's scope be written from what
+      the probe shows, not from what the documentation promises."
+    type: retro
+    date: "2026-12-08"
