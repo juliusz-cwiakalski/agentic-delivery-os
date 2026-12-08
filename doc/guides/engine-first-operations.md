@@ -81,13 +81,14 @@ state root is `~/.jaiship-state/**` and is opened only through the typed command
 that owns it; memory lives under `.ai/memory/**` and scratch under `.ai/local/**`.
 State is never searched for outside the change folder's declared discovery path
 and these product roots. The committed `.opencode/opencode.jsonc` permission block
-confines a lane's read, glob, grep, list and edit tools, and a shell command's
-external working or scanner-inferred directory, to the worktree, its `tmp` and
-the default state root, naming the external directory on a refusal. It allows the
+confines a lane's read, grep and edit tools to the worktree, its `tmp` and the
+default state root, naming the external directory on a refusal. It allows the
 default `~/.jaiship-state/**` only: a host root resolved through an absolute
 `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's
 root is denied to lane tools, and the remedy is to extend the committed block in a
-later change or to run the lane without the override (section 6).
+later change or to run the lane without the override (section 6). Shell, glob and
+list are not contained and the withdrawn tool-call bound's live source is absent on
+the installed `2.3.2` store; each is a residual tracked by #468 (section 6).
 
 The bash entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `ceo-loop.sh`,
 `pm-liveness.sh`) stay executable throughout. In `dual-run` they behave exactly as
@@ -559,7 +560,7 @@ contains the base, and is refused only when a merge would be needed.
 
 ## 6. Declared residuals
 
-Eight limits are stated so an operator does not plan around capability that does not
+Nine limits are stated so an operator does not plan around capability that does not
 exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's
@@ -604,11 +605,18 @@ exist:
   permission block allows `~/.jaiship-state/**` and denies every other external
   directory, so a lane whose host root resolves through an absolute
   `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior
-  identity's root has that root denied to its read, glob, grep, list and edit
-  tools. The typed commands still open the resolved root; the confinement is the
-  harness tool surface. Extend the committed `.opencode/opencode.jsonc` block with
-  the resolved root in a later change, or run the lane without the override after
-  migrating the prior root with `install migrate`.
+  identity's root has that root denied to its read, grep and edit tools. The typed
+  commands still open the resolved root; the confinement is the harness tool
+  surface. Extend the committed `.opencode/opencode.jsonc` block with the resolved
+  root in a later change, or run the lane without the override after migrating the
+  prior root with `install migrate`.
+- **Shell, glob, list and the bound's live source are not contained (#468).** The
+  reference-host check on harness `2.3.2` refuted each: `bash: find / -maxdepth 2
+  -name passwd` succeeded and returned `/etc/passwd`; an external `glob /etc/*.conf`
+  returned `0 matches` with no refusal and no directory named; the harness exposes
+  no list tool; and the store keeps `session_part` empty with live data in
+  `session_message`, so the withdrawn `lane.tool-call-bound` running-part read has
+  no source. #468 owns a mechanism for each; none is delivered or claimed here.
 
 The broader suites behind these contracts are specified in
 [Test Specification: Dispatch Engine](../quality/test-specs/test-spec-dispatch-engine.md)

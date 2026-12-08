@@ -7,7 +7,7 @@ id: GUIDE-MIGRATE-PER-REPOSITORY-STATE
 status: Draft
 created: 2026-11-11
 owners: ["engineering"]
-summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to lane tools."
+summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to a lane's read, grep and edit tools, with shell, glob, list and the withdrawn tool-call bound's live source disclosed as #468 residuals."
 links:
   related_changes: ["GH-288", "GH-309", "GH-427"]
   related_decisions: ["TDR-0089"]
@@ -134,13 +134,15 @@ the same procedure above with `<host root>` meaning the override path.
 lane configuration's permission block allows only the default `~/.jaiship-state/**`
 (TDR-0089 C-2/D2). A host root resolved through an absolute `<PREFIX>_STATE_DIR`
 override, a repository-local default, or the prior identity's root is outside that
-static allow, so a lane's read, glob, grep, list and edit tools and a shell
-command's external working or scanner-inferred directory are denied there with the
+static allow, so a lane's read, grep and edit tools are denied there with the
 external directory named. The typed commands still open the resolved root; the
 confinement is the harness tool surface. The operator remedy is to extend the
 committed `.opencode/opencode.jsonc` block with the resolved root in a later
 change, or to run the lane without the override after moving the prior root with
-`install migrate`.
+`install migrate`. Shell, glob and list are not contained and the withdrawn
+tool-call bound's live source is absent on the installed `2.3.2` store; each is a
+residual tracked by #468 with its refuting evidence on the
+[harness adapters page](../spec/features/feature-harness-adapters.md#lane-containment-permissions).
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
 variable, with its unchanged precedence: that variable first, then the

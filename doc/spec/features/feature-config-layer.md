@@ -376,6 +376,13 @@ applies to a credential entry. The configured-kind registry separately validates
 the two shipped harness kinds are registered, so a vocabulary drift fails
 instead of defaulting. See [Harness Adapters](feature-harness-adapters.md).
 
+The lane's read, grep and edit containment adds no configuration key: it is the
+top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loaded
+by the harness from the lane's worktree, not a product configuration key in this
+catalog (TDR-0089 C-1). Shell, glob, list and the withdrawn `lane.tool-call-bound`
+running-part read are #468 residuals, not configuration: no such key is declared,
+defaulted, or read. See [Harness Adapters](feature-harness-adapters.md#lane-containment-permissions).
+
 ## The lane configuration branch
 
 The production catalog declares a typed `lane` branch. It carries the lane
