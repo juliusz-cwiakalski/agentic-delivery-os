@@ -612,3 +612,33 @@ notes:
       directory string; AC-01/AC-02 are aligned to that observed wording."
     type: info
     date: "2026-12-08"
+  - text: "Phase 7 system_spec_update: @doc-syncer reconciled the pages and the
+      landing index. It aligned the operator guide's refusal wording to the
+      class-plus-target message, refreshed three doc/00-index.md rows to the
+      delivered read/grep/edit containment and the #468 residuals, and confirmed
+      that no page claims shell/glob/list/bound containment, that the state stanza
+      and TC-03 are documented, and that the removed lane key appears nowhere as a
+      current key. Commit 18850a434. One residual documentation gap is
+      pre-existing and outside this change: feature-config-layer.md still says the
+      typed dispatch lane declares seven keys while its table lists ten
+      (lane.resume-start-bound from GH-464)."
+    type: info
+    date: "2026-12-09"
+  - text: "Phase 8 review_fix, iteration 1: PASS. Verdict file
+      code-review/review-iter-1.yaml. The reviewer verified the committed
+      permission block and its per-seat interaction, the removal completeness (no
+      bound symbol, key, test or fixture survives in tracked source; dispatch.ts,
+      defaults.ts and edge.ts are byte-identical to base; the two touched source
+      files are formatting-only), the stanza on all 24 agents and the generated
+      plugin, the docs' residual disclosure and the absence of a positive claim
+      for the residuals, and the authored-red window. It reproduced the narrowed
+      TC-01 base-red split as 8 pass / 13 fail and the green split as 21/21, and
+      TC-03 as 5/5; the range gate passes over 100 commits. Non-blocking findings:
+      F-1 the vocabulary rule forced a one-word TC-03 literal reconciliation in
+      delivery; F-2 the narrowed base-red split was not yet recorded in pm-notes
+      (now recorded here); F-3 the block confines every checkout, not only lanes,
+      to be stated in the PR body; F-4 the state-root read cell is a fixture
+      property and a live state-root read is optional. No remediation was
+      required."
+    type: info
+    date: "2026-12-09"
