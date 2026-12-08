@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 5
-generatedBy: "contract set@0.1.0"
+revision: 6
+generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -81,8 +81,8 @@ facts:
      check: {kind: "read", target: ["packages/core/src/contracts/provider.ts#PARK_CAUSES", "packages/core/src/contracts/provider.ts#PROVIDER_CONDITION_KINDS", "packages/core/src/contracts/provider.ts#PROVIDER_SKIP_REASONS", "packages/core/src/contracts/provider.ts#ANNOUNCEMENT_CODES", "packages/core/src/contracts/provider.ts#PARK_EVIDENCE_FIELDS"], observed: "8, 6, 9 and 13 members; 15 park evidence fields and 18 announcement evidence fields"}}
   - {id: "VFACT-11", statement: "The park cause taxonomy pins each cause's subject and attributable flag with six attributable causes, and a missed or extra row fails by name.",
      check: {kind: "read", target: "tests/fixtures/provider/profile/parks/cause-taxonomy.ts#PARK_CAUSE_TAXONOMY", observed: "eight rows, six attributable provider subjects, chain-exhausted and reevaluation-cap not attributable, and the budget scope effects pinned"}}
-  - {id: "VFACT-12", statement: "A step's role and lane come only from the claimed identity, the production claim sets the lane null, and the sink factory receives the work-item ref alone although the adapter holds the resolved binding.",
-     check: {kind: "read", target: ["packages/core/src/domain/telemetry-attribution.ts#attributeStep", "packages/cli/src/production.ts#createProductionTelemetrySink", "packages/adapters/src/harness/opencode.ts#telemetrySinkFor"], observed: "agentRole and lane are dimension(claimed...), invocationClaim sets lane null, and telemetrySinkFor is called with workItemRef while the spawn's resolved binding is in scope"}}
+  - {id: "VFACT-12", statement: "A step's role and lane come only from the claimed identity, the production claim sets the lane null, and the telemetry sink seam receives the work-item ref alone although the adapter holds the spawn's resolved binding at both call sites.",
+     check: {kind: "read", target: ["packages/core/src/domain/telemetry-attribution.ts#attributeStep", "packages/cli/src/production.ts#createProductionTelemetrySink", "packages/adapters/src/harness/opencode.ts#OpencodeHarnessOptions"], observed: "attributeStep derives agentRole and lane as dimension(claimed...); createProductionTelemetrySink builds invocationClaim with lane null and takes only the work item ref; OpencodeHarnessOptions declares telemetrySinkFor as an optional property of { workItemRef }, and both call sites at :633 and :730 hold the resolved binding in scope."}}
   - {id: "VFACT-13", statement: "The spend read side never opens a harness store, and the provider budget gate is declared a second consumer of the same fold rather than a second measurement path.",
      check: {kind: "read", target: "doc/spec/features/feature-spend.md#Overview", observed: "the page states the command never opens a harness store, reads a session database, queries a provider, or writes state, and names the budget gate as a consumer of the same fold"}}
   - {id: "VFACT-14", statement: "A cited verify command must match the repository command allowlist, which is read from the merge base.",
