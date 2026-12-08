@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 20
-generatedBy: "contract revise@0.1.0"
+revision: 21
+generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -56,6 +56,7 @@ goal:
       - {id: "API-5", surface: "context bundle --for coder on a light change", impact: "modified", contract: "carries the ticket and the card and refuses a card that leaves a ticket check without an obligation"}
       - {id: "API-6", surface: "review finding add on a material finding in design, contract, security or data", impact: "modified", contract: "names the flag and add-ons to declare and the classify command, and records the process finding for a missed surface"}
       - {id: "API-7", surface: "the prompt-required command set", impact: "modified", contract: "obligation is the fortieth and last family, appended after review"}
+      - {id: "API-8", surface: "verify change <ref>", impact: "modified", contract: "the required phase set is the declared pm-notes variant's when it is declared and the contract shape's when it is absent: a light change requires the lite set and omits dor_check, the ledger names the set it used, and verify gates, the production composition and the two MCP commands read the same derivation"}
   nonGoals:
     - {id: "NG-01", statement: "No shape by size in lines: the shape follows the surface, the decisions and the repository's oracle"}
     - {id: "NG-02", statement: "No second reviewer seat for every flag that names a competence: the default keeps it for security only"}
