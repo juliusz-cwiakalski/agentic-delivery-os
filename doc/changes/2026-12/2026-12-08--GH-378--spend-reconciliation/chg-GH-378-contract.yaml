@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
 revision: 11
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -434,7 +434,7 @@ work:
     - {name: "harness-suite", spec: {argv: ["bun", "test", "tests/behaviour/harness-telemetry-bounds.test.ts", "tests/behaviour/harness-telemetry-opencode.test.ts", "tests/behaviour/harness-telemetry-seat-totals.test.ts", "tests/behaviour/harness-telemetry-attribution.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "metrics-suite", spec: {argv: ["bun", "test", "tests/behaviour/metrics-dispatch.test.ts", "tests/behaviour/metrics-envelope.test.ts", "tests/behaviour/metrics-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "data"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The reconciliation read, the closeout capture append and the park append share one state-store fence, so a busy fence refuses a whole write rather than a single field.", mitigation: "The write stays all-or-nothing and the refused writer retries; PH-07-S02 rehearses the race and asserts the loser's state.lock.busy and its landing on retry."}
