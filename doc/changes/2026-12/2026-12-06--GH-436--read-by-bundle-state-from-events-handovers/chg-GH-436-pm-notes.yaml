@@ -1509,6 +1509,28 @@ notes:
       disclosed, not argued."
     type: risk
     date: "2026-12-08"
+  - text: "Pull request opened and pushed. PR #471, https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/471,
+      base main-tools, head f804ed728a778c0940cdab4cf8620daff9cd0456, non-draft,
+      mergeable, merge authority with the owner. Title
+      feat(GH-436): read by bundle, state from events, handovers. The body carries
+      the goal, the criteria groups, the two moved-out surfaces (#469 and #467),
+      the verification figures, the review history with the accepted findings, and
+      the residual list. The branch was pushed through the delivered push seam
+      twice: 55a68cd94 on first push, f804ed728 after the CEO prompt fix that
+      turned the one red CI job green. CI on the final head: all 24 checks
+      successful, one failure earlier in the run (scripts/.tests/test-ceo-loop.sh,
+      the eleven-phase needle) fixed by restoring the phase names in ceo.md. The
+      range gate passed on the pushed head, counting 261 commits before the final
+      base merge and 262 after it, with 0 offending commits. verify gates answered
+      verify.gates.unavailable on a green head, recorded as a reader residual. The
+      mid-lane sync consumed the lane's one permitted merge (1abb818) and the
+      base then advanced to a8983f70b, so the PR tail needed a one-time second
+      merge that the owner authorized under CEO-D-208; it conflicted in fourteen
+      aggregate surfaces and was resolved by recomputing every error-table total
+      from the merged 204-row table rather than copying either side."
+    type: info
+    date: "2026-12-08"
+
 
 
 
