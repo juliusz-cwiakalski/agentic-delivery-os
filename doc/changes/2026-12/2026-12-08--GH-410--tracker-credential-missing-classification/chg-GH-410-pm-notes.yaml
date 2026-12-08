@@ -1,0 +1,151 @@
+change_id: GH-410
+title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
+branch: fix/GH-410/tracker-credential-missing-classification
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Prep-only lane (CEO-D-201, owner model CEO-D-213): take GH-410 from
+      clarify_scope through dor_check only, stop at a READY verdict, commit the
+      authored artifacts, and do not start delivery, do not sync, and do not open
+      a pull request. Delivery follows in a scope-disjoint batch. A NOT_READY
+      verdict stops the lane with its findings recorded and no delivery started.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      State detection at session start. The GH-410 worktree was a clean detached
+      HEAD at 197d32cab, exactly the fetched origin/main-tools tip. No
+      fix/GH-410 branch, no change folder, no GH-410 capsule and no pull request
+      existed. The product CLI resolved locally from node_modules/.bin as a dev
+      build. GITHUB_TOKEN and GH_TOKEN were both absent from the environment, so
+      jaiship tracker reads degrade to "requires GITHUB_TOKEN (github-read)" while
+      gh is authenticated by keyring. This is a single unstarted change, not a
+      resumed lane.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Milestone is attached. GitHub issue GH-410 carries the existing milestone
+      "M4: Jaiship-native delivery". The title is recorded verbatim; no milestone
+      is created, renamed or invented.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Change branch fix/GH-410/tracker-credential-missing-classification was
+      created from the detached HEAD 197d32cab and checked out. The branch name is
+      declared in this file's branch key and equals the delivery-request source
+      ref a later request will carry.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Clarify-scope cross-check verified the ticket's diagnosis against the tree
+      at 197d32cab rather than trusting the ticket's line numbers. The credential
+      port is correct: the environment-backed source returns
+      config.credential.missing with reason variable-absent for an absent or empty
+      value (packages/adapters/src/credentials/index.ts). The GitHub client
+      resolves the Authorization header before it sends, so no request leaves with
+      an absent bearer today (packages/adapters/src/github/client.ts,
+      authorizedHeaders). The classification is lost on the read path:
+      readObservation flattens a credential failure to observation "invalid" with
+      detail equal to the code (client.ts); get and send map every non-2xx,
+      including 401 and 403, to provider.payload.invalid (client.ts);
+      normalizeWorkItemObservation maps a non-2xx to "invalid" (normalize.ts); and
+      ticketStep maps observation "invalid" to reason provider.payload.invalid
+      (packages/core/src/domain/closeout.ts). The error table already declares
+      config.credential.missing (config, user-validation, exit 1) while
+      provider.payload.invalid is an adapter-local identity projected as
+      platform-provider (exit 2). status keeps its own degrade-with-a-reason path
+      (packages/cli/src/commands/status.ts) and must keep it. The ticket is a
+      complete diagnosis with acceptance criteria; no open question blocks the
+      artifacts.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      In scope, from the ticket body and its acceptance criteria. (1) A command
+      that needs the tracker credential refuses before any network call with
+      config.credential.missing at exit 1, naming the reference (github-read,
+      literal GITHUB_TOKEN) and the scope it needs, identifier-only, with no
+      value. (2) An unauthenticated answer (401 or 403) classifies as the
+      credential failure, never provider.payload.invalid; a malformed body on an
+      authenticated answer stays provider.payload.invalid. (3) No request is sent
+      with an empty or absent bearer. (4) Every acting command classifies the same
+      way: closeout, merge, dispatch, commit, blockers, and the current
+      lifecycle and queue acting surfaces (the ticket's "phase" and "queue"
+      wording maps at this tip to the delivered workflow family and queue
+      reconcile). (5) The exit taxonomy and the error-table documentation carry
+      the mapping. (6) status keeps its current behaviour as a regression.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Out of scope and not absorbed: the legacy definitions installer (#415), the
+      pm-liveness flake, the queue orphan leases, any other residual, and every
+      cloud or private-part surface. The ticket does not name them. This change is
+      the credential classification fix and its contract only. The provider
+      credential path itself (credential strategies store, ADR-0014) is unchanged;
+      the fix is where a credential failure is observed, propagated and
+      classified.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Flags confirmed by PM judgment, because the tool's surface map is not yet
+      delivered (that arrives with the classification ticket #437): security and
+      contract. security is earned because the change touches credential handling
+      and must prove that no request is sent with an absent bearer and that a
+      credential failure is never softened into a retryable payload failure.
+      contract is earned because the exit taxonomy and the error identities are a
+      machine interface consumed by autonomous loops and by the documented error
+      table. Not confirmed, with reasons: data (no persistence, migration,
+      deletion, event-order or concurrency surface); environment-bound (no CI,
+      deploy or image edit, tests only); first-of-a-kind (composes delivered
+      seams); thin-coverage (the behaviour is fixture-testable at the seam);
+      irreversible and protected-path (not derived here, and no secret or surface
+      map is permanently changed). The readiness gate is asked to challenge this
+      judgment rather than accept it.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      Doc-risk inventory for the system_spec_update deliver step, to be resolved
+      by @doc-syncer. The primary page is
+      doc/spec/features/feature-result-contract.md, whose current text says an
+      authentication, transport or server failure on a non-404 provider read maps
+      to provider.payload.invalid and that a closeout target read that is invalid
+      maps to that identity; that statement must be reconciled with the credential
+      identity the fix preserves, and the error-table row count and the documented
+      table must stay in sync. Also affected: the provider read and adapter-ports
+      pages that carry the credential-failure identity; feature-config-layer and
+      doc/spec/nonfunctional.md where credential resolution at use time is
+      described; and the closeout, merge, commit, blockers, workflow and queue
+      feature pages whose failure tables name the read outcome. The dispatch page
+      and the dispatch test-spec already state config.credential.missing at exit 1
+      with zero requests and are a consistency anchor, not a rewrite target.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      Delivery hazards recorded at intake. (1) The lane's own tracker reads need a
+      token: GITHUB_TOKEN is absent from the environment, so the intake
+      ticket-bound guard and any jaiship tracker read are unknown unless a token
+      is supplied in-process from the operator's gh keyring; nothing is written to
+      disk. (2) Fixture tests must use an injected counting transport and an
+      injected credential port, never a live token or network; the acceptance
+      criterion is zero requests, which the transport can prove. (3) The commit
+      primitive stages the change-folder scope and the declared work paths; every
+      verify command must stay inside the repository command-policy allowlist
+      (bun test, bun run scripts/checks, pnpm typecheck, pnpm test,
+      pnpm check:boundaries, git diff). (4) A change that touches packages
+      expects a lockstep changeset. (5) The queue reconcile surface reads tracker
+      truth through an injected port, so the fix must reach that port as well as
+      the closeout read. (6) status is the regression anchor and keeps its
+      requires-GITHUB_TOKEN lines and exit 0.
+    type: risk
+    date: "2026-12-08"
