@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 20
+revision: 21
 generatedBy: "contract add@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
@@ -48,6 +48,7 @@ criteria:
   - {id: "AC-06", type: "example", statement: "Given the tracker credential is absent, when status runs, then it still exits 0 and each affected section prints requires GITHUB_TOKEN (github-read) as on the base."}
   - {id: "AC-07", type: "example", statement: "Given a credential refusal rendered from any acting surface with an injected canary credential, when the machine envelope, human output, log line and error value are read, then the refusal names only the variable GITHUB_TOKEN and the operation, carries no credential value, and the canary appears in none of the four surfaces; the identifier-only rule is bound to AC-04."}
   - {id: "AC-08", type: "example", statement: "Given a tracker write answers 401 or 403, when closeout applies the write, then it exits 1 with provider.auth.rejected naming the identifier-only source and the write operation, never closeout.write.failed at exit 2; a malformed authenticated write response stays the adapter-local provider.payload.invalid at exit 2."}
+  - {id: "AC-09", type: "example", statement: "Given a tracker source answers 401 or 403 to a status read, when status runs, then it exits 0, the affected section's source keeps failureClass provider.payload.invalid (the adapter-local class, never an error-table identity such as provider.auth.rejected), and its digest lines are unchanged from the base for the same section."}
 facts:
   - {id: "VFACT-01", statement: "The environment credential port fails an absent or empty value as config.credential.missing with reason variable-absent.",
      check: {kind: "read", target: "packages/adapters/src/credentials/index.ts#materialFrom", observed: "value undefined or empty returns credentialMissing(sourceKey, variable-absent); the source identity of a literal key is literal:GITHUB_TOKEN."}}
