@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 10
+revision: 11
 generatedBy: "contract set@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
@@ -162,19 +162,25 @@ work:
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Classify the tracker credential failure at the observation"
-      goal: "The GitHub observation carries the credential identity and its projection, and closeout and queue reconcile refuse with exit 1 and a source-named summary."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      goal: "The GitHub observation, the merged-request read and a tracker write carry the credential identity and its projection, and closeout and queue reconcile refuse with exit 1 and a source-named summary."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-07", "AC-08"]
       paths:
         - "packages/adapters/src/github/client.ts"
         - "packages/adapters/src/github/normalize.ts"
+        - "packages/adapters/src/io/provider-transport.ts"
+        - "packages/core/src/app/queue.ts"
         - "packages/core/src/contracts/closeout.ts"
         - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/domain/closeout.ts"
+        - "packages/cli/src/commands/closeout.ts"
+        - "packages/cli/src/commands/queue.ts"
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
-        - "packages/cli/src/commands/queue.ts"
         - {path: "tests/behaviour/providers/github-credential-classification.test.ts", edit: "add"}
         - "tests/behaviour/providers/github-closeout.test.ts"
         - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
+        - {path: "tests/behaviour/closeout-write-credential.test.ts", edit: "add"}
+        - {path: "tests/behaviour/credential-refusal-redaction.test.ts", edit: "add"}
         - {path: "tests/behaviour/status-credential-prerequisite.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
@@ -185,9 +191,12 @@ work:
             - "packages/core/src/contracts/closeout.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "Render a trusted, source-named credential refusal from the closeout read and the queue reconcile path, and resolve the carried code's declared domain kind at the queue edge."
+          action: "Render a trusted, source-named credential refusal from the closeout read and the queue reconcile path, resolve the carried code's declared domain kind at the queue edge, and widen the queue mutation failure so the sweep can carry the projection."
           paths:
+            - "packages/core/src/app/queue.ts"
             - "packages/core/src/contracts/queue.ts"
+            - "packages/core/src/domain/closeout.ts"
+            - "packages/cli/src/commands/closeout.ts"
             - "packages/cli/src/edge.ts"
             - "packages/cli/src/production.ts"
             - "packages/cli/src/commands/queue.ts"
@@ -200,8 +209,23 @@ work:
             - {path: "tests/behaviour/queue-reconcile-credential.test.ts", edit: "add"}
           verify: [{cite: "cmd-github-closeout"}]
         - id: "PH-02-S04"
-          action: "Rerun the delivered consumer suites (queue reconcile readable and unreadable, the MCP read mirror, verify change, merge classification and closeout capsule close) to prove the classification change did not regress them."
+          action: "Rerun the delivered consumer suites (queue reconcile readable and unreadable, the MCP read mirror, verify change, merge classification, closeout capsule close, the typed-block preflight read, the contract production composition, the contract CLI set, and the dispatch admission preflight, read mapping and diagnostics) to prove the classification change did not regress them."
           verify: [{cite: "cmd-consumer-check"}]
+        - id: "PH-02-S05"
+          action: "Classify 401/403 in get and send as provider.auth.rejected with httpStatus preserved, carry the code through findMergedDeliveryRequest so threadStep refuses at exit 1, and map a closeout write credential failure to the credential identity at exit 1 instead of closeout.write.failed at exit 2."
+          paths:
+            - "packages/adapters/src/io/provider-transport.ts"
+            - "packages/adapters/src/github/client.ts"
+            - "packages/core/src/domain/closeout.ts"
+            - "packages/cli/src/commands/closeout.ts"
+            - "packages/cli/src/production.ts"
+            - {path: "tests/behaviour/closeout-write-credential.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S06"
+          action: "Prove the credential refusal names only the variable and the operation and leaks no credential value into the machine envelope, human output, log line or error; the case carries an injected canary and runs in PH-03's ts-aggregate."
+          paths:
+            - {path: "tests/behaviour/credential-refusal-redaction.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
@@ -209,7 +233,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile the tracker credential docs and record the release"
-      goal: "The current-truth pages state the missing and rejected credential mapping, the non-reading surfaces, and the lockstep changeset exists."
+      goal: "The current-truth pages state the missing and rejected credential mapping, the non-reading surfaces, the provider-client-seeds observation and the lockstep changeset exists."
       criteria: ["AC-05", "AC-06"]
       paths:
         - "doc/spec/features/feature-result-contract.md"
@@ -219,10 +243,11 @@ work:
         - "doc/spec/features/feature-workflow-family.md"
         - "doc/spec/features/feature-commit-primitive.md"
         - "doc/spec/features/feature-blockers.md"
+        - "doc/spec/features/feature-provider-client-seeds.md"
         - {path: ".changeset/gh-410-tracker-credential-missing-classification-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the result-contract, adapter-ports, closeout and scheduling pages with the missing and rejected credential mapping, and state the no-tracker-read fact on the workflow, commit and blockers pages."
+          action: "Reconcile the result-contract, adapter-ports, closeout and scheduling pages with the missing and rejected credential mapping, state the no-tracker-read fact on the workflow, commit and blockers pages, and amend the provider-client-seeds GitHub observation and closeout-relevant-reads paragraphs; the machine half of the table criterion runs through cmd-error-table-sync."
           paths:
             - "doc/spec/features/feature-result-contract.md"
             - "doc/spec/features/feature-adapter-ports.md"
@@ -231,7 +256,8 @@ work:
             - "doc/spec/features/feature-workflow-family.md"
             - "doc/spec/features/feature-commit-primitive.md"
             - "doc/spec/features/feature-blockers.md"
-          verify: [{gate: "doc-distribution-guard"}]
+            - "doc/spec/features/feature-provider-client-seeds.md"
+          verify: [{gate: "doc-distribution-guard"}, {cite: "cmd-error-table-sync"}]
         - id: "PH-03-S02"
           action: "Add the lockstep minor changeset for the five fixed packages."
           paths:
@@ -244,7 +270,8 @@ work:
         nextInputs: []
   commands:
     - {name: "cmd-github-closeout", spec: {argv: ["bun", "test", "tests/behaviour/providers/github-closeout.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/queue-reconcile-unreadable.test.ts", "tests/behaviour/queue-reconcile.test.ts", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/closeout-capsule-close.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/queue-reconcile-unreadable.test.ts", "tests/behaviour/queue-reconcile.test.ts", "tests/behaviour/mcp-read-parity.test.ts", "tests/behaviour/verify-change-state.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/closeout-capsule-close.test.ts", "tests/behaviour/preflight-typed-block.test.ts", "tests/structure/contract-production-composition.test.ts", "tests/behaviour/contract-cli-set.test.ts", "tests/behaviour/dispatch-admission-preflight.test.ts", "tests/behaviour/dispatch-admission-read-mapping.test.ts", "tests/behaviour/dispatch-admission-diagnostics.test.ts", "tests/behaviour/status-credential-prerequisite.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-error-table-sync", spec: {argv: ["bun", "test", "tests/checks/error-table-sync.test.ts", "tests/checks/contract-error-table.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["security", "contract"]
   removed: []
