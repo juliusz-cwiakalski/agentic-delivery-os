@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 42
-generatedBy: "contract revise@0.1.0"
+revision: 43
+generatedBy: "contract set@0.1.0"
 title: "A lane reads, greps and edits only inside its checkout"
 kind: "feature"
 milestone: "M4: Jaiship-native delivery"
@@ -50,8 +50,6 @@ facts:
      check: {kind: "read", target: ".github/workflows/ci.yml#jobs.verify-claude-build", observed: "The `verify-claude-build` job runs `./scripts/build-claude-plugin.sh --verbose`, stages `.ados-claude/` and fails with the stale-plugin error when the tree differs."}}
   - {id: "VFACT-12", statement: "The prompt-conformance scan reads a committed inventory of lifecycle prompts and their required and forbidden literals.",
      check: {kind: "read", target: "scripts/checks/prompt-conformance.ts#PROMPT_INVENTORY_PATH", observed: "`PROMPT_INVENTORY_PATH` is `tests/fixtures/prompt-inventory/lifecycle.json`; the inventory lists the lifecycle prompts including `pm.md`, `coder.md`, `contract-author.md`, `reviewer.md` and `runner.md`."}}
-  - {id: "VFACT-13", statement: "The state-location stanza is committed in every agent definition and in the built lifecycle prompt.",
-     check: {kind: "read", target: "packages/core/src/domain/dispatch-prompt.ts#buildLifecyclePrompt", observed: "The State detection section names the change folder's typed stores, the clone state root `~/.jaiship-state/**`, `.ai/memory/**` and `.ai/local/**`, and states that state is never searched for outside the change folder's declared discovery path and product roots."}}
   - {id: "VFACT-14", statement: "The committed acceptance fixture models the V2 permission ordering for the delivered read, grep and edit class.",
      check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts#evaluatePath", observed: "`evaluatePath` canonicalizes the target and checks it against `external_directory` first for read, grep and edit, naming the boundary; the header states the ordered last-match, wildcard and home-expansion semantics. The fixture is narrowed in PH-01 to drop the withdrawn glob, list and shell arms."}}
   - {id: "VFACT-15", statement: "Eight agent definitions declare their own permission lists, none declares an external_directory action, and four declare edit * allow.",
