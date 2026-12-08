@@ -1,11 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-437"
-revision: 1
-generatedBy: "blockers publish@0.1.0"
+revision: 2
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-55d6868002032d2d2b0edfaf593b8032"
+  key: "idem-147f0995d66dd644183b4360b14174db"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 2
+    text: "The preflight state cannot complete for GH-437: 'jaiship preflight GH-437' reports verdict=pass checks=7 misses=0, but the gate.outcome it records carries check typed-block status=skipped (the ticket carries no typed block), and packages/cli/src/production.ts gateVerdict requires every check verdict to be exactly pass, so preflightPassed reads met:false with reason 'the latest preflight gate failed' and 'workflow next' at state preflight appends nothing. Reproduced on three separate preflight runs (capsule sequences 7, 14 and 18, all with nonPass typed-block=skipped); every change whose ticket carries no typed block is blocked identically, and tests/behaviour/workflow-guard-completion.test.ts seeds only a pass entry so no test catches it. Fix options: (a) admit 'skipped' as non-blocking in gateVerdict and add a guard test that seeds a skipped entry, or (b) record a skipped check as a passing entry with a disclosure in the preflight edge. Decide whether the fix is minted as its own ticket or carried by this change's delivery."
+    owner: "juliusz-cwiakalski"
+    due: "PH-01"
+    raisedAt: "2026-12-08T21:00:46.551Z"
 questions:
   - ref: 1
     text: "Sign off the protected-path flag for GH-437 (T4): the change creates the repository surface map, which the map itself declares a protected path, and decision 38 lets a map-touching change widen a pattern and never narrow one. The contract carries protected-path and AC-05/AC-06 enforce it; this gate asks for the owner's signature on the map's first declared pattern set."
