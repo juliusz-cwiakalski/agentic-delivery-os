@@ -295,6 +295,50 @@ notes:
     type: decision
     date: "2026-12-08"
   - text: >-
+      The fold reached contract and then stopped at preflight on a product
+      defect, recorded as typed question ref 1 rather than worked around. With
+      the tracker credential supplied for the invocation, the diagnosisRecorded
+      fact was already true and the ticketBound fact flipped from unknown to
+      true; intake completed as fe8f8e9a5 (phase.transition intake complete
+      landed, 2026-12-08T21:05:51.021Z) and contract completed as 777fa8bda.
+      The preflight state then could not pass: the recorded gate outcome carries
+      seven checks with verdicts pass,pass,pass,pass,pass,pass,skipped, and the
+      guard fact preflightPassed requires every entry to be pass
+      (packages/cli/src/production.ts:9134), so a skipped typed-block check
+      computes false. The preflight's own verdict is pass with 0 misses over 131
+      checks and 53 of 53 commands, and its own source states that a missing or
+      malformed typed block "degrades visibly and fails nothing"
+      (packages/core/src/domain/preflight.ts:853-860). GH-378 carries no typed
+      block, so typed-block is always skipped and dor_check is unreachable on
+      build 197d32c for this ticket. Two consecutive reads reported
+      preflightPassed false with the reason "the latest preflight gate failed".
+      The PM took no shortcut: the guard was not edited, no state was reopened,
+      and the owner's ticket was not given a manufactured typed block. The
+      question was published on the change arm with a default so the lane could
+      still deliver its value, and it landed only on the third attempt as
+      e1977670f after two state.lock.busy refusals, because the shared fence was
+      being refreshed by sibling lanes rather than left stale.
+    type: blocker
+    date: "2026-12-08"
+  - text: >-
+      retro: three environment facts cost this lane most of its wall clock and
+      all of them are worth carrying to the next one. First, the product resolves
+      its tracker credential from the literal environment variable GITHUB_TOKEN
+      and has no anonymous fallback, while gh stores its own login separately; an
+      unset variable therefore makes every guard fact sourced from the tracker
+      read unknown, and an unknown guard records nothing while exiting 0, so the
+      symptom was a silent idle fold rather than a red one. A lane should assert
+      its tracker credential at start rather than discover it at its first guard.
+      Second, the state fence is per host and per project and is refreshed by the
+      holder, so a single 90 second backoff does not clear it while sibling lanes
+      write; the working remedy is to poll the fence to idleness and write inside
+      the gap, which succeeded first time once the fence was genuinely absent.
+      Third, preflight executes the cited gate, so measuring it costs tens of
+      minutes under concurrent lanes; a lane that needs it twice should budget
+      for that up front.
+    type: retro
+    date: "2026-12-08"
+  - text: >-
       Not this change, stated so the contract cannot absorb it silently. The
       diagnosis, the four causes and the required behaviours are all inside the
       ticket; what is out of scope is any second measurement path or a harness
