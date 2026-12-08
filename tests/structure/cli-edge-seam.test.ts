@@ -581,9 +581,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       "planPhaseForLifecycle",
       "createCommitCommandDefinition",
     ]);
-    expect(exported(`${CLI_DIR}/commands/phase.ts`)).toEqual([
-      "createPhaseCommandDefinition",
-    ]);
+    expect(exported(`${CLI_DIR}/commands/phase.ts`)).toEqual(["createPhaseCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/verify.ts`)).toEqual(["createVerifyCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/verify-gates.ts`)).toEqual([
       "createVerifyGatesHandler",
