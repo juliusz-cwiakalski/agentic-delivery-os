@@ -1426,5 +1426,52 @@ notes:
       and pnpm build and typecheck exit 0."
     type: info
     date: "2026-12-07"
+  - text: "CLI invocation correction applied under the owner instruction of 2026-12-08, from
+      the proposal at .ai/local/ceo/handoffs/2026-12-07-agent-prompt-tuning/
+      cli-invocation-correction.md. The ten agents and six command wrappers named
+      there each carry the canonical cli_invocation block verbatim as their first
+      body element, and every invocation is prefixed with the binary while a
+      reference keeps the family alone. Starting point was 202 backticked family
+      spans across the sixteen files and 67 cue-matching lines; the result is zero
+      cue lines and zero unprefixed invocations, with ten bare spans left, all
+      references in the permitted class. The plan diff promise is removed from
+      reviewer.md, review.md, review-deep.md and run-plan.md and replaced by the
+      disclosure rule, which is honest because the composed program cannot read the
+      repository diff (probe: plan diff GH-436 answers
+      input.value.rejected, repository diff could not be read). The phase word is
+      retired in ceo-assistant.md in its two places. The pinned PLAN_VALIDATE span
+      in contract-prompt-surfaces.test.ts gained the prefix and the property it
+      protects is unchanged. A static presence and non-vacuity guard was added to
+      definition-surface.test.ts with a planted-violation case, and a
+      case-insensitive backticked tripwire because the proposal's own regex was
+      case-sensitive and blind to the defect shape. The generated plugin was
+      regenerated from the canonical source, sixteen files changed, and two further
+      runs changed no byte. Validation: prompt conformance, help coverage,
+      v1-frontmatter, retired-phase-callers, forbidden-literals, privacy-literals,
+      vocabulary-prose, the definition-surface and prompt suites, and the composed
+      family help pages all green. Absorbed: all nine brief corrections and this
+      correction. Remaining: the plan-diff reader, disclosed and not repaired here;
+      the unprefixed nextCommand the tool itself prints, which the prompt rule
+      bridges until a later change fixes the producer; and the installed a8983f7
+      binary, which refuses the new families, so binary and definitions ship
+      together."
+    type: info
+    date: "2026-12-08"
+  - text: "F-5 disposition, review round 2. The finding asked to drop the dead
+      CommitCommandRuntime.phase port, the unused runPhaseCompleteForCommit export
+      and the stale edge comment. All three are done, in commit d7baab3f8, and the
+      whole battery is green after it. The file
+      packages/cli/src/commands/phase.ts was NOT deleted, and that is deliberate:
+      the delivered retirement check states that a test mounting the internal
+      command module directly belongs to the retained commit --phase seam and is
+      not the composed surface the check owns, and twenty-four undeclared suites
+      import the module, so deleting it would leave the behaviour battery red on
+      carriers no phase declares. The module remains the internal seam and the
+      retired family stays absent from the composed surface, which is what AC-23
+      asks. If it is ever to be removed physically, its carriers are declared and
+      its suites retired deliberately in one pass."
+    type: decision
+    date: "2026-12-08"
+
 
 
