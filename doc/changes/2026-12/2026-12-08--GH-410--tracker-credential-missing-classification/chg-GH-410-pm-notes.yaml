@@ -193,3 +193,18 @@ notes:
       change-arm question so the owner or CEO can decide its home.
     type: blocker
     date: "2026-12-08"
+  - text: >-
+      Resumed under CEO-agent user-delegated autonomous authority. The published
+      question ref 1 (the preflight guard defect) is answered by adopting its
+      default: fix the preflight guard in a separate change so a skipped check
+      does not fail preflightPassed (or an absent typed block records pass); do
+      not hand-edit events and do not add a typed block to force the fold. The
+      preflight-guard fix is minted separately as #473; the change-arm blockers
+      answer verb is broken (minted #474). The change-arm blockers clear path
+      clears only the blockers collection, not questions, so question ref 1 stays
+      recorded with its adopted default and needs no answer to proceed. The
+      workflow fold may stay stuck at preflight; the DoR is completed from plan
+      validate, preflight and lint change evidence. This lane remains prep-only:
+      no delivery, no sync, no PR.
+    type: decision
+    date: "2026-12-08"
