@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 21
-generatedBy: "contract add@0.1.0"
+revision: 22
+generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -351,8 +351,10 @@ work:
         - "packages/cli/src/commands/verify.ts"
         - "packages/cli/src/commands/verify-gates.ts"
         - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
         - "packages/mcp/src/commands/verify-artifact.ts"
         - "packages/mcp/src/commands/gate-report.ts"
+        - "packages/mcp/src/serve.ts"
         - {path: "tests/behaviour/context-bundle-light-coder.test.ts", edit: "add"}
         - {path: "tests/behaviour/workflow-shape.test.ts", edit: "add"}
         - {path: "tests/behaviour/verify-change-shape-variant.test.ts", edit: "add"}
@@ -376,7 +378,7 @@ work:
           action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision whose stored entry carries a record as phased"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S03"
-          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check, and carry the same derivation through every classifyVerifyDocument call site: verify change, verify gates, the production composition and the two MCP commands"
+          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check, and carry the same derivation and shape input through every classifyVerifyDocument call site: verify change, verify gates, the production composition and the two MCP commands, supplying it to the two MCP verify runtimes composed in packages/mcp/src/serve.ts (buildVerifyRuntime and buildGateRuntime for createToolset) and to the two CLI runtimes that createVerifyCommandRuntime and createVerifyGatesCommandRuntime build in packages/cli/src/edge.ts"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: ["PH-01"]
