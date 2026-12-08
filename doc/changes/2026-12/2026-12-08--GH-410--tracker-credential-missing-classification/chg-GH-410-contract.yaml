@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -221,7 +221,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A consumer of the adapter-local provider.payload.invalid with httpStatus for 401 or 403 is missed.", mitigation: "The acceptance inventory drives every tracker-reading acting surface, and merge and dispatch already map 401/403 to provider.auth.rejected."}
+    - {id: "RSK-02", statement: "Carrying the code without its domain kind lets queue reconcile return a config code under the provider kind and be contained at exit 2.", mitigation: "The queue edge resolves the code's declared domain kind and a test asserts exit 1."}
+    - {id: "RSK-03", statement: "The authored-red acceptance cases turn a later admission preflight red.", mitigation: "PH-01..PH-03 run in one invocation, the phase verifies use ts-typecheck until PH-03's ts-aggregate, and a resumed lane revises the expectation before admission."}
+    - {id: "RSK-04", statement: "A config-shaped summary is suppressed by the classifier, so the source is not named.", mitigation: "The refusal sets the trusted-refusal marker for config.credential.missing and a test asserts the source appears; provider.auth.rejected is not config-shaped."}
+    - {id: "RSK-05", statement: "A 403 that is not an auth rejection is classified as a rejected credential.", mitigation: "The ticket requires 401 and 403 to map to the credential failure; a 5xx or a transport failure stays provider.outage, and a rate limit is not 401 or 403."}
 notes:
   - {name: "credential-identities", readBy: ["coder", "reviewer"], text: "Two existing rows carry the credential failure: config.credential.missing (config, user, not_landed, user-validation, exit 1) for an absent or empty value, and provider.auth.rejected (provider, user, not_landed, user-validation, exit 1) for a 401 or 403. provider.payload.invalid is adapter-local at exit 2 and stays the identity for a malformed authenticated payload. The observation carries the code plus the identifier-only source, reason and remedy; the primitive get and send keep provider.payload.invalid with httpStatus, so merge and dispatch keep their delivered mapping. The closeout and queue reconcile refusal names the source (literal:GITHUB_TOKEN) and the operation; the config summary is forwarded only with the trusted-refusal marker. The queue edge must resolve the carried code's declared domain kind, because a config code under the provider kind is contained as fallback.internal at exit 2."}
   - {name: "acceptance-first-window", readBy: ["coder", "reviewer", "pm"], text: "PH-01, with executor acceptance-author, writes tests/acceptance/tracker-credential.acceptance.test.ts before PH-02 changes code. Those cases are red on the base for the GitHub defect and green after PH-02. The phase and step verifies use ts-typecheck until PH-03, whose verify is ts-aggregate; run PH-01..PH-03 in one invocation so the delivery admission is taken before the authored-red file exists. If a lane resumes at PH-02, the PM revises the verify expectation or records the authored-red window before admission. The zero-request proof uses the injected credential port and counting transport from tests/fixtures/dispatch/admission.ts, never a live token or network."}
