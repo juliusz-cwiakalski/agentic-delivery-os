@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-378"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-01856dff80b34fff2acad807372d7c68"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "The preflight state cannot pass on build 197d32c for a ticket that carries no typed block: the recorded preflight is verdict pass with 0 misses, but its seventh check typed-block is status skipped, and the workflow guard fact preflightPassed requires every gate entry to be verdict pass (packages/cli/src/production.ts:9134), so it computes false while packages/core/src/domain/preflight.ts:853-860 states a missing block fails nothing. The fold therefore cannot leave preflight and dor_check is unreachable. No gate was skipped, no state was reopened, and no ticket was edited to manufacture a typed block."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-08T21:41:59.097Z"
+    expires: "2026-12-15T00:00:00Z"
+    default: "Treat the preflight state as substantively passed on its own verdict (pass, 0 misses) and run the readiness review as the lane's deliverable; record the guard defect as a product finding for its own change rather than fixing it inside a prep-only lane."
+decisions: []
