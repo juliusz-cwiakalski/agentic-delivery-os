@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-410"
 revision: 4
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
 kind: "fix"
 milestone: "M4: Jaiship-native delivery"
@@ -219,7 +219,7 @@ work:
   commands:
     - {name: "cmd-github-closeout", spec: {argv: ["bun", "test", "tests/behaviour/providers/github-closeout.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["security", "contract"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A consumer of the adapter-local provider.payload.invalid with httpStatus for 401 or 403 is missed.", mitigation: "The acceptance inventory drives every tracker-reading acting surface, and merge and dispatch already map 401/403 to provider.auth.rejected."}
