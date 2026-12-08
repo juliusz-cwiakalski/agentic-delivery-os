@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-427"
-revision: 45
+revision: 46
 generatedBy: "contract set@0.1.0"
 title: "A lane's read, grep and edit tools stay inside its checkout"
 kind: "feature"
