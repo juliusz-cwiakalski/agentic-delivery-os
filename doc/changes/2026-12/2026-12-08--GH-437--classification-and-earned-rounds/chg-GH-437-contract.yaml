@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 24
+revision: 25
 generatedBy: "contract add@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -170,8 +170,8 @@ decisions:
    why: "The rows were declared with this delivery and the table's identity does not change when a declared row becomes reachable", consequences: ["feature-result-contract.md and feature-change-write-transaction.md stop calling the map verified-empty", "tests/checks/contract-error-table.test.ts and tests/checks/error-table-sync.test.ts move with the row"], status: "accepted"}
   - {id: "DEC-16", question: "Is the #154 tier selection superseded by a new record?", choice: "No new record: #154 is already closed as superseded by T1 and T4, and current truth states the three shapes; the delivered plan tier (full or lite) and the pm-notes variant stay and are not the change shape",
    why: "A supersession of a closed proposal needs no record, and the delivery vocabulary already carries the three shapes", consequences: ["No decision record is minted here", "The guides, the glossary and feature-plan-schema.md name the three shapes and keep the delivered tier and variant"], status: "accepted"}
-  - {id: "DEC-17", question: "Does the pre-code-reader ceiling rise to round 5 for this change, and on whose authority?", choice: "Yes: the ceiling rises to round 5 on the CEO's delegated autonomous authority (CEO-D-216), and round 5 is the recorded closing round; delivery proceeds on revision 22.",
-   why: "The round-5 verdict is READY with 0 material findings; the 3-round ceiling was consumed by contract-author revisions the first-of-a-kind contract grammar required, each closing all prior findings; rounds 4-5 added no deferred quality and no material finding is open.", consequences: ["Delivery proceeds on contract revision 22.", "The tool refused to record the raise itself: review rounds allowed --allow answered commit.staging-blocked-untracked on 2026-12-09 because the staging set was empty.", "No review record and no capsule event was hand-edited; this decision and the pm-notes carry the raise.", "The tool's own rounds answer still reads ceiling 3 and round 5 past the ceiling, so the record and the tool answer must both be read."], status: "accepted"}
+  - {id: "DEC-17", question: "Does the pre-code-reader ceiling rise to round 5 for this change, and on whose authority?", choice: "Yes: the ceiling rises to round 5 on the CEO's delegated autonomous authority (CEO-D-216), and round 5 is the recorded closing round; delivery proceeds on this contract.",
+   why: "The round-5 verdict is READY with 0 material findings; the 3-round ceiling was consumed by contract-author revisions the first-of-a-kind contract grammar required, each closing all prior findings; rounds 4-5 added no deferred quality and no material finding is open.", consequences: ["Delivery proceeds on this contract.", "The tool recorded the raise: the directed review rounds allowed --allow landed as commit 913d21067, its reason wrapped so the longest footer line is 82 characters.", "Three refusals preceded it: commit.staging-blocked-untracked on an empty write set, then commit.commitlint-failed on footer-max-line-length, then success.", "The tool's flag-less rounds answer still reads allowed=no with ceiling 3, because it reads the round against the ceiling, not a recorded raise.", "The raise is evidenced by that commit and its footer; no review record and no capsule event was hand-edited."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "What is the thin-coverage threshold?",
    default: "surfaceMap.thinCoverageBelow defaults to 0.6 and is overridable per repository"}
