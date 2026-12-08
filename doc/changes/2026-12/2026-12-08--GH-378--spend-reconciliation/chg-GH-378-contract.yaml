@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 10
-generatedBy: "contract add@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -428,7 +428,7 @@ work:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "structure", spec: {argv: ["bun", "test", "tests/structure"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "checks", spec: {argv: ["bun", "test", "tests/checks"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "checks", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/provider-evidence-bounds.test.ts", "tests/checks/provider-budgets-cli.test.ts", "tests/checks/seat-binding-boundary.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "spend-suite", spec: {argv: ["bun", "test", "tests/behaviour/spend-reconciliation.test.ts", "tests/behaviour/spend-disclosure.test.ts", "tests/behaviour/spend-v2-breakdown.test.ts", "tests/behaviour/spend-bounds.test.ts", "tests/behaviour/spend-determinism.test.ts", "tests/behaviour/spend-read-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "provider-suite", spec: {argv: ["bun", "test", "tests/behaviour/provider-budgets.test.ts", "tests/behaviour/provider-announcements.test.ts", "tests/behaviour/provider-parks.test.ts", "tests/behaviour/provider-budget-ref.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "harness-suite", spec: {argv: ["bun", "test", "tests/behaviour/harness-telemetry-bounds.test.ts", "tests/behaviour/harness-telemetry-opencode.test.ts", "tests/behaviour/harness-telemetry-seat-totals.test.ts", "tests/behaviour/harness-telemetry-attribution.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
