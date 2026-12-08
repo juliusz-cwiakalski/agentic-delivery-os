@@ -188,3 +188,16 @@ notes:
       and not the artifacts'."
     type: info
     date: "2026-12-09"
+  - text: "Ceiling raise landed, superseding the refusal narrative above. The directed
+      raise was refused three times in sequence: commit.staging-blocked-untracked on an
+      empty write set, then commit.commitlint-failed on footer-max-line-length once a
+      pending lint gate event made the staging set non-empty, and then it landed with
+      the same reason wrapped to footer-sized lines (longest footer line 82 characters)
+      as commit 913d21067 'chore(GH-437): review round 5 allowed'. The flag-less
+      'review rounds allowed --round 5' answer still reads allowed=no with ceiling 3,
+      because it reads the round against the ceiling and does not consult a recorded
+      raise; the raise is evidenced by that commit and its footer. DEC-17 was corrected
+      to state exactly this (contract revision 25) instead of claiming the tool refused
+      the raise. No review record and no capsule event was hand-edited."
+    type: decision
+    date: "2026-12-09"
