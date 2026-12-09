@@ -4181,12 +4181,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (observation.observation === "not-found") {
             return { ok: true, kind: "not-found" };
           }
+          const failureCode =
+            observation.observation === "invalid" && observation.code !== undefined
+              ? observation.code
+              : "provider.outage";
+          // GH-410: a credential failure carries the declared identifier-only
+          // source, so the queue edge renders a source-named refusal even when
+          // the injection seam's port carries no projection.
+          const credentialCode =
+            failureCode === "config.credential.missing" ||
+            failureCode === "provider.auth.rejected";
           return {
             ok: false,
-            failureCode:
-              observation.observation === "invalid" && observation.code !== undefined
-                ? observation.code
-                : "provider.outage",
+            failureCode,
+            ...(credentialCode && truthReadReference !== undefined
+              ? { source: credentialSourceIdentity(truthReadReference.sourceKey) }
+              : {}),
           };
         },
       },
@@ -4690,7 +4700,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
 
     const closeoutBase = createCloseoutComposition({
       workspaceId,
-      provider: { kind: "github", client },
+      provider: {
+        kind: "github",
+        client,
+        // GH-410: the identifier-only declared source identity, threaded so a
+        // closeout credential refusal names the source even when the injected
+        // port carries no projection.
+        ...(truthReadReference === undefined
+          ? {}
+          : { credentialSource: credentialSourceIdentity(truthReadReference.sourceKey) }),
+      },
       git: gitBranches,
       store,
       nowIso,

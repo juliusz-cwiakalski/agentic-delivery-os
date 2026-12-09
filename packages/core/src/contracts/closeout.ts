@@ -15,6 +15,7 @@ import type {
   CloseoutCapsuleData,
   CloseoutResidueItem,
 } from "./capsule.js";
+import type { CredentialFailureProjection } from "./credentials.js";
 import type { HarnessResult, HarnessSeatBinding } from "./harness.js";
 import type {
   HarnessCaptureAbsenceCount,
@@ -414,6 +415,12 @@ export type CloseoutReadObservation<T> =
       readonly detail: string;
       /** A preserved classified identity (e.g. a credential/config failure). */
       readonly code?: string;
+      /**
+       * The identifier-only credential projection carried beside a preserved
+       * credential identity (GH-410): the source, reason and fixed remedy, never
+       * the material. Absent for a payload failure or an HTTP/transport fault.
+       */
+      readonly credential?: CredentialFailureProjection;
     };
 
 /**
@@ -433,7 +440,14 @@ export type CloseoutReverseDependentObservation<T> =
   | { readonly observation: "no-surface" }
   | { readonly observation: "not-found" }
   | { readonly observation: "unavailable" }
-  | { readonly observation: "invalid"; readonly detail: string };
+  | {
+      readonly observation: "invalid";
+      readonly detail: string;
+      /** A preserved classified identity (e.g. a credential/config failure). */
+      readonly code?: string;
+      /** The identifier-only credential projection carried beside the code. */
+      readonly credential?: CredentialFailureProjection;
+    };
 
 /** The flat `write-work-item` canonical argument object (DM-5, PIN-4). */
 export type CloseoutLabelArguments = {
