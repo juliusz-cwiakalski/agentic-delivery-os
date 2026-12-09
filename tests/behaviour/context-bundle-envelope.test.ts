@@ -122,4 +122,54 @@ describe("TC-01 the bundle envelope", () => {
     });
     expect(bundle.missing.map((entry) => entry.section).sort()).toEqual(["handover", "ticket"]);
   });
+
+  test("the header shape follows the contract's own derivation", () => {
+    const phaseAt = (index: number): ContractWorkPhase => ({
+      ...phase,
+      id: `PH-0${String(index)}`,
+    });
+    const bundleFor = (document: ContractDocument) =>
+      buildContextBundle({ document, role: "coder", state: "delivery" });
+    const onePhase = bundleFor(makeDocument());
+    expect(onePhase.header.shape).toBe("light");
+
+    const twoPhases = bundleFor({
+      ...makeDocument(),
+      work: { phases: [phaseAt(1), phaseAt(2)], commands: [] },
+    });
+    // Two phases stay below the phased threshold; only three or more phase it.
+    expect(twoPhases.header.shape).toBe("light");
+
+    const threePhases = bundleFor({
+      ...makeDocument(),
+      work: { phases: [phaseAt(1), phaseAt(2), phaseAt(3)], commands: [] },
+    });
+    expect(threePhases.header.shape).toBe("phased");
+
+    const flagged = bundleFor({
+      ...makeDocument(),
+      flags: { active: ["security"], removed: [], risks: [] },
+    });
+    expect(flagged.header.shape).toBe("flagged");
+
+    const decided = bundleFor({
+      ...makeDocument(),
+      decisions: {
+        taken: [
+          {
+            id: "DEC-01",
+            question: "q",
+            choice: "c",
+            why: "w",
+            consequences: [],
+            status: "accepted",
+            record: "ADR-0007",
+          },
+        ],
+        openQuestions: [],
+      },
+    });
+    // A decision that needed a record reads phased, so the ordering holds.
+    expect(decided.header.shape).toBe("phased");
+  });
 });

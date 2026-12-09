@@ -28,11 +28,20 @@ import {
   warningForBundle,
 } from "./bundle-measures.js";
 import { sha256Hex } from "./sha256.js";
+import { deriveWorkflowShape } from "./workflow-state.js";
 
 /** The ticket input a bundle carries, when the tracker was read (AC-01). */
 export type ContextBundleTicket = {
   readonly title?: string;
   readonly body?: string;
+  /** The ticket's typed block: the checks the card must leave with obligations (AC-07). */
+  readonly checks?: readonly ContextBundleTicketCheck[];
+};
+
+/** One check a ticket's typed block names, as the preflight reads it (AC-07). */
+export type ContextBundleTicketCheck = {
+  readonly id: string;
+  readonly statement: string;
 };
 
 /** The five declared bundle inputs plus the optional beside-the-contract facts. */
@@ -55,21 +64,58 @@ export type ContextBundleBuildInput = {
   readonly shape?: ContextBundleShape;
 };
 
-/** The shape of a bundle: phased when several phases, flagged when flags, else light. */
+/**
+ * The shape of a bundle: the contract's shape, with the served flags as the
+ * input. The served set is intersected with the contract's declared flags, so
+ * the derivation reads typed flag names and the header still prints what the
+ * caller served.
+ */
 export const contextBundleShapeOf = (
   document: ContractDocument,
   flags: readonly string[],
-): ContextBundleShape => {
-  if (document.work.phases.length > 1) return "phased";
-  if (flags.length > 0) return "flagged";
-  return "light";
-};
+): ContextBundleShape =>
+  deriveWorkflowShape({
+    ...document,
+    flags: {
+      ...document.flags,
+      active: document.flags.active.filter((flag) => flags.includes(flag)),
+    },
+  });
 
 const phaseOf = (
   document: ContractDocument,
   phaseId: string | undefined,
 ): ContractWorkPhase | undefined =>
   phaseId === undefined ? undefined : document.work.phases.find((phase) => phase.id === phaseId);
+
+/**
+ * Whether the card covers one ticket check (AC-07).
+ *
+ * The join is the preflight's declared textual one: the check's identifier or
+ * statement appears in an obligation's establishing text, observable, predicate
+ * or test, in a criterion's statement, or in a fact's statement. It is a join
+ * over typed values, never a model call.
+ */
+const cardCoversCheck = (document: ContractDocument, check: ContextBundleTicketCheck): boolean => {
+  const haystack = [
+    ...document.proofs.obligations.flatMap((obligation) => [
+      obligation.establishes,
+      obligation.observable,
+      obligation.predicate,
+      obligation.test ?? "",
+    ]),
+    ...document.criteria.map((criterion) => criterion.statement),
+    ...document.facts.map((fact) => fact.statement),
+  ];
+  return haystack.some((text) => text.includes(check.id) || text.includes(check.statement));
+};
+
+/** The first ticket check the card leaves without an obligation, if any. */
+const uncoveredCheckOf = (
+  document: ContractDocument,
+  checks: readonly ContextBundleTicketCheck[] | undefined,
+): ContextBundleTicketCheck | undefined =>
+  checks === undefined ? undefined : checks.find((check) => !cardCoversCheck(document, check));
 
 /**
  * The ordered section set for a role at a phase.
@@ -135,16 +181,29 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
   const shape = input.shape ?? contextBundleShapeOf(input.document, flags);
   const sections = selectBundleSections(input.role, input.document, input.phase);
   const values = contextSectionValues(input);
-  const missing: ContextBundleMissingItem[] = sections
+  const uncovered =
+    shape === "light" && input.role === "coder"
+      ? uncoveredCheckOf(input.document, input.ticket?.checks)
+      : undefined;
+  const served = uncovered === undefined ? sections : [];
+  const missing: ContextBundleMissingItem[] = served
     .filter((section) => values[section] === undefined)
     .map((section) => ({ section, reason: missingReasonOf(section) }));
   const contentLines = Object.fromEntries(
-    sections
+    served
       .filter((section) => values[section] !== undefined)
       .map((section) => [section, bundleSectionLines(section, values[section])]),
   );
   const measures = computeBundleMeasures(contentLines, input.document.criteria);
   const warning = warningForBundle(measures, shape, contentLines);
+  const refusal =
+    uncovered === undefined
+      ? undefined
+      : {
+          code: "change.coverage.missing" as const,
+          check: uncovered.id,
+          detail: `the card leaves the ticket check ${uncovered.id} without an obligation`,
+        };
   const headerWithoutHash = {
     shape,
     flags,
@@ -154,15 +213,22 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
     revision: input.document.revision,
   };
   const bundle = `sha256:${sha256Hex(
-    JSON.stringify({ header: headerWithoutHash, sections, missing, measures }),
+    JSON.stringify({
+      header: headerWithoutHash,
+      sections: served,
+      missing,
+      measures,
+      ...(refusal === undefined ? {} : { refusal }),
+    }),
   )}`;
   return {
     schemaVersion: CONTEXT_BUNDLE_SCHEMA_ID,
     header: { ...headerWithoutHash, bundle },
-    sections,
+    sections: served,
     missing,
     measures,
     ...(warning === undefined ? {} : { warning }),
+    ...(refusal === undefined ? {} : { refusal }),
   };
 };
 

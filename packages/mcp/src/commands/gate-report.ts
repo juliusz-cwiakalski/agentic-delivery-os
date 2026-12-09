@@ -36,6 +36,7 @@ import {
   VERIFY_GATES_SCHEMA_VERSION,
   type VerifyGatesReport,
   type VerifySuiteMapRead,
+  type WorkflowShape,
 } from "@delivery-os/core/contracts";
 import { failureFromValue, type McpToolResult } from "../output/payload.js";
 
@@ -82,6 +83,12 @@ export type GateReportToolRuntime = {
   readonly readWorkItem: (changeRef: string) => Promise<VerifyGatesReadResult<VerifyGatesWorkItem>>;
   /** The one bounded configuration-document read (GH-300 DM-9); absent = undeclared. */
   readonly readSuiteMap?: () => VerifySuiteMapRead;
+  /**
+   * The contract shape read (AC-16); it decides the lifecycle required phase set
+   * only when the pm-notes declares no variant. Absent keeps the delivered
+   * `full` fallback.
+   */
+  readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
 };
 
 const GRAMMAR_SUMMARY = "result=failed; variant=unknown; missing=-";
@@ -91,8 +98,12 @@ const lifecycleEvaluation = (
   changeRef: string,
 ): VerifyGatesFacts["lifecycle"]["evaluation"] => {
   const read = runtime.readLifecycle(changeRef);
+  const shape = runtime.readShape?.(changeRef);
   const document = read.document.ok
-    ? classifyVerifyDocument({ ok: true, value: read.document.value })
+    ? classifyVerifyDocument(
+        { ok: true, value: read.document.value },
+        shape === undefined ? {} : { shape },
+      )
     : read.document.reason === "missing"
       ? {
           ok: false as const,
@@ -100,10 +111,13 @@ const lifecycleEvaluation = (
           code: "lint.target.missing",
           summary: GRAMMAR_SUMMARY,
         }
-      : classifyVerifyDocument({
-          ok: false,
-          parseFailure: read.document.parseFailure,
-        });
+      : classifyVerifyDocument(
+          {
+            ok: false,
+            parseFailure: read.document.parseFailure,
+          },
+          shape === undefined ? {} : { shape },
+        );
   return EvaluateVerifyChange({
     changeRef,
     document,

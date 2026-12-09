@@ -22,6 +22,7 @@ import type {
   PhaseTransitionOperation,
   StateJsonValue,
   StateStorePort,
+  WorkflowShape,
 } from "../../packages/core/src/contracts/index";
 import {
   appendPhaseTransition,
@@ -368,6 +369,11 @@ export type VerifyHarnessOptions = {
   readonly throwOnMutation?: boolean;
   readonly runId?: string;
   readonly ticks?: readonly [number, number];
+  /**
+   * The contract shape the runtime reports (AC-16). Absent leaves the runtime's
+   * shape read answering nothing, so the delivered `full` fallback stands.
+   */
+  readonly shape?: WorkflowShape;
 };
 
 export type VerifyHarness = {
@@ -412,6 +418,9 @@ export const createVerifyHarness = (options: VerifyHarnessOptions = {}): VerifyH
         fs: verifyFileSystemFacts,
       });
     },
+    // AC-16: the harness can supply the contract shape, so a suite reads the
+    // required set the shipped composition derives.
+    ...(options.shape === undefined ? {} : { readShape: () => options.shape }),
     readRegistry: (changeRef) => {
       recorder.calls.push("readRegistry");
       const read = readChangeTransitionsTolerant(guarded.store, changeRef);

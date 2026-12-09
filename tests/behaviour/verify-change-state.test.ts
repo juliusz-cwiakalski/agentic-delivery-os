@@ -334,3 +334,32 @@ describe("TC-VGATES-016/017/062 structured state failures (DM-15)", () => {
     }
   });
 });
+
+describe("TC-VERIFY-010 the shape-derived set survives a state failure", () => {
+  test("a light change's absent variant stays lite when the registry read fails", async () => {
+    const target = readFixture("lite/complete-absent.yaml")
+      .split("\n")
+      .filter((line) => !line.startsWith("variant:"))
+      .join("\n");
+    const state = createVerifyState();
+    try {
+      seed(state, false);
+      corruptHeaderVersion(state.identity);
+      const harness = createVerifyHarness({ targetText: target, state, shape: "light" });
+      try {
+        const run = await harness.run(["change", REF]);
+        expect(run.exitCode).toBe(2);
+        const error = (run.envelope as { error: Record<string, unknown> }).error;
+        expect(error.code).toBe("state.schema.mismatch");
+        // The derived variant names the lite set, never the delivered full one.
+        expect(
+          String(error.summary).startsWith("result=state-unverified; variant=lite; missing=-"),
+        ).toBe(true);
+      } finally {
+        harness.cleanup();
+      }
+    } finally {
+      state.cleanup();
+    }
+  });
+});

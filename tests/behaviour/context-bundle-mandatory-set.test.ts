@@ -10,8 +10,11 @@ import {
   type ContractDocument,
   type ContractWorkPhase,
 } from "../../packages/core/src/contracts/index";
+import {
+  buildContextBundle,
+  selectBundleSections,
+} from "../../packages/core/src/domain/context-bundle";
 import { parseContractValue } from "../../packages/core/src/domain/contract-document";
-import { selectBundleSections } from "../../packages/core/src/domain/context-bundle";
 
 const basePhase = (overrides: Partial<ContractWorkPhase> = {}): ContractWorkPhase => ({
   id: "PH-02",
@@ -76,6 +79,49 @@ describe("AC-01 the mandatory set is held by the tool", () => {
     const sections = selectBundleSections("coder", makeDocument(phase), "PH-02");
     expect(sections).toContain("notes");
     expect(sections).not.toContain("facts");
+  });
+
+  test("a refused card serves no section rather than a reduced set", () => {
+    const document: ContractDocument = {
+      ...makeDocument(basePhase()),
+      criteria: [{ id: "AC-01", type: "example", statement: "the export prints JSON" }],
+      proofs: {
+        obligations: [
+          {
+            id: "PROOF-01",
+            criterion: "AC-01",
+            establishes: "the export prints JSON",
+            observable: "one document",
+            predicate: "one JSON document",
+            method: "test",
+            notProven: "nothing",
+            test: "TC-01",
+            expectedOnBase: "green",
+            requiredForMerge: true,
+          },
+        ],
+        tests: [{ id: "TC-01", path: "tests/x.test.ts", case: "the export prints JSON" }],
+      },
+    };
+    const bundle = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+      ticket: {
+        title: "GH-436",
+        body: "a script parses progress lines",
+        checks: [
+          { id: "CHK-01", statement: "the export prints JSON" },
+          { id: "CHK-02", statement: "the import takes the same flag" },
+        ],
+      },
+    });
+    expect(bundle.refusal?.check).toBe("CHK-02");
+    // The tool-held set is not partially served: a refused bundle carries none
+    // of it, so no reader starts on a card that does not cover the ticket.
+    expect(bundle.sections).toEqual([]);
+    expect(bundle.missing).toEqual([]);
   });
 });
 

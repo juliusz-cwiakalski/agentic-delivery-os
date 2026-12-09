@@ -284,6 +284,16 @@ notes:
       version delivery.surface-map.v1#bf1ce086, reported and never blocked."
     type: info
     date: "2026-12-09"
+  - text: "Step ledger completed for the landed phases. PH-02: S01 9a6c84bee, S02
+      0a1621292, S03 7f0efe984, S04 e26cf7c0b, S05 cbb0d3ee4. PH-03: S01 6c8efb6b5,
+      S02 124a61ef4, S03 31b5d2ffd, S04 02c1a6be3 with the confirmed handover under
+      change.handover.v1 (905 bytes, nextInputs naming the replay's 43 of 50 flagged
+      share at delivery.surface-map.v1#bf1ce086). The tree is clean. One step write took
+      about 48 minutes on its own: that is tool latency from the admission preflight
+      re-run that #473 forces at the preflight state, not lock contention, so a later
+      lane should not poll the fold while a step write is in flight."
+    type: info
+    date: "2026-12-09"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)

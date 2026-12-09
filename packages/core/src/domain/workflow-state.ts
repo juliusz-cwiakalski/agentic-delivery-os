@@ -165,13 +165,28 @@ export const mergeWorkflowTransitions = (
   };
 };
 
-/** The shape a contract implies (15 part 3): phases first, then flags. */
+/** The phase count at which a change is phased, three or more (AC-01). */
+const WORKFLOW_PHASED_PHASE_COUNT = 3;
+
+/** Whether a stored decision carries the record it needed (AC-01). */
+const decisionNeedsRecord = (document: ContractDocument): boolean =>
+  document.decisions.taken.some(
+    (decision) => typeof decision.record === "string" && decision.record.length > 0,
+  );
+
+/**
+ * The shape a contract implies (15 part 3, AC-01): three or more phases first,
+ * then an active flag, then a decision whose stored entry carries a record —
+ * which needs the pre-code reading — and light otherwise.
+ */
 export const deriveWorkflowShape = (document: ContractDocument): WorkflowShape =>
-  document.work.phases.length >= 3
+  document.work.phases.length >= WORKFLOW_PHASED_PHASE_COUNT
     ? "phased"
     : document.flags.active.length > 0
       ? "flagged"
-      : "light";
+      : decisionNeedsRecord(document)
+        ? "phased"
+        : "light";
 
 /** The folded workflow state and the states it records as completed. */
 export type WorkflowFold = {

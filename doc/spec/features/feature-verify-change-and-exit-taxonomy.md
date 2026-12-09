@@ -61,12 +61,12 @@ The handler owns no stream writes and no exit codes: it returns `data` or `error
 
 ### Variant-aware required sets
 
-Verification checks the declared variant's phase set, never a hardcoded eleven. The effective variant and required set come from the pinned pm-notes contracts data (`PM_NOTES_VARIANT_VALUES`, `PM_NOTES_DEFAULT_VARIANT`, `PM_NOTES_REQUIRED_PHASES_BY_VARIANT`); verify declares no separate phase table.
+Verification checks the declared variant's phase set, never a hardcoded eleven. A declared `variant` wins. When the pm-notes declares no variant, the change contract's shape decides: a `light` contract requires the `lite` set and omits `dor_check`, and a `flagged` or `phased` contract the `full` set. A change with no readable contract keeps the delivered `full` fallback. The effective variant and required set come from the pinned pm-notes contracts data (`PM_NOTES_VARIANT_VALUES`, `PM_NOTES_DEFAULT_VARIANT`, `PM_NOTES_REQUIRED_PHASES_BY_VARIANT`); verify declares no separate phase table. Every surface that classifies the document — `verify change`, `verify gates`, the production composition and the two MCP verify commands — reads the same shape derivation, so one change never yields two required sets.
 
 | Effective variant | Declaration in pm-notes | Required phases, in evaluation order |
 |---|---|---|
-| `full` | `variant` absent, or `variant: full` | `clarify_scope`, `specification`, `test_planning`, `delivery_planning`, `dor_check`, `delivery`, `system_spec_update`, `review_fix`, `quality_gates`, `dod_check`, `pr_creation` |
-| `lite` | `variant: lite` | `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` |
+| `full` | `variant: full`, or `variant` absent on a `flagged` or `phased` contract | `clarify_scope`, `specification`, `test_planning`, `delivery_planning`, `dor_check`, `delivery`, `system_spec_update`, `review_fix`, `quality_gates`, `dod_check`, `pr_creation` |
+| `lite` | `variant: lite`, or `variant` absent on a `light` contract | `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` |
 | unknown | any other string value | none; classified `lint.variant.unknown` |
 | invalid type | non-string `variant` | none; classified `lint.notes.malformed` |
 

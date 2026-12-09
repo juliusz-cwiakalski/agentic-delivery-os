@@ -172,7 +172,6 @@ import {
   type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
   type CoverageFileFact,
-  type DeliveredChangeFact,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
@@ -184,6 +183,7 @@ import {
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   type DaemonComposition,
+  type DeliveredChangeFact,
   type DispatchArtifactFacts,
   type DispatchLedgerFacts,
   type DispatchPeakWatchPorts,
@@ -198,6 +198,7 @@ import {
   declaredBindingEntries,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
+  deriveWorkflowShape,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
@@ -210,11 +211,17 @@ import {
   evaluateSeatBindingCoverage,
   executeDispatchStop,
   foldDispatchHandover,
+  foldFindings,
+  foldStepState,
+  foldWorkflowState,
   globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
   type HostIndexRootProbe,
+  handoverEntryOf,
   harnessAgentIdentityViolation,
+  isLargeChange,
+  isRunInFlight,
   joinFigures,
   joinSpendByRunId,
   LANE_DEFAULTS,
@@ -243,6 +250,7 @@ import {
   measurementMissingSource,
   measurementSeats,
   measurementStatus,
+  mergeWorkflowTransitions,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
@@ -258,6 +266,7 @@ import {
   type ProjectsScopeFailure,
   parseCapsuleEvents,
   parseContractDocument,
+  parseHandoverValue,
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
@@ -267,6 +276,7 @@ import {
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
+  previousPhaseOf,
   projectGroupDeclared,
   projectGroupEntry,
   projectGroupMemberEntry,
@@ -285,9 +295,7 @@ import {
   readDispatchGate,
   readDispatchHandover,
   readDispatchLaneSyncs,
-  isRunInFlight,
   readDispatchLanes,
-  runObservationOf,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
@@ -310,12 +318,14 @@ import {
   resolveProjectGroupMember,
   resolveQueueSettings,
   reversibilityOf,
+  reviewRoundsAllowed,
   runChangeMigrate,
   runChangeWrite,
   runContractWrite,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
+  runObservationOf,
   runPreflight,
   runStateApply,
   type SeatBindingCoverage,
@@ -339,34 +349,24 @@ import {
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
-  deriveWorkflowShape,
-  foldFindings,
-  foldStepState,
-  foldWorkflowState,
-  handoverEntryOf,
-  isLargeChange,
-  mergeWorkflowTransitions,
-  parseHandoverValue,
-  previousPhaseOf,
-  reviewRoundsAllowed,
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
+  type WorkspaceLocatedMember,
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
-  type WorkspaceLocatedMember,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
-import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
 import type {
+  CapsuleProducerRequest,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
+  WorkflowShape,
 } from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
-  CONTRACT_SCHEMA_ID,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleEvent,
   type CapsuleEventKind,
@@ -380,6 +380,7 @@ import {
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
+  CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
   type ConfigNodeOrigins,
@@ -488,9 +489,9 @@ import {
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
   VERIFY_GATES_CI_RUN_LIMIT,
-  type WorkItem,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
+  type WorkItem,
 } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
@@ -3420,10 +3421,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     });
 
     const plan = createPlanCommandRuntime({ changesDirectory, fs: notesFs });
+    // AC-16: the verifier's required phase set derives from the contract shape
+    // when the pm-notes declares no variant, so every verify surface reads the
+    // one stored-contract shape. The closure resolves `contractRead` at call
+    // time, after composition.
+    const workflowShapeOf = (changeRef: string): WorkflowShape | undefined => {
+      const read = contractRead(changeRef);
+      return read.ok ? deriveWorkflowShape(read.document) : undefined;
+    };
     const verifyRuntime = createVerifyCommandRuntime({
       store,
       changesDirectory,
       fs: notesFs,
+      readShape: workflowShapeOf,
     });
     const readChangeFolder = (changeRef: string): string | undefined =>
       relativeChangeFolder({
@@ -4256,6 +4266,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       github: { instance, credentials, transport },
       nowMs,
       readSuiteMap,
+      readShape: workflowShapeOf,
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates
       // runtime's append seam, so the record the handler computes is the
@@ -5260,8 +5271,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /** The verify-change ledger outcome for the ref, over the real notes and ledger. */
     const readVerifyOutcome = (changeRef: string): DeliveryResultToken => {
       const notes = verifyRuntime.readPmNotes(changeRef);
+      const shape = workflowShapeOf(changeRef);
       const document: VerifyDocumentClassification = notes.ok
-        ? classifyVerifyDocument({ ok: true, value: notes.value })
+        ? classifyVerifyDocument(
+            { ok: true, value: notes.value },
+            shape === undefined ? {} : { shape },
+          )
         : notes.reason === "missing"
           ? {
               ok: false,
@@ -5269,7 +5284,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               code: "lint.target.missing",
               summary: "result=failed; variant=unknown; missing=-",
             }
-          : classifyVerifyDocument({ ok: false, parseFailure: notes.parseFailure });
+          : classifyVerifyDocument(
+              { ok: false, parseFailure: notes.parseFailure },
+              shape === undefined ? {} : { shape },
+            );
       return EvaluateVerifyChange({
         changeRef,
         document,
