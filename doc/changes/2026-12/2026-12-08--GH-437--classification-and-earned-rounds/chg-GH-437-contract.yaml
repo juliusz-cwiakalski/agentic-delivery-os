@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 27
+revision: 28
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -353,6 +353,8 @@ work:
         - "packages/core/src/domain/workflow-state.ts"
         - "packages/core/src/contracts/workflow.ts"
         - "packages/cli/src/commands/phase.ts"
+        - "packages/cli/src/commands/context.ts"
+        - "packages/cli/src/output/context-text.ts"
         - "packages/core/src/domain/pm-notes-lint.ts"
         - "packages/core/src/domain/verify-change.ts"
         - "packages/cli/src/commands/verify.ts"
@@ -374,12 +376,13 @@ work:
         - {path: "tests/fixtures/verify-change/phased-no-variant/pm-notes.yaml", edit: "add"}
         - "tests/behaviour/context-bundle-mandatory-set.test.ts"
         - "tests/behaviour/context-bundle-envelope.test.ts"
+        - "tests/behaviour/config-schema.test.ts"
         - "doc/spec/features/feature-context-bundle.md"
         - "doc/spec/features/feature-workflow-family.md"
         - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
       steps:
         - id: "PH-04-S01"
-          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation"
+          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation, and render the refusal in the human output of `context bundle`, naming the uncovered ticket check, so the light reader sees it without the machine payload"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
           action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision whose stored entry carries a record as phased"
