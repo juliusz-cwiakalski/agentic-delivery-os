@@ -57,6 +57,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isReviewFindingId",
     "nextFindingId",
   ],
+  "core/src/domain/flag-proposal.ts": [
+    "FLAG_PROPOSAL_SOURCES",
+    "matchesSurfacePattern",
+    "parseLcovCoverage",
+    "proposeFlags",
+  ],
   "core/src/domain/review-rounds.ts": [
     "REVIEW_READERS",
     "isLargeChange",
@@ -546,6 +552,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "contractFormTemplate",
     "renderContractFormText",
     "renderContractIdsText",
+    "renderContractProposalText",
     "renderContractShowText",
   ],
   "cli/src/commands/daemon.ts": ["createDaemonCommandDefinition"],

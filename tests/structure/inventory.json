@@ -203,6 +203,7 @@
     "src/domain/event-projection.ts",
     "src/domain/handover-draft.ts",
     "src/domain/finding-lifecycle.ts",
+    "src/domain/flag-proposal.ts",
     "src/domain/harness-canonical.ts",
     "src/domain/harness-capability.ts",
     "src/domain/harness-classify.ts",

@@ -613,6 +613,21 @@ export {
   type SurfaceMapParseResult,
   type SurfaceMapPatternFlag,
 } from "./contracts/surface-map.js";
+// The stateless flag proposal (GH-437 PH-02; AC-02, AC-15): the map, the
+// declared paths and the history and coverage facts in, each proposed flag and
+// its source out.
+export {
+  type CoverageFileFact,
+  type DeliveredChangeFact,
+  FLAG_PROPOSAL_SOURCES,
+  type FlagProposal,
+  type FlagProposalInput,
+  type FlagProposalOutcome,
+  type FlagProposalSource,
+  matchesSurfacePattern,
+  parseLcovCoverage,
+  proposeFlags,
+} from "./domain/flag-proposal.js";
 export {
   actionOpenDays,
   evaluateActionAging,

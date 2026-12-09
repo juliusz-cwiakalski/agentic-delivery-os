@@ -15,6 +15,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -24,6 +25,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -169,6 +171,8 @@ import {
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
+  type CoverageFileFact,
+  type DeliveredChangeFact,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
@@ -256,9 +260,11 @@ import {
   parseContractDocument,
   parseHostIndexDocument,
   parseInstallRecord,
+  parseLcovCoverage,
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
   projectGroupDeclared,
@@ -8798,6 +8804,171 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         document: parsed.document,
       };
     };
+    /**
+     * The surface map read (GH-437 PH-02; AC-15, DEC-01): the committed
+     * `.jaiship/config.yaml` at the merge base, never the working tree, so a
+     * change cannot propose a flag against a map it edited itself. An
+     * unresolvable base or an absent branch is reported unreadable, never empty.
+     */
+    const readSurfaceMapAtBase = async (): Promise<
+      import("./commands/contract.js").SurfaceMapRead
+    > => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) {
+        return {
+          ok: false,
+          detail: "the merge base is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const text = await gitBranches.readCommittedBlobAt({
+        ref: mergeBase,
+        path: COMMAND_POLICY_DECLARATION_PATH,
+        maxBytes: 256 * 1024,
+      });
+      if (text === undefined) {
+        return {
+          ok: false,
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at the merge base ${mergeBase}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", mergeBase);
+      if (!parsed.ok) {
+        return {
+          ok: false,
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at the merge base ${mergeBase} does not parse`,
+        };
+      }
+      const map = parseSurfaceMap(parsed.facts.values.surfaceMap);
+      if (!map.ok) {
+        const first = map.failures[0];
+        return {
+          ok: false,
+          detail: `the surface map at the merge base ${mergeBase} is invalid: ${first?.field ?? "surfaceMap"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { ok: true, map: map.map, source: "merge-base" };
+    };
+    /**
+     * The history source (DEC-04): the repository's own delivered change
+     * contracts, read from their change folders, never from git log. Bounded, and
+     * the change being read is excluded because it is not delivered.
+     */
+    const deliveredChangeFacts = (currentRef: string): readonly DeliveredChangeFact[] => {
+      const facts: DeliveredChangeFact[] = [];
+      const stack: string[] = [changesDirectory];
+      let visited = 0;
+      while (stack.length > 0 && facts.length < 500 && visited < 5000) {
+        const directory = stack.pop();
+        if (directory === undefined) break;
+        visited += 1;
+        let entries: readonly {
+          readonly name: string;
+          isDirectory(): boolean;
+          isFile(): boolean;
+        }[];
+        try {
+          entries = readdirSync(directory, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const entry of entries) {
+          const path = join(directory, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name === "candidates" || entry.name === "readiness-review") continue;
+            stack.push(path);
+            continue;
+          }
+          if (!entry.isFile()) continue;
+          const match = /^chg-(.+)-contract\.yaml$/u.exec(entry.name);
+          const declaredRef = match?.[1];
+          if (declaredRef === undefined) continue;
+          let text: string;
+          try {
+            text = readFileSync(path, "utf8");
+          } catch {
+            continue;
+          }
+          const parsed = parseContractDocument(text, { parse: contractYamlParse });
+          if (!parsed.ok) continue;
+          const document = parsed.document;
+          if (document.changeRef === currentRef) continue;
+          const declared = new Set<string>();
+          for (const phase of document.work.phases) {
+            for (const declaredPath of phase.paths) declared.add(declaredPath.path);
+            for (const step of phase.steps) {
+              for (const declaredPath of step.paths ?? []) declared.add(declaredPath.path);
+            }
+          }
+          facts.push({
+            changeRef: document.changeRef,
+            flags: document.flags.active,
+            declaredPaths: [...declared],
+          });
+        }
+      }
+      return facts;
+    };
+    /**
+     * The coverage source (DEC-04, VFACT-16): the touched test files run under
+     * `bun test --coverage` through the confined command runner, so the run is
+     * allowed only by the merge-base allowlist and its report lands in a host
+     * temporary directory outside the worktree. No test file is touched and no
+     * report is written into the repository.
+     */
+    const runCoverageForPaths = async (
+      touchedPaths: readonly string[],
+    ): Promise<readonly CoverageFileFact[]> => {
+      const testPaths = touchedPaths.filter(
+        (path) => path.startsWith("tests/") && path.endsWith(".test.ts"),
+      );
+      if (testPaths.length === 0) return [];
+      const allowlist = await readCommandAllowlist();
+      if (allowlist.length === 0) return [];
+      let directory: string;
+      try {
+        directory = mkdtempSync(join(tmpdir(), "jaiship-coverage-"));
+      } catch {
+        return [];
+      }
+      try {
+        const runner = createCommandPolicyRunner({
+          decide: decideCommandPolicy,
+          spawn: harnessSpawnRunner,
+          environment: facts.environment,
+        });
+        const result = await runner.run({
+          argv: [
+            "bun",
+            "test",
+            "--coverage",
+            "--coverage-reporter=lcov",
+            "--coverage-dir",
+            directory,
+            ...testPaths,
+          ],
+          cwd: ".",
+          origin: "tool",
+          allowlist,
+          worktreeRoot: cwd,
+          trackerHint: {
+            gateNames: ciGateNames(),
+            existingPath: (path) => existsSync(join(cwd, path)),
+          },
+          timeoutMs: 600_000,
+        });
+        if (result.denial !== undefined || result.record.exitCode !== 0) return [];
+        const reportPath = join(directory, "lcov.info");
+        if (!existsSync(reportPath)) return [];
+        return parseLcovCoverage(readFileSync(reportPath, "utf8")).map((fact) => ({
+          ...fact,
+          path: isAbsolute(fact.path) ? relativePath(cwd, fact.path) : fact.path,
+        }));
+      } catch {
+        return [];
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
         try {
@@ -8959,6 +9130,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-437 PH-02 (AC-02, AC-15; DEC-03, DEC-04): the proposal's injected
+      // sources. The map and the review diff are read at the merge base; the
+      // history is the repository's own delivered contracts; the coverage run is
+      // a confined policy command. None of the four writes a change byte, and no
+      // tracker read is added to the contract runtime.
+      proposal: {
+        surfaceMap: readSurfaceMapAtBase,
+        deliveredChanges: async (currentRef) => deliveredChangeFacts(currentRef),
+        reviewChangedPaths: async () => {
+          const mergeBase = await mergeBaseOf();
+          if (mergeBase === undefined) return undefined;
+          return await gitBranches.changedPathsSince({ ref: mergeBase });
+        },
+        coverage: runCoverageForPaths,
       },
     };
     // GH-436 F-3: the PM brief as state plus typed open items. The brief reads

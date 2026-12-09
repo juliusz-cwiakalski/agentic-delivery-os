@@ -201,3 +201,45 @@ notes:
       the raise. No review record and no capsule event was hand-edited."
     type: decision
     date: "2026-12-09"
+  - text: "PH-01 delivered and landed (delivery started on the CEO dispatch). PH-01-S01
+      added packages/core/src/contracts/surface-map.ts (schema identity
+      delivery.surface-map.v1, the seven pattern flags plus the protected list that
+      derives protected-path, the closed key set and the 0.6 default), the typed
+      surfaceMap catalog branch and the exports; PH-01-S02 wrote the repository draft
+      map in .jaiship/config.yaml and documented the branch on the config page. Test
+      first: surface-map-schema.test.ts went red on the missing module, then 10 pass
+      with 42 assertions. Gates: pnpm typecheck exit 0, content-inventory 12 pass,
+      check:boundaries clean, port-contract-inventory 16 pass, doc-conformance 76 pass.
+      Steps PH-01-S01 and PH-01-S02 recorded (commits 40279133f and 53ddcebc6). The
+      phase commit could not use --from-phase: the derived subject is sentence-case and
+      commitlint refuses it, recorded as blocker ref 4, so the phase landed through the
+      primitive's phase-scoped form as 2c9211aa1. Every later phase commit in this
+      change uses --phase delivery for the same reason until ref 4 is fixed."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-02 delivered (proposal over the map, history and coverage). PH-02-S01
+      added packages/core/src/domain/flag-proposal.ts as a pure domain read: the map,
+      the selected paths and the injected delivered-change and coverage facts in, each
+      proposed flag with its path, history or coverage source out, plus the pure lcov
+      parser and matchesSurfacePattern; the domain exports moved through the domain
+      index and the package root. PH-02-S02 made contract classify propose when neither
+      --confirm nor --remove is given, printing each proposal's confirm and correct
+      commands and writing no event, byte or revision; --paths was added to the family's
+      flags and the help page. PH-02-S03 verified the delivered correction write: a PM
+      removal still needs a resolvable VFACT-, an owner-only removal still needs the
+      owner's answer, and the shape recomputes (deriveWorkflowShape reads the stored
+      flags). PH-02-S04 serves the same read at intake from --paths and at review from
+      the change's diff at the merge base, reporting a mapped path the contract does not
+      flag as an escalation input. PH-02-S05 wired surfaceMap (readCommittedBlobAt at
+      the merge base), deliveredChanges (the repository's own change contracts),
+      reviewChangedPaths (changedPathsSince at the merge base) and a policy-run
+      bun test --coverage seam in packages/cli/src/production.ts and added no tracker
+      read. Test first: the propose and intake/review suites went red on the missing
+      propose mode (3 failures) and green after it; the correction suite is green on
+      base because the delivered write already held. Gates: the four contract-classify
+      behaviour suites 11 pass with 92 assertions, content-inventory 12 pass,
+      check:boundaries clean, pnpm typecheck exit 0, doc-conformance/reference-page
+      parity 83 pass. Steps PH-02-S01..S05 recorded; the phase lands through
+      --phase delivery for blocker ref 4."
+    type: info
+    date: "2026-12-09"

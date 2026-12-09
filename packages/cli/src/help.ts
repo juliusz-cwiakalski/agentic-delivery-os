@@ -1447,7 +1447,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract set <ref> [--from-file <form>] --role <role>",
       "<binary> contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]",
       "<binary> contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]",
-      "<binary> contract classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
+      "<binary> contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
       "<binary> contract show <ref> [--since-revision <n>]",
       "<binary> contract ids <ref>",
     ],
@@ -1459,6 +1459,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--finding <RFIND-nn>", "The finding the revision addresses"],
       ["--confirm <flags>", "Comma-separated flags the classification confirms"],
       ["--remove <flag>", "The declared flag the classification removes"],
+      [
+        "--paths <list>",
+        "Comma-separated paths the proposal reads; with neither --confirm nor --remove the classification proposes and writes nothing",
+      ],
       ["--role <role>", "The writing role: contract-author, acceptance-author, pm, owner or coder"],
       ["--expect-revision <n>", "Refuse unless the stored content revision matches"],
       ["--expect-generation <g>", "Refuse unless the observed state generation matches"],
@@ -1466,6 +1470,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     [
       "<binary> contract set GH-435 --from-file ./tmp/tmpdir/form.yaml --role contract-author",
+      "<binary> contract classify GH-435 --paths packages/core/src/index.ts",
       "<binary> contract classify GH-435 --confirm contract --role pm",
       "<binary> contract show GH-435 --since-revision 4",
     ],
