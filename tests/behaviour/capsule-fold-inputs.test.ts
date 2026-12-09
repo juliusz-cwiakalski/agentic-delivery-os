@@ -5,6 +5,7 @@ import {
   CAPSULE_FOLD_INPUT_NAMES,
   CAPSULE_FOLD_INPUTS,
   CAPSULE_FOLD_NAME_MAPPINGS,
+  type CapsuleEvent,
 } from "../../packages/core/src/contracts/index";
 import {
   foldInputOfKind,
@@ -41,15 +42,36 @@ describe("TC-CAPS-002 the fold input set", () => {
     expect(declared?.producers).toEqual([...CAPSULE_CHANGE_CLASSIFIED_PRODUCERS]);
   });
 
-  test("the two T3-only inputs are declared and verified-empty", () => {
+  test("the two v3 inputs are delivered producers, not T3-only", () => {
     for (const input of ["step.done", "review.finding"]) {
       const declared = CAPSULE_FOLD_INPUTS.find((entry) => entry.input === input);
-      expect(declared?.t3Only).toBe(true);
+      expect(declared, input).toBeDefined();
+      expect(declared?.t3Only, input).toBeUndefined();
+      expect((declared?.producers ?? []).length, input).toBeGreaterThan(0);
     }
-    const read = readCapsuleFoldInputs([]);
-    expect(read.inputs.find((entry) => entry.input === "step.done")?.verifiedEmpty).toBe(true);
-    expect(read.inputs.find((entry) => entry.input === "review.finding")?.verifiedEmpty).toBe(true);
-    expect(read.inputs.find((entry) => entry.input === "cost.record")?.store).toBe(
+    // Delivered means a matching event counts: the fold no longer zeroes them.
+    const present = readCapsuleFoldInputs([
+      { kind: "step.done" } as unknown as CapsuleEvent,
+      { kind: "review.finding" } as unknown as CapsuleEvent,
+    ]);
+    expect(present.inputs.find((entry) => entry.input === "step.done")).toMatchObject({
+      present: true,
+      count: 1,
+      verifiedEmpty: false,
+      t3Only: false,
+    });
+    expect(present.inputs.find((entry) => entry.input === "review.finding")).toMatchObject({
+      present: true,
+      count: 1,
+      verifiedEmpty: false,
+      t3Only: false,
+    });
+    const empty = readCapsuleFoldInputs([]);
+    expect(empty.inputs.find((entry) => entry.input === "step.done")?.verifiedEmpty).toBe(true);
+    expect(empty.inputs.find((entry) => entry.input === "review.finding")?.verifiedEmpty).toBe(
+      true,
+    );
+    expect(empty.inputs.find((entry) => entry.input === "cost.record")?.store).toBe(
       "measurement-log",
     );
   });

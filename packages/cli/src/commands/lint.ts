@@ -140,7 +140,7 @@ const divergenceFailure = (divergence: PhaseDivergence): TargetFailure => ({
       divergence.documentCompleted,
     )} fold=${boundedValue(
       divergence.foldCompleted,
-    )} (re-derive the document from phase list, or record the missing transition through phase complete)`,
+    )} (re-derive the document from \`workflow status\`, or record the missing transition through the workflow guard)`,
   },
 });
 

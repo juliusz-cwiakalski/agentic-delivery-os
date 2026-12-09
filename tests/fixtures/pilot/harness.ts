@@ -553,12 +553,7 @@ export const createPilot = async (options: PilotOptions = {}): Promise<Pilot> =>
         ),
       ),
       phase: createPhaseCommandDefinition(committedPhaseRuntime),
-      commit: createCommitCommandDefinition(
-        createCommitCommandRuntime(commitOptions, {
-          runtime: committedPhaseRuntime,
-          extension: phaseExtension,
-        }),
-      ),
+      commit: createCommitCommandDefinition(createCommitCommandRuntime(commitOptions)),
       verify: createVerifyCommandDefinition(
         createVerifyCommandRuntime({ store, changesDirectory, fs: notesFs }),
       ),

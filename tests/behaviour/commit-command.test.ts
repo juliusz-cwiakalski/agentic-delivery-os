@@ -116,8 +116,8 @@ describe("TC-COMMIT-003 dry-run determinism", () => {
   });
 });
 
-describe("TC-COMMIT-005 `commit --phase` exercises the same atomic primitive", () => {
-  test("lands one record and one commit, then phase complete is a row-2 no-op", async () => {
+describe("TC-COMMIT-005 `commit --phase` scopes the commit and records no completion", () => {
+  test("lands one phase-scoped commit and no `phase.transition`", async () => {
     await withCommitHarness(
       async (harness) => {
         seedDirtyTree(harness, {
@@ -136,16 +136,17 @@ describe("TC-COMMIT-005 `commit --phase` exercises the same atomic primitive", (
         expect(run.exitCode).toBe(0);
         const data = commitDataOf(run);
         expect(data.atomic).toBe(true);
-        expect(data.ledgerTransition).toBeDefined();
+        // The envelope cites the phase, but the `noOp` echo proves the act
+        // lands no transition: the phase is named, never completed, here.
+        expect(data.ledgerTransition).toMatchObject({ phase: "delivery", noOp: true });
         expect(data.commitSha).toBe(head(harness));
         expect(commitCount(harness)).toBe(beforeCommits + 1);
-        const records = transitionPayloads(harness);
-        expect(records).toHaveLength(1);
-        expect(records[0]).toMatchObject({
-          phaseId: "delivery",
-          operation: "complete",
-          commitIntent: "atomic",
-        });
+        // The staging set is scoped to the mapped plan phase's declared files.
+        expect(data.stagedFiles).toEqual(["src/existing.ts", "src/new-file.ts"]);
+        // GH-436 RFIND-01: `commit --phase` records no `phase.transition`; the
+        // guarded `workflow next` producer is the only writer of a lifecycle
+        // completion.
+        expect(transitionPayloads(harness)).toHaveLength(0);
         const telemetry = telemetryPayloads(harness);
         expect(telemetry).toHaveLength(1);
         expect(telemetry[0]).toMatchObject({
@@ -155,10 +156,23 @@ describe("TC-COMMIT-005 `commit --phase` exercises the same atomic primitive", (
           transport: "core-inference",
         });
 
+        // The independent completion producer reconciles the already-landed
+        // commit (`commit-without-record`) and binds its one record to that SHA;
+        // it never fabricates a second commit. None of this is written by
+        // `commit --phase` above.
         const reRun = await harness.runPhase(["complete", COMMIT_REF, "delivery"]);
         expect(reRun.exitCode).toBe(0);
-        expect(dataOf(reRun).outcome).toBe("no-op");
-        expect(transitionPayloads(harness)).toHaveLength(1);
+        expect(dataOf(reRun).outcome).toBe("landed");
+        expect(dataOf(reRun).atomic).toBe(true);
+        expect(dataOf(reRun).commitSha).toBe(data.commitSha);
+        const records = transitionPayloads(harness);
+        expect(records).toHaveLength(1);
+        expect(records[0]).toMatchObject({
+          phaseId: "delivery",
+          operation: "complete",
+          commitIntent: "atomic",
+          commitSha: data.commitSha,
+        });
         expect(telemetryPayloads(harness)).toHaveLength(1);
         expect(commitCount(harness)).toBe(beforeCommits + 1);
       },

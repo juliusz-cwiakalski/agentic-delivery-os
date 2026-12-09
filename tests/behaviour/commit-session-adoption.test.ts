@@ -58,7 +58,7 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
     );
   });
 
-  test("a phase-centric commit lands one transition and one commit", async () => {
+  test("a phase-centric commit scopes the commit and records no transition", async () => {
     await withCommitHarness(
       async (harness) => {
         seedDirtyTree(harness);
@@ -68,7 +68,10 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
         expect(phaseCentric.exitCode).toBe(0);
         expect(errorCodeOf(phaseCentric)).toBeUndefined();
         expect(dataOf(phaseCentric)).toMatchObject({ atomic: true });
-        expect(transitionPayloads(harness)).toHaveLength(1);
+        // GH-436 RFIND-01: the phase scope lands the commit, never a lifecycle
+        // completion; the guarded `workflow next` producer is the only writer.
+        expect(dataOf(phaseCentric).stagedFiles).toEqual(["src/existing.ts", "src/new-file.ts"]);
+        expect(transitionPayloads(harness)).toHaveLength(0);
         expect(commitCount(harness)).toBe(baselineCommits + 1);
       },
       { seedFiles: SEED, sessionFacts: SESSION },

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-METRICS
 status: Current
 created: 2026-11-17
-last_updated: 2026-11-28
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the repository-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
 links:
-  related_changes: ["GH-299", "GH-346", "GH-381", "GH-412", "GH-413"]
+  related_changes: ["GH-299", "GH-346", "GH-381", "GH-412", "GH-413", "GH-436"]
   related_decisions: ["ODR-0002", "ADR-0003"]
   contracts:
     - "packages/core/src/contracts/metrics.ts"
@@ -259,7 +259,7 @@ One domain kind, `metrics`, carries exactly one row: `metrics.baseline-unreadabl
 | Telemetry, ceremony, transition, or audit store damage | the delivered `state.*` row | 1 or 2 per row |
 | Unclassifiable handler failure, or a kind-only `metrics` discriminant | `fallback.internal` | 2 |
 
-The identity resolves by exact code only and joins the closed two-segment allowlist by exact declaration: the table holds 203 entries, 202 delivered rows, and 77 allowlisted two-segment codes, with the sync-suite arithmetic at `BASELINE_ROWS.length + 169` and four-way agreement between the classifier, the sync check, its structural mirror, and the documented carrier. No `metrics.*` family or pattern widening exists.
+The identity resolves by exact code only and joins the closed two-segment allowlist by exact declaration: the table holds 204 entries, 203 delivered rows, and 77 allowlisted two-segment codes, with the sync-suite arithmetic at `BASELINE_ROWS.length + 170` and four-way agreement between the classifier, the sync check, its structural mirror, and the documented carrier. No `metrics.*` family or pattern widening exists.
 
 ### Mounting
 
@@ -347,7 +347,7 @@ function createMetricsCommandDefinition(runtime: MetricsCommandRuntime): Command
 | Read cost | One verified state read pass covering the telemetry families, transitions, and ceremony records; at most one baseline-log read, one declaration-node read, and one bounded corpus scan per invocation; no read beyond the declared sources. The read-cost suite prints a fold-only latency reference at the declared 1 000- and 10 000-record points and asserts the read counts, never the wall clock. |
 | Clock discipline | Window bounds, the drawn default, censoring anchors, `crossedAt`, and the evaluation window all derive from the injected clock. |
 | Privacy | Aggregate figures and identity references only; redaction chokepoint unchanged. |
-| Contract sync | The machine and documented error tables agree on the `metrics` row bidirectionally at 203 entries / 202 delivered / 77 allowlist / +169; no exit literal outside the projection module. |
+| Contract sync | The machine and documented error tables agree on the `metrics` row bidirectionally at 204 entries / 203 delivered / 77 allowlist / +170; no exit literal outside the projection module. |
 | Offline evidence | Every reporting path is proven on fixture-seeded temp stores and temp documents; zero live stores, credentials, or network. |
 
 ## Quality Assurance Strategy
@@ -356,7 +356,7 @@ Behaviour suites live under `tests/behaviour/metrics-*.test.ts`, shared fixtures
 
 | Level | Suites | Scope |
 |---|---|---|
-| Structure and contract | `tests/structure/metrics-contract`, `metrics-imports`, `metrics-mounting`, `error-table` | Declaration-only contracts, exact key sets and closed vocabularies, tier and boundary confinement, the 36-family mount with the family-count pins and the widened stale-count scan, error-table registration. |
+| Structure and contract | `tests/structure/metrics-contract`, `metrics-imports`, `metrics-mounting`, `error-table` | Declaration-only contracts, exact key sets and closed vocabularies, tier and boundary confinement, the 39-family mount with the family-count pins and the widened stale-count scan, error-table registration. |
 | Behaviour — surface and grammar | `metrics-grammar`, `metrics-envelope`, `metrics-help`, `metrics-report` | Locked flag set, pre-read refusals (lone bound, malformed instant, reversed range, missing value, unexpected positional, declared verbs), the nine-key envelope, the drawn window, the human digest, and root/family help. |
 | Behaviour — baseline and damage | `metrics-baseline`, `metrics-baseline-damage` | Base consumption by ID and definition, committed `definitionRef`, status semantics, counted exclusions, row-absent classification, the byte-snapshot log immutability proof, and `metrics.baseline-unreadable` at exit 2 with no partial report. |
 | Behaviour — measurement kinds | `metrics-cycle-time`, `metrics-ceremony-share`, `metrics-ci-proxy` | The committed interval, right-censoring and `PARTIAL`, the empty and out-of-window cases, the runner-fold share with its run/step/phase sample, and the proxy recomputation with the session-proxy limitation and `no_ci_observation` handling. |
@@ -389,7 +389,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 ### Maintenance
 
 - **Committed-data coupling.** The baseline-consumed entries depend on the log's metric IDs, definitions, and status semantics. A definition change allocates a new `MET-` ID and the vocabulary extends by exact declaration, never by pattern.
-- **Count pins.** The error-table counts (203 / 202 / 77 / +169) and the mounted family count (36) are pinned in the sites the registration and mounting suites enumerate; a future identity or family addition moves them the same way.
+- **Count pins.** The error-table counts (204 / 203 / 77 / +170) and the mounted family count (39) are pinned in the sites the registration and mounting suites enumerate; a future identity or family addition moves them the same way.
 - **Vocabulary closure.** Metric IDs, classes, verdicts, evaluation states, and bases are closed sets in the contract module; a new member is a contract change with its own consumers, not a data value.
 - **Threshold ownership.** Thresholds are product policy; the tooling ships none and operators maintain theirs in their repository's committed document.
 

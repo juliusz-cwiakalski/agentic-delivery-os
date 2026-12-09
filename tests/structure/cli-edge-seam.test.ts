@@ -509,7 +509,10 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
     expect(edge).toContain("commands.lint = createLintCommandDefinition");
     expect(edge).toContain('from "./commands/plan.js"');
     expect(edge).toContain("commands.plan = createPlanCommandDefinition");
-    expect(edge).toContain("commands.phase = createPhaseCommandDefinition(committedPhaseRuntime)");
+    // GH-436 DEC-11: the phase family is retired and no alias is mounted; the
+    // workflow family owns the lifecycle verbs.
+    expect(edge).not.toContain("commands.phase = createPhaseCommandDefinition");
+    expect(edge).toContain("commands.workflow = createWorkflowCommandDefinition");
     expect(edge).toContain("commands.commit = createCommitCommandDefinition");
     expect(edge).toContain("commands.status = createStatusCommandDefinition");
     expect(edge).toContain("commands.brief = createBriefCommandDefinition");
@@ -578,10 +581,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       "planPhaseForLifecycle",
       "createCommitCommandDefinition",
     ]);
-    expect(exported(`${CLI_DIR}/commands/phase.ts`)).toEqual([
-      "runPhaseCompleteForCommit",
-      "createPhaseCommandDefinition",
-    ]);
+    expect(exported(`${CLI_DIR}/commands/phase.ts`)).toEqual(["createPhaseCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/verify.ts`)).toEqual(["createVerifyCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/verify-gates.ts`)).toEqual([
       "createVerifyGatesHandler",
@@ -621,6 +621,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       `${CLI_DIR}/commands/brief.ts`,
       `${CLI_DIR}/commands/ceremony.ts`,
       `${CLI_DIR}/commands/closeout.ts`,
+      `${CLI_DIR}/commands/context.ts`,
       `${CLI_DIR}/commands/contract.ts`,
       `${CLI_DIR}/commands/coordinator.ts`,
       `${CLI_DIR}/commands/daemon.ts`,
@@ -642,14 +643,17 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       `${CLI_DIR}/commands/queue.ts`,
       `${CLI_DIR}/commands/repos.ts`,
       `${CLI_DIR}/commands/retro.ts`,
+      `${CLI_DIR}/commands/review.ts`,
       `${CLI_DIR}/commands/spend.ts`,
       `${CLI_DIR}/commands/state.ts`,
       `${CLI_DIR}/commands/status.ts`,
       `${CLI_DIR}/commands/steer.ts`,
+      `${CLI_DIR}/commands/step.ts`,
       `${CLI_DIR}/commands/supervise.ts`,
       `${CLI_DIR}/commands/sync.ts`,
       `${CLI_DIR}/commands/verify.ts`,
       `${CLI_DIR}/commands/watchdog.ts`,
+      `${CLI_DIR}/commands/workflow.ts`,
     ]);
   });
 

@@ -1,0 +1,182 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-436
+branch: feat/GH-436/read-by-bundle-state-from-events-handovers
+status: FAIL
+summary: >
+  Round 3 on the remediation delta after round 2's FAIL. The delta closes the
+  gate-breaking defects: the error-identity battery is green again (RFIND-16 /
+  F-1), the phase help pages and the composed phase family are gone (RFIND-15 /
+  F-6), AGENTS.md now states the writer identities in both places (RFIND-13 /
+  F-4), and the legacy stepsComplete fact now requires a test statement plus a
+  commit inside mergeBase..HEAD that touches a declared path, with negative
+  tests (RFIND-11 / F-2). The CLI-invocation correction is faithful: every
+  delivery definition opens with the block, no bare family survives after an
+  imperative cue (test plus an independent grep), and the plan diff disclosure
+  matches the composed refusal (input.value.rejected, exit 1). But the
+  remediation does not leave the change coherent. It removed the dead
+  CommitCommandRuntime.phase port, the runPhaseCompleteForCommit export and the
+  stale edge comment (F-5's own wording), yet it also had the contract declare
+  packages/cli/src/commands/phase.ts for deletion in PH-08 and DEC-38 assert
+  the removal "closes RFIND-14 by removal and not by a guard" — while the
+  delivered tree retains and only modifies the file. DEC-38's three-carrier
+  premise is false (cli-edge-seam.test.ts pins its export; phase-support.ts is
+  imported by nine suites), and the pm-notes records the retention without a
+  contract revision, so the plan and the delivery disagree. Separately, the
+  change's own reconciled goal.docs page feature-commit-primitive.md still
+  teaches that commit --phase lands the ledger transition and that phase.ts is
+  "the atomic completion extension the commit --phase form invokes", which the
+  same change made false, and AC-47 / PROOF-48 / DEC-40 still promise the fold
+  prints PH-01-S02 while the F-3 fix suppresses it. Runtime behaviour on the
+  composed surface is correct and the aggregate battery is green; the change
+  fails on contract, plan and spec coherence.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: RFIND-17
+    ref: RFIND-14
+    severity: high
+    confidence: high
+    category: fact
+    location: doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml:788
+    message: >
+      The contract declares packages/cli/src/commands/phase.ts for deletion in
+      PH-08 ({path, edit: "delete"}) and DEC-38 (revision 115) says the dead port,
+      the export and the comment "are removed with the file they live in rather
+      than kept as a partial closure", closing RFIND-14 "by removal and not by a
+      guard". The delivered tree retains the file (modified, not deleted): it
+      still exports createPhaseCommandDefinition and the guard-free
+      transitionTarget writer. DEC-38's premise that three carriers wire it is
+      false — tests/structure/cli-edge-seam.test.ts:584 pins its export,
+      tests/behaviour/phase-support.ts is imported by nine suites, and four
+      fixtures/inventory scanners name it. The pm-notes F-5 disposition documents
+      the retention but the contract was not revised, so a declared delete did
+      not land and the plan and the delivery disagree. contract lint cannot see
+      it because the file is modified rather than untouched.
+    suggestion: >
+      Revise the contract to match the delivered seam: change the PH-08 path from
+      edit delete to modify, restate DEC-38 to record the internal module stays
+      unmounted and to name the real consumer set (not three), and say the
+      composed surface is what AC-23 asks; or, if physical removal is intended,
+      declare and update every carrier in one phase first. Until then the plan's
+      declared delete and the tree contradict each other.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-18
+    ref: RFIND-01
+    severity: high
+    confidence: high
+    category: fact
+    location: doc/spec/features/feature-commit-primitive.md:23
+    message: >
+      feature-commit-primitive.md is a goal.docs page this change reconciles, and
+      it still asserts that commit --phase records a lifecycle completion: line
+      23 "commit --phase <phase> lands the ledger transition and the conventional
+      commit as one act", line 46 "the atomic record-plus-commit form", line 98
+      "a commit --phase completion ... lands the transition alone", line 102 the
+      full atomic-pair ordering, and line 185 "packages/cli/src/commands/phase.ts
+      | The atomic completion extension the commit --phase form invokes". The
+      delivered commit --phase writes nothing: createCommitActRunner's
+      commitActPorts supplies no transition append, the port that once wired the
+      phase extension is removed, and the envelope returns ledgerTransition
+      {phase, noOp:true}. The page therefore teaches the exact retired behaviour
+      that AC-44 / DEC-11 / ODR-0008 forbid, on the change's own reconciled spec.
+    suggestion: >
+      Rewrite the atomic-completion sections of feature-commit-primitive.md to
+      describe commit --phase as a phase-scoped commit that records no
+      transition, cite workflow next as the one completion producer, and correct
+      the phase.ts module row to name it a retained internal seam that nothing on
+      the composed surface invokes. Re-run the doc-sync so the page and the code
+      agree before closeout.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-19
+    ref: RFIND-12
+    severity: medium
+    confidence: high
+    category: fact
+    location: doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/chg-GH-436-contract.yaml:125
+    message: >
+      The F-3 fix suppresses phase and step in buildWorkflowNext when factSource
+      is phase-commits and the step ledger is empty (workflow-state.ts:575-590),
+      and TC-45 now asserts both undefined (workflow-legacy-facts.test.ts:632).
+      But AC-47 (:125), PROOF-48 (:337) and DEC-40 (:281) all still say "the fold
+      of this lane still reads PH-01-S02"; the required-for-merge proof's
+      observable was not restated to describe the suppression, and the contract
+      was not revised with the code. The test comment cites AC-47 as the
+      authority for the suppression, but AC-47's text says the opposite. A reader
+      who trusts the criterion sees a delivered envelope that omits a position
+      the criterion promises.
+    suggestion: >
+      Revise AC-47, PROOF-48 and DEC-40 to state the unbackfilled position is
+      suppressed from the envelope while the fold still computes it, add the
+      suppression to TC-45's declared case, or keep printing the position with a
+      reconciling note. Either way the criterion and the delivered envelope must
+      say the same thing.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-20
+    ref: RFIND-11
+    severity: low
+    confidence: high
+    category: design
+    non_material_reason: >
+      AC-46 offers the "commit in mergeBase..HEAD touching a declared path"
+      alternative and the delivered fact implements it with negative tests, so
+      this is a precision residual, not the round-2 gap.
+    location: packages/cli/src/production.ts:9240
+    message: >
+      stepsCompleteFromPhaseCommits accepts a commit that is not the phase's own:
+      the touch check is phase.paths.some(pathInDiff(declaredPath.path, touched)),
+      so when two phases share a declared path (many do: production.ts, edge.ts,
+      help.ts) a phase whose completion cites another phase's in-range commit
+      passes the touch check, and the test-statement plus range checks can also
+      pass. The fact is therefore slightly broader than AC-46's "its
+      authoritative phase-level evidence".
+    suggestion: >
+      Optionally require the cited commit to be distinct across phases (a commit
+      already claimed by another phase is not this phase's own), or record the
+      shared-commit case as a declared residual so the precision limit is stated
+      rather than implied.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-21
+    ref: null
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-06--GH-436--read-by-bundle-state-from-events-handovers/events.jsonl
+    message: >
+      The remediation addressed RFIND-11..16 in code but recorded no
+      review finding resolve (and no PM accept), so every round-1 and round-2
+      finding still reads raised/open in review finding list and the definition of
+      done is reported not met. The findings were fixed in the delta, but the
+      record the tool folds says otherwise.
+    suggestion: >
+      The fixer claims review finding resolve for each finding the delta actually
+      closed (with its addressing step or note), and the PM or CEO accepts any
+      finding left open on a recorded reason, so the DoD reflects the delivered
+      state before closeout.
+    suppressed: false
+    published_url: null
+    published_at: null
+round_2_closure:
+  F-1: "closed - CONTRACT_SCHEMA_ID interpolated (production.ts:9506), workflow.ts destructures guards before the join (workflow.ts:196-202); tests/structure+checks 4306 pass 0 fail, error-table 150 pass"
+  F-2: "closed on its own 'or' - stepsComplete now requires a test statement (ENTRY_STATES_TESTS), a commit inside mergeBase..HEAD (commitInPhaseRange) and a declared-path touch (commitChangedPaths), with NO_TEST_STATEMENT, MERGE_BASE_CITED and WRONG_PATH_CITED negative tests green (residual shared-commit -> RFIND-20)"
+  F-3: "functionally closed - phase/step suppressed for phase-commits with an empty ledger (workflow-state.ts:575-590); but AC-47/PROOF-48/DEC-40 were not revised -> RFIND-19"
+  F-4: "closed - AGENTS.md:154 and :186 both state the writer identities (phase identity appended by workflow/step, commit, verify, contract, step, review, closeout)"
+  F-5: "closed on its own wording - CommitCommandRuntime.phase port removed, runPhaseCompleteForCommit export removed, edge.ts comment corrected; the retained phase.ts contradicts the contract that declares it deleted -> RFIND-17, and the spec page still names it invoked -> RFIND-18"
+  F-6: "closed - phase help entries removed from help.ts; 'jaiship phase' refuses (composed set), 'jaiship phase complete --help' refuses; entrypoint-help-coverage green"
+reviewed_at: 2026-12-08T13:30:00Z
+next_step: RETURN_TO_DELIVERY

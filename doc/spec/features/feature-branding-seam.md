@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRANDING-SEAM
 status: Current
 created: 2026-10-29
-last_updated: 2026-11-21
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The single branding seam: a pure, fail-closed resolver deriving the twelve brand values from one config-driven working name, the BrandIdentity contract in core ./contracts, the bounded and declared product-surface inventory plus one declared build-side site, with its per-bin declared defaults and prior identity, the identity-derived working-name override channel with its declared prior and pre-freeze inputs, reserved brand-neutral telemetry schema names, a CI-binding forbidden-literal scan anchored to a fixed corpus baseline, with its prior-namespace class and shim-registry site authority, the distinct hashed-literal privacy registry that follows the same registry-as-authority precedent, a one-warning legacy compatibility adapter, the consumed install path, and the documented rename drill."
 links:
-  related_changes: ["GH-171", "GH-173", "GH-174", "GH-179", "GH-184", "GH-223", "GH-251", "GH-242", "GH-288", "GH-320", "GH-346", "GH-365"]
+  related_changes: ["GH-171", "GH-173", "GH-174", "GH-179", "GH-184", "GH-223", "GH-251", "GH-242", "GH-288", "GH-320", "GH-346", "GH-365", "GH-436"]
   related_decisions: ["ADR-0003", "TDR-0005"]
 ---
 
@@ -251,7 +251,7 @@ Tests use synthetic names only (for example `.renamed-product`, `.alt-brand`, `.
 ## Dependencies & Risks
 
 - **Authoritative decision:** [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md) (C-3, DEC-4, DEC-8).
-- **Consumers:** The implemented M0-S4 layered configuration consumes `ResolverInput` and derives config paths and environment layer names from branding without reshaping the contract. The implemented state layer consumes `stateDirectoryName` as an injected parameter; the one state-scope policy (`packages/core/src/app/state-scope.ts`) composes it with the injected home to name the host root when no absolute `<PREFIX>_STATE_DIR` override is set, and every repository root derives beneath that host root. The implemented M0-S10 lint and phase commands run behind the CLI surface, which owns the injected brand identity; their handlers carry no product literal. The implemented command audit ledger derives the agent-identity environment-variable name from `environmentPrefix` plus the declared `AGENT_IDENTITY` suffix and reads it as injected edge data. MCP tool names are a projection of `mcpToolPrefix` plus a canonical primitive ID. The M4-S1 freeze uses the override channel, the seed-growth rule, and the drill.
+- **Consumers:** The implemented M0-S4 layered configuration consumes `ResolverInput` and derives config paths and environment layer names from branding without reshaping the contract. The implemented state layer consumes `stateDirectoryName` as an injected parameter; the one state-scope policy (`packages/core/src/app/state-scope.ts`) composes it with the injected home to name the host root when no absolute `<PREFIX>_STATE_DIR` override is set, and every repository root derives beneath that host root. The implemented M0-S10 lint and the workflow transition write path run behind the CLI surface, which owns the injected brand identity; their handlers carry no product literal. The implemented command audit ledger derives the agent-identity environment-variable name from `environmentPrefix` plus the declared `AGENT_IDENTITY` suffix and reads it as injected edge data. MCP tool names are a projection of `mcpToolPrefix` plus a canonical primitive ID. The M4-S1 freeze uses the override channel, the seed-growth rule, and the drill.
 - **Corpus scope:** The single-seam guarantee covers `packages/**` and new user-facing docs. The pre-existing installed corpus migrates separately and is not claimed by this seam.
 - **Registry coupling:** Every new user-facing doc under the scanned `doc/` scope must be registered in `forbidden-literals.registry.json` in the same change; otherwise the scan fails. Registered membership is permanent for docs added after the baseline.
 - **Adjacent registry boundary:** The privacy guard's hashed-literal registry is a separate authority. It does not replace or relax the branding scan, and neither registry may hold the other's data class: the branding registry holds already-public seed tokens, while the privacy registry holds only digests of protected literals.

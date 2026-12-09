@@ -191,7 +191,7 @@ Apply these practices without replacing the phase-specific outputs below:
   “included in each story” is not representation.
 - **PR-per-phase (default delivery mode):** use one phase = one branch from
   latest `main` = one PR = one human gate. Produce only that phase's artifacts,
-  state gate decisions in the PR body, and mark the phase completed only after
+  state gate decisions in the PR body, and mark the phase done only after
   merge. This is the default for traceability, auditability, and stronger
   per-phase human gating/review before proceeding. Only if the user explicitly
   insists, inception may run as one branch/PR for the whole inception.

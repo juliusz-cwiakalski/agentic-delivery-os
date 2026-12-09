@@ -94,9 +94,9 @@ afterEach(() => {
 });
 
 describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows", () => {
-  test("exactly twenty-five rows: the nine delivered unchanged plus the sixteen declared", () => {
+  test("exactly twenty-six rows: the nine delivered unchanged, the sixteen declared, and the one GH-436 row", () => {
     const codes = changeRows().map((entry) => entry.code);
-    expect(codes).toHaveLength(25);
+    expect(codes).toHaveLength(26);
     for (const code of DELIVERED_CHANGE_CODES) {
       expect(
         codes.filter((candidate) => candidate === code),
@@ -155,17 +155,18 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
   });
 
   test("DOMAIN_KINDS is unchanged and no new kind is declared", () => {
-    // The `change` kind exists; the sixteen rows join it rather than a new kind.
-    expect(changeRows()).toHaveLength(25);
+    // The `change` kind exists; the sixteen rows join it, and GH-436's one row
+    // joins it too, rather than a new kind.
+    expect(changeRows()).toHaveLength(26);
   });
 });
 
 describe("TC-LINT-008 the documented table and the machine table bind both ways", () => {
-  test("the delivered tree is green: 203 machine identities and 203 documented rows", async () => {
+  test("the delivered tree is green: 204 machine identities and 204 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(203);
-    expect(result.counts.documentedRows).toBe(203);
+    expect(result.counts.sourceEntries).toBe(204);
+    expect(result.counts.documentedRows).toBe(204);
   });
 
   test("each new row has exactly one documented row", () => {

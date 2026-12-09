@@ -354,6 +354,7 @@ export {
   CAPSULE_RESIDUE_KINDS,
   CAPSULE_SCHEMA_ID,
   CAPSULE_SLUG_PATTERN,
+  CAPSULE_V2_SCHEMA_ID,
   CAPSULE_WRITERS,
   type CapsuleAppendRequest,
   type CapsuleAppendResult,
@@ -402,8 +403,10 @@ export {
   type CapsuleRetroCoveragePayload,
   type CapsuleReviewArtifact,
   type CapsuleReviewArtifactsReadResult,
+  type CapsuleReviewFindingPayload,
   type CapsuleReviewPayload,
   type CapsuleRules,
+  type CapsuleStepDonePayload,
   type CapsuleWriter,
   CLOSEOUT_DIFF_MARKERS,
   type CloseoutCapsuleData,
@@ -724,7 +727,6 @@ export {
   COMMIT_TOTAL_INPUT_BUDGET,
   COMMIT_TRANSPORTS,
   COMMIT_TYPES,
-  isCommitRefusalCode,
   type CommitBundle,
   type CommitBundleFile,
   type CommitCandidateFile,
@@ -766,8 +768,36 @@ export {
   type CommitTransportRequest,
   type CommitTreeFacts,
   type CommitType,
+  isCommitRefusalCode,
   type PhaseCommitData,
 } from "./commit.js";
+// The just-in-time context-bundle vocabulary (GH-436 F-1; DEC-01, DEC-02,
+// DEC-16, DEC-22): roles, section identifiers and declared order, the mandatory
+// set per role, the header, the measures and the warning line. Data and types
+// only; the projection lives in the core domain tier.
+export {
+  CONTEXT_BUNDLE_CONTEXT_FOR_KEYS,
+  CONTEXT_BUNDLE_DUPLICATE_LINE_SHARE_TARGET,
+  CONTEXT_BUNDLE_HASH_ALGORITHM,
+  CONTEXT_BUNDLE_HEADER_KEYS,
+  CONTEXT_BUNDLE_MANDATORY_SECTIONS,
+  CONTEXT_BUNDLE_MAX_WORDS_PER_CRITERION,
+  CONTEXT_BUNDLE_ROLES,
+  CONTEXT_BUNDLE_SCHEMA_ID,
+  CONTEXT_BUNDLE_SCHEMA_NAME,
+  CONTEXT_BUNDLE_SCHEMA_VERSION,
+  CONTEXT_BUNDLE_SECTION_ORDER,
+  CONTEXT_BUNDLE_SHAPES,
+  CONTEXT_BUNDLE_WARNING_LINES,
+  type ContextBundleDocument,
+  type ContextBundleHeader,
+  type ContextBundleMeasures,
+  type ContextBundleMissingItem,
+  type ContextBundleRole,
+  type ContextBundleSection,
+  type ContextBundleShape,
+  type ContextBundleWarning,
+} from "./context-bundle.js";
 // The change-contract identity and stored-form vocabulary (GH-435 F-1, F-2, F-3;
 // DM-1, DM-2, DM-8): the schema identity, the seven sections, the closed header,
 // kinds, flags, fact checks, executors, the byte cap, the lint step order and the
@@ -815,6 +845,8 @@ export {
   type ContractCommandSlot,
   type ContractCommandSpec,
   type ContractCompactRule,
+  type ContractContextFor,
+  type ContractContextForRole,
   type ContractCriterion,
   type ContractCriterionVector,
   type ContractDecisionTaken,
@@ -1625,6 +1657,25 @@ export {
   FALLBACK_INTERNAL_CODE,
   FALLBACK_INVOCATION_CODE,
 } from "./error-table.js";
+// The cross-phase handover vocabulary (GH-436 F-5; DEC-03): the file identity,
+// the header and entry keys, the 1 KiB entry bound and the evidence reference.
+// Data and types only; the draft-and-confirm flow lives in the domain tier.
+export {
+  HANDOVER_ENTRY_KEYS,
+  HANDOVER_ENTRY_MAX_BYTES,
+  HANDOVER_EVIDENCE_KINDS,
+  HANDOVER_FILE_PATTERN,
+  HANDOVER_FILE_SUFFIX,
+  HANDOVER_HEADER_KEYS,
+  HANDOVER_MAX_BYTES,
+  HANDOVER_SCHEMA_ID,
+  HANDOVER_SCHEMA_NAME,
+  HANDOVER_SCHEMA_VERSION,
+  type HandoverDocument,
+  type HandoverEntry,
+  type HandoverEvidence,
+  type HandoverEvidenceKind,
+} from "./handover.js";
 // The harness primitive vocabulary (GH-233 F-1, F-2, F-5; DM-2, DM-4):
 // closed kinds, operations, lifecycle capabilities, liveness signal kinds,
 // gap reasons, the instance and session surface, and the execution-environment
@@ -2570,12 +2621,12 @@ export {
   PROVIDER_MIGRATE_MAX_SOURCES,
   PROVIDER_MIGRATE_SOURCE_MAX_BYTES,
   PROVIDER_MIGRATE_SOURCE_MAX_LINES,
-  PROVIDER_PEAK_DAYS,
   PROVIDER_PARK_RECORD_KEY,
   PROVIDER_PARK_SCHEMA_ID,
   PROVIDER_PARK_STATES,
   PROVIDER_PARKS_DOCUMENT_NAME,
   PROVIDER_PARKS_PROJECTION_SCHEMA_ID,
+  PROVIDER_PEAK_DAYS,
   PROVIDER_QUOTA_DEFAULTS,
   PROVIDER_RECORD_KINDS,
   PROVIDER_SIMULATE_FIXTURE_MAX_BYTES,
@@ -2914,6 +2965,19 @@ export {
   type QueueReadyWorkItemObservation,
   type QueueReadyWorkItemRelation,
 } from "./queue-ready.js";
+// The host-local read-telemetry vocabulary (GH-436 F-8; DEC-08): the record
+// schema, the two read kinds and the required/optional keys. Never committed.
+export {
+  READ_TELEMETRY_FILE,
+  READ_TELEMETRY_KINDS,
+  READ_TELEMETRY_OPTIONAL_KEYS,
+  READ_TELEMETRY_REQUIRED_KEYS,
+  READ_TELEMETRY_SCHEMA_ID,
+  READ_TELEMETRY_SCHEMA_NAME,
+  READ_TELEMETRY_SCHEMA_VERSION,
+  type ReadTelemetryKind,
+  type ReadTelemetryRecord,
+} from "./read-telemetry.js";
 // Delivery registry record vocabulary (GH-179 C-5, PIN-3).
 export {
   PHASE_STATE_DOCUMENT_NAME_PATTERN,
@@ -2941,9 +3005,9 @@ export {
   type CommandFailureHarnessDetail,
   type CommandResult,
   type CommandResultDetail,
-  type CommandResultReport,
   type CommandResultError,
   type CommandResultFailure,
+  type CommandResultReport,
   type CommandResultSuccess,
   type ErrorCategory,
   type ErrorConsequence,
@@ -3075,6 +3139,35 @@ export {
   retroEvidenceLockPath,
   retroEvidencePath,
 } from "./retro.js";
+// The review-finding and round vocabulary (GH-436 F-6; DEC-10, DEC-12, DEC-23):
+// the ten categories, three materialities, five statuses, the category route,
+// the round ceilings and the finding record. Data and types only.
+export {
+  REVIEW_FINDING_ACCEPTORS,
+  REVIEW_FINDING_CATEGORIES,
+  REVIEW_FINDING_CHECKABLE_BY,
+  REVIEW_FINDING_MATERIALITIES,
+  REVIEW_FINDING_NON_MATERIAL_REASON_CATEGORIES,
+  REVIEW_FINDING_PREFIX,
+  REVIEW_FINDING_RAISED_BY,
+  REVIEW_FINDING_ROUTE,
+  REVIEW_FINDING_ROUTE_HOMES,
+  REVIEW_FINDING_STATUSES,
+  REVIEW_ROUND_CEILINGS,
+  REVIEW_ROUND_DECISION_VERDICTS,
+  type ReviewFindingAcceptance,
+  type ReviewFindingAcceptor,
+  type ReviewFindingAddressed,
+  type ReviewFindingCategory,
+  type ReviewFindingCheckableBy,
+  type ReviewFindingMateriality,
+  type ReviewFindingPayload,
+  type ReviewFindingRaisedBy,
+  type ReviewFindingRecord,
+  type ReviewFindingRouteHome,
+  type ReviewFindingStatus,
+  type ReviewRoundDecisionVerdict,
+} from "./review.js";
 // The `delivery.session-admin.v1` vocabulary (GH-180 PIN-1, DM-D1..DM-D8).
 export {
   DB_CHECKPOINT_TIMEOUT_MS,
@@ -3464,6 +3557,21 @@ export {
   type SteerSendInput,
   type SteerTtlUnit,
 } from "./steer.js";
+// The step-state vocabulary (GH-436 F-2; DEC-12): the step identifier grammar,
+// the executor roles, the folded status and the evidence reference. Data only.
+export {
+  STEP_EVIDENCE_KINDS,
+  STEP_ID_PATTERN,
+  STEP_PHASE_PREFIX,
+  STEP_ROLES,
+  STEP_STATUSES,
+  type StepDonePayload,
+  type StepEvidenceKind,
+  type StepEvidenceReference,
+  type StepRole,
+  type StepState,
+  type StepStatus,
+} from "./step.js";
 // The `delivery.supervision.v1` vocabulary (GH-295 DM-1..DM-4): the report
 // shape, the tri-state set, the claim-kind and action-kind sets, the
 // degradation and truncation vocabularies, the artifact-only classification
@@ -3745,3 +3853,37 @@ export {
   type WatchdogVerdictData,
   type WatchdogWorktreeEntry,
 } from "./watchdog.js";
+// The workflow vocabulary (GH-436 F-4; DEC-09, DEC-11, DEC-15): the nine
+// states, their agents and tracker columns, the shape-parameterized set, the
+// reopen-reason prefixes and the next-step answer. Data and types only.
+export {
+  WORKFLOW_DELIVERY_FACTS,
+  WORKFLOW_FACT_SOURCES,
+  WORKFLOW_GUARD_FACTS,
+  WORKFLOW_NEXT_FIELDS,
+  WORKFLOW_REOPEN_REASON_PREFIXES,
+  WORKFLOW_SCHEMA_ID,
+  WORKFLOW_SCHEMA_NAME,
+  WORKFLOW_SCHEMA_VERSION,
+  WORKFLOW_SHAPE_STATES,
+  WORKFLOW_SHAPES,
+  WORKFLOW_STATE_AGENTS,
+  WORKFLOW_STATES,
+  WORKFLOW_TRACKER_COLUMNS,
+  WORKFLOW_TRANSITION_SOURCES,
+  type WorkflowDeliveryFact,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
+  type WorkflowGuardFact,
+  type WorkflowGuardFactObservation,
+  type WorkflowGuardFactSource,
+  type WorkflowNext,
+  type WorkflowNextField,
+  type WorkflowReopenReasonPrefix,
+  type WorkflowShape,
+  type WorkflowState,
+  type WorkflowStateSource,
+  type WorkflowStateSourceMap,
+  type WorkflowStatusProjection,
+  type WorkflowTransitionSource,
+} from "./workflow.js";

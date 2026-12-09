@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-INSTALL-LIFECYCLE
 status: Current
 created: 2026-11-19
-last_updated: 2026-12-03
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The installable product artifact and its composed `install` lifecycle (M4-S1): one Bun-compiled self-contained executable at `dist/<binary-name>` produced by the additive `build:binary` entry, a build-time-injected identity behind the preserved one-line `--version` contract with four exact tokens, and the compiled process edge that derives the detached re-entry path from the artifact's real path; the twenty-eighth prompt-required family `install` with `migrate`, `status`, `rollback`, `uninstall`, and `purge`, composed in both bins and owned by the primary identity only, with an admission predicate that refuses a linked worktree and a development run, one `install.record.v1` record written atomically, a seven-step atomic replace with an artifact-content agreement no-op and in-place record reconciliation, the definitions step that installs the running build's OpenCode agent and command definitions by name from a verified clean checkout and records their revision in an optional `definitions` group, a single compiled-artifact rollback slot with the pair-inversion precondition and its two declared limits, an advisory-on-write and typed-on-report state-format check, the `install status` definitions condition with its named remedy, the removal matrix with the always-printed residual set, five zero-write dry-runs that report the daemon `unchecked`, the delimited opt-in PATH block, the migration verb and the retired `--migrate` form, the pre-action daemon guard that no dry-run evaluates, the guarded shell launcher step, and ten `install` error rows."
 links:
-  related_changes: ["GH-346", "GH-320", "GH-242", "GH-365", "GH-412", "GH-413", "GH-415", "GH-418"]
+  related_changes: ["GH-346", "GH-320", "GH-242", "GH-365", "GH-412", "GH-413", "GH-415", "GH-418", "GH-436"]
   related_decisions: ["TDR-0044", "TDR-0045", "TDR-0046", "TDR-0047", "TDR-0048", "TDR-0084"]
   contracts:
     - "scripts/build-binary.ts"
@@ -69,7 +69,7 @@ The lifecycle installs the OpenCode definitions. `install` installs both artifac
   - Self-containment: `--version`, `--help`, and one composed command succeed from an empty directory with a scrubbed `PATH` and no checkout: 3/3.
   - Identity truth: the four declared token situations resolve exactly: 4/4.
   - Read-free self-description: 0 state, git, configuration, and network reads and 0 writes on `--version`, `--help`, and `--print-install-path`.
-  - Prompt-required families: exactly 36, identical in content and order in both bins.
+  - Prompt-required families: exactly 39, identical in content and order in both bins.
   - Lifecycle entry points reachable through the composed program: 6/6 (the family root and its five subcommands).
   - Writes performed by a refused install: 0.
   - Crash points that leave a runnable artifact at a known path: 7/7 replace steps.
@@ -301,7 +301,7 @@ Neither surface deletes the other's artifacts, and each names the other when the
 
 ### 3.14 Declared conformance surface and error rows
 
-The family moves the whole conformance surface in one shape: the prompt-required membership at exactly 36 families: GH-408's `products` is the twenty-sixth and `clones` the twenty-seventh, `install` is the twenty-eighth, GH-348's `loop` the twenty-ninth, GH-350's `provider` the thirtieth, GH-416's `push` the thirty-first, GH-434's `state` the thirty-second and `decisions` the thirty-third, GH-435's `contract` the thirty-fourth and its `preflight` the thirty-fifth, and GH-412's `sync` the thirty-sixth and last, with every pinned family count and family-tail position in the structural and behavioural suites; the root, family, and subcommand help entries; the reference page at `doc/planning/oss-tooling/milestones/m4/commands/install.md` containing both `--help` and `--version`; the help-coverage page-root branch placing that page in the M4 directory, because the default M1 root must not serve a new family; the help-guide coverage inventory in both directions; one `install` error domain kind with its ten rows, documented on the [result contract](feature-result-contract.md), with the closed two-segment allowlist at 77 declared identities and the declared table total at 203 machine identities; and one declared build-side identity-literal site with the tool-surface inventory unchanged at five sites ([Branding Seam](feature-branding-seam.md)).
+The family moves the whole conformance surface in one shape: the prompt-required membership at exactly 39 families: `products` is the twenty-fifth, `clones` the twenty-sixth, `install` the twenty-seventh, `loop` the twenty-eighth, `provider` the twenty-ninth, `push` the thirtieth, `state` the thirty-first and `decisions` the thirty-second, `contract` the thirty-third and `preflight` the thirty-fourth, `sync` the thirty-fifth, `context` the thirty-sixth, `step` the thirty-seventh, `workflow` the thirty-eighth and `review` the thirty-ninth and last, with every pinned family count and family-tail position in the structural and behavioural suites; the root, family, and subcommand help entries; the reference page at `doc/planning/oss-tooling/milestones/m4/commands/install.md` containing both `--help` and `--version`; the help-coverage page-root branch placing that page in the M4 directory, because the default M1 root must not serve a new family; the help-guide coverage inventory in both directions; one `install` error domain kind with its ten rows, documented on the [result contract](feature-result-contract.md), with the closed two-segment allowlist at 77 declared identities and the declared table total at 204 machine identities; and one declared build-side identity-literal site with the tool-surface inventory unchanged at five sites ([Branding Seam](feature-branding-seam.md)).
 
 The ten rows are all category `user`, non-retryable, consequence `not_landed`, projection `user-validation` (exit `1`):
 

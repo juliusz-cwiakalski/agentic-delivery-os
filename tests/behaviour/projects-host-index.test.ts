@@ -43,6 +43,7 @@ import {
 } from "../fixtures/projects/production";
 import { createHostFixture, nonCheckoutDirectory } from "../fixtures/projects/state-scope";
 import { createRepository, removeDirectory } from "../fixtures/projects/temp-repos";
+import { writeProviderProfilesConfig } from "../fixtures/queue/production/harness";
 
 const REF = "GH-241";
 
@@ -87,7 +88,12 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       const gone = createRepository(base, "gone-repo");
       const rekeyed = createRepository(base, "rekeyed-repo");
       const stable = createRepository(base, "stable-repo");
-      for (const checkout of [gone, rekeyed, stable]) seedPmNotes(checkout);
+      for (const checkout of [gone, rekeyed, stable]) {
+        // Dispatch admission reads the provider profiles (fail-closed on the
+        // shipped empty default), so each checkout declares the minimal branch.
+        writeProviderProfilesConfig(checkout);
+        seedPmNotes(checkout);
+      }
 
       const harnessFor = (label: string, checkout: string) =>
         createProductionProjectsHarness({
@@ -107,15 +113,11 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       ] as const) {
         const queued = await harness.run(["queue", "add", REF, "--priority", priority, "--json"]);
         expect(queued.exitCode).toBe(0);
-        const phased = await harness.run([
-          "phase",
-          "complete",
-          REF,
-          "delivery",
-          "--no-commit",
-          "--json",
-        ]);
-        expect(phased.exitCode).toBe(0);
+        // The delivered project-store write that replaces the retired completion
+        // verb: dispatch records an attempt in the checkout's own project root,
+        // which is what the later pruning must leave intact.
+        const dispatched = await harness.run(["dispatch", REF, "--json"]);
+        expect(dispatched.exitCode).toBe(0);
       }
 
       const goneKey = cloneKeyOf(goneHarness);

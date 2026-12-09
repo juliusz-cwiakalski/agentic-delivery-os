@@ -200,7 +200,9 @@ export {
   readChangeTransitions,
   readChangeTransitionsTolerant,
   rebuildPhaseProjection,
+  type RegistryWorkflowTransition,
   replacePhaseProjection,
+  workflowTransitionsFromRegistry,
 } from "./registry.js";
 export {
   appendRetroRegistryRecord,

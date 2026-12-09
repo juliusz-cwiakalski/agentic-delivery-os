@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { readQueueEntries } from "../../packages/core/src/app/queue";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import {
   PROJECT_IDENTITY_MARKER_NAME,
   PROJECT_KEY_PATTERN,
@@ -52,6 +53,7 @@ import {
   removeDirectory,
   seedOrigin,
 } from "../fixtures/projects/temp-repos";
+import { writeProviderProfilesConfig } from "../fixtures/queue/production/harness";
 
 const KEY_AND_LOCATION = (scope: ReturnType<typeof cloneScopeFor>): string =>
   JSON.stringify([
@@ -422,6 +424,10 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       const second = createRepository(other, "frontend");
       seedPmNotes040(first);
       seedPmNotes040(second);
+      // Dispatch admission reads the provider profiles (fail-closed on the
+      // shipped empty default), so each checkout declares the minimal branch.
+      writeProviderProfilesConfig(first);
+      writeProviderProfilesConfig(second);
 
       // Step 1: shape and distinctness.
       const a = harness040(host, "frontend-a", first);
@@ -442,18 +448,21 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       await register040(a);
       await register040(b);
 
-      // Step 2: state disjointness for the same ref.
+      // Step 2: state disjointness for the same ref. The delivered project-store
+      // write is `dispatch` (the retired completion verb wrote the same root);
+      // each checkout records its own queue entry and its own attempt.
       for (const harness of [a, b]) {
         expect((await harness.run(["queue", "add", REF_040, "--json"])).exitCode).toBe(0);
-        expect(
-          (await harness.run(["phase", "complete", REF_040, "delivery", "--no-commit", "--json"]))
-            .exitCode,
-        ).toBe(0);
+        expect((await harness.run(["dispatch", REF_040, "--json"])).exitCode).toBe(0);
       }
       const recordsA = readQueueEntries(a.store);
       const recordsB = readQueueEntries(b.store);
       expect(recordsA.ok && recordsA.records.map((record) => record.ref)).toEqual([REF_040]);
       expect(recordsB.ok && recordsB.records.map((record) => record.ref)).toEqual([REF_040]);
+      const attemptsA = readDispatchAttempts(a.store);
+      const attemptsB = readDispatchAttempts(b.store);
+      expect(attemptsA.ok ? attemptsA.records.map((record) => record.ref) : []).toEqual([REF_040]);
+      expect(attemptsB.ok ? attemptsB.records.map((record) => record.ref) : []).toEqual([REF_040]);
       expect(readFileSync(join(a.stateLocation, "ledger.default.jsonl"), "utf8")).not.toBe(
         readFileSync(join(b.stateLocation, "ledger.default.jsonl"), "utf8"),
       );

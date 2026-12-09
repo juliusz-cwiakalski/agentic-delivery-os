@@ -1,0 +1,598 @@
+/**
+ * The `review` family (GH-436 F-6; DEC-10, DEC-12, DEC-23;
+ * AC-14, AC-15, AC-16, AC-17).
+ *
+ * A finding is one `review.finding` event over `RFIND-<nn>`; `add` raises it,
+ * `resolve` claims the fix with a step or a note, `accept` settles it with an
+ * authority, a reason and an expiry, and `withdraw` retires it. `list` serves
+ * the folded findings and the definition of done's open-finding rule. `rounds
+ * allowed` decides the earned round, and `verdict` records the delivered
+ * `review.verdict` event and closes the resolved findings. A round decision
+ * rides the delivered `review.verdict` kind: no wire kind is added. Nothing is
+ * interactive, every write is gating, and a refusal lands nothing.
+ */
+
+import {
+  type BrandIdentity,
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  type ReviewFindingAcceptor,
+  type ReviewFindingCategory,
+  type ReviewFindingCheckableBy,
+  type ReviewFindingMateriality,
+  type ReviewFindingRaisedBy,
+} from "@delivery-os/core/contracts";
+import {
+  buildFindingRaise,
+  buildFindingTransition,
+  buildReviewVerdict,
+  buildVerdictClosures,
+  definitionOfDoneOf,
+  findFinding,
+  foldFindings,
+  isLargeChange,
+  isReviewFindingId,
+  isReviewReader,
+  REVIEW_READERS,
+  reviewRoundsAllowed,
+} from "@delivery-os/core";
+import type { CommandDefinition } from "../index.js";
+import {
+  renderReviewFindingListText,
+  renderReviewRoundsText,
+  renderReviewVerdictText,
+  renderReviewWriteText,
+} from "../output/review-text.js";
+
+/** One stored contract read; the same shape the contract and context families consume. */
+export type ReviewContractRead =
+  | { readonly ok: true; readonly ref: string; readonly document: ContractDocument }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One capsule read plus the events file a write commits. */
+export type ReviewEventsRead =
+  | {
+      readonly ok: true;
+      readonly events: readonly CapsuleEvent[];
+      readonly folder: string;
+      readonly file: string;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** The capsule bytes a refused write restores. */
+export type ReviewCapsuleSnapshot = {
+  readonly folder: string;
+  readonly bytes: string | undefined;
+};
+
+/** The one append the review family builds; the time is never caller-supplied. */
+export type ReviewAppendRequest = {
+  readonly changeRef: string;
+  readonly kind: "review.finding" | "review.verdict";
+  readonly writer: "review";
+  readonly eventKey: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+};
+
+/** Everything the `review` handlers read or write; all I/O is injected. */
+export type ReviewCommandRuntime = {
+  readonly read: (changeRef: string) => ReviewContractRead;
+  readonly events: (changeRef: string) => ReviewEventsRead;
+  /** The gating capsule append; a refusal is the command's refusal. */
+  readonly append: (request: ReviewAppendRequest) => CapsuleAppendResult;
+  readonly snapshot?: (folder: string) => ReviewCapsuleSnapshot;
+  readonly restore?: (snapshot: ReviewCapsuleSnapshot) => void;
+  readonly commit: (
+    files: readonly string[],
+    subject: string,
+    body?: string,
+  ) => Promise<
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
+  readonly nowIso: () => string;
+  readonly runId: string;
+};
+
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isChangeRef = (value: string | undefined): value is string =>
+  value !== undefined && CHANGE_REF.test(value);
+
+const stringFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): string | undefined => {
+  const value = flags[name];
+  return typeof value === "string" ? value : undefined;
+};
+
+const invocationFailure = (summary: string) => ({
+  error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
+});
+
+const kindOf = (code: string): "change" | "state" | "commit" =>
+  code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
+
+const refusalOf = (code: string, summary: string) => ({
+  error: { kind: kindOf(code), code, summary },
+});
+
+const required = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): string | undefined => stringFlag(flags, name);
+
+const numberFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): number | undefined => {
+  const value = stringFlag(flags, name);
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+};
+
+const listFlag = (
+  flags: Readonly<Record<string, string | true>>,
+  name: string,
+): readonly string[] | undefined => {
+  const value = stringFlag(flags, name);
+  if (value === undefined) return undefined;
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+};
+
+/** The one landing: every append gating, the event log committed once. */
+type Landing =
+  | {
+      readonly ok: true;
+      readonly appended: number;
+      readonly commitSha: string;
+      readonly events: readonly CapsuleEvent[];
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+const land = async (
+  runtime: ReviewCommandRuntime,
+  changeRef: string,
+  requests: readonly ReviewAppendRequest[],
+  subject: string,
+  body: string,
+): Promise<Landing> => {
+  const before = runtime.events(changeRef);
+  if (!before.ok) return { ok: false, code: before.code, detail: before.detail };
+  const snapshot = runtime.snapshot?.(before.folder);
+  const rollback = (): void => {
+    if (snapshot !== undefined) runtime.restore?.(snapshot);
+  };
+  for (const request of requests) {
+    const landed = runtime.append(request);
+    if (!landed.ok) {
+      rollback();
+      return {
+        ok: false,
+        code: landed.code,
+        detail: `${landed.detail}${landed.retryable === true ? " (retryable)" : ""}`,
+      };
+    }
+  }
+  const after = runtime.events(changeRef);
+  if (!after.ok) {
+    rollback();
+    return { ok: false, code: after.code, detail: after.detail };
+  }
+  const committed = await runtime.commit([after.file], subject, body);
+  if (!committed.ok) {
+    rollback();
+    return { ok: false, code: committed.code, detail: committed.detail };
+  }
+  return {
+    ok: true,
+    appended: after.events.length - before.events.length,
+    commitSha: committed.sha,
+    events: after.events,
+  };
+};
+
+const readInputs = (
+  runtime: ReviewCommandRuntime,
+  changeRef: string,
+):
+  | {
+      readonly ok: true;
+      readonly document: ContractDocument;
+      readonly events: readonly CapsuleEvent[];
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string } => {
+  const read = runtime.read(changeRef);
+  if (!read.ok) return { ok: false, code: read.code, detail: read.detail };
+  const events = runtime.events(changeRef);
+  if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
+  return { ok: true, document: read.document, events: events.events };
+};
+
+const addHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const category = required(flags, "--category");
+  const raisedBy = required(flags, "--raised-by");
+  const summary = required(flags, "--summary");
+  if (category === undefined || raisedBy === undefined || summary === undefined) {
+    return invocationFailure(
+      "review finding add requires: finding add <ref> --category <category> --raised-by <role> --summary <text>",
+    );
+  }
+  const materiality = required(flags, "--materiality");
+  const lines = numberFlag(flags, "--line");
+  const round = numberFlag(flags, "--round");
+  const cites = listFlag(flags, "--cites");
+  const built = buildFindingRaise(
+    {
+      changeRef,
+      category: category as ReviewFindingCategory,
+      raisedBy: raisedBy as ReviewFindingRaisedBy,
+      summary,
+      ...(materiality === undefined
+        ? {}
+        : { materiality: materiality as ReviewFindingMateriality }),
+      ...(required(flags, "--non-material-reason") === undefined
+        ? {}
+        : { nonMaterialReason: required(flags, "--non-material-reason") as string }),
+      ...(required(flags, "--path") === undefined
+        ? {}
+        : { path: required(flags, "--path") as string }),
+      ...(lines === undefined ? {} : { line: lines }),
+      ...(round === undefined ? {} : { round }),
+      ...(cites === undefined ? {} : { cites }),
+      ...(required(flags, "--ticket") === undefined
+        ? {}
+        : { ticket: required(flags, "--ticket") as string }),
+      ...(required(flags, "--checkable-by") === undefined
+        ? {}
+        : { checkableBy: required(flags, "--checkable-by") as ReviewFindingCheckableBy }),
+    },
+    inputs.events,
+  );
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const id = String(built.request.payload.id ?? "");
+  const landing = await land(
+    runtime,
+    changeRef,
+    [built.request],
+    `chore(${changeRef}): review finding add ${id}`,
+    `Finding: ${id}\nCategory: ${category}\nRaised by: ${raisedBy}`,
+  );
+  if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  const finding = findFinding(landing.events, id);
+  return {
+    data: {
+      arm: "review-finding-add",
+      changeRef,
+      finding,
+      commitSha: landing.commitSha,
+      nextCommand: `review finding list ${changeRef}`,
+    },
+  };
+};
+
+const transitionHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+  id: string,
+  verb: "resolve" | "accept" | "withdraw",
+): Promise<Record<string, unknown>> => {
+  if (!isReviewFindingId(id)) {
+    return invocationFailure(`the finding ${id} is not a RFIND-<nn> identifier`);
+  }
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const by = required(flags, "--by");
+  if (by === undefined) {
+    return invocationFailure(`review finding ${verb} requires --by <role>`);
+  }
+  const built =
+    verb === "accept"
+      ? buildFindingTransition(
+          {
+            verb,
+            changeRef,
+            id,
+            by: by as ReviewFindingAcceptor,
+            reason: required(flags, "--reason") ?? "",
+            expires: required(flags, "--expires") ?? "",
+          },
+          inputs.events,
+        )
+      : buildFindingTransition(
+          {
+            verb,
+            changeRef,
+            id,
+            by,
+            ...(required(flags, "--step") === undefined
+              ? {}
+              : { step: required(flags, "--step") as string }),
+            ...(required(flags, "--note") === undefined
+              ? {}
+              : { note: required(flags, "--note") as string }),
+          },
+          inputs.events,
+        );
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const landing = await land(
+    runtime,
+    changeRef,
+    [built.request],
+    `chore(${changeRef}): review finding ${verb} ${id}`,
+    `Finding: ${id}\nBy: ${by}`,
+  );
+  if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  return {
+    data: {
+      arm: "review-finding-write",
+      verb,
+      changeRef,
+      finding: findFinding(landing.events, id),
+      commitSha: landing.commitSha,
+      nextCommand: `review finding list ${changeRef}`,
+    },
+  };
+};
+
+const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<string, unknown> => {
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const findings = foldFindings(inputs.events);
+  return {
+    data: {
+      arm: "review-finding-list",
+      changeRef,
+      findings,
+      definitionOfDone: definitionOfDoneOf(
+        findings.map((finding) => ({
+          id: finding.id,
+          status: finding.status,
+          ...(finding.route === undefined ? {} : { route: finding.route }),
+        })),
+      ),
+      nextCommand: `review verdict ${changeRef} --reader reviewer --round 1 --verdict pass`,
+    },
+  };
+};
+
+const roundsHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const reader = required(flags, "--reader");
+  const round = numberFlag(flags, "--round");
+  if (reader === undefined || !isReviewReader(reader) || round === undefined) {
+    return invocationFailure(
+      `review rounds allowed requires: rounds allowed <ref> --reader <${REVIEW_READERS.join("|")}> --round <n>`,
+    );
+  }
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const findings = foldFindings(inputs.events);
+  const answer = reviewRoundsAnswerOf(inputs.document, findings, reader, round, flags);
+  if (flags["--allow"] === undefined) {
+    return { data: { arm: "review-rounds", changeRef, ...answer, recorded: false } };
+  }
+  const reason = required(flags, "--reason");
+  if (reason === undefined || reason.trim().length === 0) {
+    return invocationFailure("review rounds allowed --allow requires a non-empty --reason");
+  }
+  const built = buildReviewVerdict({
+    changeRef,
+    round,
+    verdict: "pass",
+    artifact: `ceiling-raised: ${reason}`,
+  });
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const landing = await land(
+    runtime,
+    changeRef,
+    [built.request],
+    `chore(${changeRef}): review round ${String(round)} allowed`,
+    `Reader: ${reader}\nRound: ${String(round)}\nReason: ${reason}`,
+  );
+  if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  return {
+    data: {
+      arm: "review-rounds",
+      changeRef,
+      ...answer,
+      allowed: true,
+      reason: `the ceiling was raised: ${reason}`,
+      recorded: true,
+      commitSha: landing.commitSha,
+    },
+  };
+};
+
+/** The rounds answer over one document and its folded findings. */
+const reviewRoundsAnswerOf = (
+  document: ContractDocument,
+  findings: ReturnType<typeof foldFindings>,
+  reader: string,
+  round: number,
+  flags: Readonly<Record<string, string | true>>,
+) => {
+  const largeChange = isLargeChange(document);
+  return reviewRoundsAllowed({
+    reader: reader as never,
+    round,
+    largeChange,
+    goalChanged: flags["--goal-changed"] === true || flags["--goal-changed"] === "true",
+    findings: findings.map((finding) => ({
+      ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+      ...(finding.category === undefined ? {} : { category: finding.category }),
+      ...(finding.round === undefined ? {} : { round: finding.round }),
+    })),
+  });
+};
+
+const verdictHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const reader = required(flags, "--reader");
+  const round = numberFlag(flags, "--round");
+  const verdict = required(flags, "--verdict");
+  if (
+    reader === undefined ||
+    !isReviewReader(reader) ||
+    round === undefined ||
+    (verdict !== "pass" && verdict !== "fail")
+  ) {
+    return invocationFailure(
+      `review verdict requires: verdict <ref> --reader <${REVIEW_READERS.join("|")}> --round <n> --verdict <pass|fail>`,
+    );
+  }
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const findings = foldFindings(inputs.events);
+  const answer = reviewRoundsAnswerOf(inputs.document, findings, reader, round, flags);
+  const built = buildReviewVerdict({ changeRef, round, verdict });
+  if (!built.ok) return refusalOf(built.code, built.detail);
+  const closures = buildVerdictClosures(changeRef, inputs.events);
+  const landing = await land(
+    runtime,
+    changeRef,
+    [built.request, ...closures],
+    `chore(${changeRef}): review verdict ${String(round)} ${verdict}`,
+    `Reader: ${reader}\nRound: ${String(round)}\nVerdict: ${verdict}`,
+  );
+  if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  return {
+    data: {
+      arm: "review-verdict",
+      changeRef,
+      reader,
+      round,
+      verdict,
+      roundEarned: answer.allowed,
+      roundReason: answer.reason,
+      closed: closures.map((closure) => String(closure.payload.id ?? "")),
+      appended: landing.appended,
+      commitSha: landing.commitSha,
+      nextCommand: `review finding list ${changeRef}`,
+    },
+  };
+};
+
+const VERBS = ["finding", "rounds", "verdict"] as const;
+
+/** Build the `review` command definition over the injected runtime. */
+export const createReviewCommandDefinition = (
+  runtime: ReviewCommandRuntime,
+): CommandDefinition => ({
+  flags: [
+    "--category",
+    "--materiality",
+    "--raised-by",
+    "--summary",
+    "--path",
+    "--line",
+    "--round",
+    "--non-material-reason",
+    "--cites",
+    "--ticket",
+    "--checkable-by",
+    "--by",
+    "--step",
+    "--note",
+    "--reason",
+    "--expires",
+    "--reader",
+    "--verdict",
+    "--allow",
+    "--goal-changed",
+  ],
+  requiresValue: [
+    "--category",
+    "--materiality",
+    "--raised-by",
+    "--summary",
+    "--path",
+    "--line",
+    "--round",
+    "--non-material-reason",
+    "--cites",
+    "--ticket",
+    "--checkable-by",
+    "--by",
+    "--step",
+    "--note",
+    "--reason",
+    "--expires",
+    "--reader",
+    "--verdict",
+  ],
+  positionals: { max: 4 },
+  humanSuccess: true,
+  humanText: (data: unknown, brand: BrandIdentity) =>
+    renderReviewWriteText(data) ??
+    renderReviewFindingListText(data) ??
+    renderReviewRoundsText(data) ??
+    renderReviewVerdictText(data, brand),
+  handler: async ({ flags, positionals }) => {
+    const verb = positionals[0];
+    if (verb === "finding") {
+      const action = positionals[1];
+      const changeRef = positionals[2];
+      if (!isChangeRef(changeRef)) {
+        return invocationFailure(`review finding ${String(action)} requires a change ref`);
+      }
+      if (action === "add") return addHandler(runtime, flags, changeRef);
+      if (action === "list") return listHandler(runtime, changeRef);
+      const id = positionals[3];
+      if (id === undefined) {
+        return invocationFailure(`review finding ${String(action)} requires a RFIND-<nn>`);
+      }
+      if (action === "resolve") {
+        return transitionHandler(runtime, flags, changeRef, id, "resolve");
+      }
+      if (action === "accept") {
+        return transitionHandler(runtime, flags, changeRef, id, "accept");
+      }
+      if (action === "withdraw") {
+        return transitionHandler(runtime, flags, changeRef, id, "withdraw");
+      }
+      return invocationFailure(
+        "review finding requires one of: add, resolve, accept, withdraw, list",
+      );
+    }
+    if (verb === "rounds") {
+      const changeRef = positionals[2];
+      if (positionals[1] !== "allowed" || !isChangeRef(changeRef)) {
+        return invocationFailure(
+          "review rounds requires: rounds allowed <ref> --reader <r> --round <n>",
+        );
+      }
+      return roundsHandler(runtime, flags, changeRef);
+    }
+    if (verb === "verdict") {
+      const changeRef = positionals[1];
+      if (!isChangeRef(changeRef)) {
+        return invocationFailure(
+          "review verdict requires: verdict <ref> --reader <r> --round <n> --verdict <pass|fail>",
+        );
+      }
+      return verdictHandler(runtime, flags, changeRef);
+    }
+    return invocationFailure(`review requires one of: ${VERBS.join(", ")}`);
+  },
+});

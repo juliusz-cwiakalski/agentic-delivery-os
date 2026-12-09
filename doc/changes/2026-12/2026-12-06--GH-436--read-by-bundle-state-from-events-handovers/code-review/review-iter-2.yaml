@@ -1,0 +1,176 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-436
+branch: feat/GH-436/read-by-bundle-state-from-events-handovers
+status: FAIL
+summary: >
+  Round 2 on the remediation delta. Eight of the nine round-1 findings are
+  addressed at their cited locations: commit --phase records no lifecycle
+  completion (RFIND-01), the guard facts now come from delivered read surfaces
+  with a per-fact disclosure (RFIND-02), tests/checks/definition-surface.test.ts
+  exists with a non-vacuous negative case (RFIND-03), the state is the per-state
+  merge of registry and capsule with capsule precedence and a disclosed source
+  (RFIND-04), the commit help and doc-conformance freeze are corrected
+  (RFIND-06, RFIND-08), the lifecycle-scoping test is dealt with by the path's
+  retirement (RFIND-07), and DEC-39 records the fetch rate as over target
+  (RFIND-09). RFIND-05's cited sentence is fixed but the identical stale claim
+  survives at AGENTS.md:154. The delta also breaks the build: two literals it
+  added -- the guard-fact reason "change.contract.v1" and the word-wrap template
+  "${input.guards.join(...)}" -- are recognized as error codes with no table
+  entry, so the whole error-identity sync gate is red (37 failing cases across
+  tests/structure and tests/checks, including TC-30/PROOF-30) and pnpm check
+  cannot pass. The legacy stepsComplete fact is also weaker than AC-46's "met
+  exactly when": it accepts any resolvable SHA as a "phase commit" and never
+  checks the entry "stating the tests that ran", so the delivery guard can pass
+  on missing evidence. Everything else in the delta (the merge determinism under
+  a reopen plus a later completion, the word-wrap staying conventional and under
+  the 100-column limit, the boundary pruning) holds.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-16
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:9419
+    message: >
+      The remediation turns the whole error-identity sync gate red. Two literals
+      the delta added are recognized as 3-segment error codes with no table
+      entry: the guard-fact reason "the contract parses as change.contract.v1"
+      (production.ts:9419) and the word-wrap template
+      `Guards: ${input.guards.join("; ")}` (workflow.ts:200). runSyncCheck now
+      returns both as failures, so every suite asserting the tree is
+      bidirectionally consistent fails: a full bun test of tests/structure and
+      tests/checks reports 37 failing cases (error-table.test.ts alone fails 4,
+      including TC-30/PROOF-30), and the aggregate pnpm check battery is red.
+    suggestion: >
+      Add change.contract.v1 to RESERVED_RECORD_KIND_LITERALS (it is a schema
+      identifier, not a failure identity) and stop the template from spelling a
+      3-segment domain-kind chain (destructure `const guards = input.guards`
+      first, or otherwise avoid `input.guards.join` in the scanned text), then
+      re-run the error-table battery to green.
+    suppressed: false
+  - id: F-2
+    ref: RFIND-11
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:9102
+    message: >
+      The legacy stepsComplete fact is weaker than AC-46's "met exactly when".
+      phaseCommitOf (production.ts:9119-9139) accepts a pm-notes entry naming the
+      phase and any 40-hex SHA that merely resolves via resolveRef; it never
+      checks the entry "stating the tests that ran" (required by AC-46) nor that
+      the SHA is the phase's own commit. A phase whose note cites the merge-base
+      commit (or any existing commit) and whose declared paths ride the diff from
+      other phases reads stepsComplete met on missing evidence, so the delivery
+      guard can pass without the criterion's full evidence.
+    suggestion: >
+      Require the completion entry to carry a test statement and the phase's own
+      commit (e.g. verify the SHA is an ancestor of HEAD whose diff touches the
+      phase's declared paths, or a commit that this phase's pm-notes names and
+      that is not shared with another phase), so the fact reads met exactly when
+      the criterion's evidence is present.
+    suppressed: false
+  - id: F-3
+    ref: RFIND-12
+    severity: medium
+    confidence: high
+    category: design
+    non_material_reason: >
+      The envelope discloses factSource phase-commits and each fact's source, so
+      a reader with both the step field and the facts array can reconcile them;
+      the risk is only a reader who reads the printed step alone, not a wrong
+      projection.
+    location: packages/core/src/domain/workflow-state.ts:575
+    message: >
+      While the folded state is delivery, buildWorkflowNext prints step
+      PH-01-S02 from the empty step ledger (foldStepState over zero step.done
+      events) beside facts[stepsComplete].met=true sourced phase-commits; the two
+      fields contradict each other and nothing on delivery.workflow.v1 reconciles
+      them, so a reader sees "step PH-01-S02" on a change whose every phase is
+      delivered.
+    suggestion: >
+      Suppress the phase/step fields when factSource is phase-commits, or print a
+      reconciling note that the step position is the unbackfilled ledger's
+      projection while the delivery facts are met from phase-level evidence.
+    suppressed: false
+  - id: F-4
+    ref: RFIND-13
+    severity: medium
+    confidence: high
+    category: format
+    location: AGENTS.md:154
+    message: >
+      The writer-identity fix landed at AGENTS.md:186 but the identical stale
+      claim survives at AGENTS.md:154, which still reads "an append-only
+      events.jsonl written only by the owning commands (phase, commit, verify,
+      closeout)": it names the retired phase command as a live writer and omits
+      the contract, step and review identities, so the one file every session
+      reads still teaches the retired surface by a second sentence.
+    suggestion: >
+      Restate AGENTS.md:154 in the same writer-identity form as line 186, or
+      point it at the corrected sentence, so no AGENTS.md sentence names phase as
+      a command writer.
+    suppressed: false
+  - id: F-5
+    ref: RFIND-14
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/edge.ts:5681
+    message: >
+      The RFIND-01 fix removed the call but left the seam dead: commit --phase now
+      returns ledgerTransition {phase, noOp:true} and never reads the commit
+      runtime's phase port (edge.ts:1397) nor runs runPhaseCompleteForCommit
+      (packages/cli/src/commands/phase.ts:931, now unreferenced), yet edge.ts
+      still says "The delivered completion engine stays an internal seam for
+      commit --phase". The comment and the dead port should be removed or the
+      comment corrected so it does not tell a reader that commit --phase still
+      records a completion.
+    suggestion: >
+      Drop the CommitCommandRuntime.phase port and the unused
+      runPhaseCompleteForCommit export, and correct the edge comment to say the
+      phase family is unmounted and commit --phase records no completion.
+    suppressed: false
+  - id: F-6
+    ref: RFIND-15
+    severity: medium
+    confidence: medium
+    category: format
+    location: packages/cli/src/help.ts:405
+    message: >
+      The retired phase family keeps a live help surface: packages/cli/src/help.ts
+      still holds the phase list/complete/reopen pages and entrypoint.ts:461
+      helpEntryFor resolves them, so "jaiship phase --help" and "jaiship phase
+      complete --help" render usage for a command that is no longer mounted.
+      AC-23 says the phase family is absent from the command surface, and DEC-20's
+      frozen set (a change folder, a superseded changeset, a delivered decision
+      record, a milestone pack) does not cover a live help entry, so the
+      "frozen reference" freeze the code comment asserts is not declared.
+    suggestion: >
+      Remove the phase help entries (or gate them behind the retired set the
+      retired-phase-callers check owns) so --help cannot advertise a retired
+      command, or record the freeze as a declared exception that names the help
+      entry.
+    suppressed: false
+round_1_closure:
+  RFIND-01: "closed - commit.ts returns ledgerTransition {phase, noOp:true}; runPhaseCompleteForCommit has no production caller; committer.md:49 and help.ts:453 updated (residual cleanup -> F-5)"
+  RFIND-02: "closed - workflowGuardFacts (production.ts:9012-9490) supplies all 17 facts; envelope carries facts[{id,met,source,reason}]; all three delivery facts read met on this change (360/360 declared paths in the merge-base diff, 13 pm-notes phase entries) (residual under-check -> F-2)"
+  RFIND-03: "closed - tests/checks/definition-surface.test.ts exists with a planted-violation negative case and a plugin-mirror check; green"
+  RFIND-04: "closed - mergeWorkflowTransitions per-state precedence + stateSource/stateSources on delivery.workflow.v1; tests/behaviour/workflow-merge-sources.test.ts green; DEC-37 narrows AC-09 to the workflow envelope"
+  RFIND-05: "partially closed - AGENTS.md:186 and feature-capsule.md fixed; identical stale claim survives at AGENTS.md:154 -> new F-4"
+  RFIND-06: "closed - help.ts commit entry now documents --from-phase and a non-completing --phase"
+  RFIND-07: "closed - the lifecycle completion registry write is deleted with RFIND-01, so there is nothing left to scope; projects-scope-isolation.test.ts green on the dispatch probe"
+  RFIND-08: "closed - doc-conformance reads the frozen GH-242 table verbatim and carries the two re-pins as committed data with a both-directions test; green"
+  RFIND-09: "closed - DEC-39 records the rate as over target with cause and PH-03-S02 prints it; TC-32 green (the PR/closeout text must still state over target at phase 11)"
+reviewed_at: 2026-12-07T23:23:15Z
+next_step: RETURN_TO_DELIVERY

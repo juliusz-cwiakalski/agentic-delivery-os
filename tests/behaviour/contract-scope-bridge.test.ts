@@ -585,8 +585,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
         expect(context.origin).toBe("contract-projection");
         expect(context.phases.length).toBeGreaterThan(0);
 
-        const extension = harness.commitRuntime.phase?.extension;
-        if (extension === undefined) throw new Error("the phase extension is not composed");
+        const extension = harness.phaseExtension;
         const delivery = extension.readPlanPhase(REF, "delivery");
         expect(delivery.planPresent).toBe(true);
         expect(delivery.origin).toBe("contract-projection");
@@ -607,10 +606,9 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
     await withCommitHarness(async (harness) => {
       const context = await harness.commitRuntime.readContext(REF);
       expect(context.origin).toBe("plan-artifact");
-      const extension = harness.commitRuntime.phase?.extension;
-      const delivery = extension?.readPlanPhase(REF, "delivery");
-      expect(delivery?.origin).toBe("plan-artifact");
-      expect(delivery?.planPhase).toBeDefined();
+      const delivery = harness.phaseExtension.readPlanPhase(REF, "delivery");
+      expect(delivery.origin).toBe("plan-artifact");
+      expect(delivery.planPhase).toBeDefined();
     });
   });
 

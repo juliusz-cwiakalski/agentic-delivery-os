@@ -39,6 +39,29 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
+  BUNDLE_FETCH_RATE_TARGET,
+  type BundleFetchRate,
+  type BundleFetchRateRecord,
+  type BundleFetchRateScope,
+  type BundleReadReport,
+  type BundleSectionLineCounts,
+  type BundleSectionValues,
+  bundleReadReport,
+  bundleSectionLines,
+  CONTEXT_BUNDLE_MEASURE_NAMES,
+  type ContextBundleMeasureName,
+  computeBundleFetchRate,
+  computeBundleFetchRates,
+  computeBundleMeasures,
+  computeDuplicateLineShare,
+  computeWordsPerCriterion,
+  heaviestSections,
+  SERVED_READ_AMPLIFICATION_TARGET,
+  sectionLineCounts,
+  servedReadAmplification,
+  warningForBundle,
+} from "./bundle-measures.js";
+export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,
@@ -76,6 +99,24 @@ export {
   foldKindOf,
   readCapsuleFoldInputs,
 } from "./capsule-fold.js";
+export {
+  addOnMet,
+  CHANGE_BRIEF_FLAG_ADD_ONS,
+  CHANGE_BRIEF_SCHEMA_ID,
+  type ChangeBriefAddOn,
+  type ChangeBriefDecision,
+  type ChangeBriefFlag,
+  type ChangeBriefHandover,
+  type ChangeBriefHandoverInput,
+  type ChangeBriefInput,
+  type ChangeBriefOpenItem,
+  type ChangeBriefPayload,
+  changeBriefNextCommand,
+  definitionOfDoneOf,
+  isChangeBriefPayload,
+  changeBriefProjection,
+  renderChangeBriefHuman,
+} from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
 export {
   acquireChangeLock,
@@ -278,6 +319,16 @@ export {
   generateCommitMessage,
   selectCommitTransport,
 } from "./commit-transport.js";
+export {
+  buildContextBundle,
+  type ContextBundleBuildInput,
+  type ContextBundleTicket,
+  type ContextSectionRead,
+  contextBundleShapeOf,
+  contextSectionValues,
+  readContextSection,
+  selectBundleSections,
+} from "./context-bundle.js";
 export {
   type CompactOptions,
   type CompactResult,
@@ -915,9 +966,9 @@ export {
 } from "./poll-policy.js";
 export {
   citationParts,
+  type DerivedChangedLiterals,
   deriveChangedLiterals,
   deriveChangedLiteralsReport,
-  type DerivedChangedLiterals,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
   MAX_PREFLIGHT_LITERAL_OCCURRENCES,
@@ -1607,6 +1658,18 @@ export {
   observeProgress,
 } from "./loop-verdict.js";
 /**
+ * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
+ * title lint and the subject/body derivation with no model call.
+ */
+export {
+  derivePhaseCommitMessage,
+  PHASE_COMMIT_BODY_MAX_COLUMNS,
+  PHASE_COMMIT_BODY_MAX_LINES,
+  type PhaseCommitDerivation,
+  type PhaseCommitFacts,
+  phaseCommitBodyLines,
+} from "./phase-commit-message.js";
+/**
  * The project group configuration validator (GH-309 F-1, F-2, OQ-1): the
  * pinned load-time rules and the declared-member resolution helpers.
  */
@@ -1616,6 +1679,27 @@ export {
   selectProjectGroups,
   validateProjectGroupsDocument,
 } from "./project-groups.js";
+/**
+ * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
+ * the whole-list validation, the derived commit message and the transaction.
+ */
+export {
+  deriveStateApplyMessage,
+  parseStateApplyOperations,
+  runStateApply,
+  STATE_APPLY_COMMANDS,
+  type StateApplyAppendRequest,
+  type StateApplyCapsuleSnapshot,
+  type StateApplyCommand,
+  type StateApplyContractResult,
+  type StateApplyMessageEntry,
+  type StateApplyOperation,
+  type StateApplyOutcome,
+  type StateApplyParseResult,
+  type StateApplyReport,
+  type StateApplyRequest,
+  type StateApplyRuntime,
+} from "./state-apply.js";
 /** The pure steering domain (GH-298 F-1..F-10, DM-1..DM-6, DM-8). */
 export {
   buildSteerCompleteData,
@@ -1665,3 +1749,106 @@ export {
   type SupervisionClassification,
   summarizeSupervision,
 } from "./supervise.js";
+export {
+  buildFindingRaise,
+  buildFindingTransition,
+  buildReviewVerdict,
+  buildVerdictClosures,
+  FINDING_OPEN_STATUSES,
+  type FindingRaiseInput,
+  type FindingTransitionInput,
+  type FoldedFinding,
+  findFinding,
+  findingRouteOf,
+  foldFindings,
+  isFindingOpen,
+  isFindingSettled,
+  isMechanicalRaiser,
+  isReviewFindingId,
+  nextFindingId,
+  type ReviewEventBuild,
+  type ReviewEventRequest,
+} from "./finding-lifecycle.js";
+export {
+  draftHandover,
+  emitHandoverDocument,
+  emitHandoverEntry,
+  emptyHandoverDocument,
+  type HandoverDocumentParse,
+  type HandoverEntryParse,
+  type HandoverIssue,
+  handoverDocumentBytes,
+  handoverDocumentOverBound,
+  handoverEntryBytes,
+  handoverEntryOf,
+  handoverEntryOverBound,
+  isHandoverEvidenceKind,
+  isHandoverPhase,
+  isToolEventTime,
+  parseHandoverEntryValue,
+  parseHandoverValue,
+  previousPhaseOf,
+  unrecordedEvidenceRuns,
+  withHandoverEntry,
+} from "./handover-draft.js";
+export {
+  isLargeChange,
+  isReviewReader,
+  REVIEW_READERS,
+  type ReviewReader,
+  type ReviewRoundFinding,
+  type ReviewRoundsAnswer,
+  reviewRoundCeiling,
+  reviewRoundsAllowed,
+} from "./review-rounds.js";
+export {
+  buildStepDoneEvent,
+  buildStepReopenEvent,
+  declaredStepIds,
+  doneCountOf,
+  foldStepState,
+  isStepId,
+  phaseOfStep,
+  reopenCountOf,
+  type StepEventBuild,
+  type StepEventRequest,
+  type StepFold,
+  type StepFoldEntry,
+} from "./step-state.js";
+export {
+  buildWorkflowCompletionEvent,
+  buildWorkflowNext,
+  buildWorkflowStatus,
+  completionCountOf,
+  deriveWorkflowShape,
+  evaluateWorkflowGuard,
+  foldWorkflowState,
+  isWorkflowReopenReason,
+  mergeWorkflowTransitions,
+  nextWorkflowStep,
+  planWorkflowCompletion,
+  WORKFLOW_GUARD_FACTS,
+  WORKFLOW_LIFECYCLE_PHASE_STATES,
+  WORKFLOW_OPERATIONS,
+  WORKFLOW_REOPEN_REASON,
+  WORKFLOW_STATE_GUARD_FACTS,
+  WORKFLOW_STATE_GUARDS,
+  type WorkflowCompletionAppend,
+  type WorkflowCompletionPlan,
+  type WorkflowFold,
+  type WorkflowGuardEvaluation,
+  type WorkflowGuardFact,
+  type WorkflowGuardFacts,
+  type WorkflowGuardVerdict,
+  type WorkflowInput,
+  type WorkflowJudgment,
+  type WorkflowStepPosition,
+  type WorkflowTransition,
+  type WorkflowTransitionMerge,
+  workflowBundleOf,
+  workflowFactSourceOf,
+  workflowJudgmentOf,
+  workflowPhaseOf,
+  workflowStateOf,
+  workflowTransitionsOf,
+} from "./workflow-state.js";

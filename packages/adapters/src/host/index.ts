@@ -294,12 +294,6 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
   };
 };
 
-/**
- * The confined command policy surface (GH-435 F-6): the runner that executes an
- * allowed argument vector exactly once and the merge-base declaration reader.
- * Both live beside the one-shot runner and on the same contracts-only import
- * edge; neither is a child-process site, because both spawn through it.
- */
 export {
   COMMAND_POLICY_DECLARATION_KEY,
   COMMAND_POLICY_DECLARATION_PATH,
@@ -320,3 +314,19 @@ export {
   createCommandPolicyRunner,
   readCommandPolicyDeclaration,
 } from "./command-policy-runner.js";
+/**
+ * The confined command policy surface (GH-435 F-6): the runner that executes an
+ * allowed argument vector exactly once and the merge-base declaration reader.
+ * Both live beside the one-shot runner and on the same contracts-only import
+ * edge; neither is a child-process site, because both spawn through it.
+ */
+export {
+  createNodeReadTelemetryStore,
+  READ_TELEMETRY_DIRECTORY,
+  type ReadTelemetryAppend,
+  type ReadTelemetryRead,
+  type ReadTelemetryStore,
+  type ReadTelemetryStoreFailureCode,
+  readTelemetryDirectory,
+  readTelemetryFilePath,
+} from "./read-telemetry-store.js";

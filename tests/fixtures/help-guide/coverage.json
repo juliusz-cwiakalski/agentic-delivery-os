@@ -42,7 +42,11 @@
     "doc/planning/oss-tooling/milestones/m6/commands/state.md",
     "doc/planning/oss-tooling/milestones/m6/commands/decisions.md",
     "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/preflight.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/review.md"
   ],
   "commands": [
     "status",
@@ -50,7 +54,6 @@
     "queue",
     "lanes",
     "blockers",
-    "phase",
     "commit",
     "lint",
     "plan",
@@ -80,6 +83,10 @@
     "decisions",
     "contract",
     "preflight",
-    "sync"
+    "sync",
+    "context",
+    "step",
+    "workflow",
+    "review"
   ]
 }

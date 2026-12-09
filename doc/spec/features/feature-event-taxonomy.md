@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-EVENT-TAXONOMY
 status: Current
 created: 2026-11-12
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436"]
   related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
@@ -217,6 +217,8 @@ and `dispatch.attempt` ledgers (`dispatch.attempt`),
 `phase.transition`
 (`phase.state`), and the blocker question and answer ledgers
 (`blockers.state`).
+
+A `phase.transition` source record whose phase id is one of the nine workflow states, or one of the eleven lifecycle names that project onto them, publishes the state transition. A step reopen is a `phase.transition` in the change capsule over a `PH-<nn>-S<nn>` identifier, and it is never a registry record of this surface; the capsule's `step.done` and `review.finding` kinds are separate file-based records and publish no subscribe topic ([Workflow Family](feature-workflow-family.md), [Change Capsule](feature-capsule.md)).
 
 - **Watermark.** Per observed `(topic, lane, source family)` the projection keeps
   the identity of the last emitted source record, so an unemitted delta stays

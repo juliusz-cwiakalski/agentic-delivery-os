@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-436"]
   related_decisions: ["TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088"]
   feature_spec: doc/spec/features/feature-dispatch-engine.md
 ---
@@ -147,7 +147,7 @@ The GH-416 lane-side push is covered by:
 - `tests/behaviour/dispatch-lane-push-causes.test.ts` — the seam naming one closed cause on each child-act outcome, the seven recordable causes each with one child and one cause, `spawn-failed` mapping to `failed`, the timeout keeping its member-less shape, locale-flavoured and URL- or token-bearing text classified away, the two classification boundaries (a missing destination and a non-repository path are `remote-unavailable`; an HTTP 403 and a `Write access … not granted` rejection are `auth-rejected`, never falling through to `remote-unavailable` or `unclassified`), both boundaries also driven through `push <ref>` on the command path, the guards refusing before any child for a direct consumer, the engine's parity act consuming the outcome only (two different causes leaving verdict, evidence, exit, comparison, and push block identical), and the command recording each of the seven causes.
 - `tests/behaviour/dispatch-lane-push-fold.test.ts` — the refusal fold reserving both references, the acceptance fold beside `push:clean`, no fabrication from a foreign attempt, an absent record, a foreign repository, or a torn family with exactly one bounded read, the disclosure arms (a truthful `pr-open` beside a recorded failure, the delivered `push-parity-unmet` row firing once when parity fails, and an unrewritten stale record), and the classification arm after an accepted lane push (equal heads, zero engine push invocations, `push:clean` and `lane-push:pushed` once each).
 - `tests/behaviour/dispatch-status-lane-push.test.ts`, `tests/golden/dispatch-status-worktree.test.ts` with `tests/golden/status-lane-push.txt`, and `tests/conformance/dispatch/dispatch-operator-posture.test.ts` — the fact carried verbatim on both verdict arms, absence as an absent key with the delivered members and lines byte-identical, the committed additive golden, and the posture count (three delivered bounded record reads plus the GH-412 at-most-one lane-sync family read, with zero appends, fences, process starts, and network calls).
-- `tests/structure/lane-push-answer.test.ts` and `tests/checks/lane-push-surfaces.test.ts` — the answer bounds and redaction, and the two product surfaces asserted separately: the `pm` definition's ordered tail (`@pr-manager` → URL note → `phase complete` → `push` → final message → STOP), its refusal and `no commit` rules, the built prompt's one sentence with the five markers unchanged, the two feature pages stating the same order, and the prompt inventory naming `push <workItemRef>`.
+- `tests/structure/lane-push-answer.test.ts` and `tests/checks/lane-push-surfaces.test.ts` — the answer bounds and redaction, and the two product surfaces asserted separately: the `pm` definition's ordered tail (`@pr-manager` → URL note → `workflow next` state completion → `push` → final message → STOP), its refusal and `no commit` rules, the built prompt's one sentence with the five markers unchanged, the two feature pages stating the same order, and the prompt inventory naming `push <workItemRef>`.
 - `tests/checks/dispatch-contract-invariance.test.ts`, `tests/structure/dispatch-token-home.test.ts`, and `tests/fixtures/events/state-additivity-baseline.json` — the closed lane-push verdict and cause vocabularies with their declared growth, no `failed` literal outside the contracts home, and the state-additivity baseline gaining exactly the three lane-push constants.
 
 ### Lane lease, cap, budget, sync, and behind tests

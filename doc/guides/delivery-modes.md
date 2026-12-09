@@ -16,7 +16,7 @@ references:
   - "Delivery vehicle: #142"
   - "Related change: GH-146"
 links:
-  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436"]
   decisions: ["TDR-0002", "TDR-0056", "TDR-0057"]
 ---
 
@@ -407,7 +407,7 @@ scriptable facts by burning tokens.
 | Spawn & monitor PM opencode (liveness, restart) | No | `deliver-ticket.sh` |
 | Run the ADOS 11-phase lifecycle | **Yes** | PM opencode + subagents |
 | Review PR vs spec/plan | **Yes** | `@reviewer` (inside the PM lifecycle) |
-| Approve + merge PR (Mode A) | **Yes** (authority + judgement) | `@ceo` verifies finalization with `verify change` and `phase list`, then merges through the `merge` primitive. `deliver-ticket.sh` returns `pr-open`; it does **not** merge in Mode A. `deliver-ticket.sh` and `ceo-loop.sh` remain retained entry points, authoritative while a repository is in `dual-run` |
+| Approve + merge PR (Mode A) | **Yes** (authority + judgement) | `@ceo` verifies finalization with `verify change` and `workflow status`, then merges through the `merge` primitive. `deliver-ticket.sh` returns `pr-open`; it does **not** merge in Mode A. `deliver-ticket.sh` and `ceo-loop.sh` remain retained entry points, authoritative while a repository is in `dual-run` |
 | Rebase before merge (Mode B batch) | No (happy path); **Yes** only on conflict | `deliver-ticket.sh` / `batch-deliver.sh`; AI resolves rebase conflicts, then gates re-run |
 | Wait for PR quality gates to go green after rebase | No | `deliver-ticket.sh` / `batch-deliver.sh` |
 | Branch hygiene (fetch / prune / delete merged) | No | `tools/clean-merged-branches` |

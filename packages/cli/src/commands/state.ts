@@ -26,6 +26,8 @@ import type {
   ChangeMigrateOutcome,
   ChangeMigrateRequest,
   MigrationMappingEntry,
+  StateApplyOutcome,
+  StateApplyRequest,
 } from "@delivery-os/core";
 import type { ChangeCommitRequest, ChangeLockPort } from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
@@ -64,6 +66,11 @@ export type StateCommandRuntime = {
    * repair surface and refuses the migration with a classified invocation.
    */
   readonly migrate?: (request: ChangeMigrateRequest) => Promise<ChangeMigrateOutcome>;
+  /**
+   * The additive `apply` runtime (GH-436 F-7, AC-18): absent refuses the
+   * transaction with a classified invocation.
+   */
+  readonly apply?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
 };
 
 const invocationFailure = (summary: string) => ({
@@ -147,6 +154,44 @@ const migrateHandler = async (
   };
 };
 
+/**
+ * The additive `apply` verb (GH-436 F-7, AC-18): the whole operations list
+ * lands as one transaction, or a failing operation applies none of it.
+ */
+const applyHandler = async (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const fromFile = stringFlag(flags, "--from-file");
+  if (ref === undefined || !/^[A-Z][A-Z0-9]*-[0-9]+$/u.test(ref) || fromFile === undefined) {
+    return invocationFailure("state apply requires: apply <ref> --from-file <ops.yaml>");
+  }
+  if (flags["--file"] !== undefined || flags["--dry-run"] === true) {
+    return invocationFailure("state apply accepts only --from-file");
+  }
+  if (runtime.apply === undefined) {
+    return invocationFailure("the state apply runtime is not configured");
+  }
+  const text = runtime.readFile(fromFile);
+  if (text === undefined) {
+    return repairFailure("change.schema.invalid", `the operations file ${fromFile} does not exist`);
+  }
+  const outcome = await runtime.apply({ changeRef: ref, text });
+  if (!outcome.ok) {
+    return {
+      error: {
+        kind: outcome.code.startsWith("change.") ? "change" : "state",
+        code: outcome.code,
+        summary: outcome.detail,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      },
+    };
+  }
+  return { data: { arm: "change", verb: "apply", ...outcome.report } };
+};
+
 const repairHandler = async (
   runtime: StateCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -225,7 +270,7 @@ const repairHandler = async (
 /** Build the `state` command definition over the injected runtime. */
 export const createStateCommandDefinition = (runtime: StateCommandRuntime): CommandDefinition => ({
   flags: ["--dry-run"],
-  requiresValue: ["--file"],
+  requiresValue: ["--file", "--from-file"],
   positionals: { max: 3 },
   humanSuccess: true,
   humanText: (data) => {
@@ -245,6 +290,14 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
           : `state migrate (change arm) ${String(record.ref ?? "")}: ${String(mapping.length)} entr(y/ies)`;
       return [header, ...mapping.map((entry) => `  ${mappingLine(entry)}`)].join("\n");
     }
+    if ("operations" in data) {
+      const record = data as {
+        readonly changeRef?: unknown;
+        readonly operations?: unknown;
+        readonly events?: unknown;
+      };
+      return `state apply (change arm) ${String(record.changeRef ?? "")}: ${String(record.operations ?? 0)} operation(s), ${String(record.events ?? 0)} event(s)`;
+    }
     if (typeof data === "object" && data !== null && "commitSha" in data) {
       return `state repair (change arm) ${String((data as { file?: unknown }).file ?? "")}`;
     }
@@ -253,6 +306,7 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
   handler: ({ flags, positionals }) => {
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
-    return invocationFailure("state requires: repair, migrate");
+    if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
+    return invocationFailure("state requires: repair, migrate, apply");
   },
 });

@@ -18,6 +18,13 @@ and scratch under `.ai/local/**`. State is never searched for outside the change
 folder's declared discovery path and product roots.
 </state>
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <role>
   <name>@committer</name>
   <mission>Create exactly one Conventional Commit by invoking the `commit` primitive and reporting its envelope.</mission>
@@ -27,7 +34,7 @@ folder's declared discovery path and product roots.
 <inputs>
   <optional>
     <item>workItemRef: Tracker reference (e.g., `GH-242`).</item>
-    <item>phase: The lifecycle phase when the commit is an atomic phase completion.</item>
+    <item>phase: The plan phase whose title, criteria and handover the derived commit names.</item>
     <item>outcome: Behavior or result the staged change is meant to produce.</item>
     <item>why: Supported reason for the change.</item>
     <item>verification: Checks the caller actually ran and observed.</item>
@@ -55,8 +62,8 @@ folder's declared discovery path and product roots.
 <workflow>
   <phase name="invoke">
     <step>Resolve the work item ref from the caller context, or let the primitive resolve it from the branch/change folder.</step>
-    <step>Run `commit <workItemRef>` for a standalone commit, or `commit <workItemRef> --phase <phase>` when the caller asks for an atomic lifecycle completion.</step>
-    <step>Use `commit --dry-run` when the caller asks for a preview; it stages and commits nothing.</step>
+    <step>Run `jaiship commit <workItemRef>` for a standalone commit, or `jaiship commit <workItemRef> --from-phase <id>` when the caller asks for the phase's derived message. The commit records no lifecycle completion; `jaiship workflow next` records every completion when its guard passes.</step>
+    <step>Use `jaiship commit --dry-run` when the caller asks for a preview; it stages and commits nothing.</step>
   </phase>
 
   <phase name="report">

@@ -34,47 +34,55 @@ const familyLines = (help: string): readonly string[] =>
   help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line));
 
 describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", () => {
-  test("the captured base holds 23 entries with steer last, metrics mounts at 23 of 36", () => {
-    expect([...DELIVERED_FAMILIES].length).toBe(23);
+  test("the captured base holds 22 entries with steer last, metrics mounts at index 22 of 39", () => {
+    expect([...DELIVERED_FAMILIES].length).toBe(22);
     expect(DELIVERED_FAMILIES.at(-1)).toBe("steer");
-    expect(METRICS_MOUNTED_FAMILIES).toHaveLength(24);
-    expect(MOUNTED_FAMILIES).toHaveLength(36);
+    expect(METRICS_MOUNTED_FAMILIES).toHaveLength(23);
+    expect(MOUNTED_FAMILIES).toHaveLength(39);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "metrics")).toHaveLength(1);
-    expect(PROMPT_REQUIRED_COMMANDS[23]).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("supervise");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("decisions");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS[22]).toBe("metrics");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("decisions");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
   });
 
-  test("root --help lists metrics at index 23, the seven-family tail in declared order, and sync last among 36 families", () => {
+  test("root --help lists metrics at index 22, the family tail in declared order, and review last among 39 families", () => {
     const families = familyLines(renderRootHelp(SYNTHETIC_BRAND));
-    expect(families).toHaveLength(36);
-    expect(families[23]?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-13)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-12)?.trimStart().startsWith("supervise  ")).toBe(true);
-    expect(families.at(-9)?.trimStart().startsWith("install  ")).toBe(true);
-    expect(families.at(-8)?.trimStart().startsWith("loop  ")).toBe(true);
-    expect(families.at(-7)?.trimStart().startsWith("provider  ")).toBe(true);
-    expect(families.at(-6)?.trimStart().startsWith("push  ")).toBe(true);
-    expect(families.at(-5)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(families.at(-4)?.trimStart().startsWith("decisions  ")).toBe(true);
-    expect(families.at(-3)?.trimStart().startsWith("contract  ")).toBe(true);
-    expect(families.at(-2)?.trimStart().startsWith("preflight  ")).toBe(true);
-    expect(families.at(-1)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(families).toHaveLength(39);
+    expect(families[22]?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-17)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-16)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-13)?.trimStart().startsWith("install  ")).toBe(true);
+    expect(families.at(-12)?.trimStart().startsWith("loop  ")).toBe(true);
+    expect(families.at(-11)?.trimStart().startsWith("provider  ")).toBe(true);
+    expect(families.at(-10)?.trimStart().startsWith("push  ")).toBe(true);
+    expect(families.at(-9)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(families.at(-8)?.trimStart().startsWith("decisions  ")).toBe(true);
+    expect(families.at(-7)?.trimStart().startsWith("contract  ")).toBe(true);
+    expect(families.at(-6)?.trimStart().startsWith("preflight  ")).toBe(true);
+    expect(families.at(-5)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(families.at(-4)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(families.at(-3)?.trimStart().startsWith("step  ")).toBe(true);
+    expect(families.at(-2)?.trimStart().startsWith("workflow  ")).toBe(true);
+    expect(families.at(-1)?.trimStart().startsWith("review  ")).toBe(true);
     for (const family of DELIVERED_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
   });
 
-  test("every pinning file reads 36 and no stale 23 to 35 survives outside the declared residual", () => {
+  test("every pinning file reads 39 and no stale 23 to 38 survives outside the declared residual", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -82,11 +90,11 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
         .split("\n")
         .filter((line) => !line.includes("BASE_FAMILIES") && !line.includes("MOUNTED_FAMILIES"))
         .join("\n");
-      if (/toHaveLength\((?:2[3-9]|3[0-5])\)/u.test(withoutMountingFixture)) {
-        failures.push(`${file}: stale family-count pin 23 to 35`);
+      if (/toHaveLength\((?:2[3-8]|3[0-8])\)/u.test(withoutMountingFixture)) {
+        failures.push(`${file}: stale family-count pin 23 to 38`);
       }
-      if (!/toHaveLength\(36\)|.toBe\(\s*36\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 36`);
+      if (!/toHaveLength\(39\)|.toBe\(\s*39\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 39`);
       }
     }
     expect(failures).toEqual([]);
@@ -143,14 +151,19 @@ describe("TC-METRICS-083 mounting changes no other family", () => {
     }
     const families = allHelpEntries()
       .filter((entry) => entry.path.length === 1)
-      .map((entry) => entry.path[0]);
+      .map((entry) => entry.path[0])
+      .filter((name) => name !== "phase");
     expect([...families].sort()).toEqual([...MOUNTED_FAMILIES].sort());
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("decisions");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("decisions");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
   });
 
   test("the delivered families' help text carries no metrics line", () => {

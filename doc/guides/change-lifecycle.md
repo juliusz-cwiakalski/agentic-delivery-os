@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436"]
 ---
 
 # Change Lifecycle
@@ -48,8 +48,8 @@ This repository enforces a single source of truth for commits: the orchestrator 
 ### Commit Trigger Ownership
 
 **Autonomous mode** (PM-driven delivery):
-- After a delegate returns, the PM validates the outcome and runs `phase complete <workItemRef> <phase>`; the command writes the pm-notes transition and lands the completion commit atomically. Incomplete outcomes record the applicable iteration, verdict, reopened phase, blocker, remediation, and retrospective state, and publish a typed blocker.
-- The PM then commits the phase output and matching PM-notes transition together. The next phase or remediation is not delegated until the commit succeeds.
+- After a delegate returns, the PM validates the outcome and runs `workflow next <workItemRef>`: the tool records the state completion when its guard passes, and the command lands the completion commit. Incomplete outcomes record the applicable iteration, verdict, reopened state, blocker, remediation, and retrospective state, and publish a typed blocker.
+- The PM then commits the phase output together with the recorded transition. The next phase or remediation is not delegated until the commit succeeds.
 - PM-owned commit checkpoints cover `specification`, `test_planning`, `delivery_planning`, each `dor_check` verdict, post-`@coder` delivery outcomes, completed `system_spec_update`, each `review_fix` verdict, completed `quality_gates`, and `dod_check` outcomes.
 - The PM commits the `@readiness-reviewer` verdict file for traceability of each DoR iteration.
 - The `no commit` directive (a bare string in the delegation request or command invocation) suppresses the trigger for a phase, but not the preceding PM-notes update; the checkpoint completes after that update and remote durability is intentionally waived.
@@ -61,8 +61,8 @@ This repository enforces a single source of truth for commits: the orchestrator 
 - `/commit` is the only command that creates commits in manual mode; agents never commit directly.
 
 **Delivery mode** (@coder executing a plan):
-- `@coder` commits per plan phase through the `commit` primitive and runs `phase complete <workItemRef> delivery` at the lifecycle boundary.
-- Each phase completion produces one commit.
+- `@coder` records every step with `step done` and follows the state the tool records when a guard passes at the lifecycle boundary.
+- Each state completion produces one commit.
 - The PM delivery-transition checkpoint contains only PM-owned lifecycle state.
 
 ### Commit Primitive Routing
@@ -75,7 +75,7 @@ All lifecycle commits route through the `commit` primitive, directly or through 
 - Deterministic skeleton plus one constrained message call, with a marked template fallback
 - Breaking-change detection and classified failure identities
 
-Lifecycle phase state is written only through the `phase` family (`phase list`, `phase complete`, `phase reopen`). No prompt hand-edits phase timestamps or the PR-URL field; the PR URL is a pm-notes `notes:` entry. The typed engine is the regular delivery path: `dispatch <ref>` appends real `pilot` attempts, and the lifecycle merge and closeout run through the engine primitives. The shell entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `pm-liveness.sh`, `ceo-loop.sh`) are the documented, still-executable fallback, and their authoritative-mode deprecation pointer names `dispatch <ref>` and `dispatch handover <repo> --revert`. A repository is flipped only by a separate owner act (`dispatch handover <repo>`) once its gate reads eligible; nothing in the lifecycle flips one.
+Lifecycle state is written only through the `workflow` family (`workflow status`, `workflow next`, `workflow reopen`) and the step events it folds (`step done`). `workflow next` records a state completion when its guard passes; no agent types one. No prompt hand-edits phase timestamps or the PR-URL field; the PR URL is a pm-notes `notes:` entry. The nine-state fold, the handover that a fresh session reads, and the derived phase commit are specified in [Workflow Family](../spec/features/feature-workflow-family.md); each role's reading is its [context bundle](../spec/features/feature-context-bundle.md). The typed engine is the regular delivery path: `dispatch <ref>` appends real `pilot` attempts, and the lifecycle merge and closeout run through the engine primitives. The shell entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `pm-liveness.sh`, `ceo-loop.sh`) are the documented, still-executable fallback, and their authoritative-mode deprecation pointer names `dispatch <ref>` and `dispatch handover <repo> --revert`. A repository is flipped only by a separate owner act (`dispatch handover <repo>`) once its gate reads eligible; nothing in the lifecycle flips one.
 
 A dispatched work item runs its whole lifecycle in its own linked worktree, created before the first phase, so the main checkout stays on the base branch and clean while the lane delivers. `lane.worktree-root` places the worktrees elsewhere and `lane.disable-worktrees: true` runs a lane in the invoking checkout instead ([Engine-first Delivery Operations](engine-first-operations.md)).
 
@@ -175,7 +175,7 @@ flowchart TD
 
 **Legend**:
 - Solid arrows: normal forward flow.
-- Dashed arrows: feedback loops (phase reopening when gaps are discovered).
+- Dashed arrows: feedback loops (state reopening when gaps are discovered).
 - Dashed `decision?` edges: `@decision-advisor` is consulted on demand during artifact creation (0+ decisions per change); precedent-setting decisions become records under `doc/decisions/**`.
 - Every phase-reopening (dashed feedback loop) triggers a PM `retro` note in `chg-<ref>-pm-notes.yaml` so each reopened gap becomes process learning.
 
@@ -282,7 +282,7 @@ flowchart TD
 
 **Actions**:
 
-- Confirm `delivery_planning` is completed with `phase list <workItemRef>` before the gate; do not hand-edit phase timestamps.
+- Confirm the `contract` state has completed with `workflow status <workItemRef>` before the gate; do not hand-edit timestamps.
 - `@pm` delegates to `@readiness-reviewer` with `workItemRef`.
 - `@readiness-reviewer` critiques the contract vs the ticket under an adversarial stance and emits `READY` or `NOT_READY` (with per-facet findings and a suggested remediation target phase); a change on the earlier shape is critiqued as its three documents.
 - **On `READY`**: record the verdict/iteration and complete `dor_check` in PM notes, then commit the verdict and notes transition before delivery.
@@ -296,7 +296,7 @@ flowchart TD
 **Exit criteria**:
 
 - `@readiness-reviewer` returns `READY` (or a valid trivial-change override is recorded).
-- `phase list <workItemRef>` reports `dor_check` completed.
+- `workflow status <workItemRef>` reports the `pre_code_read` state, or `delivery` for a light change.
 
 ### 6) delivery
 
@@ -331,7 +331,7 @@ flowchart TD
 
 - `@pm` invokes `@doc-syncer` with `workItemRef`.
 - `@doc-syncer` reconciles all affected current-truth documentation in scope: `doc/00-index.md`, `doc/guides/**`, `doc/overview/**`, `doc/spec/**`, `doc/contracts/**`, `doc/domain/**`, `doc/quality/**`, `doc/ops/**`, `doc/diagrams/**`, and `doc/decisions/**`.
-- `@pm` inspects the report and re-runs `@doc-syncer` with explicit residual gaps until none remain. Only then does PM run `phase complete <workItemRef> system_spec_update`, which lands the docs and the transition in one commit.
+- `@pm` inspects the report and re-runs `@doc-syncer` with explicit residual gaps until none remain. Only then does the `delivery` state record its completion through `workflow next <workItemRef>` when its guard passes, which lands the docs and the completion in one commit.
 - Missing/stale/incomplete docs are resolved in-change (reconcile existing docs or create missing docs when the change introduces/exposes an enduring concept).
 - Feature-spec coverage remains part of phase 7: when a modified feature area warrants `doc/spec/features/feature-<slug>.md` and none exists, `@doc-syncer` authors the missing first spec in-change; existing specs are reconciled, not re-authored.
 - Documentation gaps are resolved as doc artifacts in the same change; no tracker ticket is created for documentation coverage handoff.
@@ -354,8 +354,8 @@ flowchart TD
 
 - `@pm` invokes `@reviewer` with `workItemRef`.
 - `@reviewer` audits code vs. spec/plan, checks test coverage, identifies gaps.
-- After every result, `@pm` records the review iteration and verdict in a pm-notes `notes:` entry before running `phase complete` for the review artifact and matching state.
-- On `Status=PASS`, PM runs `phase complete <workItemRef> review_fix` before the next phase.
+- After every result, `@pm` records the review iteration and verdict in a pm-notes `notes:` entry before `workflow next` records the review state's completion.
+- On `Status=PASS`, PM runs `workflow next <workItemRef>` so the `review` completion lands before the next state.
 - If reviewer returns `Status=FAIL` or adds remediation tasks:
   - A remediation phase is added to the plan source: `@contract-author` writes it into the contract's `work` section through `contract revise`, or, for a change on the earlier shape, it is appended to `chg-<workItemRef>-plan.yaml` (`chg-<workItemRef>-plan.md` stays readable through the classified transition).
   - PM records findings, remediation/reopen state, and a retrospective note, then commits that durable state before invoking `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`).
@@ -404,7 +404,7 @@ flowchart TD
 **Actions**:
 
 - `@pm` performs a checklist review:
-  - All phases above completed (verify with `phase list <workItemRef>`).
+  - All lifecycle work completed (verify with `verify change <workItemRef>` and `workflow status <workItemRef>`).
   - All plan-source phases complete (every phase of the contract's `work` section, or of a `chg-<workItemRef>-plan.yaml` on the earlier shape, has completion evidence in the phase ledger and PM notes).
   - All criteria satisfied (verify the contract's `criteria` and `proofs` with `contract show <workItemRef>`; a change on the earlier shape verifies against `chg-<workItemRef>-spec.md`).
   - Current-truth documentation is complete and up to date for the delivered change (phase 7 has no unresolved documentation gaps).
@@ -420,7 +420,7 @@ flowchart TD
 **Exit criteria**:
 
 - DoD satisfied.
-- `phase list <workItemRef>` reports all phases completed for the declared variant.
+- `verify change <workItemRef>` reports all required phases completed for the declared variant.
 
 ### 11) pr_creation
 
@@ -435,7 +435,7 @@ flowchart TD
 - `@pm` invokes `@pr-manager` to create or update the PR/MR. `@pr-manager` pushes a clean branch before any create or update, and that pre-PR push is unchanged; when a sync ran, it follows the synced-head push, so it is never the first remote write of a synced tail.
 - `@pm` records the PR/MR URL as a pm-notes `notes:` entry, landed by the commit primitive.
 - `@pm` assigns the ticket to a human reviewer in the tracker.
-- `@pm` runs `phase complete <workItemRef> pr_creation`, which lands the phase-completion commit.
+- `@pm` runs `workflow next <workItemRef>` so the tool records the `pr` completion when its guard passes and lands the completion commit.
 - `@pm` runs `push <workItemRef>`: one non-force push of the change branch's head — the phase-completion commit just landed — to the checkout's configured push remote through the delivered push seam, followed by one durable `dispatch.lane-push` record. A refused push is a data-bearing answer at exit `1` with one closed cause; the lane does not retry, force, author a commit to make it succeed, or reopen a phase. The engine's ensure-push reconciles a pushable branch at the next classification ([push reference page](../planning/oss-tooling/milestones/m4/commands/push.md)).
 - `@pm` runs `sync <workItemRef> --check`: it reports the newest sync record plus `behind` and invents no outcome; it fetches, merges, gates, pushes, and records nothing.
 - `@pm` states the final message: the PR/MR URL, the push outcome, the sync outcome, and the CI decision label, naming the cause on a refusal and never claiming the branch is on the remote.
@@ -543,9 +543,9 @@ state.
 
 The PM (`@pm`) is the **sole author** of `chg-<workItemRef>-pm-notes.yaml`.
 
-- **When:** at every phase transition — validate the phase outcome, then run `phase complete <workItemRef> <phase>` so the ledger transition and its commit land atomically. Reopening a phase also gets a retro note explaining why.
+- **When:** at every state boundary, validate the outcome, then run `workflow next <workItemRef>` so the state completion and its commit land together. Reopening a state also gets a retro note explaining why, and the reopen names the `RFIND-` or `VFACT-` that authorised it.
 - **Who must not:** delivery agents (for example `@coder`) and other delegates never author or hand-edit pm-notes. They report outcomes to the PM, who records them.
-- **Why:** the file is the delivery ledger. The artifact-first close-out keys `finished` (exit 0) versus `partial` (exit 1, "resume the SAME branch") on pm-notes completeness; the CEO's merge-not-yield verification reads PM finalization from it; and `verify change <ref>` consumes the same ledger as its declaration evidence. The `lint` and `phase` command family is the schema-validated conformance and write path for phase state, and verify reuses it as a read-only consumer.
+- **Why:** the file is the delivery ledger. The artifact-first close-out keys `finished` (exit 0) versus `partial` (exit 1, "resume the SAME branch") on pm-notes completeness; the CEO's merge-not-yield verification reads PM finalization from it; and `verify change <ref>` consumes the same ledger as its declaration evidence. The `lint` command family is the schema-validated conformance check for the document, the `workflow` family is the lifecycle state write path, and verify reuses the same evidence as a read-only consumer.
 
 The PM notes file is **mandatory** for every change. It serves as:
 - PM's long-term memory for the change
@@ -577,7 +577,7 @@ notes: [] # { text, type, date } — the PR URL is recorded here
 
 The enforced schema requires `change_id`, `title`, `delivery_mode`, and `phases`; `milestone`, `story_code`, and `variant` are optional typed keys, and the declared collections are validated when present. Extra phase or entry keys (for example `url`, `commits`, or `reopened`) are opaque and preserved.
 
-The default `full` variant requires the canonical eleven lifecycle phases. An explicit `variant: lite` declares the pinned six-phase required set (`clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation`) for small changes; omission never yields LITE. The CLI tooling provides the `phase` command family as the schema-validated, idempotent write path for phase state, linting the post-transition document before mutating it. Lifecycle agents are its callers: prompts complete phases with `phase complete <workItemRef> <phase>`, read with `phase list`, and reopen with `phase reopen`, recording the PR URL as a pm-notes `notes:` entry rather than a phase field. The behavior is specified at `doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md`.
+The default `full` variant requires the canonical eleven lifecycle phases. An explicit `variant: lite` declares the pinned six-phase required set (`clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation`) for small changes; omission never yields LITE. The CLI provides the `workflow` family as the state write path: `workflow status` reads the fold over the change's events, `workflow next` records exactly one completion when the state's guard passes, and `workflow reopen <state> --reason RFIND-<nn>|VFACT-<nn>` reopens a state with the finding or verified fact that authorised it. Lifecycle agents are its callers, and step progress is a `step done` event. The PR URL is recorded as a pm-notes `notes:` entry rather than a state field. The registry transition record, its idempotency matrix and the lint surface are specified at `doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md`; the workflow family is specified at `doc/spec/features/feature-workflow-family.md`.
 
 Finalization is variant-aware and read-only. `verify change <ref>` checks the effective variant's required set against the declaration plus the verified delivery registry, names any missing phases in required-set order, and classifies the delivery result. Only a fully completed declared variant yields `finished` and exit `0`; `partial`, malformed, missing-target, and unverifiable outcomes are non-zero failures. The surface is specified at `doc/spec/features/feature-verify-change-and-exit-taxonomy.md`.
 
@@ -597,7 +597,7 @@ Finalization is variant-aware and read-only. `verify change <ref>` checks the ef
 | 8. review_fix | `@reviewer` | `@coder` |
 | 9. quality_gates | `@runner` | `@fixer` |
 | 10. dod_check | `@pm` | — |
-| 11. pr_creation | `@pr-manager` | `@pm` (runs `sync <ref>`, the evidence sequence keyed on `consumed`, records the PR URL note, lands `phase complete <ref> pr_creation`, runs `push <ref>` and `sync <ref> --check`) |
+| 11. pr_creation | `@pr-manager` | `@pm` (runs `sync <ref>`, the evidence sequence keyed on `consumed`, records the PR URL note, runs `workflow next <ref>` so the `pr` completion is recorded, runs `push <ref>` and `sync <ref> --check`) |
 
 ---
 

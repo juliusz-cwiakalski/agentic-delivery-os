@@ -17,12 +17,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 describe("TC-BRIEF-002 command surface", () => {
-  test("the definition is exactly brief with no flags and no positionals", () => {
+  test("the definition is brief with no flags and the change verb's two positionals", () => {
     const definition = createBriefCommandDefinition(briefRuntime(baseFacts()));
     expect(definition.flags).toEqual([]);
     expect(definition.requiresValue).toBeUndefined();
     expect(definition.conflicts).toBeUndefined();
-    expect(definition.positionals).toEqual({ max: 0 });
+    // `brief change <ref>` is the additive verb; the bare `brief` read keeps a
+    // ref-less form, so the grammar admits at most the verb and its reference.
+    expect(definition.positionals).toEqual({ max: 2 });
   });
 
   test("every malformed invocation fails before any read with one failure envelope", async () => {

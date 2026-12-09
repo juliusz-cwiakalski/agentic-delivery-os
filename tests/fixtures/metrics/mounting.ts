@@ -15,7 +15,6 @@ export const DELIVERED_FAMILIES = [
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -59,7 +58,9 @@ export const LOOP_MOUNTED_FAMILIES = [...INSTALL_MOUNTED_FAMILIES, "loop"] as co
  *
  * GH-434 appends the typed working-state and decisions families before the tail;
  * GH-435 appends the contract family and, in the same change, the preflight:
- * state 32nd, decisions 33rd, contract 34th, preflight 35th, sync 36th and last.
+ * state 32nd, decisions 33rd, contract 34th, preflight 35th, sync 36th, and
+ * GH-436's context, step and workflow as the thirty-seventh, thirty-eighth and
+ * thirty-ninth, and its review as the fortieth and last.
  */
 export const MOUNTED_FAMILIES = [
   ...LOOP_MOUNTED_FAMILIES,
@@ -70,9 +71,13 @@ export const MOUNTED_FAMILIES = [
   "contract",
   "preflight",
   "sync",
+  "context",
+  "step",
+  "workflow",
+  "review",
 ] as const;
 
-/** The suites that pin the family count and must all read 36. */
+/** The suites that pin the family count and must all read 40. */
 export const PINNING_FILES = [
   "tests/structure/entrypoint-bin.test.ts",
   "tests/structure/steer-mounting.test.ts",

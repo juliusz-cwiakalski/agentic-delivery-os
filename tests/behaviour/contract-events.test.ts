@@ -255,7 +255,7 @@ describe("TC-EVT-003 lint change and preflight record gate.outcome under the ver
     // 5. No kind, envelope version or alias is added: the delivered kind governs.
     expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
     expect(CAPSULE_EVENT_KINDS).not.toContain("gate.run");
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(13);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(15);
 
     // 6. The preflight's own artifact write stays empty on a pass.
     const clean = createPreflightHarness();

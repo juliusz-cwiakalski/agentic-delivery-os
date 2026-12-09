@@ -69,13 +69,14 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
       "scripts/checks/v1-frontmatter.ts",
       "scripts/checks/help-guide-coverage.ts",
       "scripts/checks/contract-schema-examples.ts",
+      "scripts/checks/retired-phase-callers.ts",
       "scripts/checks/exports-parity.ts",
     ]) {
       expect(parts.some((part) => part.includes(scan))).toBe(true);
     }
     // GH-423 plan phase 6: the extra +1 term is the inserted pre-check step
     // between typecheck and the test step.
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 5);
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 6);
   });
 
   test("the count and index pins are load-bearing: a synthetic insertion before check:memory fails them", () => {
@@ -89,7 +90,7 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
       ...parts.slice(memoryIndex),
     ];
     expect(inserted.length).toBe(parts.length + 1);
-    expect(inserted.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 6);
+    expect(inserted.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 7);
     expect(inserted.indexOf("pnpm check:memory")).not.toBe(NAMED_CHECKS.length + 2);
   });
 

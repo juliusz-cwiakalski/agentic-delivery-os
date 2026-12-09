@@ -154,14 +154,13 @@ export const strippedInventory = (): readonly string[] => {
   }
 };
 
-/** The delivered inline prompt-required list (24 names) for the control case. */
+/** The delivered inline prompt-required list for the control case. */
 export const DELIVERED_INLINE_NAMES = [
   "status",
   "brief",
   "queue",
   "lanes",
   "blockers",
-  "phase",
   "commit",
   "lint",
   "plan",
@@ -180,6 +179,11 @@ export const DELIVERED_INLINE_NAMES = [
   "metrics",
   "products",
   "clones",
+  // GH-436 adds the context-bundle, step, workflow and review families.
+  "context",
+  "step",
+  "workflow",
+  "review",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

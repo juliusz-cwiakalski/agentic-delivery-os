@@ -129,6 +129,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createNodeReadTelemetryStore,
   readCommandPolicyDeclaration,
 } from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
@@ -156,6 +157,7 @@ import {
   appendDispatchLaneSync,
   artifactAdvancedSince,
   assembleHarnessLiveness,
+  type BundleReadReport,
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
@@ -163,6 +165,7 @@ import {
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
@@ -220,6 +223,7 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
+  LINT_CHANGE_GATE_SET,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -242,6 +246,7 @@ import {
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
   orderProjectEntries,
+  PREFLIGHT_GATE_SET,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
@@ -305,6 +310,8 @@ import {
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
+  runPreflight,
+  runStateApply,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
@@ -326,15 +333,37 @@ import {
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
+  deriveWorkflowShape,
+  foldFindings,
+  foldStepState,
+  foldWorkflowState,
+  handoverEntryOf,
+  isLargeChange,
+  mergeWorkflowTransitions,
+  parseHandoverValue,
+  previousPhaseOf,
+  reviewRoundsAllowed,
+  type WorkflowGuardFact,
+  type WorkflowGuardFacts,
+  workflowFactSourceOf,
+  workflowStateOf,
+  workflowTransitionsOf,
   type WorkspaceLocatedMember,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
+import type {
+  WorkflowGuardFactObservation,
+  WorkflowGuardFactSource,
+} from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
+  CONTRACT_SCHEMA_ID,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  type CapsuleEvent,
+  type CapsuleEventKind,
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
@@ -350,6 +379,7 @@ import {
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
+  type ContractDocument,
   type ContractMilestoneExpectation,
   type CoordinatorProgressState,
   type CredentialFailureProjection,
@@ -438,6 +468,7 @@ import {
   type QueueTrackerRead,
   type QuotaTransport,
   REPOS_COMMAND_FAMILY,
+  type ReadTelemetryRecord,
   type ReposHandoverGate,
   renderPriorIdentityNotice,
   type SeatBindingBasis,
@@ -452,6 +483,8 @@ import {
   type TelemetryIngestSink,
   VERIFY_GATES_CI_RUN_LIMIT,
   type WorkItem,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
 } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
@@ -483,6 +516,7 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
@@ -512,8 +546,6 @@ import {
   createDispatchOperatorRuntime,
   createLoopLedgerPort,
   createMergeCommandRuntime,
-  createPhaseCommandRuntime,
-  createPhaseCommitExtension,
   createPlanCommandRuntime,
   createProductionCommitRuntimeOptions,
   createProviderSpendTotalsPort,
@@ -3404,20 +3436,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       newFenceToken,
       readChangeFolder,
-    });
-    const phaseRuntime = createPhaseCommandRuntime({
-      store,
-      changesDirectory,
-      fs: notesFs,
-      writeFile: (file, text) => {
-        writeFileSync(file, text);
+      // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
+      // title and criteria from the contract and its confirmed handover entry,
+      // so the derived message is served through the production composition and
+      // never asks a model to invent one.
+      readPhaseMessageFacts: (changeRef, phaseId) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return undefined;
+        const normalized = /^[0-9]+$/u.test(phaseId) ? `PH-${phaseId.padStart(2, "0")}` : phaseId;
+        const phase = read.document.work.phases.find((entry) => entry.id === normalized);
+        if (phase === undefined) return undefined;
+        const criteria = phase.criteria.map((id) => {
+          const criterion = read.document.criteria.find((entry) => entry.id === id);
+          return criterion === undefined ? id : `${criterion.id}: ${criterion.statement}`;
+        });
+        const handovers = readHandoverDocument(changeRef);
+        const entry =
+          handovers.ok && handovers.document !== undefined
+            ? handovers.document.handovers.find((item) => item.phase === normalized)
+            : undefined;
+        return {
+          changeRef,
+          phaseId: normalized,
+          title: phase.title,
+          criteria,
+          handover: {
+            done: entry?.done ?? [],
+            deviations: entry?.deviations ?? [],
+          },
+        };
       },
-      nowIso,
-      newFenceToken,
-      readChangeFolder,
     });
-    const phaseExtension = createPhaseCommitExtension(commitOptions);
-    const committedPhaseRuntime = { ...phaseRuntime, commit: phaseExtension };
 
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
@@ -8912,6 +8961,909 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       },
     };
+    // GH-436 F-3: the PM brief as state plus typed open items. The brief reads
+    // the one contract, the typed open-items store and the last handover entry;
+    // it reads no ledger and projects no time.
+    const readChangeEvents = (
+      ref: string,
+    ):
+      | {
+          readonly ok: true;
+          readonly events: readonly import("@delivery-os/core/contracts").CapsuleEvent[];
+          readonly folder: string;
+          readonly file: string;
+        }
+      | { readonly ok: false; readonly code: string; readonly detail: string } => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const file = `${located.folder}/events.jsonl`;
+      if (!existsSync(file)) return { ok: true, events: [], folder: located.folder, file };
+      const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
+      return parsed.ok
+        ? { ok: true, events: parsed.events, folder: located.folder, file }
+        : { ok: false, code: parsed.code, detail: parsed.detail };
+    };
+    // The folded state for a change in flight (GH-436 AC-09, AC-45; DEC-37): the
+    // capsule's own transitions merged with the delivered ledger's read-side
+    // mapping under capsule precedence per state, so a capsule reopen never
+    // collapses a registry-advanced change back to `intake`.
+    const foldedStateOf = (ref: string): import("@delivery-os/core/contracts").WorkflowState => {
+      const read = contractRead(ref);
+      if (!read.ok) return "intake";
+      const events = readChangeEvents(ref);
+      const fromEvents = events.ok ? workflowTransitionsOf(events.events) : [];
+      const ledger = readChangeTransitionsTolerant(store, ref);
+      const fromRegistry = ledger.ok
+        ? workflowTransitionsFromRegistry(ledger.value.transitions, workflowStateOf)
+        : [];
+      const merged = mergeWorkflowTransitions(fromRegistry, fromEvents);
+      return foldWorkflowState(deriveWorkflowShape(read.document), merged.transitions).state;
+    };
+    const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      openItems: (ref) => {
+        const located = contractStore.resolve(ref);
+        if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+        const file = `${located.folder}/chg-${ref}-open-items.yaml`;
+        if (!existsSync(file)) return { ok: true };
+        const parsed = parseOpenItemsValue(decodeChangeDocument(readFileSync(file, "utf8")));
+        return parsed.ok
+          ? { ok: true, document: parsed.document }
+          : {
+              ok: false,
+              code: "change.schema.invalid",
+              detail: `${file}: ${parsed.issues[0]?.field ?? "document"} ${parsed.issues[0]?.detail ?? ""}`,
+            };
+      },
+      handover: (ref) => {
+        const located = contractStore.resolve(ref);
+        if (!located.ok) return undefined;
+        const file = `${located.folder}/chg-${ref}-handovers.yaml`;
+        if (!existsSync(file)) return undefined;
+        const parsed = contractYamlParse(readFileSync(file, "utf8"));
+        if (!parsed.ok) return undefined;
+        const entries =
+          typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)
+            ? (parsed.value as Record<string, unknown>).handovers
+            : undefined;
+        if (!Array.isArray(entries) || entries.length === 0) return undefined;
+        const last = entries[entries.length - 1];
+        if (typeof last !== "object" || last === null || Array.isArray(last)) return undefined;
+        const entry = last as Record<string, unknown>;
+        if (typeof entry.phase !== "string") return undefined;
+        const strings = (value: unknown): readonly string[] =>
+          Array.isArray(value)
+            ? value.filter((item): item is string => typeof item === "string")
+            : [];
+        return {
+          phase: entry.phase,
+          done: strings(entry.done),
+          deviations: strings(entry.deviations),
+        };
+      },
+      state: (ref) => foldedStateOf(ref),
+      // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
+      // phase and the served-read amplification from the host-local store. Both
+      // are reported signals against their targets, never a gate; a missing or
+      // unreadable store adds no line and never refuses the brief.
+      readTelemetry: (ref): BundleReadReport | undefined => {
+        const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+        if (!read.ok || read.records.length === 0) return undefined;
+        return bundleReadReport(read.records, changeFolderBytes(ref));
+      },
+    };
+    // GH-436 F-5: the committed handover store. One entry per phase in
+    // `chg-<ref>-handovers.yaml` under the change handover schema v1; a read
+    // never creates the file and an unreadable file is a classified refusal.
+    const readHandoverDocument = (
+      ref: string,
+    ):
+      | {
+          readonly ok: true;
+          readonly folder: string;
+          readonly file: string;
+          readonly bytes?: string;
+          readonly document?: import("@delivery-os/core/contracts").HandoverDocument;
+        }
+      | { readonly ok: false; readonly code: string; readonly detail: string } => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const file = `${located.folder}/chg-${ref}-handovers.yaml`;
+      if (!existsSync(file)) return { ok: true, folder: located.folder, file };
+      const bytes = readFileSync(file, "utf8");
+      const parsed = contractYamlParse(bytes);
+      if (!parsed.ok) {
+        return { ok: false, code: "change.schema.invalid", detail: `${file}: ${parsed.reason}` };
+      }
+      const document = parseHandoverValue(parsed.value);
+      if (!document.ok) {
+        const first = document.issues[0];
+        return {
+          ok: false,
+          code: "change.schema.invalid",
+          detail: `${file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { ok: true, folder: located.folder, file, bytes, document: document.document };
+    };
+    // GH-436 AC-44, AC-47, DEC-11, DEC-40, RFIND-02: the facts the one completion
+    // producer evaluates. Each fact is read from a delivered surface — the
+    // tracker, the capsule events, the finding fold, the git merge base, the
+    // handover store, the declared docs pages, or the PR note the PM records — and
+    // is left absent only when that surface genuinely cannot observe it, so an
+    // unknown guard records nothing rather than assuming the condition met. Every
+    // observation names its source and one bounded reason, so the envelope
+    // discloses which fact is false and why, and the DEC-40 subject extends to
+    // the per-fact disclosure.
+    const workflowGuardFacts = async (
+      changeRef: string,
+      document: ContractDocument,
+      events: readonly CapsuleEvent[],
+    ): Promise<{
+      readonly facts: WorkflowGuardFacts;
+      readonly observations: readonly WorkflowGuardFactObservation[];
+      readonly factSource: WorkflowFactSource;
+      readonly factSources?: WorkflowFactSourceMap;
+    }> => {
+      const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+        typeof value === "object" && value !== null && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : undefined;
+      const latestGate = (
+        matches: (gateSet: string) => boolean,
+      ): Record<string, unknown> | undefined => {
+        for (let index = events.length - 1; index >= 0; index -= 1) {
+          const event = events[index];
+          if (event === undefined || event.kind !== "gate.outcome") continue;
+          const payload = recordOf(event.payload);
+          const gateSet = typeof payload?.gateSet === "string" ? payload.gateSet : undefined;
+          if (gateSet !== undefined && matches(gateSet)) return payload;
+        }
+        return undefined;
+      };
+      const gateVerdict = (matches: (gateSet: string) => boolean): boolean | undefined => {
+        const gate = latestGate(matches);
+        if (gate === undefined) return undefined;
+        const gates = Array.isArray(gate.gates) ? gate.gates : [];
+        if (gates.length === 0) return undefined;
+        return gates.every((entry) => recordOf(entry)?.verdict === "pass");
+      };
+      const latestReviewRound = (():
+        | { readonly round: number; readonly pass: boolean }
+        | undefined => {
+        let latest: { readonly round: number; readonly pass: boolean } | undefined;
+        for (const event of events) {
+          if (event.kind !== "review.verdict") continue;
+          const payload = recordOf(event.payload);
+          const iteration = payload?.iteration;
+          const verdict = payload?.verdict;
+          if (typeof iteration !== "number" || typeof verdict !== "string") continue;
+          if (latest === undefined || iteration >= latest.round) {
+            latest = { round: iteration, pass: verdict === "pass" };
+          }
+        }
+        return latest;
+      })();
+      // `ticketBound`: the tracker read the composition already performs. An
+      // observed work item binds the lane; a not-found is observed unmet; an
+      // unreadable tracker is unknown and never assumed bound.
+      const ticketBound = await (async (): Promise<boolean | undefined> => {
+        const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(changeRef)?.[1];
+        if (issueNumber === undefined) return undefined;
+        try {
+          const observation = await client.readWorkItemObservation(issueNumber);
+          if (observation.observation === "observed") return true;
+          if (observation.observation === "not-found") return false;
+          return undefined;
+        } catch {
+          return undefined;
+        }
+      })();
+      // `diagnosisRecorded`: the contract records the diagnosis (at least one
+      // verified fact) and every active flag has its `change.classified`
+      // confirmation. No fact recorded yet is unknown, never met.
+      const classifiedFlags = new Set(
+        events.flatMap((event) => {
+          if (event.kind !== "change.classified") return [];
+          const flags = recordOf(event.payload)?.flags;
+          return Array.isArray(flags)
+            ? flags.filter((flag): flag is string => typeof flag === "string")
+            : [];
+        }),
+      );
+      const diagnosisRecorded =
+        document.facts.length === 0
+          ? undefined
+          : document.flags.active.every((flag) => classifiedFlags.has(flag));
+      // `noMaterialFinding`: the finding fold. No standing material finding is
+      // the observable condition; a raised or resolved material finding stands.
+      const foldedFindings = foldFindings(events);
+      const noMaterialFinding = !foldedFindings.some(
+        (finding) => finding.materiality === "material" && finding.open,
+      );
+      const findingsClosed = foldedFindings.every((finding) => !finding.open);
+      const declared = document.work.phases.flatMap((phase) => phase.steps.map((step) => step.id));
+      const doneSteps = foldStepState(events).done;
+      const handover = readHandoverDocument(changeRef);
+      const handoverEntries = handover.ok ? (handover.document?.handovers ?? []) : [];
+      const hasStepEvents = events.some((event) => event.kind === "step.done");
+      // The pm-notes completion entries are the authoritative phase-level
+      // evidence a legacy lane records (GH-436 AC-46, AC-47; DEC-40).
+      const pmNotes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const noteTexts =
+        pmNotes.ok && typeof pmNotes.value === "object" && pmNotes.value !== null
+          ? (() => {
+              const list = (pmNotes.value as Record<string, unknown>).notes;
+              if (!Array.isArray(list)) return [] as readonly string[];
+              return list.flatMap((entry) => {
+                const text = recordOf(entry)?.text;
+                return typeof text === "string" ? [text] : [];
+              });
+            })()
+          : ([] as readonly string[]);
+      type PhaseCompletion = {
+        readonly entry: string | undefined;
+        readonly commit: string | undefined;
+      };
+      const phaseCompletionCache = new Map<string, PhaseCompletion>();
+      // The completion entry names the phase and a forty-hex phase commit; the
+      // commit must exist, so the link is verified rather than trusted from prose.
+      // The entry text is kept beside the commit so stepsComplete can read the
+      // test statement it carries (AC-46).
+      const phaseCompletionOf = async (phaseId: string): Promise<PhaseCompletion> => {
+        const cached = phaseCompletionCache.get(phaseId);
+        if (cached !== undefined) return cached;
+        const escaped = phaseId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+        // The completion entry opens by naming the phase and carries its phase
+        // commit; a mid-body mention of another phase is never a completion.
+        const entryPattern = new RegExp(`^\\s*(?:Plan\\s+)?phase\\s+${escaped}\\b`, "iu");
+        const completionEntries = noteTexts.filter(
+          (entry) =>
+            entryPattern.test(entry) && /(?:phase commit|complete as commit)/iu.test(entry),
+        );
+        let completion: PhaseCompletion = { entry: undefined, commit: undefined };
+        for (const entry of completionEntries) {
+          const sha = /[0-9a-f]{40}/u.exec(entry)?.[0];
+          if (sha === undefined) continue;
+          if (await gitBranches.resolveRef({ ref: sha })) {
+            completion = { entry, commit: sha };
+            break;
+          }
+        }
+        phaseCompletionCache.set(phaseId, completion);
+        return completion;
+      };
+      const phaseCommitOf = async (phaseId: string): Promise<string | undefined> =>
+        (await phaseCompletionOf(phaseId)).commit;
+      // A bounded statement that the tests ran: the word "test" or "suite"
+      // within one line and no more than 160 characters of a result, a test
+      // file, or the word "ran" (AC-46). A completion entry without it is not
+      // the evidence the criterion names.
+      const ENTRY_STATES_TESTS =
+        /\b(?:tests?|suites?)\b[^\n]{0,160}?(?:\bpass(?:ed)?\b|\bfail(?:ed)?\b|\bran\b|\bgreen\b|\bred\b|\bexit\s*[0-9]|\.test\.[cm]?[jt]s)/iu;
+      // The cited commit is in `mergeBase..HEAD`: not reachable from the merge
+      // base and reachable from HEAD, so the merge base and an ancestor-only
+      // commit cannot stand as a phase's own commit (`rev-list --count`).
+      const commitInPhaseRange = async (sha: string, mergeBase: string): Promise<boolean> => {
+        const aheadOfBase = await gitBranches.countCommits({ ref: sha, since: mergeBase });
+        if (aheadOfBase === undefined || aheadOfBase === 0) return false;
+        const aheadOfHead = await gitBranches.countCommits({ ref: sha, since: "HEAD" });
+        return aheadOfHead === 0;
+      };
+      // The repository-relative paths one commit touched, read from its own
+      // bounded diff; the paths are the `diff --git` headers.
+      const commitChangedPaths = async (sha: string): Promise<readonly string[] | undefined> => {
+        const read = await gitBranches.readMergedDiff({ squashSha: sha });
+        // A truncated diff cannot prove the declared-path touch either way, so
+        // the fact reads unknown rather than unmet.
+        if (read === undefined || read.truncated) return undefined;
+        const paths: string[] = [];
+        for (const line of read.text.split("\n")) {
+          if (!line.startsWith("diff --git ")) continue;
+          const marker = line.lastIndexOf(" b/");
+          if (marker < 0) continue;
+          let candidate = line.slice(marker + 3);
+          if (candidate.startsWith('"') && candidate.endsWith('"'))
+            candidate = candidate.slice(1, -1);
+          if (candidate.startsWith("b/")) candidate = candidate.slice(2);
+          if (candidate.length > 0) paths.push(candidate);
+        }
+        return paths;
+      };
+      const legacyChangedPaths = async (
+        mergeBase: string,
+      ): Promise<readonly string[] | undefined> =>
+        gitBranches.changedPathsSince({ ref: mergeBase });
+      // A declared path inside the change folder is written change-folder-relative
+      // (`code-review/review-iter-1.yaml`), and the diff names repository-relative
+      // paths, so the folder prefix is resolved once for the fallback test.
+      const changeFolderPrefix = ((): string | undefined => {
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return undefined;
+        const prefix = relativePath(cwd, located.folder).replace(/\\/gu, "/");
+        if (prefix === "" || prefix === "." || prefix.startsWith("..")) return undefined;
+        return prefix.replace(/\/+$/u, "");
+      })();
+      const pathInDiff = (path: string, changed: readonly string[]): boolean => {
+        // A declared directory matches with or without its trailing slash: the
+        // slash is dropped before the prefix test, so either form names any file
+        // beneath it (AC-46).
+        const trimmed = path.replace(/^\.\//u, "").replace(/\/+$/u, "");
+        if (trimmed.length === 0) return true;
+        const under = (candidate: string): boolean =>
+          changed.includes(candidate) || changed.some((entry) => entry.startsWith(`${candidate}/`));
+        if (under(trimmed)) return true;
+        // A declared path that is not repository-relative names a file inside the
+        // change folder; it is resolved against the folder before the same test,
+        // so a committed `code-review/` or `code-review/review-iter-1.yaml`
+        // matches the repository-relative entry the diff names (AC-46).
+        if (changeFolderPrefix === undefined) return false;
+        if (isAbsolute(trimmed) || trimmed.startsWith("../")) return false;
+        return under(`${changeFolderPrefix}/${trimmed}`);
+      };
+      // A bounded, deterministic value list: up to three names then a count, never
+      // prose (AC-47).
+      const listOf = (values: readonly string[]): string =>
+        values.length <= 3
+          ? values.join(", ")
+          : `${values.slice(0, 3).join(", ")} +${values.length - 3} more`;
+      // stepsComplete from phase-level evidence: every declared phase names a
+      // verified phase commit, states the tests it ran, cites a commit inside
+      // `mergeBase..HEAD` that touched at least one of its declared paths, and
+      // carries every path it declares in the diff (AC-46).
+      const missingPhaseCommits: string[] = [];
+      const outOfRangePhaseCommits: string[] = [];
+      const phaseCompletionWithoutTests: string[] = [];
+      const phaseCommitWithoutDeclaredPath: string[] = [];
+      const missingDeclaredPaths: string[] = [];
+      const stepsCompleteFromPhaseCommits = async (): Promise<boolean | undefined> => {
+        if (document.work.phases.length === 0) return undefined;
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return undefined;
+        for (const phase of document.work.phases) {
+          const completion = await phaseCompletionOf(phase.id);
+          if (completion.commit === undefined) {
+            missingPhaseCommits.push(phase.id);
+            continue;
+          }
+          if (!ENTRY_STATES_TESTS.test(completion.entry ?? "")) {
+            phaseCompletionWithoutTests.push(phase.id);
+            continue;
+          }
+          if (!(await commitInPhaseRange(completion.commit, mergeBase))) {
+            outOfRangePhaseCommits.push(phase.id);
+            continue;
+          }
+          if (phase.paths.length > 0) {
+            const touched = await commitChangedPaths(completion.commit);
+            if (touched === undefined) return undefined;
+            const touchesDeclaredPath = phase.paths.some((declaredPath) =>
+              pathInDiff(declaredPath.path, touched),
+            );
+            if (!touchesDeclaredPath) phaseCommitWithoutDeclaredPath.push(phase.id);
+          }
+        }
+        const changed = await legacyChangedPaths(mergeBase);
+        if (changed === undefined) return undefined;
+        for (const phase of document.work.phases) {
+          for (const declaredPath of phase.paths) {
+            if (!pathInDiff(declaredPath.path, changed)) {
+              missingDeclaredPaths.push(declaredPath.path);
+            }
+          }
+        }
+        return (
+          missingPhaseCommits.length === 0 &&
+          outOfRangePhaseCommits.length === 0 &&
+          phaseCompletionWithoutTests.length === 0 &&
+          phaseCommitWithoutDeclaredPath.length === 0 &&
+          missingDeclaredPaths.length === 0
+        );
+      };
+      const stepsMissingReason = (): string => {
+        const problems: string[] = [];
+        if (missingPhaseCommits.length > 0) {
+          problems.push(
+            `phase(s) without a verified pm-notes completion commit: ${listOf(missingPhaseCommits)}`,
+          );
+        }
+        if (outOfRangePhaseCommits.length > 0) {
+          problems.push(
+            `phase(s) citing the merge base or a commit outside mergeBase..HEAD: ${listOf(outOfRangePhaseCommits)}`,
+          );
+        }
+        if (phaseCompletionWithoutTests.length > 0) {
+          problems.push(
+            `phase(s) whose completion states no test that ran: ${listOf(phaseCompletionWithoutTests)}`,
+          );
+        }
+        if (phaseCommitWithoutDeclaredPath.length > 0) {
+          problems.push(
+            `phase(s) whose cited commit touches none of its declared paths: ${listOf(phaseCommitWithoutDeclaredPath)}`,
+          );
+        }
+        if (missingDeclaredPaths.length > 0) {
+          problems.push(`path(s) absent from the diff: ${listOf(missingDeclaredPaths)}`);
+        }
+        return problems.join("; ");
+      };
+      let stepsComplete: boolean | undefined;
+      let stepsSource: WorkflowFactSource;
+      let stepsReason: string;
+      if (hasStepEvents) {
+        const missingSteps = declared.filter((step) => !doneSteps.includes(step));
+        stepsComplete = declared.length === 0 ? undefined : missingSteps.length === 0;
+        stepsSource = "events";
+        stepsReason =
+          declared.length === 0
+            ? "no step is declared"
+            : missingSteps.length === 0
+              ? `every declared step (${declared.length}) has a step.done event`
+              : `step(s) without a step.done event: ${listOf(missingSteps)}`;
+      } else {
+        stepsComplete = await stepsCompleteFromPhaseCommits();
+        stepsSource = "phase-commits";
+        stepsReason =
+          stepsComplete === true
+            ? `every phase (${document.work.phases.length}) names a verified phase commit, states the tests it ran, cites a commit in mergeBase..HEAD touching a declared path, and every declared path is in the diff`
+            : stepsComplete === false
+              ? stepsMissingReason()
+              : "the merge base or the changed paths could not be read";
+      }
+      // handoversConfirmed per required phase: a confirmed entry is an event
+      // read; where the capsule holds no entry, the phase commit plus its
+      // pm-notes completion is the declared legacy handover evidence.
+      const requiredPhases = document.work.phases.filter(
+        (phase) => phase.handsOver.required === true,
+      );
+      const handoverPhaseSources: WorkflowFactSource[] = [];
+      const handoverPhaseMet: boolean[] = [];
+      const unmetHandoverPhases: string[] = [];
+      for (const phase of requiredPhases) {
+        if (handoverEntries.some((entry) => entry.phase === phase.id)) {
+          handoverPhaseMet.push(true);
+          handoverPhaseSources.push("events");
+          continue;
+        }
+        const sha = await phaseCommitOf(phase.id);
+        handoverPhaseMet.push(sha !== undefined);
+        handoverPhaseSources.push("phase-commits");
+        if (sha === undefined) unmetHandoverPhases.push(phase.id);
+      }
+      const handoverSources = new Set(handoverPhaseSources);
+      const handoversSource: WorkflowFactSource =
+        handoverSources.size === 0
+          ? hasStepEvents
+            ? "events"
+            : "phase-commits"
+          : handoverSources.size === 1
+            ? (handoverSources.values().next().value as WorkflowFactSource)
+            : "mixed";
+      const handoversConfirmed = !handover.ok
+        ? undefined
+        : requiredPhases.length === 0
+          ? true
+          : handoverPhaseMet.every(Boolean);
+      const handoversReason =
+        handoversConfirmed === true
+          ? requiredPhases.length === 0
+            ? "no phase requires a handover"
+            : `every handover-required phase (${requiredPhases.length}) has a confirmed entry or its phase commit`
+          : handoversConfirmed === false
+            ? `handover-required phase(s) without an entry and without a phase commit: ${listOf(unmetHandoverPhases)}`
+            : "the handover store could not be read";
+      // `docsReconciled`: every declared page exists on disk and the
+      // reconciliation landed. A step-event lane reads the doc-syncer step; a
+      // legacy lane reads the recorded `system_spec_update` completion.
+      const missingDocs =
+        document.goal.docs === "none"
+          ? []
+          : document.goal.docs.filter((page) => !existsSync(join(cwd, page)));
+      let docsReconciled: boolean | undefined;
+      let docsSource: WorkflowFactSource;
+      let docsReason: string;
+      if (document.goal.docs === "none" || document.goal.docs.length === 0) {
+        docsReconciled = true;
+        docsSource = hasStepEvents ? "events" : "phase-commits";
+        docsReason = "the change declares no docs page";
+      } else if (missingDocs.length > 0) {
+        docsReconciled = false;
+        docsSource = hasStepEvents ? "events" : "phase-commits";
+        docsReason = `docs page(s) absent on disk: ${listOf(missingDocs)}`;
+      } else if (hasStepEvents) {
+        const reconciled = events.some(
+          (event) => event.kind === "step.done" && recordOf(event.payload)?.role === "doc-syncer",
+        );
+        docsReconciled = reconciled ? true : undefined;
+        docsSource = "events";
+        docsReason = reconciled
+          ? `every declared docs page (${document.goal.docs.length}) exists and the doc-syncer step is recorded`
+          : "the doc-syncer step is not recorded";
+      } else {
+        const legacyTransitions = readChangeTransitionsTolerant(store, changeRef);
+        const recorded =
+          legacyTransitions.ok &&
+          legacyTransitions.value.transitions.some(
+            (transition) =>
+              transition.phaseId === "system_spec_update" && transition.operation === "complete",
+          );
+        docsReconciled = recorded;
+        docsSource = "phase-commits";
+        docsReason = recorded
+          ? `every declared docs page (${document.goal.docs.length}) exists and the system_spec_update completion is recorded`
+          : "the system_spec_update completion is not recorded";
+      }
+      // `diffComplete`: the diff against the merge base. A resolvable base with a
+      // non-empty changed-path set is a complete diff; an unresolvable base is
+      // unknown, and an empty set is observed unmet.
+      let diffReason = "the merge base or the changed paths could not be read";
+      const diffComplete = await (async (): Promise<boolean | undefined> => {
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return undefined;
+        const changed = await gitBranches.changedPathsSince({ ref: mergeBase });
+        if (changed === undefined) return undefined;
+        diffReason =
+          changed.length === 0
+            ? "the diff against the merge base is empty"
+            : `the diff against the merge base has ${changed.length} changed path(s)`;
+        return changed.length > 0;
+      })();
+      // `noFurtherRound`: `review rounds allowed` refuses the round after the
+      // latest recorded verdict. No verdict is unknown, never "no further round".
+      const noFurtherRound = ((): boolean | undefined => {
+        if (latestReviewRound === undefined) return undefined;
+        const answer = reviewRoundsAllowed({
+          reader: "reviewer",
+          round: latestReviewRound.round + 1,
+          findings: foldedFindings.map((finding) => ({
+            ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+            ...(finding.category === undefined ? {} : { category: finding.category }),
+            ...(finding.round === undefined ? {} : { round: finding.round }),
+          })),
+          largeChange: isLargeChange(document),
+        });
+        return answer.allowed ? false : true;
+      })();
+      const noFurtherRoundReason =
+        latestReviewRound === undefined
+          ? "no review verdict is recorded"
+          : noFurtherRound === true
+            ? `the round after the latest verdict (round ${latestReviewRound.round}) is refused`
+            : `the next review round (${latestReviewRound.round + 1}) is allowed`;
+      const fold = foldWorkflowState(deriveWorkflowShape(document), workflowTransitionsOf(events));
+      const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const pullRequestPattern = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/u;
+      const requestOpen =
+        notes.ok && typeof notes.value === "object" && notes.value !== null
+          ? (() => {
+              const list = (notes.value as Record<string, unknown>).notes;
+              if (!Array.isArray(list)) return undefined;
+              return list.some((entry) => {
+                const text = recordOf(entry)?.text;
+                return typeof text === "string" && pullRequestPattern.test(text);
+              })
+                ? true
+                : undefined;
+            })()
+          : undefined;
+      const lintPasses = gateVerdict((gateSet) => gateSet === LINT_CHANGE_GATE_SET);
+      const preflightPassed = gateVerdict((gateSet) => gateSet === PREFLIGHT_GATE_SET);
+      const gatesGreen = gateVerdict((gateSet) => gateSet.startsWith("delivery.merge.gates.v1"));
+      const unprovedCriteria = document.criteria.filter(
+        (criterion) =>
+          !document.proofs.obligations.some((obligation) => obligation.criterion === criterion.id),
+      );
+      const criteriaProved = document.criteria.length === 0 ? true : unprovedCriteria.length === 0;
+      const unconfirmedFlags = document.flags.active.filter((flag) => !classifiedFlags.has(flag));
+      const openFindings = foldedFindings.filter((finding) => finding.open);
+      const openMaterialFindings = openFindings.filter(
+        (finding) => finding.materiality === "material",
+      );
+      const gateReason = (value: boolean | undefined, label: string): string =>
+        value === true
+          ? `the latest ${label} gate passed`
+          : value === false
+            ? `the latest ${label} gate failed`
+            : `no ${label} gate outcome is recorded`;
+      // Each fact carries the value read and one bounded reason naming its
+      // evidence, so a reader sees which fact is false and why (AC-47).
+      const facts: WorkflowGuardFacts = {};
+      const observations: WorkflowGuardFactObservation[] = [];
+      const put = (
+        key: WorkflowGuardFact,
+        value: boolean | undefined,
+        source: WorkflowGuardFactSource,
+        reason: string,
+      ): void => {
+        if (value !== undefined) facts[key] = value;
+        observations.push({
+          id: key,
+          met: value === undefined ? "unknown" : value,
+          source,
+          reason,
+        });
+      };
+      put(
+        "ticketBound",
+        ticketBound,
+        "tracker",
+        ticketBound === true
+          ? `the tracker observed ${changeRef}`
+          : ticketBound === false
+            ? `the tracker did not find ${changeRef}`
+            : `the tracker observation of ${changeRef} was unreadable`,
+      );
+      put(
+        "diagnosisRecorded",
+        diagnosisRecorded,
+        "events",
+        document.facts.length === 0
+          ? "the contract records no diagnosis fact"
+          : unconfirmedFlags.length === 0
+            ? `the contract records ${document.facts.length} diagnosis fact(s) and every active flag is classified`
+            : `active flag(s) without a change.classified event: ${listOf(unconfirmedFlags)}`,
+      );
+      put("contractValidated", true, "contract", `the contract parses as ${CONTRACT_SCHEMA_ID}`);
+      put("lintPasses", lintPasses, "events", gateReason(lintPasses, "lint change"));
+      put("preflightPassed", preflightPassed, "events", gateReason(preflightPassed, "preflight"));
+      put(
+        "noMaterialFinding",
+        noMaterialFinding,
+        "events",
+        openMaterialFindings.length === 0
+          ? "no material finding is open"
+          : `open material finding(s): ${listOf(openMaterialFindings.map((finding) => finding.id))}`,
+      );
+      put("stepsComplete", stepsComplete, stepsSource, stepsReason);
+      put("handoversConfirmed", handoversConfirmed, handoversSource, handoversReason);
+      put("docsReconciled", docsReconciled, docsSource, docsReason);
+      put("diffComplete", diffComplete, "git", diffReason);
+      put("noFurtherRound", noFurtherRound, "events", noFurtherRoundReason);
+      put(
+        "reviewVerdictStands",
+        latestReviewRound?.pass,
+        "events",
+        latestReviewRound === undefined
+          ? "no review verdict is recorded"
+          : `the latest review verdict on round ${latestReviewRound.round} is ${latestReviewRound.pass ? "pass" : "fail"}`,
+      );
+      put("gatesGreen", gatesGreen, "events", gateReason(gatesGreen, "delivery merge"));
+      put(
+        "criteriaProved",
+        criteriaProved,
+        "contract",
+        document.criteria.length === 0
+          ? "the contract declares no criterion"
+          : unprovedCriteria.length === 0
+            ? `every criterion (${document.criteria.length}) has a proof obligation`
+            : `criterion(s) without a proof obligation: ${listOf(unprovedCriteria.map((criterion) => criterion.id))}`,
+      );
+      put(
+        "findingsClosed",
+        findingsClosed,
+        "events",
+        openFindings.length === 0
+          ? "no finding is open"
+          : `open finding(s): ${listOf(openFindings.map((finding) => finding.id))}`,
+      );
+      put(
+        "definitionOfDoneMet",
+        fold.completed.includes("dod") ? true : undefined,
+        "events",
+        fold.completed.includes("dod")
+          ? "the dod state is recorded complete"
+          : "the dod completion is not recorded",
+      );
+      put(
+        "requestOpen",
+        requestOpen,
+        "notes",
+        requestOpen === true
+          ? "a pull request URL is recorded in pm-notes"
+          : "no pull request URL is recorded in pm-notes",
+      );
+      const factDisclosure = workflowFactSourceOf({
+        stepsComplete: stepsSource,
+        handoversConfirmed: handoversSource,
+        docsReconciled: docsSource,
+      });
+      return { facts, observations, ...factDisclosure };
+    };
+    // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
+    // one host-local read record per bundle or fetch. The store lives under the
+    // project state root, beside the harness telemetry, and is never committed;
+    // a refused append is returned for disclosure and never blocks the served
+    // read (DEC-08, OQ-02).
+    const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
+      read: contractRead,
+      state: (ref) => foldedStateOf(ref),
+      // The bundle for one phase serves the phase before it (AC-11): the
+      // confirmed entry only, never a transcript or an earlier step history.
+      handover: (ref, phase) => {
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const previous = previousPhaseOf(read.document, phase);
+        if (previous === undefined) return undefined;
+        const store = readHandoverDocument(ref);
+        return store.ok ? handoverEntryOf(store.document, previous) : undefined;
+      },
+      nowIso,
+      appendRead: (record: ReadTelemetryRecord, ref: string) => {
+        const outcome = createNodeReadTelemetryStore(stateDirectory, ref).append(record);
+        return outcome.ok
+          ? { ok: true, path: outcome.path }
+          : { ok: false, code: outcome.code, detail: outcome.detail };
+      },
+    };
+    // The artifact set's bytes for the served-read amplification (DEC-17): the
+    // change folder this read measured, never a committed byte.
+    const changeFolderBytes = (ref: string): number => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return 0;
+      const total = (directory: string): number => {
+        try {
+          return readdirSync(directory, { withFileTypes: true }).reduce((sum, entry) => {
+            const path = join(directory, entry.name);
+            if (entry.isDirectory()) return sum + total(path);
+            if (!entry.isFile()) return sum;
+            try {
+              return sum + statSync(path).size;
+            } catch {
+              return sum;
+            }
+          }, 0);
+        } catch {
+          return 0;
+        }
+      };
+      return total(located.folder);
+    };
+    // GH-436 DEC-15: the admission guard runs the preflight again on the
+    // current base before the delivery state is reported and before the first
+    // step write. A pass writes no artifact byte; a miss carries its RFIND-.
+    const admission = async (
+      ref: string,
+    ): Promise<
+      | { readonly ok: true }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly finding?: string;
+        }
+    > => {
+      const outcome = await runPreflight(preflightRuntime, ref);
+      return outcome.ok
+        ? { ok: true }
+        : {
+            ok: false,
+            code: outcome.code,
+            detail: outcome.detail,
+            ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
+          };
+    };
+    const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
+      admission,
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "step-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      handover: {
+        read: readHandoverDocument,
+        readEntry: (path) => {
+          if (!existsSync(path)) {
+            return {
+              ok: false,
+              code: "change.ref.unresolved",
+              detail: `the handover entry file ${path} does not exist`,
+            };
+          }
+          const parsed = contractYamlParse(readFileSync(path, "utf8"));
+          return parsed.ok
+            ? { ok: true, value: parsed.value }
+            : { ok: false, code: "change.schema.invalid", detail: `${path}: ${parsed.reason}` };
+        },
+        write: ({ file, bytes }) => {
+          try {
+            const temporary = `${file}.tmp`;
+            writeFileSync(temporary, bytes, "utf8");
+            renameSync(temporary, file);
+            return { ok: true };
+          } catch (error) {
+            return {
+              ok: false,
+              code: "state.write.failed",
+              detail: error instanceof Error ? error.message : String(error),
+            };
+          }
+        },
+        restore: ({ file, bytes }) => {
+          if (bytes === undefined) {
+            if (existsSync(file)) rmSync(file);
+            return;
+          }
+          writeFileSync(file, bytes, "utf8");
+        },
+      },
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "step-write",
+    };
+    const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
+      admission,
+      guardFacts: workflowGuardFacts,
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      legacyTransitions: (ref) => {
+        const read = readChangeTransitionsTolerant(store, ref);
+        return read.ok ? read.value.transitions : [];
+      },
+      branch: async () => (await commitOptions.git.readTree()).branch,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "workflow-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "workflow-write",
+    };
+    const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      events: readChangeEvents,
+      append: (request) =>
+        changeCapsule.append({
+          changeRef: request.changeRef,
+          writer: request.writer,
+          kind: request.kind,
+          eventKey: request.eventKey,
+          payload: request.payload,
+          runId: "review-write",
+        }),
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: (files, subject, body) =>
+        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      nowIso,
+      runId: "review-write",
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -8933,7 +9885,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
       },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
-      phase: committedPhaseRuntime,
       commit: commitOptions,
       push: pushRuntime,
       sync: syncRuntime,
@@ -8961,6 +9912,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }),
       status: statusComposition(),
       brief: statusComposition(),
+      changeBrief: changeBriefRuntime,
       queueReady: statusComposition(),
       queue: queueComposition,
       lanes: queueComposition,
@@ -8973,6 +9925,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       decisions: { change: changeArm },
       contract: contractRuntime,
+      context: contextRuntime,
+      step: stepRuntime,
+      workflow: workflowRuntime,
+      review: reviewRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {
@@ -9068,6 +10024,147 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             request,
           );
         },
+        // GH-436 F-7 (AC-18): the operations list is one transaction. Every
+        // finding event and the recorded contract event are appended before the
+        // one commit; a refusal restores the capsule bytes and the contract
+        // bytes, so a failing operation applies none of them.
+        apply: async (request) =>
+          runStateApply(
+            {
+              parseYaml: (text) => {
+                const parsed = contractYamlParse(text);
+                return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+              },
+              readEvents: readChangeEvents,
+              readContract: (ref) => {
+                const read = contractRead(ref);
+                return read.ok
+                  ? { ok: true, document: read.document }
+                  : { ok: false, code: read.code, detail: read.detail };
+              },
+              contractBytes: (ref) => {
+                const located = contractStore.resolve(ref);
+                return located.ok ? contractStore.read(located.file) : undefined;
+              },
+              restoreContract: (ref, bytes) => {
+                const located = contractStore.resolve(ref);
+                if (located.ok) contractStore.restore(located.file, bytes);
+              },
+              applyContract: async (writeRequest) => {
+                const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
+                const allowlist = await readCommandAllowlist();
+                const recorded: {
+                  kind: CapsuleEventKind;
+                  eventKey: string;
+                  payload: Readonly<Record<string, unknown>>;
+                }[] = [];
+                const outcome = await runContractWrite(
+                  {
+                    store: contractStore,
+                    // The recording repository never lands a commit: the apply
+                    // transaction owns the one commit that follows the events.
+                    repository: {
+                      commit: async () => ({ ok: true, sha: "state-apply-recording" }),
+                    },
+                    yaml: { parse: contractYamlParse },
+                    grammar: registerGrammarValue(cwd),
+                    ...(milestone === undefined ? {} : { milestone }),
+                    commandPolicy: {
+                      allowlist,
+                      worktreeRoot: cwd,
+                      gateNames: ciGateNames(),
+                      existingPath: (path) => existsSync(join(cwd, path)),
+                    },
+                    lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+                    lock: {
+                      port: changeLockPort,
+                      sleep: (milliseconds) => {
+                        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+                      },
+                      maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+                      retryMs: CHANGE_LOCK_RETRY_MS,
+                      stalenessMs: CHANGE_LOCK_STALENESS_MS,
+                    },
+                    generationFacts: changeGenerationFacts,
+                    capsule: {
+                      append: (event) => {
+                        recorded.push({
+                          kind: event.kind,
+                          eventKey: event.eventKey,
+                          payload: event.payload,
+                        });
+                        return { ok: true, appended: true };
+                      },
+                      eventKeys: (folder) =>
+                        readContractEvents(folder).map((event) => event.eventKey),
+                      lastAppliedEventKey: (folder, kind) => {
+                        const matching = readContractEvents(folder).filter(
+                          (event) => event.kind === kind,
+                        );
+                        return matching[matching.length - 1]?.eventKey;
+                      },
+                      eventPayload: (folder, eventKey) =>
+                        readContractEvents(folder).find((event) => event.eventKey === eventKey)
+                          ?.payload,
+                    },
+                    evidence: {
+                      hasVfact: (ref, id) => {
+                        const read = contractRead(ref);
+                        return read.ok && read.document.facts.some((fact) => fact.id === id);
+                      },
+                      hasOwnerAnswer: (ref, flag) => {
+                        const located = contractStore.resolve(ref);
+                        if (!located.ok) return false;
+                        return readContractEvents(located.folder).some(
+                          (event) =>
+                            event.kind === "change.classified" &&
+                            event.eventKey === `change.classified:${ref}:${flag}`,
+                        );
+                      },
+                    },
+                    secretScan: (value) =>
+                      CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+                    gateNames: ciGateNames(),
+                  },
+                  writeRequest,
+                );
+                if (!outcome.ok) {
+                  return {
+                    ok: false,
+                    code: outcome.code,
+                    detail: outcome.detail,
+                    ...(outcome.field === undefined ? {} : { field: outcome.field }),
+                  };
+                }
+                const first = recorded[0];
+                return {
+                  ok: true,
+                  file: outcome.report.file,
+                  document: outcome.document,
+                  allocations: outcome.report.allocations,
+                  ...(first === undefined ? {} : { event: first }),
+                };
+              },
+              append: (event) => {
+                const appended = changeCapsule.append({
+                  changeRef: event.changeRef,
+                  writer: event.writer,
+                  kind: event.kind as CapsuleEventKind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                  runId: "state-apply",
+                });
+                return appended.ok
+                  ? { ok: true, appended: appended.appended }
+                  : { ok: false, code: appended.code, detail: appended.detail };
+              },
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
+              commit: commitTypedWrite,
+              generatedBy: "state apply@0.1.0",
+            },
+            { changeRef: request.changeRef, text: request.text },
+          ),
       },
       dispatch,
       verify: {
