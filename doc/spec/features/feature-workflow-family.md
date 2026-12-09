@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-07
+last_updated: 2026-12-09
 owners: ["engineering"]
 service: delivery-os
 summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-436"]
+  related_changes: ["GH-436", "GH-410"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -202,7 +202,7 @@ The machine payload is the authority. The human render prints the state, the pha
 
 ### 7.1 Configuration
 
-The family adds no configuration key. The branch name and the tracker column are read from the change's own facts. The family reads no tracker: a ticket-bound guard read is optional evidence that degrades to unknown at exit 0 and issues no credential-triggered refusal.
+The family adds no configuration key. The branch name and the tracker column are read from the change's own facts. The family's one tracker read is the optional `ticketBound` guard fact: it reads the work item observation, treats `observed` as bound and `not-found` as observed unmet, and degrades to unknown at exit 0 when the tracker or the credential is unreadable, so a missing or rejected tracker credential never refuses the family and never issues a credential-triggered refusal.
 
 ### 7.2 Observability
 
