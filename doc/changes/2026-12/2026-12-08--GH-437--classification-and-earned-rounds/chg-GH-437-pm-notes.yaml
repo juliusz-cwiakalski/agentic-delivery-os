@@ -352,3 +352,22 @@ notes:
       declared paths was touched."
     type: info
     date: "2026-12-09"
+  - text: "PH-03 step landings and phase closure. PH-03-S01 landed as 6c8efb6b5
+      (carrying the composition wiring and the five config pins), PH-03-S02 as
+      124a61ef4, PH-03-S03 as 31b5d2ffd, and PH-03-S04 as 02c1a6be3 with the
+      confirmed handover in chg-GH-437-handovers.yaml (905 bytes, under the 1024-byte
+      cap; the tool's own draft was 1162 bytes and was shortened to its four-step
+      summary). Two lock refusals were absorbed on S01, three on S02 and two on S04
+      (commit.atomic-abort / state.lock.busy from the concurrent GH-410 and GH-427
+      lanes on the shared repository fence), each retried five seconds apart per the
+      lane's rule. The fold still reads next = PH-02-S02 because PH-02-S02..S05 have
+      no step.done event: that gap is PH-02's, outside this pass's declared paths, and
+      is recorded rather than silently claimed. The phase-scoped commit form
+      (jaiship commit GH-437 --phase delivery) answers skipped-no-pending-work in its
+      dry run and refuses commit.staging-blocked-untracked when run, because the four
+      step landings already committed the phase's declared paths, the change folder
+      and this note; the derived form (--from-phase PH-03) would carry the phase
+      title but is blocked by open item 4 (commitlint subject-case on a sentence-case
+      phase title)."
+    type: info
+    date: "2026-12-09"
