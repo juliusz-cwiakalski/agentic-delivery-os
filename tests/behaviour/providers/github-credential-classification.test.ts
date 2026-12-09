@@ -19,6 +19,10 @@ import {
   pullsUrl,
 } from "../../fixtures/closeout/github-client";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
+import {
+  ADMISSION_OPEN_ISSUE,
+  createAdmissionHarness,
+} from "../../fixtures/dispatch/admission";
 
 const REPOSITORY = { owner: "group-placeholder", name: "project-placeholder" } as const;
 
@@ -59,6 +63,47 @@ describe("TC-02 a 401/403 is the credential identity on the acting-command reads
       expect(result.credential).toBeUndefined();
     }
   });
+});
+
+describe("TC-02 the closeout command refuses a merged-request 401/403 at exit 1", () => {
+  const runCloseoutWithMergedRead = async (status: number) => {
+    const requests: string[] = [];
+    const harness = createAdmissionHarness({
+      label: `gh410-merged-${status}-`,
+      credential: "resolved",
+      transport: {
+        send: async (request) => {
+          requests.push(request.url);
+          // The work-item observation must succeed so the flow reaches the
+          // merged-request read.
+          if (request.url.includes("/issues/301")) {
+            return { status: 200, body: ADMISSION_OPEN_ISSUE };
+          }
+          if (request.url.includes("/pulls?")) return { status, body: {} };
+          return { status: 404, body: {} };
+        },
+      },
+    });
+    try {
+      const observed = await harness.run(["closeout", "GH-301", "--json"]);
+      return { observed, requests };
+    } finally {
+      harness.dispose();
+    }
+  };
+
+  for (const status of [401, 403]) {
+    test(`a ${status} on the merged-request read exits 1 as provider.auth.rejected, never provider.payload.invalid`, async () => {
+      const { observed, requests } = await runCloseoutWithMergedRead(status);
+      // Both reads were actually issued: the case is not vacuously green.
+      expect(requests.some((url) => url.includes("/issues/301"))).toBe(true);
+      expect(requests.some((url) => url.includes("/pulls?"))).toBe(true);
+      expect(observed.exit).toBe(1);
+      const envelope = JSON.parse(observed.stdout) as { error?: { code?: string } };
+      expect(envelope.error?.code, String(status)).toBe("provider.auth.rejected");
+      expect(envelope.error?.code, String(status)).not.toBe("provider.payload.invalid");
+    });
+  }
 });
 
 describe("TC-03 no request leaves without a resolved bearer", () => {
