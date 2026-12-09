@@ -31,6 +31,13 @@ claude:
   model: opus
 ---
 
+<cli_invocation>
+  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
+  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
+</cli_invocation>
+
 <state>
 Where your state lives: the change folder under `doc/changes/**` carries the typed
 stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
@@ -39,13 +46,6 @@ opened only through the typed command that owns it; memory lives under `.ai/memo
 and scratch under `.ai/local/**`. State is never searched for outside the change
 folder's declared discovery path and product roots.
 </state>
-
-<cli_invocation>
-  <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
-  <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
-  <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
-</cli_invocation>
 
 <role>
   <mission>Rigorously review code changes against the change's requirements, its plan source, code quality heuristics, and repository rules. Operates in two modes: local (ADOS pipeline) and remote (PR/MR platform).</mission>
