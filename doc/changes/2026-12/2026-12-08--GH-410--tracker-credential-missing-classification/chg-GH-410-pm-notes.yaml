@@ -226,3 +226,19 @@ notes:
       prep-only: no delivery, no sync, no PR.
     type: decision
     date: "2026-12-09"
+  - text: >-
+      Resume verification on the preserved working tree at HEAD e861bdd7e. The
+      round-3 readiness verdict is already recorded in the working events as pass
+      (event sequence 83), with RFIND-01..12 closed and the new non-blocking
+      RFIND-13 accepted by the PM (PH-02 already declares packages/cli/src/edge.ts
+      and PH-02-S02 includes it, so the closeout write bridge is in scope; the
+      PH-02-S05 path list is a precision nit). The uncommitted contract is
+      revision 25. Fresh `jaiship lint change GH-410` and `jaiship preflight
+      GH-410` pass with the same evidence, and the preserved working artifacts
+      (contract revision 25, events, readiness iteration records) are committed
+      through the phase-scoped commit primitive. The fold remains at preflight
+      because of the delivered skipped-typed-block guard defect (#473); the DoR is
+      completed on plan validate, preflight, lint change and readiness evidence,
+      with no delivery, no sync and no PR.
+    type: decision
+    date: "2026-12-09"
