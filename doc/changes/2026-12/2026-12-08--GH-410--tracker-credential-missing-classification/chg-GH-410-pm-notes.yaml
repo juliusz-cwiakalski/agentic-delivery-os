@@ -243,6 +243,21 @@ notes:
     type: decision
     date: "2026-12-09"
   - text: >-
+      Delivery PR opened at https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/479
+      (PR #479), base main-tools, head
+      fix/GH-410/tracker-credential-missing-classification at 93476cdef. The
+      delivery implemented PH-01..PH-03 (acceptance tests, edge-seam
+      classification, docs + changeset): lint change and preflight pass, plan
+      validate valid, the branch-range gate passes (86 commits, 0 offending,
+      merge commit included), the doc-distribution/doc-conformance/error-table
+      guards pass, review rounds 1-2 pass with all 15 findings settled (DoD met),
+      and pnpm check is green (one host-load 5s flake in an untouched test that
+      passes on retry). The fold remains at preflight because #473 is not yet on
+      main-tools. CI is running on the head; the CEO verifies and merges. Delivery
+      stopped at PR-open: no merge and no authority/permission/merge-policy change.
+    type: info
+    date: "2026-12-09"
+  - text: >-
       Plan phase PH-01 complete as phase commit 4c7a6f31e (step commit
       29ca3b11f). The acceptance author authored
       tests/acceptance/tracker-credential.acceptance.test.ts before any coder
