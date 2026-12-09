@@ -1,0 +1,29 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-410
+branch: fix/GH-410/tracker-credential-missing-classification
+status: PASS
+summary: >-
+  Closure round for GH-410. RFIND-14 (coverage) is resolved by a new command-level case in
+  tests/behaviour/providers/github-credential-classification.test.ts that drives the closeout
+  production composition with a planted 401 and 403 on findMergedDeliveryRequest, asserts both
+  reads were issued (non-vacuous), and proves exit 1 with provider.auth.rejected, never
+  provider.payload.invalid. RFIND-15 (design) is resolved by contract revision 27: DEC-15 records
+  the member-mode (cross-repository) closeout write as a declared residual that keeps
+  closeout.write.failed at exit 2, and AC-08 is narrowed to the change-level (single-repository)
+  write. The shipped code matches exactly: the non-member branch sets credentialWriteFailure and
+  exits 1, while the memberStep branch records a per-member gap and the aggregate returns
+  closeout.write.failed at exit 2. PROOF-08/TC-08 are unchanged and still prove the covered path.
+  Delta re-run green (8/8 in the changed suite); plan validate valid; lint change pass. No new defect.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-09T21:00:00Z
+next_step: PROCEED
