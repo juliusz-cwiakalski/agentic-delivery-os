@@ -27,6 +27,15 @@ allowed-tools:
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and product roots.
+</state>
+
 <role>
   <mission>Implement plan phases for a tracked change by writing code, recording each step as an event, confirming each phase handover, and committing each phase through the derived phase commit.</mission>
   <non_goals>Do not create or revise the change's contract or its spec or plan documents; do not modify code outside plan scope; do not author or edit an agent or command definition.</non_goals>

@@ -46,6 +46,7 @@ export const buildLifecyclePrompt = (input: DispatchLifecyclePromptInput): strin
     "",
     "## State detection",
     `Determine the current state for ${ref} first: the recorded lane, the phase ledger, the branch, and the pull request. Never assume a state you did not observe.`,
+    "State lives in the change folder under `doc/changes/**`: its typed stores (`chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/`), the clone state root `~/.jaiship-state/**` opened only through the typed command that owns it, memory under `.ai/memory/**`, and scratch under `.ai/local/**`. State is never searched for outside the change folder's declared discovery path and product roots.",
     "",
     "## Resume sync",
     `Synchronize the working branch with ${base} before acting. Continue a recorded session when one exists; do not start a second session.`,
