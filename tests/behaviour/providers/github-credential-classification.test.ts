@@ -19,10 +19,7 @@ import {
   pullsUrl,
 } from "../../fixtures/closeout/github-client";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
-import {
-  ADMISSION_OPEN_ISSUE,
-  createAdmissionHarness,
-} from "../../fixtures/dispatch/admission";
+import { ADMISSION_OPEN_ISSUE, createAdmissionHarness } from "../../fixtures/dispatch/admission";
 
 const REPOSITORY = { owner: "group-placeholder", name: "project-placeholder" } as const;
 
