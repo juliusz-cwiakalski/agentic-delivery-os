@@ -239,7 +239,29 @@ notes:
       base because the delivered write already held. Gates: the four contract-classify
       behaviour suites 11 pass with 92 assertions, content-inventory 12 pass,
       check:boundaries clean, pnpm typecheck exit 0, doc-conformance/reference-page
-      parity 83 pass. Steps PH-02-S01..S05 recorded; the phase lands through
-      --phase delivery for blocker ref 4."
+      parity 83 pass. Step records: PH-02-S01 landed as 9a6c84bee; PH-02-S02 to S05
+      each refused twice with state.lock.busy and wrote no event, so this phase's
+      completeness rests on the phase commit and this entry (the fold reads its
+      delivery facts from phase commits). The phase commit uses --phase delivery
+      because --from-phase is blocked by blocker ref 4."
     type: info
+    date: "2026-12-09"
+  - text: "DELIVERY BLOCKED at PH-02's commit by the project fence, recorded here
+      because the typed-blocker write uses the same fence and was itself refused. The
+      fence file ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742/fence.default.lock
+      has carried the same token 55e4fb5c and the same acquiredAtMs 1796822592609
+      (2026-12-09T13:23:12Z) for over two hours, its mtime is second-exact with that
+      acquisition, its size is unchanged at 96 bytes, and a scan of every /proc/<pid>/fd
+      finds no holder. The other live lanes on the same project state (GH-378 and
+      GH-410) are stuck in the same short-lived retry loop, and GH-410's own
+      commit --from-phase attempts refuse identically. Evidence of the block: 24 spaced
+      commit attempts over 17m42s (2026-12-09T15:13:14Z to 15:31:56Z), every step write
+      of PH-02-S02..S05 twice, and the blocker write itself, all refused
+      commit.atomic-abort / state.lock.busy. The precondition for a resume is an
+      operator act: verify no live holder and release the orphaned fence, or serialise
+      the three lanes. The lane did not delete, move or rewrite another lane's lock, did
+      not hand-commit, and does not claim any gate passed. PH-01 is landed (2c9211aa1),
+      PH-02-S01 is recorded (9a6c84bee), and PH-02's code and tests are complete and
+      green but uncommitted in the tree."
+    type: blocker
     date: "2026-12-09"
