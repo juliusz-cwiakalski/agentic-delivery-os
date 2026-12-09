@@ -1,0 +1,23 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-437"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "S01 lint step 4 reads the map from the merge base; the composition supplies the map and the signed flags"
+      - "S02 the aggregate surface-map check joins the chain; six chain pins moved with it"
+      - "S03 replay over origin/main-tools: 43 of 50 diffs flagged, 86 percent"
+      - "S04 the two map rows are landed with their pin suites"
+    deviations:
+      - "error-table-sync.test.ts needed no edit: it is the live-tree doc/code sync and pins no map row"
+    openRisks:
+      - "PH-02-S02..S05 are unrecorded in the fold; two declared write paths are unchanged in the diff"
+    nextInputs:
+      - "the replay's flagged share: 43/50 diffs (86 percent) over origin/main-tools at map version delivery.surface-map.v1#bf1ce086"
+    evidence:
+      - kind: "run"
+        digest: "85149179bcf5d154844dbb3f635b155a4df79befc97936cb1c2e0a906c3225c0"
+        bytes: 209
+        runId: "step-write"
+        summary: "4 step events recorded in PH-03"
