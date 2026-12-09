@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-437"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-e20c4961d39705fd1a88765c9ae5c560"
+  key: "idem-d6a35f08f8f737fe8284c1a0b9f3704a"
   outcome: "applied"
 blockers:
   - ref: 2
@@ -16,6 +16,11 @@ blockers:
     owner: "juliusz-cwiakalski"
     due: "PH-01"
     raisedAt: "2026-12-08T22:37:32.731Z"
+  - ref: 4
+    text: "The derived phase commit cannot pass commitlint. phaseTitleViolation (packages/core/src/domain/lint-change.ts:270) requires a phase title to start with a capitalised verb, and derivePhaseCommitMessage (packages/core/src/domain/phase-commit-message.ts:76) copies that title unchanged into the subject '<type>(<ref>): <title>', which @commitlint/config-conventional rejects: 'jaiship commit GH-437 --from-phase PH-01' answered commit.commitlint-failed with 'subject must not be sentence-case [subject-case]' (exit 1). Every phase of every contract whose title starts with a capitalised verb is blocked the same way; the same subject with a lower-case description passes commitlint --edit (exit 0). Fix options: (a) lower-case the first character of the derived description in derivePhaseCommitMessage, or (b) change the title rule and every contract title together. PH-01 was landed meanwhile through the primitive's phase-scoped form, and that deviation is recorded."
+    owner: "juliusz-cwiakalski"
+    due: "PH-02"
+    raisedAt: "2026-12-09T11:28:40.276Z"
 questions:
   - ref: 1
     text: "Sign off the protected-path flag for GH-437 (T4): the change creates the repository surface map, which the map itself declares a protected path, and decision 38 lets a map-touching change widen a pattern and never narrow one. The contract carries protected-path and AC-05/AC-06 enforce it; this gate asks for the owner's signature on the map's first declared pattern set."
