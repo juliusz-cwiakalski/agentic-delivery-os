@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 26
+revision: 27
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -264,7 +264,7 @@ work:
         - {path: "tests/behaviour/contract-classify-propose.test.ts", edit: "add"}
         - {path: "tests/behaviour/contract-classify-correction.test.ts", edit: "add"}
         - {path: "tests/behaviour/contract-classify-intake-review.test.ts", edit: "add"}
-        - "tests/behaviour/contract-cli-classify.test.ts"
+        - {path: "tests/behaviour/contract-cli-classify.test.ts", access: "read"}
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
         - "doc/spec/features/feature-contract.md"
@@ -318,7 +318,7 @@ work:
         - "tests/checks/milestone-gate.test.ts"
         - "packages/core/src/contracts/error-table.ts"
         - "tests/checks/contract-error-table.test.ts"
-        - "tests/checks/error-table-sync.test.ts"
+        - {path: "tests/checks/error-table-sync.test.ts", access: "read"}
         - "package.json"
         - "doc/spec/features/feature-result-contract.md"
         - "doc/spec/features/feature-change-write-transaction.md"
