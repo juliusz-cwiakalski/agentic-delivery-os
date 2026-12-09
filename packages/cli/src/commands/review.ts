@@ -13,18 +13,6 @@
  */
 
 import {
-  type BrandIdentity,
-  type CapsuleAppendResult,
-  type CapsuleEvent,
-  type ContractDocument,
-  FALLBACK_INVOCATION_CODE,
-  type ReviewFindingAcceptor,
-  type ReviewFindingCategory,
-  type ReviewFindingCheckableBy,
-  type ReviewFindingMateriality,
-  type ReviewFindingRaisedBy,
-} from "@delivery-os/core/contracts";
-import {
   buildFindingRaise,
   buildFindingTransition,
   buildReviewVerdict,
@@ -38,6 +26,18 @@ import {
   REVIEW_READERS,
   reviewRoundsAllowed,
 } from "@delivery-os/core";
+import {
+  type BrandIdentity,
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  type ReviewFindingAcceptor,
+  type ReviewFindingCategory,
+  type ReviewFindingCheckableBy,
+  type ReviewFindingMateriality,
+  type ReviewFindingRaisedBy,
+} from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderReviewFindingListText,
@@ -76,12 +76,28 @@ export type ReviewAppendRequest = {
   readonly payload: Readonly<Record<string, unknown>>;
 };
 
+/** One mapped surface the contract does not flag for a finding's path (AC-06, AC-08). */
+export type ReviewUnflaggedSurface = {
+  readonly path: string;
+  readonly flag: string;
+};
+
 /** Everything the `review` handlers read or write; all I/O is injected. */
 export type ReviewCommandRuntime = {
   readonly read: (changeRef: string) => ReviewContractRead;
   readonly events: (changeRef: string) => ReviewEventsRead;
   /** The gating capsule append; a refusal is the command's refusal. */
   readonly append: (request: ReviewAppendRequest) => CapsuleAppendResult;
+  /**
+   * The mapped surfaces the contract does not flag for these paths, or
+   * `undefined` when the surface map is unreadable (AC-08, DEC-08). Absent: the
+   * composition supplies no read, and the answer says so instead of claiming
+   * that no surface is missed.
+   */
+  readonly unflaggedSurfaces?: (
+    changeRef: string,
+    paths: readonly string[],
+  ) => Promise<readonly ReviewUnflaggedSurface[] | undefined>;
   readonly snapshot?: (folder: string) => ReviewCapsuleSnapshot;
   readonly restore?: (snapshot: ReviewCapsuleSnapshot) => void;
   readonly commit: (
@@ -216,6 +232,53 @@ const readInputs = (
   return { ok: true, document: read.document, events: events.events };
 };
 
+/** The process-finding read: the unflagged surfaces, or why the read could not run. */
+type ProcessRead = {
+  readonly context: { readonly unflaggedSurfaces?: readonly ReviewUnflaggedSurface[] };
+  readonly report?: { readonly status: "unreadable"; readonly detail: string };
+};
+
+/**
+ * Read the mapped surfaces the contract does not flag for one path (AC-08).
+ *
+ * Only a material code finding carries the process-finding rule, and only one
+ * that names a path; the read runs for that pair alone. A composition that
+ * supplies no read, and a map that does not resolve, are both reported as
+ * unreadable, never as "no surface is missed".
+ */
+const readProcessSurfaces = async (
+  runtime: ReviewCommandRuntime,
+  changeRef: string,
+  category: string,
+  materiality: string | undefined,
+  path: string | undefined,
+): Promise<ProcessRead> => {
+  if (category !== "code" || materiality !== "material" || path === undefined) {
+    return { context: {} };
+  }
+  if (runtime.unflaggedSurfaces === undefined) {
+    return {
+      context: {},
+      report: {
+        status: "unreadable",
+        detail:
+          "the composition supplies no unflagged-surface read; no process finding is recorded",
+      },
+    };
+  }
+  const read = await runtime.unflaggedSurfaces(changeRef, [path]);
+  if (read === undefined) {
+    return {
+      context: {},
+      report: {
+        status: "unreadable",
+        detail: "the surface map is unreadable; no process finding is recorded",
+      },
+    };
+  }
+  return { context: { unflaggedSurfaces: read } };
+};
+
 const addHandler = async (
   runtime: ReviewCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -272,14 +335,30 @@ const addHandler = async (
     `Finding: ${id}\nCategory: ${category}\nRaised by: ${raisedBy}`,
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
-  const finding = findFinding(landing.events, id);
+  const readProcess = await readProcessSurfaces(
+    runtime,
+    changeRef,
+    category,
+    materiality,
+    required(flags, "--path"),
+  );
+  const finding = findFinding(landing.events, id, readProcess.context);
+  // The escalation and the process finding are reported, never written by this
+  // read (AC-08): the answer names the flag, its add-ons and the command, and
+  // the finding is the one event the write landed.
+  const escalation = finding?.escalation;
+  const processFinding = finding?.processFinding;
   return {
     data: {
       arm: "review-finding-add",
       changeRef,
       finding,
+      ...(escalation === undefined ? {} : { escalation }),
+      ...(processFinding === undefined ? {} : { processFinding }),
+      ...(readProcess.report === undefined ? {} : { processRead: readProcess.report }),
       commitSha: landing.commitSha,
-      nextCommand: `review finding list ${changeRef}`,
+      nextCommand:
+        escalation?.command ?? processFinding?.command ?? `review finding list ${changeRef}`,
     },
   };
 };
@@ -385,7 +464,9 @@ const roundsHandler = async (
   const inputs = readInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const findings = foldFindings(inputs.events);
-  const answer = reviewRoundsAnswerOf(inputs.document, findings, reader, round, flags);
+  const answer = reviewRoundsAnswerOf(inputs.document, findings, changeRef, reader, round, flags);
+  // The answer names the request that produced it and the raise that lifts a
+  // refusal, so a reader asks the tool before a further round (AC-12).
   if (flags["--allow"] === undefined) {
     return { data: { arm: "review-rounds", changeRef, ...answer, recorded: false } };
   }
@@ -425,6 +506,7 @@ const roundsHandler = async (
 const reviewRoundsAnswerOf = (
   document: ContractDocument,
   findings: ReturnType<typeof foldFindings>,
+  changeRef: string,
   reader: string,
   round: number,
   flags: Readonly<Record<string, string | true>>,
@@ -433,6 +515,7 @@ const reviewRoundsAnswerOf = (
   return reviewRoundsAllowed({
     reader: reader as never,
     round,
+    changeRef,
     largeChange,
     goalChanged: flags["--goal-changed"] === true || flags["--goal-changed"] === "true",
     findings: findings.map((finding) => ({
@@ -464,7 +547,7 @@ const verdictHandler = async (
   const inputs = readInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const findings = foldFindings(inputs.events);
-  const answer = reviewRoundsAnswerOf(inputs.document, findings, reader, round, flags);
+  const answer = reviewRoundsAnswerOf(inputs.document, findings, changeRef, reader, round, flags);
   const built = buildReviewVerdict({ changeRef, round, verdict });
   if (!built.ok) return refusalOf(built.code, built.detail);
   const closures = buildVerdictClosures(changeRef, inputs.events);
@@ -485,6 +568,9 @@ const verdictHandler = async (
       verdict,
       roundEarned: answer.allowed,
       roundReason: answer.reason,
+      // The refusal is kept in the answer, and the reviewer's request for the
+      // next round rides it, so a further round is asked for, never assumed.
+      request: answer.nextRequest,
       closed: closures.map((closure) => String(closure.payload.id ?? "")),
       appended: landing.appended,
       commitSha: landing.commitSha,

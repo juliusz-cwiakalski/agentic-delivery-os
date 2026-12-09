@@ -330,6 +330,19 @@ notes:
       lint suites (75 pass) are green without asserting a false completion."
     type: info
     date: "2026-12-09"
+  - text: "PH-04 completion pass landed as 8685f43ce: the config-schema catalog pin now
+      takes surfaceMap in its declared position, and a refused light bundle renders in
+      human output as 'refusal: change.coverage.missing check=CHK-02 - the card leaves
+      the ticket check CHK-02 without an obligation' with exit 1, while a covered bundle
+      renders unchanged with exit 0. Gates: the four context/config suites 34 pass,
+      typecheck 0, structure 2222 pass, pm-notes corpus 17 pass, boundaries 0. An
+      admission workflow next raised RFIND-32 against a mid-edit tree (pnpm typecheck
+      exit 2 while the coder was writing); it does not reproduce at the delivered HEAD,
+      appears in no capsule event, and was not published as a blocker because the
+      condition does not exist - the ordering miss (commit before the admission answer)
+      is recorded instead."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
@@ -434,5 +447,36 @@ notes:
       check:boundaries exit 0 with 615 modules cruised and no violations. No authority,
       permission, merge-policy or workflow-file change; nothing outside PH-04's
       declared paths was touched, and #473 and blocker ref 4 are untouched."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-05 delivered: the escalation a material finding earns, reported by the
+      fold and never written by the read. A material finding in design, contract,
+      security or data now carries the flag it earns (design and contract name the
+      contract flag with the PM, security and data name their owner-only flag), the
+      add-ons that flag owes from the delivered CHANGE_BRIEF_FLAG_ADD_ONS, and the exact
+      'contract classify <ref> --confirm <flag> --role <pm|owner>' command, which the
+      add answer also prints as its next command. A useful or cosmetic finding names
+      none, and neither does a summary carrying a severity word: only the category and
+      the materiality are read. A material code finding that names a path the surface
+      map assigns to a flag the contract does not carry is reported as a process
+      finding naming the misclassification and the classify command; the review
+      runtime gained one optional unflagged-surface seam, and a read that could not run
+      is reported unreadable rather than as 'no surface is missed'. The earned-round
+      refusal is kept as delivered, and both the rounds answer and the verdict answer
+      now carry the reviewer's request 'review rounds allowed <ref> --reader <reader>
+      --round <n>' before a further round. Red to green: tests/behaviour/review-escalation.test.ts
+      (11 cases) and tests/behaviour/review-rounds-earned.test.ts (8 cases) were
+      written first and failed 9 assertions before the implementation; both now pass,
+      and tests/behaviour/review-finding-lifecycle.test.ts stays green. Gates at this
+      HEAD: the three suites 25 pass; bun test tests/behaviour 9776 pass, 4 skip, 0
+      fail over 1236 files; pnpm typecheck exit 0; pnpm check:boundaries exit 0 (615
+      modules cruised, no violations, ambient-globals and secret-read-boundary OK);
+      tests/structure/content-inventory.test.ts 12 pass, so the new type-only exports
+      need no allowance row. One carrier is missing and is recorded rather than
+      written: the process-finding read is inert in the shipped binary until
+      packages/cli/src/production.ts composes the seam beside the two core index
+      exports of the delivered unflaggedSurfaces read, and none of those three paths is
+      declared for PH-05. No authority, permission, merge-policy or definition change;
+      no .opencode file touched; nothing outside PH-05's declared paths."
     type: info
     date: "2026-12-10"
