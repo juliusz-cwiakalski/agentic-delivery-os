@@ -3503,6 +3503,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           mergeBase === undefined
             ? undefined
             : await gitBranches.changedPathsSince({ ref: mergeBase });
+        // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
+        // committed map with the change's committed tip, and read the owner's
+        // sign-off from the delivered `change.classified` signature. Both reads
+        // are committed reads, so a working-tree edit changes no verdict.
+        const surfaceMap = await readLintSurfaceMap(mergeBase);
+        const signedFlags = signedFlagsOf(changeRef);
         // N-2: the provenance trailer is the contract file's own writing commit,
         // resolved from the stored file's repository-relative path.
         const locatedContract = contractStore.resolve(changeRef);
@@ -3525,6 +3531,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           worktreeRoot: cwd,
           pathExists: pathOrGlobExists,
           diff,
+          surfaceMap,
+          signedFlags,
           secretScan: (value: string) =>
             CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
           shippedGeneratedBy: [
@@ -8847,6 +8855,98 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       }
       return { ok: true, map: map.map, source: "merge-base" };
+    };
+    /**
+     * One committed surface-map revision for the lint's map rules (GH-437
+     * AC-04, AC-05): the declaration at `ref` through the delivered git read,
+     * never the working tree. A ref that declares no `surfaceMap` branch is a
+     * readable revision without a map, never an empty stand-in; an unreadable
+     * ref, an unparseable declaration and an invalid map are reported
+     * unreadable, so no rule is applied on a fact nobody read.
+     */
+    const readSurfaceMapRevision = async (ref: string) => {
+      let text: string | undefined;
+      try {
+        text = await gitBranches.readCommittedBlobAt({
+          ref,
+          path: COMMAND_POLICY_DECLARATION_PATH,
+          maxBytes: 256 * 1024,
+        });
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at ${ref}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", ref);
+      if (!parsed.ok) {
+        return {
+          status: "unreadable" as const,
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at ${ref} does not parse`,
+        };
+      }
+      const declared = parsed.facts.values.surfaceMap;
+      if (declared === undefined) return { status: "read" as const, revision: { ref } };
+      const map = parseSurfaceMap(declared);
+      if (!map.ok) {
+        const first = map.failures[0];
+        return {
+          status: "unreadable" as const,
+          detail: `the surface map at ${ref} is invalid: ${first?.field ?? "surfaceMap"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { status: "read" as const, revision: { ref, map: map.map } };
+    };
+    /**
+     * The two-revision map read `lint change` step 4 compares (GH-437 AC-04,
+     * AC-05): the merge base and the change's own committed tip, both read at
+     * their refs. An unresolvable base or tip reports the map unreadable rather
+     * than empty, so the map rules raise nothing on a read nobody made.
+     */
+    const readLintSurfaceMap = async (mergeBase: string | undefined) => {
+      if (mergeBase === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail: "the merge base is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const tip = await commitRuntime.currentHead();
+      if (tip === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail:
+            "the change's committed tip is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const base = await readSurfaceMapRevision(mergeBase);
+      if (base.status === "unreadable") return base;
+      const head = await readSurfaceMapRevision(tip);
+      if (head.status === "unreadable") return head;
+      return { status: "read" as const, base: base.revision, head: head.revision };
+    };
+    /**
+     * The flags the owner has signed off (GH-437 AC-05; VFACT-23): every
+     * `change.classified` event `blockers answer <ref> <item-ref> --flag <flag>`
+     * appends. That signature carries no revision, while a `contract classify`
+     * write always carries one, so a classification is never read as the
+     * owner's answer.
+     */
+    const signedFlagsOf = (ref: string): readonly string[] => {
+      const events = readChangeEvents(ref);
+      if (!events.ok) return [];
+      const signed: string[] = [];
+      for (const event of events.events) {
+        if (event.kind !== "change.classified") continue;
+        if (event.payload.revision !== undefined) continue;
+        const flag = event.payload.flag;
+        if (typeof flag === "string" && flag.length > 0 && !signed.includes(flag)) {
+          signed.push(flag);
+        }
+      }
+      return signed;
     };
     /**
      * The history source (DEC-04): the repository's own delivered change

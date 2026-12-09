@@ -266,6 +266,24 @@ notes:
       green but uncommitted in the tree."
     type: blocker
     date: "2026-12-09"
+  - text: "PH-03 landed as 17ca83c86 (map rules in the domain, the lint step-4 read
+      replacing the verified-empty T4 report, the aggregate surface-map check and the
+      replay script, five new suites, the six chain pins, the error-table rows landed,
+      and the chain statement in feature-quality-gates-and-pr.md). Step events and the
+      PH-03 handover could not land: every step write refused state.lock.busy, so this
+      lane carries PH-03 through this entry and the phase commit, which is the source
+      the fold reads for its phase-commits facts. Verified at HEAD afterwards: 2319
+      tests pass and the red was narrow - one privacy literal (the tool's own notice
+      carrying absolute host paths, pasted into readiness-iter-3.md, redacted to ~ paths
+      with no verdict or finding changed), five config pins asserting the top-level key
+      set and the production catalog inventory, and the composition not supplying the
+      map read. Contract revision 26 declares those three pin suites, production.ts and
+      the read-only git adapter, and extends PH-03-S01 with the composition clause; the
+      author's revise commit 64694f82d carried the redaction. Replay evidence for the
+      handover: 43 of 50 past diffs flagged (86 percent) over origin/main-tools at map
+      version delivery.surface-map.v1#bf1ce086, reported and never blocked."
+    type: info
+    date: "2026-12-09"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
@@ -300,5 +318,37 @@ notes:
       the changeset is a later phase's declared path, so privacy-release's
       TC-RELEASE-001 stays red until then. The phase commit uses --phase delivery
       because --from-phase is blocked by blocker ref 4."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-03 gate closure (round 2, contract revision 26). The three reds at HEAD
+      are closed: the five config pins moved with the surfaceMap branch (the top-level
+      key set is commandPolicy, provider, surfaceMap, verify in
+      tests/structure/provider-policy-adoption-reference.test.ts and
+      tests/structure/harness-seat-binding-config.test.ts; the PRODUCTION_CATALOG
+      inventory inserts surfaceMap between metrics and lane in both assertions of
+      tests/structure/config-contract.test.ts), and
+      packages/cli/src/production.ts now supplies the lint's surfaceMap read (the
+      merge base and the change's committed tip, both through the delivered
+      GitBranchSeam.readCommittedBlobAt and the delivered config parser) and
+      signedFlags (the revision-less change.classified signature that blockers answer
+      --flag appends). Verified through the shipped binary: jaiship lint change GH-437
+      reports map.status read, version delivery.surface-map.v1#bf1ce086, baseRef
+      197d32cab, headRef 64694f82d, instead of unreadable. Item 3: PH-03 declares
+      tests/checks/error-table-sync.test.ts write/modify but the suite genuinely needs
+      no edit - it is the live-tree bidirectional doc/code sync over ROW_* fixtures,
+      it pins no map row, consequence or count, and both halves (the documented table
+      and ERROR_TABLE) moved together in the same commit; 109 tests pass unchanged at
+      HEAD. The change.paths.unmodified finding is therefore a contract-declaration
+      matter (that entry should read read, not write), not a code gap. The same lint
+      step also names tests/behaviour/contract-cli-classify.test.ts as PH-02's declared
+      and unchanged write path - outside this pass's declared paths, reported not
+      touched. Gates at this HEAD: five new suites 34 pass; six chain suites 106 pass;
+      tests/structure 2222 pass over 228 files; check:privacy-literals exit 0 with 0
+      violations; typecheck exit 0; contract-lint-path-map plus contract-error-table 11
+      pass; check:boundaries exit 0 (615 modules, 0 violations). Replay evidence reused
+      verbatim: 43 of 50 past diffs flagged (86 percent) over origin/main-tools at map
+      version delivery.surface-map.v1#bf1ce086, reported and never blocked. No
+      authority, permission, merge-policy or workflow-file change; nothing outside the
+      declared paths was touched."
     type: info
     date: "2026-12-09"

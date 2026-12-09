@@ -186,7 +186,12 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
       string,
       unknown
     >;
-    expect(Object.keys(config).sort()).toEqual(["commandPolicy", "provider", "verify"]);
+    expect(Object.keys(config).sort()).toEqual([
+      "commandPolicy",
+      "provider",
+      "surfaceMap",
+      "verify",
+    ]);
     expect(JSON.stringify(config)).not.toMatch(/workingName|working-name|working_name/);
     // A different prefix finds no committed name; the pivot detects it (23 seats).
     const alias = resolveBrandIdentity({ workingName: "delivery-os" });
