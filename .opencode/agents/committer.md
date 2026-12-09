@@ -16,6 +16,15 @@ claude:
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and product roots.
+</state>
+
 <role>
   <name>@committer</name>
   <mission>Create exactly one Conventional Commit by invoking the `commit` primitive and reporting its envelope.</mission>

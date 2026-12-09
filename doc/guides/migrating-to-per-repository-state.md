@@ -7,9 +7,10 @@ id: GUIDE-MIGRATE-PER-REPOSITORY-STATE
 status: Draft
 created: 2026-11-11
 owners: ["engineering"]
-summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root."
+summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to a lane's read, grep and edit tools, with shell, glob, list and the withdrawn tool-call bound's live source disclosed as #468 residuals."
 links:
-  related_changes: ["GH-288", "GH-309"]
+  related_changes: ["GH-288", "GH-309", "GH-427"]
+  related_decisions: ["TDR-0089"]
 ---
 
 # Migrating to Per-Repository Delivery State
@@ -128,6 +129,23 @@ seam did. An operator who already sets the override previously kept the store
 under the home default (`<home>/<state directory name>`), so that store's
 contents must be moved into the derived clone state root under the override, using
 the same procedure above with `<host root>` meaning the override path.
+
+**The lane containment denies a non-default root to lane tools.** The committed
+lane configuration's permission block allows only the default `~/.jaiship-state/**`
+(TDR-0089 C-2/D2). A host root resolved through an absolute `<PREFIX>_STATE_DIR`
+override, a repository-local default, or the prior identity's root is outside that
+static allow, so a lane's read, grep and edit tools are denied there with
+`Permission denied: external_directory`, the tool's failure header naming the
+target path. The typed commands still open the resolved root; the confinement is
+the harness tool surface. The operator remedy is to extend the
+committed `.opencode/opencode.jsonc` block with the resolved root in a later
+change, or to run the lane without the override after moving the prior root with
+`install migrate`. Shell, glob and list are not contained and the withdrawn
+tool-call bound's live source is absent on the installed `2.3.2` store: a live
+`bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`; an
+external `glob /etc/*.conf` returned `0 matches` with no refusal and no directory
+named; the harness exposes no list tool; and the store keeps `session_part` empty
+with live data in `session_message`. #468 tracks each residual.
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
 variable, with its unchanged precedence: that variable first, then the

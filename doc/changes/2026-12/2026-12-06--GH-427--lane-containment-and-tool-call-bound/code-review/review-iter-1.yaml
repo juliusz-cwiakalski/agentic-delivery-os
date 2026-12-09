@@ -1,0 +1,127 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-427
+branch: feat/GH-427/lane-containment-and-tool-call-bound
+status: PASS
+summary: >-
+  First review on the CEO-D-197 narrowed scope (read, grep and edit containment plus
+  the seat state-location stanza), at HEAD f116245fd against base a8983f70b. The
+  committed `.opencode/opencode.jsonc` permissions block is valid JSONC and correctly
+  orders `external_directory` deny `*` before the default-root allows, with matching
+  `read` allows and `edit` denies; it parses, TC-01/TC-03 run 26 pass / 0 fail, the
+  seat-binding invariant reports 0 findings and prompt-conformance 16 prompts clean.
+  Removal of the withdrawn tool-call bound is complete: no `lane.tool-call-bound` /
+  `toolCallBound*` / `runningToolCall*` / `dispatch-tool-call` reference survives in
+  tracked source, tests, scripts or config; `packages/core/src/app/dispatch.ts`,
+  `config/defaults.ts` and `cli/src/edge.ts` are byte-identical to base, and the two
+  touched source files carry only formatting edits (base-identical ignoring line
+  reflow), exactly as PH-03 claims. Every one of the 24 `.opencode/agents/*.md` and
+  the regenerated `.ados-claude/agents/*.md` adds only the 9-line state stanza
+  (+9/-0 each) and the built prompt gains exactly one State-detection sentence;
+  `build-claude-plugin.sh` re-runs a byte-for-byte no-op. All six goal.docs pages plus
+  the operator note disclose shell, glob, list and the bound's live source as #468
+  residuals with the 2.3.2 refuting evidence, no page makes a positive containment
+  claim for them, and `.changeset` is the correct 5-package lockstep minor; the
+  branch-range commit gate passes (100 commits, 0 offending). Two low-severity
+  traceability nuances and two informational observations remain, none blocking.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: tests/checks/seat-prompts-name-state.test.ts:33-34
+    message: >-
+      The TC-03 acceptance test's expected literal NO_OUTSIDE_SEARCH was edited during
+      the delivery phase (commit 7c651a0a1, the PH-02 completion) from "…and the
+      product roots." to "…and product roots." because the vocabulary-prose gate
+      forbids the article "the" before "product roots" in the prompts and the built
+      lifecycle prompt. The contract marks TC-03 `access: read` for the coder in PH-02,
+      so this is a coder-sensitive edit to an acceptance test, not the acceptance
+      author's own act. It is disclosed in the pm-notes PH-02 note and does not weaken
+      the property: the test still requires the full no-search sentence, only without
+      the article, matching the delivered stanza verbatim.
+    suggestion: >-
+      No code change needed for this change. For future changes, pre-align the accepted
+      stanza wording with the vocabulary-prose rule before the acceptance author writes
+      TC-03, or route such a literal reconciliation back through the acceptance author,
+      so an acceptance test's expected value is not edited inside the delivery phase.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: testing
+    location: doc/changes/2026-12/2026-12-06--GH-427--lane-containment-and-tool-call-bound/chg-GH-427-pm-notes.yaml:347
+    message: >-
+      The authored-red base run recorded in pm-notes (8 pass / 21 fail) is for the
+      pre-narrowing 29-case TC-01; after the fixture was narrowed to the 21 read/grep/
+      edit cases, no base-red run of the narrowed fixture is recorded — pm-notes
+      records only the post-narrowing green run (26 pass across TC-01+TC-03). I
+      reproduced the narrowed TC-01 against the base `.opencode/opencode.jsonc` and it
+      is authored-red as required (8 pass / 13 fail), so the property holds; only the
+      recorded figure is stale.
+    suggestion: >-
+      Record the narrowed TC-01 base-red split (8 pass / 13 fail) alongside the green
+      split as this change's authored-red delivery evidence, so the PROOF-01
+      `expectedOnBase: red` claim is backed by a run of the delivered fixture.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: .opencode/opencode.jsonc:12
+    message: >-
+      The committed `permissions` block is loaded by every session that resolves this
+      repository's `.opencode/opencode.jsonc`, not only by lanes: a developer agent or
+      any session rooted at the main checkout is also confined to its checkout, with
+      external read/grep/edit denied and the state root the only external allow. This
+      broad blast radius is intended and disclosed (TDR-0089, `doc/decisions/00-index.md`
+      "applies to every checkout of this repository that loads it") and is owned for
+      acceptance at the PR.
+    suggestion: >-
+      None required. Ensure the pull-request body/summary states this blast radius
+      plainly to the owner, since the block is precedent-setting beyond lane sessions.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: info
+    confidence: medium
+    category: testing
+    location: tests/checks/harness-lane-containment.test.ts:248-265
+    message: >-
+      In TC-01, a state-root read/edit that passes the external gate is evaluated
+      against the committed rules alone (`configuredRulesForSeat`), with the modelled
+      base policy excluded; the "removing the read allow fails exactly one cell"
+      property is therefore a fixture property, and the live harness behaviour for a
+      state-root read (as opposed to an external refusal and an in-worktree success) is
+      not independently exercised — PROOF-02 is the live carrier. This is a test-fidelity
+      observation, not a defect: the committed `read ~/.jaiship-state` allow is harmless
+      and defensive, and the delivered external denials are proven live at `33c5fe894`.
+    suggestion: >-
+      Optional: add a state-root read to PROOF-02's manual reference-host check so the
+      default-root allow is proven live rather than only by rule evaluation, or note in
+      TC-01 that the post-gate read cells model the committed rules.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-09T00:45:00Z
+next_step: >-
+  PROCEED to quality gates (phase 9). Both low findings are non-blocking traceability
+  fixes for the PM (record the narrowed base-red split; note the TC-03 literal was
+  gate-forced and non-weakening); the two info notes are for the PR body. Confirm the
+  full ts-aggregate green is re-run on the final HEAD in phase 9 (the recorded green is
+  at 29639dc6b and only doc/comment deltas have landed since), and that the legacy
+  phase ledger gains its delivery entry before the DoD check.

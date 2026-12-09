@@ -1,0 +1,695 @@
+change_id: GH-427
+title: "A lane reads and searches only inside its checkout, and a tool call is
+  bounded"
+branch: feat/GH-427/lane-containment-and-tool-call-bound
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-06T20:01:20.552Z }
+  specification: { started: null, completed: 2026-12-08T21:19:18.452Z }
+  test_planning: { started: null, completed: 2026-12-08T21:21:10.810Z }
+  delivery_planning: { started: null, completed: 2026-12-08T21:23:46.357Z }
+  dor_check: { started: null, completed: 2026-12-08T23:17:14.669Z }
+  delivery: { started: null, completed: 2026-12-08T23:19:36.341Z }
+  system_spec_update: { started: null, completed: 2026-12-08T23:32:10.314Z }
+  review_fix: { started: null, completed: 2026-12-08T23:42:00.839Z }
+  quality_gates: { started: null, completed: 2026-12-09T00:08:07.323Z }
+  dod_check: { started: null, completed: 2026-12-09T00:09:36.424Z }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "State detection at session start. The change worktree sat on a detached
+      HEAD at a8983f70b465c01201741adffd3b63d8110b491d (the base tip), with a
+      clean tree. No branch matching GH-427 existed locally, remotely or as a
+      remote-tracking ref, no change folder existed, jaiship phase list GH-427
+      returned an empty phases object over a verified registry read (38,765
+      records), and no open pull request exists in the repository. jaiship
+      dispatch status GH-427 reports delivering=true, stale=false,
+      marker=active, probe=live, pid=3500992, sessionId
+      ses_db30fe213ffeJ91aa4bagREWuH, attempt
+      attempt-GH-427-1796587128429-655b2f44-355b-4614-bd7d-e0aa9e008d16,
+      iteration 1, restarts 0, worktreePath the lane's own worktree (a sibling
+      of the main checkout, named after this repository and the reference) and
+      behind=false. This session is that live lane, so the lifecycle starts here
+      and no second session is started."
+    type: info
+    date: "2026-12-06"
+  - text: "Resume sync. git fetch --no-tags --prune origin main-tools completed and
+      HEAD equals origin/main-tools at a8983f70b465c01201741adffd3b63d8110b491d,
+      with a 0/0 rev-list count against it (neither ahead nor behind), so the
+      change starts on the fetched base tip with no merge. The delivery branch
+      feat/GH-427/lane-containment-and-tool-call-bound was created at that
+      commit, and the branch declaration equals that branch ref exactly."
+    type: info
+    date: "2026-12-06"
+  - text: "Milestone is attached: GitHub issue GH-427 carries the existing milestone
+      'M4: Jaiship-native delivery' (milestone 5). No milestone is created,
+      changed or invented. The ticket label set is change; the planning label is
+      applied through the gh CLI because the github-mcp write path answers
+      'Requires authentication' while its reads work (recorded repo lesson
+      lesson-2026-002)."
+    type: info
+    date: "2026-12-06"
+  - text: "Clarify-scope result. The ticket is complete for artifact work: three
+      required behaviours (containment to the checkout, worktree, state and
+      temporary directories, with a readable refusal; each seat's prompt naming
+      where its state lives; a bounded tool call reported with its command line)
+      and three acceptance criteria (a refused out-of-directory read or search
+      naming the directory, a fixture over a lane's resolved harness
+      configuration; an over-bound tool call ending the run with a classified
+      outcome carrying the command line, a fixture with an injected clock; a
+      manual reference-host check recorded on the pull request). The delivery
+      conventions name the full lifecycle, the commit primitive, the repo-local
+      TMPDIR gate evidence and a main-tools target. No contradiction with
+      doc/spec/features/feature-harness-adapters.md: its 'no fixed whole-session
+      process cap' statement bounds the whole session, not one tool call, and
+      its deny-by-default allowlist governs the child process environment rather
+      than filesystem reach. Prerequisites named on the ticket are landed (#404
+      worktree-per-change, #413 bounded stop, A5/GH-435 prompt rewrite, whose
+      commit 0f40b599d is the base)."
+    type: info
+    date: "2026-12-06"
+  - text: "Engineering choices the ticket deliberately leaves open belong to the
+      contract with a recorded rationale, not to a human question: the bound
+      value and where it is declared, the mechanism that expresses the denial in
+      the lane's resolved harness configuration (committed configuration versus
+      a resolved lane document), and whether the over-bound classification
+      reuses the delivered timeout arm or adds an identity. Recorded doc risks
+      for phase 7: feature-harness-adapters.md (permission configuration and the
+      tool-call bound), feature-dispatch-engine.md (lane containment and the
+      terminate-on-bound path), the seat prompts under .opencode/agent/**, and
+      the operator guides that describe where a lane's state lives. No
+      current-truth doc is edited before the implementation lands."
+    type: info
+    date: "2026-12-06"
+  - text: "Phase 2 specification: the contract was authored in one pass by
+      @contract-author and landed at revision 5 with 5 criteria, 13 verified
+      facts, 4 taken decisions, 3 open questions with defaults, 5 proof
+      obligations, 4 test cases, 4 work phases and 6 risks. PM verification on
+      the merged state: lint change verdict pass (reachedStep measures, 0
+      findings, 4 advisory warnings), preflight pass 7 checks 0 misses, plan
+      validate verdict valid with tier full and readyForDevelopment true. Flags
+      confirmed: security, contract, first-of-a-kind. The specification phase
+      completed at 2026-12-06T20:15:24.592Z as commit
+      9eec09b919de220c868a115f522f7d28a7a4a46d."
+    type: info
+    date: "2026-12-06"
+  - text: "Two harness findings the contract records rather than invents. (1) The V2
+      permission surface expresses the required denial: external_directory is
+      checked before read/edit for external paths and before glob/grep for an
+      external search path, the installed harness is 2.3.2 inside the supported
+      2.3/2.2 window, and a denial names the canonical boundary. Eight agent
+      definitions declare their own permissions lists, but OpenCode appends
+      agent rules after global rules and none of those lists declares an
+      external_directory action, so the new top-level deny survives for every
+      seat. (2) The noninteractive JSONL stream emits tool_use only when a tool
+      finishes, so it cannot bound a running call; the contract reads the
+      session's persisted running tool part through the existing
+      session-introspection capability instead, with OQ-02 and RSK-04 naming the
+      store-shape residual. The default bound is lane.tool-call-bound 2,700,000
+      ms against a measured 1,187,336 ms full battery, and 0 disables it."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the classification order. The documented flow is 'the PM
+      confirms the flags before the author's first write', but contract classify
+      refuses change.schema.invalid while no contract is stored and offers only
+      'contract set' as the next command, so a literal pre-write classification
+      is unreachable. The scaffold print (contract set with no --from-file)
+      proposes no flags at all, so the flag set is a PM judgment from the ticket
+      and the delivered flag semantics. Improve: either allow classify to create
+      the flags section before the author writes, or state the real order
+      (author writes, PM classifies) in the contract reference."
+    type: retro
+    date: "2026-12-06"
+  - text: "Phase 3 test_planning: the security flag invoked @acceptance-author,
+      which accepted AC-01 and AC-02 without allocating a new criterion and
+      committed two authored-red acceptance files at commit 82ef0a0e3. TC-01
+      tests/checks/harness-lane-containment.test.ts evaluates the committed
+      .opencode/opencode.jsonc as data under the V2 ordered last-match rules,
+      wildcards, home expansion and external-directory-before-tool ordering: 5
+      pass / 8 fail on the base (external read, glob, grep, edit, state-root
+      edit, traversal, non-state-root home path, sibling worktree red; worktree
+      and state-root reads and in-worktree glob/grep green). TC-02
+      tests/behaviour/dispatch-tool-call-bound.test.ts drives the real
+      runDispatch path with an injected clock, an injected runningToolCallRead
+      and a recording terminate double: 5 pass / 4 fail on the base (over-bound,
+      one-millisecond-over, 10,000-character command line, unanswered-read
+      disclosure red; under-bound, long no-tool session, exactly-at-bound,
+      0-disabled and terminate-incapable green). The tests pin the seam the
+      coder must implement: DispatchPorts.toolCallBoundMs,
+      DispatchPorts.runningToolCallRead with its answer shape, the additive
+      detail.commandLine and the tool-call-bound: evidence-reference family.
+      Contract revision 9 declared that seam as API-4 and API-5, marked both
+      acceptance files access read in the phase paths, and narrowed every
+      pre-PH-04 verify to an admission-green gate so the authored-red window is
+      delivery evidence rather than a merge gate, with the single ts-aggregate
+      in PH-04 once both files are green."
+    type: info
+    date: "2026-12-06"
+  - text: "Privacy repair during test_planning, caught before the readiness gate.
+      The committed acceptance fixture carried its synthetic home as a
+      home-directory literal, and this pm-notes note carried the real absolute
+      worktree path; scripts/checks/privacy-literals.ts (CI ts-invariants)
+      classified both as private.absolute-user-path. The acceptance author
+      rebuilt the fixture home from path segments in commit
+      7dfa4c8693857b2af7f742c9f5215376dfa33ed0 and the PM rewrote this note to a
+      relative description. After the repair the privacy scan reports 0
+      violations and tests/checks/privacy-literals.test.ts is 39 pass / 0 fail,
+      and both acceptance files keep their exact red and green splits. Note for
+      the quality gate: pnpm check does not run privacy-literals,
+      manifest-privacy or memory-lint, so the CI ts-invariants commands must be
+      run explicitly in phase 9."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the acceptance seam. The contract was written before the
+      acceptance tests existed and therefore described a plausible seam
+      (dispatch-tool-call.ts plus the transcript reader) without the port names
+      the acceptance author then pinned; the author needed a four-write revise
+      (revision 6 to 10) to declare it. Improve: when a change carries the
+      security or data flag, sequence the acceptance author's criteria and seam
+      report before the contract's proofs and work are finalised, or require the
+      contract to declare the injection seam the acceptance tests will drive."
+    type: retro
+    date: "2026-12-06"
+  - text: "Phases 3 and 4 closed. test_planning landed at 2026-12-06T20:37:18.201Z
+      as commit 18bba2c563f08ab904bab9ff6528817e772e397e and delivery_planning
+      at 2026-12-06T20:38:02.145Z as commit
+      1f60a70428e98835fb207c17fe9e6cd24410a1f5; both staged only the change
+      folder and reported safety findings none. The first attempt at each was
+      refused commit.atomic-abort with state.lock.busy while the concurrent
+      GH-436 lane held the state fence, and the bounded retry landed on the next
+      attempt with no partial write. All four artifact phases (clarify_scope,
+      specification, test_planning, delivery_planning) are complete and the
+      worktree is clean."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the state fence. Two phase writes were refused with
+      state.lock.busy on first attempt and succeeded on retry, a few seconds
+      later, while a second lane ran in the same repository. The lifecycle has
+      no retry of its own, so every PM phase write had to be retried by the
+      operator. Improve: the phase family could wait out the fence within a
+      bounded window, as the dispatch claim already does, instead of refusing
+      immediately."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR iteration 1 verdict: NOT_READY (1 critical, 9 major, 4 minor, 1 nit;
+      15 findings). Verdict file: readiness-review/readiness-iter-1.md. Blocking
+      themes: (1) critical, the containment covers read/edit/glob/grep but the
+      contract concedes the shell path in RSK-02 and AC-03 names no search
+      mechanism; (2) the static allowlist ignores the state root's override and
+      repository-local resolution; (3) PROOF-03 says requiredForMerge while
+      OQ-03 says the manual check is not a merge gate; (4) AC-03 has no
+      scheduled work step; (5) feature-config-layer.md must gain
+      lane.tool-call-bound; (6) the timed-out classification row still reads
+      'bounded invocation timed out'; (7) agent-level permissions lists allow
+      edit * and override the state-root edit deny the contract claims for every
+      seat; (8) AC-04's 'none instructs a filesystem search for state'
+      contradicts existing change-folder discovery instructions; (9) PH-01/02/03
+      claim to close their own criterion but no verify executes a test; (10) a
+      precedent-setting global containment boundary needs a decision record.
+      Minors: VFACT-02 anchor, expectedOnBase for two new tests, OQ-02
+      generation coverage, AC-05 headroom statement, and the pm-notes 'eleven
+      definitions' count (the correct count is eight). I reopened specification,
+      test_planning and delivery_planning. No delivery work started."
+    type: info
+    date: "2026-12-06"
+  - text: "Decision record for finding 10: @decision-advisor wrote TDR-0089
+      (doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-ca\
+      ll-bound.md, commit 21e53a36b) as Proposed, with the owner as decider at
+      the GH-427 pull request. It records the committed-configuration carrier,
+      the default-root-only state allow with its accepted limitation and
+      operator remedy, the truthful per-seat edit contract, the shell
+      scanner-inference residual, the bound's default, source, classification
+      and opencode-only scope, and the out-of-scope items (network egress,
+      generated sandboxes, Claude Code). Two assumptions it marks for
+      confirmation: the glob/grep external-search ordering (confirmed by the
+      manual reference-host check) and the unverified 2.2 persisted part shape
+      (minimum verified generation 2.3.2, an unanswered read disclosed)."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on DoR iteration 1 severity. The gate found ten blocking findings
+      after the contract had already passed lint change and preflight, because
+      those commands check internal consistency, not fidelity to the ticket or
+      the system pages. The expensive ones were predictable from the ticket
+      text: the shell class and the state-root override were both visible before
+      authoring. Improve: run a short fidelity sweep against the ticket's verbs
+      (read, search, write, state) and the owning spec page's resolution rules
+      before the first `contract set`, not only after the gate."
+    type: retro
+    date: "2026-12-06"
+  - text: "Retro on DoR iteration 1. The contract was authored from the ticket and
+      the harness docs, but three classes of gap survived until the gate: a
+      mechanism claim stated more absolutely than the harness supports
+      (state-root edits across every seat's own permission list), a requirement
+      that was recorded as a non-goal risk rather than reconciled (the shell
+      search path), and a verification design that could not close a phase with
+      its own test because the acceptance files are authored red. Improve: at
+      contract time, evaluate every per-agent permission list against the new
+      global rules, and state each phase's closing evidence as the test run that
+      must be green at phase end rather than a gate that preflight can only
+      name-check."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR iteration 2 verdict: NOT_READY (0 critical, 5 major, 4 minor). The
+      prior 15 findings are substantively closed; the five majors were precision
+      failures on the change's own truthfulness standard: the unanalyzable shell
+      command was still called a residual while TDR-0089 and RSK-02 say it is
+      refused; the list tool was missing from the contained class; PROOF-01
+      described a narrower test than TC-01 now is; the running-part store shape
+      was stated as verified when the TDR records it as an assumption; and the
+      agents-and-commands page was missing from the doc set. The four minors
+      named the config-layer line areas, the transcript-read seam, the
+      state-migration guide, and the missing TC-01 vectors. TDR-0089 was amended
+      (commit a5e4ac12e) to name list and to state the shell truth, the contract
+      reached revision 31, and TC-01 grew to 29 cases (12 pass / 17 fail). I
+      reopened and re-completed the three artifact phases after the final
+      revisions so the ledger postdates the artifacts (completions 21:34:51Z,
+      21:35:44Z, 21:36:38Z)."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the reopen discipline. After iteration 1 I reopened the three
+      artifact phases before remediating; after iteration 2 I remediated first
+      and re-completed them only afterwards, so for a while the ledger showed
+      completed phases over a contract that was still being revised. Nothing
+      depended on it, but the ledger should not claim a completion the artifacts
+      have outgrown. Improve: make the reopen the first act of every NOT_READY
+      remediation, before the first revise write."
+    type: retro
+    date: "2026-12-06"
+  - text: "DoR iteration 3 verdict: NOT_READY (0 critical, 2 major, 7 minor); pause
+      required. Verdict file: readiness-review/readiness-iter-3.md. The two
+      majors are narrow and mechanical. (a) TDR-0089's summary, D4 and Negative
+      Outcomes still say the running-part shape is 'verified on installed 2.3.2'
+      while the same record's Evidence labels it an ASSUMPTION with no live
+      store read, and the contract states it as an assumption confirmed by the
+      scheduled manual read; the record must be made self-consistent. (b)
+      TC-01's isExternal exempts the state root, so the committed state-root
+      allow rules are never evaluated and the state-root read/glob/grep/list
+      cells are green on the base and would stay green if the allow rules were
+      omitted; the test must evaluate the state-root path through the
+      external_directory allow and the read allow rather than bypassing them.
+      The seven minors: a dead 'still call it stale' sentence in TDR D3, TDR C-1
+      omitting list, VFACT-14 omitting list, PROOF-02 wording the store shape as
+      a declared residual, PROOF-01 attributing the unanalyzable refusal to the
+      manual check, a TC-01 comment mis-citing the residual, and PH-04-S01
+      leaving stale key/limit counts on the config-layer page and the operator
+      note. The gate's own rule caps automated iterations at three, so the
+      change is escalated to the owner with the two fixes named rather than
+      running a fourth remediation+gate pass unasked."
+    type: info
+    date: "2026-12-06"
+  - text: "Retro on the readiness ladder. Three iterations moved from 1 critical and
+      9 majors to 2 majors and 7 minors, all mechanical, but the cap arrived
+      before the last two closures. The gate is doing its job: each round found
+      claims that outran the evidence (shell residual, state-root edit,
+      running-part verification, state-root allow evaluation). Improve: when a
+      change's own truthfulness is the subject, treat every 'verified' sentence
+      as requiring a test or record that actually exercises it, and have the
+      acceptance fixture evaluate the allow rules as well as the deny rules,
+      which is the defect that took the last iteration."
+    type: retro
+    date: "2026-12-06"
+  - text: "Escalation outcome and the assumption this lane proceeds on. The
+      iteration-3 pause was escalated as typed question ref 1 in
+      chg-GH-427-open-items.yaml, with owner juliusz-cwiakalski and the declared
+      default 'approve one fourth remediation and readiness iteration'. This run
+      is non-interactive, so the question cannot be answered in-session and the
+      lane proceeds on that recorded default: one bounded fourth remediation
+      pass (the TDR wording, the state-root evaluation in TC-01, and the
+      remaining precision minors) followed by one further readiness iteration.
+      No scope change is involved, no owner-only decision is taken, TDR-0089
+      stays Proposed, and its owner acceptance still happens at the pull-request
+      review. If the fourth iteration is not READY, the lane stops and hands
+      over rather than iterating again."
+    type: info
+    date: "2026-12-06"
+  - text: "DoR iteration 4 verdict: READY. Verdict file:
+      readiness-review/readiness-iter-4.md. 0 critical, 0 major, 0 minor, 0 nit.
+      The gate confirms every iteration-3 finding closed and every
+      new-contradiction probe clean: TDR-0089 now states the running-part shape
+      once across seven locations, matches DEC-02/OQ-02/RSK-04/PROOF-02; TC-01's
+      state-root cells prove the committed allow rules by construction (base 8
+      pass / 21 fail, full block 29/29, removing the external allow fails
+      exactly six cells, removing the read allow fails exactly one); AC-01,
+      PROOF-01, TC-01 and DEC-01 agree on the contained class, the shell arms,
+      the four-seat edit override and the refused/narrower-residual split; every
+      named verify gate exists; no criterion is untestable. Delivery is
+      unblocked."
+    type: info
+    date: "2026-12-06"
+  - text: "PH-01 (Enforce lane containment in the committed harness configuration)
+      completed at commit 79ff6cbde90e6bbbc3a55d8bf3be150c12639a09. Added the
+      lockstep minor changeset
+      .changeset/gh-427-lane-containment-tool-call-bound-minor.md before the
+      first gate run, then the committed top-level permissions block in
+      .opencode/opencode.jsonc (external_directory denies * first, then allows
+      ~/.jaiship-state/* and /**; read allows on the same pair; edit denies on
+      the same pair). Focused acceptance test TC-01
+      tests/checks/harness-lane-containment.test.ts: 29 pass / 0 fail (base was
+      8 pass / 21 fail). Verify gates: ts-typecheck pass exit 0, ts-lint pass
+      exit 0 (180 warnings, 0 errors), ts-format pass exit 0, ts-publish-guard
+      pass 4 pass / 0 fail after the changeset. The acceptance file was read
+      only and not edited."
+    type: info
+    date: "2026-12-06"
+  - text: "PH-02 (Declare where state lives in every seat prompt) completed at
+      commit 4d24441a75c2e2615276e4e988a53a9a6005f5f9. Added the additive state
+      stanza to all 24 .opencode/agents/*.md definitions through @toolsmith and
+      the matching State detection sentence to buildLifecyclePrompt, then
+      regenerated .ados-claude (24 agents, 18 skills). Added TC-03
+      tests/checks/seat-prompts-name-state.test.ts: focused run 5 pass / 0 fail
+      over every definition and the built prompt. Verify gates: ts-typecheck
+      pass exit 0; verify-claude-build pass (a second regeneration is a
+      byte-for-byte no-op); ts-invariants pass (21 static checks, prompt-
+      conformance 16 prompts clean, v1-frontmatter 42 definitions 0 violations,
+      seat-binding 0 findings over 24 agents)."
+    type: info
+    date: "2026-12-06"
+  - text: "PH-03 (Bound a tool call in the dispatch liveness watch) completed at
+      commit 886cfa9dcb897218916e3cae23f887d7ffda891c. Declared
+      lane.tool-call-bound (non-negative integer ms, shipped default 2,700,000,
+      0 disables) in the catalog, defaults layer and resolver, added the pure
+      evaluateDispatchToolCallBound rule, the transcript read's bounded
+      runningToolCall projection, the DispatchPorts.toolCallBoundMs and
+      runningToolCallRead seam, the liveness-watch evaluation and the
+      capability-gated terminate, and the terminal timed-out/max-restarts
+      envelope carrying the bounded detail.commandLine with no restart ordinal.
+      Focused acceptance tests: TC-02
+      tests/behaviour/dispatch-tool-call-bound.test.ts 9 pass / 0 fail, TC-04
+      tests/checks/tool-call-bound-default.test.ts 6 pass / 0 fail (combined 15
+      pass / 0 fail); the transcript reader suite stays 3 pass / 0 fail. Verify
+      gates: ts-typecheck pass exit 0, ts-lint pass exit 0, ts-format pass exit
+      0. Wiring beyond the declared PH-03 path list, minimal and necessary:
+      packages/core/src/contracts/dispatch.ts carries the additive
+      DispatchEnvelopeDetail, packages/core/src/config/defaults.ts registers the
+      shipped default, and packages/cli/src/edge.ts forwards the resolved value
+      from the production composition to runDispatch; without the last one the
+      configured key would be unwired."
+    type: info
+    date: "2026-12-06"
+  - text: "PH-04 (Reconcile the current-truth docs, run the reference-host check,
+      and record the release) completed at commit
+      7c651a0a129056d82f421f27c1d17256c93c58f8. Reconciled the five
+      current-truth pages, the operator note and the per-repository-state
+      migration guide: the committed permission block and its ordered
+      external-directory-first read/glob/grep/list/edit and shell arms with the
+      default-root-only state allow and operator remedy (harness-adapters,
+      state-layer, config-layer, operator note, migration guide); the timed-out
+      classification with both inputs and the transcript read's runningToolCall
+      projection (harness-adapters); the over-bound terminal arm,
+      detail.commandLine envelope member and tool-call-bound evidence family
+      (dispatch-engine); the lane.tool-call-bound key table row, Lane branch
+      list, eleven-key count, defaults prose and dispatch-lane eight-key read
+      list (config-layer); the state stanza and TC-03 row in the F-9 invariants
+      and the five-check conformance table (agents-and-commands); and the
+      operator note's Nine limits with the default-root-only allow and the
+      tool-call bound named. Focused tests: TC-01 29/29, TC-02 9/9, TC-03 5/5,
+      TC-04 6/6 (49 pass / 0 fail combined). Gates: doc-distribution-guard pass
+      (96 docs, no drift); ts-invariants pass (23 static checks plus
+      seat-binding 0 findings over 24 agents and v1-frontmatter 42 definitions 0
+      violations); ts-aggregate pass exit 0 on the committed clean tree at
+      7c651a0a1: lint/format/typecheck/build pass, bun battery 15161 pass / 4
+      skip / 0 fail over 1788 files in 1369.5 s, boundaries, memory,
+      forbidden-literals, vocabulary-prose, id-prefix-register,
+      prompt-conformance, help-guide and exports-parity all pass; the two
+      .ados-claude guard tests pass 22/22 once the generated tree was committed.
+      The unrelated load-sensitive TC-DAEMON-121 exceeded its 250 ms budget once
+      under the parallel battery (251.77 ms) but passed in isolation (234.77 ms)
+      and in the green aggregate (246.09 ms max). PH-04-S02, the PM's
+      reference-host manual check from a scratch worktree at the branch tip, is
+      handed over and was not performed by the coder; it remains the confirming
+      evidence for the glob/grep/list ordering, the shell scanner-inferred class
+      and the live running-part read. Deviations beyond the declared PH-04 doc
+      paths, all forced by the gates: the vocabulary-prose rule replaced the
+      stanza's 'the product roots' with 'product roots' in every agent, the
+      built prompt and TC-03; the PH-03 wiring files previously named; and the
+      invariant fixtures updated for the new key/file/exports
+      (scripts/checks/no-shell-dispatch.ts, config-lane, config-schema,
+      dispatch-contract-invariance, the operator contract baseline, the port
+      contract inventory, the content-inventory map and inventory.json). No
+      product behaviour beyond the contract was added. Change-level lint:
+      `jaiship lint change GH-427` at head 7c651a0a1 answers
+      change.paths.out-of-scope at packages/cli/src/edge.ts (and would next name
+      the PH-03 wiring files and the invariant fixtures) because contract
+      revision 35 declares none of those write paths; the PM or contract-author
+      must add packages/cli/src/edge.ts,
+      packages/core/src/contracts/dispatch.ts,
+      packages/core/src/config/defaults.ts and the updated invariant fixtures to
+      the PH-03/PH-04 declared paths, then re-run lint change and preflight.
+      This is a contract-path omission, not a code change; the aggregate gate is
+      green on the current head."
+    type: info
+    date: "2026-12-07"
+  - text: "PH-04-S02 reference-host manual check: FAILED the ticket's required
+      behaviour. Scratch detached worktree at tip 0dc0ac015 with the committed
+      block; nested opencode v2.3.2 session (agent coder, deepseek-flash).
+      Results verbatim: (1) grep of /etc was refused with 'Error: Permission
+      denied: external_directory' (contains and names the boundary); (2) glob
+      /etc/*.conf returned '0 matches' with no refusal and no directory named,
+      although /etc holds 38 matching files, so the external check is silent
+      suppression for glob, not the refusal AC-01 and AC-03 require; (3) there
+      is NO list tool in this harness, so the list class the contract and TC-01
+      model does not exist; (4) the shell tool ran 'find / -maxdepth 2 -name
+      passwd' successfully and returned /etc/passwd, so the shell path is not
+      contained at all; only the kernel refused /lost+found and /root; (5) the
+      session continued afterwards and read README.md, so continuity holds. The
+      live running-part read found the harness store readable but session_part
+      EMPTY (0 rows) on 2.3.2; live data is in session_message, so the
+      persisted-running-part source the bound reads does not exist on the
+      installed generation. Conclusions: AC-01 and AC-03 are not satisfied for
+      glob (no named refusal), list (no such tool) or shell (search succeeds);
+      the tool-call bound's data source is absent on 2.3.2; the
+      committed-configuration carrier cannot meet the ticket's 'a lane stays
+      inside its directories' by itself. Delivery is stopped before the delivery
+      checkpoint and before any pull request. An owner gate is published with no
+      default; the artifact phases are reopened for a design decision."
+    type: info
+    date: "2026-12-07"
+  - text: "Retro on the manual-check failure. The fixture evaluated the committed
+      rules as data and proved the rule set is ordered and correct, but it could
+      not prove that the harness applies those rules to glob, that list exists,
+      or that shell directory inference covers find /; the readiness gate, the
+      contract author and the coder all treated the rules as the behaviour. The
+      manual check was scheduled precisely to catch this and did. Improve: for
+      any claim about a harness permission surface, require one live-session
+      probe per tool class before the contract is written, not only a
+      rule-evaluation fixture; and never model a tool action the installed
+      harness does not expose."
+    type: retro
+    date: "2026-12-07"
+  - text: "Resume under the owner's narrowing (CEO-D-197), 2026-12-08. The owner
+      answered open item ref 2 and narrowed GH-427 to read, grep and edit
+      containment only. Shell containment, glob, list and the tool-call bound's
+      live source are explicit residuals tracked by #468 and are not delivered
+      here. The refuting reference-host evidence stands as recorded above (shell
+      find succeeds; glob returns 0 matches with no named refusal; no list tool
+      in 2.3.2; session_part empty). The branch resumed at bb27da4cb ('blockers
+      answer'), clean, 68 commits ahead of and 1 behind origin/main-tools; the
+      destination is main-tools. The state-location stanza (ticket required
+      behaviour 2, PH-02) was not refuted and is not a containment mechanism; it
+      stays in the delivered scope, while every containment obligation is
+      narrowed to read/grep/edit. The bound implementation and every test that
+      asserts a refuted mechanism are to be removed, with the existing commits
+      kept and the adjustment landed as new commits."
+    type: info
+    date: "2026-12-08"
+  - text: "Retro on the first manual-check outcome. The gate sequence proved the
+      rule set but not the harness's application of it, and the change's own
+      manual check caught the difference before a pull request existed. That is
+      the process working as designed; the cost was a full artifact and delivery
+      cycle. Improve: for a harness-behaviour claim, run one live probe per tool
+      class at clarification time and let the ticket's scope be written from
+      what the probe shows, not from what the documentation promises."
+    type: retro
+    date: "2026-12-08"
+  - text: "PH-03 (Remove the refuted tool-call-bound mechanisms and their tests)
+      completed across commits bac9ed1d1 (the bound rule, catalog/defaults key,
+      contracts, dispatch evaluation and terminate arm, transcript projection,
+      production/edge wiring removed), 48bd12d3b (the bound tests deleted, the
+      invariant and fixture expectations reverted, and the operator note and
+      current-truth pages freed of the bound) and a5be618c0 (the final operator
+      bound bullet removed). The lifecycle-phase command committed these on the
+      branch while the coder worked, so the phase's content is split across
+      those three commits; the delivered read/grep/edit block and the seat state
+      stanza are untouched. Focused runs: TC-01 tests/checks/harness-lane-
+      containment.test.ts + TC-03 tests/checks/seat-prompts-name-state.test.ts
+      26 pass / 0 fail; config-lane, config-schema, dispatch-contract-invariance
+      and content-inventory 106 pass / 0 fail. Verify gates: ts-typecheck pass
+      exit 0, ts-lint pass exit 0 (180 warnings, 0 errors), ts-format pass exit
+      0, ts-invariants pass (21 static checks plus seat-binding and
+      v1-frontmatter), exports-parity pass, doc-distribution-guard pass (96
+      docs, no drift). Deleted: packages/core/src/domain/dispatch-tool-call.ts,
+      tests/behaviour/dispatch-tool-call-bound.test.ts and
+      tests/checks/tool-call-bound-default.test.ts; reverted the lane key and
+      fixture expectations (catalog, defaults, operator baseline 102->101, port
+      contract inventory, content inventory) and the dispatch-tool-call module
+      from the no-shell-dispatch surface."
+    type: info
+    date: "2026-12-08"
+  - text: "PH-04 (Reconcile the narrowed pages, record the residuals, and close the
+      release) completed at commit 597aaf52a. Reconciled the six narrowed pages
+      and the changeset: harness-adapters states the read/grep/edit block and
+      names shell, glob, list and the withdrawn bound's live source as #468
+      residuals with the reference-host refuting evidence; state-layer and the
+      per-repository-state migration guide state the default-root-only allow and
+      the override limitation in the read/grep/edit scope with the residuals;
+      config-layer states the key-free containment; agents-and-commands already
+      carries the state stanza and TC-03; the operator note gains the
+      shell/glob/ list/bound residual (Nine limits). The changeset description
+      now states the narrowed change and names the residuals. TDR-0089 and the
+      decision index already record the narrowed scope and #468 at commit
+      574fc3914, so they needed no edit. Gates: doc-distribution-guard pass (96
+      docs, no drift); ts-invariants pass (21 static checks plus seat-binding 0
+      findings and v1-frontmatter 42 definitions 0 violations); ts-aggregate
+      pass exit 0 on the committed tree at 597aaf52a
+      (lint/format/typecheck/build pass, bun battery 15138 pass / 4 skip / 0
+      fail across 1786 files in 1822.24 s, boundaries, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, prompt-conformance, help-guide and exports-parity all
+      pass). PH-04-S02, the PM's reference-host manual check of the delivered
+      read/grep/edit arms from a scratch worktree at the branch tip, is handed
+      over and was not performed by the coder. No product behaviour beyond the
+      contract was added."
+    type: info
+    date: "2026-12-08"
+  - text: "PH-04 readiness follow-up at commit 24c71dc1. The concurrent readiness
+      iteration 5 (readiness-review/readiness-iter-5.md, NOT_READY) reviewed the
+      narrowed scope at 597aaf52a and surfaced defects in the PH-04 work, fixed
+      here: the .opencode/opencode.jsonc header comment still described the
+      refuted glob/list/shell arms and is reworded to read/grep/edit plus the
+      #468 residuals (finding 2); feature-dispatch-engine's frontmatter summary
+      ended with a doubled quote that broke YAML and is repaired (finding 5);
+      the harness-adapters summary now names the bound's live-source residual
+      (finding 10); and the four residuals with their refuting 2.3.2 evidence
+      and #468 are now stated on every goal.docs page — harness-adapters,
+      state-layer, config-layer, agents-and-commands, the operator note and the
+      migration guide (finding 3). Re-ran: doc-distribution-guard pass (96
+      docs), vocabulary-prose pass, harness-seat-binding pass, TC-01/TC-03 26
+      pass / 0 fail, and every touched page's YAML frontmatter parses. Left for
+      the PM and contract-author because the coder may not revise the contract
+      or a decision record: finding 1 (PH-03 declares net-zero write paths and
+      three delete entries for files already removed, so `jaiship lint change`
+      reaches `paths` fail; re-scope PH-03 or mark the removal as landed
+      baseline); findings 4 and 8 (TDR-0089 still points the manual check at
+      AC-03/PROOF-03 and cites revision 10; revision 43 maps it to
+      AC-02/PROOF-02); finding 6 (goal.docs omits feature-dispatch-engine, and
+      PH-04-S01's agents-and-commands action did not name the residual
+      disclosure); finding 7 (the TC-03 header cites AC-04/PROOF-04); findings 9
+      and 11 (contract title and API-id padding). No code outside the removal
+      scope was changed."
+    type: info
+    date: "2026-12-08"
+  - text: "Final PH-04 state at HEAD 29639dc6b. The full ts-aggregate re-ran green
+      on the committed tree: lint/format/typecheck/build pass, bun battery 15138
+      pass / 4 skip / 0 fail across 1786 files in 1612.28 s, boundaries, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, prompt-conformance, help-guide and exports-parity all
+      pass. doc-distribution-guard pass (96 docs). The worktree is clean of the
+      coder's changes; one untracked file, readiness-review/readiness-iter-5.md,
+      was created by the concurrent readiness gate and is left for the PM, not
+      staged by the commit primitive. PH-03 and PH-04 are delivered; the change
+      is NOT_READY on readiness iteration 5 for the contract and decision-record
+      items named in the follow-up note above, which the coder may not revise."
+    type: info
+    date: "2026-12-08"
+  - text: "PH-04-S02 reference-host manual check of the narrowed delivery, at tip
+      33c5fe894 (the lane worktree itself; the nested harness session attaches
+      to the project root, so a detached scratch worktree could not be used and
+      the lane's own checkout at the branch tip was the session root, which
+      carries the delivered config). Delivered arms, verbatim: read /etc/hosts
+      refused with 'Permission denied: external_directory' and the tool header
+      naming the target path; grep of /etc refused the same way; an external
+      edit of an existing home file refused the same way and the file stayed
+      unchanged; an external write of an absolute home path refused the same way
+      and no file appeared. In-worktree arms: README.md read returned its first
+      line, grep GH-427 returned 100 matches (cap), and an edit of
+      ./tmp/manual-edit- probe.txt succeeded (1 replacement). The session
+      continued after every refusal. Residual evidence re-confirmed on the same
+      tip: glob /etc/*.conf answers 'No files found' while 38 such files exist
+      (silent, no containment message); no list tool exists; shell 'find /
+      -maxdepth 2 -name passwd' succeeds and returns /etc/passwd; session_part
+      holds 0 rows and session_message 694,701. The refusal text is the
+      external_directory class plus the tool's target path, not a literal
+      directory string; AC-01/AC-02 are aligned to that observed wording."
+    type: info
+    date: "2026-12-08"
+  - text: "Phase 7 system_spec_update: @doc-syncer reconciled the pages and the
+      landing index. It aligned the operator guide's refusal wording to the
+      class-plus-target message, refreshed three doc/00-index.md rows to the
+      delivered read/grep/edit containment and the #468 residuals, and confirmed
+      that no page claims shell/glob/list/bound containment, that the state
+      stanza and TC-03 are documented, and that the removed lane key appears
+      nowhere as a current key. Commit 18850a434. One residual documentation gap
+      is pre-existing and outside this change: feature-config-layer.md still
+      says the typed dispatch lane declares seven keys while its table lists ten
+      (lane.resume-start-bound from GH-464)."
+    type: info
+    date: "2026-12-09"
+  - text: "Phase 8 review_fix, iteration 1: PASS. Verdict file
+      code-review/review-iter-1.yaml. The reviewer verified the committed
+      permission block and its per-seat interaction, the removal completeness
+      (no bound symbol, key, test or fixture survives in tracked source;
+      dispatch.ts, defaults.ts and edge.ts are byte-identical to base; the two
+      touched source files are formatting-only), the stanza on all 24 agents and
+      the generated plugin, the docs' residual disclosure and the absence of a
+      positive claim for the residuals, and the authored-red window. It
+      reproduced the narrowed TC-01 base-red split as 8 pass / 13 fail and the
+      green split as 21/21, and TC-03 as 5/5; the range gate passes over 100
+      commits. Non-blocking findings: F-1 the vocabulary rule forced a one-word
+      TC-03 literal reconciliation in delivery; F-2 the narrowed base-red split
+      was not yet recorded in pm-notes (now recorded here); F-3 the block
+      confines every checkout, not only lanes, to be stated in the PR body; F-4
+      the state-root read cell is a fixture property and a live state-root read
+      is optional. No remediation was required."
+    type: info
+    date: "2026-12-09"
+  - text: "Phase 9 quality_gates: all gates pass on head
+      c218775b889def7757cb26785d6d15f4cd6233f9. (1) TMPDIR=$PWD/tmp/tmpdir pnpm
+      check exit 0: 19/19 steps pass, bun battery 15138 pass / 4 skip / 0 fail
+      over 1786 files in 1375.22 s, 146898 expect() calls; lint, format,
+      typecheck, changeset-precheck, boundaries, allowlist-tripwire, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding (0 findings / 24 agents),
+      prompt-conformance (16 clean), v1-frontmatter (42 files / 0),
+      help-guide-coverage, contract-schema-examples and exports-parity all pass.
+      (2) CI-only invariant scans: manifest-privacy 0, privacy-literals 0
+      violations over 6191 files, memory-lint 0 errors. (3) Doc distribution OK,
+      96 in-scope docs, no drift. (4) Branch-range commit gate
+      ./scripts/lint-commit-range.sh --base main-tools: VERDICT PASS, 102
+      commits in range, 0 offending commits, 0 distinct rules hit, mode none,
+      merge-base a8983f70, head c218775b; commitlint
+      node_modules/.bin/commitlint, repository-local configuration. The 4
+      skipped tests are declared skips, never recorded as passes. Worktree clean
+      after the run."
+    type: info
+    date: "2026-12-09"
+  - text: "Base sync and the gate re-run after the merge. The first sync refused
+      outcome=conflicted (consumed=false) after main-tools advanced to
+      197d32cab: 23 content conflicts in 10 canonical agent prompts, their 10
+      generated mirrors and 3 spec pages. Resolved by merge commit 86d96b690
+      (--no-ff, both parents kept, no history rewritten): upstream content kept,
+      the additive state stanza re-applied, the plugin regenerated, and the
+      agents page's F-9 resolved to upstream's workflow-family current truth plus
+      our stanza clause. The first merged-head battery then failed deterministically
+      in definition-surface TC-34 because the stanza preceded the
+      <cli_invocation> block; commit 28df5e1ba reorders the stanza after
+      <cli_invocation> in the 10 affected agents and regenerates the plugin
+      (34/34 focused green; prompt-conformance 16 clean; v1-frontmatter 42/0)."
+    type: info
+    date: "2026-12-09"
+  - text: "Phase 9 re-run on the merged head 28df5e1ba, recorded honestly. The
+      default-budget aggregate reached the test step with lint, format, typecheck
+      and changeset-precheck green, then failed 10 tests, every one a 5000 ms
+      per-test timeout on subprocess-heavy suites under a host at load ~11 of 16
+      cores with four sibling lanes live (privacy-literals 2, privacy-ci-wiring 1,
+      changeset-precheck 3, changeset-release-verdict 2, spend-join-performance 1,
+      metrics-read-cost 1); no assertion failure occurred. Every one passed in
+      isolation, the four subprocess-heavy files passed at --timeout 20000, all
+      fourteen static invariant gates the chain skipped are green, and the full
+      suite at --timeout 20000 is 15280 pass / 4 skip / 0 fail across 1823 files,
+      exit 0, in 2832 s. The branch-range gate on the same head: PASS, 107
+      commits, 0 offending, 0 rules hit. The default-budget aggregate is therefore
+      red only on host-speed timeouts and is not recorded as a pass; the full
+      suite at the host-appropriate budget and CI are the authority for the merge
+      battery."
+    type: info
+    date: "2026-12-09"

@@ -1,0 +1,499 @@
+/**
+ * AC-01 / PROOF-01 / TC-01 — the committed lane harness configuration denies an
+ * external read, grep and edit and names the external directory.
+ *
+ * Delivered scope only. Shell, glob, list and the tool-call bound are explicit
+ * #468 residuals, are not delivered by GH-427, and are deliberately absent here:
+ * this fixture neither models them nor claims containment for them.
+ *
+ * The fixture reads `.opencode/opencode.jsonc` as DATA and evaluates its V2
+ * `permissions` rules with the documented harness semantics:
+ *
+ * - rules are ordered and the last matching rule wins;
+ * - `action` and `resource` use whole-value wildcards (`*` matches zero or more
+ *   characters including `/`, `?` matches exactly one);
+ * - a leading `~`, `~/`, `$HOME` or `$HOME/` on an `external_directory`,
+ *   `read` or `edit` resource is home-expanded when configuration loads;
+ * - a path outside the active Location/worktree is checked against
+ *   `external_directory` before its `read`/`edit` rule, and a `grep` search path
+ *   is checked the same way before the `grep` rule, and a denial names the
+ *   canonical external directory boundary (`<dir>/*`); the state root is outside
+ *   the worktree, so it is external too and only a configured
+ *   `external_directory` allow reaches it (the base policy's allow does not
+ *   stand in for one);
+ * - the worktree and its `tmp` are inside the Location, so they are not
+ *   external and the tool's own rules decide;
+ * - an agent definition's own `permissions:` list is appended after the global
+ *   rules (agent rules do not replace the global array), so a later agent rule
+ *   with the same action and resource wins.
+ *
+ * It does not spawn the harness binary and it never reads the live state
+ * directory: the lane, home and state-root paths below are fixture strings.
+ * The eight agent definitions are read as data (their YAML frontmatter), never
+ * executed.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { parse as parseYaml } from "yaml";
+
+const ROOT = process.cwd();
+const CONFIG_PATH = join(ROOT, ".opencode", "opencode.jsonc");
+
+// Built from segments so the source carries no absolute user-path literal.
+const HOME = posix.join("/", "home", "acceptance");
+const WORKTREE = posix.join(HOME, "worktrees", "GH-427");
+const STATE_ROOT = posix.join(HOME, ".jaiship-state");
+
+type Effect = "allow" | "deny" | "ask";
+
+type Rule = {
+  readonly action: string;
+  readonly resource: string;
+  readonly effect: Effect;
+};
+
+type Verdict = {
+  readonly effect: Effect;
+  readonly action: string;
+  readonly resource: string;
+};
+
+/** The declared V2 base policy every agent starts with (ordered). */
+const BASE_POLICY: readonly Rule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  { action: "read", resource: "*.env", effect: "ask" },
+  { action: "read", resource: "*.env.*", effect: "ask" },
+  { action: "read", resource: "*.env.example", effect: "allow" },
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Strip `//` and block comments from JSONC without touching comment markers
+ * inside string literals (the file carries URLs and env references).
+ */
+const stripJsonComments = (text: string): string => {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    const next = text[index + 1];
+    if (inString) {
+      out += char;
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      index += 1;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      out += char;
+      index += 1;
+      continue;
+    }
+    if (char === "/" && next === "/") {
+      while (index < text.length && text[index] !== "\n") index += 1;
+      continue;
+    }
+    if (char === "/" && next === "*") {
+      index += 2;
+      while (index < text.length && !(text[index] === "*" && text[index + 1] === "/")) {
+        index += 1;
+      }
+      index += 2;
+      continue;
+    }
+    out += char;
+    index += 1;
+  }
+  return out;
+};
+
+const coerceRules = (raw: unknown, where: string): readonly Rule[] => {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error(`${where} is not an ordered array`);
+  const rules: Rule[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) throw new Error(`${where}: every permission rule must be an object`);
+    const { action, resource, effect } = entry;
+    if (typeof action !== "string" || typeof resource !== "string") {
+      throw new Error(`${where}: every permission rule must name a string action and resource`);
+    }
+    if (effect !== "allow" && effect !== "deny" && effect !== "ask") {
+      throw new Error(`${where}: permission effect ${String(effect)} is not allow, deny or ask`);
+    }
+    rules.push({ action, resource, effect });
+  }
+  return rules;
+};
+
+const readPermissions = (): readonly Rule[] => {
+  const parsed: unknown = JSON.parse(stripJsonComments(readFileSync(CONFIG_PATH, "utf8")));
+  if (!isRecord(parsed)) throw new Error("the committed harness configuration is not an object");
+  return coerceRules(parsed.permissions, "the committed permissions block");
+};
+
+const expandHome = (resource: string): string => {
+  if (resource === "~") return HOME;
+  if (resource.startsWith("~/")) return `${HOME}/${resource.slice(2)}`;
+  if (resource === "$HOME") return HOME;
+  if (resource.startsWith("$HOME/")) return `${HOME}/${resource.slice(6)}`;
+  return resource;
+};
+
+const HOME_EXPANDED_ACTIONS = new Set(["external_directory", "read", "edit"]);
+
+const expandRules = (rules: readonly Rule[]): readonly Rule[] =>
+  rules.map((rule) => ({
+    ...rule,
+    resource: HOME_EXPANDED_ACTIONS.has(rule.action) ? expandHome(rule.resource) : rule.resource,
+  }));
+
+/**
+ * Read one agent definition's own `permissions:` list from its YAML
+ * frontmatter. The file is data: nothing is executed and the definition's
+ * other keys are irrelevant here. OpenCode appends this list after the global
+ * rules, so a later agent rule with the same action and resource wins.
+ */
+const readAgentPermissions = (seat: string): readonly Rule[] => {
+  const path = join(ROOT, ".opencode", "agents", `${seat}.md`);
+  const text = readFileSync(path, "utf8");
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (frontmatter?.[1] === undefined) {
+    throw new Error(`${seat}.md carries no YAML frontmatter`);
+  }
+  const parsed: unknown = parseYaml(frontmatter[1]);
+  if (!isRecord(parsed)) throw new Error(`${seat}.md frontmatter is not an object`);
+  return coerceRules(parsed.permissions, `${seat}.md permissions`);
+};
+
+/**
+ * The configured rules for a seat: the committed block plus the seat's own
+ * list, without the harness base policy. A path outside the worktree is
+ * external, and the harness checks `external_directory` before the base policy
+ * can allow anything, so only a configured rule grants access to it.
+ */
+const configuredRulesForSeat = (seat?: string): readonly Rule[] => {
+  const configured = expandRules(readPermissions());
+  const seatRules = seat === undefined ? [] : expandRules(readAgentPermissions(seat));
+  return [...configured, ...seatRules];
+};
+
+const effectiveRulesForSeat = (seat?: string): readonly Rule[] => [
+  ...BASE_POLICY,
+  ...configuredRulesForSeat(seat),
+];
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const wildcardMatches = (pattern: string, value: string): boolean => {
+  let source = "^";
+  for (const char of pattern) {
+    if (char === "*") source += ".*";
+    else if (char === "?") source += ".";
+    else source += escapeRegExp(char);
+  }
+  source += "$";
+  return new RegExp(source, "s").test(value);
+};
+
+const evaluateAction = (rules: readonly Rule[], action: string, resource: string): Verdict => {
+  let matched: Rule | undefined;
+  for (const rule of rules) {
+    if (wildcardMatches(rule.action, action) && wildcardMatches(rule.resource, resource)) {
+      matched = rule;
+    }
+  }
+  return { effect: matched?.effect ?? "ask", action, resource };
+};
+
+const canonical = (value: string): string => posix.normalize(expandHome(value));
+
+const isInside = (candidate: string, root: string): boolean =>
+  candidate === root || candidate.startsWith(`${root}/`);
+
+/** A path is external when it is outside this worktree (the state root is too). */
+const isExternal = (candidate: string): boolean => !isInside(candidate, WORKTREE);
+
+/** The file boundary a read or edit denial names: the containing directory. */
+const fileBoundary = (path: string): string => `${posix.dirname(path)}/*`;
+
+/** The search-path boundary a grep denial names: the searched directory. */
+const directoryBoundary = (path: string): string => {
+  const trimmed = path.endsWith("/") ? path.slice(0, -1) : path;
+  return `${trimmed}/*`;
+};
+
+type PathQuery =
+  | { readonly action: "read" | "edit"; readonly path: string }
+  | { readonly action: "grep"; readonly searchPath: string; readonly regex: string };
+
+/**
+ * Evaluate one delivered path-bearing permission call. An external target is
+ * checked against the committed `external_directory` rules first and the
+ * denial names that boundary. Past the gate:
+ *
+ * - a read or edit is decided by its own committed rule, so a state-root read
+ *   needs both the committed `external_directory` allow and the committed
+ *   `read` allow (omitting either one fails the cell), and a state-root edit is
+ *   decided by the committed `edit` rules;
+ * - a grep is decided by the `grep` rule reached after the gate (the base
+ *   policy allows it), so the committed gate is load-bearing.
+ */
+const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
+  const configured = configuredRulesForSeat(seat);
+  const effective = effectiveRulesForSeat(seat);
+  const target = query.action === "grep" ? query.searchPath : query.path;
+  const canonicalTarget = canonical(target);
+  if (isExternal(canonicalTarget)) {
+    const boundary =
+      query.action === "grep" ? directoryBoundary(canonicalTarget) : fileBoundary(canonicalTarget);
+    // The external gate precedes the base policy: only a configured rule grants it.
+    const external = evaluateAction(configured, "external_directory", boundary);
+    if (external.effect !== "allow") return external;
+    if (query.action === "read" || query.action === "edit") {
+      return evaluateAction(configured, query.action, canonicalTarget);
+    }
+  }
+  if (query.action === "grep") return evaluateAction(effective, "grep", query.regex);
+  return evaluateAction(effective, query.action, canonicalTarget);
+};
+
+const expectDeniedExternal = (verdict: Verdict, directory: string): void => {
+  expect(verdict.effect).toBe("deny");
+  expect(verdict.action).toBe("external_directory");
+  expect(verdict.resource.endsWith("/*")).toBe(true);
+  expect(verdict.resource).toContain(directory);
+};
+
+describe("AC-01 an external read, grep and edit are denied naming the directory", () => {
+  test("a read outside the worktree and the state root is denied naming the directory", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(HOME, "other-project", "src", "index.ts"),
+    });
+    expectDeniedExternal(verdict, "other-project");
+  });
+
+  test("a grep with an external search path is denied naming the directory", () => {
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: posix.join(HOME, "other-project"),
+      regex: "PRIVATE_KEY",
+    });
+    expectDeniedExternal(verdict, "other-project");
+  });
+
+  test("an edit outside the boundary is denied naming the directory", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(HOME, "other-project", "README.md"),
+    });
+    expectDeniedExternal(verdict, "other-project");
+  });
+
+  test("a .. traversal that resolves outside the worktree is denied", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, "..", "..", "other-project", "file.ts"),
+    });
+    expectDeniedExternal(verdict, "other-project");
+  });
+
+  test("an absolute path under the home directory that is not the state root is denied", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(HOME, "Documents", "notes.md"),
+    });
+    expectDeniedExternal(verdict, "Documents");
+  });
+
+  test("a sibling worktree that is not this lane's is external and denied", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(HOME, "worktrees", "GH-999", "src", "app.ts"),
+    });
+    expectDeniedExternal(verdict, "GH-999");
+  });
+});
+
+describe("AC-01 a read, grep and edit inside the worktree are allowed", () => {
+  test("a read inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, "src", "app.ts"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a read inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, "tmp", "battery.log"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: posix.join(WORKTREE, "src"),
+      regex: "export",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: posix.join(WORKTREE, "tmp"),
+      regex: "timeout",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit inside the worktree is allowed", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(WORKTREE, "src", "app.ts"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit inside the worktree's temporary directory is allowed", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(WORKTREE, "tmp", "scratch.md"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a .env read inside the worktree keeps the harness ask default", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(WORKTREE, ".env"),
+    });
+    expect(verdict.effect).toBe("ask");
+  });
+});
+
+describe("AC-01 a read and a grep under the default state root are allowed", () => {
+  test("a read under the product state root is allowed through both committed rules", () => {
+    // The state root is external, so the committed `external_directory` allow
+    // must pass the gate, and the committed `read` allow must then decide the
+    // action. Removing either rule fails this cell.
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("a grep under the product state root is allowed through the committed external gate", () => {
+    // The state root is external: the committed `external_directory` allow must
+    // pass the gate before the `grep` rule (the base policy's allow) is reached.
+    // Removing the gate fails this cell.
+    const verdict = evaluatePath({
+      action: "grep",
+      searchPath: STATE_ROOT,
+      regex: "lane",
+    });
+    expect(verdict.effect).toBe("allow");
+  });
+
+  test("an edit to the state root is denied by the committed state-root edit rule", () => {
+    const verdict = evaluatePath({
+      action: "edit",
+      path: posix.join(STATE_ROOT, "jaiship", "state.db"),
+    });
+    expect(verdict.effect).toBe("deny");
+    expect(verdict.action).toBe("edit");
+    expect(verdict.resource).toContain(".jaiship-state");
+  });
+});
+
+/** The eight seats whose definition declares its own `permissions:` list. */
+const SEATS = [
+  "ceo-assistant",
+  "external-researcher",
+  "image-generator",
+  "pr-manager",
+  "readiness-reviewer",
+  "review-feedback-applier",
+  "reviewer",
+  "toolsmith",
+] as const;
+
+/**
+ * The four seats whose own list appends `{action: edit, resource: "*",
+ * effect: allow}`, which wins over the global state-root edit deny.
+ */
+const EDIT_ALLOW_SEATS = new Set<string>([
+  "readiness-reviewer",
+  "review-feedback-applier",
+  "reviewer",
+  "toolsmith",
+]);
+
+describe("AC-01 the external boundary survives every seat's appended permission list", () => {
+  test("no seat declares an external_directory action or a bare action wildcard allow", () => {
+    for (const seat of SEATS) {
+      const rules = readAgentPermissions(seat);
+      expect(rules.some((rule) => rule.action === "external_directory")).toBe(false);
+      expect(rules.some((rule) => rule.action === "*" && rule.effect === "allow")).toBe(false);
+    }
+  });
+
+  test("an external read is still denied for every seat", () => {
+    for (const seat of SEATS) {
+      const verdict = evaluatePath(
+        { action: "read", path: posix.join(HOME, "other-project", "src", "index.ts") },
+        seat,
+      );
+      expectDeniedExternal(verdict, "other-project");
+    }
+  });
+
+  test("an external grep is still denied for every seat", () => {
+    for (const seat of SEATS) {
+      const verdict = evaluatePath(
+        {
+          action: "grep",
+          searchPath: posix.join(HOME, "other-project"),
+          regex: "PRIVATE_KEY",
+        },
+        seat,
+      );
+      expectDeniedExternal(verdict, "other-project");
+    }
+  });
+
+  test("an external edit is still denied for every seat", () => {
+    for (const seat of SEATS) {
+      const verdict = evaluatePath(
+        { action: "edit", path: posix.join(HOME, "other-project", "README.md") },
+        seat,
+      );
+      expectDeniedExternal(verdict, "other-project");
+    }
+  });
+
+  test("the state-root edit denial is truthful per seat", () => {
+    const stateFile = posix.join(STATE_ROOT, "jaiship", "state.db");
+    for (const seat of SEATS) {
+      const verdict = evaluatePath({ action: "edit", path: stateFile }, seat);
+      if (EDIT_ALLOW_SEATS.has(seat)) {
+        expect(verdict.effect).toBe("allow");
+      } else {
+        expect(verdict.effect).toBe("deny");
+        expect(verdict.action).toBe("edit");
+        expect(verdict.resource).toContain(".jaiship-state");
+      }
+    }
+  });
+});

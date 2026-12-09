@@ -1,6 +1,22 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "pm",
+  // A lane's read, grep and edit tools are confined to its checkout, its
+  // worktree and the product's default state root (TDR-0089 C-1). Rules are
+  // ordered and the last match wins; `external_directory` is checked before a
+  // read, grep or edit of an external path, and a denial names the external
+  // directory boundary. Shell, glob and list are not contained and the withdrawn
+  // tool-call bound's live source is absent on harness 2.3.2; each is a #468
+  // residual, not a claim of this block.
+  "permissions": [
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/**", "effect": "allow" },
+    { "action": "read", "resource": "~/.jaiship-state/*", "effect": "allow" },
+    { "action": "read", "resource": "~/.jaiship-state/**", "effect": "allow" },
+    { "action": "edit", "resource": "~/.jaiship-state/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.jaiship-state/**", "effect": "deny" }
+  ],
   "mcp": {
     "github-mcp": {
       "type": "local",
