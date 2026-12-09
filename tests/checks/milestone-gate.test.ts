@@ -56,6 +56,8 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     expect(parts[memoryIndex + 2]).toContain("scripts/checks/new-code-naming.ts");
     expect(parts[memoryIndex + 3]).toContain("pnpm check:vocabulary-prose");
     expect(parts[memoryIndex + 4]).toContain("pnpm check:namespace-tree");
+    // Re-pinned (GH-437 plan phase 3): the surface-map check is the member
+    // between the contract-schema examples and the retired-phase callers.
     // Re-pinned (GH-441 plan phase 4): the identifier lint is the member between
     // check:namespace-tree and the prompt-conformance scan. Re-pinned (GH-422
     // plan phase 3): the seat-binding invariant is the member between the
@@ -76,7 +78,7 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     }
     // GH-423 plan phase 6: the extra +1 term is the inserted pre-check step
     // between typecheck and the test step.
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 6);
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 7);
   });
 
   test("the count and index pins are load-bearing: a synthetic insertion before check:memory fails them", () => {
@@ -90,7 +92,7 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
       ...parts.slice(memoryIndex),
     ];
     expect(inserted.length).toBe(parts.length + 1);
-    expect(inserted.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 7);
+    expect(inserted.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 8);
     expect(inserted.indexOf("pnpm check:memory")).not.toBe(NAMED_CHECKS.length + 2);
   });
 

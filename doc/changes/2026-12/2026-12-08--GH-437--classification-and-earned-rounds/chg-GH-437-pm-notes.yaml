@@ -243,7 +243,8 @@ notes:
       each refused twice with state.lock.busy and wrote no event, so this phase's
       completeness rests on the phase commit and this entry (the fold reads its
       delivery facts from phase commits). The phase commit uses --phase delivery
-      because --from-phase is blocked by blocker ref 4."
+      because --from-phase is blocked by blocker ref 4; it landed as cc346bc03 with
+      flag-proposal.ts, the three classify test files and this entry, tree clean."
     type: info
     date: "2026-12-09"
   - text: "DELIVERY BLOCKED at PH-02's commit by the project fence, recorded here
@@ -264,4 +265,40 @@ notes:
       PH-02-S01 is recorded (9a6c84bee), and PH-02's code and tests are complete and
       green but uncommitted in the tree."
     type: blocker
+    date: "2026-12-09"
+  - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
+      PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
+      and its two rules: a protected touch (the declaration or the protected list)
+      fires change.map.protected unless protected-path is active with the delivered
+      change.classified signature (VFACT-23), and a removal no remaining pattern for
+      the same list covers fires change.map.narrowed; lint-change.ts step 4 now runs
+      them and its report block is the read's status (read/unreadable plus the map
+      version), replacing the hard-coded verified-empty/T4 object. An absent or
+      unresolvable read reports unreadable, never empty. PH-03-S02 added
+      scripts/checks/surface-map.ts as the aggregate-chain member between the
+      contract-schema examples and the retired-phase callers (chain 21 steps), moved
+      the six chain pins, exposed check:surface-map-replay so ci-topology accepts the
+      replay, and re-pinned the chain statement in feature-quality-gates-and-pr.md;
+      no .github/workflows line changed. PH-03-S03 added
+      scripts/checks/surface-map-replay.ts: it replays the draft map over the base's
+      first-parent diffs and prints delivery.surface-map.v1#bf1ce086 over
+      origin/main-tools, 50 diffs, flagged 43/50 (86%) per flag, a majority reported
+      and never blocked. PH-03-S04 landed the two map rows (consequence landed, no
+      T4 deferral) with the documented table and its two sync suites. Test first:
+      the chain-membership and unreadable-detail assertions went red before the pins
+      and the script moved, and the old verified-empty report pin went red before the
+      new block landed. Gates: the five new suites plus the three contract suites 154
+      pass; the six chain suites 104 pass with 2 failures inherited from the base
+      tree (pnpm check:privacy-literals fails on an absolute path in
+      readiness-review/readiness-iter-3.md, reproduced at HEAD); pnpm typecheck,
+      check:boundaries, biome on every touched file and bun run
+      scripts/checks/surface-map.ts exit 0. Deviations: the map read reaches lint
+      change through the injected runtime value, so the shipped composition does not
+      supply it yet (packages/cli/src/production.ts is outside PH-03's declared
+      paths); five tests/structure config-catalog pins and the privacy scan are red
+      at HEAD from PH-01 and a readiness artifact, and no PH-03 path carries them;
+      the changeset is a later phase's declared path, so privacy-release's
+      TC-RELEASE-001 stays red until then. The phase commit uses --phase delivery
+      because --from-phase is blocked by blocker ref 4."
+    type: info
     date: "2026-12-09"

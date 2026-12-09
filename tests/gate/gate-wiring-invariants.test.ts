@@ -111,13 +111,15 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     expect(aggregate).toContain("pnpm test");
     expect(aggregate).toContain("pnpm check:boundaries");
     const steps = aggregate.split(" && ");
-    // The twenty-step aggregate is the repository's (GH-435 inserted the
+    // The twenty-one-step aggregate is the repository's (GH-435 inserted the
     // contract-example check before exports-parity; GH-436 inserted the
-    // retired-phase-callers check before exports-parity); the pre-check step sits
-    // between typecheck and the test step. The first-five slice is superseded by
-    // an order assertion because the pre-check step is not one of the five named
-    // checks and would break a positional slice.
-    expect(steps.length).toBe(20);
+    // retired-phase-callers check before exports-parity; GH-437 inserted the
+    // surface-map check between the contract examples and the retired-phase
+    // callers); the pre-check step sits between typecheck and the test step. The
+    // first-five slice is superseded by an order assertion because the pre-check
+    // step is not one of the five named checks and would break a positional
+    // slice.
+    expect(steps.length).toBe(21);
     const PRECHECK_STEP = "bun run scripts/checks/changeset-precheck.ts";
     expect(steps.filter((step) => step === PRECHECK_STEP)).toHaveLength(1);
     expect(steps.indexOf(PRECHECK_STEP)).toBeLessThan(steps.indexOf("pnpm test"));

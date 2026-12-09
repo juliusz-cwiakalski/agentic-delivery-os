@@ -63,6 +63,18 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "parseLcovCoverage",
     "proposeFlags",
   ],
+  "core/src/domain/surface-map.ts": [
+    "SURFACE_MAP_DECLARATION_PATH",
+    "SURFACE_MAP_RULE_CODES",
+    "checkSurfaceMap",
+    "mappedSurfaces",
+    "narrowedPatterns",
+    "patternCovers",
+    "protectedTouches",
+    "surfaceMapReport",
+    "surfaceMapVersion",
+    "unflaggedSurfaces",
+  ],
   "core/src/domain/review-rounds.ts": [
     "REVIEW_READERS",
     "isLargeChange",
