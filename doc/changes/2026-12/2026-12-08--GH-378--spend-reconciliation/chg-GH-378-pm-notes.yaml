@@ -403,3 +403,103 @@ notes:
       GH-427, GH-437) and any cloud or private-part surface.
     type: info
     date: "2026-12-08"
+  - text: >-
+      Resumed in this worktree on 2026-12-09, and the resume restored the branch
+      before any act. The worktree held a clean detached HEAD at 197d32cab, the
+      main-tools tip, and no change folder, so nothing of the earlier lane was
+      present on disk even though the branch existed. Checked out
+      feat/GH-378/spend-reconciliation at 5a94059b5 with a clean tree. No record,
+      open item, phase or commit was recreated, re-keyed or rewritten; the lane
+      continued the branch the previous lane left.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Remediation opened on the documented path rather than worked around.
+      workflow reopen GH-378 contract --reason RFIND-01 landed as 9e2698454 and
+      the fold returned to contract. All nine round-1 findings were answered in
+      the contract, because each one names a contract gap and none names code:
+      RFIND-01 by VFACT-15 and DEC-10, with NG-04 and OQ-01 removed as the
+      unproven negative, so the lane is the durable dispatch lane record's ref
+      read by matching sessionId and windowSpendEvidence counts a step only when
+      its lane equals the delivery ref; RFIND-02 by rewriting notes.dispatch-order
+      in array order with PH-08 first; RFIND-03 by extending AC-06, PROOF-06 and
+      TC-06 to a read carrying no reconciliation claim; RFIND-04 by asserting
+      capture-builder and identity-only-projection parity in PROOF-10 and TC-10;
+      RFIND-05 by making PH-08-S02 observe what a base-present verify can and
+      recording the red list as the phase handover named by PROOF-12, TC-12 and
+      nextInputs; RFIND-06 by citing provider-suite, harness-suite and
+      metrics-suite in PH-07's verify; RFIND-07 by naming the spend
+      --amplification cost line in scope.in, AC-03, PROOF-03 and TC-03; RFIND-08
+      by requiring a positive calls count on the nominated seat row and a positive
+      window billable count; and RFIND-09 by naming
+      provider.budget.unreconciled in API-4. Revisions 12 and 13 were
+      whole-document set writes, revision 14 an item-level revise for AC-06, and
+      revisions 15 and 16 added DEC-11 and amended RSK-02. Two identifiers were
+      removed and four added; none was renumbered. The earned add-ons survived
+      unchanged: PH-08 stays work.phases[0] with executor acceptance-author, and
+      AC-12, AC-13, AC-14, AC-15 keep their proofs and tests.
+    type: decision
+    date: "2026-12-09"
+  - text: >-
+      The structure gate inside every verify slot is a 21-file scoped command,
+      and the scope is recorded as DEC-11 rather than left as a silent narrowing.
+      Measured on this host, uncontended and sequential: the full
+      bun test tests/structure battery runs 2222 tests across 228 files in 114.87
+      seconds against the hard 120000 ms command-policy run bound, so citing it
+      makes preflight a coin flip, while the scoped set runs 227 tests across 21
+      files in 9.47 seconds and carries every module and pin carrier this change
+      moves. The full battery still runs in the quality-gates state through the
+      aggregate gate and in CI. The first post-write preflight did fail on the
+      full command with RFIND-53 before the rescope, so the narrowing is measured
+      rather than assumed.
+    type: decision
+    date: "2026-12-09"
+  - text: >-
+      Gates at revision 16 and the refusal they produced. jaiship lint change
+      passes to step measures with zero findings. TMPDIR=$PWD/tmp/tmpdir jaiship
+      preflight reports verdict pass, seven checks, zero misses and 58 cited
+      commands all exit 0, and the revision-16 contract commit is ccdab7ece. A
+      second independent preflight pass came from workflow next, which completed
+      contract as 6c06a3833 and then re-ran the preflight gate and left the fold
+      at preflight without recording the completion: the gate outcome carries
+      typed-block skipped while preflightPassed requires every check to pass, the
+      recorded product defect tracked as GH-473. The refusal is silent in this
+      build, with exit 0, the state unchanged and no completion event, so it is
+      recorded here on the gate outcome rather than on an error message. DoR round
+      2 therefore ran on substantive evidence, lint and preflight and plan
+      validate and the readiness read, exactly as round 1 did, and the same
+      recorded question ref 1 default authorizes it.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Definition of Ready round 2 returned READY on revision 16 at HEAD
+      927ca973f. All ten facets pass, no new finding was raised, every round-1
+      disposition was verified against the artifact rather than assumed, and
+      DEC-11 was judged declared and honest because the scoped set carries the
+      pin carriers this change moves and the full battery is retained in the
+      aggregate gate and CI. The round closed with review verdict
+      --reader pre-code-reader --round 2 --verdict pass, round_earned yes, which
+      closed RFIND-01 through RFIND-09; the finding list reads closed and settled
+      and the definition of done reads met. The record is
+      readiness-review/readiness-iter-2.md. The lane stops here under the owner
+      directive CEO-D-201: no delivery phase, no sync, no pull request.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Three frictions, each with its cost. First, the delivered contract revise
+      is item-level only: it cannot write goal.statement, the notes, or replace a
+      list, so a coherent nine-finding answer had to use contract set twice, and
+      set accepts no --reason, which leaves the revision event reasonless while
+      the finding disposition lives in the review record. A whole-document revise
+      that takes a reason would have kept this to one write. Second, the 120
+      second command-policy bound sits five seconds above the repository's
+      structure battery, so a full-suite verify is a coin flip at preflight and
+      the gate had to be scoped; a bound that a standard repository gate cannot
+      meet turns every contract into a scoping argument, and the gate-duration
+      work is the real fix. Third, the shared host state fence refused six of the
+      nine finding resolves with state.lock.busy and the working remedy was a 20
+      second poll that took 16 minutes 44 seconds to clear five writes; a lane
+      that must write nine times should budget for the fence, and a single backoff
+      does not clear it because sibling lanes refresh the holder.
+    type: retro
+    date: "2026-12-09"
