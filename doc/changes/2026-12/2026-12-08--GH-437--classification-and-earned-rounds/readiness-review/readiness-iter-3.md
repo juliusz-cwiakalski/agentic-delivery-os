@@ -11,7 +11,7 @@ Round decision, verbatim:
 ```
 review rounds allowed GH-437 round=3 reader=pre-code-reader
 allowed=yes material_findings=4 large=yes ceiling=3 escalation=yes
-reason round 3 is earned by a material findingprior-identity-fallback: state-skipped the current host root at /home/juliusz/.jaiship-state is in effect; the prior identity host root at /home/juliusz/.delivery-os-state was not used (nothing was moved, copied, or deleted)
+reason round 3 is earned by a material finding; the command's own notice that the current host root (~/.jaiship-state) is in effect and the prior identity root (~/.delivery-os-state) was not used is omitted here because it carries absolute host paths.
 ```
 
 Contract revision reviewed: 21

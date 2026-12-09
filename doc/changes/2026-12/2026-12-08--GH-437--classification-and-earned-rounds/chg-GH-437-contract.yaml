@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 25
-generatedBy: "contract add@0.1.0"
+revision: 26
+generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -296,6 +296,8 @@ work:
       criteria: ["AC-04", "AC-05", "AC-06", "AC-13"]
       paths:
         - "packages/core/src/domain/lint-change.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "packages/adapters/src/git/index.ts", access: "read"}
         - {path: "packages/core/src/domain/surface-map.ts", edit: "add"}
         - {path: "scripts/checks/surface-map.ts", edit: "add"}
         - {path: "scripts/checks/surface-map-replay.ts", edit: "add"}
@@ -304,6 +306,9 @@ work:
         - {path: "tests/checks/surface-map-ci-check.test.ts", edit: "add"}
         - {path: "tests/checks/surface-map-replay.test.ts", edit: "add"}
         - {path: "tests/behaviour/surface-map-merge-base.test.ts", edit: "add"}
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
+        - "tests/structure/harness-seat-binding-config.test.ts"
+        - "tests/structure/config-contract.test.ts"
         - "tests/checks/contract-lint-path-map.test.ts"
         - "tests/checks/ci-checks.test.ts"
         - "tests/checks/license-ci-binding.test.ts"
@@ -322,7 +327,7 @@ work:
         - "tests/structure/inventory.json"
       steps:
         - id: "PH-03-S01"
-          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed, reading the owner's sign-off from the delivered change.classified event that blockers answer --flag appends"
+          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed, reading the owner's sign-off from the delivered change.classified event that blockers answer --flag appends, and the production composition supplies the map read and the signed-flag read, so `lint change` reads the map from the merge base in the shipped binary and a change cannot judge itself by its own tree"
           verify: [{cite: "typecheck"}]
         - id: "PH-03-S02"
           action: "Add the surface-map check to the aggregate chain and update the six chain pins (the three check suites and the three gate suites), re-pinning the chain statement in feature-quality-gates-and-pr.md"
