@@ -12,13 +12,13 @@ import { describe, expect, test } from "bun:test";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import { createGitHubClient } from "../../../packages/adapters/src/github/client";
 import type { ProviderRequest } from "../../../packages/adapters/src/io/provider-transport";
-import { fixtureBrand } from "../../fixtures/credentials/cases";
 import {
   githubInstance,
   issueUrl,
   makeGithubClient,
   pullsUrl,
 } from "../../fixtures/closeout/github-client";
+import { fixtureBrand } from "../../fixtures/credentials/cases";
 
 const REPOSITORY = { owner: "group-placeholder", name: "project-placeholder" } as const;
 
@@ -39,9 +39,7 @@ describe("TC-02 a 401/403 is the credential identity on the acting-command reads
 
   test("the merged-request read carries provider.auth.rejected for 401 and 403", async () => {
     for (const status of [401, 403]) {
-      const { client } = makeGithubClient([
-        { method: "GET", url: pullsUrl(20), status, body: {} },
-      ]);
+      const { client } = makeGithubClient([{ method: "GET", url: pullsUrl(20), status, body: {} }]);
       const result = await client.findMergedDeliveryRequest({ workItemRef: "GH-183", limit: 20 });
       expect(result.observation, String(status)).toBe("invalid");
       if (result.observation === "invalid") {

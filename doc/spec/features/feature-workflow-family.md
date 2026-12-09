@@ -202,7 +202,7 @@ The machine payload is the authority. The human render prints the state, the pha
 
 ### 7.1 Configuration
 
-The family adds no configuration key. The branch name and the tracker column are read from the change's own facts.
+The family adds no configuration key. The branch name and the tracker column are read from the change's own facts. The family reads no tracker: a ticket-bound guard read is optional evidence that degrades to unknown at exit 0 and issues no credential-triggered refusal.
 
 ### 7.2 Observability
 

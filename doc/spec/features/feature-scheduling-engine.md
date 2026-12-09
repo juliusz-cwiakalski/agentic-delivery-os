@@ -491,7 +491,9 @@ by an edit or a deletion.
   with the exact `remainder`. The read pass completes for every examined entry
   before the first removal, so an unreadable tracker read appends nothing and
   surfaces the provider's own identity (`provider.outage` and
-  `provider.quota.exceeded` at exit 2, `provider.auth.rejected` at exit 1) with
+  `provider.quota.exceeded` at exit 2; `config.credential.missing` and
+  `provider.auth.rejected` at exit 1, each naming the identifier-only source and
+  the reconcile operation) with
   no `queue.*` synonym and no partial-removal report. Every removal in the pass is
   an ordinary removal under the same invariants above. A repeat run converges:
   `checked` counts only entries that still exist, and an already-removed ref

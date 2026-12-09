@@ -190,6 +190,7 @@ import {
   memberRefFor,
   newestDispatchLaneWorktreePaths,
   normalizeStagedPaths,
+  type PhaseCommitFacts,
   PRODUCTION_CATALOG,
   PRODUCTION_DEFAULTS,
   parkConditionForCause,
@@ -198,7 +199,6 @@ import {
   parseMemberRef,
   parseProjectIdentityMarker,
   payloadFieldViolations,
-  type PhaseCommitFacts,
   planDispatchResume,
   planOriginOf,
   prioritizeQueueEntry,
@@ -650,12 +650,12 @@ import {
   createRetroCommandDefinition,
   type RetroCommandRuntimeWithActions,
 } from "./commands/retro.js";
+import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
 import { createSpendCommandDefinition, type SpendCommandRuntime } from "./commands/spend.js";
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
 import { createSteerCommandDefinition, type SteerCommandRuntime } from "./commands/steer.js";
 import { createStepCommandDefinition, type StepCommandRuntime } from "./commands/step.js";
-import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
 import {
   createSuperviseCommandDefinition,
   type SuperviseCommandRuntime,
@@ -2718,9 +2718,7 @@ export const createCloseoutComposition = (
           kind: resolution.entry.domainKind,
           code: mergedRequest.code,
           ...(summary === undefined ? {} : { summary }),
-          ...(mergedRequest.code === "config.credential.missing"
-            ? { trustedRefusal: true }
-            : {}),
+          ...(mergedRequest.code === "config.credential.missing" ? { trustedRefusal: true } : {}),
         };
       }
     }
@@ -6938,6 +6936,41 @@ export type SpendCompositionOptions = {
   ) => import("@delivery-os/core/contracts").SpendChangeRead;
 };
 
+/**
+ * Resolve a `queue reconcile` tracker failure into the declared error identity
+ * (GH-410): the carried code's declared domain kind (so a config-shaped failure
+ * is never contained as a fallback at exit 2), a source-named summary for a
+ * credential code, and the trusted-refusal marker for
+ * `config.credential.missing`.
+ *
+ * Kept above `createSpendCommandRuntime` because a delivered invariant pins the
+ * spend runtime's source region (from that function to the file end) free of the
+ * credential and spawn surfaces.
+ */
+const queueTrackerFailureOf = (swept: {
+  readonly code: string;
+  readonly source?: string;
+  readonly summary?: string;
+}): QueueRuntimeFailure => {
+  const resolution = resolveAppErrorCode(swept.code);
+  const kind = resolution.ok ? resolution.entry.domainKind : "provider";
+  const identity = swept.source === undefined ? "" : ` (${swept.source})`;
+  const summary =
+    swept.summary ??
+    (swept.code === "config.credential.missing"
+      ? `credential unavailable${identity} for queue reconcile`
+      : swept.code === "provider.auth.rejected"
+        ? `credential rejected${identity} for queue reconcile`
+        : undefined);
+  return {
+    ok: false,
+    kind,
+    code: swept.code,
+    ...(summary === undefined ? {} : { summary }),
+    ...(swept.code === "config.credential.missing" ? { trustedRefusal: true } : {}),
+  };
+};
+
 /** Compose the spend command runtime from the injected read-only seams. */
 export const createSpendCommandRuntime = (
   options: SpendCompositionOptions,
@@ -8178,28 +8211,11 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         fenceToken: composition.newFenceToken,
       });
       if (!swept.ok) {
-        // The provider identity surfaces as-is: no queue synonym (AC-F5-4).
+        // The provider identity surfaces as-is: no queue synonym (AC-F5-4). A
+        // carried classified code is resolved to its declared domain kind and a
+        // source-named refusal by the helper above.
         if (swept.kind === "provider") {
-          // GH-410: resolve the carried code's declared domain kind so a
-          // config-shaped credential failure is never contained as a fallback at
-          // exit 2, and render the bounded, source-named credential refusal.
-          const resolution = resolveAppErrorCode(swept.code);
-          const kind = resolution.ok ? resolution.entry.domainKind : "provider";
-          const identity = swept.source === undefined ? "" : ` (${swept.source})`;
-          const summary =
-            swept.summary ??
-            (swept.code === "config.credential.missing"
-              ? `credential unavailable${identity} for queue reconcile`
-              : swept.code === "provider.auth.rejected"
-                ? `credential rejected${identity} for queue reconcile`
-                : undefined);
-          return {
-            ok: false,
-            kind,
-            code: swept.code,
-            ...(summary === undefined ? {} : { summary }),
-            ...(swept.code === "config.credential.missing" ? { trustedRefusal: true } : {}),
-          };
+          return queueTrackerFailureOf(swept);
         }
         return mapQueueFailure(swept);
       }
