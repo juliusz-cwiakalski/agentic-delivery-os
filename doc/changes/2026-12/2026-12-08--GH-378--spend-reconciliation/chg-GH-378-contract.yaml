@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-378"
-revision: 14
-generatedBy: "contract revise@0.1.0"
+revision: 15
+generatedBy: "contract add@0.1.0"
 title: "M4-S19: Spend reconciliation — budgets must see what the provider charged"
 kind: "behavior-change"
 milestone: "M4: Jaiship-native delivery"
@@ -112,6 +112,8 @@ decisions:
    why: "The delivered contract calls the same fold one measurement path for every consumer, and two surfaces stating different figures for one dispatch is the defect this change exists to remove.", consequences: ["The metrics cost totals type gains the same unit members and its digest states them.", "The brief's citation test asserts the same figure as the report for one fixture.", "No second fold and no second read."], status: "accepted"}
   - {id: "DEC-10", question: "From what substrate does a native dispatch's step take its lane dimension?", choice: "The spawned session's lane is the durable dispatch lane record's ref, read from the dispatch.lane record whose sessionId matches the step's session. It is never defaulted from a ref argument, a checkout path or a directory. A session with no matching lane record stays absent with the unattributable-step warning, exactly as a seat-less run does.",
    why: "The durable record is the delivered identity that ties a delivery ref to the spawned session; the ref argument and the checkout path are not session identities and would be guessed values the delivered exclude-and-disclose rule forbids.", consequences: ["The attribution substrates gain a lane read over readDispatchLanes and latestDispatchLaneFor keyed by the step's session id, composed in createProductionTelemetrySink.", "TC-07 asserts the lane equals the ref of the matching record and that a session with no matching record stays absent with the warning.", "The unattributed row with 0 calls is gone for a native dispatch: the nominated seat's role row carries a positive calls count and the window's billable call count is greater than zero.", "The window's other-lane exclusion drops no step of the delivery, because every step's lane equals the delivery ref."], status: "accepted"}
+  - {id: "DEC-11", question: "How is the structure gate scoped inside a verify slot, given the command-policy run bound?", choice: "The 21 structure files that carry this change's modules and pin carriers run in every phase that cites the structure command; the full 228-file battery (114.87 s measured, 96% of the hard 120 000 ms COMMAND_POLICY_RUN_TIMEOUT_MS bound) is not citable without making preflight flaky, so no verify slot cites it; the full battery still runs in the quality-gates state through the aggregate gate and in CI.",
+   why: "A repeatable gate beats a flaky one; a verify command that intermittently exceeds the policy bound turns preflight into a coin flip, and the aggregate gate plus CI already run the full battery.", consequences: ["The phase gate holds the pin carriers this change can move: the spend, telemetry, provider, provider-budgets, provider-surface, provider-composition-absence, metrics, brief, retro, dispatch, harness, status, content-inventory, port-contract-inventory and build-artifact-entry suites; no phase slot cites the full battery.", "A structure invariant outside that set is caught in the quality-gates state and in CI, not at the phase.", "The gate-duration work owns bringing the full battery back inside the bound."], status: "accepted"}
   openQuestions:
   - {id: "OQ-02", question: "What park bound does a budget-unreconciled park use at ticket scope?",
    default: "The same declared reconciliation park bound as the window scope (300 seconds), so no expiry is derived from a window a ticket budget does not declare; the reevaluation cap still bounds the loop."}
