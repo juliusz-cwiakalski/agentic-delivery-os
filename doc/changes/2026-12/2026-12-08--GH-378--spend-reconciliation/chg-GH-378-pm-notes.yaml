@@ -486,7 +486,7 @@ notes:
     type: info
     date: "2026-12-09"
   - text: >-
-      Three frictions, each with its cost. First, the delivered contract revise
+      Four frictions, each with its cost. First, the delivered contract revise
       is item-level only: it cannot write goal.statement, the notes, or replace a
       list, so a coherent nine-finding answer had to use contract set twice, and
       set accepts no --reason, which leaves the revision event reasonless while
@@ -500,6 +500,18 @@ notes:
       nine finding resolves with state.lock.busy and the working remedy was a 20
       second poll that took 16 minutes 44 seconds to clear five writes; a lane
       that must write nine times should budget for the fence, and a single backoff
-      does not clear it because sibling lanes refresh the holder.
+      does not clear it because sibling lanes refresh the holder. Fourth, the
+      commit primitive's contract-projection scope is the union of the contract's
+      work paths and does not include the change folder, so a prep-only lane
+      cannot commit a new readiness record with a standalone commit: the record is
+      a stray, and a lone stray also blocks the next commit with
+      commit.staging-blocked-untracked. The phase-scoped arm adds the change
+      folder and writes only a no-op ledger transition, and that is the route this
+      lane used, taking the record to 423131155. A default that includes the change
+      folder for any change-scoped commit, and a phase flag that accepts the state
+      name workflow status prints rather than only the canonical set, would remove
+      both halves of the trap; the earlier lane's readiness record escaped it only
+      because no contract existed yet and an absent plan scopes to the change
+      folder.
     type: retro
     date: "2026-12-09"
