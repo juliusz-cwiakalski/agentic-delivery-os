@@ -363,11 +363,10 @@ notes:
       lane's rule. The fold still reads next = PH-02-S02 because PH-02-S02..S05 have
       no step.done event: that gap is PH-02's, outside this pass's declared paths, and
       is recorded rather than silently claimed. The phase-scoped commit form
-      (jaiship commit GH-437 --phase delivery) answers skipped-no-pending-work in its
-      dry run and refuses commit.staging-blocked-untracked when run, because the four
-      step landings already committed the phase's declared paths, the change folder
-      and this note; the derived form (--from-phase PH-03) would carry the phase
-      title but is blocked by open item 4 (commitlint subject-case on a sentence-case
-      phase title)."
+      (jaiship commit GH-437 --phase delivery) answers skipped-no-pending-work when the
+      tree is clean and commits the phase's pending files otherwise; the derived form
+      (--from-phase PH-03) would carry the phase title as its subject but is blocked by
+      open item 4 (commitlint subject-case on a sentence-case phase title), which is
+      why the phase-scoped form is used."
     type: info
     date: "2026-12-09"
