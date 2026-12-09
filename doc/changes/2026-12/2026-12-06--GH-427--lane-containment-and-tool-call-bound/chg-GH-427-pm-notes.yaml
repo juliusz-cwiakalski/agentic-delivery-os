@@ -662,3 +662,34 @@ notes:
       after the run."
     type: info
     date: "2026-12-09"
+  - text: "Base sync and the gate re-run after the merge. The first sync refused
+      outcome=conflicted (consumed=false) after main-tools advanced to
+      197d32cab: 23 content conflicts in 10 canonical agent prompts, their 10
+      generated mirrors and 3 spec pages. Resolved by merge commit 86d96b690
+      (--no-ff, both parents kept, no history rewritten): upstream content kept,
+      the additive state stanza re-applied, the plugin regenerated, and the
+      agents page's F-9 resolved to upstream's workflow-family current truth plus
+      our stanza clause. The first merged-head battery then failed deterministically
+      in definition-surface TC-34 because the stanza preceded the
+      <cli_invocation> block; commit 28df5e1ba reorders the stanza after
+      <cli_invocation> in the 10 affected agents and regenerates the plugin
+      (34/34 focused green; prompt-conformance 16 clean; v1-frontmatter 42/0)."
+    type: info
+    date: "2026-12-09"
+  - text: "Phase 9 re-run on the merged head 28df5e1ba, recorded honestly. The
+      default-budget aggregate reached the test step with lint, format, typecheck
+      and changeset-precheck green, then failed 10 tests, every one a 5000 ms
+      per-test timeout on subprocess-heavy suites under a host at load ~11 of 16
+      cores with four sibling lanes live (privacy-literals 2, privacy-ci-wiring 1,
+      changeset-precheck 3, changeset-release-verdict 2, spend-join-performance 1,
+      metrics-read-cost 1); no assertion failure occurred. Every one passed in
+      isolation, the four subprocess-heavy files passed at --timeout 20000, all
+      fourteen static invariant gates the chain skipped are green, and the full
+      suite at --timeout 20000 is 15280 pass / 4 skip / 0 fail across 1823 files,
+      exit 0, in 2832 s. The branch-range gate on the same head: PASS, 107
+      commits, 0 offending, 0 rules hit. The default-budget aggregate is therefore
+      red only on host-speed timeouts and is not recorded as a pass; the full
+      suite at the host-appropriate budget and CI are the authority for the merge
+      battery."
+    type: info
+    date: "2026-12-09"
