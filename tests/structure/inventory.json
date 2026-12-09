@@ -102,6 +102,7 @@
     "src/contracts/steer.ts",
     "src/contracts/step.ts",
     "src/contracts/supervise.ts",
+    "src/contracts/surface-map.ts",
     "src/contracts/taxonomy.ts",
     "src/contracts/telemetry.ts",
     "src/contracts/verify-deploy.ts",

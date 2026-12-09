@@ -3,11 +3,11 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-07
+last_updated: 2026-12-09
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
-summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map), the typed metrics branch (the burn-rate threshold declaration), the typed harness branch (selected kind, declared integration mode with its origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap, the declared budget floor and paid balance, and the sync CI bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
+summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed harness branch (selected kind, declared integration mode with its origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap, the declared budget floor and paid balance, and the sync CI bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
   related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082"]
@@ -17,7 +17,7 @@ links:
 
 ## Overview
 
-Configuration resolves from seven ordered layers into one validated, traceable tree. Resolution is pure in `@delivery-os/core`; acquisition of files, platform locations, repository roots, environment facts and legacy names lives behind the existing adapters and the runtime-aware CLI edge. The production ordinary catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches; unrelated configuration resolves to `{}` until a consumer declares typed settings.
+Configuration resolves from seven ordered layers into one validated, traceable tree. Resolution is pure in `@delivery-os/core`; acquisition of files, platform locations, repository roots, environment facts and legacy names lives behind the existing adapters and the runtime-aware CLI edge. The production ordinary catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches; unrelated configuration resolves to `{}` until a consumer declares typed settings.
 
 Every source is validated before it is merged, every effective value can report where it came from, and inspection through the `config` command uses the same serialization and redaction boundary as every other command. Configuration cannot rename the frozen brand identity, supply a credential from a repository file, or silently interpolate environment values into files.
 
@@ -87,7 +87,7 @@ One trusted draft-07 schema is generated from the typed catalog. A recursively r
 - Top-level `x-` keys are allowed in files as vendor data but do not create environment or CLI mappings.
 - Unknown ordinary keys fail `config.key.unknown`; invalid types, directive shapes and disallowed null fail `config.value.invalid`.
 - Explicit null requires catalog permission.
-- The ordinary production catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches. The provider branch's dynamic-name maps (`provider.credentials`, `provider.entries`, `provider.chains`, `provider.profiles.profiles`, `provider.profiles.watch`, `provider.budgets`) use the additive `record` field kind: every child name is arbitrary and every child value is validated against the declared shape, while fixed branches keep exact unknown-key discipline.
+- The ordinary production catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches. The provider branch's dynamic-name maps (`provider.credentials`, `provider.entries`, `provider.chains`, `provider.profiles.profiles`, `provider.profiles.watch`, `provider.budgets`) use the additive `record` field kind: every child name is arbitrary and every child value is validated against the declared shape, while fixed branches keep exact unknown-key discipline.
 - `workingName` is the separate required bootstrap descriptor, supplied before discovery and never a mutable config key.
 - Typed extension catalogs exercise the same production resolver for required, nullable, defaulted, deprecated, nested, list, secret and machine-path fields. They are not production settings.
 
@@ -295,6 +295,36 @@ A `config debug` consumer that reads the former layer labels reads `repository-c
 | Metrics branch | The typed `metrics.burn-rate` threshold declaration (positive `threshold`, `cost` or `tokens` `basis`, 1..90-day `window`) with no default; absent means undeclared and every defect is refused `config.value.invalid` before any read. |
 
 See also: [Local Install and Prior-Identity Transition](../../guides/local-install.md), [Provider Engine](feature-provider-engine.md), [Result Contract and Error Table](feature-result-contract.md), [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md), [Branding Seam and Working Name](feature-branding-seam.md), [Monorepo Scaffold and Toolchain](feature-monorepo-scaffold-toolchain.md), [Session Lifecycle Economics](feature-session-lifecycle-economics.md), [Scheduling Engine](feature-scheduling-engine.md), [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md), [TDR-0003](../../decisions/TDR-0003-config-parser-schema-and-acquisition.md), and the [repository glossary](../../overview/glossary.md).
+
+## The surface-map configuration branch
+
+The production catalog declares a typed `surfaceMap` branch: the repository's
+surface map, with one repository-relative pattern list per risk flag, the
+protected list, and the thin-coverage threshold. The map classifies a change by
+the paths it names and the paths its diff touches; consumers read the
+declaration at the merge base, never from the change's own tree, so a change
+cannot widen the map that classifies it. A change that touches the map takes
+`protected-path` and needs the owner's signature; a pattern may be widened and
+never narrowed.
+
+| Key | Shape | Default | Semantics |
+|---|---|---|---|
+| `surfaceMap.schemaVersion` | string | absent reads `delivery.surface-map.v1` | The map identity. A declared value other than `delivery.surface-map.v1` is refused by the parser. |
+| `surfaceMap.flags.<flag>` | non-empty list of patterns | absent | One pattern list per risk flag: `contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`, `security`, `data` and `irreversible`. `protected-path` is not declared here; the protected list is its source. An empty list and a pattern outside the grammar are refused by the parser. |
+| `surfaceMap.protected` | non-empty list of patterns | required | The paths that supply `protected-path` and open the owner gate when touched; the map itself and the delivery definitions are members. |
+| `surfaceMap.thinCoverageBelow` | number in `[0, 1]` | `0.6` | The coverage share below which a touched surface reads thin; a non-finite or out-of-range value is refused. |
+
+A pattern is a repository-relative POSIX path: one or more `/`-separated
+segments with no leading or trailing `/`, no empty, `.` or `..` segment and no
+backslash. A whole `**` segment matches zero or more segments; `*` matches a run
+of characters inside one segment.
+
+The catalog branch constrains whole-document validity and types: an unknown
+top-level key, an unknown flag name, or a wrong-typed node is the configuration
+layer's own refusal. The pure `parseSurfaceMap` parser owns the pattern grammar,
+the non-empty lists, the closed flag set and the threshold bound, and applies the
+`0.6` default to a map read outside the resolver. Like `commandPolicy.allow`,
+the map is read from the merge base; the catalog is not that reader.
 
 ## The merge configuration branch
 

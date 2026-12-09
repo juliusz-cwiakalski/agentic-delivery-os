@@ -443,6 +443,7 @@ export {
   type SupervisionWritePort,
 } from "./app/supervise.js";
 export { type WatchInput, type WatchRead, watchLines } from "./app/watch.js";
+export { SURFACE_MAP_BRANCH } from "./config/catalog.js";
 export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
@@ -590,6 +591,28 @@ export {
   type SteerRecordProjection,
   type SteerSendData,
 } from "./contracts/steer.js";
+// The surface-map schema (GH-437 PH-01; DEC-01, AC-05): the closed flag set,
+// the pattern grammar, the protected list, the coverage threshold and the pure
+// parser. The typed catalog branch is exported beside the config exports.
+export {
+  parseSurfaceMap,
+  SURFACE_MAP_CONFIG_KEY,
+  SURFACE_MAP_DEFAULT_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_FLAG_KEYS,
+  SURFACE_MAP_KEYS,
+  SURFACE_MAP_MAX_PATTERN_CHARS,
+  SURFACE_MAP_MAX_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_MIN_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_PATTERN_FLAGS,
+  SURFACE_MAP_PATTERN_GRAMMAR,
+  SURFACE_MAP_PROTECTED_FLAG,
+  SURFACE_MAP_SCHEMA_VERSION,
+  type SurfaceMap,
+  type SurfaceMapFailure,
+  type SurfaceMapFlags,
+  type SurfaceMapParseResult,
+  type SurfaceMapPatternFlag,
+} from "./contracts/surface-map.js";
 export {
   actionOpenDays,
   evaluateActionAging,
