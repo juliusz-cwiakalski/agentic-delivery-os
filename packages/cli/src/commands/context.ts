@@ -67,6 +67,18 @@ export type ContextCommandRuntime = {
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A refused bundle still answers as data, so the envelope and the machine
+ * payload keep the refusal; the human rendering names it and the invocation
+ * exits non-zero (AC-07), so a scripted reader fails closed instead of dying
+ * on a payload that carries no section.
+ */
+const bundleRefused = (data: unknown): boolean =>
+  isRecord(data) && isRecord(data.bundle) && isRecord(data.bundle.refusal);
+
 const isChangeRef = (value: string | undefined): value is string =>
   value !== undefined && CHANGE_REF.test(value);
 
@@ -233,6 +245,7 @@ export const createContextCommandDefinition = (
     if (bundle !== undefined) return bundle;
     return renderContextSectionText(data);
   },
+  exitProjection: (data) => (bundleRefused(data) ? "user-validation" : "success"),
   handler: ({ flags, positionals }) => {
     const verb = positionals[0];
     if (verb === "bundle") return bundleHandler(runtime, flags, positionals);

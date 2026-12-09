@@ -416,3 +416,23 @@ notes:
       why the phase-scoped form is used."
     type: info
     date: "2026-12-09"
+  - text: "PH-04 completion pass (contract revision 28). Two declared items landed on
+      the delivered PH-04 steps, with no step re-recorded. One: the key pin in
+      tests/behaviour/config-schema.test.ts now carries surfaceMap between metrics and
+      lane, matching PRODUCTION_CATALOG; the lane listing in the same file is a
+      different branch and did not move, and the pin is unchanged in strength. Two: a
+      light coder bundle whose card leaves a ticket check without an obligation is now
+      refused visibly. The human rendering of context bundle prints one line,
+      'refusal: change.coverage.missing check=<CHK-xx> — the card leaves the ticket
+      check <CHK-xx> without an obligation', omits the section and next lines, and the
+      context definition projects a refused bundle to user-validation, so the
+      invocation exits 1 while the machine envelope keeps the domain's refusal record
+      and the read telemetry still writes. The domain's own decision is unchanged; the
+      pass only carries it to the renderer and the exit path. Gates at this HEAD: the
+      four context and config suites 34 pass; pnpm typecheck exit 0; bun test
+      tests/structure 2222 pass over 228 files; the pm-notes corpus 17 pass;
+      check:boundaries exit 0 with 615 modules cruised and no violations. No authority,
+      permission, merge-policy or workflow-file change; nothing outside PH-04's
+      declared paths was touched, and #473 and blocker ref 4 are untouched."
+    type: info
+    date: "2026-12-10"
