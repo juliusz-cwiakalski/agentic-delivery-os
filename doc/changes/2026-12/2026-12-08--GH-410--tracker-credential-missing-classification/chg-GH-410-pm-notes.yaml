@@ -242,3 +242,39 @@ notes:
       with no delivery, no sync and no PR.
     type: decision
     date: "2026-12-09"
+  - text: >-
+      Plan phase PH-01 complete as phase commit 4c7a6f31e (step commit
+      29ca3b11f). The acceptance author authored
+      tests/acceptance/tracker-credential.acceptance.test.ts before any coder
+      change and recorded the pre-coder red run (3 failed, 5 passed at the
+      credential-identity assertions) and `pnpm typecheck` pass. The declared
+      `jaiship commit --from-phase PH-01` refused with the delivered
+      commitlint subject-case defect; the declared set landed through the
+      phase-scoped template form (messageSource: template), no message
+      hand-composed.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Plan phase PH-02 complete across step commits ac4dd8773..d6e2ba046 (the
+      phase commit d6e2ba046 staged the five new behaviour suites; the source
+      changes landed in the S01 step commit). Verification: `pnpm typecheck`
+      pass; the declared 16-file consumer check 186 pass; the six new/updated
+      behaviour suites 42 pass; the acceptance suite 8 pass. The queue
+      reconcile credential branch was extracted into a helper above
+      createSpendCommandRuntime so the delivered TC-SPEND-032 tree invariant
+      (spend runtime source region free of credential/spawn) stays green.
+      `jaiship commit --from-phase PH-02` refused on the delivered commitlint
+      subject-case/72-char defect; the fallback template form landed it.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Plan phase PH-03 complete as phase commit 73dc9df40 (step commits
+      ec14ce87d, 65222e830). Verification: doc-distribution-guard pass;
+      cmd-error-table-sync 118 pass; ts-publish-guard 4 pass; ts-aggregate
+      (`pnpm check`) exit 0 with no failures. Eight current-truth pages
+      reconciled (feature-blockers.md already stated the no-tracker-read fact
+      and was left unchanged) and the lockstep minor changeset added.
+      `jaiship commit --from-phase PH-03` refused on the delivered commitlint
+      subject-case/75-char defect; the fallback template form landed it.
+    type: info
+    date: "2026-12-09"
