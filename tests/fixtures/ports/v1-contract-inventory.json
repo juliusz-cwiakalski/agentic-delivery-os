@@ -5268,7 +5268,29 @@
       "SurfaceMapFlags",
       "SurfaceMapParseResult",
       "SurfaceMapPatternFlag",
-      "parseSurfaceMap"
+      "parseSurfaceMap",
+      "MutationFault",
+      "MutationFaultSet",
+      "MutationTreePort",
+      "OBLIGATION_FAULT_SET_DEFAULT",
+      "OBLIGATION_FAULT_SET_DIRECTORY",
+      "OBLIGATION_FAULT_SET_EXTENSIONS",
+      "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+      "OBLIGATION_MUTATION_RESULT_FILE",
+      "OBLIGATION_MUTATION_ROLES",
+      "OBLIGATION_MUTATION_SCHEMA_ID",
+      "OBLIGATION_MUTATION_SCHEMA_NAME",
+      "OBLIGATION_MUTATION_SCHEMA_VERSION",
+      "OBLIGATION_MUTATION_STATUSES",
+      "OBLIGATION_MUTATION_STORE_DIRECTORY",
+      "ObligationMutationRecord",
+      "ObligationMutationRole",
+      "ObligationMutationStatus",
+      "ObligationPolicyDenial",
+      "ObligationPolicyInvocation",
+      "ObligationPolicyPort",
+      "ObligationPolicyRecord",
+      "ObligationPolicyResult"
     ],
     "install.ts": [
       "INSTALL_DEFINITIONS_CONDITIONS",
@@ -7264,6 +7286,30 @@
       "WorkflowStateSourceMap",
       "WorkflowStatusProjection",
       "WorkflowTransitionSource"
+    ],
+    "obligation.ts": [
+      "MutationFault",
+      "MutationFaultSet",
+      "MutationTreePort",
+      "OBLIGATION_FAULT_SET_DEFAULT",
+      "OBLIGATION_FAULT_SET_DIRECTORY",
+      "OBLIGATION_FAULT_SET_EXTENSIONS",
+      "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+      "OBLIGATION_MUTATION_RESULT_FILE",
+      "OBLIGATION_MUTATION_ROLES",
+      "OBLIGATION_MUTATION_SCHEMA_ID",
+      "OBLIGATION_MUTATION_SCHEMA_NAME",
+      "OBLIGATION_MUTATION_SCHEMA_VERSION",
+      "OBLIGATION_MUTATION_STATUSES",
+      "OBLIGATION_MUTATION_STORE_DIRECTORY",
+      "ObligationMutationRecord",
+      "ObligationMutationRole",
+      "ObligationMutationStatus",
+      "ObligationPolicyDenial",
+      "ObligationPolicyInvocation",
+      "ObligationPolicyPort",
+      "ObligationPolicyRecord",
+      "ObligationPolicyResult"
     ]
   },
   "v1Primitives": [
@@ -7277,7 +7323,9 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": ["CredentialPort"],
+  "credentialPort": [
+    "CredentialPort"
+  ],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",

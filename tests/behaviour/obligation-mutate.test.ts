@@ -178,7 +178,7 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => ({
     },
     environment: { PATH: "/usr/bin:/bin" },
   }),
-  store: createNodeMutationStore(facts.state, "GH-999"),
+  store: (ref) => createNodeMutationStore(facts.state, ref),
   worktreeRoot: facts.source,
   tempRoot: facts.temporary,
   nowIso: () => FIXED_NOW,

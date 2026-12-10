@@ -131,8 +131,12 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createMutationPolicyRunner,
+  createNodeMutationStore,
+  createNodeMutationTree,
   createNodeReadTelemetryStore,
   readCommandPolicyDeclaration,
+  readMutationFaultSet,
 } from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
@@ -270,6 +274,7 @@ import {
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
+  parseMutationFaultSet,
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
@@ -10168,6 +10173,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       runId: "review-write",
     };
+    // GH-437 F-06 (AC-09, DEC-09, OQ-04): the reviewer's mutation in a copy of
+    // the tree. The fault set is read only from `.jaiship/mutation/`, the run
+    // goes through the delivered command policy in the copy, and the one result
+    // lands in the host-local store under the project state root, never in the
+    // change folder.
+    const mutationTemporaryRoot =
+      facts.environment.TMPDIR !== undefined && isAbsolute(facts.environment.TMPDIR)
+        ? facts.environment.TMPDIR
+        : join(tmpdir(), "jaiship-mutation");
+    const obligationRuntime: import("./commands/obligation.js").ObligationCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      readFaultSet: (name) =>
+        readMutationFaultSet({ root: cwd, name, parse: parseMutationFaultSet }),
+      readAllowlist: readCommandAllowlist,
+      tree: createNodeMutationTree(),
+      policy: createMutationPolicyRunner({
+        decide: decideCommandPolicy,
+        spawn: harnessSpawnRunner,
+        environment: facts.environment,
+      }),
+      store: (ref) => createNodeMutationStore(stateDirectory, ref),
+      worktreeRoot: cwd,
+      tempRoot: mutationTemporaryRoot,
+      nowIso,
+      runId: invocation?.runId ?? "obligation-mutate",
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -10233,6 +10269,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       step: stepRuntime,
       workflow: workflowRuntime,
       review: reviewRuntime,
+      obligation: obligationRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {

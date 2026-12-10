@@ -29,6 +29,24 @@ const inventory = JSON.parse(
  */
 const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/daemon/supervisor.ts": ["absentSupervisorDescriptor", "createSupervisorAdapter"],
+  "adapters/src/host/mutation-runner.ts": [
+    "createMutationPolicyRunner",
+    "createNodeMutationStore",
+    "createNodeMutationTree",
+    "mutationStorePath",
+    "readMutationFaultSet",
+  ],
+  "cli/src/commands/obligation.ts": ["createObligationCommandDefinition"],
+  "cli/src/output/obligation-text.ts": ["renderObligationMutationText"],
+  "core/src/domain/obligation-mutate.ts": [
+    "isMutationFaultSetName",
+    "mutationStatusOf",
+    "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+    "obligationFaultSetPath",
+    "parseMutationFaultSet",
+    "resolveMutationObligation",
+    "runObligationMutation",
+  ],
   "core/src/app/daemon-supervisor.ts": ["installSupervisor", "uninstallSupervisor"],
   "core/src/domain/metrics.ts": [
     "BASELINE_ENTRY_DECLARATIONS",
@@ -103,6 +121,19 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/seat-binding-env.ts": ["declaredBindingEntries", "seatBindingRecordValues"],
   "core/src/domain/seat-binding-coverage.ts": ["evaluateSeatBindingCoverage"],
+  "core/src/contracts/obligation.ts": [
+    "OBLIGATION_FAULT_SET_DEFAULT",
+    "OBLIGATION_FAULT_SET_DIRECTORY",
+    "OBLIGATION_FAULT_SET_EXTENSIONS",
+    "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+    "OBLIGATION_MUTATION_RESULT_FILE",
+    "OBLIGATION_MUTATION_ROLES",
+    "OBLIGATION_MUTATION_SCHEMA_ID",
+    "OBLIGATION_MUTATION_SCHEMA_NAME",
+    "OBLIGATION_MUTATION_SCHEMA_VERSION",
+    "OBLIGATION_MUTATION_STATUSES",
+    "OBLIGATION_MUTATION_STORE_DIRECTORY",
+  ],
   "core/src/contracts/metrics.ts": [
     "ALARM_EVALUATION_STATUSES",
     "ALARM_KINDS",

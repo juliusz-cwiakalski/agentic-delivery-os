@@ -48,7 +48,7 @@ export type ObligationCommandRuntime = {
   readonly readAllowlist: () => Promise<readonly (readonly string[])[]>;
   readonly tree: MutationTreePort;
   readonly policy: ObligationPolicyPort;
-  readonly store: ObligationResultStore;
+  readonly store: (changeRef: string) => ObligationResultStore;
   readonly worktreeRoot: string;
   readonly tempRoot: string;
   readonly nowIso: () => string;
@@ -133,7 +133,7 @@ const mutateHandler = async (
   });
   if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
 
-  const appended = runtime.store.append(outcome.record);
+  const appended = runtime.store(changeRef).append(outcome.record);
   if (!appended.ok) return refusalOf(appended.code, appended.detail);
 
   return {

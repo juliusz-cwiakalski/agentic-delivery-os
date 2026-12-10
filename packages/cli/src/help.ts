@@ -1601,6 +1601,26 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> review verdict GH-436 --reader reviewer --round 1 --verdict pass",
     ],
   ),
+  // GH-437: the obligation family runs the reviewer's mutation in a copy.
+  m6PageEntry("obligation")(
+    ["obligation"],
+    "Copy the tree, apply a declared fault set and run one obligation under the command policy, recording one host-local result",
+    [
+      "<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer",
+    ],
+    [
+      ["--id PROOF-<nn>", "The stored proof obligation the mutation runs"],
+      [
+        "--fault-set <name>",
+        "The fault set under the repository's mutation directory; absent reads the default set",
+      ],
+      ["--role reviewer", "The one role that may request a mutation"],
+    ],
+    [
+      "<binary> obligation mutate GH-437 --id PROOF-01 --fault-set default --role reviewer",
+      "<binary> obligation mutate GH-437 --id PROOF-09 --role reviewer",
+    ],
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];

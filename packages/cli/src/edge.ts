@@ -651,6 +651,10 @@ import {
   type RetroCommandRuntimeWithActions,
 } from "./commands/retro.js";
 import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
+import {
+  createObligationCommandDefinition,
+  type ObligationCommandRuntime,
+} from "./commands/obligation.js";
 import { createSpendCommandDefinition, type SpendCommandRuntime } from "./commands/spend.js";
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
@@ -4810,6 +4814,8 @@ export type ConfigProgramOptions = {
   readonly workflow?: WorkflowCommandRuntime;
   /** GH-436: the finding life cycle and the earned-round decision. */
   readonly review?: ReviewCommandRuntime;
+  /** GH-437 F-06: the reviewer's mutation in a copy of the tree. */
+  readonly obligation?: ObligationCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6316,6 +6322,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.review !== undefined) {
     commands.review = createReviewCommandDefinition(options.review);
+  }
+  if (options.obligation !== undefined) {
+    commands.obligation = createObligationCommandDefinition(options.obligation);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

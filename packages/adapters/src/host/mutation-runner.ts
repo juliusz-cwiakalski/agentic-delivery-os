@@ -48,17 +48,16 @@ import {
 } from "./command-policy-runner.js";
 
 /** The typed failure the tree raises; the domain carries its code and detail. */
-export class MutationTreeError extends Error {
+const mutationTreeError = (code: string, detail: string): Error & {
   readonly code: string;
   readonly detail: string;
-
-  constructor(code: string, detail: string) {
-    super(detail);
-    this.name = "MutationTreeError";
-    this.code = code;
-    this.detail = detail;
-  }
-}
+} => {
+  const error = new Error(detail) as Error & { readonly code: string; readonly detail: string };
+  error.name = "MutationTreeError";
+  (error as { code: string }).code = code;
+  (error as { detail: string }).detail = detail;
+  return error;
+};
 
 const isInside = (root: string, path: string): boolean => {
   const normalRoot = resolve(root);
@@ -77,18 +76,20 @@ const isInside = (root: string, path: string): boolean => {
 export const createNodeMutationTree = (): MutationTreePort => ({
   copy: (sourceRoot, destinationRoot) => {
     if (!existsSync(sourceRoot)) {
-      throw new MutationTreeError(
+      throw mutationTreeError(
         "state.write.failed",
         `the worktree ${sourceRoot} does not exist, so no tree can be copied`,
       );
     }
+    mkdirSync(dirname(destinationRoot), { recursive: true, mode: 0o700 });
+    rmSync(destinationRoot, { recursive: true, force: true });
     cpSync(sourceRoot, destinationRoot, { recursive: true });
   },
   apply: (destinationRoot, faultSet: MutationFaultSet) => {
     for (const fault of faultSet.mutations) {
       const file = resolve(destinationRoot, fault.path);
       if (!isInside(destinationRoot, file)) {
-        throw new MutationTreeError(
+        throw mutationTreeError(
           OBLIGATION_FAULT_SET_REFUSAL_CODE,
           `the fault path ${fault.path} leaves the copy`,
         );
@@ -97,14 +98,14 @@ export const createNodeMutationTree = (): MutationTreePort => ({
       try {
         text = readFileSync(file, "utf8");
       } catch {
-        throw new MutationTreeError(
+        throw mutationTreeError(
           "change.ref.unresolved",
           `the fault set names ${fault.path}, which is not in the tree`,
         );
       }
       const occurrences = text.split(fault.find).length - 1;
       if (occurrences !== 1) {
-        throw new MutationTreeError(
+        throw mutationTreeError(
           "change.schema.invalid",
           `the fault on ${fault.path} matches ${String(occurrences)} times; a fault matches exactly once`,
         );
@@ -112,7 +113,7 @@ export const createNodeMutationTree = (): MutationTreePort => ({
       try {
         writeFileSync(file, text.replace(fault.find, fault.replace), "utf8");
       } catch {
-        throw new MutationTreeError(
+        throw mutationTreeError(
           "state.write.failed",
           `the fault on ${fault.path} could not be applied`,
         );
@@ -232,7 +233,7 @@ export const createMutationPolicyRunner = (
           ? spawnOptions.cwd
           : resolve(worktreeRoot, spawnOptions.cwd);
         if (!isInside(worktreeRoot, cwd)) {
-          throw new MutationTreeError(
+          throw mutationTreeError(
             OBLIGATION_FAULT_SET_REFUSAL_CODE,
             "the command cwd resolves outside the copy",
           );

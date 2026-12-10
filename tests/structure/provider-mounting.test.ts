@@ -34,28 +34,29 @@ const familyRows = (text: string): readonly string[] => {
   return rows;
 };
 
-describe("TC-MOUNT-005 the declarative set is exactly 39 with review last", () => {
+describe("TC-MOUNT-005 the declarative set is exactly 40 with obligation last", () => {
   test("the set equals the mounted fixture element for element", () => {
-    expect(MOUNTED_FAMILIES).toHaveLength(39);
+    expect(MOUNTED_FAMILIES).toHaveLength(40);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(39);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
   });
 
-  test("review is last, workflow 38th, step 37th, context 36th, sync 35th, preflight 34th, contract 33rd, decisions 32nd, state 31st, push 30th, provider 29th, loop 28th, install 27th and supervise 24th by index", () => {
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("decisions");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("supervise");
+  test("obligation is last, review 39th, workflow 38th, step 37th, context 36th, sync 35th, preflight 34th, contract 33rd, decisions 32nd, state 31st, push 30th, provider 29th, loop 28th, install 27th and supervise 24th by index", () => {
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("workflow");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("decisions");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-17)).toBe("supervise");
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("provider")).toBe(28);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("loop")).toBe(27);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("install")).toBe(26);
@@ -63,23 +64,24 @@ describe("TC-MOUNT-005 the declarative set is exactly 39 with review last", () =
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "provider")).toHaveLength(1);
   });
 
-  test("both bins render the same 39 family rows in the same order", () => {
+  test("both bins render the same 40 family rows in the same order", () => {
     const alias = familyRows(renderRootHelp(brandOf("delivery-os")));
     const primary = familyRows(renderRootHelp(brandOf("jaiship")));
-    expect(alias).toHaveLength(39);
+    expect(alias).toHaveLength(40);
     expect(primary).toEqual(alias);
-    expect(alias.at(-12)).toBe("loop");
-    expect(alias.at(-11)).toBe("provider");
-    expect(alias.at(-10)).toBe("push");
-    expect(alias.at(-9)).toBe("state");
-    expect(alias.at(-8)).toBe("decisions");
-    expect(alias.at(-7)).toBe("contract");
-    expect(alias.at(-6)).toBe("preflight");
-    expect(alias.at(-5)).toBe("sync");
-    expect(alias.at(-4)).toBe("context");
-    expect(alias.at(-3)).toBe("step");
-    expect(alias.at(-2)).toBe("workflow");
-    expect(alias.at(-1)).toBe("review");
+    expect(alias.at(-13)).toBe("loop");
+    expect(alias.at(-12)).toBe("provider");
+    expect(alias.at(-11)).toBe("push");
+    expect(alias.at(-10)).toBe("state");
+    expect(alias.at(-9)).toBe("decisions");
+    expect(alias.at(-8)).toBe("contract");
+    expect(alias.at(-7)).toBe("preflight");
+    expect(alias.at(-6)).toBe("sync");
+    expect(alias.at(-5)).toBe("context");
+    expect(alias.at(-3)).toBe("workflow");
+    expect(alias.at(-4)).toBe("step");
+    expect(alias.at(-2)).toBe("review");
+    expect(alias.at(-1)).toBe("obligation");
   });
 });
 
@@ -97,7 +99,7 @@ describe("TC-MOUNT-004 the composition guard only advertises the declared set", 
     expect(Object.keys(selected.commands)).toEqual([...PROMPT_REQUIRED_COMMANDS]);
     expect(Object.keys(selected.commands)).not.toContain("synthetic-extra");
     expect(Object.keys(selected.commands)).not.toContain("config");
-    expect(Object.keys(selected.commands)).toHaveLength(39);
+    expect(Object.keys(selected.commands)).toHaveLength(40);
   });
 
   test("a missing declared family throws by name instead of shipping a partial surface", () => {
@@ -130,11 +132,11 @@ describe("TC-MOUNT-006 every PINNING_FILES entry reads 40 and the set is derived
           !line.includes("toHaveLength\\("),
       )
       .join("\n");
-    if (!/toHaveLength\(39\)|\.toBe\(\s*39\s*,?\s*\)/su.test(text)) {
-      findings.push(`${path}: no family-count pin 39`);
+    if (!/toHaveLength\(40\)|\.toBe\(\s*40\s*,?\s*\)/su.test(text)) {
+      findings.push(`${path}: no family-count pin 40`);
     }
     if (
-      /toHaveLength\((?:2[3-8]|3[0-8])\)|\.toBe\(\s*(?:2[3-8]|3[0-8])\s*,?\s*\)/su.test(current)
+      /toHaveLength\((?:2[3-9]|3[0-9])\)|\.toBe\(\s*(?:2[3-9]|3[0-9])\s*,?\s*\)/su.test(current)
     ) {
       findings.push(`${path}: current-value pin 23-38 survives`);
     }
@@ -188,28 +190,28 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
     expect(failures).toEqual([]);
   });
 
-  test("operators, metrics (index 22 of 39), loop, install, provider, push, state, decisions, contract, preflight, sync, context, step, workflow and review hold the shifted tail", () => {
-    expect(read("tests/structure/supervision-mounting.test.ts")).toContain("among 39 families");
+  test("operators, metrics (index 22 of 40), loop, install, provider, push, state, decisions, contract, preflight, sync, context, step, workflow and review hold the shifted tail", () => {
+    expect(read("tests/structure/supervision-mounting.test.ts")).toContain("among 40 families");
     expect(read("tests/structure/metrics-mounting.test.ts")).toContain(
-      "metrics mounts at index 22 of 39",
+      "metrics mounts at index 22 of 40",
     );
     expect(read("tests/structure/install-conformance.test.ts")).toContain(
-      'expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("workflow")',
+      'expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("review")',
     );
     expect(read("tests/structure/install-conformance.test.ts")).toContain(
-      'expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("review")',
+      'expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("obligation")',
     );
     expect(read("tests/behaviour/install-family-surface.test.ts")).toContain(
-      'expect(families.at(-10)).toBe("push")',
+      'expect(families.at(-11)).toBe("push")',
     );
     expect(read("tests/behaviour/install-family-surface.test.ts")).toContain(
-      'expect(families.at(-2)).toBe("workflow")',
+      'expect(families.at(-2)).toBe("review")',
     );
     expect(read("tests/behaviour/install-family-surface.test.ts")).toContain(
-      'expect(families.at(-1)).toBe("review")',
+      'expect(families.at(-1)).toBe("obligation")',
     );
     expect(read("tests/structure/install-conformance.test.ts")).toContain(
-      'expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("push")',
+      'expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("push")',
     );
   });
 
@@ -219,14 +221,14 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
       const text = read(path);
       if (text.includes("2[3456789]")) failures.push(`${path}: stale class is not widened`);
       if (text.includes("toHaveLength\\(2[")) {
-        if (!text.includes("2[3-8]") || !text.includes("3[0-8]")) {
+        if (!text.includes("2[3-9]") || !text.includes("3[0-9]")) {
           failures.push(`${path}: stale class is not the widened 23 to 38`);
         }
       }
       if (
         text.includes("stale family-count pin") &&
         !(
-          (text.includes("2[3-8]") && text.includes("3[0-8]")) ||
+          (text.includes("2[3-9]") && text.includes("3[0-9]")) ||
           text.includes("[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]")
         )
       ) {

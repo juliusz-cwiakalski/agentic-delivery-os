@@ -330,3 +330,20 @@ export {
   readTelemetryDirectory,
   readTelemetryFilePath,
 } from "./read-telemetry-store.js";
+// The obligation mutation's host adapter (GH-437 F-06; AC-09, DEC-09, OQ-04):
+// the tree copy and fault application, the policy port inside the copy, the
+// fault-set read under `.jaiship/mutation/` and the host-local result store.
+export {
+  createMutationPolicyRunner,
+  createNodeMutationStore,
+  createNodeMutationTree,
+  type MutationFaultSetParser,
+  type MutationFaultSetRead,
+  type MutationPolicyRunnerOptions,
+  type MutationStore,
+  type MutationStoreAppend,
+  type MutationStoreFailureCode,
+  type MutationStoreRead,
+  mutationStorePath,
+  readMutationFaultSet,
+} from "./mutation-runner.js";
