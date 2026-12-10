@@ -100,3 +100,14 @@ notes:
       cmd-answer-suite, which names the existing blockers-change-arm file.
     type: retro
     date: "2026-12-10"
+  - text: >-
+      Readiness iteration 2 (revision 10): READY, round 2 pass, all seven
+      round-1 findings closed by the revision. Three non-blocking findings were
+      raised and are absorbed by the contract wording: RFIND-08 (DEC-05/NG-06
+      contradicted the temporary git harness), RFIND-09 (DEC-04/scope-boundary
+      contradicted the commitlintExecFileRunner export and pin update), RFIND-10
+      (AC-05 column counts vs the Answer prefix). Delivery is cleared; the
+      preflight fold still cannot record completion because #473 is open, under
+      the recorded GH-410/DEC-12 waiver.
+    type: info
+    date: "2026-12-10"
