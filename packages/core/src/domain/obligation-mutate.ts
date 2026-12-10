@@ -126,10 +126,7 @@ export const parseMutationFaultSet = (
   const parsed: MutationFault[] = [];
   for (const [index, entry] of mutations.entries()) {
     if (!isRecord(entry)) {
-      return refusal(
-        "change.schema.invalid",
-        `mutations[${String(index)}] is not a mapping`,
-      );
+      return refusal("change.schema.invalid", `mutations[${String(index)}] is not a mapping`);
     }
     const path = entry.path;
     const find = entry.find;

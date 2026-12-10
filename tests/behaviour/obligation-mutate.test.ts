@@ -24,10 +24,7 @@ import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import type {
-  ContractDocument,
-  ContractYamlPort,
-} from "../../packages/core/src/contracts/index";
+import type { ContractDocument, ContractYamlPort } from "../../packages/core/src/contracts/index";
 import { FALLBACK_INVOCATION_CODE } from "../../packages/core/src/contracts/index";
 import {
   createNodeMutationStore,
@@ -279,7 +276,12 @@ describe("TC-09 the mutation runs in a copy and leaves the source unchanged", ()
         ...runtimeOf(facts),
         policy: createMutationPolicyRunner({
           decide: decideCommandPolicy,
-          spawn: async () => ({ stdout: "the fault is invisible", stderr: "", status: 0, timedOut: false }),
+          spawn: async () => ({
+            stdout: "the fault is invisible",
+            stderr: "",
+            status: 0,
+            timedOut: false,
+          }),
           environment: { PATH: "/usr/bin:/bin" },
         }),
       };

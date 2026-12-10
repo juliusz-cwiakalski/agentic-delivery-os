@@ -48,7 +48,10 @@ import {
 } from "./command-policy-runner.js";
 
 /** The typed failure the tree raises; the domain carries its code and detail. */
-const mutationTreeError = (code: string, detail: string): Error & {
+const mutationTreeError = (
+  code: string,
+  detail: string,
+): Error & {
   readonly code: string;
   readonly detail: string;
 } => {
@@ -332,10 +335,7 @@ export const mutationStorePath = (stateRoot: string, changeRef: string): string 
  * missing state root refuses the append and a malformed line is skipped on read,
  * so one damaged record never hides the rest.
  */
-export const createNodeMutationStore = (
-  stateRoot: string,
-  changeRef: string,
-): MutationStore => {
+export const createNodeMutationStore = (stateRoot: string, changeRef: string): MutationStore => {
   const path = mutationStorePath(stateRoot, changeRef);
   return {
     path,

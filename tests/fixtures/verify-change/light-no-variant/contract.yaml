@@ -21,9 +21,24 @@ decisions:
   openQuestions: []
 proofs:
   obligations:
-    - { id: "PROOF-01", criterion: "AC-01", establishes: "The fixture parses.", observable: "The parsed document.", predicate: "The parse is ok.", method: "test", notProven: "Nothing.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true }
+    - {
+        id: "PROOF-01",
+        criterion: "AC-01",
+        establishes: "The fixture parses.",
+        observable: "The parsed document.",
+        predicate: "The parse is ok.",
+        method: "test",
+        notProven: "Nothing.",
+        test: "TC-01",
+        expectedOnBase: "green",
+        requiredForMerge: true,
+      }
   tests:
-    - { id: "TC-01", path: "tests/behaviour/verify-change-shape-variant.test.ts", case: "the light fixture classifies as the lite set" }
+    - {
+        id: "TC-01",
+        path: "tests/behaviour/verify-change-shape-variant.test.ts",
+        case: "the light fixture classifies as the lite set",
+      }
 work:
   phases:
     - id: "PH-01"

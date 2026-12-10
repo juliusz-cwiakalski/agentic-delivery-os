@@ -11,10 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  PROMPT_REQUIRED_COMMANDS,
-  runEntrypoint,
-} from "../../packages/cli/src/entrypoint";
+import { PROMPT_REQUIRED_COMMANDS, runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { allHelpEntries, helpEntryFor } from "../../packages/cli/src/help";
 import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
 import type { CommandProgram } from "../../packages/cli/src/index";

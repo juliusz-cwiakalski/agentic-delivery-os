@@ -1605,9 +1605,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   m6PageEntry("obligation")(
     ["obligation"],
     "Copy the tree, apply a declared fault set and run one obligation under the command policy, recording one host-local result",
-    [
-      "<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer",
-    ],
+    ["<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer"],
     [
       ["--id PROOF-<nn>", "The stored proof obligation the mutation runs"],
       [

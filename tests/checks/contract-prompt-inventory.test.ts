@@ -144,9 +144,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(workflowEntry?.seeAlso).toEqual([`${M6_ROOT}/workflow.md`]);
     const reviewEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "review");
     expect(reviewEntry?.seeAlso).toEqual([`${M6_ROOT}/review.md`]);
-    const obligationEntry = allHelpEntries().find(
-      (entry) => entry.path.join(" ") === "obligation",
-    );
+    const obligationEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "obligation");
     expect(obligationEntry?.seeAlso).toEqual([`${M6_ROOT}/obligation.md`]);
 
     // 7. The two conformance scans are green in the final state.

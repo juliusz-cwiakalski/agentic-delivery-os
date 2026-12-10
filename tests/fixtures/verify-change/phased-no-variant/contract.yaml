@@ -14,16 +14,35 @@ goal:
     interfaces: []
   nonGoals: []
 criteria:
-  - { id: "AC-01", type: "example", statement: "The phased fixture parses and its three phases run." }
+  - {
+      id: "AC-01",
+      type: "example",
+      statement: "The phased fixture parses and its three phases run.",
+    }
 facts: []
 decisions:
   taken: []
   openQuestions: []
 proofs:
   obligations:
-    - { id: "PROOF-01", criterion: "AC-01", establishes: "The fixture parses.", observable: "The parsed document.", predicate: "The parse is ok.", method: "test", notProven: "Nothing.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true }
+    - {
+        id: "PROOF-01",
+        criterion: "AC-01",
+        establishes: "The fixture parses.",
+        observable: "The parsed document.",
+        predicate: "The parse is ok.",
+        method: "test",
+        notProven: "Nothing.",
+        test: "TC-01",
+        expectedOnBase: "green",
+        requiredForMerge: true,
+      }
   tests:
-    - { id: "TC-01", path: "tests/behaviour/verify-change-shape-variant.test.ts", case: "the phased fixture classifies as the full set" }
+    - {
+        id: "TC-01",
+        path: "tests/behaviour/verify-change-shape-variant.test.ts",
+        case: "the phased fixture classifies as the full set",
+      }
 work:
   phases:
     - id: "PH-01"

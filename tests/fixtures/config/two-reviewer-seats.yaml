@@ -12,8 +12,10 @@ provider:
       delivery:
         seats:
           reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
-          reviewer-second: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
+          reviewer-second:
+            { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
       equal-models:
         seats:
           reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
-          reviewer-second: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          reviewer-second:
+            { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
