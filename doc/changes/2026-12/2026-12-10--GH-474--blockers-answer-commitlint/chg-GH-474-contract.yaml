@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
@@ -42,7 +42,7 @@ criteria:
       - {input: "an 1181-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
       - {input: "a 1200-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
       - {input: "a 5000-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
-      - {input: "a single 250-character token", expected: "answer lines of 92, 100 and 58 columns, body 272 characters, no marker, valid"}
+      - {input: "a single 250-character token", expected: "token segments of 92, 100 and 58 characters rendered as lines of 100, 100 and 58 columns, body 272 characters, no marker, valid"}
       - {input: "an answer with an embedded blank line", expected: "no blank line and no run of two whitespace characters in the body, every line at most 100 columns, valid"}
   - {id: "AC-06", type: "example", statement: "Given the answer commit path, when the delivered behaviour suite runs, then named cases drive a long answer and a punctuation-and-newline answer through the delivered write transaction over the real commit port and the real probe, and assert the question no longer lists as open."}
 facts:
