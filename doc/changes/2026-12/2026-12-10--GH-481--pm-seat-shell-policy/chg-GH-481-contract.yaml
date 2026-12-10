@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-481"
-revision: 3
+revision: 4
 generatedBy: "contract set@0.1.0"
 title: "Declare the PM seat's shell policy in the delivered definition"
 kind: "feature"
@@ -71,7 +71,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "declare the PM seat's shell policy and its checks"
+      title: "Declare the PM seat's shell policy and its checks"
       goal: "The pm definition carries the one authoritative policy, the project config agrees, and the golden and checks move with it."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
@@ -81,6 +81,7 @@ work:
         - "tests/checks/agent-declaration-surface.test.ts"
         - "tests/checks/harness-lane-containment.test.ts"
         - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
+        - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-pm-notes.yaml"
       steps:
         - id: "PH-01-S01"
           action: "Author the pm definition's permissions list and remove the contradicting project-config tool policy"
@@ -95,6 +96,7 @@ work:
             - "tests/checks/agent-declaration-surface.test.ts"
             - "tests/checks/harness-lane-containment.test.ts"
             - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
+            - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-pm-notes.yaml"
           verify: [{cite: "declaration"}]
       verify: [{cite: "declaration"}, {cite: "containment"}]
       dependsOn: []
@@ -102,7 +104,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "reconcile the current truth and the installed-operator note"
+      title: "Reconcile the current truth and the installed-operator note"
       goal: "The spec page, the inventory row and the installed-operator note state the seat's authority and its refusals without claiming containment, and the change carries a changeset."
       criteria: ["AC-05", "AC-07"]
       paths:
