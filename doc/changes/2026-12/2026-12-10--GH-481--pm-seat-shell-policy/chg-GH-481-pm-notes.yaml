@@ -37,6 +37,9 @@ notes:
   - text: "Review round 3 PASS and definition of done met. The reviewer closed RFIND-12 after the dispatch/closeout transcripts and the revision-7 contract; all 14 findings are accepted, resolved or closed, and `jaiship review finding list` reports `definition of done met`. Contract revision 7 is the final stored contract. The typed fold was reopened to `contract` for the material finding and now reports `preflight`; the preflight guard is blocked by the `typed-block: skipped` fact (the GH-473-shaped limitation), so the delivery/review/gates/dod/pr completions are not claimed even though the DoD view is met."
     type: info
     date: "2026-12-10"
+  - text: "Pull request opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/492 against main-tools, head f5c8d42e0b33328656c43e28711d91278dde8d8b. One CI read on that head: pending at the read, with `TS repository invariants` success, `TS commitlint` success, `TS tests`/`TS aggregate check`/`Bash test suites` in progress and no failure. The CEO verifies and merges; this lane stops at PR-open."
+    type: info
+    date: "2026-12-10"
   - text: "Retro — red-smoke stop collateral (2026-12-10). After the H timeout, a stop loop matched `pnpm check`/`opencode run --agent pm` process-wide instead of by parentage and TERM'd the GH-437 lane's `pnpm check` (the parallel GH-437 worktree, about 1492 s elapsed) and a `jaiship dispatch GH-481 --resume-prompt` process. No file in either worktree was edited; the damage is process termination only. GH-437 must re-run its gate. Lesson: a stop must target the runner's own child PID or parentage, never a process-name match shared with a parallel lane. This lane's own gate battery was not running at the time."
     type: retro
     date: "2026-12-10"
