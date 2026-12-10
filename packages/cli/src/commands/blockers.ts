@@ -40,6 +40,7 @@ import {
   type BlockerQuestionRecord,
   type BrandIdentity,
   type ChangeOpenItemsDocument,
+  DOMAIN_KINDS,
   FALLBACK_INVOCATION_CODE,
   type StateResult,
 } from "@delivery-os/core/contracts";
@@ -359,8 +360,20 @@ const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
 const isChangeRef = (value: string | undefined): value is string =>
   value !== undefined && CHANGE_REF.test(value);
 
+/**
+ * The declared kind of one change-arm refusal code (API-02).
+ *
+ * The code's first segment names the family when it is a member of
+ * `DOMAIN_KINDS`; every other code keeps the change arm's own kind, so a code
+ * with no declared row stays contained by the delivered classifier.
+ */
+const declaredKindOf = (code: string): string => {
+  const [prefix = ""] = code.split(".");
+  return (DOMAIN_KINDS as readonly string[]).includes(prefix) ? prefix : "change";
+};
+
 const changeFailure = (code: string, summary: string): BlockerFailure => ({
-  error: { kind: "change", code, summary },
+  error: { kind: declaredKindOf(code), code, summary },
 });
 
 const changeRead = (
