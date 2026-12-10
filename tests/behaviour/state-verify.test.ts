@@ -296,13 +296,19 @@ describe("AC-04 state verify reports corruption through the shipped entrypoint",
       expect(lines).toHaveLength(5);
       const record = JSON.parse(lines[2] as string) as {
         checksum: string;
-        payload: Record<string, unknown>;
+        payload: { measurableOutcome?: string };
       };
-      // Same-size payload mutation with the original checksum left in place.
-      const outcome = String(record.payload.outcome ?? "");
-      record.payload.outcome = `${outcome.slice(0, -1)}X`;
+      const outcome = record.payload.measurableOutcome;
+      if (typeof outcome !== "string") throw new Error("fixture record has no measurableOutcome");
+      // Same-size payload mutation with the original checksum left in place: the
+      // ledger byte size is unchanged, so only an explicit verify can see it.
+      record.payload.measurableOutcome = `${outcome.slice(0, -1)}X`;
       lines[2] = JSON.stringify(record);
-      writeFileSync(ledger, `${lines.join("\n")}\n`);
+      const tampered = `${lines.join("\n")}\n`;
+      expect(Buffer.byteLength(tampered, "utf8")).toBe(
+        Buffer.byteLength(readFileSync(ledger, "utf8"), "utf8"),
+      );
+      writeFileSync(ledger, tampered);
       const before = digestOf(ledger);
 
       const run = await invoke(root, ["state", "verify", "--json"]);
