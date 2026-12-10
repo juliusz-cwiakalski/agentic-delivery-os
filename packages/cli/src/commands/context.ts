@@ -14,6 +14,7 @@ import {
   type ContextBundleTicket,
   contextSectionValues,
   readContextSection,
+  selectBundleSections,
 } from "@delivery-os/core";
 import {
   CONTEXT_BUNDLE_ROLES,
@@ -118,6 +119,12 @@ const refOf = (
   positionals: readonly string[],
 ): string | undefined => positionals[1] ?? stringFlag(flags, "--ref");
 
+/**
+ * Build one command input. The tracker read is paid only when the served
+ * section set includes the ticket: an on-demand fetch of `goal` or `flags` is a
+ * local read, and a runner bundle (whose mandatory set omits the ticket) never
+ * opens a tracker connection.
+ */
 const bundleInputOf = async (
   runtime: ContextCommandRuntime,
   document: ContractDocument,
@@ -125,8 +132,9 @@ const bundleInputOf = async (
   role: ContextBundleRole,
   phase: string | undefined,
   flags: readonly string[],
+  includeTicket: boolean,
 ): Promise<ContextBundleBuildInput> => {
-  const ticket = await runtime.ticket?.(ref);
+  const ticket = includeTicket ? await runtime.ticket?.(ref) : undefined;
   const handover = phase === undefined ? undefined : runtime.handover?.(ref, phase);
   return {
     document,
@@ -157,8 +165,17 @@ const bundleHandler = async (
   const read = runtime.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
+  const servesTicket = selectBundleSections(role, read.document, phase).includes("ticket");
   const bundle: ContextBundleDocument = buildContextBundle(
-    await bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(
+      runtime,
+      read.document,
+      ref,
+      role,
+      phase,
+      read.document.flags.active,
+      servesTicket,
+    ),
   );
   const warning = readWarning(
     runtime.appendRead?.(
@@ -206,8 +223,17 @@ const getHandler = async (
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
   const reason = stringFlag(flags, "--reason") ?? "on-demand fetch";
+  const servesTicket = section === "ticket" || section.startsWith("ticket.");
   const values = contextSectionValues(
-    await bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(
+      runtime,
+      read.document,
+      ref,
+      role,
+      phase,
+      read.document.flags.active,
+      servesTicket,
+    ),
   );
   const found = readContextSection(values, section);
   if (!found.ok) return changeFailure("change.schema.invalid", found.reason);

@@ -18,6 +18,7 @@ import {
   buildReviewVerdict,
   buildVerdictClosures,
   definitionOfDoneOf,
+  deriveCapsuleEventKey,
   findFinding,
   foldFindings,
   isLargeChange,
@@ -428,6 +429,41 @@ const transitionHandler = async (
   };
 };
 
+/**
+ * The reviewer round a further verdict would record: one past the latest round
+ * the reviewer has a verdict on, or the first round when none is recorded.
+ *
+ * The verdict payload keeps its declared fields (DEC-18), so the reader is read
+ * from the event identity the verdict builder keys — never from a payload field
+ * that would be a second, drifting source of the round.
+ */
+const nextReviewerRound = (events: readonly CapsuleEvent[], changeRef: string): number => {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  const verdictKeyOf = (round: number, verdict: string): string =>
+    deriveCapsuleEventKey([
+      changeRef,
+      "review.verdict",
+      "reviewer",
+      "round",
+      String(round),
+      verdict,
+    ]);
+  let latest = 0;
+  for (const event of events) {
+    if (event.kind !== "review.verdict" || !isRecord(event.payload)) continue;
+    const round = event.payload.iteration;
+    if (typeof round !== "number" || !Number.isInteger(round) || round < 1) continue;
+    if (
+      event.eventKey === verdictKeyOf(round, "pass") ||
+      event.eventKey === verdictKeyOf(round, "fail")
+    ) {
+      latest = Math.max(latest, round);
+    }
+  }
+  return latest + 1;
+};
+
 const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<string, unknown> => {
   const inputs = readInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
@@ -444,7 +480,7 @@ const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<s
           ...(finding.route === undefined ? {} : { route: finding.route }),
         })),
       ),
-      nextCommand: `review verdict ${changeRef} --reader reviewer --round 1 --verdict pass`,
+      nextCommand: `review verdict ${changeRef} --reader reviewer --round ${String(nextReviewerRound(inputs.events, changeRef))} --verdict pass`,
     },
   };
 };

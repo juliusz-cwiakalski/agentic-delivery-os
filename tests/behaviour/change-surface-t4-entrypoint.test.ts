@@ -2,26 +2,34 @@
  * TC-30 (GH-437 AC-06, AC-14; PROOF-30) — the new surface answers through the
  * shipped entrypoint over the production composition in a scratch repository.
  *
- * Three arms drive `runEntrypoint` over `createProductionComposer` with no
- * handler call of their own: `contract classify` proposes and writes nothing,
- * `lint change` reads the surface map at the merge base and raises
+ * The arms drive `runEntrypoint` over `createProductionComposer` with no handler
+ * call of their own: `contract classify` proposes and writes nothing, `lint
+ * change` reads the surface map at the merge base and raises
  * `change.map.protected` on a protected touch, and `obligation mutate` refuses a
- * non-reviewer role and records one host-local result for the reviewer. The
- * fourth arm drives the shipped entrypoint over the same production program with
- * a deterministic tracker read injected through the delivered `context`
- * definition, so a light change's coder bundle refuses an uncovered card and
- * exits non-zero without a credential or a network call.
+ * non-reviewer role and records one host-local result for the reviewer. Two arms
+ * prove the shipped composition's own wiring: `review finding add` records the
+ * process finding on an unflagged mapped surface, and the shipped ticket read
+ * carries the ticket (a card that leaves a check uncovered refuses) while a
+ * non-ticket section fetch opens no tracker read. One arm overrides the delivered
+ * `context` definition to prove the pure bundle's refusal without composition.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import * as coreRuntime from "@delivery-os/core";
+import {
+  emitContractDocument,
+  parseProjectIdentityMarker,
+  projectStateRoot,
+} from "@delivery-os/core";
 import type { BrandIdentity, CapsuleEvent, ContractDocument } from "@delivery-os/core/contracts";
 import { parseDocument } from "yaml";
 import { createContextCommandDefinition } from "../../packages/cli/src/commands/context";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  createProductionComposer,
+  type ProductionCompositionFacts,
+} from "../../packages/cli/src/production";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
@@ -207,7 +215,7 @@ afterEach(() => {
   }
 });
 
-const buildProbe = async (): Promise<Probe> => {
+const buildProbe = async (overrides: Partial<ProductionCompositionFacts> = {}): Promise<Probe> => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   process.env.GIT_AUTHOR_NAME = "GH-437 fixture";
@@ -231,7 +239,7 @@ const buildProbe = async (): Promise<Probe> => {
     join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
     join(repo, "doc", "planning", "concepts", "id-prefix-register.yaml"),
   );
-  const canonical = coreRuntime.emitContractDocument(documentOf(CONTRACT));
+  const canonical = emitContractDocument(documentOf(CONTRACT));
   mkdirSync(join(repo, FOLDER), { recursive: true });
   writeFileSync(join(repo, FOLDER, `chg-${REF}-contract.yaml`), canonical, "utf8");
   writeFileSync(join(repo, FOLDER, `chg-${REF}-pm-notes.yaml`), PM_NOTES, "utf8");
@@ -271,17 +279,15 @@ const buildProbe = async (): Promise<Probe> => {
     workingName: brand.binaryName,
     processId: 4242,
     signalHost: { once: () => undefined, removeListener: () => undefined },
+    ...overrides,
   })(brand, { command: "contract", groupScoped: false });
-  const marker = coreRuntime["parseProjectIdentityMarker"](
+  const marker = parseProjectIdentityMarker(
     readFileSync(join(repo, ".git", "project-identity.json"), "utf8"),
   );
   if (marker === undefined) throw new Error("the project identity marker did not parse");
-  mkdirSync(
-    coreRuntime["projectStateRoot"](join(home, brand.stateDirectoryName), marker.cloneKey),
-    {
-      recursive: true,
-    },
-  );
+  mkdirSync(projectStateRoot(join(home, brand.stateDirectoryName), marker.cloneKey), {
+    recursive: true,
+  });
   root = repo;
   return { root: repo, program: program as CommandProgram, brand };
 };
@@ -319,6 +325,54 @@ const errorOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.error ?? {}) as Record<string, unknown>;
 
 const gitStatus = (repo: string): string => git(repo, ["status", "--porcelain"]);
+
+type ProviderReply = { readonly status: number; readonly body: unknown };
+
+/**
+ * A recording provider transport: the shipped ticket read runs unchanged over
+ * synthetic provider bytes, so the probe needs no credential and no network.
+ */
+const ticketTransport = (
+  calls: string[],
+  block: () => string,
+): { readonly send: (request: { readonly url: string }) => Promise<ProviderReply> } => ({
+  send: async (request) => {
+    calls.push(request.url);
+    if (request.url.includes("/issues/901/comments?")) {
+      return { status: 200, body: [{ id: 1, body: block(), user: { login: "probe" } }] };
+    }
+    if (request.url.includes("/issues/901/dependencies/")) {
+      return { status: 200, body: [] };
+    }
+    if (/\/issues\/901$/u.test(request.url)) {
+      return {
+        status: 200,
+        body: {
+          number: 901,
+          title: `${REF}: the probe`,
+          state: "open",
+          labels: [],
+          updated_at: "2026-12-08T10:00:00Z",
+        },
+      };
+    }
+    return { status: 404, body: {} };
+  },
+});
+
+const typedBlock = (...statements: readonly string[]): string =>
+  [
+    "```typed-block",
+    ...statements.flatMap((statement, index) => [
+      `- id: CHK-0${String(index + 1)}`,
+      `  statement: ${statement}`,
+    ]),
+    "```",
+  ].join("\n");
+
+const syntheticCredentials = {
+  resolve: () => ({ ok: true as const, material: { value: "synthetic-ticket-read" } }),
+};
 
 describe("TC-30 the new surface answers through the shipped entrypoint", () => {
   test("contract classify proposes and writes no byte, and lint change reads the merge-base map", async () => {
@@ -405,7 +459,7 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
         ref,
         folder: join(probe.root, FOLDER),
         file: join(probe.root, FOLDER, `chg-${REF}-contract.yaml`),
-        text: coreRuntime.emitContractDocument(documentOf(CONTRACT)),
+        text: emitContractDocument(documentOf(CONTRACT)),
         document: documentOf(CONTRACT),
       }),
       // A deterministic tracker read, injected so the probe needs no
@@ -434,5 +488,97 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
     expect(bundle?.header?.shape).toBe("light");
     expect(bundle?.refusal?.code).toBe("change.coverage.missing");
     expect(bundle?.refusal?.check).toBe(uncovered.id);
+  }, 180_000);
+
+  test("the shipped composition reads the ticket and a goal fetch opens no tracker read", async () => {
+    const calls: string[] = [];
+    let block = typedBlock("the probe runs", "the import takes the same flag");
+    const probe = await buildProbe({
+      githubTransport: ticketTransport(calls, () => block),
+      credentials: syntheticCredentials,
+      repositoryFacts: { originUrl: "https://github.com/jaiship/probe.git" },
+    });
+
+    // The shipped `readContextTicket` carries the typed block; a card that
+    // leaves CHK-02 without an obligation refuses the light coder bundle.
+    const refused = await run(probe, [
+      "context",
+      "bundle",
+      REF,
+      "--for",
+      "coder",
+      "--phase",
+      "PH-01",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    const refusedBundle = dataOf(refused).bundle as
+      | { header?: { shape?: string }; refusal?: { code?: string; check?: string } }
+      | undefined;
+    expect(refusedBundle?.header?.shape).toBe("light");
+    expect(refusedBundle?.refusal?.code).toBe("change.coverage.missing");
+    expect(refusedBundle?.refusal?.check).toBe("CHK-02");
+    expect(calls.some((url) => url.includes("/issues/901"))).toBe(true);
+
+    // A covering card serves the bundle with the ticket among its sections.
+    block = typedBlock("the probe runs");
+    const served = await run(probe, [
+      "context",
+      "bundle",
+      REF,
+      "--for",
+      "coder",
+      "--phase",
+      "PH-01",
+    ]);
+    expect({ exit: served.exitCode, stderr: served.stderr }).toEqual({ exit: 0, stderr: "" });
+    const servedBundle = dataOf(served).bundle as
+      | { sections?: readonly string[]; refusal?: unknown }
+      | undefined;
+    expect(servedBundle?.refusal).toBeUndefined();
+    expect(servedBundle?.sections).toContain("ticket");
+
+    // The on-demand fetch is a local read: a goal fetch performs no tracker read.
+    const before = calls.length;
+    const fetched = await run(probe, [
+      "context",
+      "get",
+      REF,
+      "--section",
+      "goal",
+      "--role",
+      "coder",
+    ]);
+    expect({ exit: fetched.exitCode, stderr: fetched.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(dataOf(fetched).section).toBe("goal");
+    expect(calls.length).toBe(before);
+  }, 180_000);
+
+  test("the shipped composition records the process finding on an unflagged mapped surface", async () => {
+    const probe = await buildProbe();
+    const outcome = await run(probe, [
+      "review",
+      "finding",
+      "add",
+      REF,
+      "--category",
+      "code",
+      "--materiality",
+      "material",
+      "--raised-by",
+      "reviewer",
+      "--round",
+      "1",
+      "--summary",
+      "the projection touches a mapped surface the contract does not flag",
+      "--path",
+      "packages/core/src/state/projection.ts",
+    ]);
+    expect({ exit: outcome.exitCode, stderr: outcome.stderr }).toEqual({ exit: 0, stderr: "" });
+    const processFinding = dataOf(outcome).processFinding as
+      | { category?: string; flag?: string; command?: string }
+      | undefined;
+    expect(processFinding?.category).toBe("process");
+    expect(processFinding?.flag).toBe("data");
+    expect(String(processFinding?.command)).toContain("contract classify");
   }, 180_000);
 });

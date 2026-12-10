@@ -437,6 +437,24 @@ notes:
       fixture commits."
     type: info
     date: "2026-12-10"
+  - text: "Review round 2 returned pass and closed RFIND-20, RFIND-21, RFIND-22, RFIND-23
+      and RFIND-24 at their remediated locations (verified against source, not the resolve
+      notes): the verdict identity now carries the reader and round 2 landed where round 1
+      was refused, the production composition supplies both the unflagged-surface read and
+      the ticket read, the coverage proposal coexists with the path proposal, and the
+      registry records the family as delivered. The reviewer also ran the whole structure
+      and checks battery with commit.gpgsign neutralised: 4382 tests over 477 files, zero
+      failures, which covers every pin and baseline move. Four new useful findings stand
+      and are being remediated rather than accepted because two are quality regressions
+      this lane introduced: RFIND-26 (the new entrypoint test reads the retired identifiers
+      through bracket strings, which defeats the new-code-naming fence and adds two biome
+      warnings), RFIND-27 (review.ts hardcodes round 1 in the definition-of-done next
+      command, which would now write a false capsule fact), RFIND-28 (context get awaits
+      the ticket read, so a section fetch opens three HTTPS connections per call), and
+      RFIND-25 (both new production wirings are untested). The commit-range gate passed:
+      146 commits, 0 offending."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
@@ -603,5 +621,29 @@ notes:
       owns. No authority, permission, merge-policy or workflow change; no private
       content; nothing outside PH-07's declared paths; #473, #474, #472, #475 and #378
       are untouched."
+    type: info
+    date: "2026-12-10"
+  - text: "Round-2 remediation (delivery) closed the four useful findings. RFIND-26:
+      the entrypoint probe reads parseProjectIdentityMarker and projectStateRoot back
+      through named imports and one persisted-name-pin baseline entry states the pin,
+      so the fence sees what it allows; measured with the check's own
+      findRetiredIdentifiers, the named form carries 4 occurrences of the 2 retired
+      identifiers, the bracket form carries 0, scanNaming reports 4 without the entry
+      and 0 with it, and biome reports no warning. RFIND-27: review finding list names
+      the round after the latest reviewer verdict, read from the DEC-18 event identity
+      so the delivered payload keeps its fields; a pre-code-reader verdict does not
+      advance it and the reviewer's round 1 names round 2. RFIND-28: context get reads
+      the ticket only when it serves the ticket section, so goal and flags answer with
+      a throwing ticket port and the shipped composition opens no tracker read for a
+      goal fetch (the recording transport's call count is unchanged). RFIND-25: the
+      shipped production wirings are now proved through the entrypoint - review finding
+      add on an unflagged mapped surface records the process finding (flag data), and
+      the shipped ticket read carries the ticket and refuses a card that leaves CHK-02
+      uncovered. Gates: pnpm typecheck exit 0; pnpm check:boundaries exit 0;
+      new-code-naming 0 violations over 2981 files and 60 baseline entries; biome lint
+      and format clean on every touched file; the eleven touched context, review and
+      entrypoint suites 61 pass, and the two new-code-naming suites 33 pass. This
+      commit lands it. No authority, permission, merge-policy or decision-policy
+      change; no private content; #473, #474, #472, #475 and #378 are untouched."
     type: info
     date: "2026-12-10"

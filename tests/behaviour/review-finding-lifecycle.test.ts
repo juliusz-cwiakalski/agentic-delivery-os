@@ -141,6 +141,30 @@ describe("TC-16 an illegal status transition appends nothing", () => {
     ]);
   });
 
+  test("the list's next command names the reviewer round after the latest reviewer verdict", async () => {
+    const h = harness();
+    // Only the pre-code reader has a verdict: the reviewer is still on round 1.
+    await run(h, ["verdict", "GH-999"], {
+      "--reader": "pre-code-reader",
+      "--round": "1",
+      "--verdict": "fail",
+    });
+    const first = await run(h, ["finding", "list", "GH-999"]);
+    expect((first.data as Record<string, unknown>).nextCommand).toBe(
+      "review verdict GH-999 --reader reviewer --round 1 --verdict pass",
+    );
+    // The reviewer's round 1 lands: the next command names round 2.
+    await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "fail",
+    });
+    const second = await run(h, ["finding", "list", "GH-999"]);
+    expect((second.data as Record<string, unknown>).nextCommand).toBe(
+      "review verdict GH-999 --reader reviewer --round 2 --verdict pass",
+    );
+  });
+
   test("a verdict's identity carries the reader, so two readers at one round never collide", () => {
     // DEC-18: the reviewer's round-1 fail must not replay the pre-code reader's
     // round-1 fail; the identity includes the reader beside the round and the

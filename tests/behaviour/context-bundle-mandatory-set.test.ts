@@ -14,6 +14,10 @@ import {
   buildContextBundle,
   selectBundleSections,
 } from "../../packages/core/src/domain/context-bundle";
+import {
+  type ContextCommandRuntime,
+  createContextCommandDefinition,
+} from "../../packages/cli/src/commands/context";
 import { parseContractValue } from "../../packages/core/src/domain/contract-document";
 
 const basePhase = (overrides: Partial<ContractWorkPhase> = {}): ContractWorkPhase => ({
@@ -198,5 +202,75 @@ describe("DEC-21 contextFor is parsed as the schema accepts it", () => {
       flags: { active: [], removed: [], risks: [] },
     });
     expect(parsed.ok).toBe(false);
+  });
+});
+
+describe("the tracker read is paid only when the served set includes the ticket", () => {
+  const runtimeWith = (ticket?: ContextCommandRuntime["ticket"]): ContextCommandRuntime => ({
+    read: (ref) => ({
+      ok: true,
+      ref,
+      folder: "folder",
+      file: "file",
+      text: "",
+      document: makeDocument(basePhase()),
+    }),
+    nowIso: () => "2026-12-07T00:00:00.000Z",
+    ...(ticket === undefined ? {} : { ticket }),
+  });
+
+  const invoke = async (
+    runtime: ContextCommandRuntime,
+    flags: Readonly<Record<string, string>>,
+    positionals: readonly string[],
+  ): Promise<Record<string, unknown>> => {
+    const definition = createContextCommandDefinition(runtime);
+    return (await Promise.resolve(
+      definition.handler({ command: "context", flags, argv: [], positionals } as never),
+    )) as Record<string, unknown>;
+  };
+
+  const refusal = (): never => {
+    throw new Error("the ticket port must not be read for a non-ticket section");
+  };
+
+  test("a goal fetch answers with a throwing ticket port", async () => {
+    const result = await invoke(runtimeWith(refusal), { "--section": "goal", "--role": "coder" }, [
+      "get",
+      "GH-436",
+    ]);
+    expect(result.error).toBeUndefined();
+    expect((result.data as Record<string, unknown>).section).toBe("goal");
+  });
+
+  test("a flags fetch answers with a throwing ticket port", async () => {
+    const result = await invoke(
+      runtimeWith(refusal),
+      { "--section": "flags", "--role": "pre-code-reader" },
+      ["get", "GH-436"],
+    );
+    expect(result.error).toBeUndefined();
+    expect((result.data as Record<string, unknown>).section).toBe("flags");
+  });
+
+  test("a runner bundle omits the ticket and reads none", async () => {
+    const result = await invoke(runtimeWith(refusal), { "--for": "runner" }, ["bundle", "GH-436"]);
+    expect(result.error).toBeUndefined();
+    const bundle = (result.data as Record<string, unknown>).bundle as {
+      sections: readonly string[];
+    };
+    expect(bundle.sections).not.toContain("ticket");
+  });
+
+  test("the ticket section still reads the tracker when it is asked for", async () => {
+    const result = await invoke(
+      runtimeWith(() => ({ title: "GH-436: the change", body: "a card", checks: [] })),
+      { "--section": "ticket", "--role": "reviewer" },
+      ["get", "GH-436"],
+    );
+    expect(result.error).toBeUndefined();
+    expect((result.data as Record<string, unknown>).value).toMatchObject({
+      title: "GH-436: the change",
+    });
   });
 });
