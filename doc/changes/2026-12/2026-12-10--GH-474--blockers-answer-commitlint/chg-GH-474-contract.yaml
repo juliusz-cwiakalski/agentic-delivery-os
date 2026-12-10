@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
@@ -48,8 +48,8 @@ criteria:
 facts:
   - {id: "VFACT-01", statement: "The commitlint probe spawns the bare `commitlint` name for its `--edit` lint.",
      check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#createCommitlintProbe", observed: "The check writes the message file and calls `runner(\"commitlint\", [\"--edit\", path], {cwd, timeout})`; the production runner is `execFileRunner` over `execFile`."}}
-  - {id: "VFACT-02", statement: "A failed spawn is mapped to exit status 1 with empty stdout and stderr, so the probe has no error lines to report.",
-     check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#execFileRunner", observed: "The status is `error.code` only when it is a number and 1 otherwise; an `execFile` ENOENT carries a string code, so the result is status 1 with empty output."}}
+  - {id: "VFACT-02", statement: "The production commitlint runner maps a failed spawn to status 1 with empty stdout and stderr and is module-private, so no delivered test exercises that mapping.",
+     check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#execFileRunner", observed: "The status is error.code only when it is a number and 1 otherwise; an execFile ENOENT carries a string code, so the result is status 1 with empty output, and execFileRunner is a module-local const that the file reaches only through createCommitlintProbe."}}
   - {id: "VFACT-03", statement: "An invalid outcome with no reportable line becomes the generic rejection sentence.",
      check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#createCommitlintProbe", observed: "A non-zero status with no stderr and no stdout line returns `{status: \"invalid\", errors: [\"commitlint rejected the message\"]}`."}}
   - {id: "VFACT-04", statement: "The repository configures commitlint, pins the CLI at 21.2.4, and resolves its own binary once installed, while the lane PATH does not guarantee that directory.",
@@ -76,8 +76,8 @@ facts:
      check: {kind: "read", target: "packages/cli/src/commands/blockers.ts#ChangeArmWrite", observed: "`ChangeArmWrite.message` is `{subject, body?}`, while `changeMutation` sends a subject-only message of the form feat(ref): blockers verb for every verb including answer."}}
   - {id: "VFACT-15", statement: "A caller-supplied draft is sanitized and then refused as commit.commitlint-failed with the joined validation errors.",
      check: {kind: "read", target: "packages/core/src/domain/commit-act.ts#resolveMessage", observed: "resolveMessage takes the draft branch: it sanitizes, lints, validates, and returns {ok: false, code: commit.commitlint-failed, detail: validation.errors.join(\"; \")} when the validation fails."}}
-  - {id: "VFACT-16", statement: "The sanitizer collapses a run of two or more whitespace characters and strips foreign tracker refs.",
-     check: {kind: "read", target: "packages/core/src/domain/commit-message.ts#sanitizeCommitMessage", observed: "The body keeps single newlines, collapses `\\n{3,}` to a blank line, applies `stripInventedRefs` and `\\s{2,}` to a single space, so an indented continuation line would rejoin its predecessor."}}
+  - {id: "VFACT-16", statement: "The sanitizer collapses every run of two or more whitespace characters to one space before its newline rule runs, and strips foreign tracker refs.",
+     check: {kind: "read", target: "packages/core/src/domain/commit-message.ts#sanitizeCommitMessage", observed: "stripInventedRefs replaces each tracker ref and then applies .replace(/\\s{2,}/g, \" \").trim(), and sanitizeCommitMessage calls stripInventedRefs before its \\n{3,} replacement, so that replacement can never match: a blank line and an indented continuation both collapse to one space."}}
   - {id: "VFACT-17", statement: "The deterministic validator caps the body by total length and leaves per-line width to commitlint.",
      check: {kind: "read", target: "packages/core/src/domain/commit-message.ts#validateCommitMessage", observed: "The body check is `draft.body.length > COMMIT_MAX_BODY_CHARS`; no per-line length is validated, so the 100-column rule is enforced by the lint verdict alone."}}
   - {id: "VFACT-18", statement: "The workflow family already derives a refusal kind from the code prefix and wraps a generated body at 100 columns.",
