@@ -234,6 +234,12 @@ describe("TC-09 the mutation runs in a copy and leaves the source unchanged", ()
       expect(data.criterion).toBe("AC-01");
       expect(data.occurredAt).toBe(FIXED_NOW);
       expect(String(data.resultPath)).toContain("mutation-results.jsonl");
+      const definition = createObligationCommandDefinition(runtime);
+      const printed = definition.humanText?.(data, { binaryName: "jaiship" } as never);
+      expect(printed).toContain("status: killed");
+      expect(printed).toContain("fault set: default");
+      expect(printed).toContain("bun test src/value.test.ts");
+      expect(printed).toContain(String(data.resultPath));
 
       // One record, and it is the printed one.
       const store = createNodeMutationStore(facts.state, "GH-999");
