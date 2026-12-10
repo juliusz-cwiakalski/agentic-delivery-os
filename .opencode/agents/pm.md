@@ -191,9 +191,10 @@ The lifecycle state is the tool's fold over the change's events; no agent types 
 
 1. Read the state with `jaiship workflow status <workItemRef>` and the next allowed step with `jaiship workflow next <workItemRef>` (state, phase, step, agent, bundle command, guards, and the judgment when the state needs one).
 2. A state's transition is recorded by the tool when its guard passes. There is no typed completion: a state that has not moved means its guard has not passed, so fix the guard and never the record.
-3. The one lifecycle write is `jaiship workflow reopen <workItemRef> <state> --reason RFIND-<nn>|VFACT-<nn>`. The reason is a finding or a verified fact; any other value is refused before the append.
-4. Every write prints the state and the next allowed command. Follow that line instead of inferring the state.
-5. A bare-string `"no commit"` request suppresses a separate artifact commit the PM would otherwise invoke; it never suppresses a typed write, and `contract`, `workflow`, `step`, `review` and `state apply` each land their own commit.
+3. The fold is gating: `step done` requires the prior state guard; a red guard blocks the next step; no lane may improvise an evidence bypass; every required gate and the independent review stay in place. A red guard is satisfied, or reopened with `jaiship workflow reopen <workItemRef> <state> --reason RFIND-<nn>|VFACT-<nn>` and its finding or verified fact, never bypassed by hand-editing events or inventing evidence.
+4. The one lifecycle write is `jaiship workflow reopen <workItemRef> <state> --reason RFIND-<nn>|VFACT-<nn>`. The reason is a finding or a verified fact; any other value is refused before the append.
+5. Every write prints the state and the next allowed command. Follow that line instead of inferring the state.
+6. A bare-string `"no commit"` request suppresses a separate artifact commit the PM would otherwise invoke; it never suppresses a typed write, and `contract`, `workflow`, `step`, `review` and `state apply` each land their own commit.
 </workflow_state_policy>
 
 <working_state_policy>

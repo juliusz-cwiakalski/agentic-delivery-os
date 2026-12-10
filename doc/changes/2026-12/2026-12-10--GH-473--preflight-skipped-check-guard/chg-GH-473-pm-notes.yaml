@@ -17,6 +17,40 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      DoR iteration 2 verdict: READY (round 2 pass; Pause Required: no). All
+      six round-1 findings RFIND-01..06 resolved and closed; all ten facets
+      PASS; contract revision 5; `plan validate` valid (tier full).
+      Record: readiness-review/readiness-iter-2.md. The fold advanced
+      pre_code_read -> delivery.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      PH-01 complete. Steps recorded as commits 9304af09d (PH-01-S01) and
+      2bda38202 (PH-01-S02); the bootstrap code and tests are commit 9e3108521.
+      Verifies: `pnpm typecheck` exit 0; `bun test tests/behaviour/
+      workflow-guard-completion.test.ts` 7 pass / 0 fail, TC-43c 4 pass / 0
+      fail. The phase commit landed as b913ba715 with
+      `jaiship commit GH-473 --phase delivery` (template form), which also
+      committed the previously untracked pm-notes and readiness-review/
+      readiness-iter-1..2.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Retro / delivered defect encountered: `jaiship commit GH-473 --from-phase
+      PH-01` refuses `commit.commitlint-failed` (subject 79 chars vs 72, and
+      sentence-case). The plan lint requires a capitalised verb phrase in a
+      phase title, while @commitlint/config-conventional forbids sentence-case,
+      so no contract title satisfies both; `derivePhaseCommitMessage` does not
+      truncate or lower-case. The documented workaround is the phase-scoped
+      template form `jaiship commit GH-473 --phase delivery`, which derives a
+      lower-case truncated template subject and preserves the atomic no-op
+      ledger transition. No contract titles were revised and no message was
+      hand-composed. Candidate follow-up outside this change (not absorbed):
+      make the phase-commit derivation lower-case and truncate, or relax the
+      lint/commitlint contradiction.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
       Contract state complete: revision 3 authored by @contract-author, `jaiship
       lint change GH-473` pass (reached measures, 0 findings, one expected
       change.paths.not-started warning), `jaiship preflight GH-473`
