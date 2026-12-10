@@ -510,3 +510,34 @@ notes:
       no .opencode file touched; nothing outside PH-05's declared paths."
     type: info
     date: "2026-12-10"
+  - text: "PH-07 landed the mechanical half over the definitions @toolsmith authored.
+      scripts/build-claude-plugin.sh regenerated the plugin from the source: exactly
+      seven generated files changed (agents coder, pm, readiness-reviewer and reviewer;
+      skills check-readiness, review and run-plan), and the built tree still holds 24
+      agents and 18 commands. e4c5a2766 carries the source and the generated tree
+      together with the prompt-inventory fixture, the definition-surface and
+      agent-role-conformance pins, the agents-and-commands spec page and the PH-06 note
+      that was already pending. 38b35c71a records PH-07-S01 and 6f98eee60 records
+      PH-07-S02 with the confirmed handover (1006 bytes); the handover's nextInputs
+      name the reconciled pages PH-08 reads. The pins moved, none weakened: the
+      lifecycle fixture now scans 18 prompts and requires the reader's light-change,
+      reproduce and review-rounds nouns, the coder's first-reader and obligation
+      mutation, the reviewer's obligation mutation, second seat, round 1 and
+      escalation nouns, and the two new command rows; both definition-surface trips
+      now guard the obligation family; the conformance suite adds the reader/reviewer
+      and second-seat assertions; the spec page gains the F-13 reader surface and
+      states the prompt-required set as forty families with obligation last. Gates at
+      this HEAD: the six suites 45 pass, 0 fail; prompt-conformance 18 prompts clean;
+      v1-frontmatter 42 files, 0 violations; pnpm typecheck exit 0;
+      tests/structure/content-inventory.test.ts 12 pass. Deviation, recorded in the
+      handover: admission first refused RFIND-21 because the phase's own regenerated
+      tree was still uncommitted; the phase files landed as e4c5a2766, admission then
+      passed, and the steps were recorded. Open and outside this phase: the fold still
+      reads state preflight because the recorded preflight outcome carries typed-block
+      skipped, so preflightPassed never reads true; and doc-conformance still pins
+      thirty-nine families on feature-cli-entrypoint and doc/00-index, which PH-08
+      owns. No authority, permission, merge-policy or workflow change; no private
+      content; nothing outside PH-07's declared paths; #473, #474, #472, #475 and #378
+      are untouched."
+    type: info
+    date: "2026-12-10"
