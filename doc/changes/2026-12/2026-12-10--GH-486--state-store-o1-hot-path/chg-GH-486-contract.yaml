@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 9
+revision: 10
 generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -119,6 +119,8 @@ work:
         - "tests/fixtures/state/harness.ts"
         - {path: "tests/behaviour/state-append-latency.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-open-verify.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-append-tail.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-verify.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
           action: "Add the bounded tail read, byte size, synchronous sleep and the optional open-time full-verify flag to the injected edge and store, and implement the tail verifier over the last frames"
@@ -213,6 +215,8 @@ work:
         - "tests/fixtures/state/harness.ts"
         - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-concurrency.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-fence-wait.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Wait with jitter in acquireFence to a bounded attempt count through the injected sleeper and carry attempts and bound in the busy envelope"
