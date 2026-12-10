@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-481"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Declare the PM seat's shell policy in the delivered definition"
 kind: "feature"
@@ -83,6 +83,7 @@ work:
         - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
         - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-pm-notes.yaml"
         - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/readiness-review/"
+        - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/code-review/"
       steps:
         - id: "PH-01-S01"
           action: "Author the pm definition's permissions list and remove the contradicting project-config tool policy"
@@ -100,6 +101,7 @@ work:
             - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
             - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-pm-notes.yaml"
             - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/readiness-review/"
+            - "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/code-review/"
           verify: [{cite: "declaration"}]
       verify: [{cite: "declaration"}, {cite: "containment"}]
       dependsOn: []
