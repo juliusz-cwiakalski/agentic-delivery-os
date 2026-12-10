@@ -1,0 +1,83 @@
+change_id: GH-474
+title: "blockers answer refuses every change-arm answer with commitlint rejected"
+milestone: "M6: Efficient change delivery"
+branch: fix/GH-474/blockers-answer-commitlint
+delivery_mode: interactive
+notes:
+  - text: >-
+      Intake: ticket GH-474 read; milestone M6 attached; change branch
+      fix/GH-474/blockers-answer-commitlint created from main-tools tip
+      fa59063a7. Spec cross-check read doc/spec/features/feature-open-items-store.md
+      (the change arm closes and removes an item; the removal commit is the
+      record) and doc/spec/features/feature-commit-primitive.md (the commitlint
+      probe and the 1200-char/100-column body bounds).
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Reproduced the reported refusal. With node_modules/.bin absent from PATH,
+      `jaiship blockers answer GH-474 <ref> --text "answer under a restricted
+      PATH"` fails `fallback.internal / summary: commitlint rejected the
+      message`, applies nothing and leaves the worktree clean; the same answer
+      with node_modules/.bin on PATH lands. Root cause: the commitlint probe
+      spawns `commitlint` by bare name, so the lane shell's PATH misses the
+      repository-local binary; execFile reports ENOENT with empty output and the
+      probe turns it into the generic "commitlint rejected the message"
+      (`packages/adapters/src/file/commitlint.ts`). Reproduction commits on the
+      branch: 786563075, 31598765c (answer succeeds with the binary on PATH),
+      927d313a3 (publish before the restricted-PATH answer refusal).
+    type: retro
+    date: "2026-12-10"
+  - text: >-
+      Second defect confirmed: change-arm refusals are all classified
+      `fallback.internal`. `changeFailure` in packages/cli/src/commands/blockers.ts
+      (and decisions.ts) hardcodes kind "change", so a declared code from another
+      family (blockers.unknown-id, state.lock.busy, commit.commitlint-failed,
+      capsule.folder-absent) fails classifyDomainKind and is contained; the
+      observed output names the raw code as a summary and hides the cause.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Scope decision: the answer commit message keeps the fixed conventional
+      subject `feat(<ref>): blockers answer` and carries the answer in a
+      deterministic, wrapped body (100-column lines, bounded by the commit
+      primitive's 1200-character body cap with a documented truncation marker),
+      so long, punctuated and multi-line answers cannot make the message
+      invalid. The `decisions` family shares the same classification defect; it
+      is out of this change's scope and recorded as an observation, not a new
+      ticket.
+    type: decision
+    date: "2026-12-10"
+  - text: >-
+      Docs impact: doc/spec/features/feature-open-items-store.md (the answer
+      verb's commit message and body bounds) and
+      doc/spec/features/feature-commit-primitive.md (probe binary resolution and
+      the named execution-failure cause). No authority, permission, merge-policy
+      or decision-policy change.
+    type: risk
+    date: "2026-12-10"
+  - text: >-
+      Contract evidence: the contract reached revision 3 (two preflight anchor
+      corrections on the facts after RFIND-70). `jaiship lint change GH-474`
+      verdict pass (reachedStep measures), `jaiship plan validate GH-474` valid
+      (tier full, readyForDevelopment true), and `jaiship preflight GH-474`
+      verdict pass (7 checks, 0 misses, 6 cited commands ran exit 0, 24 cited
+      paths and anchors resolve). The intake state completed once the tracker
+      read was given a credential; the contract state completed after the
+      revision.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Delivered defect, out of scope: the workflow fold stays at `preflight`
+      because #473 is open. The preflight records the typed-block check as
+      verdict skipped for a ticket with no typed block
+      (`packages/cli/src/commands/preflight.ts` maps the check status into the
+      gate set) and `gateVerdict` requires every gate verdict pass
+      (`packages/cli/src/production.ts`), so preflightPassed is false and
+      `workflow next` records no preflight completion. Applying the
+      GH-410/DEC-12 pattern: the blocker is published as change-arm question 1
+      with a default, the DoR and delivery evidence read from plan validate,
+      lint change and the passing preflight, and delivery proceeds on the
+      recorded waiver. #473 remains the separate fix; no event is hand-edited
+      and no typed block is invented.
+    type: blocker
+    date: "2026-12-10"
