@@ -56,7 +56,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `image-generator`: generate AI images via text-to-image CLI
 - `image-reviewer`: analyze images, screenshots, and visual artifacts
 - `meeting-organizer`: prepare agendas and summarize meeting docs
-- `pm`: orchestrate changes; manage tickets via MCP; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`); the definition's `permissions` carry the PM seat's shell policy (lifecycle families and branch-state git reads allowed; authority verbs, arbitrary build/gate execution and raw git writes denied)
+- `pm`: orchestrate changes; manage tickets via MCP; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`); the definition's `permissions` carry the PM seat's shell policy (lifecycle families and branch-state git reads allowed; authority verbs, arbitrary build/gate execution and raw git writes denied); the policy is a role boundary, not a sandbox (#468)
 - `pr-manager`: create/update PR/MR for branch; enriches description with ticket context via MCP
 - `readiness-reviewer`: adversarially critique change artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery; occupies the `pre_code_read` state as its reader (Definition of Ready gate)
 - `review-feedback-applier`: classify and apply accepted review feedback from PR/MR
