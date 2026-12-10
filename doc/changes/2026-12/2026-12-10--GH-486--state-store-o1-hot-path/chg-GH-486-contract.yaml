@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 8
+revision: 9
 generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -23,11 +23,11 @@ goal:
       - "A batch append used by a command's effect batch so one fence acquisition covers the batch"
       - "Host-local telemetry for fence wait, fence hold and append duration per command"
     interfaces:
-      - {id: "API-1", surface: "StateRuntimeEdge", impact: "modified", contract: "adds a bounded tail read, a byte-size read, a synchronous sleep and an incremental index append plus index metadata; every addition is synchronous and injected"}
+      - {id: "API-1", surface: "StateRuntimeEdge", impact: "modified", contract: "adds a bounded tail read, a byte-size read, a synchronous sleep and an incremental index append plus index metadata, and an optional open-time full-verify flag that runs the whole-ledger verification at store construction; every addition is synchronous and injected"}
       - {id: "API-2", surface: "StateStorePort.read and StateStorePort.readRecords", impact: "modified", contract: "read serves required keys from a size-fresh index in O(result); readRecords accepts an optional key prefix so a history consumer reads only its own family; a stale or absent index triggers one verified rebuild reported as evidence"}
       - {id: "API-3", surface: "StateStorePort.append / appendBatch", impact: "modified", contract: "append derives sequence and checksum from a bounded tail and verifies the tail's chain link; appendBatch appends every request of one batch under the already-held fence after computing each payload and checksum"}
       - {id: "API-4", surface: "StateStorePort.acquireFence", impact: "modified", contract: "waits with jitter up to a bounded number of attempts through an injected sleeper and returns state.lock.busy only after the bound, carrying attempts and the bound in the envelope"}
-      - {id: "API-5", surface: "jaiship state verify", impact: "added", contract: "performs a full verified read and reports the evidence, and refuses state.store.torn with the record position; it repairs nothing"}
+      - {id: "API-5", surface: "jaiship state verify", impact: "added", contract: "performs a full verified read and reports the evidence, and refuses state.store.torn with the record position; it repairs nothing. The verb takes no work-item reference: `state verify [--json]` verifies the store the invoking composition resolves for the working directory, the same store the other state-family verbs open"}
       - {id: "API-6", surface: "the CLI's global fence-wait override", impact: "added", contract: "--wait-ms <n> bounds the in-process wait, --no-wait uses one attempt; the resolved override reaches the composed store through the entrypoint invocation fact, never through an ambient read"}
   nonGoals:
     - {id: "NG-01", statement: "No ledger format change: the six envelope fields, FNV-1a checksum, contiguous sequence and append-only discipline are unchanged"}
@@ -37,14 +37,14 @@ goal:
     - {id: "NG-05", statement: "No migration step and no rewrite of an existing ledger: an existing ledger opens and its index is built lazily on the first read that needs it"}
     - {id: "NG-06", statement: "No change to the nine state failure codes' identities or projections; the busy envelope only carries additive attempt and bound facts"}
 criteria:
-  - {id: "AC-01", type: "property", statement: "For any ledger of 10k, 50k or 200k records, appending one record reads at most a bounded tail window whose byte extent does not grow with the ledger, the tail verifier checks the last frame's checksum and its link to the previous sequence, and the landed ledger has contiguous sequences and valid checksums throughout."}
+  - {id: "AC-01", type: "property", statement: "For any ledger of 10k, 50k or 200k records, appending one record reads at most a declared 256 KiB tail window whose byte extent does not grow with the ledger, the tail verifier checks the last frame's checksum and its link to the previous sequence, and the landed ledger has contiguous sequences and valid checksums throughout; the append's p50 and p99 latency at 10k, 50k and 200k is independent of ledger size, with the 200k p99 within twice the 10k p99, and no append read exceeds the cap."}
   - {id: "AC-02", type: "example", statement: "Given a 50k-record ledger with a current index, when `workflow status` and `brief change` run, then each completes in under 100 ms and neither reads the whole ledger file."}
   - {id: "AC-03", type: "example", statement: "Given 20 concurrent writers on one store, when every writer appends once, then every append lands exactly once with unique contiguous sequences and no duplicate record, no writer sees state.lock.busy inside the default wait, and exactly one writer is refused state.lock.busy after the bound when the fence is held beyond it."}
-  - {id: "AC-04", type: "example", statement: "Given a tampered mid-file checksum and a truncated tail, when `state verify` runs, then it reports state.store.torn and the record position and mutates nothing; given an untouched pre-change ledger, the new binary opens it with no migration and no one-time verify and a reader returns the same values."}
+  - {id: "AC-04", type: "example", statement: "Given a tampered mid-file checksum and a truncated tail, when `state verify` runs, then it reports state.store.torn and the record position and mutates nothing; given an untouched pre-change ledger, the new binary opens it with no migration and no one-time verify and a reader returns the same values; the optional open-time flag performs the full verification at open and refuses a torn ledger at that point."}
   - {id: "AC-05", type: "example", statement: "Given a command effect that appends several records, when it runs, then the counting edge port observes exactly one fence acquisition and every record's payload and checksum were computed before the fence was acquired."}
   - {id: "AC-06", type: "example", statement: "Given a held fence, when acquireFence runs with the default bound, then it retries with jitter up to the bound and returns state.lock.busy only after it with attempts and the bound in the envelope; --wait-ms <n> changes the bound and --no-wait makes one attempt."}
-  - {id: "AC-07", type: "property", statement: "For every command that writes through the state port, one host-local telemetry entry records the fence wait, fence hold and append durations, and neither the command's exit code nor its payload changes because the telemetry entry was written or could not be."}
-  - {id: "AC-08", type: "example", statement: "Given the delivered behaviour, the current-truth state-layer spec and the state command reference state the bounded-tail append, the size-fresh indexed read, the explicit verify, the default fence wait and the host-local telemetry, and no page claims every read verifies the whole ledger."}
+  - {id: "AC-07", type: "property", statement: "For every CLI command that writes through the invoking store, one host-local telemetry entry records the fence wait, fence hold and append durations, and neither the command's exit code nor its payload changes because the telemetry entry was written or could not be. The audit store and the MCP store have their own compositions and are outside this criterion."}
+  - {id: "AC-08", type: "example", statement: "Given the delivered behaviour, the current-truth state-layer spec names its tear-detection sentence that a tear is detected before any value returns and replaces it with the size-fresh boundary: a size-fresh indexed read serves without a whole-ledger verification, and a tear is detected by an index rebuild (size change) or by the explicit verify. The spec and the state command reference state the bounded-tail append, the explicit verify, the default fence wait and the telemetry, and no page claims every read verifies the whole ledger."}
 facts:
   - {id: "VFACT-01", statement: "The append path verifies the whole ledger on every append.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#appendRecord", observed: "After `requireFence`, `appendRecord` calls `verifiedState()`, takes `sequence = verified.value.records.length + 1`, appends the serialized record through `edge.appendFile`, then calls `strategy.afterAppend([...verified.value.records, record], indexPath, edge)`"}}
@@ -79,14 +79,16 @@ decisions:
   openQuestions: []
 proofs:
   obligations:
-    - {id: "PROOF-01", criterion: "AC-01", establishes: "Append cost is bounded by a constant tail window, not by history.", observable: "A counting edge records the bytes read by each append at 10k, 50k and 200k records.", predicate: "Every append reads at most the declared cap; the resulting ledger's sequences are contiguous and every checksum verifies.", method: "test", notProven: "That the filesystem's page cache behaves identically on every host.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-02", criterion: "AC-02", establishes: "The two hot read commands stay under the latency bound on a large ledger.", observable: "The in-process read measures and the counting edge's read count for workflow status and brief change over a 50k ledger.", predicate: "Each completes in under 100 ms and reads fewer than the whole ledger's bytes.", method: "test", notProven: "Host scheduling variance beyond the recorded p99.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Append cost is bounded by a constant tail window, not by history.", observable: "A counting edge records the bytes read by each append at 10k, 50k and 200k records.", predicate: "Every append reads at most the declared 256 KiB tail cap; the resulting ledger's sequences are contiguous and every checksum verifies; the append p50/p99 at 10k, 50k and 200k is independent of ledger size (200k p99 within twice the 10k p99).", method: "test", notProven: "That the filesystem's page cache behaves identically on every host.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The two hot read commands stay under the latency bound on a large ledger.", observable: "The in-process read measures and the counting edge's read count for workflow status and brief change over a 50k ledger.", predicate: "Each completes in under 100 ms and reads fewer than the whole ledger's bytes.", method: "test", notProven: "Host scheduling variance beyond the recorded p99 benchmark.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-03", criterion: "AC-03", establishes: "No double write and no spurious busy refusal under contention.", observable: "Twenty concurrent writers on one store and one writer held past the bound.", predicate: "All appends land once with unique contiguous sequences; no default-wait caller sees state.lock.busy; exactly one caller is refused after the bound.", method: "test", notProven: "A distributed filesystem's cross-host semantics.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-04", criterion: "AC-04", establishes: "Full verification still detects corruption and existing ledgers open unchanged.", observable: "A tampered and a truncated ledger under state verify, and a pre-change ledger read by the new binary.", predicate: "verify reports state.store.torn with the position and mutates nothing; the pre-change ledger opens without migration and returns the same values.", method: "test", notProven: "An in-place tamper that changes no byte count, which only explicit verify catches by design.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Full verification still detects corruption and existing ledgers open unchanged.", observable: "A tampered and a truncated ledger under state verify, and a pre-change ledger read by the new binary.", predicate: "verify reports state.store.torn with the position and mutates nothing; the pre-change ledger opens without migration and returns the same values; the optional open-time flag refuses a torn ledger at open.", method: "test", notProven: "An in-place tamper that changes no byte count, which only explicit verify catches by design.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-05", criterion: "AC-05", establishes: "One fence acquisition covers an effect batch.", observable: "A counting edge port's acquisition count over a multi-record batch.", predicate: "Exactly one acquisition is observed and every payload is built before it.", method: "test", notProven: "Consumer paths outside the rewired batch.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-06", establishes: "The default wait absorbs contention and the overrides change the bound.", observable: "An injected sleeper's recorded delays and the busy envelope's attempts and bound.", predicate: "The default waits to its bound and refuses only then with attempts and bound; --wait-ms changes the bound and --no-wait makes one attempt.", method: "test", notProven: "A caller that never releases the fence.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-07", criterion: "AC-07", establishes: "Every writing command leaves bounded telemetry without changing its outcome.", observable: "The host-local telemetry artifact after a writing command and the command's exit and payload with the artifact unwritable.", predicate: "One entry carries wait, hold and append durations; an unwritable artifact changes no exit code or payload.", method: "test", notProven: "Telemetry on a host with no writable state root.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-08", criterion: "AC-08", establishes: "The current truth states the new trust boundary honestly.", observable: "The state-layer spec and the state command reference.", predicate: "Both state the bounded-tail append, the size-fresh indexed read, the explicit verify, the default wait and the telemetry, and neither claims a whole-ledger verify on every read.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "Every writing command leaves bounded telemetry without changing its outcome.", observable: "The host-local telemetry artifact after a writing command and the command's exit and payload with the artifact unwritable.", predicate: "One entry carries wait, hold and append durations for a CLI writing command; an unwritable artifact changes no exit code or payload; the audit and MCP stores are separate compositions and are not part of this obligation.", method: "test", notProven: "Telemetry on a host with no writable state root.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The current truth states the new trust boundary honestly.", observable: "The state-layer spec and the state command reference.", predicate: "The state-layer page's tear-detection sentence states the size-fresh boundary and explicit-verify detection, and neither it nor the state reference claims a whole-ledger verify on every read.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-01", establishes: "Append latency does not grow with the ledger's history.", observable: "Recorded p50 and p99 append latencies over 10k, 50k and 200k ledgers.", predicate: "The 200k p99 is within twice the 10k p99 and no append reads past the 256 KiB cap.", method: "test", notProven: "Host CPU, filesystem and scheduler variance beyond the recorded distribution.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-04", establishes: "The optional open-time flag runs the full verification at open.", observable: "A store constructed with the open-time flag over a torn ledger and over a healthy ledger.", predicate: "A torn ledger refuses at construction; a healthy ledger constructs without a read of every record when the flag is absent and with the full verify when it is present.", method: "test", notProven: "A crash between the open check and the first write.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/state-append-tail.test.ts", case: "append reads a bounded tail at 10k, 50k and 200k records and the ledger stays contiguous"}
     - {id: "TC-02", path: "tests/behaviour/state-read-latency.test.ts", case: "a 50k ledger serves workflow status and brief change in under 100 ms without reading the whole file"}
@@ -96,6 +98,8 @@ proofs:
     - {id: "TC-06", path: "tests/behaviour/state-fence-wait.test.ts", case: "the default wait retries with jitter to the bound and the two overrides change it"}
     - {id: "TC-07", path: "tests/behaviour/state-telemetry.test.ts", case: "one telemetry entry records wait, hold and append and an unwritable artifact changes no outcome"}
     - {id: "TC-08", path: "tests/behaviour/state-spec-current-truth.test.ts", case: "the state-layer spec and the state reference state the new trust boundary and no whole-ledger verify per read"}
+    - {id: "TC-09", path: "tests/behaviour/state-append-latency.test.ts", case: "p50/p99 append latency at 10k, 50k and 200k is independent of ledger size and every read stays under the cap"}
+    - {id: "TC-10", path: "tests/behaviour/state-open-verify.test.ts", case: "the optional open-time flag verifies the whole ledger at construction and refuses a torn ledger"}
 work:
   phases:
     - id: "PH-01"
@@ -113,11 +117,11 @@ work:
         - "packages/cli/src/help.ts"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - "tests/fixtures/state/harness.ts"
-        - {path: "tests/behaviour/state-append-tail.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-verify.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-append-latency.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-open-verify.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Add the bounded tail read, byte size and synchronous sleep to the injected edge and implement the tail verifier over the last frames"
+          action: "Add the bounded tail read, byte size, synchronous sleep and the optional open-time full-verify flag to the injected edge and store, and implement the tail verifier over the last frames"
           paths:
             - "packages/core/src/state/edge.ts"
             - "packages/core/src/state/driver/runtime-edge.ts"
@@ -125,7 +129,7 @@ work:
             - "tests/fixtures/state/harness.ts"
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
-          action: "Rewire appendRecord to the tail verifier, keep the atomic append, and expose full verification through checkIntegrity and the new state verify verb"
+          action: "Rewire appendRecord to the tail verifier, keep the atomic append, and expose full verification through checkIntegrity and the new `state verify` verb (no positional reference; it verifies the invoking composition's store)"
           paths:
             - "packages/core/src/state/index.ts"
             - "packages/core/src/contracts/state.ts"
@@ -135,10 +139,10 @@ work:
             - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
           verify: [{cite: "ledger"}]
         - id: "PH-01-S03"
-          action: "Prove the bounded tail read and the explicit verify refusals"
+          action: "Prove the bounded tail read, the append latency independence, the explicit verify refusals and the open-time flag"
           paths:
-            - {path: "tests/behaviour/state-append-tail.test.ts", edit: "add"}
-            - {path: "tests/behaviour/state-verify.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-append-latency.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-open-verify.test.ts", edit: "add"}
           verify: [{cite: "torn"}]
       verify: [{cite: "typecheck"}, {cite: "ledger"}, {cite: "torn"}]
       dependsOn: []
@@ -207,9 +211,7 @@ work:
         - "packages/cli/src/index.ts"
         - "packages/cli/src/production.ts"
         - "tests/fixtures/state/harness.ts"
-        - {path: "tests/behaviour/state-concurrency.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-fence-wait.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
@@ -242,9 +244,7 @@ work:
         - id: "PH-03-S05"
           action: "Prove concurrency, the single batch acquisition, the wait bound and the telemetry"
           paths:
-            - {path: "tests/behaviour/state-concurrency.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
-            - {path: "tests/behaviour/state-fence-wait.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
           verify: [{cite: "fence"}]
       verify: [{cite: "typecheck"}, {cite: "fence"}]
@@ -286,3 +286,6 @@ flags:
   active: ["data", "thin-coverage", "contract"]
   removed: []
   risks: []
+notes:
+  - {name: "append-tail-cap", readBy: ["coder", "reviewer"], text: "The append tail window is a declared constant of 262144 bytes (256 KiB). The store reads at most that suffix; a ledger smaller than the cap is read whole. TC-01 asserts the cap and PROOF-09 asserts the p50/p99 independence at 10k, 50k and 200k."}
+  - {name: "fence-wait-defaults", readBy: ["coder", "reviewer"], text: "The default fence wait is 40 attempts with a 25 ms retry base and 0-10 ms jitter (about 1.0-1.4 s), slept through the injected sleeper as jittered delays. --wait-ms <n> sets the bound in milliseconds and --no-wait makes one attempt. The bound must absorb the 20-writer acceptance rehearsal, which releases the held fence 80 ms after the barrier."}
