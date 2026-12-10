@@ -137,6 +137,11 @@ export type QueueRuntimeFailure = {
   readonly detail?: string;
   /** The live lease's holder on a `queue.single-flight` refusal (TDR-0027). */
   readonly holder?: string;
+  /**
+   * The narrow trusted-refusal marker a source-named credential refusal sets
+   * (GH-410): honoured by the classifier only for `config.credential.missing`.
+   */
+  readonly trustedRefusal?: true;
 };
 
 /** A read surface's computed schedule plus truthful degradation. */

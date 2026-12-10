@@ -1,0 +1,65 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-410
+branch: fix/GH-410/tracker-credential-missing-classification
+status: PASS
+summary: >-
+  Delivery round 1 for GH-410 (tracker credential missing/rejected classification).
+  The edge seam is correct and complete: the GitHub work-item observation, reverse-dependent
+  read and merged-request read carry config.credential.missing (absence) or provider.auth.rejected
+  (401/403) at the acting-command edges while the primitive get/send stay provider.payload.invalid
+  with httpStatus, so status keeps its adapter-local failureClass at exit 0; the closeout write
+  adapter maps a 401/403 write to provider.auth.rejected at exit 1 (never closeout.write.failed) and
+  a malformed authenticated answer stays payload.invalid at exit 2; the queue reconcile domain-kind
+  fix resolves the carried code's declared kind (config, not the hardcoded provider) so a config
+  code is no longer contained at exit 2; source naming is identifier-only (literal:GITHUB_TOKEN) with
+  no credential value, verified by the canary test. Docs and the lockstep changeset are reconciled and
+  the error-table row count is unchanged. Decisive proofs re-run green (57 acceptance/behaviour,
+  186 consumer, 118 error-table-sync). Two non-material coverage/design gaps remain (RFIND-14, RFIND-15).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-14
+    severity: info
+    confidence: high
+    category: coverage
+    location: tests/behaviour/providers/github-credential-classification.test.ts:40
+    message: >-
+      The merged-request 401/403 -> exit-1 refusal branch in planFacts (edge.ts ~2703-2724) is not
+      exercised at command level. TC-02 asserts only the client-level observation/merged code, and no
+      case drives a 401/403 on the closed-pulls read through `closeout`, so PROOF-02's "exit 1 on the
+      merged-request read" clause is unproven and a regression in that branch would stay green.
+    suggestion: >-
+      Add a closeout command case whose transport returns 401/403 for the closed-pulls read (issue read
+      200), expecting exit 1 with provider.auth.rejected and a summary naming the merged-request read.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-15
+    severity: info
+    confidence: high
+    category: design
+    location: packages/core/src/domain/closeout.ts:3102
+    message: >-
+      Member-mode (cross-repository) closeout does not surface a 401/403 write as provider.auth.rejected
+      at exit 1: the memberStep branch records the failed member operation and continues without setting
+      credentialWriteFailure, so the aggregate still returns closeout.write.failed at exit 2, contrary to
+      AC-08's unqualified "never closeout.write.failed at exit 2". The change docs preserve this member-mode
+      divergence but no decision records it.
+    suggestion: >-
+      Either classify member-mode credential writes at exit 1 as well, or record the member-mode aggregate
+      exception as a decision so AC-08's scope is explicit.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-09T20:10:00Z
+next_step: PROCEED

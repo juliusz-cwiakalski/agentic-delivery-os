@@ -2113,18 +2113,22 @@ export type CloseoutProviderSource =
       readonly client: GithubClient;
       readonly systemName?: string;
       readonly capabilities?: AdapterCapabilityDeclaration;
+      /** Identifier-only credential source identity, e.g. `literal:GITHUB_TOKEN`. */
+      readonly credentialSource?: string;
     }
   | {
       readonly kind: "jira";
       readonly client: JiraClient;
       readonly systemName?: string;
       readonly capabilities?: AdapterCapabilityDeclaration;
+      readonly credentialSource?: string;
     }
   | {
       readonly kind: "gitlab";
       readonly client: GitLabClient;
       readonly systemName?: string;
       readonly capabilities?: AdapterCapabilityDeclaration;
+      readonly credentialSource?: string;
     }
   | {
       readonly kind: "declared";
@@ -2193,12 +2197,42 @@ const closeoutReadOutcome = <T>(result: ReadResult<T>): CloseoutReadObservation<
 
 type WriteResult =
   | { readonly ok: true; readonly alreadyApplied?: boolean }
-  | { readonly ok: false; readonly code: string; readonly detail?: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail?: string;
+      readonly httpStatus?: number;
+    };
 
-const closeoutWriteOutcome = (result: WriteResult): CloseoutWriteOutcome =>
-  result.ok
-    ? { ok: true, ...(result.alreadyApplied === true ? { alreadyApplied: true } : {}) }
-    : { ok: false, code: result.code, detail: result.detail ?? result.code };
+/**
+ * Map a provider write result to the closeout write outcome (GH-410). A provider
+ * write answered 401/403 keeps the credential identity at the acting-command
+ * edge: it becomes `provider.auth.rejected` (with the identifier-only source and
+ * the write operation) instead of the adapter-local payload identity, so
+ * `runCloseout` can return it at exit 1 rather than `closeout.write.failed`.
+ */
+const closeoutWriteOutcome = (
+  result: WriteResult,
+  credentialSource?: string,
+  mapRejectedCredential = false,
+): CloseoutWriteOutcome => {
+  if (result.ok) {
+    return { ok: true, ...(result.alreadyApplied === true ? { alreadyApplied: true } : {}) };
+  }
+  if (
+    mapRejectedCredential &&
+    result.code === "provider.payload.invalid" &&
+    (result.httpStatus === 401 || result.httpStatus === 403)
+  ) {
+    const source = credentialSource === undefined ? "" : ` (${credentialSource})`;
+    return {
+      ok: false,
+      code: "provider.auth.rejected",
+      detail: `the provider rejected credential${source} during the closeout write`,
+    };
+  }
+  return { ok: false, code: result.code, detail: result.detail ?? result.code };
+};
 
 const bridgeCloseoutProvider = (source: CloseoutProviderSource): CloseoutProviderRuntime => {
   if (source.kind === "github") {
@@ -2224,11 +2258,17 @@ const bridgeCloseoutProvider = (source: CloseoutProviderSource): CloseoutProvide
             ...(input.remove === undefined ? {} : { remove: input.remove }),
             ...(input.assignee === undefined ? {} : { assignee: input.assignee }),
           }),
+          source.credentialSource,
+          true,
         ),
       transitionWorkItem: async (input) =>
-        closeoutWriteOutcome(await client.transitionWorkItem(input)),
+        closeoutWriteOutcome(await client.transitionWorkItem(input), source.credentialSource, true),
       resolveDeliveryThread: async (input) =>
-        closeoutWriteOutcome(await client.resolveDeliveryThread(input)),
+        closeoutWriteOutcome(
+          await client.resolveDeliveryThread(input),
+          source.credentialSource,
+          true,
+        ),
     };
   }
   if (source.kind === "jira") {
@@ -2626,6 +2666,24 @@ export const createCloseoutComposition = (
   const dependentsLimit = options.dependentsLimit ?? CLOSEOUT_MAX_DEPENDENTS;
   const mergedRequestLimit = options.mergedRequestLimit ?? 20;
   const entityIdFor = options.entityIdFor ?? defaultCloseoutEntityId;
+  /**
+   * The identifier-only credential source identity (GH-410) threaded from the
+   * composition's declared reference, so a credential refusal names the source
+   * even when the injected port carries no projection (a test seam).
+   */
+  const credentialSource =
+    options.provider !== undefined && options.provider.kind !== "declared"
+      ? options.provider.credentialSource
+      : undefined;
+  const credentialRefusalSummary = (code: string, operation: string): string | undefined => {
+    if (code !== "config.credential.missing" && code !== "provider.auth.rejected") {
+      return undefined;
+    }
+    const identity = credentialSource === undefined ? "" : ` (${credentialSource})`;
+    return code === "config.credential.missing"
+      ? `credential unavailable${identity} for ${operation}`
+      : `credential rejected${identity} for ${operation}`;
+  };
 
   const planFacts = async (workItemRef: string): Promise<CloseoutPlanFacts> => {
     const entityId = entityIdFor(workItemRef, options.provider?.kind ?? "declared");
@@ -2639,7 +2697,15 @@ export const createCloseoutComposition = (
       // only payload and HTTP/transport failures are the invalid observation.
       const resolution = resolveAppErrorCode(observedWorkItem.code);
       if (resolution.ok) {
-        throw { kind: resolution.entry.domainKind, code: observedWorkItem.code };
+        const summary = credentialRefusalSummary(observedWorkItem.code, "the closeout target read");
+        throw {
+          kind: resolution.entry.domainKind,
+          code: observedWorkItem.code,
+          ...(summary === undefined ? {} : { summary }),
+          ...(observedWorkItem.code === "config.credential.missing"
+            ? { trustedRefusal: true }
+            : {}),
+        };
       }
     }
 
@@ -2647,6 +2713,28 @@ export const createCloseoutComposition = (
       provider.findMergedDeliveryRequest === undefined
         ? { observation: "unavailable" }
         : await provider.findMergedDeliveryRequest({ workItemRef, limit: mergedRequestLimit });
+    if (
+      mergedRequest.observation === "invalid" &&
+      mergedRequest.code !== undefined &&
+      mergedRequest.code !== "provider.payload.invalid"
+    ) {
+      // The merged-request read is the second acting-command edge (GH-410): a
+      // 401/403 there refuses at exit 1 with the credential identity, never at
+      // the adapter-local payload identity.
+      const resolution = resolveAppErrorCode(mergedRequest.code);
+      if (resolution.ok) {
+        const summary = credentialRefusalSummary(
+          mergedRequest.code,
+          "the closeout merged-request read",
+        );
+        throw {
+          kind: resolution.entry.domainKind,
+          code: mergedRequest.code,
+          ...(summary === undefined ? {} : { summary }),
+          ...(mergedRequest.code === "config.credential.missing" ? { trustedRefusal: true } : {}),
+        };
+      }
+    }
 
     const dependentsRaw: CloseoutReverseDependentObservation<readonly WorkItem[]> =
       provider.listBlockedByDependents === undefined
@@ -6866,6 +6954,41 @@ export type SpendCompositionOptions = {
   ) => import("@delivery-os/core/contracts").SpendChangeRead;
 };
 
+/**
+ * Resolve a `queue reconcile` tracker failure into the declared error identity
+ * (GH-410): the carried code's declared domain kind (so a config-shaped failure
+ * is never contained as a fallback at exit 2), a source-named summary for a
+ * credential code, and the trusted-refusal marker for
+ * `config.credential.missing`.
+ *
+ * Kept above `createSpendCommandRuntime` because a delivered invariant pins the
+ * spend runtime's source region (from that function to the file end) free of the
+ * credential and spawn surfaces.
+ */
+const queueTrackerFailureOf = (swept: {
+  readonly code: string;
+  readonly source?: string;
+  readonly summary?: string;
+}): QueueRuntimeFailure => {
+  const resolution = resolveAppErrorCode(swept.code);
+  const kind = resolution.ok ? resolution.entry.domainKind : "provider";
+  const identity = swept.source === undefined ? "" : ` (${swept.source})`;
+  const summary =
+    swept.summary ??
+    (swept.code === "config.credential.missing"
+      ? `credential unavailable${identity} for queue reconcile`
+      : swept.code === "provider.auth.rejected"
+        ? `credential rejected${identity} for queue reconcile`
+        : undefined);
+  return {
+    ok: false,
+    kind,
+    code: swept.code,
+    ...(summary === undefined ? {} : { summary }),
+    ...(swept.code === "config.credential.missing" ? { trustedRefusal: true } : {}),
+  };
+};
+
 /** Compose the spend command runtime from the injected read-only seams. */
 export const createSpendCommandRuntime = (
   options: SpendCompositionOptions,
@@ -8106,9 +8229,11 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         fenceToken: composition.newFenceToken,
       });
       if (!swept.ok) {
-        // The provider identity surfaces as-is: no queue synonym (AC-F5-4).
+        // The provider identity surfaces as-is: no queue synonym (AC-F5-4). A
+        // carried classified code is resolved to its declared domain kind and a
+        // source-named refusal by the helper above.
         if (swept.kind === "provider") {
-          return { ok: false, kind: "provider", code: swept.code };
+          return queueTrackerFailureOf(swept);
         }
         return mapQueueFailure(swept);
       }

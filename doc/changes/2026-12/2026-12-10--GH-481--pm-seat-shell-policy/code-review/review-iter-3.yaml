@@ -1,0 +1,34 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-481
+branch: feat/GH-481/pm-seat-shell-policy
+status: PASS
+summary: >-
+  The round-2 delta settles the last material arm. The pm-notes now records the two
+  missing negatives as witnessed sessions: `jaiship dispatch GH-436` refused directly by
+  the harness as `Error: Permission denied: shell`, verb-scoped, no delegation and no lane,
+  attempt or state write; `jaiship closeout GH-436` refused at the seat, delegated to
+  `@runner`, where the CLI returns `provider.payload.invalid` (exit 2) with no closeout; and
+  `pnpm check`/`bun test` recorded as distinct-seat delegation. AC-02 and PROOF-02 state
+  exactly that, so RFIND-12's observable is met. API-1, DEC-02 and PROOF-04 all carry 43,
+  matching the definition (43 permissions), the golden (42 shell rules plus the github*
+  allow, 43 expectedRules) and a fresh reference-host fixture run I performed on this tree
+  (exit 0, pm resolves 43 declared rules, prefix and tail ok, harness v2.3.2). F-13 names
+  the `git checkout --*` and `git checkout HEAD*` denials, TC-04 is gone from proofs.tests,
+  and PROOF-07's predicate matches the AC-07 docs test. The targeted checks pass (29 tests
+  across pm-seat-permissions and agent-declaration-surface), `plan validate` reads valid and
+  `lint change` passes. One non-material observation: the dated green-smoke note still
+  quotes the earlier 41-rule fixture output, which is a record of a then-true run rather
+  than a current claim; the current state is verified at 43 above.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-10T19:20:00Z
+next_step: PROCEED

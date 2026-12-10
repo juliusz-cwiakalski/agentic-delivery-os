@@ -279,7 +279,7 @@ describe("TC-GH418-005 the file's permissions equal the golden's expectedRules",
     const golden = readGolden();
     expect(golden.capturedFrom).toBe("ece89cdad");
     const declaring = golden.agents.filter((agent) => agent.declares);
-    expect(declaring).toHaveLength(8);
+    expect(declaring).toHaveLength(9);
     for (const agent of declaring) {
       expect(agent.expectedRules.length, agent.name).toBeGreaterThan(0);
     }
@@ -291,7 +291,7 @@ describe("TC-GH418-005 the file's permissions equal the golden's expectedRules",
       expect(recompute(agent.tools, agent.permission), agent.name).toEqual(agent.expectedRules);
     }
     const declaring = golden.agents.filter((agent) => agent.declares);
-    expect(declaring).toHaveLength(8);
+    expect(declaring).toHaveLength(9);
     for (const agent of declaring) {
       expect(agent.tools.length, agent.name).toBeGreaterThan(0);
       expect(agent.expectedRules.length, agent.name).toBeGreaterThan(0);

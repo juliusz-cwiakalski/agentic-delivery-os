@@ -91,6 +91,13 @@ describe("TC-SEATB-CONF-001 the committed block", () => {
     for (const [agent, entry] of Object.entries(deliveredAgents)) {
       const { model, ...rest } = entry;
       expect(model).toBeDefined();
+      if (agent === "pm") {
+        // GH-481 moves the pm seat's policy into the definition, so the pm
+        // entry no longer carries a V1 tools map; this is the one declared
+        // exception to "nothing else changed".
+        expect(rest).toEqual({});
+        continue;
+      }
       if (prechangeAgents[agent] === undefined) expect(rest).toEqual({});
       else expect(rest).toEqual(prechangeAgents[agent]);
     }

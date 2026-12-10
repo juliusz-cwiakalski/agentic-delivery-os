@@ -1934,6 +1934,12 @@ export type CloseoutRunResult =
         readonly kind: string;
         readonly code: string;
         readonly summary?: string;
+        /**
+         * The narrow trusted-refusal marker a source-named credential refusal
+         * sets (GH-410); the classifier honours it only for
+         * `config.credential.missing`.
+         */
+        readonly trustedRefusal?: true;
       };
     };
 
@@ -2804,6 +2810,12 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
   const handle = acquired.value.handle;
   let earlierFailure = false;
   let stateFailure: { kind: string; code: string } | undefined;
+  /**
+   * The first credential write failure observed in the apply transaction
+   * (GH-410): surfaced as the credential identity at exit 1 instead of the
+   * generic `closeout.write.failed`.
+   */
+  let credentialWriteFailure: { readonly code: string; readonly detail: string } | undefined;
   const steps: CloseoutStep[] = [];
   let capsuleData: CloseoutCapsuleData | undefined;
   let capsuleFailure: { readonly code: string; readonly detail: string } | undefined;
@@ -3106,6 +3118,13 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
             }
             continue;
           }
+          if (
+            credentialWriteFailure === undefined &&
+            (result.code === "provider.auth.rejected" ||
+              result.code === "config.credential.missing")
+          ) {
+            credentialWriteFailure = { code: result.code, detail: result.detail };
+          }
           earlierFailure = true;
           if (
             !append(
@@ -3191,6 +3210,21 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
     ...(queueRemovals === undefined ? {} : { queueRemovals }),
   };
   if (steps.some((step) => step.outcome === "failed")) {
+    if (credentialWriteFailure !== undefined) {
+      // GH-410: a credential write failure keeps its identity at exit 1 and
+      // names the source and the write operation, never `closeout.write.failed`
+      // at exit 2.
+      const configShaped = credentialWriteFailure.code === "config.credential.missing";
+      return {
+        ok: false,
+        error: {
+          kind: configShaped ? "config" : "provider",
+          code: credentialWriteFailure.code,
+          summary: credentialWriteFailure.detail,
+          ...(configShaped ? { trustedRefusal: true as const } : {}),
+        },
+      };
+    }
     return {
       ok: false,
       error: { kind: "closeout", code: "closeout.write.failed" },

@@ -34,7 +34,8 @@
     }
   },
   "tools": {
-    //by default disable github tools for all agents - enable only for pm agent below
+    // Disable github tools for every agent by default; a seat that needs them
+    // re-enables them in its own permissions.
     "github*": false
   },
   // Every roster agent's model is the product variable its own identity derives,
@@ -58,16 +59,7 @@
     "image-generator": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL}" },
     "image-reviewer": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL}" },
     "meeting-organizer": { "model": "{env:OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL}" },
-    "pm": {
-      "model": "{env:OC_JAISHIP_AGENT_PM_MODEL}",
-      "tools": {
-        "github*": true,
-        "read": true,
-        "write": true,
-        "edit": true,
-        "bash": false
-      }
-    },
+    "pm": { "model": "{env:OC_JAISHIP_AGENT_PM_MODEL}" },
     "pr-manager": {
       "model": "{env:OC_JAISHIP_AGENT_PR_MANAGER_MODEL}",
       "tools": {
