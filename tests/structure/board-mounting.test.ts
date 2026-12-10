@@ -63,7 +63,7 @@ const composeProduction = () => {
 
 describe("TC-BOARD-040/043 mounting", () => {
   test("board is the twentieth member, ceremony the twenty-first, and the delivered nineteen keep their order", () => {
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(39);
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(40);
     expect([...PROMPT_REQUIRED_COMMANDS].slice(0, 19)).toEqual([...DELIVERED]);
     expect(PROMPT_REQUIRED_COMMANDS[19]).toBe("board");
     expect(PROMPT_REQUIRED_COMMANDS[20]).toBe("ceremony");
@@ -74,7 +74,7 @@ describe("TC-BOARD-040/043 mounting", () => {
     try {
       expect(program.commands.board).toBeDefined();
       const selected = selectPromptRequiredProgram(program);
-      expect(Object.keys(selected.commands)).toHaveLength(39);
+      expect(Object.keys(selected.commands)).toHaveLength(40);
       expect(selected.commands.board).toBeDefined();
       for (const name of DELIVERED) expect(selected.commands[name]).toBeDefined();
     } finally {

@@ -1544,11 +1544,17 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
 /* ------------------------------- DRIFT-007 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling branch was added", () => {
-  test("the top level is exactly provider and verify, and the map is the delivered declaration", () => {
+  test("the top level is exactly commandPolicy, provider, surfaceMap and verify, and the map is the delivered declaration", () => {
     const document = readDocument();
-    // GH-435 DM-6: the command policy's own branch is the one sibling this
-    // change adds; the map stays the delivered declaration.
-    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "provider", "verify"]);
+    // GH-435 DM-6: the command policy's own branch is the one sibling GH-435
+    // adds; GH-437 DEC-01 adds the repository's surface map beside it. The
+    // verify suite map itself stays the delivered declaration.
+    expect(Object.keys(document).sort()).toEqual([
+      "commandPolicy",
+      "provider",
+      "surfaceMap",
+      "verify",
+    ]);
     const verify = asRecord(document.verify);
     expect(verify).toEqual({
       "suite-map": {
@@ -1590,7 +1596,13 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
   test("a third top-level key is detected by the pin", () => {
     const document = deepClone(readDocument());
     document.extra = { branch: true };
-    expect(Object.keys(document).sort()).toEqual(["commandPolicy", "extra", "provider", "verify"]);
+    expect(Object.keys(document).sort()).toEqual([
+      "commandPolicy",
+      "extra",
+      "provider",
+      "surfaceMap",
+      "verify",
+    ]);
   });
 });
 

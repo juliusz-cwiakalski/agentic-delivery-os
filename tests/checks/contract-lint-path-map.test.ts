@@ -1,16 +1,17 @@
 /**
  * TC-LINT-007 — the path step reports out-of-scope and unmodified against the
- * declared paths and a diff fixture while the T4 map read reports verified-empty,
- * and no surface map is created (AC-F4-1, AC-G1-14, DEC-19, Appendix C).
+ * declared paths and a diff fixture while the map read reports itself unreadable
+ * when the runtime supplies none, and no surface map is created (AC-F4-1,
+ * AC-G1-14, DEC-19, Appendix C; GH-437 AC-04, AC-05).
  */
 import { describe, expect, test } from "bun:test";
-import { globToRegExp, lintChange } from "@delivery-os/core";
 import type { LintChangeOutcome } from "@delivery-os/core";
+import { globToRegExp, lintChange } from "@delivery-os/core";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import {
   baseValue,
-  canonical,
   CHANGE_REF,
+  canonical,
   createHarness,
   type LintHarness,
 } from "../fixtures/contract/lint/harness";
@@ -36,8 +37,8 @@ const reportOf = (outcome: LintChangeOutcome) => {
   return outcome.report;
 };
 
-describe("TC-LINT-007 the path step reports out-of-scope and unmodified while the T4 map reads verified-empty", () => {
-  test("the path step reports out-of-scope and unmodified while the T4 map reads verified-empty", () => {
+describe("TC-LINT-007 the path step reports out-of-scope and unmodified while the map read reports unreadable", () => {
+  test("the path step reports out-of-scope and unmodified while the map read reports unreadable", () => {
     const harness: LintHarness = createHarness({
       contract: withPaths(),
       diff: [INSIDE, OUTSIDE],
@@ -67,27 +68,28 @@ describe("TC-LINT-007 the path step reports out-of-scope and unmodified while th
       ),
     ).toBe(true);
 
-    // 3. The verified-empty map yields neither map code.
+    // 3. A lint with no map read reports it unreadable and yields neither map code.
     expect(
       report.findings.some(
         (finding) =>
           finding.code === "change.map.protected" || finding.code === "change.map.narrowed",
       ),
     ).toBe(false);
-    expect(report.map).toEqual({
-      status: "verified-empty",
-      deferredTo: "T4",
+    expect(report.map).toMatchObject({
+      status: "unreadable",
       codes: ["change.map.protected", "change.map.narrowed"],
     });
+    expect(String(report.map.detail)).toContain("not empty");
 
-    // 4. The code table declares both map rows with the T4 deferral.
+    // 4. The code table declares both map rows landed.
     const rows = ERROR_TABLE.filter(
       (entry) => entry.code === "change.map.protected" || entry.code === "change.map.narrowed",
     );
     expect(rows.map((row) => row.code)).toEqual(["change.map.protected", "change.map.narrowed"]);
     for (const row of rows) {
-      expect(String(row.summary)).toContain("T4");
-      expect(String(row.remediationHint)).toContain("verified-empty");
+      expect(String(row.summary)).not.toContain("T4");
+      expect(String(row.remediationHint)).not.toContain("verified-empty");
+      expect(row.consequence).toBe("landed");
     }
 
     // 5. No surface map is created: the change folder keeps only its contract.

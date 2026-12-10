@@ -159,4 +159,14 @@ export type ContextBundleDocument = {
   readonly missing: readonly ContextBundleMissingItem[];
   readonly measures: ContextBundleMeasures;
   readonly warning?: ContextBundleWarning;
+  /**
+   * The refusal a light coder bundle carries when the card leaves a ticket check
+   * without an obligation (AC-07): the uncovered check it names, and no sections
+   * are served beside it. Absent on every bundle that covers its ticket.
+   */
+  readonly refusal?: {
+    readonly code: "change.coverage.missing";
+    readonly check: string;
+    readonly detail: string;
+  };
 };

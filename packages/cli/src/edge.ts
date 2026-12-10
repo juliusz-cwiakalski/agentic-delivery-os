@@ -651,6 +651,10 @@ import {
   type RetroCommandRuntimeWithActions,
 } from "./commands/retro.js";
 import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
+import {
+  createObligationCommandDefinition,
+  type ObligationCommandRuntime,
+} from "./commands/obligation.js";
 import { createSpendCommandDefinition, type SpendCommandRuntime } from "./commands/spend.js";
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
@@ -829,6 +833,8 @@ export type PhaseRuntimeOptions = {
   readonly newFenceToken: () => string;
   /** The repository-relative change folder for a ref (staging scope input). */
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
+  /** The contract shape read (AC-16); absent keeps the delivered fallback. */
+  readonly readShape?: PhaseCommandRuntime["readShape"];
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
   /**
@@ -849,6 +855,7 @@ export const createPhaseCommandRuntime = (options: PhaseRuntimeOptions): PhaseCo
       fs: options.fs,
     }),
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),
+  ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
   stageEntry: (text, edit) => stagePmNotesPhaseEntry(text, edit),
   readRegistry: (changeRef) => {
     const read = readChangeTransitionsTolerant(options.store, changeRef);
@@ -1401,6 +1408,8 @@ export type VerifyRuntimeOptions = {
   readonly store: StateStorePort;
   readonly changesDirectory: string;
   readonly fs: PmNotesFileSystemFacts;
+  /** The contract shape read (AC-16); absent keeps the delivered fallback. */
+  readonly readShape?: VerifyCommandRuntime["readShape"];
 };
 
 export const createVerifyCommandRuntime = (
@@ -1423,6 +1432,7 @@ export const createVerifyCommandRuntime = (
       recordCount: read.value.evidence.recordCount,
     };
   },
+  ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
 });
 
 /** The injected I/O and provider seams for the gates runtime (GH-178). */
@@ -1452,6 +1462,8 @@ export type VerifyGatesRuntimeOptions = {
   /** R45: the resolved `lane.ci-wait` bound and the injected sleep. */
   readonly ciWaitMs?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** The contract shape read (AC-16); absent keeps the delivered fallback. */
+  readonly readShape?: VerifyGatesCommandRuntime["readShape"];
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
   /**
@@ -1637,6 +1649,7 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
+    ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
   };
 };
 
@@ -4889,6 +4902,8 @@ export type ConfigProgramOptions = {
   readonly workflow?: WorkflowCommandRuntime;
   /** GH-436: the finding life cycle and the earned-round decision. */
   readonly review?: ReviewCommandRuntime;
+  /** GH-437 F-06: the reviewer's mutation in a copy of the tree. */
+  readonly obligation?: ObligationCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6395,6 +6410,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.review !== undefined) {
     commands.review = createReviewCommandDefinition(options.review);
+  }
+  if (options.obligation !== undefined) {
+    commands.obligation = createObligationCommandDefinition(options.obligation);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

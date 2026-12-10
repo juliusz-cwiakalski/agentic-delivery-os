@@ -22,7 +22,7 @@ allowed-tools:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -112,6 +112,12 @@ Every finding is one `jaiship review finding add <workItemRef> --category <categ
 
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>
+
+<mutation_and_escalation>
+- Request mutation, never perform it: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer` copies the tree, applies the declared fault set, runs the obligation under the command policy and records one host-local result. Read the result, and record a `coverage` finding when the mutation survives; a killed mutation is evidence for the obligation.
+- Record what a material finding earns: the `review finding add` answer carries `escalation` — the flag, its add-ons and the `jaiship contract classify` command — or `processFinding` for a material `code` finding on a surface the contract does not flag. Report it unchanged; the PM applies it.
+- A `useful` or `cosmetic` finding, and a severity word alone, names no escalation.
+</mutation_and_escalation>
 
 <remediation>
 Findings do not become an appended phase.

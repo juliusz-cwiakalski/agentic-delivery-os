@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CHANGE-WRITE-TRANSACTION
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-04
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The one ordered write transaction every typed change-folder write runs: resolve, per-change host-local lock with bounded retry, idempotency receipt, committed-blob comparison, expected revision, expected state generation, declared writer role, whole-file validation against the injected register grammar, canonical bytes through a same-directory temporary and rename, the optional state event through the delivered capsule append runtime, stage-only-the-written-file and commit through the delivered commit primitive, and a report carrying the revision and generation; includes the generation token shape, the document-hook seam the typed open-items store and the change contract both supply, the twenty-five `change` refusal codes with their producers, the five-value writer-role enum, and the abort/restore behaviour."
 links:
-  related_changes: ["GH-434", "GH-435"]
+  related_changes: ["GH-434", "GH-435", "GH-437"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/change.ts"
@@ -142,7 +142,7 @@ A successful write reports the change ref, the file, the commit SHA, the revisio
 | `change.budget.exceeded` | user | false | `not_landed` | The document is over its cap (128 KiB open items, 256 KiB contract). |
 | `change.secret.detected` | user | false | `not_landed` | A persisted string holds a secret; the field is named, never the value. |
 
-The `change` domain kind carries twenty-five rows in all. Nine are the delivered typed-working-state identities: the eight above (divergence, canonical divergence, schema, stale revision, stale generation, busy lock, and the two repair rows) plus `change.decision.unknown`, which `decisions close` raises. Sixteen are the contract, lint, preflight and migration rows: `change.ref.unresolved`, `change.id.duplicate`, `change.coverage.missing`, `change.obligation.unpinned`, `change.phase.title.invalid`, `change.paths.out-of-scope`, `change.paths.unmodified`, `change.map.protected`, `change.map.narrowed`, `change.command.not-allowed`, `change.secret.detected`, `change.provenance.missing`, `change.budget.exceeded`, `change.role.forbidden`, `change.file.legacy` and `change.migrate.loss`. The two surface-map rows are declared with a later delivery's surface map and report the map read verified-empty until then ([Result Contract](feature-result-contract.md)).
+The `change` domain kind carries twenty-five rows in all. Nine are the delivered typed-working-state identities: the eight above (divergence, canonical divergence, schema, stale revision, stale generation, busy lock, and the two repair rows) plus `change.decision.unknown`, which `decisions close` raises. Sixteen are the contract, lint, preflight and migration rows: `change.ref.unresolved`, `change.id.duplicate`, `change.coverage.missing`, `change.obligation.unpinned`, `change.phase.title.invalid`, `change.paths.out-of-scope`, `change.paths.unmodified`, `change.map.protected`, `change.map.narrowed`, `change.command.not-allowed`, `change.secret.detected`, `change.provenance.missing`, `change.budget.exceeded`, `change.role.forbidden`, `change.file.legacy` and `change.migrate.loss`. The two surface-map rows are live: `lint change` step 4 reads the surface map at the merge base and raises them ([Result Contract](feature-result-contract.md)).
 
 This transaction itself raises the divergence, schema, revision, generation and lock codes, its role and legacy-folder refusals, and whatever the capsule or the commit primitive returns; `change.canonical.diverges` is raised by the `--open-items` target and the two repair codes by `state repair` ([Typed Open-Items Store](feature-open-items-store.md)). The contract's cap, secret, role, command and legacy refusals are raised through the same hook set by a contract write, and the lint, preflight and migration rows are raised by their own producers. A caller distinguishes retryable refusals (busy, stale revision, stale generation) from the ones that need a different action (divergence, schema, repair, role, legacy).
 

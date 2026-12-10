@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-CHANGE-AND-EXIT-TAXONOMY
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The `verify` command family: ledger-only `verify change` verification against a change's declared full or LITE phase set, a declaration-plus-registry overlay with per-phase precedence, the eleven-token delivery result vocabulary and its total projection/derivation taxonomy, one total exit taxonomy with the documented state-unverified divergence, the additive verify.ledger.incomplete identity beside reused lint.* and state.* identities, the `verify.gates.*` (including the narrowed-scope refusal) and `verify.deploy.*` rows of the sibling verify surfaces, a deterministic classification summary, and the non-zero guarantee for incomplete or unverifiable deliveries."
 links:
-  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349", "GH-436"]
+  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349", "GH-436", "GH-437"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0032"]
   contracts:
     - "packages/core/src/contracts/delivery-result.ts"
@@ -61,12 +61,12 @@ The handler owns no stream writes and no exit codes: it returns `data` or `error
 
 ### Variant-aware required sets
 
-Verification checks the declared variant's phase set, never a hardcoded eleven. The effective variant and required set come from the pinned pm-notes contracts data (`PM_NOTES_VARIANT_VALUES`, `PM_NOTES_DEFAULT_VARIANT`, `PM_NOTES_REQUIRED_PHASES_BY_VARIANT`); verify declares no separate phase table.
+Verification checks the declared variant's phase set, never a hardcoded eleven. A declared `variant` wins. When the pm-notes declares no variant, the change contract's shape decides: a `light` contract requires the `lite` set and omits `dor_check`, and a `flagged` or `phased` contract the `full` set. A change with no readable contract keeps the delivered `full` fallback. The effective variant and required set come from the pinned pm-notes contracts data (`PM_NOTES_VARIANT_VALUES`, `PM_NOTES_DEFAULT_VARIANT`, `PM_NOTES_REQUIRED_PHASES_BY_VARIANT`); verify declares no separate phase table. Every surface that classifies the document — `verify change`, `verify gates`, the production composition and the two MCP verify commands — reads the same shape derivation, so one change never yields two required sets.
 
 | Effective variant | Declaration in pm-notes | Required phases, in evaluation order |
 |---|---|---|
-| `full` | `variant` absent, or `variant: full` | `clarify_scope`, `specification`, `test_planning`, `delivery_planning`, `dor_check`, `delivery`, `system_spec_update`, `review_fix`, `quality_gates`, `dod_check`, `pr_creation` |
-| `lite` | `variant: lite` | `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` |
+| `full` | `variant: full`, or `variant` absent on a `flagged` or `phased` contract | `clarify_scope`, `specification`, `test_planning`, `delivery_planning`, `dor_check`, `delivery`, `system_spec_update`, `review_fix`, `quality_gates`, `dod_check`, `pr_creation` |
+| `lite` | `variant: lite`, or `variant` absent on a `light` contract | `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` |
 | unknown | any other string value | none; classified `lint.variant.unknown` |
 | invalid type | non-string `variant` | none; classified `lint.notes.malformed` |
 

@@ -15,10 +15,13 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import {
   acquireFileConfig,
+  createContractFileStore,
+  duplicateKeyField,
   ensureProjectIdentityMarkerText,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
+  parseContractYaml,
   readCiWorkflowJobNames,
   readCommittedConfigDocument,
   readLocalPmContext,
@@ -34,14 +37,21 @@ import {
   readRepositoryFacts,
 } from "@delivery-os/adapters/repo";
 import {
-  resolveOwnerHoldFact,
+  deriveWorkflowShape,
+  parseContractDocument,
   resolveCloneScope,
+  resolveOwnerHoldFact,
   type StateScopeRoots,
   stateScopeRoots,
   suiteMapReadOfDocument,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
-import type { BrandIdentity, OwnerHoldFact, StateStorePort } from "@delivery-os/core/contracts";
+import type {
+  BrandIdentity,
+  OwnerHoldFact,
+  StateStorePort,
+  WorkflowShape,
+} from "@delivery-os/core/contracts";
 import {
   renderPriorIdentityNotice,
   resolveWorkingNameOverride,
@@ -187,12 +197,49 @@ const pmNotesRead = (cwd: string, changeRef: string): VerifyPmNotesRead =>
     fs: nodePmNotesFileSystemFacts(),
   });
 
+/** The one contract YAML port the serve composition parses a stored contract with. */
+const contractYamlParse = (
+  text: string,
+):
+  | { readonly ok: true; readonly value: unknown }
+  | {
+      readonly ok: false;
+      readonly reason: "parse" | "duplicate-key";
+      readonly field?: string;
+    } => {
+  const parsed = parseContractYaml(text, "repository-committed", "contract");
+  if (parsed.ok) return { ok: true, value: parsed.facts.values };
+  const duplicate = duplicateKeyField(text);
+  return duplicate === undefined
+    ? { ok: false, reason: "parse" }
+    : { ok: false, reason: "duplicate-key", field: duplicate };
+};
+
+/**
+ * The contract shape read both verify runtimes share (AC-16): when the pm-notes
+ * declares no variant, the required phase set derives from the shape of the one
+ * stored contract, read through the same store and parser the CLI composes. A
+ * change with no readable contract leaves the delivered `full` fallback.
+ */
+const contractShapeRead = (cwd: string): ((changeRef: string) => WorkflowShape | undefined) => {
+  const store = createContractFileStore({ changesDirectory: `${cwd}/doc/changes` });
+  return (changeRef) => {
+    const located = store.resolve(changeRef);
+    if (!located.ok) return undefined;
+    const text = store.read(located.file);
+    if (text === undefined) return undefined;
+    const parsed = parseContractDocument(text, { parse: contractYamlParse });
+    return parsed.ok ? deriveWorkflowShape(parsed.document) : undefined;
+  };
+};
+
 const buildVerifyRuntime = (
   store: ReturnType<typeof createStateStore>,
   cwd: string,
 ): VerifyArtifactToolRuntime => ({
   readPmNotes: (changeRef) => pmNotesRead(cwd, changeRef),
   readRegistry: (changeRef) => registryRead(store, changeRef),
+  readShape: contractShapeRead(cwd),
 });
 
 /**
@@ -242,6 +289,7 @@ const buildGateRuntime = (
   } as const;
   return {
     readSuiteMap: buildSuiteMapRead(facts),
+    readShape: contractShapeRead(facts.cwd),
     readLifecycle: (changeRef) => ({
       document: pmNotesRead(facts.cwd, changeRef),
       registry: registryRead(store, changeRef),

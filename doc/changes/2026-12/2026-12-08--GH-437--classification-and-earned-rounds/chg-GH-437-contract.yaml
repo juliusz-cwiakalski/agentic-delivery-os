@@ -1,0 +1,633 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-437"
+revision: 36
+generatedBy: "contract revise@0.1.0"
+title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
+kind: "feature"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A change's shape and workflow follow the flags the tool proposes from the surface it touches, a light change's coder is its first reader, and a review round is earned only by a material finding."
+  docs:
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-change-write-transaction.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-context-bundle.md"
+    - "doc/spec/features/feature-finding-lifecycle.md"
+    - "doc/spec/features/feature-delivery-lifecycle.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-cli-entrypoint.md"
+    - "doc/spec/features/feature-command-policy.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/spec/features/feature-open-items-store.md"
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-plan-schema.md"
+    - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+    - "doc/guides/change-lifecycle.md"
+    - "doc/guides/definition-of-ready.md"
+    - "doc/guides/opencode-agents-and-commands-guide.md"
+    - "AGENTS.md"
+    - ".opencode/README.md"
+    - "doc/00-index.md"
+    - "doc/overview/glossary.md"
+    - "doc/planning/oss-tooling/cli-command-registry.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/review.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"
+  scope:
+    in:
+      - "The repository surface map: one path-pattern list per flag plus the protected list, read from the merge base in the lane and in the aggregate check"
+      - "Flag proposals by path, by the delivered changes' declared paths and by a coverage run, at intake, at contract validation, at review and before merge; the PM confirms and each correction is recorded"
+      - "The light shape as behavior: the coder is its first reader, its bundle carries the ticket and the card, and a card that leaves a ticket check without an obligation is refused"
+      - "Escalation of the shape on a finding's category and materiality, never on a severity word alone"
+      - "obligation mutate: a copy of the tree, a declared fault set, the obligation run under the command policy, a host-local result"
+      - "The pre-code reader and reviewer prompts (reproduce, mutate) and the second reviewer seat for security only in round 1"
+      - "The generated plugin regenerated for the reader prompts"
+      - "The draft map replayed over past diffs, with the flagged share reported before the map is frozen"
+      - "The #154 tier selection superseded by the three shapes"
+      - "The verifier's required phase set derived from the contract shape when the pm-notes variant is absent"
+    interfaces:
+      - {id: "API-1", surface: "surfaceMap branch of .jaiship/config.yaml", impact: "added", contract: "patterns named per flag plus a protected list, read from the merge base, widened and never narrowed"}
+      - {id: "API-2", surface: "contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>] [--paths <path,...>] --role <role>", impact: "modified", contract: "with neither --confirm nor --remove it proposes and writes nothing, printing each proposed flag with the pattern, history or coverage fact that proposed it; the intake invocation carries the ticket's named paths as --paths, read by the PM who holds the tracker read, and the review invocation reads the change's diff against the merge base through the delivered GitBranchSeam.changedPathsSince wired in packages/cli/src/production.ts, so the runtime gains no tracker read"}
+      - {id: "API-3", surface: "lint change step 4", impact: "modified", contract: "reads the map from the merge base and raises change.map.protected and change.map.narrowed instead of reporting the map verified-empty"}
+      - {id: "API-4", surface: "obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer", impact: "added", contract: "copies the tree, applies the declared fault set, runs the obligation under the command policy and records a host-local result"}
+      - {id: "API-5", surface: "context bundle --for coder on a light change", impact: "modified", contract: "carries the ticket and the card and refuses a card that leaves a ticket check without an obligation"}
+      - {id: "API-6", surface: "review finding add on a material finding in design, contract, security or data", impact: "modified", contract: "names the flag and add-ons to declare and the classify command, and records the process finding for a missed surface"}
+      - {id: "API-7", surface: "the prompt-required command set", impact: "modified", contract: "obligation is the fortieth and last family, appended after review"}
+      - {id: "API-8", surface: "verify change <ref>", impact: "modified", contract: "the required phase set is the declared pm-notes variant's when it is declared and the contract shape's when it is absent: a light change requires the lite set and omits dor_check, the ledger names the set it used, and verify gates, the production composition and the two MCP commands read the same derivation"}
+  nonGoals:
+    - {id: "NG-01", statement: "No shape by size in lines: the shape follows the surface, the decisions and the repository's oracle"}
+    - {id: "NG-02", statement: "No second reviewer seat for every flag that names a competence: the default keeps it for security only"}
+    - {id: "NG-03", statement: "No recorded runs and no evidence vault: the mutation result is host-local and T5 (#438) owns the runs and the vault"}
+    - {id: "NG-04", statement: "No CI workflow job and no CI-topology pin change: the map's CI read is a member of the aggregate chain the delivered ts-aggregate job runs, and #467 owns the job wiring and the CI-topology pins"}
+    - {id: "NG-05", statement: "No acceptance tests written first by the acceptance author: the security and data acceptance seam is T5's"}
+    - {id: "NG-06", statement: "No change to the five finding statuses, the ceilings or the round rules: T3 delivered them and this change verifies them; review finding add already refuses a finding without a declared category or materiality (VFACT-24). The review.verdict event's identity is the one exception this non-goal does not cover: DEC-18 adds the reader to it, so two readers' verdicts at one round never collide."}
+    - {id: "NG-07", statement: "No owner-signature store and no second owner-gate mechanism: the delivered typed open items carry the gate and the signature is a change.classified event"}
+    - {id: "NG-08", statement: "No new agent file and no seat move: the readiness-reviewer file is re-authored as the pre-code reader prompt and the bundle role stays pre-code-reader"}
+    - {id: "NG-09", statement: "No new decision record for #154: it is already closed as superseded by T1 and T4, and this change records the supersession in current truth"}
+    - {id: "NG-10", statement: "No new capsule event kind and no change.classified payload field: the proposal writes nothing and the correction uses the delivered classify event"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a contract with three or more phases, or a decision that needs a record, or one active flag below three phases, or neither, when workflow status runs, then the shape reads phased, flagged or light and the shape's state order includes pre_code_read only for flagged and phased."}
+  - {id: "AC-02", type: "example", statement: "Given a change whose named paths match a surface-map pattern, when contract classify runs with neither --confirm nor --remove, then it prints each proposed flag with the pattern, history or coverage fact that proposed it and writes no event or byte."}
+  - {id: "AC-03", type: "example", statement: "Given a proposed environment-bound flag and a PM removal whose reason cites a stored VFACT-, when contract classify --remove lands, then the removal is recorded with the VFACT- and the shape recomputes; a PM removal without a resolvable VFACT- is refused, and an owner-only flag is refused until the owner's answer is recorded, with its reason."}
+  - {id: "AC-04", type: "property", statement: "For any change, the map the proposal reads equals the map at the merge base, a working-tree edit to the map changes no proposal, and an unresolvable base reports the map unreadable rather than empty."}
+  - {id: "AC-05", type: "example", statement: "Given a diff that touches a path in the map's protected list or the map itself, when lint change runs, then change.map.protected is reported unless protected-path is active with the owner's sign-off; a diff that removes a map pattern is reported change.map.narrowed unless a broader pattern covers it."}
+  - {id: "AC-06", type: "example", statement: "Given a change whose diff touches a mapped surface the contract does not flag, when the aggregate check runs, then it reports change.map.protected; the check is a named member of the aggregate chain the delivered ts-aggregate job runs, and no workflow line changes."}
+  - {id: "AC-07", type: "example", statement: "Given a light change whose card covers the ticket, when the coder bundle is built, then it carries the ticket and the card and the change runs no pre_code_read; given a card that leaves a ticket check without an obligation, the bundle is refused naming the uncovered check."}
+  - {id: "AC-08", type: "example", statement: "Given a material finding in design, contract, security or data, when it is added, then its answer names the flag and add-ons to declare and the classify command that declares them; a useful or cosmetic finding, or a severity word alone, names no escalation."}
+  - {id: "AC-09", type: "example", statement: "Given obligation PROOF-01, when the reviewer runs obligation mutate, then the tool copies the tree to a temporary directory, applies the declared fault set, runs the obligation under the command policy, records the result in a host-local store and prints it, and the source tree, the contract and the committed capsule are unchanged."}
+  - {id: "AC-10", type: "example", statement: "Given the regenerated plugin, when the definitions are read, then the pre-code reader prompt instructs reproduction of the ticket, the reviewer prompt instructs mutation through obligation mutate, and the generated .ados-claude tree matches its .opencode source."}
+  - {id: "AC-11", type: "example", statement: "Given the reviewer and PM prompts and the seat rows in .jaiship/config.yaml, when they are read, then a second reviewer seat runs only in round 1 and only for security, and a second seat whose resolved model equals the first seat's is refused naming the seat rows; no second seat runs otherwise."}
+  - {id: "AC-12", type: "property", statement: "For any change and round, review rounds allowed refuses a further round when the previous round carried no material finding, allows it up to the ceiling when it did, records a PM or CEO ceiling raise with --allow --reason, and the reviewer requests the answer before a further round."}
+  - {id: "AC-13", type: "example", statement: "Given the draft map and the past delivered diffs, when the replay runs, then it reports the flagged share with the map version and the corpus, and a map that would flag most past changes is reported before the map is frozen."}
+  - {id: "AC-14", type: "example", statement: "Given the current-truth page set this change reconciles, when the change lands, then those pages name the three shapes and the earned round, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, and register the obligation family and its page."}
+  - {id: "AC-15", type: "example", statement: "Given the ticket's named paths at intake and a change's diff at review, when the same stateless propose read runs, then it names each proposed flag with its path source against the map read from the merge base and writes nothing; the review-time read reports a mapped path the contract does not flag as an escalation input."}
+  - {id: "AC-16", type: "example", statement: "Given a light change whose pm-notes carry no variant, when verify change runs, then its required phase set is the lite set and omits dor_check; a phased or flagged change's required set is the full set including dor_check."}
+facts:
+  - {id: "VFACT-01", statement: "The three shapes parameterize the nine delivered states, and light omits pre_code_read.",
+     check: {kind: "read", target: "packages/core/src/contracts/workflow.ts#WORKFLOW_SHAPE_STATES", observed: "light is intake, contract, preflight, delivery, review, gates, dod, pr; flagged and phased insert pre_code_read after preflight"}}
+  - {id: "VFACT-02", statement: "Shape derivation already reads phases first and flags second.",
+     check: {kind: "read", target: "packages/core/src/domain/workflow-state.ts#deriveWorkflowShape", observed: "three or more phases reads phased, else any active flag reads flagged, else light"}}
+  - {id: "VFACT-03", statement: "The review family ships finding add, resolve, accept, withdraw, list, rounds allowed and verdict.",
+     check: {kind: "read", target: "packages/cli/src/commands/review.ts#createReviewCommandDefinition", observed: "the handler dispatches finding (add, list, resolve, accept, withdraw), rounds allowed and verdict"}}
+  - {id: "VFACT-04", statement: "The earned-round rule already refuses a round after a non-material round, caps at two rounds and three for a large change, and records a PM or CEO ceiling raise with --allow --reason.",
+     check: {kind: "read", target: "packages/core/src/domain/review-rounds.ts#reviewRoundsAllowed", observed: "a material finding in the previous round earns the next; ceilings are 2 and 3; large is three phases or two active flags; --allow --reason appends a round decision carrying the reason"}}
+  - {id: "VFACT-05", statement: "The owner column is declared: four PM-removable flags and four owner-only flags.",
+     check: {kind: "read", target: "packages/core/src/contracts/contract.ts#CONTRACT_PM_REMOVABLE_FLAGS", observed: "contract, environment-bound, first-of-a-kind and thin-coverage are PM-removable; CONTRACT_OWNER_FLAGS holds security, data, irreversible and protected-path"}}
+  - {id: "VFACT-06", statement: "contract classify has no proposal mode: it refuses unless --confirm or --remove is given.",
+     check: {kind: "read", target: "packages/cli/src/commands/contract.ts#classifyHandler", observed: "the handler returns an invocation failure when confirm and remove are both absent"}}
+  - {id: "VFACT-07", statement: "The command policy allowlist is exactly six argument-vector prefixes.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "bun test; bun run scripts/checks; pnpm typecheck; pnpm test; pnpm check:boundaries; git diff"}}
+  - {id: "VFACT-08", statement: "lint change step 4 reports the surface map verified-empty and declares both map codes.",
+     check: {kind: "read", target: "packages/core/src/domain/lint-change.ts#LINT_CHANGE_SURFACE_MAP_CODES", observed: "change.map.protected and change.map.narrowed; the report writes { status: verified-empty, deferredTo: T4, codes }"}}
+  - {id: "VFACT-09", statement: "The two map rows are declared in the error table with consequence not_landed and a T4-deferral hint.",
+     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts#ERROR_TABLE", observed: "change.map.protected and change.map.narrowed each carry consequence not_landed and a remediation hint naming T4's surface map"}}
+  - {id: "VFACT-10", statement: "The committed configuration declares no surface-map branch, and the typed catalog declares twelve branches without one.",
+     check: {kind: "read", target: "packages/core/src/config/catalog.ts#PRODUCTION_CATALOG", observed: "provider, commit, merge, harness, github, verify, commandPolicy, metrics, lane, queue, daemon, coordinator and poll; no surfaceMap"}}
+  - {id: "VFACT-11", statement: "The delivered ts-aggregate job fetches origin/main-tools and runs pnpm check, so an aggregate-chain check reads the merge base in CI.",
+     check: {kind: "read", target: ".github/workflows/ci.yml#jobs.ts-aggregate", observed: "a fetch of origin/main-tools precedes the one aggregate run of pnpm check"}}
+  - {id: "VFACT-12", statement: "The aggregate chain string is pinned byte-exactly by six suites.",
+     check: {kind: "read", target: "package.json#scripts.check", observed: "the chain ends with retired-phase-callers and exports-parity; tests/checks/ci-checks.test.ts, tests/checks/license-ci-binding.test.ts, tests/checks/privacy-ci-wiring.test.ts, tests/gate/gate-wiring-invariants.test.ts, tests/gate/changeset-precheck-wiring.test.ts and tests/checks/milestone-gate.test.ts each pin the string or its computed length"}}
+  - {id: "VFACT-13", statement: "The prompt-required set holds thirty-nine names with review last, and obligation is absent.",
+     check: {kind: "read", target: "packages/cli/src/help/prompt-required-commands.ts#PROMPT_REQUIRED_COMMANDS", observed: "thirty-nine entries ending with review; no obligation member"}}
+  - {id: "VFACT-14", statement: "The readiness reviewer occupies pre_code_read and reads its bundle with the pre-code-reader role.",
+     check: {kind: "read", target: ".opencode/agents/readiness-reviewer.md", observed: "the prompt states it occupies pre_code_read and runs context bundle --for pre-code-reader"}}
+  - {id: "VFACT-15", statement: "Both provider profiles declare twenty-four seats; reviewer and readiness-reviewer share one model in each profile, and the config declares no second reviewer seat.",
+     check: {kind: "read", target: ".jaiship/config.yaml#provider.profiles.profiles.delivery.seats", observed: "twenty-four seat rows; reviewer and readiness-reviewer are both zai-coding-plan/glm-5.4 in delivery and deepseek/deepseek-flash in paid; no second reviewer seat is declared"}}
+  - {id: "VFACT-16", statement: "The preflight collects and runs every obligation command under the command policy.",
+     check: {kind: "read", target: "packages/core/src/domain/command-policy.ts#citedCommands", observed: "the collector includes proofs.obligations[].command beside work verify slots and command definitions"}}
+  - {id: "VFACT-17", statement: "contract set never writes the flags section.",
+     check: {kind: "read", target: "packages/core/src/domain/contract-write.ts#SET_LIST_SPECS", observed: "flags is absent from the set list specs; the section changes only through contract classify"}}
+  - {id: "VFACT-18", statement: "The change.classified payload admits no proposed field today.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_PAYLOAD_FIELDS", observed: "change.classified requires flag and reason and optionally carries reference, changeRef, flags and revision"}}
+  - {id: "VFACT-19", statement: "The Claude plugin is generated from the OpenCode definitions by one script.",
+     check: {kind: "read", target: "scripts/build-claude-plugin.sh", observed: "the script transforms .opencode/agents to .ados-claude/agents and .opencode/commands to .ados-claude/skills/<name>/SKILL.md"}}
+  - {id: "VFACT-20", statement: "The #154 tier selection is already closed as superseded by T1 and T4.",
+     check: {kind: "read", target: "doc/planning/concepts/structured-change-artifacts/README.md", observed: "the work-items paragraph states #113 and #154 are closed as superseded by T1 and T4"}}
+  - {id: "VFACT-21", statement: "The Bun test runner supports a coverage run.",
+     check: {kind: "command", target: ["bun", "test", "--help"], observed: "--coverage, --coverage-reporter=text|lcov and --coverage-dir are listed"}}
+  - {id: "VFACT-22", statement: "This contract is authored on the GH-436 delivery base.",
+     check: {kind: "command", target: ["git", "merge-base", "origin/main-tools", "HEAD"], observed: "197d32cab6466e82568682f2427e43fbbf174bf1 equals origin/main-tools and HEAD"}}
+  - {id: "VFACT-23", statement: "The owner's sign-off on a flag is the delivered blockers answer <ref> <item-ref> --flag <flag> write, which appends a change.classified event.",
+     check: {kind: "read", target: "packages/cli/src/commands/blockers.ts#changeAnswerHandler", observed: "with --flag the handler removes the open question and appends change.classified carrying flag, reason and changeRef; without --flag it records only the answer"}}
+  - {id: "VFACT-24", statement: "review finding add refuses a reader's finding without a declared category or materiality; a mechanical finding carries neither and never earns a round.",
+     check: {kind: "read", target: "packages/core/src/domain/finding-lifecycle.ts#buildFindingRaise", observed: "an undeclared category, or a reader finding without a materiality or round, is refused change.schema.invalid; tests/behaviour/review-finding-lifecycle.test.ts pins it"}}
+  - {id: "VFACT-25", statement: "The pm-notes variant selects the required phase set: full includes dor_check, lite omits it, and an absent variant reads full.",
+     check: {kind: "read", target: "packages/core/src/contracts/pm-notes.ts#PM_NOTES_REQUIRED_PHASES_BY_VARIANT", observed: "full is CANONICAL_PHASE_IDS with dor_check; lite is LITE_REQUIRED_PHASES without it; PM_NOTES_DEFAULT_VARIANT is full"}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where does the surface map live and what shape does it take?", choice: "A typed surfaceMap branch of .jaiship/config.yaml: one pattern list per flag plus a protected list and a thinCoverageBelow threshold",
+   why: "The map is repository data the tool reads from the merge base, beside the allowlist it already reads that way", consequences: ["The config catalog and its page gain the branch", "A map change is a reviewed repository change read at the merge base"], status: "accepted"}
+  - {id: "DEC-02", question: "Where does the map's CI read land, given #467 owns CI job wiring?", choice: "As a check in the aggregate chain the delivered ts-aggregate job already runs; no workflow line and no CI-topology pin changes",
+   why: "The ts-aggregate job fetches origin/main-tools and runs pnpm check, so an aggregate-chain check has the merge base in CI, and #436 established that a chain member needs no workflow edit", consequences: ["package.json and the chain pin suites move", "A CI job for the check and the CI-topology pins are #467's and do not move here"], status: "accepted"}
+  - {id: "DEC-03", question: "Is a flag proposal a write, and does the correction need a new event field?", choice: "The proposal is a read that writes nothing; the correction is the delivered change.classified write with its flags and reason, and no payload field is added",
+   why: "Each PM correction is already recorded by the delivered classify event, and a read that writes nothing keeps the proposal safe at intake", consequences: ["No capsule payload change and no new event kind", "The proposal prints the correction command for each proposed flag"], status: "accepted"}
+  - {id: "DEC-04", question: "Which sources propose a flag?", choice: "Path from the map; history from the declared paths of the delivered change contracts; coverage from a coverage run over the touched files; first-of-a-kind from history; thin-coverage below the declared threshold",
+   why: "The history source reads the repository's own change folders rather than git log, which is not on the allowlist, and the coverage source runs bun test --coverage under the policy", consequences: ["The history source is deterministic and offline", "The coverage source needs the touched test files and a declared threshold"], status: "accepted"}
+  - {id: "DEC-05", question: "Does the owner column change?", choice: "No: the four PM-removable and four owner-only flags stay as delivered; a de-escalation on a flagged surface is the owner's and the map is protected",
+   why: "Q71 is settled and decision 61 binds the tool; this change feeds the column rather than re-deciding it", consequences: ["A map-touching change opens an owner gate", "The PM types no --remove for an owner-only flag"], status: "accepted"}
+  - {id: "DEC-06", question: "How is widening allowed and narrowing refused?", choice: "A pattern removed at HEAD is a narrowing unless another HEAD pattern for the same flag covers every path it covered; a widening or an added pattern is accepted with the owner's sign-off on a map-touching change",
+   why: "The rule is decision 38's and must be checkable from the two map revisions", consequences: ["change.map.narrowed fires on a removal with no broader cover", "change.map.protected fires on a map touch without the flag and sign-off"], status: "accepted"}
+  - {id: "DEC-07", question: "What does the light shape change in behavior?", choice: "A light change runs no pre_code_read; the coder is its first reader; its bundle carries the ticket and the card and is refused when a ticket check has no obligation; the readiness gate runs only for flagged and phased",
+   why: "The delivered state set already omits pre_code_read for light, and the readiness session a light change gives up is replaced by the preflight and the coder-first-reader rule", consequences: ["The context bundle and the workflow state disclose the light path", "The readiness gate's definition and guides narrow to flagged and phased"], status: "accepted"}
+  - {id: "DEC-08", question: "How does escalation work, and what never escalates?", choice: "A material finding in design, contract, security or data names the flag and add-ons and the classify command; a material code finding on a surface the contract missed is a process finding; a useful or cosmetic finding and a severity word alone name no escalation",
+   why: "Decision 61 and the pack key escalation on category and materiality, never on a severity word", consequences: ["The review answer carries the escalation and the next command", "The PM applies the flag through contract classify"], status: "accepted"}
+  - {id: "DEC-09", question: "What does the mutation command write, given T5 owns recorded runs and the vault?", choice: "obligation mutate copies the tree, applies a declared fault set, runs the obligation under the command policy, records one host-local result and prints it; no capsule event and no vault body",
+   why: "The ticket requires mutation as a tool command, and T5 (#438) owns the committed runs and the evidence vault", consequences: ["The source tree, the contract and the capsule are unchanged", "A survived mutation is recorded as a coverage finding by the reviewer"], status: "accepted"}
+  - {id: "DEC-10", question: "How is the pre-code reader prompt written without adding an agent?", choice: "The readiness-reviewer.md file is re-authored as the pre-code reader prompt (reproduce), and its bundle role stays pre-code-reader; no agent file is added and no seat moves",
+   why: "The delivered prompt already occupies pre_code_read and reads --for pre-code-reader, so a rename would move the roster for no behavioral gain", consequences: ["Both provider profiles stay at twenty-four seats", "The agent inventory row names the file's new surface"], status: "accepted"}
+  - {id: "DEC-11", question: "How is the second reviewer seat enforced?", choice: "As a definition rule: round 1 only, security only, with a model class different from the first seat; the two seats record their findings in the same round and no roster entry is added",
+   why: "Decision 56 keeps the second seat only for security, and the delivered seat map binds one reviewer agent whose model is configuration", consequences: ["The reviewer prompt and the PM dispatch name the rule", "A static check reads the rule from the regenerated definitions"], status: "accepted"}
+  - {id: "DEC-12", question: "How is the draft map checked before it is frozen?", choice: "A replay check runs the past delivered diffs against the draft map and reports the flagged share with the map version and the corpus; a majority share is reported, never blocked",
+   why: "The ticket asks for the replay and the share before the map is frozen, and a report is the evidence the owner reads rather than a gate that hides the number", consequences: ["The replay is a named check and a phase step", "The share is recorded in the PH-03 handover as its next input"], status: "accepted"}
+  - {id: "DEC-13", question: "Where does the obligation family land in the prompt-required set?", choice: "obligation is the fortieth and last name, appended after review",
+   why: "The set is append-ordered and pinned across its carriers, and review stops being the tail", consequences: ["The count, the tail and the coverage inventory move", "The reference page and the alias baseline move together"], status: "accepted"}
+  - {id: "DEC-14", question: "Who authors the reader prompts?", choice: "@toolsmith authors the definition texts under the PM's dispatch before the coder runs the definitions phase; that phase's coder steps are the plugin regeneration and the inventory row only",
+   why: "The executor enum admits coder, doc-syncer and acceptance-author, and the GH-436 precedent keeps prompt authoring with @toolsmith", consequences: ["No coder step edits a definition", "The dispatch is an operating instruction recorded in a note"], status: "accepted"}
+  - {id: "DEC-15", question: "What happens to the two map rows in the error table?", choice: "They become landed: the consequence and hint lose the T4 deferral in packages/core/src/contracts/error-table.ts, the row count stays twenty-five, and the documented table and its two sync suites move with them",
+   why: "The rows were declared with this delivery and the table's identity does not change when a declared row becomes reachable", consequences: ["feature-result-contract.md and feature-change-write-transaction.md stop calling the map verified-empty", "tests/checks/contract-error-table.test.ts and tests/checks/error-table-sync.test.ts move with the row"], status: "accepted"}
+  - {id: "DEC-16", question: "Is the #154 tier selection superseded by a new record?", choice: "No new record: #154 is already closed as superseded by T1 and T4, and current truth states the three shapes; the delivered plan tier (full or lite) and the pm-notes variant stay and are not the change shape",
+   why: "A supersession of a closed proposal needs no record, and the delivery vocabulary already carries the three shapes", consequences: ["No decision record is minted here", "The guides, the glossary and feature-plan-schema.md name the three shapes and keep the delivered tier and variant"], status: "accepted"}
+  - {id: "DEC-17", question: "Does the pre-code-reader ceiling rise to round 5 for this change, and on whose authority?", choice: "Yes: the ceiling rises to round 5 on the CEO's delegated autonomous authority (CEO-D-216), and round 5 is the recorded closing round; delivery proceeds on this contract.",
+   why: "The round-5 verdict is READY with 0 material findings; the 3-round ceiling was consumed by contract-author revisions the first-of-a-kind contract grammar required, each closing all prior findings; rounds 4-5 added no deferred quality and no material finding is open.", consequences: ["Delivery proceeds on this contract.", "The tool recorded the raise: the directed review rounds allowed --allow landed as commit 913d21067, its reason wrapped so the longest footer line is 82 characters.", "Three refusals preceded it: commit.staging-blocked-untracked on an empty write set, then commit.commitlint-failed on footer-max-line-length, then success.", "The tool's flag-less rounds answer still reads allowed=no with ceiling 3, because it reads the round against the ceiling, not a recorded raise.", "The raise is evidenced by that commit and its footer; no review record and no capsule event was hand-edited."], status: "accepted"}
+  - {id: "DEC-18", question: "What is a review verdict's event identity?", choice: "The identity includes the reader, the round and the verdict, so two readers' verdicts at one round never collide; a finding's life cycle, the ceilings and the statuses are unchanged",
+   why: "The read-side fold already separates rounds by reader, and an identity without the reader makes a reviewer round unrecordable whenever a reader round shares its number", consequences: ["NG-06 keeps its substance for the five statuses, the ceilings and the round rules, and no longer covers the event's identity", "A verdict re-run with the same reader, round and verdict remains an idempotent replay", "`review finding list` and the definition-of-done view read the same fold"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "What is the thin-coverage threshold?",
+   default: "surfaceMap.thinCoverageBelow defaults to 0.6 and is overridable per repository"}
+  - {id: "OQ-02", question: "Does a map touch always need the owner gate when the contract already carries protected-path?",
+   default: "Yes: the sign-off is an event and silence never clears it"}
+  - {id: "OQ-03", question: "How large is the replay corpus?",
+   default: "The last fifty merged changes, or every change since the previous milestone tag when fewer than fifty exist"}
+  - {id: "OQ-04", question: "May a fault set be read from an arbitrary path?",
+   default: "No: only the declared fault-set directory under .jaiship/mutation/"}
+  - {id: "OQ-05", question: "How is a model class told apart for the second seat?",
+   default: "Two seats whose resolved model value is equal are the same class, and the second seat is refused"}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The shape follows the stored flags, the phase count and a decision that needs a record.", observable: "The delivery.workflow.v1 envelope shape and state order for a fixture contract, including one decision whose stored entry carries a record.", predicate: "Three phases, or a decision whose stored entry carries a record, read phased; one flag below three phases reads flagged; neither reads light; pre_code_read appears only for flagged and phased.", method: "test", notProven: "That the PM classifies the flags themselves correctly.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A flag proposal is a read that names its source.", observable: "The contract classify output in propose mode and the capsule event count.", predicate: "Each proposed flag carries its path, history or coverage source and no event or artifact byte is written.", method: "test", notProven: "That a proposed source is always the right source.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "A PM correction is recorded and needs its evidence.", observable: "The stored flags.removed entry and the change.classified event after a remove.", predicate: "The removal carries a resolvable VFACT- and the shape recomputes; a PM removal without one and an owner-only removal without the owner's answer are refused with nothing written.", method: "test", notProven: "That the VFACT- states the surface accurately.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The map read is the merge-base read.", observable: "The map bytes the proposal reads with a working-tree map edit.", predicate: "The proposal equals the merge-base map, the working-tree edit changes no proposal, and an unresolvable base reports unreadable.", method: "test", notProven: "A base that moves after the read.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A protected touch needs the flag and a narrowing is refused.", observable: "The lint report for a diff touching the map and for a diff removing a pattern, with the signed state constructed by blockers answer <ref> <item-ref> --flag protected-path, which appends the delivered change.classified event (VFACT-23).", predicate: "change.map.protected fires without the flag and sign-off; with the flag and the appended signature event it does not fire; change.map.narrowed fires on an uncovered removal.", method: "test", notProven: "A map edit that is both a widening and a narrowing in one pattern.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The CI read is an aggregate-chain member and a mapped unflagged surface is reported.", observable: "The surface-map check over a fixture diff and the aggregate chain string.", predicate: "The check reports change.map.protected and is a named chain member; no workflow line or CI-topology pin changes.", method: "test", notProven: "A job that runs outside the delivered aggregate chain.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "A light change is read by its coder from the ticket and the card.", observable: "The coder bundle and the workflow state for a light fixture and a card missing an obligation.", predicate: "The bundle carries ticket and card, the state order omits pre_code_read, and an uncovered ticket check refuses the bundle.", method: "test", notProven: "That a card's prose covers a ticket requirement no check names.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "Escalation follows category and materiality, never a severity word.", observable: "The review finding add answer for a material security finding, a useful finding and a severity-wordled finding.", predicate: "A material finding names the flag, add-ons and classify command; a useful or cosmetic finding and a severity word name none.", method: "test", notProven: "That the PM declares the named flag.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "Mutation runs in a copy under the policy and writes host-locally.", observable: "The obligation mutate output, the host-local result and the source tree, contract and capsule bytes.", predicate: "The copy is isolated, the fault set runs, one host-local result is recorded and printed, and no source, contract or capsule byte changes.", method: "test", notProven: "That a fault set catches every real defect.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The reader prompts reproduce and mutate and the plugin is current.", observable: "The two agent prompts and the generated plugin tree.", predicate: "The pre-code reader prompt instructs reproduction, the reviewer prompt instructs obligation mutate, and the generated tree matches its source.", method: "test", notProven: "The quality of an agent's adherence.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "The second seat is round-one security-only and refuses an equal model.", observable: "The reviewer and PM prompt text, and tests/checks/reviewer-second-seat.test.ts reading the seat rows in .jaiship/config.yaml beside the two-row fixture config tests/fixtures/config/two-reviewer-seats.yaml.", predicate: "The prompts name round 1, security only and a distinct model; the test reads the committed .jaiship/config.yaml, which declares one reviewer seat, beside the fixture config that declares two reviewer rows, and asserts a second seat on an equal model is refused and a distinct model admitted.", method: "test", notProven: "That the two seats never share a blind spot.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "A round is earned by a material finding.", observable: "The review rounds allowed answer for a non-material round and a material round.", predicate: "A non-material round is refused; a material round is allowed up to the ceiling; a recorded --allow --reason raises the ceiling for one change; the prompt requests the answer.", method: "test", notProven: "A reader's materiality judgment.", test: "TC-12", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-13", establishes: "The replay reports the flagged share before the map is frozen.", observable: "The replay output over the fixture corpus.", predicate: "The output carries the flagged share, the map version and the corpus, and reports a majority share without blocking.", method: "test", notProven: "That the past corpus predicts future changes.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-14", establishes: "Current truth names the shapes and the new family, keeps the delivered tier and variant, and records the #154 proposal as superseded.", observable: "The named page set: feature-plan-schema.md, feature-quality-gates-and-pr.md, feature-verify-change-and-exit-taxonomy.md, the glossary, change-lifecycle.md and definition-of-ready.md, plus the registry and the reference pages.", predicate: "Checked against that page set, the pages name the three shapes and the earned round, state the #154 tier proposal superseded while the delivered plan tier and pm-notes variant stay, and register obligation and its page.", method: "test", notProven: "An external adopter's own documentation.", test: "TC-14", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-15", criterion: "AC-15", establishes: "The intake and review reads are the same stateless propose read.", observable: "The propose output for an intake fixture whose invocation supplies the ticket's named paths as --paths and for a review fixture whose invocation supplies the change's diff through an injected GitBranchSeam.changedPathsSince read, both over the same merge-base map.", predicate: "Each names the flag and its path source and writes no event or byte; the intake read carries --paths and no diff, the review read carries the diff and no --paths, and the review read reports a mapped path the contract does not flag as an escalation input.", method: "test", notProven: "That the ticket's named paths are complete.", test: "TC-15", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-16", criterion: "AC-16", establishes: "The verifier's required phase set derives from the shape when the variant is absent.", observable: "The verify change ledger over the fixture pair tests/fixtures/verify-change/light-no-variant/ and tests/fixtures/verify-change/phased-no-variant/, each a contract plus a pm-notes that records no variant.", predicate: "The light fixture requires the lite set and omits dor_check; the phased fixture requires the full set including dor_check; the same ledger shape is reached through verify change, verify gates, the production composition and the two MCP commands.", method: "test", notProven: "A PM who records the wrong variant explicitly.", test: "TC-16", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/workflow-shape.test.ts", case: "the shape follows the stored flags and phase count"}
+    - {id: "TC-02", path: "tests/behaviour/contract-classify-propose.test.ts", case: "a proposal names its source and writes nothing"}
+    - {id: "TC-03", path: "tests/behaviour/contract-classify-correction.test.ts", case: "a PM correction is recorded with its VFACT-"}
+    - {id: "TC-04", path: "tests/behaviour/surface-map-merge-base.test.ts", case: "the map read is the merge-base read"}
+    - {id: "TC-05", path: "tests/checks/surface-map-narrowing.test.ts", case: "a removed pattern is a narrowing unless a broader pattern covers it"}
+    - {id: "TC-06", path: "tests/checks/surface-map-ci-check.test.ts", case: "the aggregate check reports a mapped surface the contract does not flag"}
+    - {id: "TC-07", path: "tests/behaviour/context-bundle-light-coder.test.ts", case: "a light coder bundle carries the ticket and the card"}
+    - {id: "TC-08", path: "tests/behaviour/review-escalation.test.ts", case: "a material finding names the flag and a severity word names none"}
+    - {id: "TC-09", path: "tests/behaviour/obligation-mutate.test.ts", case: "the mutation runs in a copy and leaves the source unchanged"}
+    - {id: "TC-10", path: "tests/checks/reader-prompt-surface.test.ts", case: "the pre-code reader reproduces and the reviewer mutates"}
+    - {id: "TC-11", path: "tests/checks/reviewer-second-seat.test.ts", case: "the second seat is security-only in round one"}
+    - {id: "TC-12", path: "tests/behaviour/review-rounds-earned.test.ts", case: "a round after a non-material round is refused"}
+    - {id: "TC-13", path: "tests/checks/surface-map-replay.test.ts", case: "the replay reports the flagged share"}
+    - {id: "TC-14", path: "tests/checks/t4-current-truth.test.ts", case: "current truth names the three shapes and keeps the delivered plan tier and pm-notes variant"}
+    - {id: "TC-15", path: "tests/behaviour/contract-classify-intake-review.test.ts", case: "the propose read names the same flags at intake and at review"}
+    - {id: "TC-16", path: "tests/behaviour/verify-change-shape-variant.test.ts", case: "the required phase set derives from the shape when the variant is absent"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the surface map and its repository data branch"
+      goal: "The map is typed repository data read from the merge base, with one pattern list per flag, the protected list and the coverage threshold."
+      criteria: ["AC-05"]
+      paths:
+        - {path: "packages/core/src/contracts/surface-map.ts", edit: "add"}
+        - "packages/core/src/config/catalog.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/index.ts"
+        - ".jaiship/config.yaml"
+        - "doc/spec/features/feature-config-layer.md"
+        - {path: "tests/checks/surface-map-schema.test.ts", edit: "add"}
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the surface-map contract, its typed catalog branch and its parser, with one pattern list per flag, the protected list and the coverage threshold"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "Write the draft map for this repository and document the branch on the config page, with the pinned configuration-key count and branch list in the operator baseline moving with the branch"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Derive the proposed flags from the surface, history and coverage"
+      goal: "The tool proposes flags from the map, the delivered changes' declared paths and a coverage run at intake and at review, and the PM confirms; a correction is recorded with its reason."
+      criteria: ["AC-02", "AC-03", "AC-15"]
+      paths:
+        - {path: "packages/core/src/domain/flag-proposal.ts", edit: "add"}
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/contract.ts"
+        - "packages/cli/src/output/contract-text.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "packages/adapters/src/git/index.ts", access: "read"}
+        - ".jaiship/config.yaml"
+        - {path: "tests/behaviour/contract-classify-propose.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-classify-correction.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-classify-intake-review.test.ts", edit: "add"}
+        - {path: "tests/behaviour/contract-cli-classify.test.ts", access: "read"}
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-command-policy.md"
+      steps:
+        - id: "PH-02-S01"
+          action: "Implement the proposal over the map, the delivered contracts' declared paths and the coverage run under the command policy, with each proposal naming its source, and report a coverage-sourced proposal beside a path-sourced one rather than dropping it in the proposal merge, so a file below the declared threshold names its coverage fact even when a map pattern also matches it"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S02"
+          action: "Make contract classify propose when neither --confirm nor --remove is given, write nothing, and print the correction command for each proposed flag"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S03"
+          action: "Record each PM correction through the delivered classify write with its VFACT- or owner answer, and refuse a removal without one"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S04"
+          action: "Serve the same stateless proposal at intake from the ticket's named paths passed as --paths and at review from the change's diff against the same merge-base map, so the review read reports a mapped path the contract does not flag without writing"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S05"
+          action: "Wire the review read's diff input from the delivered git branch seam in the production composition and read its changedPathsSince at the merge base, adding no tracker read to the contract runtime"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Read the surface map in lint and in the aggregate CI check"
+      goal: "lint change and a new aggregate-chain check read the map from the merge base and raise the two map codes; the draft map is replayed over past diffs."
+      criteria: ["AC-04", "AC-05", "AC-06", "AC-13"]
+      paths:
+        - "packages/core/src/domain/lint-change.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "packages/adapters/src/git/index.ts", access: "read"}
+        - {path: "packages/core/src/domain/surface-map.ts", edit: "add"}
+        - {path: "scripts/checks/surface-map.ts", edit: "add"}
+        - {path: "scripts/checks/surface-map-replay.ts", edit: "add"}
+        - {path: "tests/checks/surface-map.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-narrowing.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-ci-check.test.ts", edit: "add"}
+        - {path: "tests/checks/surface-map-replay.test.ts", edit: "add"}
+        - {path: "tests/behaviour/surface-map-merge-base.test.ts", edit: "add"}
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
+        - "tests/structure/harness-seat-binding-config.test.ts"
+        - "tests/structure/config-contract.test.ts"
+        - "tests/checks/contract-lint-path-map.test.ts"
+        - "tests/checks/ci-checks.test.ts"
+        - "tests/checks/license-ci-binding.test.ts"
+        - "tests/checks/privacy-ci-wiring.test.ts"
+        - "tests/gate/gate-wiring-invariants.test.ts"
+        - "tests/gate/changeset-precheck-wiring.test.ts"
+        - "tests/checks/milestone-gate.test.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - {path: "tests/checks/error-table-sync.test.ts", access: "read"}
+        - "package.json"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-change-write-transaction.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+      steps:
+        - id: "PH-03-S01"
+          action: "Read the map from the merge base in lint change step 4 and raise change.map.protected and change.map.narrowed, reading the owner's sign-off from the delivered change.classified event that blockers answer --flag appends, and the production composition supplies the map read and the signed-flag read, so `lint change` reads the map from the merge base in the shipped binary and a change cannot judge itself by its own tree"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S02"
+          action: "Add the surface-map check to the aggregate chain and update the six chain pins (the three check suites and the three gate suites), re-pinning the chain statement in feature-quality-gates-and-pr.md"
+          verify: [{cite: "ci-checks"}]
+        - id: "PH-03-S03"
+          action: "Replay the past diffs against the draft map and report the flagged share with the map version and the corpus"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S04"
+          action: "Change the two map rows' consequence and hint in the error table from the not_landed T4 deferral to landed and move the two pin suites with them"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The replay's flagged share with the map version and the corpus"]
+    - id: "PH-04"
+      title: "Make the light shape's coder the first reader"
+      goal: "A light change runs no pre_code_read, the coder bundle carries the ticket and the card, a card that leaves a ticket check uncovered is refused, and the verifier's required set derives from the shape."
+      criteria: ["AC-01", "AC-07", "AC-16"]
+      paths:
+        - "packages/core/src/domain/context-bundle.ts"
+        - "packages/core/src/contracts/context-bundle.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/contracts/workflow.ts"
+        - "packages/cli/src/commands/phase.ts"
+        - "packages/cli/src/commands/context.ts"
+        - "packages/cli/src/output/context-text.ts"
+        - "packages/core/src/domain/pm-notes-lint.ts"
+        - "packages/core/src/domain/verify-change.ts"
+        - "packages/cli/src/commands/verify.ts"
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/mcp/src/commands/verify-artifact.ts"
+        - "packages/mcp/src/commands/gate-report.ts"
+        - "packages/mcp/src/serve.ts"
+        - {path: "tests/behaviour/context-bundle-light-coder.test.ts", edit: "add"}
+        - {path: "tests/behaviour/workflow-shape.test.ts", edit: "add"}
+        - {path: "tests/behaviour/verify-change-shape-variant.test.ts", edit: "add"}
+        - "tests/behaviour/verify-change-classification.test.ts"
+        - "tests/behaviour/verify-change-state.test.ts"
+        - "tests/behaviour/verify-support.ts"
+        - {path: "tests/fixtures/verify-change/light-no-variant/contract.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/light-no-variant/pm-notes.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/phased-no-variant/contract.yaml", edit: "add"}
+        - {path: "tests/fixtures/verify-change/phased-no-variant/pm-notes.yaml", edit: "add"}
+        - "tests/behaviour/context-bundle-mandatory-set.test.ts"
+        - "tests/behaviour/context-bundle-envelope.test.ts"
+        - "tests/behaviour/config-schema.test.ts"
+        - "doc/spec/features/feature-context-bundle.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+      steps:
+        - id: "PH-04-S01"
+          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation, render the refusal in the human output of `context bundle`, naming the uncovered ticket check, so the light reader sees it without the machine payload, and supply the ticket read in the shipped composition, so the shipped binary carries the ticket and refuses an uncovered ticket check instead of reporting the ticket missing"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S02"
+          action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision whose stored entry carries a record as phased"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S03"
+          action: "Derive the verifier's required phase set from the contract shape when the pm-notes variant is absent, so a light change requires the lite set and omits dor_check, and carry the same derivation and shape input through every classifyVerifyDocument call site: verify change, verify gates, the production composition and the two MCP commands, supplying it to the two MCP verify runtimes composed in packages/mcp/src/serve.ts (buildVerifyRuntime and buildGateRuntime for createToolset) and to the two CLI runtimes that createVerifyCommandRuntime and createVerifyGatesCommandRuntime build in packages/cli/src/edge.ts"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Apply the escalation a material finding earns"
+      goal: "A material finding in the four categories names the flag and add-ons and the classify command; a severity word alone names none."
+      criteria: ["AC-08", "AC-12"]
+      paths:
+        - "packages/core/src/domain/review-rounds.ts"
+        - "packages/core/src/domain/finding-lifecycle.ts"
+        - "packages/cli/src/commands/review.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/review-escalation.test.ts", edit: "add"}
+        - {path: "tests/behaviour/review-rounds-earned.test.ts", edit: "add"}
+        - "tests/behaviour/review-finding-lifecycle.test.ts"
+        - "doc/spec/features/feature-finding-lifecycle.md"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+      steps:
+        - id: "PH-05-S01"
+          action: "Report the escalated flag, its add-ons and the classify command on a material finding in design, contract, security or data"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-05-S02"
+          action: "Record the process finding when a material code finding shows a surface the contract missed, and name no escalation for a non-material finding or a severity word, with the shipped composition supplying the unflagged-surface read from the merge-base map and the stored contract's active flags, so the process finding is reachable through the shipped binary, and with the registry's epic section recording the obligation family as delivered rather than planned"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-05-S03"
+          action: "Keep the earned-round refusal and the reviewer's request for the answer in the prompt and the review answer"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Deliver the mutation command in a copy of the tree"
+      goal: "The reviewer requests a mutation, the tool copies the tree, applies a fault set, runs the obligation under the policy and records the result host-locally."
+      criteria: ["AC-09"]
+      paths:
+        - {path: "packages/core/src/contracts/obligation.ts", edit: "add"}
+        - {path: "packages/core/src/domain/obligation-mutate.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/obligation.ts", edit: "add"}
+        - {path: "packages/cli/src/output/obligation-text.ts", edit: "add"}
+        - {path: "packages/adapters/src/host/mutation-runner.ts", edit: "add"}
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - {path: "packages/cli/src/entrypoint.ts", access: "read"}
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/adapters/src/host/index.ts"
+        - {path: "tests/behaviour/obligation-mutate.test.ts", edit: "add"}
+        - {path: "tests/checks/obligation-family-surface.test.ts", edit: "add"}
+        - {path: "doc/planning/oss-tooling/milestones/m6/commands/obligation.md", edit: "add"}
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/checks/contract-prompt-inventory.test.ts"
+        - {path: "tests/checks/contract-prompt-surfaces.test.ts", access: "read"}
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - {path: "tests/checks/help-guide-coverage.test.ts", access: "read"}
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/workflow-reopen-reason.test.ts"
+        - "tests/fixtures/events/mount-mutants.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/cli-edge-seam.test.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-command-policy.md"
+        - "scripts/checks/help-guide-coverage.ts"
+        - "scripts/checks/new-code-naming.baseline.json"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
+        - "tests/structure/install-conformance.test.ts"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "Copy the tree to a temporary directory, apply the declared fault set and run the obligation under the command policy"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-06-S02"
+          action: "Record one host-local result and print it, leaving the source tree, the contract and the capsule unchanged"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-06-S03"
+          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin; the help-coverage script and the mounting, composition and help suites that enumerate the prompt-required families move with the family; a baseline entry that pins an existing persisted name is declared here rather than masked by a bracket-string access"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}, {cite: "reference-pages"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-07"
+      title: "Write the reader prompts through the toolsmith and regenerate the plugin"
+      goal: "The pre-code reader reproduces, the reviewer mutates, the second seat is security-only in round 1 and refuses an equal model read from the seat rows, and the plugin is regenerated from the authored source."
+      criteria: ["AC-10", "AC-11"]
+      paths:
+        - ".opencode/agents/readiness-reviewer.md"
+        - ".opencode/agents/reviewer.md"
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/coder.md"
+        - ".opencode/commands/check-readiness.md"
+        - ".opencode/commands/review.md"
+        - ".opencode/commands/run-plan.md"
+        - ".opencode/README.md"
+        - {path: ".jaiship/config.yaml", access: "read"}
+        - ".ados-claude/agents/readiness-reviewer.md"
+        - ".ados-claude/agents/reviewer.md"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/coder.md"
+        - ".ados-claude/skills/check-readiness/SKILL.md"
+        - ".ados-claude/skills/review/SKILL.md"
+        - ".ados-claude/skills/run-plan/SKILL.md"
+        - "tests/checks/definition-surface.test.ts"
+        - "tests/fixtures/prompt-inventory/lifecycle.json"
+        - {path: "tests/checks/contract-prompt-surfaces.test.ts", access: "read"}
+        - {path: "tests/checks/contract-agent-inventory.test.ts", access: "read"}
+        - "tests/checks/agent-role-conformance.test.ts"
+        - "doc/spec/features/feature-agents-and-commands.md"
+      steps:
+        - id: "PH-07-S01"
+          action: "Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
+          verify: [{cite: "plugin-current"}]
+        - id: "PH-07-S02"
+          action: "Update the agent and command inventory row that names the definitions' new surface"
+          verify: [{cite: "prompt-inventory"}]
+      verify: [{cite: "prompt-inventory"}, {cite: "plugin-current"}]
+      dependsOn: ["PH-06"]
+      handover:
+        required: true
+        nextInputs: ["The definitions and the regenerated plugin"]
+    - id: "PH-08"
+      title: "Reconcile the current truth and the reference pages"
+      goal: "The spec pages, the guides, the registries and the reference pages describe the surface this change ships."
+      criteria: ["AC-14"]
+      paths:
+        - "doc/spec/features/"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-plan-schema.md"
+        - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+        - "doc/guides/change-lifecycle.md"
+        - "doc/guides/definition-of-ready.md"
+        - "doc/guides/opencode-agents-and-commands-guide.md"
+        - "AGENTS.md"
+        - "doc/00-index.md"
+        - "doc/overview/glossary.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/review.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "doc/quality/test-specs/test-spec-loop-supervision.md"
+      steps:
+        - id: "PH-08-S01"
+          action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides, including the verifier's shape-derived required set on feature-verify-change-and-exit-taxonomy.md"
+          verify: [{cite: "help-pages"}]
+        - id: "PH-08-S02"
+          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, state the sign-off carrier, and move the count and tail pins in the conformance instrument and the page registry with the reconciled pages, weakening no stale-count arm; the quality test spec that pins the prompt-required count moves with the reconciled pages"
+          verify: [{cite: "help-pages"}]
+      verify: [{cite: "help-pages"}]
+      dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07"]
+      handover:
+        required: true
+        nextInputs: ["The reconciled pages the reviewer reads"]
+      executor: "doc-syncer"
+    - id: "PH-09"
+      title: "Prove the surface through the entrypoint and ship the release"
+      goal: "The whole surface is proven through the shipped entrypoint, the new checks are chain members, and the release obligations are recorded."
+      criteria: ["AC-06", "AC-14"]
+      paths:
+        - {path: "tests/behaviour/change-surface-t4-entrypoint.test.ts", edit: "add"}
+        - {path: "tests/checks/reader-prompt-surface.test.ts", edit: "add"}
+        - {path: "tests/checks/reviewer-second-seat.test.ts", edit: "add"}
+        - {path: "tests/checks/t4-current-truth.test.ts", edit: "add"}
+        - {path: "tests/fixtures/config/two-reviewer-seats.yaml", edit: "add"}
+        - {path: ".jaiship/config.yaml", access: "read"}
+        - "tests/checks/contract-plugin-current.test.ts"
+        - "tests/checks/agent-role-conformance.test.ts"
+        - {path: ".changeset/gh-437-classification-and-earned-rounds-minor.md", edit: "add"}
+        - "doc/spec/features/"
+      steps:
+        - id: "PH-09-S01"
+          action: "Add this change's changeset and reconcile the last spec deltas"
+          verify: [{cite: "help-pages"}]
+        - id: "PH-09-S02"
+          action: "Prove the new families through packages/cli/src/entrypoint.ts over the production composition in a scratch repository"
+          verify: [{cite: "prompt-inventory"}]
+        - id: "PH-09-S03"
+          action: "Author the three static checks the reader prompts and the current truth need, including the second-seat check that reads the one reviewer seat in .jaiship/config.yaml beside the two-row fixture config and refuses an equal model"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "ci-checks"}]
+      dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "schema-examples", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "prompt-inventory", spec: {argv: ["bun", "test", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "ci-checks", spec: {argv: ["bun", "test", "tests/checks/ci-checks.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "plugin-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "help-pages", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "reference-pages", spec: {argv: ["bun", "test", "tests/checks/reference-page-parity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "first-of-a-kind", "protected-path"]
+  removed: []
+  risks: []
+notes:
+  - {name: "map-read-point", readBy: ["coder", "reviewer"], text: "The surface map and the command-policy allowlist are read from the merge base, never the working tree, so a change cannot widen the policy that judges it. The lane read is lint change step 4; the CI read is a check in the aggregate chain the delivered ts-aggregate job runs. No workflow line and no CI-topology pin changes here: the CI job wiring and the pin surface are #467's. A change that touches the map takes protected-path and an owner gate, may widen a pattern and never narrow one."}
+  - {name: "prep-only-lane", readBy: ["pm"], text: "This lane is prep-only under the ticket's owner comment (CEO-D-201): clarify_scope through dor_check. The contract is authored and validated, and no delivery, spec sync, review or pull request follows in this lane. The @toolsmith dispatch and the coder's phases begin only when the scope-disjoint delivery batch admits this change."}
+  - {name: "definitions-dispatch", readBy: ["pm"], text: "The definitions phase (PH-07) is dispatched to @toolsmith by the PM before the coder runs it. The coder's steps in that phase are the mechanical plugin regeneration and the inventory row only; no coder step authors a prompt. Read this note with the PM notes before delivery, and read the regenerated plugin as the mechanical result of the authored source."}

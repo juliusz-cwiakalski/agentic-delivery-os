@@ -46,7 +46,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/context.md",
     "doc/planning/oss-tooling/milestones/m6/commands/step.md",
     "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/review.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"
   ],
   "commands": [
     "status",
@@ -87,6 +88,7 @@
     "context",
     "step",
     "workflow",
-    "review"
+    "review",
+    "obligation"
   ]
 }

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BOARD
 status: Current
 created: 2026-11-16
-last_updated: 2026-11-28
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only `board` command and its bounded delivery.board.v1 payload: the delivered four sections (active lanes, open gates, owner asks, parked work) plus the additive actions section, in declared order from the one shared delivery.status-facts.v1 bundle, the repository's own action registry, and the shipped lane/phase fold; the preserved owner-gate SLA as the gates section; the additive optional lane-row worktree path and `behind` fact, contributed by a (repository, ref)-keyed join over the newest dispatch lane record and a bounded lane-sync family read that never mints rows; repository selection (invoking checkout, `--clone <cloneKey>` with `--project` as its per-command alias, `--all`) over the managed set with the 128-included-repository cap and counted overflow; `--product` refused because the board is never product-scoped; the additive `repositories[]`, `stateSource`, `scope`, `selection`, `ownerHold`, and `omittedBySection` members; per-section row identity, ordering, bounds, and the declared byte-guard drop order; the deterministic five-section human screen; exit `0`/`1`/`2` with `board.repository-unknown`, `board.state-unavailable`, the delivered collector family, and `fallback.invocation`; the read-only carve-out for the idempotent owner-gate decision record; and the mount as the 21st prompt-required family."
 links:
-  related_changes: ["GH-229", "GH-237", "GH-230", "GH-288", "GH-294", "GH-309", "GH-297", "GH-296", "GH-287", "GH-295", "GH-404", "GH-412", "GH-413"]
+  related_changes: ["GH-229", "GH-237", "GH-230", "GH-288", "GH-294", "GH-309", "GH-297", "GH-296", "GH-287", "GH-295", "GH-404", "GH-412", "GH-413", "GH-437"]
   related_decisions: ["PDR-0003", "ODR-0004"]
   contracts:
     - "packages/core/src/contracts/owner-gate-sla.ts"
@@ -286,7 +286,7 @@ The contracts and domain import only the shared contracts; the CLI command compo
 
 | Level | Scope | Evidence |
 |---|---|---|
-| Structure | Contract data pinned exactly (sections, row fields, closed vocabularies, caps, `stateSource`, collector ids); pure-domain import confinement; inventory registration; production composition and prompt-set membership; the 39-family counts | `tests/structure/board-contract.test.ts`, `board-mounting.test.ts`, `board-nonregression.test.ts` |
+| Structure | Contract data pinned exactly (sections, row fields, closed vocabularies, caps, `stateSource`, collector ids); pure-domain import confinement; inventory registration; production composition and prompt-set membership; the 40-family counts | `tests/structure/board-contract.test.ts`, `board-mounting.test.ts`, `board-nonregression.test.ts` |
 | Behaviour | Section order and rows, shared-source equality, lane provenance, gates SLA preservation, asks join, actions projection and aging disclosure, parked population and owner hold, repository selection (default, `--clone`/`--project`, all, unbound), the 128 cap and retained set, byte guard, bounds, determinism, privacy, purity, read cost, write discipline, classified errors | `tests/behaviour/board-sections.test.ts`, `board-rows.test.ts`, `board-lanes.test.ts`, `board-gates-sla.test.ts`, `board-asks.test.ts`, `board-actions.test.ts`, `board-parked.test.ts`, `board-shared-source.test.ts`, `board-selection-*.test.ts`, `board-repository-cap.test.ts`, `board-bounds.test.ts`, `board-byte-guard.test.ts`, `board-errors.test.ts`, `board-identity.test.ts`, `board-envelope.test.ts`, `board-command.test.ts`, `board-determinism.test.ts`, `board-read-cost.test.ts`, `board-performance.test.ts`, `board-privacy.test.ts`, `board-purity.test.ts`, `board-write-discipline.test.ts`, and the delivered `board-aging`, `board-escalation`, `board-defaults`, `board-defaults-idempotency`, `board-records`, `board-waiver-recording`, `board-collectors`, `board-never-silence`, `board-output`, and `board-corpus` suites |
 | Mounting and help | Root and family help, reference-page coverage, coverage-inventory row, unmounted-mutant detection | `tests/behaviour/board-help.test.ts`, `tests/behaviour/entrypoint-help-coverage.test.ts`, `tests/checks/reference-page-parity.test.ts` |
 | Golden | A committed full-board envelope plus human screen with an explicit regeneration path, byte-identical repeats, and permutation independence | `tests/golden/board-full.test.ts` with `tests/fixtures/board/golden/full-envelope.json`, `full-grid.txt`; `tests/golden/board-grid.test.ts` with the delivered gate goldens |

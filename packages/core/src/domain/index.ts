@@ -303,6 +303,21 @@ export {
   classifyCommitSafety,
   findingClasses,
 } from "./commit-safety.js";
+// The stateless flag proposal (GH-437 PH-02; AC-02, AC-15): the surface map,
+// the declared paths and the injected history and coverage facts in, each
+// proposed flag and its source out, and the lcov coverage parser.
+export {
+  type CoverageFileFact,
+  type DeliveredChangeFact,
+  FLAG_PROPOSAL_SOURCES,
+  type FlagProposal,
+  type FlagProposalInput,
+  type FlagProposalOutcome,
+  type FlagProposalSource,
+  matchesSurfacePattern,
+  parseLcovCoverage,
+  proposeFlags,
+} from "./flag-proposal.js";
 export {
   type CommitSkeletonInput,
   commitTypeForPhase,
@@ -1852,3 +1867,17 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
+// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04).
+export {
+  isMutationFaultSetName,
+  mutationStatusOf,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  type ObligationMutationInput,
+  type ObligationMutationOutcome,
+  type ObligationMutationRefusal,
+  obligationFaultSetPath,
+  parseMutationFaultSet,
+  type ResolvedMutationObligation,
+  resolveMutationObligation,
+  runObligationMutation,
+} from "./obligation-mutate.js";

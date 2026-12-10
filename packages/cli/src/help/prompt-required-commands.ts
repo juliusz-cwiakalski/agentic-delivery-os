@@ -62,6 +62,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-436 retires `phase` into `workflow` and leaves review as the
   // thirty-ninth and last member (DEC-11, DEC-29).
   "review",
+  // GH-437 appends the obligation mutation family as the fortieth and last,
+  // after review (DEC-13).
+  "obligation",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

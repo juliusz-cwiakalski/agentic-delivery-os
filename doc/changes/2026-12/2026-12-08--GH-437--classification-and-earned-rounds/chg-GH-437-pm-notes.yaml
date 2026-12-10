@@ -1,0 +1,685 @@
+change_id: GH-437
+title: "Classification by surface, and earned review rounds (structured change
+  artifacts, T4)"
+branch: feat/GH-437/classification-and-earned-rounds
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+# The legacy registry mirror. This change's lifecycle state is the fold over its
+# capsule events, so the mirror declares no completion: every canonical phase is
+# present because the pm-notes schema requires the keys, and every value is null
+# because the event log owns the state and the retired phase family no longer
+# writes this map.
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "State detection at session start, before any act. The GH-437 worktree
+      held a clean detached HEAD at 197d32cab6466e82568682f2427e43fbbf174bf1,
+      which is also the local main-tools tip and the T3 (#436) delivery commit.
+      No feat/GH-437 branch existed locally or on origin (git branch --list --all
+      grep -i 437 answered NO-437-BRANCH); no change folder existed for GH-437
+      (workflow status answered fallback.internal, summary 'no change folder
+      contains --GH-437--'); and the all-states pull-request search for GH-437
+      returned no GH-437 head. Nothing was started, so this is a start, not a
+      resume."
+    type: info
+    date: "2026-12-08"
+  - text: "Owner bound on this lane (issue comment on GH-437, CEO-D-201): 'Prep-only
+      lane (CEO-D-201): take this ticket from clarify_scope through dor_check only.
+      Stop when READY; commit the authored artifacts; do not start delivery, do not
+      sync, do not open a PR. Delivery follows in a scope-disjoint batch. If the
+      readiness gate returns NOT_READY, stop and record the findings; do not start
+      delivery.' The bound is the live, ticket-specific owner instruction and it is
+      followed over the generic full-lifecycle dispatch: this lane ends at the
+      readiness verdict, with delivery, the spec update, review, gates, the
+      definition of done and the pull request left to the batch that follows."
+    type: decision
+    date: "2026-12-08"
+  - text: "Milestone is attached. GitHub issue GH-437 carries the existing milestone
+      'M6: Efficient change delivery' (milestone number 7, shared with epic #440 and
+      the other T tickets). The milestone title is recorded verbatim; no milestone
+      is created or renamed."
+    type: info
+    date: "2026-12-08"
+  - text: "Prerequisites verified from the checked-out base. T3 (#436) is the tip of
+      main-tools (197d32cab 'feat(GH-436): read by bundle, state from events,
+      handovers'), and T2 (#435) precedes it; the ticket's order requirement after
+      T2 and T3 is met. The workflow shape set, typed findings with a category and a
+      materiality, and review rounds allowed already ship from T3, so this change
+      adds the classification that decides a shape and the rounds rules that follow
+      from it rather than re-shipping the finding life cycle."
+    type: info
+    date: "2026-12-08"
+  - text: "Contract authored by @contract-author and validated: revision 9, 14
+      criteria each with one proof obligation, 14 tests, 9 phases and 23 steps, 22
+      verified facts, 16 taken decisions, 5 open questions with defaults and 10
+      non-goals. Gate outcomes verbatim: lint change exit 0 with verdict pass and an
+      empty findings list (17 non-blocking warnings); plan validate verdict valid,
+      tier full, readyForDevelopment true; preflight verdict=pass checks=7 misses=0
+      with 20 citations, 44 commands, 14 obligations and 40 literals. Scope narrowed
+      from the ticket only where the evidence supports it: the map's CI read lands as
+      an aggregate-chain check the delivered ts-aggregate job already runs, so no
+      workflow line moves and #467 keeps the job wiring (NG-04, DEC-02)."
+    type: info
+    date: "2026-12-08"
+  - text: "Classification confirmed by the PM through contract classify: contract,
+      first-of-a-kind and protected-path, recorded as one change.classified event
+      (capsule sequence 15, revision 9, shape phased at nine phases). protected-path
+      is the owner's flag, so the PM types no removal for it and publishes the
+      owner gate instead; the gate is open item question ref 1 with no default and no
+      expiry, which only the owner's signature closes."
+    type: decision
+    date: "2026-12-08"
+  - text: "Fold position and the one thing that blocks it. Intake completed on the
+      ticket-bound and diagnosis facts once the tracker credential was supplied, and
+      the contract state completed next (capsule sequences 16 and 17). The preflight
+      state cannot complete: the preflight answers verdict=pass with zero misses, but
+      the gate.outcome it records carries check typed-block as skipped, and the
+      delivered gateVerdict requires every check verdict to be exactly pass, so
+      preflightPassed reads met:false and workflow next appends nothing. Recorded as
+      blocker ref 2 with both fix options; it is a defect of the delivered guard, not
+      of this contract, and it blocks every change whose ticket carries no typed
+      block."
+    type: blocker
+    date: "2026-12-08"
+  - text: "Environment finding, reusable for every later lane: the CLI composition
+      reads GITHUB_TOKEN from the environment and this host does not export it, so
+      every jaiship call that reads the tracker must run as
+      GITHUB_TOKEN=\"$(gh auth token)\" jaiship ... Without it the intake fact
+      ticketBound is unknown (the fold never leaves intake) and the preflight's
+      typed-block check reports 'the tracker could not be read'. The shared state
+      lock is also contested by other lanes, so a typed write that answers
+      state.lock.busy must be retried with backoff."
+    type: info
+    date: "2026-12-08"
+  - text: "Retro, for the batch that follows. (1) The dispatch asked for the eleven
+      phases while the ticket's owner comment bounds this lane to prep-only; the
+      ticket bound was followed and the deviation is recorded rather than resolved
+      silently. (2) Diagnosing the preflight guard cost a full read of the fold's
+      gate path plus three preflight runs, because workflow next reports a red guard
+      as a normal answer with exit 0 and only workflow status --json names met:false.
+      (3) Each workflow next while the fold sits at preflight re-runs the admission
+      preflight, which re-executes 44 cited commands including several pnpm
+      typecheck builds, so one probe took about ten minutes; a lane should not poll
+      the fold in that state."
+    type: retro
+    date: "2026-12-08"
+  - text: "Readiness round 1 returned NOT_READY with pause not required: eight
+      material findings (RFIND-01, RFIND-02, RFIND-03, RFIND-04, RFIND-05, RFIND-06,
+      RFIND-11, RFIND-12) and four useful ones (RFIND-07 to RFIND-10), on seven of the
+      ten facets (spec_completeness, ac_quality, plan_coverage,
+      cross_artifact_consistency, system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage), while test_traceability,
+      decision_capture and dod_defined passed. Record:
+      readiness-review/readiness-iter-1.md at contract revision 9. The round was
+      substantial, so round 2 was earned (review rounds allowed answered allowed=yes
+      with material_findings=8 against a ceiling of 3 for a large change); the
+      contract was reopened with RFIND-01 and revised to revision 16."
+    type: info
+    date: "2026-12-08"
+  - text: "Readiness round 2 returned NOT_READY (pause not required) at contract
+      revision 16. Every round-1 finding was verified closed at its remediated
+      location; six facets passed and four failed on two new material findings,
+      RFIND-17 (AC-16's verify-change derivation had no declared implementation
+      surface: the domain module, its five call sites, a verify-change interface item
+      and the verify spec page) and RFIND-18 (AC-15's two legs presumed an input and
+      an invocation no interface item declared), plus two useful ones, RFIND-15
+      (TC-14's stale case label) and RFIND-16 (the decisions trigger's carrier). The
+      contract was reopened with RFIND-17 and revised to revision 21."
+    type: info
+    date: "2026-12-08"
+  - text: "Readiness round 3 returned NOT_READY (pause not required) at contract
+      revision 21: RFIND-17, RFIND-18, RFIND-15 and RFIND-16 all closed, and one new
+      material finding stood, RFIND-19, because PH-04 declared neither
+      packages/mcp/src/serve.ts (the sole composition of the two MCP verify runtimes)
+      nor the two edge.ts verify factories that AC-16's parity clause needs. The
+      pre-code-reader ceiling of three rounds for a large change was then spent, so
+      the PM decided between the positions rather than leaving the finding open: the
+      reader is right and the finding is undisputed, the contract was reopened with
+      RFIND-19 and corrected in revision 22 (two paths plus the PH-04-S03 composition
+      sentence), and the PM raised the ceiling for one further round through review
+      rounds allowed --allow with the reason recorded. Round 4 therefore exists only
+      to confirm RFIND-19 closed, not to re-open the contract."
+    type: decision
+    date: "2026-12-08"
+  - text: "Readiness outcome: READY. The confirmation round read contract revision
+      22 and returned pass, closed RFIND-19 on the artifacts (PH-04 now declares
+      packages/cli/src/edge.ts and packages/mcp/src/serve.ts, and PH-04-S03 names both
+      compositions), and raised no new finding; every earlier finding is closed or
+      withdrawn and the definition of done reads met with no open finding. The
+      confirmation round was past the pre-code-reader ceiling and the tool answered
+      allowed=no with round_earned=no; the PM authorized it because the only open
+      material finding was an undisputed text-and-paths omission the reader had named
+      precisely, and that authorization is recorded here and in the round record,
+      never hidden. Record: readiness-review/readiness-iter-5.md (no iter-4 exists:
+      round 4 was the PM's recorded ceiling raise)."
+    type: decision
+    date: "2026-12-08"
+  - text: "Two open items remain on the change and neither is an artifact defect.
+      Blocker ref 2: the delivered preflight guard cannot read a skipped check as
+      admissible, so the fold stops at preflight for this change and for every change
+      whose ticket carries no typed block. Blocker ref 3: the ceiling raise is written
+      as a passing review.verdict and its landing path closes resolved findings, so a
+      governance record closed RFIND-19 before any reader read revision 22; the reader
+      then closed it again on the artifacts, so the closure now rests on a judgment.
+      Question ref 1: the owner's signature on the protected-path flag for the surface
+      map this change creates. Delivery admission stays blocked until the two blockers
+      are resolved and the signature is recorded."
+    type: blocker
+    date: "2026-12-08"
+  - text: "Ceiling raise recorded on CEO-D-216 while the tool refuses it. The directed
+      command 'jaiship review rounds allowed GH-437 --reader pre-code-reader --round 5
+      --allow --reason <reason>' answered commit.staging-blocked-untracked with exit 1
+      on 2026-12-09, because the raise's write set is empty: the change folder was
+      already committed, the working tree clean, and a phase-scoped commit could not
+      create a stageable change either. The raise and its reason are therefore stored
+      as the contract's DEC-17 (revision 24) and in this note; the tool's rounds answer
+      still reads ceiling 3 with round 5 past it, so the record and the tool answer are
+      read together. No review record and no capsule event was hand-edited. The
+      round-5 verdict already stands in the ledger as commit 41a301e90 (review verdict 5
+      pass), written by the reader, which reported round_earned=no rather than hiding
+      the ceiling position."
+    type: decision
+    date: "2026-12-09"
+  - text: "DoR completion recorded from the evidence, 2026-12-09. Lint change: verdict
+      pass at contract revision 24, reachedStep measures, findings empty, with only the
+      pre-existing warnings (change.paths.not-started, the ci-mirror-missing lines on
+      phase verify citations, and one measure line). Plan validate: valid, artifact
+      yaml:chg-GH-437-contract.yaml, tier full, readyForDevelopment true. Preflight:
+      pass, checks 7, misses 0, over 20 citations, 44 commands all exiting 0, 14
+      obligations and 40 literals. Readiness: round 5 READY with 0 material findings,
+      recorded at readiness-review/readiness-iter-5.md, every finding closed or
+      withdrawn. The workflow fold stays at preflight because preflightPassed reads
+      met:false there: the recorded typed-block check is skipped and the guard requires
+      every check to pass (ticket #473, blocker ref 2). workflow next was not forced and
+      no phase.transition was hand-edited, so the fold position is the product defect's
+      and not the artifacts'."
+    type: info
+    date: "2026-12-09"
+  - text: "Ceiling raise landed, superseding the refusal narrative above. The directed
+      raise was refused three times in sequence: commit.staging-blocked-untracked on an
+      empty write set, then commit.commitlint-failed on footer-max-line-length once a
+      pending lint gate event made the staging set non-empty, and then it landed with
+      the same reason wrapped to footer-sized lines (longest footer line 82 characters)
+      as commit 913d21067 'chore(GH-437): review round 5 allowed'. The flag-less
+      'review rounds allowed --round 5' answer still reads allowed=no with ceiling 3,
+      because it reads the round against the ceiling and does not consult a recorded
+      raise; the raise is evidenced by that commit and its footer. DEC-17 was corrected
+      to state exactly this (contract revision 25) instead of claiming the tool refused
+      the raise. No review record and no capsule event was hand-edited."
+    type: decision
+    date: "2026-12-09"
+  - text: "PH-01 delivered and landed (delivery started on the CEO dispatch). PH-01-S01
+      added packages/core/src/contracts/surface-map.ts (schema identity
+      delivery.surface-map.v1, the seven pattern flags plus the protected list that
+      derives protected-path, the closed key set and the 0.6 default), the typed
+      surfaceMap catalog branch and the exports; PH-01-S02 wrote the repository draft
+      map in .jaiship/config.yaml and documented the branch on the config page. Test
+      first: surface-map-schema.test.ts went red on the missing module, then 10 pass
+      with 42 assertions. Gates: pnpm typecheck exit 0, content-inventory 12 pass,
+      check:boundaries clean, port-contract-inventory 16 pass, doc-conformance 76 pass.
+      Steps PH-01-S01 and PH-01-S02 recorded (commits 40279133f and 53ddcebc6). The
+      phase commit could not use --from-phase: the derived subject is sentence-case and
+      commitlint refuses it, recorded as blocker ref 4, so the phase landed through the
+      primitive's phase-scoped form as 2c9211aa1. Every later phase commit in this
+      change uses --phase delivery for the same reason until ref 4 is fixed."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-02 delivered (proposal over the map, history and coverage). PH-02-S01
+      added packages/core/src/domain/flag-proposal.ts as a pure domain read: the map,
+      the selected paths and the injected delivered-change and coverage facts in, each
+      proposed flag with its path, history or coverage source out, plus the pure lcov
+      parser and matchesSurfacePattern; the domain exports moved through the domain
+      index and the package root. PH-02-S02 made contract classify propose when neither
+      --confirm nor --remove is given, printing each proposal's confirm and correct
+      commands and writing no event, byte or revision; --paths was added to the family's
+      flags and the help page. PH-02-S03 verified the delivered correction write: a PM
+      removal still needs a resolvable VFACT-, an owner-only removal still needs the
+      owner's answer, and the shape recomputes (deriveWorkflowShape reads the stored
+      flags). PH-02-S04 serves the same read at intake from --paths and at review from
+      the change's diff at the merge base, reporting a mapped path the contract does not
+      flag as an escalation input. PH-02-S05 wired surfaceMap (readCommittedBlobAt at
+      the merge base), deliveredChanges (the repository's own change contracts),
+      reviewChangedPaths (changedPathsSince at the merge base) and a policy-run
+      bun test --coverage seam in packages/cli/src/production.ts and added no tracker
+      read. Test first: the propose and intake/review suites went red on the missing
+      propose mode (3 failures) and green after it; the correction suite is green on
+      base because the delivered write already held. Gates: the four contract-classify
+      behaviour suites 11 pass with 92 assertions, content-inventory 12 pass,
+      check:boundaries clean, pnpm typecheck exit 0, doc-conformance/reference-page
+      parity 83 pass. Step records: PH-02-S01 landed as 9a6c84bee; PH-02-S02 to S05
+      each refused twice with state.lock.busy and wrote no event, so this phase's
+      completeness rests on the phase commit and this entry (the fold reads its
+      delivery facts from phase commits). The phase commit uses --phase delivery
+      because --from-phase is blocked by blocker ref 4; it landed as cc346bc03 with
+      flag-proposal.ts, the three classify test files and this entry, tree clean."
+    type: info
+    date: "2026-12-09"
+  - text: "DELIVERY BLOCKED at PH-02's commit by the project fence, recorded here
+      because the typed-blocker write uses the same fence and was itself refused. The
+      fence file ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742/fence.default.lock
+      has carried the same token 55e4fb5c and the same acquiredAtMs 1796822592609
+      (2026-12-09T13:23:12Z) for over two hours, its mtime is second-exact with that
+      acquisition, its size is unchanged at 96 bytes, and a scan of every /proc/<pid>/fd
+      finds no holder. The other live lanes on the same project state (GH-378 and
+      GH-410) are stuck in the same short-lived retry loop, and GH-410's own
+      commit --from-phase attempts refuse identically. Evidence of the block: 24 spaced
+      commit attempts over 17m42s (2026-12-09T15:13:14Z to 15:31:56Z), every step write
+      of PH-02-S02..S05 twice, and the blocker write itself, all refused
+      commit.atomic-abort / state.lock.busy. The precondition for a resume is an
+      operator act: verify no live holder and release the orphaned fence, or serialise
+      the three lanes. The lane did not delete, move or rewrite another lane's lock, did
+      not hand-commit, and does not claim any gate passed. PH-01 is landed (2c9211aa1),
+      PH-02-S01 is recorded (9a6c84bee), and PH-02's code and tests are complete and
+      green but uncommitted in the tree."
+    type: blocker
+    date: "2026-12-09"
+  - text: "PH-03 landed as 17ca83c86 (map rules in the domain, the lint step-4 read
+      replacing the verified-empty T4 report, the aggregate surface-map check and the
+      replay script, five new suites, the six chain pins, the error-table rows landed,
+      and the chain statement in feature-quality-gates-and-pr.md). Step events and the
+      PH-03 handover could not land: every step write refused state.lock.busy, so this
+      lane carries PH-03 through this entry and the phase commit, which is the source
+      the fold reads for its phase-commits facts. Verified at HEAD afterwards: 2319
+      tests pass and the red was narrow - one privacy literal (the tool's own notice
+      carrying absolute host paths, pasted into readiness-iter-3.md, redacted to ~ paths
+      with no verdict or finding changed), five config pins asserting the top-level key
+      set and the production catalog inventory, and the composition not supplying the
+      map read. Contract revision 26 declares those three pin suites, production.ts and
+      the read-only git adapter, and extends PH-03-S01 with the composition clause; the
+      author's revise commit 64694f82d carried the redaction. Replay evidence for the
+      handover: 43 of 50 past diffs flagged (86 percent) over origin/main-tools at map
+      version delivery.surface-map.v1#bf1ce086, reported and never blocked."
+    type: info
+    date: "2026-12-09"
+  - text: "Step ledger completed for the landed phases. PH-02: S01 9a6c84bee, S02
+      0a1621292, S03 7f0efe984, S04 e26cf7c0b, S05 cbb0d3ee4. PH-03: S01 6c8efb6b5,
+      S02 124a61ef4, S03 31b5d2ffd, S04 02c1a6be3 with the confirmed handover under
+      change.handover.v1 (905 bytes, nextInputs naming the replay's 43 of 50 flagged
+      share at delivery.surface-map.v1#bf1ce086). The tree is clean. One step write took
+      about 48 minutes on its own: that is tool latency from the admission preflight
+      re-run that #473 forces at the preflight state, not lock contention, so a later
+      lane should not poll the fold while a step write is in flight."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-04 landed as 30acbebec (steps S01 0a815eb3b, S02 88e34b6c9, S03 553ebab5d):
+      the shape's state order stays data with light omitting pre_code_read, a stored
+      decision carrying a record now reads phased, the light coder bundle carries the
+      ticket and the card and refuses a card that leaves a ticket check uncovered, and
+      the verifier's required set derives from the shape at all six classifyVerifyDocument
+      call sites (verify, verify gates, the production composition, the two MCP commands
+      and their serve.ts runtimes, and the two edge.ts factories). Declared suites 88
+      pass, typecheck 0, boundaries 0, structure 2222 pass. Two follow-ups, both declared
+      by contract revision 28: tests/behaviour/config-schema.test.ts is a stale catalog
+      pin that must take surfaceMap, and the human output of context bundle did not show
+      the refusal the -json payload carries.
+
+      pm-notes schema finding: the corpus test requires the phases key and the presence
+      of all eleven canonical phases for the full variant, while the events-only
+      workflow writes no mirror; the file now declares all eleven with null values and a
+      comment that the event log owns the state, and the corpus (17 pass) and pm-notes
+      lint suites (75 pass) are green without asserting a false completion."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-04 completion pass landed as 8685f43ce: the config-schema catalog pin now
+      takes surfaceMap in its declared position, and a refused light bundle renders in
+      human output as 'refusal: change.coverage.missing check=CHK-02 - the card leaves
+      the ticket check CHK-02 without an obligation' with exit 1, while a covered bundle
+      renders unchanged with exit 0. Gates: the four context/config suites 34 pass,
+      typecheck 0, structure 2222 pass, pm-notes corpus 17 pass, boundaries 0. An
+      admission workflow next raised RFIND-32 against a mid-edit tree (pnpm typecheck
+      exit 2 while the coder was writing); it does not reproduce at the delivered HEAD,
+      appears in no capsule event, and was not published as a blocker because the
+      condition does not exist - the ordering miss (commit before the admission answer)
+      is recorded instead."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-05 landed as 52b28c477 (the escalation rules and the earned-round answer).
+      Steps PH-05-S01 to S03 were already recorded before the stop (282c392b and
+      earlier), so the step writes answered 'step already done' and appended nothing;
+      the commit carried the two review suites the stop left untracked
+      (tests/behaviour/review-escalation.test.ts and review-rounds-earned.test.ts).
+      Verified before landing: the three suites 26 pass, pnpm typecheck exit 0. The
+      escalation is a projection over category and materiality in
+      finding-lifecycle.ts (a material design/contract/security/data finding names its
+      flag, that flag's add-ons and the classify command; a material code finding on an
+      unflagged surface is filed as the process misclassification; a useful or cosmetic
+      finding and a severity word name none) and review.ts reports it with the next
+      command; nothing is written by the read."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-06 landed after the park-and-reboot recovery: cd566ef24 carries the whole
+      mutation family (the obligation contract, the pure mutate domain, the CLI command
+      and text output, the host mutation runner, the entrypoint mount, the fortieth
+      prompt-required name, the M6 reference page and the wide help/mounting/inventory
+      sweep: 46 files, +753/-335), and d54406c6a records PH-06-S03 (S01 and S02 were
+      already recorded before the park). Gates: the 16-file pin battery 141 pass,
+      help-guide coverage clean, pnpm typecheck exit 0. One gate red was ours and is
+      fixed: the new option text hardcoded the data directory, which broke the
+      two-binary help parity test; the delivered text now says 'the repository's
+      mutation directory' because the directory is the fixed constant
+      .jaiship/mutation for both identities and renderHelp does not template option
+      descriptions, while the reference page keeps the concrete path. The WIP left by
+      the park was reconciled, not reset: 44 modified and 2 untracked files all landed
+      in the one phase commit, and no file was dropped."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-07 landed as e4c5a2766 and 975741e62 (steps S01 38b35c71a, S02 6f98eee60
+      with the 1006-byte handover naming the pages PH-08 reads). @toolsmith authored the
+      eight definitions (the pre-code reader reproduces before judging and reads only a
+      flagged or phased change; the reviewer reproduces, requests mutation through
+      obligation mutate, runs the second seat only in round 1 for security in a
+      different model class, and escalates on category and materiality; the PM and coder
+      carry the light-shape first-reader duty and the escalation duty), the coder
+      regenerated the seven .ados-claude files from that source and moved the inventory
+      pins without weakening them. Gates: six suites 45 pass, prompt-conformance 18
+      clean, v1-frontmatter 42 files clean, typecheck 0, content-inventory 12 pass, and
+      the plugin-current suite 10 pass after the landing. One ordering note: admission
+      refused RFIND-21 because the phase's own regenerated tree was uncommitted, so the
+      phase files were landed before the steps; recorded in the handover. Inherited red
+      for PH-08: doc-conformance pins 'thirty-nine families' on feature-cli-entrypoint.md
+      and doc/00-index.md while the set is now forty with obligation last."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-08 landed (S01 62e4b57ca, S02 7f2163d12 with a 568-byte handover). The
+      doc-syncer reconciled the current truth: the shape order in the workflow-family,
+      context-bundle and delivery-lifecycle pages; the new F-11 change-shape capability
+      and the tier-vs-variant-vs-shape section on the plan-schema page; the sign-off
+      carrier on the open-items page; the obligation row on the entrypoint page and the
+      install, metrics, provider-engine and board counts; the three guides (change
+      lifecycle, definition of ready, agents and commands, which had no pre-code reader
+      row); AGENTS.md; the index; the glossary (seven new terms); the command registry;
+      the three M6 pages; and the stale thirty-nine-family pins across nine pages,
+      including the doc-conformance instrument. Contract revision 29 declared the two
+      instruments the reconciliation had to move. Gates: doc-conformance, reference-page
+      parity and help-guide coverage 86 pass, privacy-literals clean, doc-distribution
+      clean (96 in-scope docs), forbidden-literals and vocabulary-prose clean, the
+      inventory/error-table/prompt-inventory suites 122 pass. Residuals recorded, not
+      silently passed: the M1 provider snapshot page, the ODR-0003 locked man-page sketch
+      and the m4 flip plan keep historical counts; each is frozen or owned by a change
+      that owns those records. The revision-29 commit (fd730bdb2) staged the whole tree,
+      so the docs landed under a contract-revise message; the content is intact and the
+      imprecision is recorded rather than rewritten."
+    type: info
+    date: "2026-12-10"
+  - text: "Code review round 1 returned a substantive FAIL with two material findings and
+      three useful ones: RFIND-24 (buildReviewVerdict keys review.verdict on change, round
+      and verdict but not the reader, so the reviewer's round-1 fail replayed the
+      pre-code-reader's and the verdict write was refused commit.staging-blocked-untracked;
+      the tool could not record the round), RFIND-20 (the production review runtime never
+      supplied unflaggedSurfaces, so AC-08's process finding was unreachable in the
+      shipped binary), RFIND-21 (the production context runtime wired no ticket read, so
+      AC-07's ticket and refusal were unreachable), RFIND-23 (a blanket thin-coverage map
+      pattern made the path source win and the coverage proposal was dropped by the merge),
+      and RFIND-22 (the registry's epic section still called the family planned). The
+      reviewer reproduced the pure suites, read the replay's 43/50 share, and could not
+      request mutation because no fault set is shipped (.jaiship/mutation is absent; NG-03
+      leaves recorded runs to T5). Contract revision 32 records the remediation scope: DEC-18
+      puts the reader into the verdict identity and amends NG-06's exception, PH-05 gains
+      production.ts and the registry page, and the PH-02/PH-04/PH-05 step clauses carry the
+      coverage, ticket and unflagged-surface wiring. The aggregate gate also told its true
+      state: format and steps 1-4 and 6-21 pass, step 5 hid 59 fixture timeouts caused by
+      the host's global commit.gpgsign under 1841-file parallelism, one plugin race, and 12
+      real failures (eleven stale pins or baseline rows for the new family and the
+      surfaceMap branch, one genuine production violation - production.ts importing node:os
+      - plus retired-noun identifiers in the new entrypoint test), and step 10 reported the
+      same retired nouns. A remediation pass closes all of it; the environment timeouts are
+      not change defects and the final gate runs with commit.gpgsign disabled for the
+      fixture commits."
+    type: info
+    date: "2026-12-10"
+  - text: "Review round 2 returned pass and closed RFIND-20, RFIND-21, RFIND-22, RFIND-23
+      and RFIND-24 at their remediated locations (verified against source, not the resolve
+      notes): the verdict identity now carries the reader and round 2 landed where round 1
+      was refused, the production composition supplies both the unflagged-surface read and
+      the ticket read, the coverage proposal coexists with the path proposal, and the
+      registry records the family as delivered. The reviewer also ran the whole structure
+      and checks battery with commit.gpgsign neutralised: 4382 tests over 477 files, zero
+      failures, which covers every pin and baseline move. Four new useful findings stand
+      and are being remediated rather than accepted because two are quality regressions
+      this lane introduced: RFIND-26 (the new entrypoint test reads the retired identifiers
+      through bracket strings, which defeats the new-code-naming fence and adds two biome
+      warnings), RFIND-27 (review.ts hardcodes round 1 in the definition-of-done next
+      command, which would now write a false capsule fact), RFIND-28 (context get awaits
+      the ticket read, so a section fetch opens three HTTPS connections per call), and
+      RFIND-25 (both new production wirings are untested). The commit-range gate passed:
+      146 commits, 0 offending."
+    type: info
+    date: "2026-12-10"
+  - text: "Pull request open: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/491
+      against main-tools, head feat/GH-437/classification-and-earned-rounds at
+      b62c20ab34988b4ab6757caa156f70d44cf1e493, MERGEABLE, not draft, with the full
+      evidence body (contract revision 36, five readiness rounds, three review rounds,
+      the gate pass, the blocker and owner-gate conditions on the head). Merge authority
+      stays with the owner; the lane stops here. Tail facts: the branch was level with
+      main-tools after a merge of 23fb32100 (GH-427) whose only conflicts were two spec
+      frontmatters, resolved as the lossless union and committed as b62c20ab3 because a
+      conflicted sync cannot complete the merge itself; the push landed as
+      lanePush=pushed on that head; one CI read on the pushed head answered
+      verdict=pass, reason=ci-green, runs=24; the sync reached up-to-date with
+      consumed=false but its ledger record and the push record both failed with
+      state.write.failed under another lane's fence, so the newest recorded sync fact is
+      the earlier conflicted one while the branch is verifiably current."
+    type: info
+    date: "2026-12-10"
+  - text: "Merge pass before merge (2026-12-10 late): main-tools advanced to fa59063a
+      (GH-410 credential classification 5d55649 and GH-481 PM seat shell policy
+      fa59063a) and the sync reported conflicted on five paths. Resolved preserving
+      all three intents: packages/cli/src/edge.ts keeps the obligation import beside
+      the review import both sides relocated while GH-410's credentialSource,
+      mapRejectedCredential and provider.auth.rejected branch and this change's
+      readShape seams survive; the .opencode/README.md pm bullet carries both
+      clauses; feature-agents-and-commands.md keeps both capability paragraphs with
+      GH-481's F-13 and this change's reader surface renumbered F-14; the two
+      remaining spec pages take the newer last_updated and the union of
+      related_changes. Merge commit 2da556fea with two parents, branch level with the
+      base. Gates on the merged head: pnpm check EXIT=0 with 15459 pass, 4 skip, 0
+      fail over 1850 files and all 21 steps; commit-range gate PASS with 163 commits
+      and 0 offending. Push landed and recorded (lanePush=pushed, head 2da556fea) and
+      one CI read on that head answered verdict=pass, reason=ci-green, runs=49. A
+      merge commit is the one act the sync tool cannot perform when a merge
+      conflicts, so both merges in this lane were completed by the operator and are
+      disclosed rather than presented as tool output."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
+      PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
+      and its two rules: a protected touch (the declaration or the protected list)
+      fires change.map.protected unless protected-path is active with the delivered
+      change.classified signature (VFACT-23), and a removal no remaining pattern for
+      the same list covers fires change.map.narrowed; lint-change.ts step 4 now runs
+      them and its report block is the read's status (read/unreadable plus the map
+      version), replacing the hard-coded verified-empty/T4 object. An absent or
+      unresolvable read reports unreadable, never empty. PH-03-S02 added
+      scripts/checks/surface-map.ts as the aggregate-chain member between the
+      contract-schema examples and the retired-phase callers (chain 21 steps), moved
+      the six chain pins, exposed check:surface-map-replay so ci-topology accepts the
+      replay, and re-pinned the chain statement in feature-quality-gates-and-pr.md;
+      no .github/workflows line changed. PH-03-S03 added
+      scripts/checks/surface-map-replay.ts: it replays the draft map over the base's
+      first-parent diffs and prints delivery.surface-map.v1#bf1ce086 over
+      origin/main-tools, 50 diffs, flagged 43/50 (86%) per flag, a majority reported
+      and never blocked. PH-03-S04 landed the two map rows (consequence landed, no
+      T4 deferral) with the documented table and its two sync suites. Test first:
+      the chain-membership and unreadable-detail assertions went red before the pins
+      and the script moved, and the old verified-empty report pin went red before the
+      new block landed. Gates: the five new suites plus the three contract suites 154
+      pass; the six chain suites 104 pass with 2 failures inherited from the base
+      tree (pnpm check:privacy-literals fails on an absolute path in
+      readiness-review/readiness-iter-3.md, reproduced at HEAD); pnpm typecheck,
+      check:boundaries, biome on every touched file and bun run
+      scripts/checks/surface-map.ts exit 0. Deviations: the map read reaches lint
+      change through the injected runtime value, so the shipped composition does not
+      supply it yet (packages/cli/src/production.ts is outside PH-03's declared
+      paths); five tests/structure config-catalog pins and the privacy scan are red
+      at HEAD from PH-01 and a readiness artifact, and no PH-03 path carries them;
+      the changeset is a later phase's declared path, so privacy-release's
+      TC-RELEASE-001 stays red until then. The phase commit uses --phase delivery
+      because --from-phase is blocked by blocker ref 4."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-03 gate closure (round 2, contract revision 26). The three reds at HEAD
+      are closed: the five config pins moved with the surfaceMap branch (the top-level
+      key set is commandPolicy, provider, surfaceMap, verify in
+      tests/structure/provider-policy-adoption-reference.test.ts and
+      tests/structure/harness-seat-binding-config.test.ts; the PRODUCTION_CATALOG
+      inventory inserts surfaceMap between metrics and lane in both assertions of
+      tests/structure/config-contract.test.ts), and
+      packages/cli/src/production.ts now supplies the lint's surfaceMap read (the
+      merge base and the change's committed tip, both through the delivered
+      GitBranchSeam.readCommittedBlobAt and the delivered config parser) and
+      signedFlags (the revision-less change.classified signature that blockers answer
+      --flag appends). Verified through the shipped binary: jaiship lint change GH-437
+      reports map.status read, version delivery.surface-map.v1#bf1ce086, baseRef
+      197d32cab, headRef 64694f82d, instead of unreadable. Item 3: PH-03 declares
+      tests/checks/error-table-sync.test.ts write/modify but the suite genuinely needs
+      no edit - it is the live-tree bidirectional doc/code sync over ROW_* fixtures,
+      it pins no map row, consequence or count, and both halves (the documented table
+      and ERROR_TABLE) moved together in the same commit; 109 tests pass unchanged at
+      HEAD. The change.paths.unmodified finding is therefore a contract-declaration
+      matter (that entry should read read, not write), not a code gap. The same lint
+      step also names tests/behaviour/contract-cli-classify.test.ts as PH-02's declared
+      and unchanged write path - outside this pass's declared paths, reported not
+      touched. Gates at this HEAD: five new suites 34 pass; six chain suites 106 pass;
+      tests/structure 2222 pass over 228 files; check:privacy-literals exit 0 with 0
+      violations; typecheck exit 0; contract-lint-path-map plus contract-error-table 11
+      pass; check:boundaries exit 0 (615 modules, 0 violations). Replay evidence reused
+      verbatim: 43 of 50 past diffs flagged (86 percent) over origin/main-tools at map
+      version delivery.surface-map.v1#bf1ce086, reported and never blocked. No
+      authority, permission, merge-policy or workflow-file change; nothing outside the
+      declared paths was touched."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-03 step landings and phase closure. PH-03-S01 landed as 6c8efb6b5
+      (carrying the composition wiring and the five config pins), PH-03-S02 as
+      124a61ef4, PH-03-S03 as 31b5d2ffd, and PH-03-S04 as 02c1a6be3 with the
+      confirmed handover in chg-GH-437-handovers.yaml (905 bytes, under the 1024-byte
+      cap; the tool's own draft was 1162 bytes and was shortened to its four-step
+      summary). Two lock refusals were absorbed on S01, three on S02 and two on S04
+      (commit.atomic-abort / state.lock.busy from the concurrent GH-410 and GH-427
+      lanes on the shared repository fence), each retried five seconds apart per the
+      lane's rule. The fold still reads next = PH-02-S02 because PH-02-S02..S05 have
+      no step.done event: that gap is PH-02's, outside this pass's declared paths, and
+      is recorded rather than silently claimed. The phase-scoped commit form
+      (jaiship commit GH-437 --phase delivery) answers skipped-no-pending-work when the
+      tree is clean and commits the phase's pending files otherwise; the derived form
+      (--from-phase PH-03) would carry the phase title as its subject but is blocked by
+      open item 4 (commitlint subject-case on a sentence-case phase title), which is
+      why the phase-scoped form is used."
+    type: info
+    date: "2026-12-09"
+  - text: "PH-04 completion pass (contract revision 28). Two declared items landed on
+      the delivered PH-04 steps, with no step re-recorded. One: the key pin in
+      tests/behaviour/config-schema.test.ts now carries surfaceMap between metrics and
+      lane, matching PRODUCTION_CATALOG; the lane listing in the same file is a
+      different branch and did not move, and the pin is unchanged in strength. Two: a
+      light coder bundle whose card leaves a ticket check without an obligation is now
+      refused visibly. The human rendering of context bundle prints one line,
+      'refusal: change.coverage.missing check=<CHK-xx> — the card leaves the ticket
+      check <CHK-xx> without an obligation', omits the section and next lines, and the
+      context definition projects a refused bundle to user-validation, so the
+      invocation exits 1 while the machine envelope keeps the domain's refusal record
+      and the read telemetry still writes. The domain's own decision is unchanged; the
+      pass only carries it to the renderer and the exit path. Gates at this HEAD: the
+      four context and config suites 34 pass; pnpm typecheck exit 0; bun test
+      tests/structure 2222 pass over 228 files; the pm-notes corpus 17 pass;
+      check:boundaries exit 0 with 615 modules cruised and no violations. No authority,
+      permission, merge-policy or workflow-file change; nothing outside PH-04's
+      declared paths was touched, and #473 and blocker ref 4 are untouched."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-05 delivered: the escalation a material finding earns, reported by the
+      fold and never written by the read. A material finding in design, contract,
+      security or data now carries the flag it earns (design and contract name the
+      contract flag with the PM, security and data name their owner-only flag), the
+      add-ons that flag owes from the delivered CHANGE_BRIEF_FLAG_ADD_ONS, and the exact
+      'contract classify <ref> --confirm <flag> --role <pm|owner>' command, which the
+      add answer also prints as its next command. A useful or cosmetic finding names
+      none, and neither does a summary carrying a severity word: only the category and
+      the materiality are read. A material code finding that names a path the surface
+      map assigns to a flag the contract does not carry is reported as a process
+      finding naming the misclassification and the classify command; the review
+      runtime gained one optional unflagged-surface seam, and a read that could not run
+      is reported unreadable rather than as 'no surface is missed'. The earned-round
+      refusal is kept as delivered, and both the rounds answer and the verdict answer
+      now carry the reviewer's request 'review rounds allowed <ref> --reader <reader>
+      --round <n>' before a further round. Red to green: tests/behaviour/review-escalation.test.ts
+      (11 cases) and tests/behaviour/review-rounds-earned.test.ts (8 cases) were
+      written first and failed 9 assertions before the implementation; both now pass,
+      and tests/behaviour/review-finding-lifecycle.test.ts stays green. Gates at this
+      HEAD: the three suites 25 pass; bun test tests/behaviour 9776 pass, 4 skip, 0
+      fail over 1236 files; pnpm typecheck exit 0; pnpm check:boundaries exit 0 (615
+      modules cruised, no violations, ambient-globals and secret-read-boundary OK);
+      tests/structure/content-inventory.test.ts 12 pass, so the new type-only exports
+      need no allowance row. One carrier is missing and is recorded rather than
+      written: the process-finding read is inert in the shipped binary until
+      packages/cli/src/production.ts composes the seam beside the two core index
+      exports of the delivered unflaggedSurfaces read, and none of those three paths is
+      declared for PH-05. No authority, permission, merge-policy or definition change;
+      no .opencode file touched; nothing outside PH-05's declared paths."
+    type: info
+    date: "2026-12-10"
+  - text: "PH-07 landed the mechanical half over the definitions @toolsmith authored.
+      scripts/build-claude-plugin.sh regenerated the plugin from the source: exactly
+      seven generated files changed (agents coder, pm, readiness-reviewer and reviewer;
+      skills check-readiness, review and run-plan), and the built tree still holds 24
+      agents and 18 commands. e4c5a2766 carries the source and the generated tree
+      together with the prompt-inventory fixture, the definition-surface and
+      agent-role-conformance pins, the agents-and-commands spec page and the PH-06 note
+      that was already pending. 38b35c71a records PH-07-S01 and 6f98eee60 records
+      PH-07-S02 with the confirmed handover (1006 bytes); the handover's nextInputs
+      name the reconciled pages PH-08 reads. The pins moved, none weakened: the
+      lifecycle fixture now scans 18 prompts and requires the reader's light-change,
+      reproduce and review-rounds nouns, the coder's first-reader and obligation
+      mutation, the reviewer's obligation mutation, second seat, round 1 and
+      escalation nouns, and the two new command rows; both definition-surface trips
+      now guard the obligation family; the conformance suite adds the reader/reviewer
+      and second-seat assertions; the spec page gains the F-13 reader surface and
+      states the prompt-required set as forty families with obligation last. Gates at
+      this HEAD: the six suites 45 pass, 0 fail; prompt-conformance 18 prompts clean;
+      v1-frontmatter 42 files, 0 violations; pnpm typecheck exit 0;
+      tests/structure/content-inventory.test.ts 12 pass. Deviation, recorded in the
+      handover: admission first refused RFIND-21 because the phase's own regenerated
+      tree was still uncommitted; the phase files landed as e4c5a2766, admission then
+      passed, and the steps were recorded. Open and outside this phase: the fold still
+      reads state preflight because the recorded preflight outcome carries typed-block
+      skipped, so preflightPassed never reads true; and doc-conformance still pins
+      thirty-nine families on feature-cli-entrypoint and doc/00-index, which PH-08
+      owns. No authority, permission, merge-policy or workflow change; no private
+      content; nothing outside PH-07's declared paths; #473, #474, #472, #475 and #378
+      are untouched."
+    type: info
+    date: "2026-12-10"
+  - text: "Round-2 remediation (delivery) closed the four useful findings. RFIND-26:
+      the entrypoint probe reads parseProjectIdentityMarker and projectStateRoot back
+      through named imports and one persisted-name-pin baseline entry states the pin,
+      so the fence sees what it allows; measured with the check's own
+      findRetiredIdentifiers, the named form carries 4 occurrences of the 2 retired
+      identifiers, the bracket form carries 0, scanNaming reports 4 without the entry
+      and 0 with it, and biome reports no warning. RFIND-27: review finding list names
+      the round after the latest reviewer verdict, read from the DEC-18 event identity
+      so the delivered payload keeps its fields; a pre-code-reader verdict does not
+      advance it and the reviewer's round 1 names round 2. RFIND-28: context get reads
+      the ticket only when it serves the ticket section, so goal and flags answer with
+      a throwing ticket port and the shipped composition opens no tracker read for a
+      goal fetch (the recording transport's call count is unchanged). RFIND-25: the
+      shipped production wirings are now proved through the entrypoint - review finding
+      add on an unflagged mapped surface records the process finding (flag data), and
+      the shipped ticket read carries the ticket and refuses a card that leaves CHK-02
+      uncovered. Gates: pnpm typecheck exit 0; pnpm check:boundaries exit 0;
+      new-code-naming 0 violations over 2981 files and 60 baseline entries; biome lint
+      and format clean on every touched file; the eleven touched context, review and
+      entrypoint suites 61 pass, and the two new-code-naming suites 33 pass. This
+      commit lands it. No authority, permission, merge-policy or decision-policy
+      change; no private content; #473, #474, #472, #475 and #378 are untouched."
+    type: info
+    date: "2026-12-10"

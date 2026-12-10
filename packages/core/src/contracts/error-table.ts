@@ -2285,23 +2285,24 @@ export const ERROR_TABLE = [
     domainKind: "change",
     category: "user",
     retryable: false,
-    consequence: "not_landed",
+    consequence: "landed",
     remediationHint:
-      "Declare the protected-path flag and its sign-off once T4's surface map exists; until then the map read is verified-empty and the row is unreachable.",
+      "Record the owner's sign-off with `blockers answer <ref> <item-ref> --flag protected-path`, declare the flag with `contract classify`, or revert the map or protected-path edit, then re-run `lint change`.",
     projectionClass: "user-validation",
     summary:
-      "`lint change` step 4 (declared T4 deferral): the diff touches the surface map or another protected path without its flag or sign-off.",
+      "`lint change` step 4: the diff touches the surface map or another protected path without its flag or sign-off.",
   },
   {
     code: "change.map.narrowed",
     domainKind: "change",
     category: "user",
     retryable: false,
-    consequence: "not_landed",
+    consequence: "landed",
     remediationHint:
-      "Restore the declared surface-map pattern once T4's surface map exists; until then the map read is verified-empty and the row is unreachable.",
+      "Restore the removed surface-map pattern, or widen another pattern for the same list so it covers every path the removed pattern covered, then re-run `lint change`.",
     projectionClass: "user-validation",
-    summary: "`lint change` step 4 (declared T4 deferral): the diff narrows a surface-map pattern.",
+    summary:
+      "`lint change` step 4: the diff removes a surface-map pattern that no broader pattern for the same list covers.",
   },
   {
     code: "change.command.not-allowed",

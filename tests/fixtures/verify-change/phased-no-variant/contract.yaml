@@ -1,0 +1,96 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-802"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "A phased fixture whose card covers its ticket"
+kind: "feature"
+milestone: none
+goal:
+  statement: "The phased fixture declares three phases and no flag."
+  docs: none
+  scope:
+    in:
+      - "One declared fixture under tests/fixtures/verify-change/phased-no-variant/."
+    interfaces: []
+  nonGoals: []
+criteria:
+  - {
+      id: "AC-01",
+      type: "example",
+      statement: "The phased fixture parses and its three phases run.",
+    }
+facts: []
+decisions:
+  taken: []
+  openQuestions: []
+proofs:
+  obligations:
+    - {
+        id: "PROOF-01",
+        criterion: "AC-01",
+        establishes: "The fixture parses.",
+        observable: "The parsed document.",
+        predicate: "The parse is ok.",
+        method: "test",
+        notProven: "Nothing.",
+        test: "TC-01",
+        expectedOnBase: "green",
+        requiredForMerge: true,
+      }
+  tests:
+    - {
+        id: "TC-01",
+        path: "tests/behaviour/verify-change-shape-variant.test.ts",
+        case: "the phased fixture classifies as the full set",
+      }
+work:
+  phases:
+    - id: "PH-01"
+      title: "Read the surface"
+      goal: "One phase reads the surface."
+      criteria: ["AC-01"]
+      paths:
+        - "tests/fixtures/verify-change/phased-no-variant/contract.yaml"
+      steps:
+        - id: "PH-01-S01"
+          action: "Assert the fixture parses."
+          verify: [{ gate: "pnpm check" }]
+      verify: [{ gate: "pnpm check" }]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["the surface read"]
+    - id: "PH-02"
+      title: "Deliver the behaviour"
+      goal: "One phase delivers the behaviour."
+      criteria: ["AC-01"]
+      paths:
+        - "tests/fixtures/verify-change/phased-no-variant/contract.yaml"
+      steps:
+        - id: "PH-02-S01"
+          action: "Assert the fixture still parses."
+          verify: [{ gate: "pnpm check" }]
+      verify: [{ gate: "pnpm check" }]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["the delivered behaviour"]
+    - id: "PH-03"
+      title: "Reconcile the documents"
+      goal: "One phase reconciles the documents."
+      criteria: ["AC-01"]
+      paths:
+        - "tests/fixtures/verify-change/phased-no-variant/contract.yaml"
+      steps:
+        - id: "PH-03-S01"
+          action: "Assert the fixture parses after reconciliation."
+          verify: [{ gate: "pnpm check" }]
+      verify: [{ gate: "pnpm check" }]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed: []
+  risks: []

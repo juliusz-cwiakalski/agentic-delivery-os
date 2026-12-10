@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FINDING-LIFECYCLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
-summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the earned-round rule with its two readers and ceilings, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, and the definition-of-done rule that no finding stays open."
+summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, and the definition-of-done rule that no finding stays open."
 links:
-  related_changes: ["GH-436"]
+  related_changes: ["GH-436", "GH-437"]
   contracts:
     - "packages/core/src/contracts/review.ts"
     - "packages/core/src/contracts/capsule.ts"
@@ -28,7 +28,7 @@ A finding is one `review.finding` event over a tool-allocated identifier `RFIND-
 
 The finding life cycle has five statuses: `raised`, `resolved`, `closed`, `withdrawn` and `accepted`. A finding opens as `raised`; a fixer moves it to `resolved` with the step that addresses it or a note; the next recorded verdict closes every resolved finding; the raiser withdraws a finding that no longer stands; and the PM or the CEO accepts a finding the change ships with, by a reason and an expiry.
 
-A finding also carries a category, a materiality and the reader's round. The category selects the role that addresses it, the materiality decides whether the finding can earn a further round, and the round is the evidence the earned-round rule reads.
+A finding also carries a category, a materiality and the reader's round. The category selects the role that addresses it, the materiality decides whether the finding can earn a further round, and the round is the evidence the earned-round rule reads. The fold also reports what a finding earns: the escalation a material finding in `design`, `contract`, `security` or `data` carries, and the `process` finding a material `code` finding on a surface the contract does not flag is filed as. Both are reported, never written by the read.
 
 ## 2. Business Context
 
@@ -91,7 +91,21 @@ A role sees a finding when it acts on it. A code finding returns the change to d
 
 A reader records `material`, `useful` or `cosmetic`. A non-material finding in `design`, `contract`, `security` or `data` carries a `--non-material-reason` naming what would have to be true for it to be material. A material finding carries no such reason. A mechanical finding raised by the lint or the preflight carries no materiality and no round, and it never earns one.
 
-### 3.5 Earned rounds
+### 3.5 Escalation and the process finding
+
+Escalation is a projection of the finding's category and materiality, and of nothing else. The summary is never read for it: a severity word alone names no escalation.
+
+| A `material` finding in | Names the flag | Declared with |
+|---|---|---|
+| `design`, `contract` | `contract` | `contract classify <ref> --confirm contract --role pm` |
+| `security` | `security` | `contract classify <ref> --confirm security --role owner` |
+| `data` | `data` | `contract classify <ref> --confirm data --role owner` |
+
+The answer names the flag, the add-ons that flag owes ([Brief](feature-brief.md) declares the same list) and that classify command, which is the one the contract family prints for a confirmed proposal: the role is the owner's for the four owner-only flags, because an owner-only flag is declared by the owner's answer to a gate. A `useful` or `cosmetic` finding names none, and neither does a `material` finding in `code`, `coverage`, `fact`, `environment`, `format` or `process`.
+
+A `material` `code` finding that names a path the surface map assigns to a flag the contract does not carry is a misclassification, not a code defect: the answer reports a `process` finding that names the missed surface, the flag it earns and the classify command that declares it ([Contract](feature-contract.md), [Config Layer](feature-config-layer.md)). The read runs only for a material code finding that names a path, and a read that could not run — a composition that supplies none, or a map that does not resolve — is reported as unreadable rather than as "no surface is missed".
+
+### 3.6 Earned rounds
 
 A round is earned only by a material finding in the round before. The ceiling depends on the reader and the change size:
 
@@ -102,15 +116,17 @@ A round is earned only by a material finding in the round before. The ceiling de
 
 A change is large when it declares three or more phases or two or more active flags. A large change's third round also needs the goal or a decision to have changed in between, which `--goal-changed` declares. Round 1 runs for every flagged or phased change. `review rounds allowed --allow --reason <text>` records the PM's or the CEO's ceiling raise for one change as a round decision with the reason.
 
-### 3.6 The verdict and the closure
+The answer carries the refusal in its reason and the reviewer's request — `review rounds allowed <ref> --reader <reader> --round <n>` — so a reader asks the tool before a further round instead of assuming one is earned.
 
-`review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the closed finding identifiers and the commit.
+### 3.7 The verdict and the closure
 
-### 3.7 The definition of done
+`review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the request that answers the next round, the closed finding identifiers and the commit.
+
+### 3.8 The definition of done
 
 `review finding list <ref>` carries `definitionOfDone`, a pure projection over the folded findings. A finding is settled only when it is `closed`, `withdrawn` or `accepted`. Any other status is open, `met` is false, and `openFindings` names every one. The dod state's guard reads the same rule: every finding must be settled before the state completes.
 
-### 3.8 Edge cases and refusals
+### 3.9 Edge cases and refusals
 
 - A finding identifier that is not recorded, or not an `RFIND-<nn>`, is refused.
 - Only a raised finding resolves, is accepted or is withdrawn; a resolved finding moves only through the next verdict, and a closed, withdrawn or accepted finding is terminal.
@@ -122,17 +138,17 @@ A change is large when it declares three or more phases or two or more active fl
 
 ### 4.1 High-level design
 
-The life cycle, the round rule and the definition-of-done view are pure functions over the folded events. The command handler reads the contract and the events, builds the append, appends through the capsule runtime, commits the event log and returns the folded finding. The CLI edge owns rendering and exit codes.
+The life cycle, the escalation, the round rule and the definition-of-done view are pure functions over the folded events. The command handler reads the contract and the events, builds the append, appends through the capsule runtime, commits the event log and returns the folded finding with what it earns. The CLI edge owns rendering, the review request it prints and the exit codes.
 
 ### 4.2 Core components
 
 | Path | Responsibility |
 |---|---|
 | `packages/core/src/contracts/review.ts` | Categories, materialities, statuses, raisers, acceptors, route table and round ceilings. |
-| `packages/core/src/domain/finding-lifecycle.ts` | The finding fold, the raise and transition builders, the verdict closures and the identifier allocation. |
+| `packages/core/src/domain/finding-lifecycle.ts` | The finding fold, the raise and transition builders, the escalation and process-finding projection, the verdict closures and the identifier allocation. |
 | `packages/core/src/domain/review-rounds.ts` | The earned-round rule and the large-change measure. |
-| `packages/core/src/domain/change-brief.ts` | The definition-of-done projection over the folded findings. |
-| `packages/cli/src/commands/review.ts` | The finding, rounds and verdict handlers. |
+| `packages/core/src/domain/change-brief.ts` | The add-on each flag owes and the definition-of-done projection over the folded findings. |
+| `packages/cli/src/commands/review.ts` | The finding, rounds and verdict handlers, and the unflagged-surface read the process-finding rule consumes. |
 | `packages/core/src/contracts/capsule.ts` | The `review.finding` and `review.verdict` payload shapes. |
 
 ### 4.3 Data architecture
@@ -160,9 +176,10 @@ The machine payload is the authority. The human list prints each finding, its st
 | Level | Location | Scope |
 |---|---|---|
 | Behaviour | `tests/behaviour/review-finding-lifecycle.test.ts` | The five statuses and the refused transitions |
+| Behaviour | `tests/behaviour/review-escalation.test.ts` | The escalation of a material design, contract, security or data finding, the process finding on a missed surface, and the two cases that name none |
 | Behaviour | `tests/behaviour/review-finding-acceptance.test.ts` | Authority, reason and expiry, and the PM refusal on a material finding |
 | Behaviour | `tests/behaviour/review-finding-verdict.test.ts` | A verdict closes resolved findings and closes no open one |
-| Behaviour | `tests/behaviour/review-rounds.test.ts` | The earned-round rule and both ceilings |
+| Behaviour | `tests/behaviour/review-rounds-earned.test.ts` | The earned-round rule, both ceilings, the recorded raise and the reviewer's request |
 | Behaviour | `tests/behaviour/review-definition-of-done.test.ts` | An open finding fails the definition of done |
 | Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The family through the shipped entrypoint |
 
@@ -174,13 +191,15 @@ The family adds no configuration key. The reader vocabulary and the ceilings are
 
 ### 7.2 Observability
 
-Every write prints the folded finding and the next command. The verdict prints the round, the earned decision, the closed identifiers and the commit.
+Every write prints the folded finding and the next command; when a finding earns an escalation or a process finding, that command is the next command, so the flag is declared after it is named. The rounds and verdict answers print the request that answers a further round.
 
 ## 8. Dependencies and Risks
 
 - **Risk: a resolution is mistaken for a closure.** The definition of done reads the status, and a resolved finding stays open until a verdict closes it.
 - **Risk: an acceptance is mistaken for a fix.** An acceptance requires an authority, a reason and an expiry, and a material finding requires the CEO.
 - **Risk: a mechanical finding earns a round.** The lint and the preflight raise findings without a materiality or a round.
+- **Risk: a severity word escalates a change.** Escalation reads the category and the materiality only; the summary is never matched, so a `critical` in a cosmetic finding's wording names no flag.
+- **Risk: a missed surface reads as none.** A process-finding read that could not run is reported unreadable; the answer never claims that no surface is missed.
 
 ## 9. Glossary and References
 
@@ -190,6 +209,8 @@ Every write prints the folded finding and the next command. The verdict prints t
 | Resolution | The fixer's claim that a step or a note addresses a raised finding. |
 | Acceptance | A settlement by the PM or the CEO with a reason and an expiry. |
 | Earned round | A further review round justified by a material finding in the round before. |
+| Escalation | The flag a material design, contract, security or data finding names, with that flag's add-ons and the classify command that declares them. |
+| Process finding | The misclassification a material code finding on a surface the contract does not flag is filed as. |
 | Definition of done | The rule that every finding is closed, withdrawn or accepted. |
 
 - [Workflow Family](feature-workflow-family.md)

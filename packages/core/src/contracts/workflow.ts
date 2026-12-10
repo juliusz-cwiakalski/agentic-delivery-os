@@ -159,31 +159,26 @@ export const WORKFLOW_SHAPES = ["light", "flagged", "phased"] as const;
 /** One change shape. */
 export type WorkflowShape = (typeof WORKFLOW_SHAPES)[number];
 
-/** The states each shape runs, in declared order (12). */
+/**
+ * The states a shape without the pre-code reading runs: the declared nine-state
+ * order minus `pre_code_read`, derived so light can never transcribe a second
+ * order or drift from it (AC-01).
+ */
+const WORKFLOW_STATES_WITHOUT_PRE_CODE_READ: readonly WorkflowState[] = WORKFLOW_STATES.filter(
+  (state) => state !== "pre_code_read",
+);
+
+/**
+ * The states each shape runs, in declared order (12, AC-01).
+ *
+ * The order is data, never a branch: light omits `pre_code_read`, so its coder
+ * is the first reader; flagged and phased include it and stop there before
+ * delivery.
+ */
 export const WORKFLOW_SHAPE_STATES = {
-  light: ["intake", "contract", "preflight", "delivery", "review", "gates", "dod", "pr"],
-  flagged: [
-    "intake",
-    "contract",
-    "preflight",
-    "pre_code_read",
-    "delivery",
-    "review",
-    "gates",
-    "dod",
-    "pr",
-  ],
-  phased: [
-    "intake",
-    "contract",
-    "preflight",
-    "pre_code_read",
-    "delivery",
-    "review",
-    "gates",
-    "dod",
-    "pr",
-  ],
+  light: WORKFLOW_STATES_WITHOUT_PRE_CODE_READ,
+  flagged: WORKFLOW_STATES,
+  phased: WORKFLOW_STATES,
 } as const satisfies Readonly<Record<WorkflowShape, readonly WorkflowState[]>>;
 
 /** The one tracker column each state mirrors (12). */

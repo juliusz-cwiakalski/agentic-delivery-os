@@ -224,7 +224,7 @@ describe("TC-DPKCONF-001 the clean tree passes the narrowed sweep", () => {
   test("every declared documentation surface is clean and the full commands glob is walked", () => {
     const outcome = scanTreeDocs(ROOT);
     expect(outcome.findings).toEqual([]);
-    expect(outcome.commandPages).toBe(54);
+    expect(outcome.commandPages).toBe(55);
     // The count can never move without naming the page that moved it.
     expect(outcome.pages.some((page) => page.endsWith("milestones/m6/commands/state.md"))).toBe(
       true,

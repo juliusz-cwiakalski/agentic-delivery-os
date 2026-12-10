@@ -44,6 +44,7 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "verify",
       "commandPolicy",
       "metrics",
+      "surfaceMap",
       "lane",
       "queue",
       "daemon",

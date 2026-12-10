@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CONTRACT
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The one change contract: `chg-<ref>-contract.yaml` under `change.contract.v1`, its seven typed sections, its closed header and at-most-three notes, the compact stored form as four enforceable rules, canonical emission, the 256 KiB cap and the reader-side node budget derived from it, the draft-2020-12 machine schema and its CI example validation, the `contract` family (`set`, `add`, `revise`, `classify`, `show`, `ids`), tool allocation of every change-local identifier against the register with two-digit widths and `PH-<nn>-S<nn>` steps, the reuse of the typed change-folder write transaction, the `contract.written` and second `change.classified` capsule producers, the optional per-phase per-role `contextFor` bundle add-on, `contract show` and the `.gitattributes` marking, and the earlier-shape compatibility read plus the non-lossy `state migrate` conversion."
 links:
-  related_changes: ["GH-435", "GH-434", "GH-441", "GH-464", "GH-436"]
+  related_changes: ["GH-435", "GH-434", "GH-441", "GH-464", "GH-436", "GH-437"]
   decisions: ["ODR-0002", "ODR-0003"]
   contracts:
     - "schemas/contract.schema.json"
@@ -212,7 +212,9 @@ The earlier-shape read model is a derived value, never a stored one: it lists th
 - **`jaiship contract set <ref> [--from-file <form>] [--section <id>] --role <role>`** — the author's one-pass write, or the printed form when no file is given. It writes the six author-owned sections when no `--section` names one.
 - **`jaiship contract add <ref> --section <id> --from-file <item or list> --role <role> [--id <id>]`** — appends one item or a list and returns the allocation; `--id` names an existing item and updates it without renumbering.
 - **`jaiship contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form> --role <role>`** — writes a new revision, keeps every identifier, marks an item that no longer applies `superseded` and records the reason.
-- **`jaiship contract classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>`** — writes only `flags` and raises no content revision. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate.
+- **`jaiship contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>`** — with `--confirm` or `--remove` it writes only `flags` and raises no content revision. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate.
+- **The propose read.** With neither `--confirm` nor `--remove`, `contract classify` is a read that writes no event, byte or revision. It proposes flags from three sources and prints each proposal with the fact that raised it: the surface map's per-flag and protected patterns (`path`), the declared paths of the repository's delivered change contracts (`history`, where a path no delivered change declared is `first-of-a-kind`), and per-file line coverage below the map's threshold (`coverage`). The intake invocation passes the ticket's named paths as `--paths`; the review invocation reads the change's diff at the merge base through the delivered git seam, so no tracker read enters the contract runtime. A mapped path the stored contract does not flag is reported as an escalation input, and each proposal prints the `--confirm` and `--remove` commands that apply or correct it.
+- **The escalation a review finding names.** A material finding in `design`, `contract`, `security` or `data` makes the review answer name the flag it earns and the `contract classify <ref> --confirm <flag> --role <pm|owner>` command that declares it, with the add-ons that flag owes ([Finding Life Cycle](feature-finding-lifecycle.md)). The command carries the owner's role for the four owner-only flags, because that declaration is the owner's answer to a gate and a `--role pm` confirm of an owner-only flag is refused. A `contract` flag is the one exception by column rather than by category: `design` and `contract` findings name it with the PM's role.
 - **`jaiship contract show <ref> [--since-revision <n>]`** — renders the contract and what changed since a revision; read-only.
 - **`jaiship contract ids <ref>`** — prints every identifier with its kind, status, home and revision; a projection, never a file.
 - **`jaiship state migrate <ref> [--dry-run]`** — the one conversion of an earlier-shape change.
