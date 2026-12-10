@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -194,7 +194,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Wait by default, acquire one fence per batch, and record telemetry"
+      title: "Record one fence acquisition per batch and wait by default with telemetry"
       goal: "acquireFence waits with jitter to a bound and reports it, one effect batch acquires the fence once, and each writing command leaves host-local wait, hold and append durations."
       criteria: ["AC-03", "AC-05", "AC-06", "AC-07"]
       paths:
