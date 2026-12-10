@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -29,20 +29,22 @@ goal:
     - {id: "NG-05", statement: "No shared commit-message module and no edit to the workflow family's own wrap helper."}
     - {id: "NG-06", statement: "No CI workflow, CI job or gate change, and no live git, tracker or network in a test."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a change with an open question, when `blockers answer <ref> <item-ref> --text <answer>` runs with an answer of at least 1000 characters, then the item leaves the questions list, the write records one commit request for the open-items file whose body carries the answer, and the rendered message lints valid through the repository commitlint."}
-  - {id: "AC-02", type: "example", statement: "Given an answer carrying punctuation and embedded newlines, when the change arm answers, then the rendered message is commitlint-valid and its body carries `Question: <item-ref>` and the answer text after the primitive's declared sanitization, byte-identical for the same answer and item ref."}
+  - {id: "AC-01", type: "example", statement: "Given a change with an open question, when `blockers answer <ref> <item-ref> --text <answer>` runs with an answer of at least 1000 characters against a real temporary git repository through the delivered commit port, then the question leaves the questions list, the commit object exists at HEAD with the subject `feat(<ref>): blockers answer` and a body carrying the answer, and the rendered message lints valid through the repository commitlint."}
+  - {id: "AC-02", type: "example", statement: "Given an answer carrying punctuation and embedded newlines, when the change arm answers, then the rendered message is commitlint-valid and its body carries `Question: <item-ref>` and the answer text after the primitive's declared sanitization, byte-identical for the same answer and item ref, with no run of two or more whitespace characters."}
   - {id: "AC-03", type: "example", statement: "Given a change-arm refusal carrying a declared code of another family (an unknown item ref, a busy state lock, a commitlint refusal), when the command refuses, then the envelope reports that code at its declared domain kind and never `fallback.internal`, on the read path and the apply path alike."}
-  - {id: "AC-04", type: "example", statement: "Given the repository-local commitlint binary present under `<cwd>/node_modules/.bin` and absent from PATH, when the probe runs, then it lints with that binary, and a spawned binary that does not execute is reported with a named cause rather than `commitlint rejected the message`."}
+  - {id: "AC-04", type: "example", statement: "Given the repository-local commitlint binary present under `<cwd>/node_modules/.bin` and absent from PATH, when the probe runs, then it spawns that binary, and when the exported production child mapping receives a spawn that does not execute it reports status 1 with the spawn code, so the probe's invalid outcome carries the named cause `commitlint could not be executed: <detail>` rather than `commitlint rejected the message`."}
   - id: "AC-05"
     type: "table"
-    statement: "Given answer lengths across the commit primitive's body cap, then every body line stays within 100 columns, the body stays within 1200 characters, the rendered message lints valid, and the declared truncation marker appears only when the cap cut the answer."
+    statement: "Given a one-digit item ref, an answer of A characters of single-space-separated words of at most 20 characters renders a body of 20 framing characters plus A, because a wrap replaces one space with one newline, so 1180 characters is the largest answer the cap admits; a single token longer than the remaining width is hard-split at 100 columns; and across these inputs every line is at most 100 columns, the body is at most 1200 characters, the message lints valid, and the marker line appears only when the cap cut the answer."
     vectors:
-      - {input: "a 1000-character answer", expected: "the whole answer in the body, no marker"}
-      - {input: "a 1150-character answer", expected: "the whole answer in the body, no marker"}
-      - {input: "a 1200-character answer", expected: "the body at or under 1200 characters, no marker when it fits"}
-      - {input: "a 1201-character answer", expected: "a truncated body ending with the marker line"}
-      - {input: "a 5000-character answer", expected: "a truncated body ending with the marker line"}
-  - {id: "AC-06", type: "example", statement: "Given the answer commit path, when the delivered behaviour suite runs, then named cases drive a long answer and a punctuation-and-newline answer through the delivered write transaction and the real probe, and assert the question no longer lists as open."}
+      - {input: "a 900-character word answer", expected: "body 920 characters, no marker, valid"}
+      - {input: "an 1180-character word answer", expected: "body exactly 1200 characters, no marker, valid"}
+      - {input: "an 1181-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
+      - {input: "a 1200-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
+      - {input: "a 5000-character word answer", expected: "cut at a word boundary, body at most 1200 characters with the marker line last, valid"}
+      - {input: "a single 250-character token", expected: "answer lines of 92, 100 and 58 columns, body 272 characters, no marker, valid"}
+      - {input: "an answer with an embedded blank line", expected: "no blank line and no run of two whitespace characters in the body, every line at most 100 columns, valid"}
+  - {id: "AC-06", type: "example", statement: "Given the answer commit path, when the delivered behaviour suite runs, then named cases drive a long answer and a punctuation-and-newline answer through the delivered write transaction over the real commit port and the real probe, and assert the question no longer lists as open."}
 facts:
   - {id: "VFACT-01", statement: "The commitlint probe spawns the bare `commitlint` name for its `--edit` lint.",
      check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#createCommitlintProbe", observed: "The check writes the message file and calls `runner(\"commitlint\", [\"--edit\", path], {cwd, timeout})`; the production runner is `execFileRunner` over `execFile`."}}
