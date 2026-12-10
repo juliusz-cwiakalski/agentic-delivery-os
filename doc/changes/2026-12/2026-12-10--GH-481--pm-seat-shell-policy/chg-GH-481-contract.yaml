@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-481"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Declare the PM seat's shell policy in the delivered definition"
 kind: "feature"
@@ -14,7 +14,7 @@ goal:
   scope:
     in:
       - "The pm definition's permissions list and the project configuration it agrees with"
-      - "The golden AC-06, the declaration and containment tests, and the new profile and AC-05 test"
+      - "The golden roster, the declaration and containment tests, and the new profile and installer test"
       - "The current-truth spec, the inventory row, the installed-operator note and one changeset"
     interfaces:
       - {id: "API-1", surface: "opencode --standalone debug agents pm rules", impact: "modified", contract: "the pm seat resolves the 41 declared rules instead of the single shell|*|deny rule"}
@@ -26,46 +26,46 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a fresh opencode run --agent pm with the installed definitions in a scratch project, when the session runs jaiship workflow status <ref> and jaiship brief change <ref>, then the tool's answer is returned and no @runner delegation is needed."}
   - {id: "AC-02", type: "example", statement: "Given the same session, when it runs jaiship merge <ref>, jaiship closeout <ref>, jaiship dispatch <ref>, pnpm check, bun test, and a bypass shape such as true && jaiship merge <ref>, then the harness refuses each with a permission message and no command executes; the shell policy is a role boundary, not a sandbox, because shell is not contained on harness 2.3.2 (#468)."}
-  - {id: "AC-03", type: "property", statement: "For every supported configuration profile (provider.AC-03.AC-03.delivery, provider.AC-03.AC-03.paid, an agentOverrides profile and the operator-local overlay), the resolved pm shell rule list is one identical list."}
-  - {id: "AC-04", type: "example", statement: "Given the reference-host AC-04 fixture, when it resolves pm, then the resolved effect equals the committed declaration, and the fixture exits 0 on divergence."}
-  - {id: "AC-05", type: "example", statement: "Given install.sh --global and the delivered carrier under OPENCODE_GLOBAL_DIR, when the installed pm.md is resolved, then the same rule list answers; the check fails if the AC-05 stops copying the definition."}
-  - {id: "AC-06", type: "example", statement: "Given tests/fixtures/agent-permissions/AC-06.json, when it is compared with the files, then pm is the only entry that gained the new rules and every other entry is unchanged; the declaration-surface test fails by name on drift."}
+  - {id: "AC-03", type: "property", statement: "For every supported configuration profile (provider.profiles.profiles.delivery, provider.profiles.profiles.paid, an agentOverrides profile and the operator-local overlay), the resolved pm shell rule list is one identical list."}
+  - {id: "AC-04", type: "example", statement: "Given the reference-host resolution fixture, when it resolves pm, then the resolved effect equals the committed declaration, and the fixture exits 0 on divergence."}
+  - {id: "AC-05", type: "example", statement: "Given install.sh --global and the delivered carrier under OPENCODE_GLOBAL_DIR, when the installed pm.md is resolved, then the same rule list answers; the check fails if the installer stops copying the definition."}
+  - {id: "AC-06", type: "example", statement: "Given tests/fixtures/agent-permissions/roster.json, when it is compared with the files, then pm is the only entry that gained the new rules and every other entry is unchanged; the declaration-surface test fails by name on drift."}
   - {id: "AC-07", type: "example", statement: "Given the current-truth pages and the installed-operator note, when they are read, then the seat's authority and its refusals are stated and no page claims containment the harness does not provide."}
 facts:
   - {id: "VFACT-01", statement: "The pm definition declared no permissions before this change.",
      check: {kind: "read", target: ".opencode/agents/pm.md", observed: "the pre-change frontmatter carried description, mode and claude only, and the red-smoke note records no permissions key"}}
   - {id: "VFACT-02", statement: "The project configuration carried the contradicting bash:false policy.",
      check: {kind: "read", target: ".opencode/opencode.jsonc", observed: "agent.pm.tools.bash was false and the red smoke resolved shell|*|deny"}}
-  - {id: "VFACT-03", statement: "The AC-05 copies the agent definitions by name into the harness directory.",
+  - {id: "VFACT-03", statement: "The installer copies the agent definitions by name into the harness directory.",
      check: {kind: "read", target: "scripts/install.sh", observed: "install_global_files copies ${agent_src}/*.md to ${agent_dest}/${name}"}}
-  - {id: "VFACT-04", statement: "The golden AC-06 records pm as a non-declaring entry before this change.",
-     check: {kind: "read", target: "tests/fixtures/agent-permissions/AC-06.json", observed: "pm carried declares:false with empty tools, permission and expectedRules"}}
-  - {id: "VFACT-05", statement: "Both provider AC-03 declare no pm permission or tool policy.",
-     check: {kind: "read", target: ".jaiship/config.yaml", observed: "the delivery and paid AC-03 carry tier, providers, seats and peakWindows only"}}
-  - {id: "VFACT-06", statement: "The pre-delivery red smoke records the AC-01 and AC-02 session results.",
+  - {id: "VFACT-04", statement: "The golden roster records pm as a non-declaring entry before this change.",
+     check: {kind: "read", target: "tests/fixtures/agent-permissions/roster.json", observed: "pm carried declares:false with empty tools, permission and expectedRules"}}
+  - {id: "VFACT-05", statement: "Both provider profiles declare no pm permission or tool policy.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "the delivery and paid profiles carry tier, providers, seats and peakWindows only"}}
+  - {id: "VFACT-06", statement: "The pre-delivery red smoke records the positive and negative session results.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-pm-notes.yaml", observed: "the notes record no shell tool, @runner delegation, shell|*|deny, and the credential refusal instead of a permission refusal"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which carrier is authoritative for the pm shell policy?", choice: "The agent definition's permissions; the project config carries only the model binding and no contradicting tool policy.",
-   why: "The AC-05 delivers the definition to the installed harness and never delivers opencode.jsonc, so the definition is the only carrier present on both surfaces.", consequences: ["The project config's agent.pm.tools block is removed", "The definition carries github* allow so MCP tools survive the global github*:false"], status: "accepted"}
+   why: "The installer delivers the definition to the installed harness and never delivers opencode.jsonc, so the definition is the only carrier present on both surfaces.", consequences: ["The project config's agent.pm.tools block is removed", "The definition carries github* allow so MCP tools survive the global github*:false"], status: "accepted"}
   - {id: "DEC-02", question: "Which rules does the pm seat declare?", choice: "The 16 lifecycle families and the 4 branch-state git reads are allowed; the 4 authority verbs are denied in direct and containing form; 7 build and gate prefixes and 5 raw git writes are denied.",
    why: "The ticket's scope names exactly these classes and the PM prompt requires the allowed families.", consequences: ["The resolved list is 41 rules in last-match order", "A bypass shape is refused by the containing form while shell remains uncontained"], status: "accepted"}
-  - {id: "DEC-03", question: "How are the fresh-session acceptance arms proven?", choice: "The AC-01 and AC-02 fresh sessions are manual evidence in the pm-notes red-to-green record; the profile, AC-05 and declaration arms are automated tests and the reference-host fixture.",
+  - {id: "DEC-03", question: "How are the fresh-session acceptance arms proven?", choice: "The positive and negative fresh sessions are manual evidence in the pm-notes red-to-green record; the profile, installer and declaration arms are automated tests and the reference-host fixture.",
    why: "CI carries no harness binary, and the ticket asks for the session transcript as evidence.", consequences: ["AC-01 and AC-02 carry method manual", "AC-03, AC-04, AC-05, AC-06 and AC-07 carry automated proofs"], status: "accepted"}
   openQuestions: []
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "The PM seat runs the lifecycle reads it is told to run", observable: "A fresh opencode run --agent pm session transcript for jaiship workflow status and jaiship brief change", predicate: "Both commands return the tool's answer and no @runner delegation is used", method: "manual", notProven: "That every lifecycle verb behaves the same on a different harness version", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-02", criterion: "AC-02", establishes: "The authority and build/gate classes are refused before execution", observable: "The same session transcript for the five AC-02 commands and the bypass shape", predicate: "Each ends in a harness permission refusal and no merge, closeout, dispatch, gate or test runs", method: "manual", notProven: "That shell is contained: it is not, per #468", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-03", criterion: "AC-03", establishes: "No supported profile can widen the seat", observable: "The composed provider AC-03, the agentOverrides profile and the operator-local overlay", predicate: "The pm shell list is identical and no composed document carries an agent.pm tools or permissions policy", method: "test", notProven: "A profile shape outside the declared provider configuration", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The authority and build/gate classes are refused before execution", observable: "The same session transcript for the five negative commands and the bypass shape", predicate: "Each typed lifecycle negative ends in a harness permission refusal and no merge, closeout or dispatch runs; the build/gate arm is recorded honestly because the prompt delegates it to @runner", method: "manual", notProven: "That shell is contained: it is not, per #468", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "No supported profile can widen the seat", observable: "The composed provider profiles, the agentOverrides profile and the operator-local overlay", predicate: "The pm shell list is identical and no composed document carries an agent.pm tools or permissions policy", method: "test", notProven: "A profile shape outside the declared provider configuration", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-04", criterion: "AC-04", establishes: "The resolved effect equals the declaration", observable: "The reference-host fixture over the copied definitions", predicate: "The fixture exits 0 and pm resolves its 41 declared rules with the control prefix and tail", method: "test", notProven: "A harness version other than 2.3.2", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-05", criterion: "AC-05", establishes: "The AC-05 delivers the carrier", observable: "The AC-05's copy contract and a copy of pm.md parsed as the installed file", predicate: "The copy loop is present and the delivered file's rules equal the declaration", method: "test", notProven: "A real global install on a clean host", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-06", criterion: "AC-06", establishes: "Only the pm entry changes", observable: "The golden AC-06 and the declaration-surface test", predicate: "The declaring set is the previous eight plus pm and every non-declaring entry stays empty", method: "test", notProven: "A hand-edited golden and file that move together", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The installer delivers the carrier", observable: "The installer's copy contract and a copy of pm.md parsed as the installed file", predicate: "The copy loop is present and the delivered file's rules equal the declaration", method: "test", notProven: "A real global install on a clean host", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Only the pm entry changes", observable: "The golden roster and the declaration-surface test", predicate: "The declaring set is the previous eight plus pm and every non-declaring entry stays empty", method: "test", notProven: "A hand-edited golden and file that move together", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The current truth states the authority and the honest non-containment", observable: "The spec page, the inventory row and the installed-operator note", predicate: "The three pages exist, the generic doc-conformance phrases hold, and no page claims containment", method: "test", notProven: "An external adopter's own documentation", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-03", path: "tests/checks/pm-seat-permissions.test.ts", case: "the composed AC-03 carry no PM policy and one identical list"}
+    - {id: "TC-03", path: "tests/checks/pm-seat-permissions.test.ts", case: "the composed profiles carry no PM policy and one identical list"}
     - {id: "TC-04", path: "tests/checks/pm-seat-permissions.test.ts", case: "the file equals the golden and the reference-host fixture resolves it"}
-    - {id: "TC-05", path: "tests/checks/pm-seat-permissions.test.ts", case: "the AC-05 copies the carrier and the delivered rules equal the declaration"}
+    - {id: "TC-05", path: "tests/checks/pm-seat-permissions.test.ts", case: "the installer copies the carrier and the delivered rules equal the declaration"}
     - {id: "TC-06", path: "tests/checks/agent-declaration-surface.test.ts", case: "the declaring set is the previous eight plus pm"}
     - {id: "TC-07", path: "tests/checks/doc-conformance.test.ts", case: "the generic phrases hold and the new policy is stated"}
 work:
@@ -77,7 +77,7 @@ work:
       paths:
         - ".opencode/agents/pm.md"
         - ".opencode/opencode.jsonc"
-        - "tests/fixtures/agent-permissions/AC-06.json"
+        - "tests/fixtures/agent-permissions/roster.json"
         - "tests/checks/agent-declaration-surface.test.ts"
         - "tests/checks/harness-lane-containment.test.ts"
         - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
@@ -89,9 +89,9 @@ work:
             - ".opencode/opencode.jsonc"
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
-          action: "Move the golden and the declaration and containment counts to the new list and add the profile and AC-05 test"
+          action: "Move the golden and the declaration and containment counts to the new list and add the profile and installer test"
           paths:
-            - "tests/fixtures/agent-permissions/AC-06.json"
+            - "tests/fixtures/agent-permissions/roster.json"
             - "tests/checks/agent-declaration-surface.test.ts"
             - "tests/checks/harness-lane-containment.test.ts"
             - {path: "tests/checks/pm-seat-permissions.test.ts", edit: "add"}
@@ -129,4 +129,4 @@ flags:
   removed: []
   risks: []
 notes:
-  - {name: "dispatch-order", readBy: ["pm"], text: "The pm definition is the only file this change edits that AGENTS.md sends through @toolsmith. Dispatch @toolsmith for that frontmatter authorization at the PH-01 boundary; the coder owns the golden, the tests and the AC-07. The stored contract is written only through the contract family."}
+  - {name: "dispatch-order", readBy: ["pm"], text: "The pm definition is the only file this change edits that AGENTS.md sends through @toolsmith. Dispatch @toolsmith for that frontmatter authorization at the PH-01 boundary; the coder owns the golden, the tests and the docs. The stored contract is written only through the contract family."}
