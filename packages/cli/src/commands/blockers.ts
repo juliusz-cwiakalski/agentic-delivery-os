@@ -40,6 +40,7 @@ import {
   type BlockerQuestionRecord,
   type BrandIdentity,
   type ChangeOpenItemsDocument,
+  COMMIT_MAX_BODY_CHARS,
   DOMAIN_KINDS,
   FALLBACK_INVOCATION_CODE,
   type StateResult,
@@ -376,6 +377,89 @@ const changeFailure = (code: string, summary: string): BlockerFailure => ({
   error: { kind: declaredKindOf(code), code, summary },
 });
 
+/** The body width the repository's commitlint configuration enforces (VFACT-05). */
+const ANSWER_LINE_LIMIT = 100;
+
+/** The prefix the body's first answer line carries. */
+const ANSWER_PREFIX = "Answer: ";
+
+/** The declared truncation marker line (API-01). */
+const ANSWER_TRUNCATION_MARKER = "[answer truncated at the 1200-character body cap]";
+
+/** The owner's signature when an answer carries no text. */
+const OWNER_SIGNATURE = "signed by the owner";
+
+/** Collapse every whitespace run so no blank line and no double space survives. */
+const normalizeAnswer = (answer: string): string => answer.replace(/\s+/gu, " ").trim();
+
+/**
+ * Wrap one normalized answer at the repository's body width.
+ *
+ * The first line starts after `Answer: `, so it has less room; a word longer
+ * than the room left on the current line is split at that bound rather than
+ * left to overrun it.
+ */
+const wrapAnswer = (answer: string, firstWidth: number, width: number): readonly string[] => {
+  const lines: string[] = [];
+  let line = "";
+  let capacity = firstWidth;
+  const flush = (): void => {
+    lines.push(line);
+    line = "";
+    capacity = width;
+  };
+  const place = (word: string): void => {
+    if (line.length === 0) {
+      let rest = word;
+      while (rest.length > capacity) {
+        line = rest.slice(0, capacity);
+        rest = rest.slice(capacity);
+        flush();
+      }
+      line = rest;
+      return;
+    }
+    if (line.length + 1 + word.length <= capacity) {
+      line = `${line} ${word}`;
+      return;
+    }
+    flush();
+    place(word);
+  };
+  for (const word of answer.split(" ")) place(word);
+  if (line.length > 0 || lines.length === 0) lines.push(line);
+  return lines;
+};
+
+/** Cut the normalized answer at a word boundary no longer than the bound. */
+const cutAtWordBoundary = (answer: string, bound: number): string => {
+  if (answer.length <= bound) return answer;
+  const head = answer.slice(0, bound);
+  const boundary = head.lastIndexOf(" ");
+  return boundary > 0 ? head.slice(0, boundary) : head;
+};
+
+/**
+ * The answer commit body (API-01).
+ *
+ * `Question: <item-ref>` then `Answer: ` and the answer, wrapped at 100
+ * columns, hard-split at that bound for a longer word, and bounded by the
+ * commit primitive's body cap with the declared marker line when the cap cuts
+ * the answer. The rendering is a pure function of the ref, the item and the
+ * answer, so the same input is byte-identical across runs.
+ */
+const answerCommitBody = (itemRef: number, answer: string): string => {
+  const frame = `Question: ${String(itemRef)}\nAnswer: `;
+  const firstWidth = ANSWER_LINE_LIMIT - ANSWER_PREFIX.length;
+  const render = (text: string): string =>
+    `${frame}${wrapAnswer(text, firstWidth, ANSWER_LINE_LIMIT).join("\n")}`;
+  const normalized = normalizeAnswer(answer);
+  const body = render(normalized);
+  if (body.length <= COMMIT_MAX_BODY_CHARS) return body;
+  const allowance = COMMIT_MAX_BODY_CHARS - frame.length - 1 - ANSWER_TRUNCATION_MARKER.length;
+  return `${render(cutAtWordBoundary(normalized, allowance))}\n${ANSWER_TRUNCATION_MARKER}`;
+};
+
 const changeRead = (
   runtime: BlockersCommandRuntime,
   ref: string,
@@ -408,6 +492,7 @@ const changeMutation = async (
     readonly expectedRevision?: number;
     readonly stateEvent?: ChangeArmWrite["stateEvent"];
     readonly keyParts: readonly (string | number)[];
+    readonly body?: string;
   },
 ): Promise<BlockerSuccess | BlockerFailure> => {
   const arm = runtime.change;
@@ -428,7 +513,10 @@ const changeMutation = async (
         },
       };
     },
-    message: { subject: `feat(${ref}): blockers ${verb}` },
+    message: {
+      subject: `feat(${ref}): blockers ${verb}`,
+      ...(extras.body === undefined ? {} : { body: extras.body }),
+    },
     ...(extras.stateEvent === undefined ? {} : { stateEvent: extras.stateEvent }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
@@ -595,6 +683,7 @@ const changeAnswerHandler = async (
     {
       role: "owner",
       keyParts: [itemRef, answer ?? "signature"],
+      body: answerCommitBody(itemRef, answer ?? OWNER_SIGNATURE),
       ...(flag === undefined
         ? {}
         : {
@@ -603,7 +692,7 @@ const changeAnswerHandler = async (
               eventKey: `change.classified:${ref}:${flag}`,
               payload: {
                 flag,
-                reason: answer ?? "signed by the owner",
+                reason: answer ?? OWNER_SIGNATURE,
                 changeRef: ref,
               },
             },
