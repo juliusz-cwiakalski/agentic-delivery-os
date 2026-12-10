@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-473"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Preflight guard fails a change with no typed block (skipped check is treated as not-passing)"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -167,7 +167,10 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "An unknown or a failed verdict could become passing if the fact were widened beyond `skipped`.", mitigation: "The fact accepts exactly `pass` and `skipped`; `miss`, `error`, `fail` and any unknown verdict stay non-passing, an absent outcome or an empty gate list stays unknown, and the behaviour cases pin the refusal for a typed-block `miss` and for a `citations` `miss`."}
+    - {id: "RSK-02", statement: "The generated Claude plugin drifts from the three edited prompts and CI fails on a stale plugin.", mitigation: "PH-02-S02 regenerates `.ados-claude` with `scripts/build-claude-plugin.sh` in the same change, and the declared `plugin-current` command reads the regeneration and the CI staleness rule."}
+    - {id: "RSK-03", statement: "The change's own preflight records the typed-block check as `skipped`, which is the reproduction, so the guard must let the fold advance on the same head after the fix.", mitigation: "After PH-01 lands, re-run `jaiship preflight GH-473` and `jaiship workflow next GH-473` on the same head and record that run in pm-notes; no event is hand-edited and no typed block is invented, and a red or unknown verdict still refuses."}
 notes:
   - {name: "adoption-window", readBy: ["coder", "reviewer", "pm"], text: "The new guard-adoption file does not exist until PH-02-S01 writes it, so PH-02-S01's declared verify is the prompt-conformance scan and the coder runs `bun test tests/checks/guard-adoption.test.ts` locally once the file exists, then reports the file and the run. PH-01's two leads are the guard fact and the four cases; S02's cases are written against the composer the existing file already builds, and the seeded outcome is the input, never an edited production event. The expected-red set is TC-01 and TC-05: TC-01 is red until S01 changes the fact, TC-05 is red until PH-02-S01 authors the file. TC-02, TC-03 and TC-04 are green on the base and must stay green, so a red among them is a defect to stop on."}
   - {name: "shared-gate-fact", readBy: ["coder", "reviewer"], text: "One fact serves three gate sets. `skipped` is emitted by the preflight (an absent or malformed typed block) and already by the lint (every step after the first failure), so accepting it repairs both without widening anything else. The merge gate entries carry only `pass` or `fail`, and the merge transaction keeps its own `verdict !== \"pass\"` first-failure read, so a skipped entry can never soften a merge. An absent outcome and an empty gate list stay unknown; a `miss`, an `error`, a `fail` and an unknown verdict stay non-passing, so a change cannot reach `pre_code_read` on an unobserved or failed gate."}
