@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
@@ -118,11 +118,11 @@ proofs:
     - {id: "PROOF-05", criterion: "AC-05", establishes: "The body stays inside both bounds across the cap, marks the cut deterministically and splits an unbroken token.", observable: "The rendered message for each declared vector — the 900, 1180, 1181, 1200 and 5000-character word answers, the single 250-character token and the answer with an embedded blank line — measured line by line and in total, each linted by the real probe.", predicate: "Every line is at most 100 columns and the body is at most 1200 characters; the 900 and 1180 bodies measure 920 and 1200; the marker line is last exactly for the answers above 1180; the token renders answer lines of 92, 100 and 58 columns and a 272-character body; the blank-line body carries no run of two whitespace characters; every message lints `valid`.", method: "test", notProven: "That a truncated body still carries the whole answer; it does not, and the marker line states the bound.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-06", establishes: "The delivered behaviour suite holds the long-answer and the punctuation-and-newline case over the real transaction and the real probe.", observable: "The answer suite run over its named files, whose cases drive the long answer and the punctuation-and-newline answer through the delivered write transaction over the real commit port and the real probe.", predicate: "The suite exits 0 and its cases cover a long answer and a punctuation-and-newline answer through the delivered write transaction over the real commit port and the real probe, asserting the question no longer lists as open.", method: "command", notProven: "That every later answer case is covered; the named cases are the observable.", command: {cite: "cmd-answer-suite"}, expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/blockers-answer-commit.test.ts", case: "a 1000+ character answer removes the question, records one commit whose body carries the answer, and the rendered message lints valid"}
+    - {id: "TC-01", path: "tests/behaviour/blockers-answer-commit.test.ts", case: "a 1000+ character answer removes the question, lands a commit object at HEAD whose subject is `feat(GH-474): blockers answer` and whose body carries the answer, and the rendered message lints valid"}
     - {id: "TC-02", path: "tests/behaviour/blockers-answer-commit.test.ts", case: "a punctuated answer with embedded newlines renders deterministically and lints valid"}
     - {id: "TC-03", path: "tests/behaviour/blockers-change-arm.test.ts", case: "an unknown item ref, a busy state lock and a commitlint refusal each classify at their own declared kind and never as fallback.internal"}
-    - {id: "TC-04", path: "tests/behaviour/commitlint-probe-resolution.test.ts", case: "the probe spawns the repository-local binary when present and names an execution failure instead of a rejection"}
-    - {id: "TC-05", path: "tests/behaviour/blockers-answer-commit.test.ts", case: "the body stays within 100 columns and 1200 characters for answer lengths across the cap, and only a cut body carries the marker"}
+    - {id: "TC-04", path: "tests/behaviour/commitlint-probe-resolution.test.ts", case: "the probe spawns the repository-local binary when present and the bare name otherwise, and the exported production runner maps a failed spawn to a named execution failure"}
+    - {id: "TC-05", path: "tests/behaviour/blockers-answer-commit.test.ts", case: "the body respects 100 columns and 1200 characters for the 900, 1180, 1181, 1200 and 5000-character answers, the single 250-character token and the blank-line answer, with the marker line only above 1180"}
 work:
   phases:
     - id: "PH-01"
