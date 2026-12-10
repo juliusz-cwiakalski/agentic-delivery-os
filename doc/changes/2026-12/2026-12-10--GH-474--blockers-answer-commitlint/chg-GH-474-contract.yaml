@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 9
-generatedBy: "contract revise@0.1.0"
+revision: 10
+generatedBy: "contract set@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -167,11 +167,11 @@ work:
             - "packages/cli/src/commands/blockers.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S04"
-          action: "Add the answer cases: the long answer and the punctuated, multi-line answer applied through the delivered write transaction over the real temporary git repository from `tests/fixtures/commit/harness.ts` — letting the fixture take the change ref — asserting the commit object at HEAD and its message, and the body-bound table over the 900, 1180, 1181, 1200 and 5000-character answers, the single 250-character token and the blank-line answer, with each rendered message linted by the real probe. S04 verifies only the file it adds."
+          action: "Add the answer cases: the long answer and the punctuated, multi-line answer applied through the delivered write transaction over the real temporary git repository from `tests/fixtures/commit/harness.ts` — letting the fixture take the change ref — asserting the commit object at HEAD and its message, and the body-bound table over the 900, 1180, 1181, 1200 and 5000-character answers, the single 250-character token and the blank-line answer, with each rendered message linted by the real probe. S04 is verified by ts-typecheck because the file it adds does not exist before the step; S05's suite runs it once it lands."
           paths:
             - {path: "tests/behaviour/blockers-answer-commit.test.ts", edit: "add"}
             - "tests/fixtures/commit/harness.ts"
-          verify: [{cite: "cmd-answer-commit"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S05"
           action: "Add the probe cases over the exported production runner and an injected runner for the repository-local path and the bare-name fallback, then extend the change-arm case with the three refusals classified through the command edge's own classifier. S05 verifies the three files that exist once it lands."
           paths:
@@ -216,7 +216,6 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-answer-commit", spec: {argv: ["bun", "test", "tests/behaviour/blockers-answer-commit.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-answer-suite", spec: {argv: ["bun", "test", "tests/behaviour/blockers-answer-commit.test.ts", "tests/behaviour/commitlint-probe-resolution.test.ts", "tests/behaviour/blockers-change-arm.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/open-items-store.test.ts", "tests/behaviour/change-write-transaction.test.ts", "tests/behaviour/open-items-write-validation.test.ts", "tests/behaviour/workflow-next-output.test.ts", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:

@@ -81,3 +81,22 @@ notes:
       and no typed block is invented.
     type: blocker
     date: "2026-12-10"
+  - text: >-
+      Readiness iteration 1: NOT_READY, 7 findings (RFIND-01..05 material,
+      RFIND-06..07 useful), all routed to the contract author. Grouped by root
+      cause: proof of the real commit (01), a deterministic body-cap oracle
+      (02), the over-long-token case (03), the sanitizer misstatement (04), the
+      production spawn mapping (05), the goal's fallback wording (06), and a
+      step command naming an uncreated test file (07). Reopened `contract` with
+      RFIND-01 and delegated the revision; the contract reached revision 9 with
+      every identifier kept. Round 2 is earned.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Preflight refused at revision 9: work.commands.cmd-answer-commit names
+      the test file PH-01-S04 creates, so the pre-delivery command check ran it
+      against an absent path and bun exited 1 (RFIND-74). Remediation: remove
+      that command and verify S04 with the ts-typecheck gate; the phase keeps
+      cmd-answer-suite, which names the existing blockers-change-arm file.
+    type: retro
+    date: "2026-12-10"
