@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -172,6 +172,8 @@ decisions:
    why: "A supersession of a closed proposal needs no record, and the delivery vocabulary already carries the three shapes", consequences: ["No decision record is minted here", "The guides, the glossary and feature-plan-schema.md name the three shapes and keep the delivered tier and variant"], status: "accepted"}
   - {id: "DEC-17", question: "Does the pre-code-reader ceiling rise to round 5 for this change, and on whose authority?", choice: "Yes: the ceiling rises to round 5 on the CEO's delegated autonomous authority (CEO-D-216), and round 5 is the recorded closing round; delivery proceeds on this contract.",
    why: "The round-5 verdict is READY with 0 material findings; the 3-round ceiling was consumed by contract-author revisions the first-of-a-kind contract grammar required, each closing all prior findings; rounds 4-5 added no deferred quality and no material finding is open.", consequences: ["Delivery proceeds on this contract.", "The tool recorded the raise: the directed review rounds allowed --allow landed as commit 913d21067, its reason wrapped so the longest footer line is 82 characters.", "Three refusals preceded it: commit.staging-blocked-untracked on an empty write set, then commit.commitlint-failed on footer-max-line-length, then success.", "The tool's flag-less rounds answer still reads allowed=no with ceiling 3, because it reads the round against the ceiling, not a recorded raise.", "The raise is evidenced by that commit and its footer; no review record and no capsule event was hand-edited."], status: "accepted"}
+  - {id: "DEC-18", question: "What is a review verdict's event identity?", choice: "The identity includes the reader, the round and the verdict, so two readers' verdicts at one round never collide; a finding's life cycle, the ceilings and the statuses are unchanged",
+   why: "The read-side fold already separates rounds by reader, and an identity without the reader makes a reviewer round unrecordable whenever a reader round shares its number", consequences: ["NG-06 keeps its substance for the five statuses, the ceilings and the round rules, and no longer covers the event's identity", "A verdict re-run with the same reader, round and verdict remains an idempotent replay", "`review finding list` and the definition-of-done view read the same fold"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "What is the thin-coverage threshold?",
    default: "surfaceMap.thinCoverageBelow defaults to 0.6 and is overridable per repository"}
