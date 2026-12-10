@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-437"
-revision: 3
+revision: 4
 generatedBy: "step handover"
 handovers:
   - phase: "PH-03"
@@ -48,4 +48,17 @@ handovers:
       - "Three historical documents keep stale counts and are frozen or owned elsewhere: the M1 provider snapshot page, the locked man-page sketch in the registry, and the m4 flip plan"
     nextInputs:
       - "The reconciled pages the reviewer reads"
+    evidence: []
+  - phase: "PH-09"
+    done:
+      - "S01 minor changeset for the map, the proposal, the shapes, earned rounds and obligation"
+      - "S02 the four arms answer through entrypoint over the production composition"
+      - "S03 three static checks plus the second-seat fixture and the plugin reach case"
+    deviations:
+      - "The light-bundle arm supplies the delivered context definition's ticket port; the production composer leaves that tracker read to its caller"
+    openRisks:
+      - "The changeset fixture suites fail under this host's global commit.gpgsign; no PH-09 gate uses them"
+    nextInputs:
+      - "review reads the four new suites, the changeset and the extended plugin reach check"
+      - "review reads the gate results: ci-checks, typecheck, check:boundaries, content-inventory"
     evidence: []
