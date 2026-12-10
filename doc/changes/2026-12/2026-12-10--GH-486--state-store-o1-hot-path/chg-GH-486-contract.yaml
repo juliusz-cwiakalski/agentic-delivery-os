@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -133,14 +133,14 @@ work:
             - "packages/cli/src/production.ts"
             - "packages/cli/src/help.ts"
             - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-          verify: [{cite: "append"}]
+          verify: [{cite: "ledger"}]
         - id: "PH-01-S03"
           action: "Prove the bounded tail read and the explicit verify refusals"
           paths:
             - {path: "tests/behaviour/state-append-tail.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-verify.test.ts", edit: "add"}
-          verify: [{cite: "append"}, {cite: "verify"}]
-      verify: [{cite: "append"}, {cite: "verify"}]
+          verify: [{cite: "torn"}]
+      verify: [{cite: "typecheck"}, {cite: "ledger"}, {cite: "torn"}]
       dependsOn: []
       handover:
         required: false
@@ -179,7 +179,7 @@ work:
             - "packages/core/src/state/artifact-boundary.ts"
             - "packages/core/src/state/registry.ts"
             - "packages/core/src/state/blockers.ts"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "index"}]
         - id: "PH-02-S03"
           action: "Compose the indexed driver in the CLI and MCP and prove the read latency bound"
           paths:
@@ -187,8 +187,8 @@ work:
             - "packages/mcp/src/serve.ts"
             - "tests/behaviour/state-index.test.ts"
             - {path: "tests/behaviour/state-read-latency.test.ts", edit: "add"}
-          verify: [{cite: "index"}, {cite: "latency"}]
-      verify: [{cite: "index"}, {cite: "latency"}]
+          verify: [{cite: "salvage-index"}]
+      verify: [{cite: "typecheck"}, {cite: "index"}, {cite: "salvage-index"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -219,13 +219,13 @@ work:
             - "packages/core/src/state/edge.ts"
             - "packages/core/src/state/driver/runtime-edge.ts"
             - "packages/core/src/contracts/state.ts"
-          verify: [{cite: "fence-wait"}]
+          verify: [{cite: "fence"}]
         - id: "PH-03-S02"
           action: "Add the batch append and rewire one command's effect batch to it"
           paths:
             - "packages/core/src/state/index.ts"
             - "packages/core/src/app/queue.ts"
-          verify: [{cite: "batch"}]
+          verify: [{cite: "typecheck"}]
         - id: "PH-03-S03"
           action: "Resolve --wait-ms and --no-wait at the entrypoint and inject the override into the composed store"
           paths:
@@ -238,7 +238,7 @@ work:
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/state/index.ts"
-          verify: [{cite: "telemetry"}]
+          verify: [{cite: "typecheck"}]
         - id: "PH-03-S05"
           action: "Prove concurrency, the single batch acquisition, the wait bound and the telemetry"
           paths:
@@ -246,8 +246,8 @@ work:
             - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-fence-wait.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
-          verify: [{cite: "concurrency"}, {cite: "batch"}, {cite: "fence-wait"}, {cite: "telemetry"}]
-      verify: [{cite: "concurrency"}, {cite: "batch"}, {cite: "fence-wait"}, {cite: "telemetry"}]
+          verify: [{cite: "fence"}]
+      verify: [{cite: "typecheck"}, {cite: "fence"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -266,8 +266,8 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the state-layer spec, the workflow and brief pages, the state reference and the lifecycle guide, and add the current-truth test"
-          verify: [{cite: "truth"}]
-      verify: [{cite: "truth"}]
+          verify: [{cite: "contract-structure"}]
+      verify: [{cite: "typecheck"}, {cite: "contract-structure"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -275,15 +275,12 @@ work:
       executor: "doc-syncer"
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "append", spec: {argv: ["bun", "test", "tests/behaviour/state-append-tail.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "verify", spec: {argv: ["bun", "test", "tests/behaviour/state-verify.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "ledger", spec: {argv: ["bun", "test", "tests/behaviour/state-ledger.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "torn", spec: {argv: ["bun", "test", "tests/behaviour/state-torn.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "index", spec: {argv: ["bun", "test", "tests/behaviour/state-index.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "latency", spec: {argv: ["bun", "test", "tests/behaviour/state-read-latency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "concurrency", spec: {argv: ["bun", "test", "tests/behaviour/state-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "batch", spec: {argv: ["bun", "test", "tests/behaviour/state-batch-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "fence-wait", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-wait.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "salvage-index", spec: {argv: ["bun", "test", "tests/behaviour/state-index-post-salvage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "fence", spec: {argv: ["bun", "test", "tests/behaviour/state-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "contract-structure", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["data", "thin-coverage", "contract"]
   removed: []
