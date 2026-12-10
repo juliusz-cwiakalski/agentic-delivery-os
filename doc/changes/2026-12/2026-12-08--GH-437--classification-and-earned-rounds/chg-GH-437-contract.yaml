@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 34
+revision: 35
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -475,6 +475,24 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-command-policy.md"
+        - "scripts/checks/help-guide-coverage.ts"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
+        - "tests/structure/install-conformance.test.ts"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Copy the tree to a temporary directory, apply the declared fault set and run the obligation under the command policy"
@@ -483,7 +501,7 @@ work:
           action: "Record one host-local result and print it, leaving the source tree, the contract and the capsule unchanged"
           verify: [{cite: "typecheck"}]
         - id: "PH-06-S03"
-          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin"
+          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin; the help-coverage script and the mounting, composition and help suites that enumerate the prompt-required families move with the family"
           verify: [{cite: "prompt-inventory"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}, {cite: "reference-pages"}]
       dependsOn: ["PH-03"]
@@ -552,12 +570,13 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
         - "tests/checks/doc-conformance.test.ts"
         - "scripts/checks/forbidden-literals.registry.json"
+        - "doc/quality/test-specs/test-spec-loop-supervision.md"
       steps:
         - id: "PH-08-S01"
           action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides, including the verifier's shape-derived required set on feature-verify-change-and-exit-taxonomy.md"
           verify: [{cite: "help-pages"}]
         - id: "PH-08-S02"
-          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, state the sign-off carrier, and move the count and tail pins in the conformance instrument and the page registry with the reconciled pages, weakening no stale-count arm"
+          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, state the sign-off carrier, and move the count and tail pins in the conformance instrument and the page registry with the reconciled pages, weakening no stale-count arm; the quality test spec that pins the prompt-required count moves with the reconciled pages"
           verify: [{cite: "help-pages"}]
       verify: [{cite: "help-pages"}]
       dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07"]
