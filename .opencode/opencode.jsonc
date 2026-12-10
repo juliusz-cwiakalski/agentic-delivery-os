@@ -58,16 +58,7 @@
     "image-generator": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL}" },
     "image-reviewer": { "model": "{env:OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL}" },
     "meeting-organizer": { "model": "{env:OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL}" },
-    "pm": {
-      "model": "{env:OC_JAISHIP_AGENT_PM_MODEL}",
-      "tools": {
-        "github*": true,
-        "read": true,
-        "write": true,
-        "edit": true,
-        "bash": false
-      }
-    },
+    "pm": { "model": "{env:OC_JAISHIP_AGENT_PM_MODEL}" },
     "pr-manager": {
       "model": "{env:OC_JAISHIP_AGENT_PR_MANAGER_MODEL}",
       "tools": {
