@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-437"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-03"
@@ -38,3 +38,14 @@ handovers:
         bytes: 105
         runId: "step-write"
         summary: "2 step event(s) recorded in PH-07"
+  - phase: "PH-08"
+    done:
+      - "S01 the map, proposal, shape, escalation and mutation behaviour are written into the spec pages and the guides"
+      - "S02 the reference pages, command registry, index rows and glossary carry the new family, the shape order and the tier boundary, and the count pins and page registry moved with them"
+    deviations:
+      - "The doc-syncer also had to move the doc-conformance count pins and the forbidden-literals page registry; contract revision 29 declared both afterwards"
+    openRisks:
+      - "Three historical documents keep stale counts and are frozen or owned elsewhere: the M1 provider snapshot page, the locked man-page sketch in the registry, and the m4 flip plan"
+    nextInputs:
+      - "The reconciled pages the reviewer reads"
+    evidence: []
