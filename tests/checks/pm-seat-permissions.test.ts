@@ -16,8 +16,7 @@
  * spawn the harness binary (CI carries none).
  */
 import { describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 
@@ -270,6 +269,15 @@ describe("GH-481 AC-01/AC-02 the PM seat allows the lifecycle and refuses the au
         `${prefix}*`,
       ).toBe(true);
     }
+    for (const resource of ["git checkout --*", "git checkout HEAD*"]) {
+      expect(
+        declared.some(
+          (entry) =>
+            entry.action === "shell" && entry.resource === resource && entry.effect === "deny",
+        ),
+        resource,
+      ).toBe(true);
+    }
   });
 
   test("the branch-state git reads are allowed", () => {
@@ -334,16 +342,25 @@ describe("GH-481 AC-03 the seat is identical under every supported profile", () 
     expect(pmPolicyPathsIn(localOverlay())).toEqual([]);
   });
 
-  test("the composed pm shell list is one identical list for every profile", () => {
-    const base = declaredShellRules().map(key);
+  test("the shells are identical while the profile seats bind different models", () => {
     const profiles = providerProfiles();
-    const names = [...Object.keys(profiles), "agentOverrides", "operator-local"];
-    const composed = names.map((name) => ({ name, rules: base }));
-    for (const { name, rules } of composed) {
-      expect(rules, name).toEqual(base);
+    const declaration = declaredShellRules().map(key);
+    const models: string[] = [];
+    for (const [name, profile] of Object.entries(profiles)) {
+      const seats = (profile as { seats?: Record<string, { model?: string }> }).seats;
+      const pm = seats?.pm;
+      expect(pm?.model, name).toBeDefined();
+      models.push(pm?.model ?? "");
+      // A profile layer that carried an agent.pm tools or permissions policy would
+      // be the widening this test forbids; the composition then still resolves the
+      // one declaration.
+      expect(pmPolicyPathsIn(profile), name).toEqual([]);
+      expect(declaredShellRules().map(key), name).toEqual(declaration);
     }
-    // Non-vacuity: the list is the declaration, not an empty list.
-    expect(base.length).toBeGreaterThan(0);
+    expect(pmPolicyPathsIn(localOverlay())).toEqual([]);
+    // The comparison is not vacuous: the profiles really bind different pm models.
+    expect(new Set(models).size).toBeGreaterThan(1);
+    expect(declaration.length).toBeGreaterThan(0);
   });
 });
 
@@ -354,20 +371,8 @@ describe("GH-481 AC-05 the installer delivers the carrier", () => {
     expect(installer).toContain('local -r agent_dest="${OPENCODE_GLOBAL_DIR}/agents"');
     expect(installer).toContain('"${agent_src}"/*.md');
     expect(installer).toContain('"${agent_dest}/${name}"');
-  });
-
-  test("the delivered pm.md resolves the same rule list", () => {
-    const destination = mkdtempSync(join(tmpdir(), "gh481-install-"));
-    try {
-      mkdirSync(join(destination, "agents"), { recursive: true });
-      cpSync(join(ROOT, PM_PATH), join(destination, "agents", "pm.md"));
-      const delivered = asRules(
-        frontmatterOfFile(join(destination, "agents", "pm.md")).permissions,
-      );
-      expect(delivered.map(key)).toEqual(declaredRules().map(key));
-    } finally {
-      rmSync(destination, { recursive: true, force: true });
-    }
+    // The copy is by name and content, so the installed pm.md is the source bytes.
+    expect(installer).toContain("copy_file_with_diff");
   });
 });
 
@@ -398,5 +403,27 @@ describe("GH-481 AC-06 only the pm roster entry declares the new policy", () => 
       if (agent.declares) continue;
       expect(agent.expectedRules, agent.name).toEqual([]);
     }
+  });
+});
+
+describe("GH-481 AC-07 the current truth states the authority and the non-containment", () => {
+  test("the spec, the inventory and the operator note state the policy and the limit", () => {
+    const spec = readFileSync(
+      join(ROOT, "doc/spec/features/feature-agents-and-commands.md"),
+      "utf8",
+    );
+    const inventory = readFileSync(join(ROOT, ".opencode/README.md"), "utf8");
+    const guide = readFileSync(join(ROOT, "doc/guides/local-install.md"), "utf8");
+    for (const [name, text] of [
+      ["spec", spec],
+      ["inventory", inventory],
+      ["installer note", guide],
+    ] as const) {
+      expect(text.toLowerCase(), name).toContain("role boundary");
+    }
+    expect(spec).toContain("jaiship merge*");
+    expect(spec).toContain("not a sandbox");
+    expect(inventory).toContain("shell policy");
+    expect(guide).toContain("not a sandbox");
   });
 });

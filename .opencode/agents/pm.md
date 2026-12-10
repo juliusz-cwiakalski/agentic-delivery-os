@@ -31,6 +31,8 @@ permissions:
   - { action: shell, resource: "git status --porcelain*", effect: allow }
   - { action: shell, resource: "git checkout *", effect: allow }
   - { action: shell, resource: "git switch *", effect: allow }
+  - { action: shell, resource: "git checkout --*", effect: deny } # never discard work
+  - { action: shell, resource: "git checkout HEAD*", effect: deny } # never discard work
   # The CEO's authority verbs, in a direct and a containing form.
   - { action: shell, resource: "jaiship merge*", effect: deny }
   - { action: shell, resource: "*jaiship merge*", effect: deny }

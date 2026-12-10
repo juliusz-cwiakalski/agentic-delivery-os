@@ -34,7 +34,8 @@
     }
   },
   "tools": {
-    //by default disable github tools for all agents - enable only for pm agent below
+    // Disable github tools for every agent by default; a seat that needs them
+    // re-enables them in its own permissions.
     "github*": false
   },
   // Every roster agent's model is the product variable its own identity derives,
