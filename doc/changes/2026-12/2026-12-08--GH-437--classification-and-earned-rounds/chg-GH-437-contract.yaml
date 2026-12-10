@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -63,7 +63,7 @@ goal:
     - {id: "NG-03", statement: "No recorded runs and no evidence vault: the mutation result is host-local and T5 (#438) owns the runs and the vault"}
     - {id: "NG-04", statement: "No CI workflow job and no CI-topology pin change: the map's CI read is a member of the aggregate chain the delivered ts-aggregate job runs, and #467 owns the job wiring and the CI-topology pins"}
     - {id: "NG-05", statement: "No acceptance tests written first by the acceptance author: the security and data acceptance seam is T5's"}
-    - {id: "NG-06", statement: "No change to the five finding statuses, the ceilings or the review.verdict event: T3 delivered them and this change verifies them; review finding add already refuses a finding without a declared category or materiality (VFACT-24)"}
+    - {id: "NG-06", statement: "No change to the five finding statuses, the ceilings or the round rules: T3 delivered them and this change verifies them; review finding add already refuses a finding without a declared category or materiality (VFACT-24). The review.verdict event's identity is the one exception this non-goal does not cover: DEC-18 adds the reader to it, so two readers' verdicts at one round never collide."}
     - {id: "NG-07", statement: "No owner-signature store and no second owner-gate mechanism: the delivered typed open items carry the gate and the signature is a change.classified event"}
     - {id: "NG-08", statement: "No new agent file and no seat move: the readiness-reviewer file is re-authored as the pre-code reader prompt and the bundle role stays pre-code-reader"}
     - {id: "NG-09", statement: "No new decision record for #154: it is already closed as superseded by T1 and T4, and this change records the supersession in current truth"}
