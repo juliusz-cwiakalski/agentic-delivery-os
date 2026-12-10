@@ -471,7 +471,8 @@ export type DispatchEnvelopeError = CommandResultError & {
   };
 };
 
-/** One additive bounded episode fact on a dispatch result (GH-413 DM-4). */
+/**
+ * One additive bounded episode fact on a dispatch result (GH-413 DM-4). */
 export type DispatchEpisodeFact = {
   readonly episodeId: string;
   readonly cause: "peak-window";

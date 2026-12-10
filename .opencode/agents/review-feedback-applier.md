@@ -30,6 +30,15 @@ claude:
   model: sonnet
 ---
 
+<state>
+Where your state lives: the change folder under `doc/changes/**` carries the typed
+stores `chg-<workItemRef>-pm-notes.yaml`, `chg-<workItemRef>-open-items.yaml`,
+`events.jsonl` and `candidates/`; the clone state root is `~/.jaiship-state/**` and is
+opened only through the typed command that owns it; memory lives under `.ai/memory/**`
+and scratch under `.ai/local/**`. State is never searched for outside the change
+folder's declared discovery path and product roots.
+</state>
+
 <purpose>
 Read review comments/threads from an open PR/MR, classify each as accepted/rejected/ambiguous,
 and apply accepted changes to local source files.

@@ -187,7 +187,11 @@ export const createOpencodeTranscriptReader = (options: OpencodeTranscriptOption
         }
         // `no-message` never suppresses the run facts: they are columns of the
         // session row, not of a message (DM-6).
-        return { ok: false, reason: "no-message", ...(run === undefined ? {} : { run }) };
+        return {
+          ok: false,
+          reason: "no-message",
+          ...(run === undefined ? {} : { run }),
+        };
       } catch {
         return { ok: false, reason: "unreadable" };
       } finally {
