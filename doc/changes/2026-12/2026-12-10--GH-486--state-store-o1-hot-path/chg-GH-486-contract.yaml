@@ -285,6 +285,6 @@ work:
     - {name: "telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "thin-coverage"]
+  active: ["data", "thin-coverage", "contract"]
   removed: []
   risks: []
