@@ -167,8 +167,10 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // GH-413 DM-6: the peak-pausing exception grows it by one more leaf key.
   // GH-435 DM-6: the command policy's declaration grows it by the
   // `commandPolicy` branch and its one `allow` leaf; GH-426 DM-4 adds the one
-  // `lane.resume-start-bound` leaf.
-  configurationKeyCount: 101,
+  // `lane.resume-start-bound` leaf. GH-437 DM-1 adds the `surfaceMap` branch
+  // and its eleven nodes (schemaVersion, flags, the seven pattern lists,
+  // protected, thinCoverageBelow).
+  configurationKeyCount: 113,
   opencode: {
     supportedOperations: [
       "spawn",

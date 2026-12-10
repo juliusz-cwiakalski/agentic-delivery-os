@@ -39,6 +39,11 @@ type ProposalOptions = {
     readonly flags: readonly ContractFlag[];
     readonly declaredPaths: readonly string[];
   }[];
+  readonly coverage?: readonly {
+    readonly path: string;
+    readonly coveredLines: number;
+    readonly totalLines: number;
+  }[];
 };
 
 const runtimeWith = (harness: Harness, options: ProposalOptions = {}): ContractCommandRuntime => ({
@@ -50,6 +55,7 @@ const runtimeWith = (harness: Harness, options: ProposalOptions = {}): ContractC
       source: "injected" as const,
     }),
     deliveredChanges: async (_currentRef) => options.delivered ?? [],
+    coverage: async (_touchedPaths) => options.coverage ?? [],
   },
 });
 
@@ -130,5 +136,39 @@ describe("TC-02 contract classify proposes and names its source", () => {
     expect(target.commits).toHaveLength(0);
     expect(target.readContractFile()).toBe(before);
     expect(target.treeHash()).toBe(treeBefore);
+  });
+
+  test("a coverage-sourced proposal survives beside a path-sourced one for the same flag", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const paths = "packages/core/src/state/projection.ts,packages/core/src/contracts/flag.ts";
+    const data = await invokeOver(
+      runtimeWith(target, {
+        // A blanket thin-coverage pattern matches both selected paths, and the
+        // coverage run puts one of them below the declared threshold. The
+        // coverage fact is reported beside the path fact, never dropped.
+        coverage: [
+          { path: "packages/core/src/state/projection.ts", coveredLines: 4, totalLines: 10 },
+        ],
+      }),
+      ["classify", CHANGE_REF, "--paths", paths],
+      { "--paths": paths },
+    );
+
+    const proposals = data.proposals as readonly { flag: string; source: string; fact: string }[];
+    const pathThin = proposals.find(
+      (proposal) => proposal.flag === "thin-coverage" && proposal.source === "path",
+    );
+    const coverageThin = proposals.find(
+      (proposal) => proposal.flag === "thin-coverage" && proposal.source === "coverage",
+    );
+    expect(pathThin?.fact).toContain("thin-coverage pattern");
+    expect(coverageThin?.fact).toContain("packages/core/src/state/projection.ts coverage 40%");
+    // Both facts are present; the coverage source is not collapsed into the path source.
+    expect(
+      proposals.filter(
+        (proposal) => proposal.flag === "thin-coverage" && proposal.source === "coverage",
+      ),
+    ).toHaveLength(1);
   });
 });

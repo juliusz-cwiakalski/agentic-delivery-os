@@ -11,6 +11,7 @@
 import {
   buildContextBundle,
   type ContextBundleBuildInput,
+  type ContextBundleTicket,
   contextSectionValues,
   readContextSection,
 } from "@delivery-os/core";
@@ -58,7 +59,14 @@ const readWarning = (outcome: ContextReadAppend | undefined): string | undefined
 /** Everything the `context` handlers read or write; all I/O is injected. */
 export type ContextCommandRuntime = {
   readonly read: (changeRef: string) => ContextReadResult;
-  readonly ticket?: (changeRef: string) => { title?: string; body?: string } | undefined;
+  /**
+   * The tracker's ticket for this change, when the composition can read it. The
+   * production composition supplies an asynchronous tracker read (GH-437
+   * PH-04-S01); a synchronous value stays valid for a test or an embedder.
+   */
+  readonly ticket?: (
+    changeRef: string,
+  ) => ContextBundleTicket | Promise<ContextBundleTicket | undefined> | undefined;
   readonly state?: (changeRef: string) => string;
   readonly handover?: (changeRef: string, phase: string) => unknown;
   readonly appendRead?: (record: ReadTelemetryRecord, changeRef: string) => ContextReadAppend;
@@ -110,15 +118,15 @@ const refOf = (
   positionals: readonly string[],
 ): string | undefined => positionals[1] ?? stringFlag(flags, "--ref");
 
-const bundleInputOf = (
+const bundleInputOf = async (
   runtime: ContextCommandRuntime,
   document: ContractDocument,
   ref: string,
   role: ContextBundleRole,
   phase: string | undefined,
   flags: readonly string[],
-): ContextBundleBuildInput => {
-  const ticket = runtime.ticket?.(ref);
+): Promise<ContextBundleBuildInput> => {
+  const ticket = await runtime.ticket?.(ref);
   const handover = phase === undefined ? undefined : runtime.handover?.(ref, phase);
   return {
     document,
@@ -131,11 +139,11 @@ const bundleInputOf = (
   };
 };
 
-const bundleHandler = (
+const bundleHandler = async (
   runtime: ContextCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const ref = refOf(flags, positionals);
   const role = roleOf(flags);
   if (!isChangeRef(ref)) {
@@ -150,7 +158,7 @@ const bundleHandler = (
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
   const bundle: ContextBundleDocument = buildContextBundle(
-    bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
   );
   const warning = readWarning(
     runtime.appendRead?.(
@@ -178,11 +186,11 @@ const bundleHandler = (
   };
 };
 
-const getHandler = (
+const getHandler = async (
   runtime: ContextCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const ref = refOf(flags, positionals);
   const section = stringFlag(flags, "--section");
   const role = roleOf(flags);
@@ -199,7 +207,7 @@ const getHandler = (
   const phase = stringFlag(flags, "--phase");
   const reason = stringFlag(flags, "--reason") ?? "on-demand fetch";
   const values = contextSectionValues(
-    bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
   );
   const found = readContextSection(values, section);
   if (!found.ok) return changeFailure("change.schema.invalid", found.reason);

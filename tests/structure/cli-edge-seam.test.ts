@@ -635,6 +635,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       `${CLI_DIR}/commands/loop.ts`,
       `${CLI_DIR}/commands/merge.ts`,
       `${CLI_DIR}/commands/metrics.ts`,
+      `${CLI_DIR}/commands/obligation.ts`,
       `${CLI_DIR}/commands/plan.ts`,
       `${CLI_DIR}/commands/preflight.ts`,
       `${CLI_DIR}/commands/projects.ts`,

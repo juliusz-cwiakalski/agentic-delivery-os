@@ -411,6 +411,32 @@ notes:
       imprecision is recorded rather than rewritten."
     type: info
     date: "2026-12-10"
+  - text: "Code review round 1 returned a substantive FAIL with two material findings and
+      three useful ones: RFIND-24 (buildReviewVerdict keys review.verdict on change, round
+      and verdict but not the reader, so the reviewer's round-1 fail replayed the
+      pre-code-reader's and the verdict write was refused commit.staging-blocked-untracked;
+      the tool could not record the round), RFIND-20 (the production review runtime never
+      supplied unflaggedSurfaces, so AC-08's process finding was unreachable in the
+      shipped binary), RFIND-21 (the production context runtime wired no ticket read, so
+      AC-07's ticket and refusal were unreachable), RFIND-23 (a blanket thin-coverage map
+      pattern made the path source win and the coverage proposal was dropped by the merge),
+      and RFIND-22 (the registry's epic section still called the family planned). The
+      reviewer reproduced the pure suites, read the replay's 43/50 share, and could not
+      request mutation because no fault set is shipped (.jaiship/mutation is absent; NG-03
+      leaves recorded runs to T5). Contract revision 32 records the remediation scope: DEC-18
+      puts the reader into the verdict identity and amends NG-06's exception, PH-05 gains
+      production.ts and the registry page, and the PH-02/PH-04/PH-05 step clauses carry the
+      coverage, ticket and unflagged-surface wiring. The aggregate gate also told its true
+      state: format and steps 1-4 and 6-21 pass, step 5 hid 59 fixture timeouts caused by
+      the host's global commit.gpgsign under 1841-file parallelism, one plugin race, and 12
+      real failures (eleven stale pins or baseline rows for the new family and the
+      surfaceMap branch, one genuine production violation - production.ts importing node:os
+      - plus retired-noun identifiers in the new entrypoint test), and step 10 reported the
+      same retired nouns. A remediation pass closes all of it; the environment timeouts are
+      not change defects and the final gate runs with commit.gpgsign disabled for the
+      fixture commits."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)

@@ -25,7 +25,6 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -174,6 +173,7 @@ import {
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
+  type ContextBundleTicket,
   type CoordinatorSettings,
   type CoverageFileFact,
   claimDispatchLease,
@@ -291,6 +291,7 @@ import {
   projectMemberHealth,
   projectMemberOutcomeOfHealth,
   projectStateRoot,
+  proposeFlags,
   queueParkRecordKey,
   rankBlockerQuestions,
   readDaemonHeartbeat,
@@ -2842,6 +2843,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     }
     const hostRoot = roots.hostRoot;
     const stateDirectory = roots.projectRoot;
+    // The host temporary root through the injected environment, never an
+    // ambient `node:os` read (TC-BIN-084): the absolute `TMPDIR` when the
+    // composition was handed one, else a directory under the injected state
+    // root. The mutation runner and the coverage run both draw from it.
+    const temporaryRoot =
+      facts.environment.TMPDIR !== undefined && isAbsolute(facts.environment.TMPDIR)
+        ? facts.environment.TMPDIR
+        : join(stateDirectory, "tmp");
     const checkoutRoot =
       scope.value.scope.kind === "project" ? scope.value.scope.checkoutRoot : cwd;
     const changesDirectory = `${cwd}/doc/changes`;
@@ -9049,7 +9058,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (allowlist.length === 0) return [];
       let directory: string;
       try {
-        directory = mkdtempSync(join(tmpdir(), "jaiship-coverage-"));
+        mkdirSync(temporaryRoot, { recursive: true, mode: 0o700 });
+        directory = mkdtempSync(join(temporaryRoot, "jaiship-coverage-"));
       } catch {
         return [];
       }
@@ -9983,6 +9993,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
       return { facts, observations, ...factDisclosure };
     };
+    // GH-437 PH-04-S01 (AC-07, PROOF-07): the shipped context bundle carries the
+    // ticket, so a light coder's first read is the ticket and the card. The
+    // title comes from the tracker's work-item read and the typed block's checks
+    // from the same comment set the preflight reads. An unreadable read is
+    // `undefined`, and the bundle reports the ticket missing rather than
+    // inventing one.
+    const readContextTicket = async (ref: string): Promise<ContextBundleTicket | undefined> => {
+      const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(ref)?.[1];
+      if (issueNumber === undefined) return undefined;
+      try {
+        const observation = await client.readWorkItemObservation(issueNumber, {
+          includeComments: true,
+        });
+        if (observation.observation !== "observed") return undefined;
+        const item = observation.value;
+        const comments = item.comments;
+        const checks =
+          comments === undefined
+            ? []
+            : typedBlockFactsOf(
+                comments.map((comment) => comment.body),
+                { parse: (text: string) => parseYamlValue(text) },
+              ).checks;
+        return {
+          title: item.title,
+          ...(checks.length === 0 ? {} : { checks }),
+        };
+      } catch {
+        return undefined;
+      }
+    };
     // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
     // one host-local read record per bundle or fetch. The store lives under the
     // project state root, beside the harness telemetry, and is never committed;
@@ -9990,6 +10031,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // read (DEC-08, OQ-02).
     const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
       read: contractRead,
+      ticket: readContextTicket,
       state: (ref) => foldedStateOf(ref),
       // The bundle for one phase serves the phase before it (AC-11): the
       // confirmed entry only, never a transcript or an earlier step history.
@@ -10157,6 +10199,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { ok: false, code: read.code, detail: read.detail };
       },
       events: readChangeEvents,
+      // GH-437 PH-05-S02 (AC-08, DEC-08): the shipped composition supplies the
+      // unflagged-surface read from the merge-base map and the stored contract's
+      // active flags, so a material code finding on a mapped surface the
+      // contract misses records its process finding through the shipped binary
+      // rather than reporting the read absent. An unreadable map or contract is
+      // `undefined`: no process finding is claimed on a read nobody made.
+      unflaggedSurfaces: async (ref, paths) => {
+        const mapRead = await readSurfaceMapAtBase();
+        if (!mapRead.ok) return undefined;
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const outcome = proposeFlags({
+          map: mapRead.map,
+          declaredPaths: paths,
+          activeFlags: read.document.flags.active,
+        });
+        return outcome.escalationInputs.flatMap((proposal) =>
+          proposal.path === undefined ? [] : [{ path: proposal.path, flag: proposal.flag }],
+        );
+      },
       append: (request) =>
         changeCapsule.append({
           changeRef: request.changeRef,
@@ -10178,10 +10240,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // goes through the delivered command policy in the copy, and the one result
     // lands in the host-local store under the project state root, never in the
     // change folder.
-    const mutationTemporaryRoot =
-      facts.environment.TMPDIR !== undefined && isAbsolute(facts.environment.TMPDIR)
-        ? facts.environment.TMPDIR
-        : join(tmpdir(), "jaiship-mutation");
+    const mutationTemporaryRoot = join(temporaryRoot, "jaiship-mutation");
     const obligationRuntime: import("./commands/obligation.js").ObligationCommandRuntime = {
       read: (ref) => {
         const read = contractRead(ref);

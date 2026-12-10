@@ -686,13 +686,25 @@ export const buildVerdictClosures = (
       },
     }));
 
-/** The `review verdict` append: the delivered `review.verdict` kind (DEC-12). */
+/**
+ * The `review verdict` append: the delivered `review.verdict` kind (DEC-12).
+ *
+ * The event identity carries the reader, the round and the verdict (DEC-18), so
+ * two readers' verdicts at one round never collide and a re-run with the same
+ * reader, round and verdict is an idempotent replay. The payload keeps its
+ * declared fields; only the identity grows.
+ */
 export const buildReviewVerdict = (input: {
   readonly changeRef: string;
+  readonly reader: string;
   readonly round: number;
   readonly verdict: "pass" | "fail";
   readonly artifact?: string;
 }): ReviewEventBuild => {
+  const reader = input.reader.trim();
+  if (reader.length === 0) {
+    return refusal("change.schema.invalid", "a verdict names its reader");
+  }
   if (!Number.isInteger(input.round) || input.round < 1) {
     return refusal("change.schema.invalid", "a verdict names its round (an integer from 1)");
   }
@@ -708,6 +720,7 @@ export const buildReviewVerdict = (input: {
       eventKey: deriveCapsuleEventKey([
         input.changeRef,
         "review.verdict",
+        reader,
         "round",
         String(input.round),
         input.verdict,

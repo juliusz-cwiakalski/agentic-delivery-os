@@ -150,7 +150,17 @@ const normalizedPaths = (paths: readonly string[]): readonly string[] => {
 };
 
 const appendOnce = (proposals: FlagProposal[], proposal: FlagProposal): void => {
-  if (proposals.some((existing) => existing.flag === proposal.flag)) return;
+  // Dedupe within one source only: a coverage-sourced thinning fact survives
+  // beside a path-sourced pattern match for the same flag (PH-02-S01), so a
+  // file below the threshold names its coverage fact even when a blanket map
+  // pattern also matches it.
+  if (
+    proposals.some(
+      (existing) => existing.flag === proposal.flag && existing.source === proposal.source,
+    )
+  ) {
+    return;
+  }
   proposals.push(proposal);
 };
 

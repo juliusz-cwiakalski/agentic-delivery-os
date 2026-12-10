@@ -19,8 +19,9 @@ import type {
   ContractDocument,
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { REVIEW_FINDING_STATUSES } from "../../packages/core/src/contracts/review";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { buildReviewVerdict } from "../../packages/core/src/domain/finding-lifecycle";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -138,6 +139,36 @@ describe("TC-16 an illegal status transition appends nothing", () => {
       "withdrawn",
       "accepted",
     ]);
+  });
+
+  test("a verdict's identity carries the reader, so two readers at one round never collide", () => {
+    // DEC-18: the reviewer's round-1 fail must not replay the pre-code reader's
+    // round-1 fail; the identity includes the reader beside the round and the
+    // verdict.
+    const preCodeReader = buildReviewVerdict({
+      changeRef: "GH-999",
+      reader: "pre-code-reader",
+      round: 1,
+      verdict: "fail",
+    });
+    const reviewer = buildReviewVerdict({
+      changeRef: "GH-999",
+      reader: "reviewer",
+      round: 1,
+      verdict: "fail",
+    });
+    expect(preCodeReader.ok).toBe(true);
+    expect(reviewer.ok).toBe(true);
+    if (!preCodeReader.ok || !reviewer.ok) return;
+    expect(reviewer.request.eventKey).not.toBe(preCodeReader.request.eventKey);
+    // A re-run with the same reader, round and verdict is an idempotent replay.
+    const replay = buildReviewVerdict({
+      changeRef: "GH-999",
+      reader: "reviewer",
+      round: 1,
+      verdict: "fail",
+    });
+    expect(replay.ok && replay.request.eventKey).toBe(reviewer.request.eventKey);
   });
 
   test("a resolution then a withdrawal is refused", async () => {

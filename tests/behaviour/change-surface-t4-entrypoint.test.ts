@@ -8,18 +8,14 @@
  * `change.map.protected` on a protected touch, and `obligation mutate` refuses a
  * non-reviewer role and records one host-local result for the reviewer. The
  * fourth arm drives the shipped entrypoint over the same production program with
- * the delivered `context` definition's ticket port supplied (the production
- * composer leaves the tracker ticket read to its caller), so a light change's
- * coder bundle refuses an uncovered card and exits non-zero.
+ * a deterministic tracker read injected through the delivered `context`
+ * definition, so a light change's coder bundle refuses an uncovered card and
+ * exits non-zero without a credential or a network call.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  emitContractDocument,
-  parseProjectIdentityMarker,
-  projectStateRoot,
-} from "@delivery-os/core";
+import * as coreRuntime from "@delivery-os/core";
 import type { BrandIdentity, CapsuleEvent, ContractDocument } from "@delivery-os/core/contracts";
 import { parseDocument } from "yaml";
 import { createContextCommandDefinition } from "../../packages/cli/src/commands/context";
@@ -235,7 +231,7 @@ const buildProbe = async (): Promise<Probe> => {
     join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
     join(repo, "doc", "planning", "concepts", "id-prefix-register.yaml"),
   );
-  const canonical = emitContractDocument(documentOf(CONTRACT));
+  const canonical = coreRuntime.emitContractDocument(documentOf(CONTRACT));
   mkdirSync(join(repo, FOLDER), { recursive: true });
   writeFileSync(join(repo, FOLDER, `chg-${REF}-contract.yaml`), canonical, "utf8");
   writeFileSync(join(repo, FOLDER, `chg-${REF}-pm-notes.yaml`), PM_NOTES, "utf8");
@@ -276,13 +272,16 @@ const buildProbe = async (): Promise<Probe> => {
     processId: 4242,
     signalHost: { once: () => undefined, removeListener: () => undefined },
   })(brand, { command: "contract", groupScoped: false });
-  const marker = parseProjectIdentityMarker(
+  const marker = coreRuntime["parseProjectIdentityMarker"](
     readFileSync(join(repo, ".git", "project-identity.json"), "utf8"),
   );
   if (marker === undefined) throw new Error("the project identity marker did not parse");
-  mkdirSync(projectStateRoot(join(home, brand.stateDirectoryName), marker.cloneKey), {
-    recursive: true,
-  });
+  mkdirSync(
+    coreRuntime["projectStateRoot"](join(home, brand.stateDirectoryName), marker.cloneKey),
+    {
+      recursive: true,
+    },
+  );
   root = repo;
   return { root: repo, program: program as CommandProgram, brand };
 };
@@ -406,10 +405,11 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
         ref,
         folder: join(probe.root, FOLDER),
         file: join(probe.root, FOLDER, `chg-${REF}-contract.yaml`),
-        text: emitContractDocument(documentOf(CONTRACT)),
+        text: coreRuntime.emitContractDocument(documentOf(CONTRACT)),
         document: documentOf(CONTRACT),
       }),
-      // The tracker read the production composer leaves to its caller.
+      // A deterministic tracker read, injected so the probe needs no
+      // credential or network call.
       ticket: () => ({
         title: `${REF}: the probe`,
         body: "A script parses progress lines.",

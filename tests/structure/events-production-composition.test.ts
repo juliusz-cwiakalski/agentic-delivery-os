@@ -47,9 +47,9 @@ describe("TC-EVT-060 events production composition", () => {
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "events")).toHaveLength(1);
     for (const name of DELIVERED) expect(PROMPT_REQUIRED_COMMANDS).toContain(name);
     // GH-299 appends metrics after steer, GH-295 appends supervise, GH-346
-    // appends install, GH-348 appends loop, and GH-350 appends provider, so the
-    // delivered tail keeps its order three positions earlier.
-    expect(PROMPT_REQUIRED_COMMANDS.slice(-20)).toEqual([
+    // appends install, GH-348 appends loop, GH-350 appends provider, and
+    // GH-437 appends obligation, so the delivered tail keeps its order.
+    expect(PROMPT_REQUIRED_COMMANDS.slice(-21)).toEqual([
       "board",
       "ceremony",
       "steer",

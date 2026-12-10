@@ -476,6 +476,7 @@ const roundsHandler = async (
   }
   const built = buildReviewVerdict({
     changeRef,
+    reader,
     round,
     verdict: "pass",
     artifact: `ceiling-raised: ${reason}`,
@@ -548,7 +549,7 @@ const verdictHandler = async (
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const findings = foldFindings(inputs.events);
   const answer = reviewRoundsAnswerOf(inputs.document, findings, changeRef, reader, round, flags);
-  const built = buildReviewVerdict({ changeRef, round, verdict });
+  const built = buildReviewVerdict({ changeRef, reader, round, verdict });
   if (!built.ok) return refusalOf(built.code, built.detail);
   const closures = buildVerdictClosures(changeRef, inputs.events);
   const landing = await land(

@@ -409,7 +409,7 @@ own reconciliation item. The registry rows change no digest behaviour. See
 
 ## Structured change artifacts (epic #440)
 
-Delivered by GH-434, GH-435 and GH-436: the contract, decisions, state `repair`/`migrate`/`apply`, `spend change`, `workflow`, `step`, `brief change`, `review`, `context`, `lint change`, and `preflight` families ship as this registry's rows above record. Still planned: `blockers add`/`clear`, `obligation`, `evidence`, and `retro conflicts`; none of those exists yet and no row above changes for them. The [structured change artifacts](../concepts/structured-change-artifacts/04-cli.md) design pack names the whole set (decisions 59, 60 and 74 of its `14-review-decisions.md`; Q69 and Q70 answered on 2026-11-29 in its `09-open-points.md`).
+Delivered by GH-434, GH-435 and GH-436: the contract, decisions, state `repair`/`migrate`/`apply`, `spend change`, `workflow`, `step`, `brief change`, `review`, `context`, `lint change`, and `preflight` families ship as this registry's rows above record; GH-437 adds the `obligation` family. Still planned: `blockers add`/`clear`, `evidence`, and `retro conflicts`; none of those exists yet and no row above changes for them. The [structured change artifacts](../concepts/structured-change-artifacts/04-cli.md) design pack names the whole set (decisions 59, 60 and 74 of its `14-review-decisions.md`; Q69 and Q70 answered on 2026-11-29 in its `09-open-points.md`).
 
 | Family | Commands | State |
 |---|---|---|
@@ -422,7 +422,7 @@ Delivered by GH-434, GH-435 and GH-436: the contract, decisions, state `repair`/
 | `blockers` | gains `add`, `clear` | planned |
 | `decisions` | `add`, `close` | delivered by GH-434 |
 | `review` | `finding add`, `finding resolve`, `finding accept`, `finding withdraw`, `finding list`, `rounds allowed`, `verdict` | delivered by GH-436 |
-| `obligation` | `run <ref>`, `mutate` | planned |
+| `obligation` | `run <ref>`, `mutate` | `mutate` delivered by GH-437; `run` planned |
 | `evidence` | `put`, `show`, `get`, `list`, `keep` | planned |
 | `context` | `bundle --for <role> [--ref <ref>] [--phase <PH->]`, `get --section <id>` | delivered by GH-436 |
 | `lint` | gains `change <ref>` | delivered by GH-435 |
