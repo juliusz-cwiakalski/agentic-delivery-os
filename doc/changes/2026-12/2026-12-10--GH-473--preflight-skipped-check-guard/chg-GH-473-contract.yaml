@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-473"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract add@0.1.0"
 title: "Preflight guard fails a change with no typed block (skipped check is treated as not-passing)"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -62,6 +62,8 @@ decisions:
    why: "A stated rule on four surfaces drifts silently; a check pins the phrases across all four and fails when one surface loses them.", consequences: ["The three prompts and the guide are edited together with the check.", "The check reads the four surfaces by path and compares the canonical phrases, so a reworded surface fails it."], status: "accepted"}
   - {id: "DEC-04", question: "Does this change carry the `contract` flag?", choice: "Yes, `contract` is the only active flag.",
    why: "The guard and the folded state are a machine interface that autonomous lanes and downstream automation consume; a change to a gate verdict and to the fold's admission rule changes a consumed contract, so the reviewer must read it as one.", consequences: ["The reviewer reads the change as a contract change, beyond the code diff.", "No `security`, `data`, `environment-bound`, `first-of-a-kind`, `thin-coverage`, `irreversible` or `protected-path` flag applies."], status: "accepted"}
+  - {id: "DEC-05", question: "How is the new guard-adoption check exercised?", choice: "Through PH-02-S01's action, the declared test TC-05 and the repository test gate, never as a declared contract command.",
+   why: "The preflight runs every declared command vector, and `bun test` on a file that does not exist yet exits 1, so a declared `guard-adoption` vector would make this contract's own preflight and every pre-delivery admission a miss until PH-02-S01 lands. The file is a gate from the moment it exists: the repository test gate executes it and TC-05 pins it.", consequences: ["PH-02-S01 declares the run in its action and the coder reports the file and its run as step evidence.", "PH-02-S01's declared verify is the prompt-conformance scan, which is green before and after the change.", "No command vector in this contract fails on the base or after the change."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should the guard keep accepting `skipped` for the merge gate set, where no skipped verdict is emitted today?",
    default: "Yes. The fact is shared and a merge entry never carries `skipped`, so accepting it changes no merge verdict; the merge transaction keeps its own non-`pass` first-failure read. A later change may narrow the fact per gate set if a merge entry ever emits `skipped`."}
