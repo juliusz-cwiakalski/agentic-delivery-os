@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
@@ -50,10 +50,10 @@ facts:
      check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#execFileRunner", observed: "The status is `error.code` only when it is a number and 1 otherwise; an `execFile` ENOENT carries a string code, so the result is status 1 with empty output."}}
   - {id: "VFACT-03", statement: "An invalid outcome with no reportable line becomes the generic rejection sentence.",
      check: {kind: "read", target: "packages/adapters/src/file/commitlint.ts#createCommitlintProbe", observed: "A non-zero status with no stderr and no stdout line returns `{status: \"invalid\", errors: [\"commitlint rejected the message\"]}`."}}
-  - {id: "VFACT-04", statement: "The repository configures commitlint and carries the binary under `node_modules/.bin`.",
-     check: {kind: "read", target: ["commitlint.config.js", "node_modules/.bin/commitlint"], observed: "The root configuration extends `@commitlint/config-conventional`; `node_modules/.bin/commitlint` exists and reports `@commitlint/cli@21.2.4`, while the lane shell policy does not put that directory on PATH."}}
-  - {id: "VFACT-05", statement: "The conventional configuration caps a body line at 100 columns.",
-     check: {kind: "read", target: "node_modules/@commitlint/config-conventional/lib/index.js#rules", observed: "`body-max-line-length` is Error, always, 100; `footer-max-line-length` is 100 and `header-max-length` is 100."}}
+  - {id: "VFACT-04", statement: "The repository configures commitlint, pins the CLI at 21.2.4, and resolves its own binary once installed, while the lane PATH does not guarantee that directory.",
+     check: {kind: "read", target: ["commitlint.config.js", "package.json#devDependencies.@commitlint/cli"], observed: "The root commitlint.config.js extends @commitlint/config-conventional; devDependencies pins @commitlint/cli and @commitlint/config-conventional at 21.2.4, and on this host node_modules/.bin/commitlint reports 21.2.4 while the lane shell policy writes no PATH entry for it."}}
+  - {id: "VFACT-05", statement: "The pinned conventional configuration caps a body line at 100 columns.",
+     check: {kind: "read", target: "package.json#devDependencies.@commitlint/config-conventional", observed: "@commitlint/config-conventional is pinned at 21.2.4, and that version's rules set body-max-line-length to Error, always, 100, with footer-max-line-length and header-max-length also 100."}}
   - {id: "VFACT-06", statement: "The commit primitive's caps are 1200 characters of body and 72 of subject.",
      check: {kind: "read", target: "packages/core/src/contracts/commit.ts#COMMIT_MAX_BODY_CHARS", observed: "`COMMIT_MAX_SUBJECT_CHARS = 72` and `COMMIT_MAX_BODY_CHARS = 1200`."}}
   - {id: "VFACT-07", statement: "Every change-arm refusal is built with the kind `change`, whichever code it carries.",
@@ -67,13 +67,13 @@ facts:
   - {id: "VFACT-11", statement: "The answer verb removes the item from the store instead of storing an answer.",
      check: {kind: "read", target: "packages/core/src/domain/change-open-items.ts#removeOpenItem", observed: "`removeOpenItem(document, \"questions\", ref)` returns the document with the revision incremented and the item filtered out of the questions list."}}
   - {id: "VFACT-12", statement: "The store specification makes the removal commit the record of a closed item.",
-     check: {kind: "read", target: "doc/spec/features/feature-open-items-store.md#Open items only", observed: "The page states that a closed item leaves the file and the commit that removed it is the record, and that `blockers answer` closes and removes the question instead of storing an answer."}}
+     check: {kind: "read", target: "doc/spec/features/feature-open-items-store.md#3.1 Capabilities", observed: "The capability states that the store holds open items only, that an item is closed by removing it and the removal commit is the record, and that nothing is retained as a tombstone with no done list."}}
   - {id: "VFACT-13", statement: "The write transaction already forwards a message body to the commit primitive.",
      check: {kind: "read", target: "packages/core/src/domain/change-write-transaction.ts#runChangeWrite", observed: "The commit request is built from `request.message.subject` with `body` spread in when present, so no transaction change is needed for a body."}}
   - {id: "VFACT-14", statement: "The change-arm write request admits a body, and the answer verb supplies only the subject today.",
      check: {kind: "read", target: "packages/cli/src/commands/blockers.ts#ChangeArmWrite", observed: "`ChangeArmWrite.message` is `{subject, body?}`, while `changeMutation` sends a subject-only message of the form feat(ref): blockers verb for every verb including answer."}}
-  - {id: "VFACT-15", statement: "A caller-supplied draft is sanitized and then refused as `commit.commitlint-failed` with the joined validation errors.",
-     check: {kind: "read", target: "packages/core/src/domain/commit-act.ts#renderDraft", observed: "The draft branch sanitizes, lints, validates, and returns `{ok: false, code: \"commit.commitlint-failed\", detail: validation.errors.join(\"; \")}` when the validation fails."}}
+  - {id: "VFACT-15", statement: "A caller-supplied draft is sanitized and then refused as commit.commitlint-failed with the joined validation errors.",
+     check: {kind: "read", target: "packages/core/src/domain/commit-act.ts#resolveMessage", observed: "resolveMessage takes the draft branch: it sanitizes, lints, validates, and returns {ok: false, code: commit.commitlint-failed, detail: validation.errors.join(\"; \")} when the validation fails."}}
   - {id: "VFACT-16", statement: "The sanitizer collapses a run of two or more whitespace characters and strips foreign tracker refs.",
      check: {kind: "read", target: "packages/core/src/domain/commit-message.ts#sanitizeCommitMessage", observed: "The body keeps single newlines, collapses `\\n{3,}` to a blank line, applies `stripInventedRefs` and `\\s{2,}` to a single space, so an indented continuation line would rejoin its predecessor."}}
   - {id: "VFACT-17", statement: "The deterministic validator caps the body by total length and leaves per-line width to commitlint.",
@@ -81,15 +81,15 @@ facts:
   - {id: "VFACT-18", statement: "The workflow family already derives a refusal kind from the code prefix and wraps a generated body at 100 columns.",
      check: {kind: "read", target: "packages/cli/src/commands/workflow.ts#kindOf", observed: "`kindOf` maps a `state.` or `commit.` prefix to that kind and everything else to `change`; `wrapCommitLine` wraps at `COMMIT_LINE_LIMIT = 100` and keeps a continuation line unindented because the sanitizer would undo an indent."}}
   - {id: "VFACT-19", statement: "A delivered behaviour case lints a rendered message through the real probe.",
-     check: {kind: "read", target: "tests/behaviour/workflow-next-output.test.ts#the rendered completion message", observed: "The case calls `createCommitlintProbe({cwd: process.cwd()}).check(sanitized)` and asserts the verdict, which is the harness this change's message case mirrors."}}
+     check: {kind: "read", target: "tests/behaviour/workflow-next-output.test.ts#the delivery completion commit stays inside the repository commitlint limits", observed: "The case calls createCommitlintProbe({cwd: process.cwd()}).check(sanitized) and asserts the verdict, which is the harness this change's message case mirrors."}}
   - {id: "VFACT-20", statement: "The transaction fixture records every commit request and re-reads the written document.",
      check: {kind: "read", target: "tests/fixtures/change-txn/harness.ts#makeTxnHarness", observed: "The fake repository port pushes each request onto `commits` and returns a sha; the harness returns `commits`, `current()`, `bytes()` and `events`."}}
   - {id: "VFACT-21", statement: "The decisions family carries the same hardcoded `change` kind and is outside this change.",
      check: {kind: "read", target: "packages/cli/src/commands/decisions.ts#changeFailure", observed: "`decisions.ts` returns `{error: {kind: \"change\", code, summary}}` in the same shape as the blockers arm."}}
   - {id: "VFACT-22", statement: "Every change under the fixed packages requires a lockstep changeset.",
-     check: {kind: "read", target: "scripts/checks/changeset/classification.ts#classification cases", observed: "A path under `packages/core`, `packages/adapters`, `packages/cli`, `packages/mcp`, `packages/opencode` or `tests/` classifies as requiring a changeset, and the delivered changesets name all five packages at `minor`."}}
-  - {id: "VFACT-23", statement: "The commit-primitive page describes the probe as discovery plus a bounded `--edit` lint.",
-     check: {kind: "read", target: "doc/spec/features/feature-commit-primitive.md#Paths", observed: "The page says the probe performs repository commitlint discovery and the bounded `--edit` probe with absent configuration reporting absent, and that a commitlint verdict counts as a validation error, with no statement of binary resolution or of a spawn failure."}}
+     check: {kind: "read", target: "scripts/checks/changeset/classification.ts#BOUNDARY_CASES", observed: "The boundary cases classify a path under packages/core, packages/adapters, packages/cli, packages/mcp, packages/opencode or tests/ as requiring a changeset, and the delivered changesets name all five packages at minor."}}
+  - {id: "VFACT-23", statement: "The commit-primitive page describes the probe as discovery plus a bounded --edit lint.",
+     check: {kind: "read", target: "doc/spec/features/feature-commit-primitive.md#Technical Architecture & Codebase Map", observed: "The codebase map row for packages/adapters/src/file/commitlint.ts says the probe performs repository commitlint discovery and the bounded --edit probe, with absent configuration reporting absent; no row states binary resolution or a spawn failure."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "What does the answer commit carry?", choice: "The subject stays `feat(<ref>): blockers answer`; the body is `Question: <item-ref>` then a wrapped `Answer:` block, every line at most 100 columns with no leading continuation space, the body at most 1200 characters, and an answer cut by the cap ends with the marker line `[answer truncated at the 1200-character body cap]`.",
