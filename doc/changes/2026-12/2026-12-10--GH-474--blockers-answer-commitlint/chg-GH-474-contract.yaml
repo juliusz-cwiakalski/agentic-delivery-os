@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
@@ -27,7 +27,7 @@ goal:
     - {id: "NG-03", statement: "No authority, permission, merge-policy or decision-policy change, and no change to the `--flag` state event or its payload."}
     - {id: "NG-04", statement: "No hand-edited event, no new open-items field and no answer persisted in the store document."}
     - {id: "NG-05", statement: "No shared commit-message module and no edit to the workflow family's own wrap helper."}
-    - {id: "NG-06", statement: "No CI workflow, CI job or gate change, and no live git, tracker or network in a test."}
+    - {id: "NG-06", statement: "No CI workflow, CI job or gate change; no test reaches a live tracker or the network, and no case writes to this repository's git history, because the commit proof commits only inside a scratch temporary repository."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a change with an open question, when `blockers answer <ref> <item-ref> --text <answer>` runs with an answer of at least 1000 characters against a real temporary git repository through the delivered commit port, then the question leaves the questions list, the commit object exists at HEAD with the subject `feat(<ref>): blockers answer` and a body carrying the answer, and the rendered message lints valid through the repository commitlint."}
   - {id: "AC-02", type: "example", statement: "Given an answer carrying punctuation and embedded newlines, when the change arm answers, then the rendered message is commitlint-valid and its body carries `Question: <item-ref>` and the answer text after the primitive's declared sanitization, byte-identical for the same answer and item ref, with no run of two or more whitespace characters."}
