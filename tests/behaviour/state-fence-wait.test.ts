@@ -58,9 +58,9 @@ describe("AC-06 the default wait retries with jitter to the bound and refuses on
       if (!held.ok) return;
 
       const sleeps: number[] = [];
-      // Two independent waits: the union proves the delay is jittered, not a
+      // Three independent waits: the union proves the delay is jittered, not a
       // constant, without depending on a single short attempt sequence.
-      for (let round = 0; round < 2; round += 1) {
+      for (let round = 0; round < 3; round += 1) {
         const store = createStateStore(identity, {
           driver: "jsonl",
           edge: recordingEdge(sleeps),

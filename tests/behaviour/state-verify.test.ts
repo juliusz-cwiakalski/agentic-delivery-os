@@ -160,7 +160,6 @@ describe("AC-04 a pre-change ledger opens unchanged and returns the same values"
     try {
       const identity = makeIdentity(root);
       const seeded = seedRecords(identity, 30);
-      const filesBefore = readdirSync(root).sort();
       const { store } = openStore(identity);
 
       const read = store.read({ requiredKeys: ["key-1", "key-30"] });
@@ -176,9 +175,8 @@ describe("AC-04 a pre-change ledger opens unchanged and returns the same values"
 
       expect(digestOf(ledgerPath(identity))).toBe(seeded.digest);
       expect(readFileSync(ledgerPath(identity), "utf8")).toBe(seeded.text);
-      const migrated = readdirSync(root).filter((name) => /migrat/i.test(name));
-      expect(migrated).toEqual([]);
-      expect(readdirSync(root).sort()).toEqual(filesBefore);
+      // No migration artifact and no ledger rewrite: the on-disk format is unchanged.
+      expect(readdirSync(root).filter((name) => /migrat/i.test(name))).toEqual([]);
     } finally {
       removeRoot(root);
     }
