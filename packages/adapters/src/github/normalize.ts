@@ -596,6 +596,16 @@ export const normalizeWorkItemObservation = (
   status: number,
 ): CloseoutReadObservation<WorkItem> => {
   if (status === 404) return { observation: "not-found" };
+  // GH-410: a rejected credential is a classified identity at the acting-command
+  // edge, never the adapter-local payload identity. A malformed authenticated
+  // 2xx below keeps no credential code, so it stays provider.payload.invalid.
+  if (status === 401 || status === 403) {
+    return {
+      observation: "invalid",
+      detail: `GitHub returned HTTP ${status}`,
+      code: "provider.auth.rejected",
+    };
+  }
   if (status < 200 || status >= 300) {
     return { observation: "invalid", detail: `GitHub returned HTTP ${status}` };
   }

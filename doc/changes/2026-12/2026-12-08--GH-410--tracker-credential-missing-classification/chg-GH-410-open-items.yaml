@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-410"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-958f784e4cf82d7b91f832eec221c236"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "The delivered workflow preflight guard cannot pass for a ticket with no typed block: the preflight records typed-block as skipped in its change.preflight.v1 gate set (packages/cli/src/commands/preflight.ts maps the check status to the gate verdict) while gateVerdict requires every check verdict pass (packages/cli/src/production.ts), so preflightPassed is false and workflow next records no preflight completion; evidence is events.jsonl sequences 7, 9 and 14, all carrying typed-block skipped. GH-410 is stuck at preflight. Fix it in a separate change: a skipped preflight check must not fail the guard, or an absent typed block must record pass. Do not hand-edit events or add a typed block to the ticket to force the fold."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-08T21:58:20.116Z"
+    expires: "2026-12-15T00:00:00Z"
+    default: "Change the preflight guard so a skipped check does not fail preflightPassed, or record typed-block pass for an absent typed block, in a separate change; then resume GH-410 folds and the DoR gate."
+decisions: []

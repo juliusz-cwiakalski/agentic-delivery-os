@@ -19,6 +19,8 @@ export type CloseoutCommandOutcome =
         readonly kind: string;
         readonly code: string;
         readonly summary?: string;
+        /** The narrow trusted-refusal marker a source-named credential refusal sets (GH-410). */
+        readonly trustedRefusal?: true;
       };
     };
 

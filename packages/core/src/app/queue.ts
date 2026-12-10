@@ -12,6 +12,7 @@
 
 import {
   type CloseoutQueueRemovalData,
+  type CredentialFailureReason,
   type DispatchDelay,
   LOCAL_CALLER_PRINCIPAL,
   type OwnerHoldFact,
@@ -1709,7 +1710,16 @@ export type QueueReconcileOutcome = {
 
 export type QueueReconcileMutationResult =
   | { readonly ok: true; readonly value: QueueReconcileOutcome }
-  | { readonly ok: false; readonly kind: "provider"; readonly code: string }
+  | {
+      readonly ok: false;
+      readonly kind: "provider";
+      readonly code: string;
+      /** The identifier-only credential projection carried beside the code (GH-410). */
+      readonly source?: string;
+      readonly reason?: CredentialFailureReason;
+      readonly remedy?: string;
+      readonly summary?: string;
+    }
   | QueueLeaseFailure;
 
 /**
@@ -1819,7 +1829,15 @@ const reconcileSweep = async (
     const trackerRef = parseMemberRef(ref)?.changeRef ?? ref;
     const read = await input.readTracker(trackerRef);
     if (!read.ok) {
-      return { ok: false, kind: "provider", code: read.failureCode };
+      return {
+        ok: false,
+        kind: "provider",
+        code: read.failureCode,
+        ...(read.source === undefined ? {} : { source: read.source }),
+        ...(read.reason === undefined ? {} : { reason: read.reason }),
+        ...(read.remedy === undefined ? {} : { remedy: read.remedy }),
+        ...(read.summary === undefined ? {} : { summary: read.summary }),
+      };
     }
     observed.set(ref, read);
   }

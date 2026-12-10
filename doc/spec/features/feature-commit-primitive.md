@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMIT-PRIMITIVE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), the plan-phase staging scope behind `commit --phase <phase>` that scopes a commit to a plan phase and records no lifecycle completion, the guarded `workflow next` producer as the only writer of a lifecycle completion, the retained internal `phase` seam that the composed surface does not mount, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-434", "GH-435", "GH-436"]
+  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0005", "TDR-0013", "TDR-0014"]
   contracts:
     - "packages/core/src/contracts/commit.ts"
@@ -62,7 +62,7 @@ A phase-mode dry run over a tree with no stageable work is a success that disclo
 
 ### Deterministic context and skeleton
 
-The tool resolves the ref and reads the change context: the current phase folded from the verified ledger (the `delivery` lifecycle phase when a plan artifact exists and no completion is recorded yet), the plan's per-phase declaration (title, summary, declared scope paths), the working-tree status (`porcelain=v1 -z` with all untracked files expanded), budget-capped diff hunks, and the last five commit subjects for tone. Tree reads stay bounded: binary detection inspects only the first 8000 bytes of each file, and tracked pending diffs are retrieved in one batched `git diff` split per path instead of one child process per file. Generated noise (lockfiles, minified files, `dist/`, `vendor/`, `node_modules/`) is stripped from the model bundle deterministically; a file over the per-file diff cap contributes name-status metadata only, up to eight stageable files are diffed in full while the input budget lasts, and the total bundle stays inside the shipped input budget.
+The tool resolves the ref and reads the change context: the current phase folded from the verified ledger (the `delivery` lifecycle phase when a plan artifact exists and no completion is recorded yet), the plan's per-phase declaration (title, summary, declared scope paths), the working-tree status (`porcelain=v1 -z` with all untracked files expanded), budget-capped diff hunks, and the last five commit subjects for tone. Tree reads stay bounded: binary detection inspects only the first 8000 bytes of each file, and tracked pending diffs are retrieved in one batched `git diff` split per path instead of one child process per file. Generated noise (lockfiles, minified files, `dist/`, `vendor/`, `node_modules/`) is stripped from the model bundle deterministically; a file over the per-file diff cap contributes name-status metadata only, up to eight stageable files are diffed in full while the input budget lasts, and the total bundle stays inside the shipped input budget. The commit primitive reads no tracker and resolves no tracker credential; a change's ref comes from the argument, the branch, or the change folder, and its context from the plan and the state, so a missing tracker credential never affects a commit.
 
 The skeleton is computed, never generated: the resolved ref, the ref source (`argument`, `branch`, or `change-folder`), the type candidate from the phase/type table, the scope (always the ref), the breaking default (`false`), and the phase id when phase-centric. The phase/type table ships as core data across the canonical lifecycle vocabulary — delivery → `feat`, review_fix → `fix`, system_spec_update → `docs`, dor_check/quality_gates/dod_check/pr_creation → `chore`, and `docs` for the planning phases — with `chore` as the documented default for a phase outside the table. An empty or fully excluded staging set makes no model call at all.
 
