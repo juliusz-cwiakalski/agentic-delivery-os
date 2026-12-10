@@ -390,6 +390,27 @@ notes:
       and doc/00-index.md while the set is now forty with obligation last."
     type: info
     date: "2026-12-10"
+  - text: "PH-08 landed (S01 62e4b57ca, S02 7f2163d12 with a 568-byte handover). The
+      doc-syncer reconciled the current truth: the shape order in the workflow-family,
+      context-bundle and delivery-lifecycle pages; the new F-11 change-shape capability
+      and the tier-vs-variant-vs-shape section on the plan-schema page; the sign-off
+      carrier on the open-items page; the obligation row on the entrypoint page and the
+      install, metrics, provider-engine and board counts; the three guides (change
+      lifecycle, definition of ready, agents and commands, which had no pre-code reader
+      row); AGENTS.md; the index; the glossary (seven new terms); the command registry;
+      the three M6 pages; and the stale thirty-nine-family pins across nine pages,
+      including the doc-conformance instrument. Contract revision 29 declared the two
+      instruments the reconciliation had to move. Gates: doc-conformance, reference-page
+      parity and help-guide coverage 86 pass, privacy-literals clean, doc-distribution
+      clean (96 in-scope docs), forbidden-literals and vocabulary-prose clean, the
+      inventory/error-table/prompt-inventory suites 122 pass. Residuals recorded, not
+      silently passed: the M1 provider snapshot page, the ODR-0003 locked man-page sketch
+      and the m4 flip plan keep historical counts; each is frozen or owned by a change
+      that owns those records. The revision-29 commit (fd730bdb2) staged the whole tree,
+      so the docs landed under a contract-revise message; the content is intact and the
+      imprecision is recorded rather than rewritten."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
