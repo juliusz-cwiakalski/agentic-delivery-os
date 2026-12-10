@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -146,7 +146,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Serve reads from a size-fresh index and scope history reads to their key family"
+      title: "Read from a size-fresh index and scope history reads to their key family"
       goal: "read and a key-prefix readRecords answer in O(result) from a size-fresh sqlite index, rebuilding only when absent or stale, and the CLI and MCP compose the indexed driver."
       criteria: ["AC-02", "AC-04"]
       paths:
