@@ -471,6 +471,26 @@ notes:
       the earlier conflicted one while the branch is verifiably current."
     type: info
     date: "2026-12-10"
+  - text: "Merge pass before merge (2026-12-10 late): main-tools advanced to fa59063a
+      (GH-410 credential classification 5d55649 and GH-481 PM seat shell policy
+      fa59063a) and the sync reported conflicted on five paths. Resolved preserving
+      all three intents: packages/cli/src/edge.ts keeps the obligation import beside
+      the review import both sides relocated while GH-410's credentialSource,
+      mapRejectedCredential and provider.auth.rejected branch and this change's
+      readShape seams survive; the .opencode/README.md pm bullet carries both
+      clauses; feature-agents-and-commands.md keeps both capability paragraphs with
+      GH-481's F-13 and this change's reader surface renumbered F-14; the two
+      remaining spec pages take the newer last_updated and the union of
+      related_changes. Merge commit 2da556fea with two parents, branch level with the
+      base. Gates on the merged head: pnpm check EXIT=0 with 15459 pass, 4 skip, 0
+      fail over 1850 files and all 21 steps; commit-range gate PASS with 163 commits
+      and 0 offending. Push landed and recorded (lanePush=pushed, head 2da556fea) and
+      one CI read on that head answered verdict=pass, reason=ci-green, runs=49. A
+      merge commit is the one act the sync tool cannot perform when a merge
+      conflicts, so both merges in this lane were completed by the operator and are
+      disclosed rather than presented as tool output."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
