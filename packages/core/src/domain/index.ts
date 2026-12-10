@@ -1867,3 +1867,17 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
+// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04).
+export {
+  isMutationFaultSetName,
+  mutationStatusOf,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  type ObligationMutationInput,
+  type ObligationMutationOutcome,
+  type ObligationMutationRefusal,
+  obligationFaultSetPath,
+  parseMutationFaultSet,
+  type ResolvedMutationObligation,
+  resolveMutationObligation,
+  runObligationMutation,
+} from "./obligation-mutate.js";

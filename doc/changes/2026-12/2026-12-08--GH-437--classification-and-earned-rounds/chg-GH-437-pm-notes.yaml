@@ -343,6 +343,20 @@ notes:
       is recorded instead."
     type: info
     date: "2026-12-10"
+  - text: "PH-05 landed as 52b28c477 (the escalation rules and the earned-round answer).
+      Steps PH-05-S01 to S03 were already recorded before the stop (282c392b and
+      earlier), so the step writes answered 'step already done' and appended nothing;
+      the commit carried the two review suites the stop left untracked
+      (tests/behaviour/review-escalation.test.ts and review-rounds-earned.test.ts).
+      Verified before landing: the three suites 26 pass, pnpm typecheck exit 0. The
+      escalation is a projection over category and materiality in
+      finding-lifecycle.ts (a material design/contract/security/data finding names its
+      flag, that flag's add-ons and the classify command; a material code finding on an
+      unflagged surface is filed as the process misclassification; a useful or cosmetic
+      finding and a severity word name none) and review.ts reports it with the next
+      command; nothing is written by the read."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)

@@ -3910,3 +3910,29 @@ export {
   type WorkflowStatusProjection,
   type WorkflowTransitionSource,
 } from "./workflow.js";
+// The obligation mutation vocabulary (GH-437 F-06; AC-09, DEC-09, OQ-04): the
+// host-local result, the fault set, the tree port and the policy port.
+export {
+  type MutationFault,
+  type MutationFaultSet,
+  type MutationTreePort,
+  OBLIGATION_FAULT_SET_DEFAULT,
+  OBLIGATION_FAULT_SET_DIRECTORY,
+  OBLIGATION_FAULT_SET_EXTENSIONS,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  OBLIGATION_MUTATION_RESULT_FILE,
+  OBLIGATION_MUTATION_ROLES,
+  OBLIGATION_MUTATION_SCHEMA_ID,
+  OBLIGATION_MUTATION_SCHEMA_NAME,
+  OBLIGATION_MUTATION_SCHEMA_VERSION,
+  OBLIGATION_MUTATION_STATUSES,
+  OBLIGATION_MUTATION_STORE_DIRECTORY,
+  type ObligationMutationRecord,
+  type ObligationMutationRole,
+  type ObligationMutationStatus,
+  type ObligationPolicyDenial,
+  type ObligationPolicyInvocation,
+  type ObligationPolicyPort,
+  type ObligationPolicyRecord,
+  type ObligationPolicyResult,
+} from "./obligation.js";
