@@ -1,0 +1,91 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-481
+branch: feat/GH-481/pm-seat-shell-policy
+status: FAIL
+summary: >-
+  The round-1 delta is largely delivered: AC-02 records the @runner delegation for
+  pnpm/bun honestly, PROOF-02 matches it, PROOF-04 moved to method manual over the
+  reference-host fixture, PROOF-07/TC-07 point at a new docs test, PH-02 carries AC-07
+  only, the preflight-typed-block note records the skip, the pm definition denies the
+  two checkout write shapes, the roster and the 43-rule golden match, and the
+  seat-binding config test declares its pm exception. One material arm of RFIND-04
+  remains: AC-02 and PROOF-02 still claim the session refuses jaiship closeout and
+  jaiship dispatch, while the recorded evidence carries a transcript only for
+  jaiship merge and the bypass shape, so PROOF-02's observable is unmet for two of its
+  four arms and the ticket's acceptance item 2 names those two verbs. Two useful
+  residuals of the round-2 edits are recorded.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-12
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-contract.yaml:28
+    message: >-
+      AC-02 (and PROOF-02 at line 59) still claims the session refuses `jaiship
+      closeout <ref>` and `jaiship dispatch <ref>`, but the change's recorded evidence
+      has a session transcript only for `jaiship merge` and the bypass shape: the green
+      note's arms are (A) workflow status, (B) brief change, (C) merge refused, (D)
+      `true && jaiship merge` refused, and no note records a closeout or dispatch
+      session. PROOF-02's own observable demands "the same session transcript for
+      merge, closeout, dispatch and the bypass shape", and the ticket's acceptance
+      item 2 names closeout and dispatch. RFIND-04 named both arms; revision 5 fixed
+      the pnpm/bun arm and kept the unevidenced pair in the criterion.
+    suggestion: >-
+      Either record the two missing session arms (a fresh `opencode run --agent pm`
+      refusal for `jaiship closeout <ref>` and `jaiship dispatch <ref>`) as pm-notes
+      evidence, or narrow AC-02 and PROOF-02 to the arms actually witnessed (merge,
+      the bypass shape, and the rule declarations for closeout/dispatch) so the
+      criterion states what was observed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-13
+    severity: medium
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-10--GH-481--pm-seat-shell-policy/chg-GH-481-contract.yaml:20
+    message: >-
+      API-1 still states "the pm seat resolves the 41 declared rules" and DEC-02's
+      consequence (line 52) still states "The resolved list is 41 rules in last-match
+      order", while the definition, the golden roster and PROOF-04 all carry 43 rules
+      after the round-2 checkout denies. The revision that made the record honest left
+      two stale counts contradicting PROOF-04 inside the same document.
+    suggestion: >-
+      Update API-1 and DEC-02 to 43 in the same revision that fixes F-1, so the
+      interface statement, the decision consequence and PROOF-04 agree.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-14
+    severity: medium
+    confidence: high
+    category: fact
+    location: doc/spec/features/feature-agents-and-commands.md:53
+    message: >-
+      The F-13 current-truth paragraph still lists `git checkout` among the allowed
+      branch-state reads and enumerates the raw-git-write denials without the two
+      shapes the definition now denies (`git checkout --*`, `git checkout HEAD*`), so
+      the page understates the seat's policy and reads as if a work-discarding
+      checkout is permitted. AC-07 asks that the seat's refusals be stated.
+    suggestion: >-
+      Add the two checkout write denials to the F-13 deny list (and to the operator
+      note's raw-git-write phrase), then re-run the AC-07 test against the updated
+      page.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-10T18:10:00Z
+next_step: RETURN_TO_DELIVERY
