@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 7
+revision: 8
 generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -263,9 +263,10 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - "doc/guides/change-lifecycle.md"
         - {path: "tests/behaviour/state-spec-current-truth.test.ts", edit: "add"}
+        - {path: ".changeset/gh-486-state-store-hot-path-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile the state-layer spec, the workflow and brief pages, the state reference and the lifecycle guide, and add the current-truth test"
+          action: "Reconcile the state-layer spec, the workflow and brief pages, the state reference and the lifecycle guide, add the current-truth test, and add the release changeset"
           verify: [{cite: "contract-structure"}]
       verify: [{cite: "typecheck"}, {cite: "contract-structure"}]
       dependsOn: ["PH-03"]
