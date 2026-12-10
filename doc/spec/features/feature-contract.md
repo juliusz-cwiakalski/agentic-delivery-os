@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CONTRACT
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The one change contract: `chg-<ref>-contract.yaml` under `change.contract.v1`, its seven typed sections, its closed header and at-most-three notes, the compact stored form as four enforceable rules, canonical emission, the 256 KiB cap and the reader-side node budget derived from it, the draft-2020-12 machine schema and its CI example validation, the `contract` family (`set`, `add`, `revise`, `classify`, `show`, `ids`), tool allocation of every change-local identifier against the register with two-digit widths and `PH-<nn>-S<nn>` steps, the reuse of the typed change-folder write transaction, the `contract.written` and second `change.classified` capsule producers, the optional per-phase per-role `contextFor` bundle add-on, `contract show` and the `.gitattributes` marking, and the earlier-shape compatibility read plus the non-lossy `state migrate` conversion."
 links:
-  related_changes: ["GH-435", "GH-434", "GH-441", "GH-464", "GH-436"]
+  related_changes: ["GH-435", "GH-434", "GH-441", "GH-464", "GH-436", "GH-437"]
   decisions: ["ODR-0002", "ODR-0003"]
   contracts:
     - "schemas/contract.schema.json"

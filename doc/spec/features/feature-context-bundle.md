@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CONTEXT-BUNDLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, and the fetch-rate and served-read amplification report the change brief carries."
 links:
-  related_changes: ["GH-436"]
+  related_changes: ["GH-436", "GH-437"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/context-bundle.ts"
@@ -79,7 +79,7 @@ Sections are emitted in one declared order: `ticket`, `goal`, `facts`, `criteria
 
 A mandatory section the contract cannot produce is absent from the sections and appears once in `missing` with its reason: the tracker read was not supplied, no handover was committed for that phase, or the contract carries no such section.
 
-The shape is `phased` at three or more declared phases or a decision whose stored entry carries a record, `flagged` when the change carries an active flag below that count, and `light` otherwise. It is the contract's own shape derivation, so the bundle header and the workflow state never disagree. The shape selects the bundle's warning line.
+The shape reads in one declared order: three or more declared phases is `phased`; below that count an active flag is `flagged`; below that a decision whose stored entry carries the record it needed is `phased`; and neither is `light`. It is the contract's own shape derivation, so the bundle header and the workflow state never disagree. The shape selects the bundle's warning line.
 
 A light change's coder is its first reader: its bundle carries the ticket and the card (the contract's `goal`, `criteria`, `proofs`, `work` and `flags` sections), and the change runs no `pre_code_read`. A card that leaves a check of the ticket's typed block without an obligation refuses the bundle: the builder serves no sections and returns one `refusal` naming the uncovered check with `change.coverage.missing`. The join is the preflight's declared textual one — the check identifier or its statement appears in an obligation, a criterion or a fact.
 

@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-QUALITY-GATES-AND-PR
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The verification-and-release neighborhood of the lifecycle: quality gates (/check, /check-fix), the fast changeset pre-check that answers ahead of the gate battery on both wired surfaces with a three-way exit contract, the pre-PR branch-range commit-message lint (scripts/lint-commit-range.sh) with the committer/PM message contract, the one-Conventional-Commit workflow through the commit primitive (@committer), and the `pr_creation` tail whose prompt-required `sync <ref>` command fetches the base once, merges it append-only when the lane is behind, and answers `consumed`, after which the lane re-runs the post-sync commit-range gate, pushes the synced head with the typed `push <ref>`, and reads CI only on the pushed head before any pull request, and whose typed `push <ref>` pushes the lane's own last evidence commit to the configured push remote and reports the outcome, with a platform/repository configuration layer."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-268", "GH-386", "GH-412", "GH-416", "GH-423", "GH-418", "GH-436"]
+  related_changes: ["GH-79", "GH-242", "GH-268", "GH-386", "GH-412", "GH-416", "GH-423", "GH-418", "GH-436", "GH-437"]
   related_decisions: ["TDR-0083"]
   guides:
     - "doc/guides/pr-platform-integration.md"

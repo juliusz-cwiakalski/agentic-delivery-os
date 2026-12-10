@@ -373,6 +373,23 @@ notes:
       in the one phase commit, and no file was dropped."
     type: info
     date: "2026-12-10"
+  - text: "PH-07 landed as e4c5a2766 and 975741e62 (steps S01 38b35c71a, S02 6f98eee60
+      with the 1006-byte handover naming the pages PH-08 reads). @toolsmith authored the
+      eight definitions (the pre-code reader reproduces before judging and reads only a
+      flagged or phased change; the reviewer reproduces, requests mutation through
+      obligation mutate, runs the second seat only in round 1 for security in a
+      different model class, and escalates on category and materiality; the PM and coder
+      carry the light-shape first-reader duty and the escalation duty), the coder
+      regenerated the seven .ados-claude files from that source and moved the inventory
+      pins without weakening them. Gates: six suites 45 pass, prompt-conformance 18
+      clean, v1-frontmatter 42 files clean, typecheck 0, content-inventory 12 pass, and
+      the plugin-current suite 10 pass after the landing. One ordering note: admission
+      refused RFIND-21 because the phase's own regenerated tree was uncommitted, so the
+      phase files were landed before the steps; recorded in the handover. Inherited red
+      for PH-08: doc-conformance pins 'thirty-nine families' on feature-cli-entrypoint.md
+      and doc/00-index.md while the set is now forty with obligation last."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)

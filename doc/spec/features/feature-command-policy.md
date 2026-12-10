@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMAND-POLICY
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-04
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
 links:
-  related_changes: ["GH-435"]
+  related_changes: ["GH-435", "GH-437"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"

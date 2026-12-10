@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CHANGE-WRITE-TRANSACTION
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-04
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The one ordered write transaction every typed change-folder write runs: resolve, per-change host-local lock with bounded retry, idempotency receipt, committed-blob comparison, expected revision, expected state generation, declared writer role, whole-file validation against the injected register grammar, canonical bytes through a same-directory temporary and rename, the optional state event through the delivered capsule append runtime, stage-only-the-written-file and commit through the delivered commit primitive, and a report carrying the revision and generation; includes the generation token shape, the document-hook seam the typed open-items store and the change contract both supply, the twenty-five `change` refusal codes with their producers, the five-value writer-role enum, and the abort/restore behaviour."
 links:
-  related_changes: ["GH-434", "GH-435"]
+  related_changes: ["GH-434", "GH-435", "GH-437"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/change.ts"

@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-FINDING-LIFECYCLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, and the definition-of-done rule that no finding stays open."

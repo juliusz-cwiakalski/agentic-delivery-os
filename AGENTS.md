@@ -38,10 +38,10 @@ Every change flows through 11 phases. `@pm` orchestrates; phases are gated but c
 | 2. specification | `@contract-author` | Write the change contract's goal, criteria, facts and decisions through `contract set` (`chg-<ref>-contract.yaml`) |
 | 3. test_planning | `@contract-author` | Write the contract's proofs (one obligation per criterion); with `security` or `data`, `@acceptance-author` writes the acceptance tests before the coder starts |
 | 4. delivery_planning | `@contract-author` | Write the contract's work section (phases, steps, paths, verify commands), then `lint change <ref>` and `preflight <ref>` |
-| 5. dor_check | `@readiness-reviewer` | Adversarially critique the change's artifacts (contract, or spec+test-plan+plan) vs ticket before delivery (DoR gate) |
+| 5. dor_check | `@readiness-reviewer` | On a `flagged` or `phased` change: reproduce the ticket, then adversarially critique the change's artifacts (contract, or spec+test-plan+plan) vs ticket before delivery (DoR gate). A `light` change runs no pre-code reading and its coder is its first reader |
 | 6. delivery | `@coder` | Execute plan phases, record each step with `step done`, and follow the state the tool records when a guard passes |
 | 7. system_spec_update | `@doc-syncer` | Reconcile `doc/spec/**` with implementation |
-| 8. review_fix | `@reviewer` | Audit vs the change's requirements and plan source; if FAIL → `@coder` remediates → re-review |
+| 8. review_fix | `@reviewer` | Reproduce the change, mutate through `obligation mutate` where a proof needs it, and audit vs the change's requirements and plan source; a material finding names the flag it escalates; a further round is earned only by a material finding and requested through `review rounds allowed`; if FAIL → `@coder` remediates → re-review |
 | 9. quality_gates | `@runner` | Build/test/lint; if failures → `@fixer` → re-run |
 | 10. dod_check | `@pm` | Verify all AC met and every declared plan phase's work complete (per-phase pm-notes `notes:` evidence) |
 | 11. pr_creation | `@pr-manager`, `@pm` | Run `sync <ref>` first (one bounded base fetch, one behind test, one append-only merge when behind); when its answer reads `consumed: true` and no PR exists, re-run the commit-range gate, `push <ref>` the synced head, and read CI with `verify gates <ref> --head <sha>`, then create PR/MR, record its URL as a pm-notes `notes:` entry, run `workflow next <ref>` so the tool records the `pr` completion when its guard passes, run `push <ref>` for the lane's own last evidence commit, run `sync <ref> --check`, report the PR URL, the push outcome, the sync outcome, and the CI decision, STOP |
@@ -49,6 +49,8 @@ Every change flows through 11 phases. `@pm` orchestrates; phases are gated but c
 Phase 9 also runs the branch-range commit-message gate, `./scripts/lint-commit-range.sh --base <base>`, as a supplementary pre-PR check of the change branch's own commits against the repository's commitlint configuration. It reports one verdict — `PASS`, `FAIL`, `SKIP` (no commitlint configuration to mirror), or `ERROR` (cannot verify). A `FAIL` is remediated in the mode the gate names and re-run; an unresolved `ERROR` is never recorded as a pass. The verdict is recorded as a pm-notes `notes:` entry. The gate is not part of `pnpm check`, `/check`, or `/check-fix`, which keep their working-tree resolution contract, and CI `ts-commitlint` remains the authority the gate mirrors.
 
 Lifecycle commits route through the `commit` primitive (directly or through the thin `@committer`). Lifecycle state is written only through the `workflow` family and the step events it folds: `workflow status`, `workflow next` (which records a completion when its guard passes) and `workflow reopen <state> --reason <RFIND-|VFACT->`, with progress recorded by `step done`; never hand-edit timestamps, and record the PR URL as a pm-notes `notes:` entry. Typed blockers are published with `blockers publish`. The typed engine is the regular delivery path: `dispatch <ref>` appends real `pilot` attempts, and the lifecycle merge and closeout run through the engine primitives. The shell entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `pm-liveness.sh`, `ceo-loop.sh`) are the documented, still-executable fallback, and their authoritative-mode deprecation pointer is delivered. Nothing here flips a repository: a flip is a separate owner act, executed with `dispatch handover <repo>` once the gate reads eligible and reversed with `dispatch handover <repo> --revert`.
+
+Every change has one shape, derived from its contract, never stored, and read in one order: three or more declared phases is `phased`; below that count an active flag is `flagged`; below that a decision whose stored entry carries the record it needed is `phased`; and neither is `light`. A `light` change runs no `pre_code_read` and requires the `lite` phase set; a `flagged` or `phased` change runs the pre-code reader and requires `full`. The shape is not the plan `tier` (`full` or `lite`) and not the pm-notes `variant`, which stay as the ceremony and verification vocabulary. A flag is proposed by `contract classify` with no `--confirm` and no `--remove` — a read that writes nothing and names the surface-map pattern, delivered change or coverage fact behind each proposal — and the surface map it reads is the `.jaiship/config.yaml` `surfaceMap` branch read from the merge base. A review round is earned only by a material finding in the round before.
 
 Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 
@@ -76,9 +78,9 @@ Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 - `editor` — content rewrites and translations
 
 ### Verification
-- `readiness-reviewer` — adversarial Definition of Ready gate; critiques change artifacts before delivery
+- `readiness-reviewer` — the pre-code reader: reproduces the ticket's reported behavior and facts, then adversarially critiques change artifacts before delivery (the Definition of Ready gate, on flagged and phased changes)
 - `review-feedback-applier` — classify and apply accepted review feedback from PR/MR
-- `reviewer` — review changes against spec, plan, code quality heuristics, and repo rules (local + remote modes)
+- `reviewer` — review changes against spec, plan, code quality heuristics, and repo rules (local + remote modes); requests mutation through `obligation mutate`, escalates on category and materiality, and requests a further round before it starts
 - `fixer` — reproduce failures and apply targeted fixes
 - `runner` — execute commands, capture logs (subagent)
 

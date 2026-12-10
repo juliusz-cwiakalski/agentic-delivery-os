@@ -653,11 +653,12 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
       "thirty-two families",
       "thirty-four families",
       "thirty-five families",
+      "thirty-nine families",
     ],
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "thirty-nine families",
+      "forty families",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -928,9 +929,10 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "thirty-two families",
       "thirty-four families",
       "thirty-five families",
+      "thirty-nine families",
     ],
     required: [
-      "thirty-nine families",
+      "forty families",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -1043,13 +1045,14 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "186 entries",
       "185 delivered rows",
       "BASELINE_ROWS.length + 152",
+      "family count (39)",
     ],
     required: [
       "204 entries",
       "203 delivered rows",
       "77 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 170",
-      "family count (39)",
+      "family count (40)",
     ],
   },
   {
@@ -1967,9 +1970,10 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-two families",
       "thirty-four families",
       "thirty-five families",
+      "thirty-nine families",
     ],
     required: [
-      "thirty-nine families",
+      "forty families",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the twenty-ninth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -1993,8 +1997,10 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "at exactly 34 families",
       "exactly 35",
       "at exactly 35 families",
+      "exactly 39",
+      "at exactly 39 families",
     ],
-    required: ["exactly 39", "at exactly 39 families", "the twenty-eighth prompt-required family"],
+    required: ["exactly 40", "at exactly 40 families", "the twenty-eighth prompt-required family"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -2013,8 +2019,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "34-family mount",
       "35-family mount",
       "36-family mount",
+      "39-family mount",
     ],
-    required: ["39-family mount", "twenty-fourth prompt-required command family"],
+    required: ["40-family mount", "twenty-fourth prompt-required command family"],
   },
   {
     page: "doc/00-index.md",
@@ -2027,10 +2034,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-two-family prompt-required set",
       "thirty-four-family prompt-required set",
       "thirty-five-family prompt-required set",
+      "thirty-nine-family prompt-required set",
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "thirty-nine-family prompt-required set",
+      "forty-family prompt-required set",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -2047,10 +2055,12 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "`supervise`, `install`, `loop`, `provider`, `push`, and `sync`",
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, and `sync`",
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, and `sync`",
-    ],
-    required: [
       "thirty-nine families",
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review`",
+    ],
+    required: [
+      "forty families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation`",
     ],
   },
   {
@@ -2063,10 +2073,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
       "the prompt-required inventory is exactly 34 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `state` 32nd, `decisions` 33rd, `sync` 34th and last, and `supervise` 25th",
       "the prompt-required inventory is exactly 35 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `state` 32nd, `decisions` 33rd, `contract` 34th, `sync` 35th and last, and `supervise` 25th",
+      "the prompt-required inventory is exactly 39, with `products` 25th, `clones` 26th, `install` 27th, `loop` 28th, `provider` 29th, `push` 30th, `state` 31st, `decisions` 32nd, `contract` 33rd, `preflight` 34th, `sync` 35th, `context` 36th, `step` 37th, `workflow` 38th and `review` 39th and last, and `supervise` 24th",
     ],
     required: [
       "Mounted as the 30th prompt-required family",
-      "the prompt-required inventory is exactly 39, with `products` 25th, `clones` 26th, `install` 27th, `loop` 28th, `provider` 29th, `push` 30th, `state` 31st, `decisions` 32nd, `contract` 33rd, `preflight` 34th, `sync` 35th, `context` 36th, `step` 37th, `workflow` 38th and `review` 39th and last, and `supervise` 24th",
+      "the prompt-required inventory is exactly 40, with `products` 25th, `clones` 26th, `install` 27th, `loop` 28th, `provider` 29th, `push` 30th, `state` 31st, `decisions` 32nd, `contract` 33rd, `preflight` 34th, `sync` 35th, `context` 36th, `step` 37th, `workflow` 38th, `review` 39th and `obligation` 40th and last, and `supervise` 24th",
       "`simulate --fixture <path>`",
       "`migrate legacy",
       "nine skip reasons",
@@ -2787,11 +2798,12 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the 34-family mount",
       "the 35-family mount",
       "the 36-family mount",
+      "the 39-family mount",
     ],
     required: [
       "the twenty-ninth prompt-required one, after `loop`",
       "the twenty-ninth prompt-required family, after",
-      "the 39-family mount",
+      "the 40-family mount",
     ],
   },
   {
@@ -2805,8 +2817,9 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "34-family counts",
       "35-family counts",
       "36-family counts",
+      "39-family counts",
     ],
-    required: ["39-family counts"],
+    required: ["40-family counts"],
   },
   {
     page: "doc/quality/test-specs/test-spec-loop-supervision.md",
@@ -2816,9 +2829,10 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the prompt-required set at 34 families with `sync` last, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th",
       "the prompt-required set at 35 families with `sync` last, `contract` 34th, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th",
       "the prompt-required set at 36 families with `sync` last, `preflight` 35th, `contract` 34th, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th",
+      "the prompt-required set at 39 families with `review` last, `workflow` 38th, `step` 37th, `context` 36th, `sync` 35th, `preflight` 34th, `contract` 33rd, `decisions` 32nd, `state` 31st, `push` 30th, `provider` 29th, and `loop` 28th",
     ],
     required: [
-      "the prompt-required set at 39 families with `review` last, `workflow` 38th, `step` 37th, `context` 36th, `sync` 35th, `preflight` 34th, `contract` 33rd, `decisions` 32nd, `state` 31st, `push` 30th, `provider` 29th, and `loop` 28th",
+      "the prompt-required set at 40 families with `obligation` last, `review` 39th, `workflow` 38th, `step` 37th, `context` 36th, `sync` 35th, `preflight` 34th, `contract` 33rd, `decisions` 32nd, `state` 31st, `push` 30th, `provider` 29th, and `loop` 28th",
     ],
   },
 ];
@@ -2882,10 +2896,10 @@ describe("GH-350 documentation truth: the mount pages state 30 families", () => 
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replaceAll("the 39-family mount", "the current mount")
+        ? (pageText(page) ?? "").replaceAll("the 40-family mount", "the current mount")
         : pageText(page);
     expect(gh350TruthViolations(GH350_TRUTH_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: the 39-family mount",
+      "missing required phrase: the 40-family mount",
     );
   });
 

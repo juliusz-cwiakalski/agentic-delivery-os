@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 28
+revision: 29
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -538,12 +538,14 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/review.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/forbidden-literals.registry.json"
       steps:
         - id: "PH-08-S01"
           action: "Write the map, proposal, shape, escalation and mutation behavior into the spec pages and the guides, including the verifier's shape-derived required set on feature-verify-change-and-exit-taxonomy.md"
           verify: [{cite: "help-pages"}]
         - id: "PH-08-S02"
-          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, and state the sign-off carrier"
+          action: "Update the reference pages, the command registry, the index rows and the glossary, state the #154 tier proposal as superseded while the delivered plan tier and pm-notes variant stay, state the sign-off carrier, and move the count and tail pins in the conformance instrument and the page registry with the reconciled pages, weakening no stale-count arm"
           verify: [{cite: "help-pages"}]
       verify: [{cite: "help-pages"}]
       dependsOn: ["PH-03", "PH-04", "PH-05", "PH-06", "PH-07"]

@@ -38,9 +38,17 @@ Two reporting verbs and one explicit write. `workflow next` also records a state
 
 A `phase.transition` event records a state's completion or its reopen. The
 current state is the first state of the shape's order that has not completed, so
-a reopened state becomes current again and a completed one is left behind. The
-shape is `phased` at three or more phases, `flagged` when the change carries a
-flag, and `light` otherwise; a light change runs no `pre_code_read`.
+a reopened state becomes current again and a completed one is left behind.
+
+The shape reads in one declared order: three or more declared phases is
+`phased`; below that count an active flag is `flagged`; below that a decision
+whose stored entry carries the record it needed is `phased`, because that
+decision needs the pre-code reading; and neither is `light`. `light` is the
+declared state order without `pre_code_read`, so a light change runs no
+pre-code reading and its coder is its first reader; `flagged` and `phased` run
+all nine states and their pre-code reader reproduces the ticket before it judges
+the artifacts. The shape is derived from the contract and never stored, and it is
+neither the plan `tier` nor the pm-notes `variant` ([Change shape](../../../../../spec/features/feature-workflow-family.md)).
 
 A step's position comes from the same events: the first step the contract
 declares without a `step.done` event in front of it. A change that carries
