@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-473"
 revision: 2
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Preflight guard fails a change with no typed block (skipped check is treated as not-passing)"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -165,7 +165,7 @@ work:
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "plugin-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "An unknown or a failed verdict could become passing if the fact were widened beyond `skipped`.", mitigation: "The fact accepts exactly `pass` and `skipped`; `miss`, `error`, `fail` and any unknown verdict stay non-passing, an absent outcome or an empty gate list stays unknown, and the behaviour cases pin the refusal for a typed-block `miss` and for a `citations` `miss`."}
