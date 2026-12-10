@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 32
+revision: 33
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -234,6 +234,8 @@ work:
         - ".jaiship/config.yaml"
         - "doc/spec/features/feature-config-layer.md"
         - {path: "tests/checks/surface-map-schema.test.ts", edit: "add"}
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
@@ -242,7 +244,7 @@ work:
           action: "Add the surface-map contract, its typed catalog branch and its parser, with one pattern list per flag, the protected list and the coverage threshold"
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
-          action: "Write the draft map for this repository and document the branch on the config page"
+          action: "Write the draft map for this repository and document the branch on the config page, with the pinned configuration-key count and branch list in the operator baseline moving with the branch"
           verify: [{cite: "typecheck"}]
       verify: [{cite: "typecheck"}]
       dependsOn: []
@@ -462,6 +464,12 @@ work:
         - "tests/checks/provider-alias-baseline.test.ts"
         - "tests/checks/install-conformance-mutants.test.ts"
         - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/workflow-reopen-reason.test.ts"
+        - "tests/fixtures/events/mount-mutants.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/cli-edge-seam.test.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
@@ -475,7 +483,7 @@ work:
           action: "Record one host-local result and print it, leaving the source tree, the contract and the capsule unchanged"
           verify: [{cite: "typecheck"}]
         - id: "PH-06-S03"
-          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline"
+          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin"
           verify: [{cite: "prompt-inventory"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}, {cite: "reference-pages"}]
       dependsOn: ["PH-03"]
