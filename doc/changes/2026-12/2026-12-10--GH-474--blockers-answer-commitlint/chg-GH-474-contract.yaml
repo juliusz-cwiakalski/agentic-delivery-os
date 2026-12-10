@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 3
-generatedBy: "contract add@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "A `blockers answer` on the change arm lands the answer commit on any supported PATH and keeps the answer as the commit's own record: the message keeps the conventional subject and carries a deterministic body of `Question: <item-ref>` plus the answer, wrapped at 100 columns and bounded at the commit primitive's 1200-character body cap with a declared truncation marker, so long, punctuated and multi-line answers stay commitlint-valid; the commitlint probe resolves the repository-local binary under `<cwd>/node_modules/.bin` and reports a failed spawn as a named cause instead of a rejection; and a change-arm refusal reports its own declared code at its declared domain kind on both the read and the apply path, never as `fallback.internal`."
+  statement: "A `blockers answer` on the change arm lands the answer commit on a PATH that does not carry `node_modules/.bin`: the message keeps the conventional subject and carries a deterministic body of `Question: <item-ref>` plus the answer, wrapped at 100 columns, hard-split at that bound for a word that is longer, and bounded at the commit primitive's 1200-character body cap with a declared truncation marker, so long, punctuated, unbroken-token and multi-line answers stay commitlint-valid; the commitlint probe resolves the repository-local binary under `<cwd>/node_modules/.bin` and reports a failed spawn as a named cause instead of a rejection; and a change-arm refusal whose code the error table declares reports at that declared kind rather than `fallback.internal`, while a code with no declared row keeps the delivered containment unchanged."
   docs:
     - "doc/spec/features/feature-open-items-store.md"
     - "doc/spec/features/feature-commit-primitive.md"
@@ -18,9 +18,9 @@ goal:
       - "Prove the message, the classification and the probe resolution in the behaviour suite, and record the lockstep changeset."
       - "Reconcile the open-items-store and commit-primitive current-truth pages."
     interfaces:
-      - {id: "API-01", surface: "blockers answer on the change arm (the commit message)", impact: "modified", contract: "The subject stays `feat(<ref>): blockers answer`; the body is `Question: <item-ref>` then a wrapped `Answer:` block, every line at most 100 columns with no leading continuation space, the body at most 1200 characters, and an answer cut by the cap ends with the marker line `[answer truncated at the 1200-character body cap]`; the `--flag` state event and the `change.classified` payload are unchanged."}
+      - {id: "API-01", surface: "blockers answer on the change arm (the commit message)", impact: "modified", contract: "The subject stays `feat(<ref>): blockers answer`; the body is `Question: <item-ref>` then a newline and `Answer: ` then the answer, where every line is at most 100 columns — a word longer than the remaining width is hard-split at that bound — no run of two or more whitespace characters and no blank line survives, the body is at most 1200 characters, and an answer cut by the cap ends with the marker line `[answer truncated at the 1200-character body cap]`; the `--flag` state event and the `change.classified` payload are unchanged."}
       - {id: "API-02", surface: "blockers change-arm refusals (read and apply)", impact: "modified", contract: "The failure kind is the code's declared prefix when that prefix is a member of DOMAIN_KINDS and `change` otherwise, so blockers.unknown-id reports at blockers, state.lock.busy at state and commit.commitlint-failed at commit."}
-      - {id: "API-03", surface: "createCommitlintProbe binary resolution and failure identity", impact: "modified", contract: "The probe spawns `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise; a spawn that does not execute reports the invalid outcome with the cause `commitlint could not be executed: <detail>`; the outcome vocabulary stays valid, invalid and absent."}
+      - {id: "API-03", surface: "createCommitlintProbe binary resolution and failure identity", impact: "modified", contract: "The probe spawns `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise; the production child mapping is exported as `commitlintExecFileRunner` and maps a spawn that does not execute to status 1 with empty output and a string spawn code, so the probe reports the invalid outcome with the cause `commitlint could not be executed: <detail>`; the outcome vocabulary stays valid, invalid and absent."}
   nonGoals:
     - {id: "NG-01", statement: "No change to the decisions family or to brief, context, contract, state, lint and preflight, which hardcode the same `change` kind; the defect is recorded as a risk."}
     - {id: "NG-02", statement: "No new error-table code, no row change and no exit-taxonomy change."}
@@ -143,11 +143,16 @@ work:
         - {path: "tests/behaviour/open-items-store.test.ts", access: "read"}
         - {path: "tests/behaviour/change-write-transaction.test.ts", access: "read"}
         - {path: "tests/behaviour/open-items-write-validation.test.ts", access: "read"}
+        - "tests/fixtures/commit/harness.ts"
+        - "packages/adapters/src/file/index.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Resolve the repository-local commitlint binary: spawn `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise, carry the spawn error on the child result, and report an execution failure as the invalid outcome whose error names the cause instead of the rejection sentence."
+          action: "Resolve the repository-local commitlint binary: spawn `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise, carry the spawn error on the child result, export the production child mapping as `commitlintExecFileRunner` from `packages/adapters/src/file/commitlint.ts` and its `index.ts`, and update the `content-inventory` export pin for that file. An execution failure is reported as the invalid outcome whose error names the cause rather than the rejection sentence."
           paths:
             - "packages/adapters/src/file/commitlint.ts"
+            - "packages/adapters/src/file/index.ts"
+            - "tests/structure/content-inventory.test.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
           action: "Add one refusal helper that derives the kind from the code's declared prefix when that prefix is a member of DOMAIN_KINDS and `change` otherwise, and route the change-arm read refusal and apply refusal through it."
@@ -155,23 +160,24 @@ work:
             - "packages/cli/src/commands/blockers.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Build the answer message: keep the subject, render `Question: <item-ref>` and a wrapped `Answer:` block at 100 columns with no leading continuation space, bound the body at 1200 characters with the declared marker line when the cap cuts the answer, reuse the delivered reason literal when `--text` is absent, and pass it as the answer write's message body."
+          action: "Build the answer message: keep the subject, render `Question: <item-ref>` and `Answer: ` plus the answer wrapped at 100 columns with no leading continuation space, hard-split a word longer than the remaining width at that bound, normalize the answer so no run of two or more whitespace characters and no blank line survives, bound the body at 1200 characters with the declared marker line when the cap cuts the answer, reuse the delivered reason literal when `--text` is absent, and pass it as the answer write's message body."
           paths:
             - "packages/cli/src/commands/blockers.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S04"
-          action: "Add the answer cases: the long answer and the punctuated, multi-line answer applied through the delivered write transaction over the change-txn harness and linted by the real probe, and the body-bound table across the cap."
+          action: "Add the answer cases: the long answer and the punctuated, multi-line answer applied through the delivered write transaction over the real temporary git repository from `tests/fixtures/commit/harness.ts` — letting the fixture take the change ref — asserting the commit object at HEAD and its message, and the body-bound table over the 900, 1180, 1181, 1200 and 5000-character answers, the single 250-character token and the blank-line answer, with each rendered message linted by the real probe. S04 verifies only the file it adds."
           paths:
             - {path: "tests/behaviour/blockers-answer-commit.test.ts", edit: "add"}
-          verify: [{cite: "cmd-answer-suite"}]
+            - "tests/fixtures/commit/harness.ts"
+          verify: [{cite: "cmd-answer-commit"}]
         - id: "PH-01-S05"
-          action: "Add the probe cases over an injected runner for the repository-local path, the bare-name fallback and a failed spawn, then extend the change-arm case with the three refusals classified through the command edge's own classifier."
+          action: "Add the probe cases over the exported production runner and an injected runner for the repository-local path and the bare-name fallback, then extend the change-arm case with the three refusals classified through the command edge's own classifier. S05 verifies the three files that exist once it lands."
           paths:
             - {path: "tests/behaviour/commitlint-probe-resolution.test.ts", edit: "add"}
             - "tests/behaviour/blockers-change-arm.test.ts"
           verify: [{cite: "cmd-answer-suite"}]
         - id: "PH-01-S06"
-          action: "Rerun the delivered consumers of the transaction and the real probe to prove the two edits did not regress them."
+          action: "Rerun the delivered consumers of the transaction and the real probe to prove the edits did not regress them, including `tests/behaviour/change-write-transaction.test.ts`, whose port call keeps its GH-310 default."
           verify: [{cite: "cmd-consumer-check"}]
         - id: "PH-01-S07"
           action: "Add the lockstep minor changeset for core, adapters, cli, mcp and opencode."
@@ -208,6 +214,7 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
+    - {name: "cmd-answer-commit", spec: {argv: ["bun", "test", "tests/behaviour/blockers-answer-commit.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-answer-suite", spec: {argv: ["bun", "test", "tests/behaviour/blockers-answer-commit.test.ts", "tests/behaviour/commitlint-probe-resolution.test.ts", "tests/behaviour/blockers-change-arm.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/open-items-store.test.ts", "tests/behaviour/change-write-transaction.test.ts", "tests/behaviour/open-items-write-validation.test.ts", "tests/behaviour/workflow-next-output.test.ts", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
@@ -219,6 +226,6 @@ flags:
     - {id: "RSK-03", statement: "A deployed repository resolves a repository-local commitlint binary whose version differs from the one its configuration expects.", mitigation: "The probe resolves the file only when it exists and the injected runner pins the resolved path in the probe case, while the real-probe case runs the repository's own configuration."}
     - {id: "RSK-04", statement: "An answer larger than the 1200-character body cap is recorded truncated, so the commit is not the full record of that answer.", mitigation: "The bound is the commit primitive's own, the marker line is declared and deterministic, and the case table proves the marker appears only when the cap cut the answer."}
 notes:
-  - {name: "answer-body-contract", readBy: ["coder", "reviewer"], text: "The subject stays `feat(<ref>): blockers answer`. The body starts with `Question: <item-ref>` and continues with `Answer: ` on the first answer line and unindented continuation lines, every line at most 100 columns including the `Answer: ` prefix, and the whole body at most 1200 characters. A continuation line carries no leading space because the commit primitive collapses a run of two whitespace characters, which would rejoin it to its predecessor. The builder splits the answer on its own newlines, keeps at most one blank line, and appends the marker line `[answer truncated at the 1200-character body cap]` only when the cap cuts the answer. The primitive's sanitizer strips a foreign tracker reference and collapses three or more newlines before linting, so build within that declared sanitization and do not rely on a foreign ref surviving. With `--text` absent the body reuses the delivered state-event reason literal `signed by the owner`."}
+  - {name: "answer-body-contract", readBy: ["coder", "reviewer"], text: "The subject stays `feat(<ref>): blockers answer`. The body is `Question: <item-ref>` then a newline then `Answer: ` then the answer: 20 characters of framing for a one-digit ref. Every line is at most 100 columns, and a word longer than the remaining width is hard-split at that bound, because the delivered wrap precedent keeps an over-long word whole and would emit an over-wide line. The builder normalizes the answer before wrapping so no run of two or more whitespace characters and no blank line survives: the primitive's `stripInventedRefs` collapses every such run to one space before any newline rule, so a preserved blank line would rejoin two lines into one over-wide line. A wrap replaces one space with one newline, so a word answer measures 20 plus its length, the cap admits 1180 characters, and an answer cut by the cap ends with the 49-character marker line `[answer truncated at the 1200-character body cap]`. With `--text` absent the body reuses the delivered state-event reason literal `signed by the owner`."}
   - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "This change owns the blockers change arm and the commitlint probe. The decisions family and the other commands that hardcode kind `change` (brief, context, contract, state, lint, preflight) keep it and are recorded as a risk, because the ticket names the change-arm answer only. No error-table row, category or exit class changes: the classification fix reuses the declared kinds of existing rows, and a code with no row, such as `capsule.folder-absent`, stays contained because nothing resolves it. The wrap helper stays local to `blockers.ts`, mirroring the workflow family, so no export and no content-inventory pin moves. The `--flag` state event and the `change.classified` payload are unchanged."}
-  - {name: "probe-resolution", readBy: ["coder", "reviewer"], text: "The probe resolves `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise, so the lane's PATH no longer decides whether the answer can land. A spawn that does not execute carries the child error on the seam and is reported as the existing invalid outcome whose error begins `commitlint could not be executed:` followed by the spawn detail, never as `commitlint rejected the message`; that sentence stays for a lint that ran and reported nothing. The outcome vocabulary stays valid, invalid and absent, and no code or row is added. The repository's own binary is at `node_modules/.bin/commitlint` and the root configuration extends `@commitlint/config-conventional`, which caps a body line at 100 columns."}
+  - {name: "probe-resolution", readBy: ["coder", "reviewer"], text: "The probe resolves `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise, so the lane's PATH no longer decides whether the answer can land. The production child mapping is exported as `commitlintExecFileRunner`, so its ENOENT mapping — status 1 with empty stdout and stderr and a string spawn code — is exercised directly instead of only through an injected runner, and `tests/structure/content-inventory.test.ts` pins that file's exports and must be updated with the new name. A spawn that does not execute is reported as the existing invalid outcome whose error begins `commitlint could not be executed:` followed by the spawn detail, never as `commitlint rejected the message`; that sentence stays for a lint that ran and reported nothing. The outcome vocabulary stays valid, invalid and absent, and no code or row is added. The repository's own binary is at `node_modules/.bin/commitlint` and the root configuration extends `@commitlint/config-conventional`, which caps a body line at 100 columns."}
