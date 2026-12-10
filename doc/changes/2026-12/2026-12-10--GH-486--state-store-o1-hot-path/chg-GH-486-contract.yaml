@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -53,7 +53,7 @@ facts:
   - {id: "VFACT-03", statement: "Every store read route goes through verifiedState.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#read", observed: "`read`, `readRecords` and `checkIntegrity` call `verifiedState()` on every call, and `ensureStoreArtifact` calls it whenever the guarded artifact is absent; `read` then hands `verified.value.records` to `strategy.read`, so even the sqlite strategy is fed a fully parsed ledger"}}
   - {id: "VFACT-04", statement: "The CLI and MCP open the store with the scan driver.",
-     check: {kind: "read", target: "packages/cli/src/production.ts", observed: "Every composition passes `{ driver: \"jsonl\", edge: createNodeStateEdge() }` — `production.ts` at the invoking store, the dispatch-handover store, the member-queue store and the host-index `openStore`, `packages/cli/src/edge.ts` for the audit store, and `packages/mcp/src/serve.ts` for the MCP store; no composition selects the `sqlite` driver"}}
+     check: {kind: "read", target: "packages/cli/src/production.ts", observed: "Every composition passes `{ driver: \"jsonl\", edge: createNodeStateEdge() }`; `production.ts` at the invoking store, the dispatch-handover store, the member-queue store and the host-index `openStore`, `packages/cli/src/edge.ts` for the audit store, and `packages/mcp/src/serve.ts` for the MCP store; no composition selects the `sqlite` driver"}}
   - {id: "VFACT-05", statement: "acquireFence makes one non-retrying attempt and refuses immediately.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "One `lockState()` pre-check and one `edge.createExclusiveFile` call; a held lock or a false create returns `state.lock.busy` at once, the edge exposes no sleep and `StateSafeLocation` carries no attempt or bound field"}}
   - {id: "VFACT-06", statement: "The per-change lock already declares the bounded retry shape to mirror.",
