@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 4
-generatedBy: "contract classify@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -51,7 +51,7 @@ facts:
   - {id: "VFACT-02", statement: "verifiedState reads and verifies the whole ledger body.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#verifiedState", observed: "`readHeader()`, then `edge.readText(ledgerPath)` of the entire file, then `verifyLedger(text, identity.schemaVersion)` over every line"}}
   - {id: "VFACT-03", statement: "Every store read route goes through verifiedState.",
-     check: {kind: "read", target: "packages/core/src/state/index.ts#read", observed: "`read`, `readRecords` and `checkIntegrity` call `verifiedState()` on every call, and `ensureStoreArtifact` calls it whenever the guarded artifact is absent; `read` then hands `verified.value.records` to `strategy.read`, so even the sqlite strategy is fed a fully parsed ledger"}}
+     check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "`read`, `readRecords` and `checkIntegrity` call `verifiedState()` on every call, and `ensureStoreArtifact` calls it whenever the guarded artifact is absent; `read` then hands `verified.value.records` to `strategy.read`, so even the sqlite strategy is fed a fully parsed ledger"}}
   - {id: "VFACT-04", statement: "The CLI and MCP open the store with the scan driver.",
      check: {kind: "read", target: "packages/cli/src/production.ts", observed: "Every composition passes `{ driver: \"jsonl\", edge: createNodeStateEdge() }`; `production.ts` at the invoking store, the dispatch-handover store, the member-queue store and the host-index `openStore`, `packages/cli/src/edge.ts` for the audit store, and `packages/mcp/src/serve.ts` for the MCP store; no composition selects the `sqlite` driver"}}
   - {id: "VFACT-05", statement: "acquireFence makes one non-retrying attempt and refuses immediately.",
