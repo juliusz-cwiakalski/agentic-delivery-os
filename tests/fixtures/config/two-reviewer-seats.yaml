@@ -1,0 +1,19 @@
+# GH-437 AC-11, PROOF-11: the fixture the second-seat check reads beside the
+# committed one-reviewer-seat `.jaiship/config.yaml`.
+#
+# `delivery` declares two reviewer seat rows on distinct models (the second seat
+# is admitted); `equal-models` declares the same two rows on one model (the
+# second seat is refused, naming both rows). The rows follow the production
+# `provider.profiles.profiles.<name>.seats` declaration the profile engine reads;
+# the fixture is never merged into the committed configuration.
+provider:
+  profiles:
+    profiles:
+      delivery:
+        seats:
+          reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          reviewer-second: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
+      equal-models:
+        seats:
+          reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          reviewer-second: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
