@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-474"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-402819f7564f711304aeedc1f4137526"
+  key: "idem-92881b0e3e28ea2969ca379c18150d2c"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "PATH probe question"
+    owner: "owner"
+    askedAt: "2026-12-10T21:36:44.480Z"
+    expires: "2026-12-31"
+    default: "d"
 decisions: []
