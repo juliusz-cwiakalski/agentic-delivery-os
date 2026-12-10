@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BLOCKERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-01
+last_updated: 2026-12-09
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed blocker and question channel with its two arms: the lane arm's closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family; and the change arm's five verbs over the tool-written change-folder open-items store (typed blocker, question, owner gate and decision items written only through the one write transaction), with the arm named in every payload and the two stores never conflated."
 links:
-  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-434"]
+  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434"]
   related_decisions: ["ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/blockers.ts"
@@ -24,7 +24,7 @@ The `blockers` command is the typed question channel for blocked delivery lanes.
 
 Open questions rank through one shared pure ordering — priority class, then oldest asked time, then question id — consumed identically by `blockers list`, the status digest's `typed-questions` section, the brief's `blocker-questions` anchored-action group, the board's `ASKS` section, and the steer read point's asks batch. Every surface renders the audience and rank per question, caps its output, and declares every omission.
 
-The channel is local-state-only: no tracker read or write, no provider call, no credential resolution, no network, and no child process. The binary name in human output comes from the injected branding configuration.
+The channel is local-state-only: no tracker read or write, no provider call, no credential resolution, no network, and no child process. A tracker credential failure is therefore never raised on this channel: it never resolves a tracker credential, so no `config.credential.missing` or `provider.auth.rejected` refusal arises here. The binary name in human output comes from the injected branding configuration.
 
 The family has two arms. The **lane arm** is the channel described on this page: the state-ledger question and answer records behind `--lane`, with their digest, brief, board and steer consumers. The **change arm** is the PM's change-folder working state: it reads and writes the tool-written `chg-<ref>-open-items.yaml` store of the resolved change through the one write transaction, holds open blockers, questions, owner gates and decisions, and keeps an absent file as verified-empty evidence. The arm is selected when a change ref resolves and no `--lane` is supplied, the two arms have distinct stores, and each payload names its arm so a consumer never confuses them. The store's schema and its writers are specified in [Typed Open-Items Store](feature-open-items-store.md); the write protocol is [Change Write Transaction](feature-change-write-transaction.md).
 

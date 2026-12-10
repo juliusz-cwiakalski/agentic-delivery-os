@@ -90,13 +90,22 @@ describe("TC-CLOSE-067 GitHub read observation", () => {
   });
 
   test("401/403/500 are invalid, not an unavailable surface", async () => {
-    for (const status of [401, 403, 500]) {
+    for (const status of [401, 403]) {
       const { client } = makeGithubClient([
         { method: "GET", url: issueUrl(183), status, body: {} },
       ]);
       const result = await client.readWorkItemObservation("183");
       expect(result.observation, String(status)).toBe("invalid");
+      if (result.observation === "invalid") {
+        expect(result.code, String(status)).toBe("provider.auth.rejected");
+      }
     }
+    const { client } = makeGithubClient([
+      { method: "GET", url: issueUrl(183), status: 500, body: {} },
+    ]);
+    const result = await client.readWorkItemObservation("183");
+    expect(result.observation).toBe("invalid");
+    if (result.observation === "invalid") expect(result.code).toBeUndefined();
   });
 
   test("an explicit 404 is not-found, never a payload failure", async () => {

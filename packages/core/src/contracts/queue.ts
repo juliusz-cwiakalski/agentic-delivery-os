@@ -23,6 +23,7 @@ import type {
 } from "./dispatch.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
 import type { DeliveryStateAlias } from "./ports.js";
+import type { CredentialFailureReason } from "./credentials.js";
 import type { CallerPrincipal } from "./principal.js";
 import type { QueueReadyCondition, QueueReadyConditionId } from "./queue-ready.js";
 import type { StateJsonValue } from "./state.js";
@@ -790,7 +791,21 @@ export const QUEUE_RECONCILE_STALE_STATES = ["done", "canceled"] as const;
 export type QueueTrackerRead =
   | { readonly ok: true; readonly kind: "state"; readonly deliveryState: DeliveryStateAlias }
   | { readonly ok: true; readonly kind: "not-found" }
-  | { readonly ok: false; readonly failureCode: string };
+  | {
+      readonly ok: false;
+      readonly failureCode: string;
+      /**
+       * The identifier-only credential projection a credential failure carries
+       * (GH-410): source, reason and the fixed remedy, never the material. The
+       * queue edge resolves the failure code's declared domain kind and renders
+       * a bounded, source-named summary from these fields.
+       */
+      readonly source?: string;
+      readonly reason?: CredentialFailureReason;
+      readonly remedy?: string;
+      /** A bounded identifier-only summary the read already rendered. */
+      readonly summary?: string;
+    };
 
 /** One removed entry in the reconcile payload (exactly `ref` and `reason`). */
 export type QueueReconcileRemoved = {

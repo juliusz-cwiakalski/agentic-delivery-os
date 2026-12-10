@@ -1,0 +1,324 @@
+change_id: GH-410
+title: "A tracker-acting command names a missing tracker credential instead of reporting provider.payload.invalid (M4)"
+branch: fix/GH-410/tracker-credential-missing-classification
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Prep-only lane (CEO-D-201, owner model CEO-D-213): take GH-410 from
+      clarify_scope through dor_check only, stop at a READY verdict, commit the
+      authored artifacts, and do not start delivery, do not sync, and do not open
+      a pull request. Delivery follows in a scope-disjoint batch. A NOT_READY
+      verdict stops the lane with its findings recorded and no delivery started.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      State detection at session start. The GH-410 worktree was a clean detached
+      HEAD at 197d32cab, exactly the fetched origin/main-tools tip. No
+      fix/GH-410 branch, no change folder, no GH-410 capsule and no pull request
+      existed. The product CLI resolved locally from node_modules/.bin as a dev
+      build. GITHUB_TOKEN and GH_TOKEN were both absent from the environment, so
+      jaiship tracker reads degrade to "requires GITHUB_TOKEN (github-read)" while
+      gh is authenticated by keyring. This is a single unstarted change, not a
+      resumed lane.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Milestone is attached. GitHub issue GH-410 carries the existing milestone
+      "M4: Jaiship-native delivery". The title is recorded verbatim; no milestone
+      is created, renamed or invented.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Change branch fix/GH-410/tracker-credential-missing-classification was
+      created from the detached HEAD 197d32cab and checked out. The branch name is
+      declared in this file's branch key and equals the delivery-request source
+      ref a later request will carry.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Clarify-scope cross-check verified the ticket's diagnosis against the tree
+      at 197d32cab rather than trusting the ticket's line numbers. The credential
+      port is correct: the environment-backed source returns
+      config.credential.missing with reason variable-absent for an absent or empty
+      value (packages/adapters/src/credentials/index.ts). The GitHub client
+      resolves the Authorization header before it sends, so no request leaves with
+      an absent bearer today (packages/adapters/src/github/client.ts,
+      authorizedHeaders). The classification is lost on the read path:
+      readObservation flattens a credential failure to observation "invalid" with
+      detail equal to the code (client.ts); get and send map every non-2xx,
+      including 401 and 403, to provider.payload.invalid (client.ts);
+      normalizeWorkItemObservation maps a non-2xx to "invalid" (normalize.ts); and
+      ticketStep maps observation "invalid" to reason provider.payload.invalid
+      (packages/core/src/domain/closeout.ts). The error table already declares
+      config.credential.missing (config, user-validation, exit 1) while
+      provider.payload.invalid is an adapter-local identity projected as
+      platform-provider (exit 2). status keeps its own degrade-with-a-reason path
+      (packages/cli/src/commands/status.ts) and must keep it. The ticket is a
+      complete diagnosis with acceptance criteria; no open question blocks the
+      artifacts.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      In scope, from the ticket body and its acceptance criteria. (1) A command
+      that needs the tracker credential refuses before any network call with
+      config.credential.missing at exit 1, naming the reference (github-read,
+      literal GITHUB_TOKEN) and the scope it needs, identifier-only, with no
+      value. (2) An unauthenticated answer (401 or 403) classifies as the
+      credential failure, never provider.payload.invalid; a malformed body on an
+      authenticated answer stays provider.payload.invalid. (3) No request is sent
+      with an empty or absent bearer. (4) Every acting command classifies the same
+      way: closeout, merge, dispatch, commit, blockers, and the current
+      lifecycle and queue acting surfaces (the ticket's "phase" and "queue"
+      wording maps at this tip to the delivered workflow family and queue
+      reconcile). (5) The exit taxonomy and the error-table documentation carry
+      the mapping. (6) status keeps its current behaviour as a regression.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Out of scope and not absorbed: the legacy definitions installer (#415), the
+      pm-liveness flake, the queue orphan leases, any other residual, and every
+      cloud or private-part surface. The ticket does not name them. This change is
+      the credential classification fix and its contract only. The provider
+      credential path itself (credential strategies store, ADR-0014) is unchanged;
+      the fix is where a credential failure is observed, propagated and
+      classified.
+    type: info
+    date: "2026-12-08"
+  - text: >-
+      Flags confirmed by PM judgment, because the tool's surface map is not yet
+      delivered (that arrives with the classification ticket #437): security and
+      contract. security is earned because the change touches credential handling
+      and must prove that no request is sent with an absent bearer and that a
+      credential failure is never softened into a retryable payload failure.
+      contract is earned because the exit taxonomy and the error identities are a
+      machine interface consumed by autonomous loops and by the documented error
+      table. Not confirmed, with reasons: data (no persistence, migration,
+      deletion, event-order or concurrency surface); environment-bound (no CI,
+      deploy or image edit, tests only); first-of-a-kind (composes delivered
+      seams); thin-coverage (the behaviour is fixture-testable at the seam);
+      irreversible and protected-path (not derived here, and no secret or surface
+      map is permanently changed). The readiness gate is asked to challenge this
+      judgment rather than accept it.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      Doc-risk inventory for the system_spec_update deliver step, to be resolved
+      by @doc-syncer. The primary page is
+      doc/spec/features/feature-result-contract.md, whose current text says an
+      authentication, transport or server failure on a non-404 provider read maps
+      to provider.payload.invalid and that a closeout target read that is invalid
+      maps to that identity; that statement must be reconciled with the credential
+      identity the fix preserves, and the error-table row count and the documented
+      table must stay in sync. Also affected: the provider read and adapter-ports
+      pages that carry the credential-failure identity; feature-config-layer and
+      doc/spec/nonfunctional.md where credential resolution at use time is
+      described; and the closeout, merge, commit, blockers, workflow and queue
+      feature pages whose failure tables name the read outcome. The dispatch page
+      and the dispatch test-spec already state config.credential.missing at exit 1
+      with zero requests and are a consistency anchor, not a rewrite target.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      Delivery hazards recorded at intake. (1) The lane's own tracker reads need a
+      token: GITHUB_TOKEN is absent from the environment, so the intake
+      ticket-bound guard and any jaiship tracker read are unknown unless a token
+      is supplied in-process from the operator's gh keyring; nothing is written to
+      disk. (2) Fixture tests must use an injected counting transport and an
+      injected credential port, never a live token or network; the acceptance
+      criterion is zero requests, which the transport can prove. (3) The commit
+      primitive stages the change-folder scope and the declared work paths; every
+      verify command must stay inside the repository command-policy allowlist
+      (bun test, bun run scripts/checks, pnpm typecheck, pnpm test,
+      pnpm check:boundaries, git diff). (4) A change that touches packages
+      expects a lockstep changeset. (5) The queue reconcile surface reads tracker
+      truth through an injected port, so the fix must reach that port as well as
+      the closeout read. (6) status is the regression anchor and keeps its
+      requires-GITHUB_TOKEN lines and exit 0.
+    type: risk
+    date: "2026-12-08"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (round 1, verdict fail; Pause Required:
+      no). Facets FAIL: spec_completeness, test_traceability,
+      cross_artifact_consistency, plan_doc_update_coverage,
+      plan_code_area_coverage. Facets PASS: ac_quality, plan_coverage,
+      decision_capture, system_spec_consistency, dod_defined. Four material
+      findings: RFIND-01 (plan_code_area_coverage) PH-02 omits
+      packages/core/src/app/queue.ts, where QueueReconcileMutationResult pins
+      kind provider and reconcileSweep drops the carried projection, so DEC-06 and
+      API-03 cannot be delivered from the declared paths; RFIND-02
+      (test_traceability) the ticket's reference-naming requirement is proven only
+      for closeout, not for merge, dispatch and queue reconcile, and DEC-03's
+      source-names assertion has no criterion or obligation; RFIND-03
+      (spec_completeness) requirement 2 is scoped to the observation read, so a
+      401/403 on findMergedDeliveryRequest still yields provider.payload.invalid at
+      exit 2 through closeout's threadStep; RFIND-04 (plan_doc_update_coverage)
+      doc/spec/features/feature-provider-client-seeds.md states the reversed
+      observation-read mapping and is in neither goal.docs nor PH-03. Four
+      non-blocking: RFIND-05 (AC-05 manual versus the delivered error-table-sync
+      checks), RFIND-06 (RSK-05's rate-limit claim is false because GitHub uses
+      403 and 429), RFIND-07 (the security add-on's mapped review and the consumer
+      check's coverage), RFIND-08 (OQ-01 duplicates DEC-01). The verdict record is
+      readiness-review/readiness-iter-1.md; the findings are review finding
+      events. The lane stops here per CEO-D-201: no delivery is started and no
+      remediation pass is run in this prep lane.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      BLOCKER (product defect, outside GH-410's scope): the delivered workflow
+      preflight guard cannot pass for a ticket with no typed block, so the fold
+      cannot leave preflight. The preflight records the typed-block check as
+      verdict skipped in its change.preflight.v1 gate set
+      (packages/cli/src/commands/preflight.ts maps the check status straight to
+      the gate verdict), while gateVerdict requires every check verdict to equal
+      pass (packages/cli/src/production.ts), so preflightPassed is false and
+      workflow next records no preflight completion. Evidence: events.jsonl
+      sequences 7, 9 and 14 all carry typed-block skipped; workflow next GH-410
+      returned state preflight with preflightPassed met false. The fix is a
+      separate change (a skipped preflight check must not fail the guard, or an
+      absent typed block must record pass); do not hand-edit events or add a typed
+      block to the ticket to force the fold. The defect is published as a typed
+      change-arm question so the owner or CEO can decide its home.
+    type: blocker
+    date: "2026-12-08"
+  - text: >-
+      Resumed under CEO-agent user-delegated autonomous authority. The published
+      question ref 1 (the preflight guard defect) is answered by adopting its
+      default: fix the preflight guard in a separate change so a skipped check
+      does not fail preflightPassed (or an absent typed block records pass); do
+      not hand-edit events and do not add a typed block to force the fold. The
+      preflight-guard fix is minted separately as #473; the change-arm blockers
+      answer verb is broken (minted #474). The change-arm blockers clear path
+      clears only the blockers collection, not questions, so question ref 1 stays
+      recorded with its adopted default and needs no answer to proceed. The
+      workflow fold may stay stuck at preflight; the DoR is completed from plan
+      validate, preflight and lint change evidence. This lane remains prep-only:
+      no delivery, no sync, no PR.
+    type: decision
+    date: "2026-12-08"
+  - text: >-
+      DoR iteration 3 verdict: READY (round 3 pass; Pause Required: no). All
+      readiness findings are settled: RFIND-01..12 closed by the pass verdict and
+      the new non-blocking RFIND-13 accepted by the PM as a precision nit (PH-02
+      already declares packages/cli/src/edge.ts and PH-02-S02 includes it, so the
+      closeout write bridge is in scope). The contract is revision 25 with 9
+      criteria, 26 facts, 14 decisions, 9 obligations/proofs, 8 tests and 3
+      phases. Gate evidence: `jaiship lint change GH-410` pass (reachedStep
+      measures), `jaiship preflight GH-410` pass (7 checks, 0 misses, 6 commands
+      green including the 16-file consumer check), and `jaiship plan validate
+      GH-410` valid. The workflow fold remains at preflight because the delivered
+      guard treats a skipped typed-block check as a failed preflight; the owner
+      approved fixing that separately (#473) and DEC-12 records the decision. The
+      DoR is therefore completed from the plan validate, preflight and lint change
+      evidence, not from a pre_code_read fold completion. This lane remains
+      prep-only: no delivery, no sync, no PR.
+    type: decision
+    date: "2026-12-09"
+  - text: >-
+      Resume verification on the preserved working tree at HEAD e861bdd7e. The
+      round-3 readiness verdict is already recorded in the working events as pass
+      (event sequence 83), with RFIND-01..12 closed and the new non-blocking
+      RFIND-13 accepted by the PM (PH-02 already declares packages/cli/src/edge.ts
+      and PH-02-S02 includes it, so the closeout write bridge is in scope; the
+      PH-02-S05 path list is a precision nit). The uncommitted contract is
+      revision 25. Fresh `jaiship lint change GH-410` and `jaiship preflight
+      GH-410` pass with the same evidence, and the preserved working artifacts
+      (contract revision 25, events, readiness iteration records) are committed
+      through the phase-scoped commit primitive. The fold remains at preflight
+      because of the delivered skipped-typed-block guard defect (#473); the DoR is
+      completed on plan validate, preflight, lint change and readiness evidence,
+      with no delivery, no sync and no PR.
+    type: decision
+    date: "2026-12-09"
+  - text: >-
+      Delivery PR opened at https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/479
+      (PR #479), base main-tools, head
+      fix/GH-410/tracker-credential-missing-classification at 93476cdef. The
+      delivery implemented PH-01..PH-03 (acceptance tests, edge-seam
+      classification, docs + changeset): lint change and preflight pass, plan
+      validate valid, the branch-range gate passes (86 commits, 0 offending,
+      merge commit included), the doc-distribution/doc-conformance/error-table
+      guards pass, review rounds 1-2 pass with all 15 findings settled (DoD met),
+      and pnpm check is green (one host-load 5s flake in an untouched test that
+      passes on retry). The fold remains at preflight because #473 is not yet on
+      main-tools. CI is running on the head; the CEO verifies and merges. Delivery
+      stopped at PR-open: no merge and no authority/permission/merge-policy change.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Plan phase PH-01 complete as phase commit 4c7a6f31e (step commit
+      29ca3b11f). The acceptance author authored
+      tests/acceptance/tracker-credential.acceptance.test.ts before any coder
+      change and recorded the pre-coder red run (3 failed, 5 passed at the
+      credential-identity assertions) and `pnpm typecheck` pass. The declared
+      `jaiship commit --from-phase PH-01` refused with the delivered
+      commitlint subject-case defect; the declared set landed through the
+      phase-scoped template form (messageSource: template), no message
+      hand-composed.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Plan phase PH-02 complete across step commits ac4dd8773..d6e2ba046 (the
+      phase commit d6e2ba046 staged the five new behaviour suites; the source
+      changes landed in the S01 step commit). Verification: `pnpm typecheck`
+      pass; the declared 16-file consumer check 186 pass; the six new/updated
+      behaviour suites 42 pass; the acceptance suite 8 pass. The queue
+      reconcile credential branch was extracted into a helper above
+      createSpendCommandRuntime so the delivered TC-SPEND-032 tree invariant
+      (spend runtime source region free of credential/spawn) stays green.
+      `jaiship commit --from-phase PH-02` refused on the delivered commitlint
+      subject-case/72-char defect; the fallback template form landed it.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      Plan phase PH-03 complete as phase commit 73dc9df40 (step commits
+      ec14ce87d, 65222e830). Verification: doc-distribution-guard pass;
+      cmd-error-table-sync 118 pass; ts-publish-guard 4 pass; ts-aggregate
+      (`pnpm check`) exit 0 with no failures. Eight current-truth pages
+      reconciled (feature-blockers.md already stated the no-tracker-read fact
+      and was left unchanged) and the lockstep minor changeset added.
+      `jaiship commit --from-phase PH-03` refused on the delivered commitlint
+      subject-case/75-char defect; the fallback template form landed it.
+    type: info
+    date: "2026-12-09"
+  - text: >-
+      DELIVERY SEGMENT (append-only ledger reconciliation). The prep-only segment
+      ended at the READY head 097b2261b on 2026-12-09 and delivery started on the
+      same branch. The branch carried the delivery: step.done PH-01-S01 and
+      PH-02-S01..S07 landed at 29ca3b11f, ac4dd8773, 198ef9abe, 09ae3b05d and
+      36941f698, with PH-03-S01/S02 in the PH-03 phase commit 73dc9df40; phase
+      commits 4c7a6f31e (PH-01), d6e2ba046 (PH-02) and 73dc9df40 (PH-03). The
+      acceptance author wrote tests/acceptance/tracker-credential.acceptance.test.ts
+      before the coder (pre-coder red 3 failed/5 passed, then green 8 pass), and the
+      PH-02 consumer check ran 16 files (186 pass). Gates run so far: lint change
+      pass (reachedStep measures), preflight pass (7 checks, 0 misses), plan
+      validate valid (tier full), branch-range gate PASS (86 commits, 0 offending,
+      merge commit included), doc-distribution/doc-conformance/error-table-sync
+      guards pass, review rounds 1-2 PASS (RFIND-01..15 settled, DoD met), and
+      pnpm check green on the coder's final run; the PM's independent aggregate hit
+      one 5s host-load timeout in an out-of-diff test (privacy-literals
+      TC-PRIVACY-020, 39/39 standalone), and all 15 post-test invariant gates pass
+      individually. system_spec_update landed as 53f38ceaa (9 pages reconciled);
+      review_fix is the two PASS rounds; quality_gates is the evidence above;
+      dod_check is the DoD-met finding list. pr_creation: PR #479 at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/479, base
+      main-tools, head fix/GH-410/tracker-credential-missing-classification. The
+      workflow fold remains at preflight because the delivered skipped-typed-block
+      guard (#473) is not on main-tools; the DoR and the delivery are complete on
+      plan validate, preflight, lint change and readiness evidence (DEC-12). No
+      fold transition is claimed that the tool did not record. No merge; no
+      authority, permission, merge-policy or decision-policy change.
+    type: info
+    date: "2026-12-10"

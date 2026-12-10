@@ -11,6 +11,7 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutReadObservation,
   type CloseoutReverseDependentObservation,
+  type CredentialFailureProjection,
   type CredentialPort,
   type DeliveryRequest,
   type DeliveryStateAlias,
@@ -220,6 +221,30 @@ const numericEntity = (entityId: string): number | undefined => {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The identifier-only credential projection a resolution failure carries
+ * (GH-410): source, reason and the fixed remedy, never the material. Absent for
+ * every non-credential failure, so a payload or HTTP fault gains no projection.
+ */
+const credentialFailureProjection = (
+  failure: ProviderReadResult<unknown>,
+): CredentialFailureProjection | undefined => {
+  if (failure.ok) return undefined;
+  if (failure.code !== "config.credential.missing") return undefined;
+  if (
+    failure.source === undefined &&
+    failure.reason === undefined &&
+    failure.remedy === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(failure.source === undefined ? {} : { source: failure.source }),
+    ...(failure.reason === undefined ? {} : { reason: failure.reason }),
+    ...(failure.remedy === undefined ? {} : { remedy: failure.remedy }),
+  };
+};
 
 /** The documented "already merged" refusal prose; never a success signal itself. */
 const ALREADY_MERGED = /already\s+merged/i;
@@ -475,7 +500,13 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
   ): Promise<CloseoutReadObservation<WorkItem>> => {
     const headers = authorizedHeaders();
     if (!headers.ok) {
-      return { observation: "invalid", detail: headers.code };
+      const projection = credentialFailureProjection(headers);
+      return {
+        observation: "invalid",
+        detail: headers.code,
+        code: headers.code,
+        ...(projection === undefined ? {} : { credential: projection }),
+      };
     }
     try {
       const response = await transport.send({
@@ -560,9 +591,25 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         `${repositoryPath}/pulls?state=closed&per_page=${encodeURIComponent(String(input.limit))}&sort=updated&direction=desc`,
       );
       if (!response.ok) {
-        return response.code === "provider.payload.invalid"
-          ? { observation: "invalid", detail: response.detail }
-          : { observation: "unavailable" };
+        if (response.code === "config.credential.missing") {
+          const projection = credentialFailureProjection(response);
+          return {
+            observation: "invalid",
+            detail: response.code,
+            code: response.code,
+            ...(projection === undefined ? {} : { credential: projection }),
+          };
+        }
+        if (response.code === "provider.payload.invalid") {
+          return {
+            observation: "invalid",
+            detail: response.detail,
+            ...(response.httpStatus === 401 || response.httpStatus === 403
+              ? { code: "provider.auth.rejected" }
+              : {}),
+          };
+        }
+        return { observation: "unavailable" };
       }
       const normalized = normalizeMergedDeliveryRequestList(response.value.body, context);
       if (!normalized.ok) {
@@ -630,7 +677,15 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     listBlockedByDependents: async (input) => {
       if (mapFailure !== undefined) return invalidObservation();
       const headers = authorizedHeaders();
-      if (!headers.ok) return { observation: "invalid", detail: headers.code };
+      if (!headers.ok) {
+        const projection = credentialFailureProjection(headers);
+        return {
+          observation: "invalid",
+          detail: headers.code,
+          code: headers.code,
+          ...(projection === undefined ? {} : { credential: projection }),
+        };
+      }
       try {
         const response = await transport.send({
           url: `${baseUrl}${repositoryPath}/issues/${encodeURIComponent(input.entityId)}/dependencies/blocking?per_page=${encodeURIComponent(String(input.limit ?? CLOSEOUT_MAX_DEPENDENTS))}`,
@@ -642,6 +697,15 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         // surface: that is a provider-level gap, never an empty observed set.
         if (response.status === 404 || response.status === 410) {
           return { observation: "no-surface" };
+        }
+        // GH-410: a rejected credential is its own classified identity at the
+        // read edge, carried so the caller never folds it into a payload fault.
+        if (response.status === 401 || response.status === 403) {
+          return {
+            observation: "invalid",
+            detail: `GitHub returned HTTP ${response.status}`,
+            code: "provider.auth.rejected",
+          };
         }
         // An existing surface whose current read is unavailable (auth outage,
         // server failure, transport error) is a signal-level skip.
