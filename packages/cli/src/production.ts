@@ -9149,7 +9149,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (gate === undefined) return undefined;
         const gates = Array.isArray(gate.gates) ? gate.gates : [];
         if (gates.length === 0) return undefined;
-        return gates.every((entry) => recordOf(entry)?.verdict === "pass");
+        // A skipped check fails nothing (the preflight records `skipped` for an
+        // absent typed block, and the lint for every step after the first
+        // failure). `pass` passes; `miss`, `error`, `fail` and any unknown
+        // verdict stay non-passing, so a failed or unobserved gate never admits.
+        return gates.every((entry) => {
+          const verdict = recordOf(entry)?.verdict;
+          return verdict === "pass" || verdict === "skipped";
+        });
       };
       const latestReviewRound = (():
         | { readonly round: number; readonly pass: boolean }

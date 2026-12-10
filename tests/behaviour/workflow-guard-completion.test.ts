@@ -559,8 +559,18 @@ const E2E_PM_NOTES = (ref: string): string =>
 
 const E2E_DOCS_PAGE = "doc/spec/features/feature-merge-probe.md";
 
+/** One `change.preflight.v1` gate entry as the preflight command emits it. */
+type SeededGate = { readonly gateId: string; readonly verdict: string; readonly reason: string };
+
+const E2E_DEFAULT_PREFLIGHT_GATES: readonly SeededGate[] = [
+  { gateId: "citations", verdict: "pass", reason: "clean" },
+];
+
 /** The facts the delivered surfaces observe; there is no `phase.transition`. */
-const e2eFacts = (ref: string): string =>
+const e2eFacts = (
+  ref: string,
+  preflightGates: readonly SeededGate[] = E2E_DEFAULT_PREFLIGHT_GATES,
+): string =>
   [
     seedLine(ref, 1, "capsule.opened", "contract", {
       contractVersion: "delivery.capsule.v1",
@@ -577,7 +587,7 @@ const e2eFacts = (ref: string): string =>
     seedLine(ref, 4, "gate.outcome", "verify", {
       gateSet: "change.preflight.v1",
       headSha: "0".repeat(40),
-      gates: [{ gateId: "citations", verdict: "pass", reason: "clean" }],
+      gates: preflightGates,
     }),
     stepDone(ref, 5, "PH-01-S01"),
     seedLine(ref, 6, "step.done", "step", {
@@ -614,7 +624,10 @@ const E2E_GITHUB_TRANSPORT = {
   },
 };
 
-const buildE2eProbe = (ref: string): E2eProbe => {
+const buildE2eProbe = (
+  ref: string,
+  seed: { readonly events?: string } = {},
+): E2eProbe => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   process.env.GIT_AUTHOR_NAME = "GH-436 fixture";
@@ -643,7 +656,7 @@ const buildE2eProbe = (ref: string): E2eProbe => {
   mkdirSync(join(repo, folder), { recursive: true });
   writeFileSync(join(repo, folder, `chg-${ref}-contract.yaml`), E2E_CONTRACT(ref), "utf8");
   writeFileSync(join(repo, folder, `chg-${ref}-pm-notes.yaml`), E2E_PM_NOTES(ref), "utf8");
-  writeFileSync(join(repo, folder, "events.jsonl"), e2eFacts(ref), "utf8");
+  writeFileSync(join(repo, folder, "events.jsonl"), seed.events ?? e2eFacts(ref), "utf8");
   mkdirSync(join(repo, "src"), { recursive: true });
   writeFileSync(join(repo, "src/one.ts"), "export const one = 1;\n", "utf8");
   writeFileSync(join(repo, "src/three.ts"), "export const three = 3;\n", "utf8");
@@ -773,5 +786,142 @@ describe("TC-43b the tool records every completion from intake to pr on facts al
     expect(dataOf(again).state).toBe("pr");
     expect(dataOf(again).completed).toBeUndefined();
     expect(eventsOf(probe.root, E2E_REF).length).toBe(settled);
+  }, 180_000);
+});
+
+// ---------------------------------------------------------------------------
+// TC-43c (GH-473, AC-01..AC-04; PROOF-01..PROOF-04) — the preflight guard
+// treats a skipped check as non-failing while a miss still refuses.
+//
+// The seed carries a full `change.preflight.v1` gate outcome with all seven
+// check ids the preflight command emits. Intake and contract are driven to
+// completion so the fold sits at `preflight`; the third `workflow next` runs
+// the real admission preflight (which writes no gate outcome) and then the
+// folded guard reads the seeded outcome. A skipped typed-block entry must admit
+// beside a passing one; a missed typed-block, or a miss on any other check,
+// must refuse and record nothing.
+// ---------------------------------------------------------------------------
+
+const PREFLIGHT_CHECK_IDS = [
+  "citations",
+  "versions",
+  "commands",
+  "literals",
+  "gates",
+  "obligations",
+  "typed-block",
+] as const;
+
+type PreflightCheckId = (typeof PREFLIGHT_CHECK_IDS)[number];
+
+/** Every one of the seven checks, each `pass` unless the case overrides it. */
+const preflightGates = (
+  overrides: Partial<Record<PreflightCheckId, string>>,
+): readonly SeededGate[] =>
+  PREFLIGHT_CHECK_IDS.map((gateId) => {
+    const verdict = overrides[gateId] ?? "pass";
+    return {
+      gateId,
+      verdict,
+      reason: verdict === "pass" ? "clean" : `${gateId}.${verdict}`,
+    };
+  });
+
+/** Drive intake and contract to completion so the fold sits at `preflight`. */
+const advanceToPreflight = async (probe: E2eProbe, ref: string): Promise<void> => {
+  const leavesIntake = await runE2e(probe, ["workflow", "next", ref]);
+  expect(leavesIntake.exitCode).toBe(0);
+  expect(dataOf(leavesIntake).state).toBe("contract");
+  const leavesContract = await runE2e(probe, ["workflow", "next", ref]);
+  expect(leavesContract.exitCode).toBe(0);
+  expect(dataOf(leavesContract).state).toBe("preflight");
+};
+
+describe("TC-43c the preflight guard admits a skipped check and refuses a miss", () => {
+  test("a seeded typed-block verdict skipped with every other check pass completes the preflight state and prints pre_code_read", async () => {
+    const ref = E2E_REF;
+    const probe = buildE2eProbe(ref, {
+      events: e2eFacts(ref, preflightGates({ "typed-block": "skipped" })),
+    });
+    await advanceToPreflight(probe, ref);
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await runE2e(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toEqual({
+      state: "preflight",
+      verdict: "pass",
+      ordinal: expect.any(Number),
+    });
+    expect(data.state).toBe("pre_code_read");
+
+    const events = eventsOf(probe.root, ref);
+    expect(events.length).toBe(before + 1);
+    const appended = events[events.length - 1];
+    expect(appended?.kind).toBe("phase.transition");
+    expect(appended?.writer).toBe("phase");
+    expect(appended?.payload).toEqual({
+      phaseId: "preflight",
+      operation: "complete",
+      outcome: "landed",
+    });
+  }, 180_000);
+
+  test("a seeded typed-block verdict pass with every other check pass completes the preflight state and prints pre_code_read", async () => {
+    const ref = E2E_REF;
+    const probe = buildE2eProbe(ref, {
+      events: e2eFacts(ref, preflightGates({ "typed-block": "pass" })),
+    });
+    await advanceToPreflight(probe, ref);
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await runE2e(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toEqual({
+      state: "preflight",
+      verdict: "pass",
+      ordinal: expect.any(Number),
+    });
+    expect(data.state).toBe("pre_code_read");
+
+    const events = eventsOf(probe.root, ref);
+    expect(events.length).toBe(before + 1);
+    expect(events[events.length - 1]?.kind).toBe("phase.transition");
+  }, 180_000);
+
+  test("a seeded typed-block verdict miss refuses, records no completion and the state stays preflight", async () => {
+    const ref = E2E_REF;
+    const probe = buildE2eProbe(ref, {
+      events: e2eFacts(ref, preflightGates({ "typed-block": "miss" })),
+    });
+    await advanceToPreflight(probe, ref);
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await runE2e(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toBeUndefined();
+    expect(data.state).toBe("preflight");
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+    expect(dataOf(await runE2e(probe, ["workflow", "status", ref])).state).toBe("preflight");
+  }, 180_000);
+
+  test("a seeded citations verdict miss with typed-block pass refuses, records no completion and the state stays preflight", async () => {
+    const ref = E2E_REF;
+    const probe = buildE2eProbe(ref, {
+      events: e2eFacts(ref, preflightGates({ citations: "miss", "typed-block": "pass" })),
+    });
+    await advanceToPreflight(probe, ref);
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await runE2e(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toBeUndefined();
+    expect(data.state).toBe("preflight");
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+    expect(dataOf(await runE2e(probe, ["workflow", "status", ref])).state).toBe("preflight");
   }, 180_000);
 });
