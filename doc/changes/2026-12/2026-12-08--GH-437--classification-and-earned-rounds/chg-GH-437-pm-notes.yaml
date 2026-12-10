@@ -357,6 +357,22 @@ notes:
       command; nothing is written by the read."
     type: info
     date: "2026-12-10"
+  - text: "PH-06 landed after the park-and-reboot recovery: cd566ef24 carries the whole
+      mutation family (the obligation contract, the pure mutate domain, the CLI command
+      and text output, the host mutation runner, the entrypoint mount, the fortieth
+      prompt-required name, the M6 reference page and the wide help/mounting/inventory
+      sweep: 46 files, +753/-335), and d54406c6a records PH-06-S03 (S01 and S02 were
+      already recorded before the park). Gates: the 16-file pin battery 141 pass,
+      help-guide coverage clean, pnpm typecheck exit 0. One gate red was ours and is
+      fixed: the new option text hardcoded the data directory, which broke the
+      two-binary help parity test; the delivered text now says 'the repository's
+      mutation directory' because the directory is the fixed constant
+      .jaiship/mutation for both identities and renderHelp does not template option
+      descriptions, while the reference page keeps the concrete path. The WIP left by
+      the park was reconciled, not reset: 44 modified and 2 untracked files all landed
+      in the one phase commit, and no file was dropped."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)

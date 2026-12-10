@@ -26,7 +26,7 @@ Repo-local OpenCode agents, commands, and skills.
 - CLI prefix: every lifecycle command is a subcommand of the repository's configured product CLI (in this repository `jaiship`), run from the repository root; a definition states the binary once in its `<cli_invocation>` block and writes `jaiship <family> <verb>` for every invocation. A harness slash command (`/review`, `/commit`, `/run-plan`) is not a CLI verb.
 - Read path: a role reads `jaiship context bundle <ref> --for <role> [--phase <PH-nn>]` and fetches one missing section with `jaiship context get <ref> --section <id> --role <role>`; a definition never instructs a whole-contract read.
 - Lifecycle: the state is the fold over the change's events. A transition is recorded by the tool when its guard passes, the only lifecycle write is `jaiship workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>`, and no definition instructs a typed completion.
-- Findings: a reader records each finding with `jaiship review finding add`, closes its round with `jaiship review verdict`, and earns a further round only through `jaiship review rounds allowed`; the coder commits a phase with `jaiship commit <ref> --from-phase <PH-nn>`.
+- Findings: a reader records each finding with `jaiship review finding add`, closes its round with `jaiship review verdict`, and earns a further round only through `jaiship review rounds allowed`; the reviewer requests mutation with `jaiship obligation mutate <ref> --id PROOF-<nn> --role reviewer`, which runs the obligation in a copy and records a host-local result; the coder commits a phase with `jaiship commit <ref> --from-phase <PH-nn>`.
 - Current-state prompts: describe only current required behavior, inputs, outputs, and constraints. Keep evolution/history, old names, change-specific ticket/PR references used to narrate prompt/tool evolution or rationale, and migration rationale outside prompts; runtime tracker/PR contracts and generic examples are allowed. Runtime migration, compatibility, historical-record, or prior/current-comparison tools may state only execution-essential source and target states; express accepted aliases as current input contracts where possible.
 - Tool suites: when a workflow spans multiple tools, tune them together (contracts, arguments, outputs, delegation).
 - Hygiene: update this file whenever you add/rename/remove a tool or materially change its intent.
@@ -45,7 +45,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `bootstrapper`: run ADOS inception for new or legacy repositories
 - `ceo`: autonomous executive for ADOS delivery (Mode A) — manages the backlog, delivers tickets, verifies PM finalization, and merges approved PRs as the inner decision agent of `scripts/ceo-loop.sh`
 - `ceo-assistant`: low-cost executor for `@ceo`: one briefed task per run (research, evidence, housekeeping, tracker work) that returns a short evidence report; the CEO's access and none of its decision authority
-- `coder`: implement plan phases by writing code for a change; reads its bundle, lands every step with `step done`, confirms each phase handover, and commits each phase with `commit --from-phase`
+- `coder`: implement plan phases by writing code for a change; reads its bundle, lands every step with `step done`, confirms each phase handover, and commits each phase with `commit --from-phase`; on a light change it is the change's first reader, from a bundle that carries the ticket and the card
 - `committer`: create one Conventional Commit
 - `contract-author`: author the change contract (goal, criteria, facts, decisions, proofs, work) through the `contract` family
 - `designer`: visual design and UI implementation
@@ -56,11 +56,11 @@ Repo-local OpenCode agents, commands, and skills.
 - `image-generator`: generate AI images via text-to-image CLI
 - `image-reviewer`: analyze images, screenshots, and visual artifacts
 - `meeting-organizer`: prepare agendas and summarize meeting docs
-- `pm`: orchestrate changes; manage tickets via MCP; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`)
+- `pm`: orchestrate changes; manage tickets via MCP; confirms the flags the tool proposes and applies a review's escalation through `contract classify`; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`)
 - `pr-manager`: create/update PR/MR for branch; enriches description with ticket context via MCP
-- `readiness-reviewer`: adversarially critique change artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery; occupies the `pre_code_read` state as its reader (Definition of Ready gate)
+- `readiness-reviewer`: the pre-code reader for a flagged or phased change — reproduces the ticket's reported behavior and facts, then adversarially critiques the artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery; occupies the `pre_code_read` state as its reader (Definition of Ready gate); a light change has no pre-code reading
 - `review-feedback-applier`: classify and apply accepted review feedback from PR/MR
-- `reviewer`: review changes against spec, plan, code quality heuristics, and repo rules; records findings and the round verdict through the `review` family (local + remote modes)
+- `reviewer`: review changes against spec, plan, code quality heuristics, and repo rules; reproduces the change, requests mutation through `obligation mutate`, records the escalation a material finding earns, and adds a second seat only for `security` in round 1; records findings and the round verdict through the `review` family (local + remote modes)
 - `runner`: run commands and capture logs
 - `toolsmith`: create and tune OpenCode tooling
 
@@ -70,17 +70,17 @@ Repo-local OpenCode agents, commands, and skills.
 - `/bootstrap`: run ADOS repository inception
 - `/check`: run quality gates (no fixes)
 - `/check-fix`: run quality gates and fix failures
-- `/check-readiness`: run the Definition of Ready gate for a change (via `@readiness-reviewer`)
+- `/check-readiness`: run the Definition of Ready gate for a flagged or phased change (via `@readiness-reviewer`); a light change has no pre-code reading
 - `/commit`: create one Conventional Commit
 - `/design`: generate/update visual design assets
 - `/plan-change`: plan a change (prep context)
 - `/plan-decision`: interactive decision session (any type: architecture, product, business, technical, operating)
 - `/pr`: create/update PR/MR and sync title/description (`tmp/pr/<branch>/description.md`, via `@pr-manager`); fetches ticket context from Jira/GitHub when `workItemRef` is detected
-- `/review`: review a change vs spec/plan; findings and the round verdict land through the `review` family
+- `/review`: review a change vs spec/plan; requests mutation through `obligation mutate`, reports the escalation a material finding earns, and lands findings and the round verdict through the `review` family
 - `/review-deep`: deeper review vs spec/plan; findings and the round verdict land through the `review` family
 - `/review-decision`: independent decision challenge (delegates to `@decision-critic`)
 - `/review-remote`: review open PR/MR diff and optionally publish findings (via `@reviewer` remote mode)
-- `/run-plan`: execute an implementation plan phase by phase through the bundle, `step done` events and derived phase commits
+- `/run-plan`: execute an implementation plan phase by phase through the bundle, `step done` events and derived phase commits; a light change's bundle carries the ticket and the card
 - `/sync-docs`: reconcile system specs from a change
 - `/write-contract`: write the change contract as `@contract-author`; report the `lint change` and `preflight` verdicts
 - `/write-decision`: write a decision record (ADR/PDR/TDR/BDR/ODR) from planning context
