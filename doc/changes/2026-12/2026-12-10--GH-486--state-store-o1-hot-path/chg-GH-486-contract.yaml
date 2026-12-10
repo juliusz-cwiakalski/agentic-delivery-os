@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -55,7 +55,7 @@ facts:
   - {id: "VFACT-04", statement: "The CLI and MCP open the store with the scan driver.",
      check: {kind: "read", target: "packages/cli/src/production.ts", observed: "Every composition passes `{ driver: \"jsonl\", edge: createNodeStateEdge() }`; `production.ts` at the invoking store, the dispatch-handover store, the member-queue store and the host-index `openStore`, `packages/cli/src/edge.ts` for the audit store, and `packages/mcp/src/serve.ts` for the MCP store; no composition selects the `sqlite` driver"}}
   - {id: "VFACT-05", statement: "acquireFence makes one non-retrying attempt and refuses immediately.",
-     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "One `lockState()` pre-check and one `edge.createExclusiveFile` call; a held lock or a false create returns `state.lock.busy` at once, the edge exposes no sleep and `StateSafeLocation` carries no attempt or bound field"}}
+     check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "One `lockState()` pre-check and one `edge.createExclusiveFile` call; a held lock or a false create returns `state.lock.busy` at once, the edge exposes no sleep and `StateSafeLocation` carries no attempt or bound field"}}
   - {id: "VFACT-06", statement: "The per-change lock already declares the bounded retry shape to mirror.",
      check: {kind: "read", target: "packages/core/src/domain/change-lock.ts#acquireChangeLock", observed: "`CHANGE_LOCK_MAX_ATTEMPTS` is 8 and `CHANGE_LOCK_RETRY_MS` is 25, slept through the injected `sleep` between attempts, and the refusal carries `attempts`, `ageMs` and `overStale`"}}
   - {id: "VFACT-07", statement: "The sqlite edge and strategy are delivered but never composed for the CLI.",
