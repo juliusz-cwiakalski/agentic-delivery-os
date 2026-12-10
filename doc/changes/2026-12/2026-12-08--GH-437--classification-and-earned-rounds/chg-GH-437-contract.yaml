@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 33
+revision: 34
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -443,7 +443,7 @@ work:
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/help/prompt-required-commands.ts"
-        - "packages/cli/src/entrypoint.ts"
+        - {path: "packages/cli/src/entrypoint.ts", access: "read"}
         - "packages/core/src/contracts/index.ts"
         - "packages/core/src/domain/index.ts"
         - "packages/core/src/index.ts"
@@ -453,10 +453,10 @@ work:
         - {path: "doc/planning/oss-tooling/milestones/m6/commands/obligation.md", edit: "add"}
         - "tests/checks/reference-page-parity.test.ts"
         - "tests/checks/contract-prompt-inventory.test.ts"
-        - "tests/checks/contract-prompt-surfaces.test.ts"
+        - {path: "tests/checks/contract-prompt-surfaces.test.ts", access: "read"}
         - "tests/fixtures/help-guide/coverage.json"
         - "tests/fixtures/entrypoint/alias-baseline.json"
-        - "tests/checks/help-guide-coverage.test.ts"
+        - {path: "tests/checks/help-guide-coverage.test.ts", access: "read"}
         - "tests/structure/provider-mounting.test.ts"
         - "tests/structure/entrypoint-bin.test.ts"
         - "tests/behaviour/entrypoint-help-coverage.test.ts"
@@ -513,8 +513,8 @@ work:
         - ".ados-claude/skills/run-plan/SKILL.md"
         - "tests/checks/definition-surface.test.ts"
         - "tests/fixtures/prompt-inventory/lifecycle.json"
-        - "tests/checks/contract-prompt-surfaces.test.ts"
-        - "tests/checks/contract-agent-inventory.test.ts"
+        - {path: "tests/checks/contract-prompt-surfaces.test.ts", access: "read"}
+        - {path: "tests/checks/contract-agent-inventory.test.ts", access: "read"}
         - "tests/checks/agent-role-conformance.test.ts"
         - "doc/spec/features/feature-agents-and-commands.md"
       steps:
