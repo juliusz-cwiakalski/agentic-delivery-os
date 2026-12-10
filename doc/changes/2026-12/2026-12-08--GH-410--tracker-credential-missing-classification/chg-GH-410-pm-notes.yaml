@@ -293,3 +293,32 @@ notes:
       subject-case/75-char defect; the fallback template form landed it.
     type: info
     date: "2026-12-09"
+  - text: >-
+      DELIVERY SEGMENT (append-only ledger reconciliation). The prep-only segment
+      ended at the READY head 097b2261b on 2026-12-09 and delivery started on the
+      same branch. The branch carried the delivery: step.done PH-01-S01 and
+      PH-02-S01..S07 landed at 29ca3b11f, ac4dd8773, 198ef9abe, 09ae3b05d and
+      36941f698, with PH-03-S01/S02 in the PH-03 phase commit 73dc9df40; phase
+      commits 4c7a6f31e (PH-01), d6e2ba046 (PH-02) and 73dc9df40 (PH-03). The
+      acceptance author wrote tests/acceptance/tracker-credential.acceptance.test.ts
+      before the coder (pre-coder red 3 failed/5 passed, then green 8 pass), and the
+      PH-02 consumer check ran 16 files (186 pass). Gates run so far: lint change
+      pass (reachedStep measures), preflight pass (7 checks, 0 misses), plan
+      validate valid (tier full), branch-range gate PASS (86 commits, 0 offending,
+      merge commit included), doc-distribution/doc-conformance/error-table-sync
+      guards pass, review rounds 1-2 PASS (RFIND-01..15 settled, DoD met), and
+      pnpm check green on the coder's final run; the PM's independent aggregate hit
+      one 5s host-load timeout in an out-of-diff test (privacy-literals
+      TC-PRIVACY-020, 39/39 standalone), and all 15 post-test invariant gates pass
+      individually. system_spec_update landed as 53f38ceaa (9 pages reconciled);
+      review_fix is the two PASS rounds; quality_gates is the evidence above;
+      dod_check is the DoD-met finding list. pr_creation: PR #479 at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/479, base
+      main-tools, head fix/GH-410/tracker-credential-missing-classification. The
+      workflow fold remains at preflight because the delivered skipped-typed-block
+      guard (#473) is not on main-tools; the DoR and the delivery are complete on
+      plan validate, preflight, lint change and readiness evidence (DEC-12). No
+      fold transition is claimed that the tool did not record. No merge; no
+      authority, permission, merge-policy or decision-policy change.
+    type: info
+    date: "2026-12-10"
