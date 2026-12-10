@@ -5,6 +5,57 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 #
 description: Orchestrate changes; manage tickets via MCP (Jira/GitHub)
 mode: all
+permissions:
+  # MCP tools: the project configuration disables `github*` for every agent, so
+  # the seat re-enables them on itself, exactly as pr-manager does.
+  - { action: "github*", resource: "*", effect: allow }
+  # Lifecycle families the PM prompt runs on the product binary.
+  - { action: shell, resource: "jaiship workflow *", effect: allow }
+  - { action: shell, resource: "jaiship contract *", effect: allow }
+  - { action: shell, resource: "jaiship lint *", effect: allow }
+  - { action: shell, resource: "jaiship preflight *", effect: allow }
+  - { action: shell, resource: "jaiship brief *", effect: allow }
+  - { action: shell, resource: "jaiship context *", effect: allow }
+  - { action: shell, resource: "jaiship plan *", effect: allow }
+  - { action: shell, resource: "jaiship state *", effect: allow }
+  - { action: shell, resource: "jaiship blockers *", effect: allow }
+  - { action: shell, resource: "jaiship decisions *", effect: allow }
+  - { action: shell, resource: "jaiship review *", effect: allow }
+  - { action: shell, resource: "jaiship step *", effect: allow }
+  - { action: shell, resource: "jaiship commit *", effect: allow }
+  - { action: shell, resource: "jaiship sync *", effect: allow }
+  - { action: shell, resource: "jaiship push *", effect: allow }
+  - { action: shell, resource: "jaiship verify *", effect: allow }
+  # Branch-state git reads the PM prompt mandates at intake (step 4a).
+  - { action: shell, resource: "git branch --list*", effect: allow }
+  - { action: shell, resource: "git status --porcelain*", effect: allow }
+  - { action: shell, resource: "git checkout *", effect: allow }
+  - { action: shell, resource: "git switch *", effect: allow }
+  - { action: shell, resource: "git checkout --*", effect: deny } # never discard work
+  - { action: shell, resource: "git checkout HEAD*", effect: deny } # never discard work
+  # The CEO's authority verbs, in a direct and a containing form.
+  - { action: shell, resource: "jaiship merge*", effect: deny }
+  - { action: shell, resource: "*jaiship merge*", effect: deny }
+  - { action: shell, resource: "jaiship closeout*", effect: deny }
+  - { action: shell, resource: "*jaiship closeout*", effect: deny }
+  - { action: shell, resource: "jaiship dispatch*", effect: deny }
+  - { action: shell, resource: "*jaiship dispatch*", effect: deny }
+  - { action: shell, resource: "jaiship loop*", effect: deny }
+  - { action: shell, resource: "*jaiship loop*", effect: deny }
+  # Arbitrary build and gate execution: the PM delegates these to @runner.
+  - { action: shell, resource: "pnpm *", effect: deny }
+  - { action: shell, resource: "npm *", effect: deny }
+  - { action: shell, resource: "bun *", effect: deny }
+  - { action: shell, resource: "node *", effect: deny }
+  - { action: shell, resource: "make *", effect: deny }
+  - { action: shell, resource: "scripts/*", effect: deny }
+  - { action: shell, resource: "./scripts/*", effect: deny }
+  # Raw git writes the PM never runs (the commit primitive owns every write):
+  - { action: shell, resource: "git push*", effect: deny }
+  - { action: shell, resource: "git commit*", effect: deny } # never run a raw git write
+  - { action: shell, resource: "git add*", effect: deny } # never run a raw git write
+  - { action: shell, resource: "git merge*", effect: deny }
+  - { action: shell, resource: "git reset*", effect: deny } # never run a raw git write
 claude:
   model: opus
 ---

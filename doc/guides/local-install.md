@@ -51,6 +51,14 @@ This guide describes the operator cadence the tool exists to make possible — *
    and install from a clean checkout. Going back one step is
    `jaiship install rollback`.
 
+   The delivered `pm` definition is the one carrier of the PM seat's shell
+   policy: its `permissions` allow the lifecycle families on the installed
+   binary and the branch-state git reads, and deny the CEO's authority verbs,
+   arbitrary build and gate execution, and raw git writes. The installed
+   `agents/pm.md` therefore resolves the same list as the source. The policy is
+   a role boundary, not a sandbox: harness 2.3.2 does not contain shell, so a
+   composition or wrapper shape can evade a whole-command rule (#468).
+
 ## Admissible installation origins
 
 The install target is the running artifact **and the git checkout it resolves to**. Three origins are admitted, and one is refused on purpose:
