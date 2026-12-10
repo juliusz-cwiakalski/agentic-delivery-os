@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 35
+revision: 36
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -476,6 +476,7 @@ work:
         - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-command-policy.md"
         - "scripts/checks/help-guide-coverage.ts"
+        - "scripts/checks/new-code-naming.baseline.json"
         - "tests/behaviour/board-help.test.ts"
         - "tests/behaviour/ceremony-cli.test.ts"
         - "tests/behaviour/entrypoint-two-bins.test.ts"
@@ -501,7 +502,7 @@ work:
           action: "Record one host-local result and print it, leaving the source tree, the contract and the capsule unchanged"
           verify: [{cite: "typecheck"}]
         - id: "PH-06-S03"
-          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin; the help-coverage script and the mounting, composition and help suites that enumerate the prompt-required families move with the family"
+          action: "Mount the obligation family behind the shipped entrypoint, document it and update the prompt count, the reference page and the alias baseline, with the prompt-required count and tail, the entrypoint composition set, the events mount set, the CLI edge seam and the command-page count moving with the family and weakening no pin; the help-coverage script and the mounting, composition and help suites that enumerate the prompt-required families move with the family; a baseline entry that pins an existing persisted name is declared here rather than masked by a bracket-string access"
           verify: [{cite: "prompt-inventory"}]
       verify: [{cite: "typecheck"}, {cite: "prompt-inventory"}, {cite: "reference-pages"}]
       dependsOn: ["PH-03"]
