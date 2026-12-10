@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-437"
-revision: 31
+revision: 32
 generatedBy: "contract revise@0.1.0"
 title: "Classify by surface and earn review rounds (structured change artifacts, T4)"
 kind: "feature"
@@ -273,7 +273,7 @@ work:
         - "doc/spec/features/feature-command-policy.md"
       steps:
         - id: "PH-02-S01"
-          action: "Implement the proposal over the map, the delivered contracts' declared paths and the coverage run under the command policy, with each proposal naming its source"
+          action: "Implement the proposal over the map, the delivered contracts' declared paths and the coverage run under the command policy, with each proposal naming its source, and report a coverage-sourced proposal beside a path-sourced one rather than dropping it in the proposal merge, so a file below the declared threshold names its coverage fact even when a map pattern also matches it"
           verify: [{cite: "typecheck"}]
         - id: "PH-02-S02"
           action: "Make contract classify propose when neither --confirm nor --remove is given, write nothing, and print the correction command for each proposed flag"
@@ -384,7 +384,7 @@ work:
         - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
       steps:
         - id: "PH-04-S01"
-          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation, and render the refusal in the human output of `context bundle`, naming the uncovered ticket check, so the light reader sees it without the machine payload"
+          action: "Serve the light coder bundle with the ticket and the card and refuse a card that leaves a ticket check without an obligation, render the refusal in the human output of `context bundle`, naming the uncovered ticket check, so the light reader sees it without the machine payload, and supply the ticket read in the shipped composition, so the shipped binary carries the ticket and refuses an uncovered ticket check instead of reporting the ticket missing"
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
           action: "Keep the shape's state order parameterized so light omits pre_code_read and flagged and phased include it, and read a decision whose stored entry carries a record as phased"
@@ -405,17 +405,19 @@ work:
         - "packages/core/src/domain/review-rounds.ts"
         - "packages/core/src/domain/finding-lifecycle.ts"
         - "packages/cli/src/commands/review.ts"
+        - "packages/cli/src/production.ts"
         - {path: "tests/behaviour/review-escalation.test.ts", edit: "add"}
         - {path: "tests/behaviour/review-rounds-earned.test.ts", edit: "add"}
         - "tests/behaviour/review-finding-lifecycle.test.ts"
         - "doc/spec/features/feature-finding-lifecycle.md"
         - "doc/spec/features/feature-contract.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
       steps:
         - id: "PH-05-S01"
           action: "Report the escalated flag, its add-ons and the classify command on a material finding in design, contract, security or data"
           verify: [{cite: "typecheck"}]
         - id: "PH-05-S02"
-          action: "Record the process finding when a material code finding shows a surface the contract missed, and name no escalation for a non-material finding or a severity word"
+          action: "Record the process finding when a material code finding shows a surface the contract missed, and name no escalation for a non-material finding or a severity word, with the shipped composition supplying the unflagged-surface read from the merge-base map and the stored contract's active flags, so the process finding is reachable through the shipped binary, and with the registry's epic section recording the obligation family as delivered rather than planned"
           verify: [{cite: "typecheck"}]
         - id: "PH-05-S03"
           action: "Keep the earned-round refusal and the reviewer's request for the answer in the prompt and the review answer"
