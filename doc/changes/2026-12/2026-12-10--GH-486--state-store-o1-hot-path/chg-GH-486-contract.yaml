@@ -1,0 +1,290 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-486"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "State store hot path is O(1) append and indexed reads"
+kind: "fix"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A state append reads only a bounded ledger tail and a state read is served from a size-fresh disposable index, so append and read cost no longer grow with ledger history while the append-only JSONL ledger keeps its sequence, checksum and no-double-write guarantees; the fence is waited on by default and acquired once per command batch, and full verification is explicit."
+  docs:
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+    - "doc/guides/change-lifecycle.md"
+  scope:
+    in:
+      - "A bounded tail read in the driver edge and a tail verifier that derives the last sequence and checksum without reading the whole ledger"
+      - "An append that verifies the tail and its chain link only, then writes through the delivered atomic append path"
+      - "Full-ledger verification behind an explicit `state verify` and an optional open-time flag, never on every read or write"
+      - "A size-fresh sqlite index that serves `read` and key-prefix reads in O(result), rebuilt only when absent or stale, with the JSONL ledger as audit truth"
+      - "A bounded in-process fence wait with jitter, `--wait-ms` and `--no-wait` overrides, and `state.lock.busy` only after the bound with attempts and bound in the envelope"
+      - "A batch append used by a command's effect batch so one fence acquisition covers the batch"
+      - "Host-local telemetry for fence wait, fence hold and append duration per command"
+    interfaces:
+      - {id: "API-1", surface: "StateRuntimeEdge", impact: "modified", contract: "adds a bounded tail read, a byte-size read, a synchronous sleep and an incremental index append plus index metadata; every addition is synchronous and injected"}
+      - {id: "API-2", surface: "StateStorePort.read and StateStorePort.readRecords", impact: "modified", contract: "read serves required keys from a size-fresh index in O(result); readRecords accepts an optional key prefix so a history consumer reads only its own family; a stale or absent index triggers one verified rebuild reported as evidence"}
+      - {id: "API-3", surface: "StateStorePort.append / appendBatch", impact: "modified", contract: "append derives sequence and checksum from a bounded tail and verifies the tail's chain link; appendBatch appends every request of one batch under the already-held fence after computing each payload and checksum"}
+      - {id: "API-4", surface: "StateStorePort.acquireFence", impact: "modified", contract: "waits with jitter up to a bounded number of attempts through an injected sleeper and returns state.lock.busy only after the bound, carrying attempts and the bound in the envelope"}
+      - {id: "API-5", surface: "jaiship state verify", impact: "added", contract: "performs a full verified read and reports the evidence, and refuses state.store.torn with the record position; it repairs nothing"}
+      - {id: "API-6", surface: "the CLI's global fence-wait override", impact: "added", contract: "--wait-ms <n> bounds the in-process wait, --no-wait uses one attempt; the resolved override reaches the composed store through the entrypoint invocation fact, never through an ambient read"}
+  nonGoals:
+    - {id: "NG-01", statement: "No ledger format change: the six envelope fields, FNV-1a checksum, contiguous sequence and append-only discipline are unchanged"}
+    - {id: "NG-02", statement: "No per-repository or per-change sharding, retention or compaction; #487 owns the storage scope decision"}
+    - {id: "NG-03", statement: "No service, daemon or TDR change; #488, #489, #490 own the service"}
+    - {id: "NG-04", statement: "No merge re-land and no authority, permission or decision-policy change; #493 owns the merge re-land"}
+    - {id: "NG-05", statement: "No migration step and no rewrite of an existing ledger: an existing ledger opens and its index is built lazily on the first read that needs it"}
+    - {id: "NG-06", statement: "No change to the nine state failure codes' identities or projections; the busy envelope only carries additive attempt and bound facts"}
+criteria:
+  - {id: "AC-01", type: "property", statement: "For any ledger of 10k, 50k or 200k records, appending one record reads at most a bounded tail window whose byte extent does not grow with the ledger, the tail verifier checks the last frame's checksum and its link to the previous sequence, and the landed ledger has contiguous sequences and valid checksums throughout."}
+  - {id: "AC-02", type: "example", statement: "Given a 50k-record ledger with a current index, when `workflow status` and `brief change` run, then each completes in under 100 ms and neither reads the whole ledger file."}
+  - {id: "AC-03", type: "example", statement: "Given 20 concurrent writers on one store, when every writer appends once, then every append lands exactly once with unique contiguous sequences and no duplicate record, no writer sees state.lock.busy inside the default wait, and exactly one writer is refused state.lock.busy after the bound when the fence is held beyond it."}
+  - {id: "AC-04", type: "example", statement: "Given a tampered mid-file checksum and a truncated tail, when `state verify` runs, then it reports state.store.torn and the record position and mutates nothing; given an untouched pre-change ledger, the new binary opens it with no migration and no one-time verify and a reader returns the same values."}
+  - {id: "AC-05", type: "example", statement: "Given a command effect that appends several records, when it runs, then the counting edge port observes exactly one fence acquisition and every record's payload and checksum were computed before the fence was acquired."}
+  - {id: "AC-06", type: "example", statement: "Given a held fence, when acquireFence runs with the default bound, then it retries with jitter up to the bound and returns state.lock.busy only after it with attempts and the bound in the envelope; --wait-ms <n> changes the bound and --no-wait makes one attempt."}
+  - {id: "AC-07", type: "property", statement: "For every command that writes through the state port, one host-local telemetry entry records the fence wait, fence hold and append durations, and neither the command's exit code nor its payload changes because the telemetry entry was written or could not be."}
+  - {id: "AC-08", type: "example", statement: "Given the delivered behaviour, the current-truth state-layer spec and the state command reference state the bounded-tail append, the size-fresh indexed read, the explicit verify, the default fence wait and the host-local telemetry, and no page claims every read verifies the whole ledger."}
+facts:
+  - {id: "VFACT-01", statement: "The append path verifies the whole ledger on every append.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#appendRecord", observed: "After `requireFence`, `appendRecord` calls `verifiedState()`, takes `sequence = verified.value.records.length + 1`, appends the serialized record through `edge.appendFile`, then calls `strategy.afterAppend([...verified.value.records, record], indexPath, edge)`"}}
+  - {id: "VFACT-02", statement: "verifiedState reads and verifies the whole ledger body.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#verifiedState", observed: "`readHeader()`, then `edge.readText(ledgerPath)` of the entire file, then `verifyLedger(text, identity.schemaVersion)` over every line"}}
+  - {id: "VFACT-03", statement: "Every store read route goes through verifiedState.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#read", observed: "`read`, `readRecords` and `checkIntegrity` call `verifiedState()` on every call, and `ensureStoreArtifact` calls it whenever the guarded artifact is absent; `read` then hands `verified.value.records` to `strategy.read`, so even the sqlite strategy is fed a fully parsed ledger"}}
+  - {id: "VFACT-04", statement: "The CLI and MCP open the store with the scan driver.",
+     check: {kind: "read", target: "packages/cli/src/production.ts", observed: "Every composition passes `{ driver: \"jsonl\", edge: createNodeStateEdge() }` — `production.ts` at the invoking store, the dispatch-handover store, the member-queue store and the host-index `openStore`, `packages/cli/src/edge.ts` for the audit store, and `packages/mcp/src/serve.ts` for the MCP store; no composition selects the `sqlite` driver"}}
+  - {id: "VFACT-05", statement: "acquireFence makes one non-retrying attempt and refuses immediately.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "One `lockState()` pre-check and one `edge.createExclusiveFile` call; a held lock or a false create returns `state.lock.busy` at once, the edge exposes no sleep and `StateSafeLocation` carries no attempt or bound field"}}
+  - {id: "VFACT-06", statement: "The per-change lock already declares the bounded retry shape to mirror.",
+     check: {kind: "read", target: "packages/core/src/domain/change-lock.ts#acquireChangeLock", observed: "`CHANGE_LOCK_MAX_ATTEMPTS` is 8 and `CHANGE_LOCK_RETRY_MS` is 25, slept through the injected `sleep` between attempts, and the refusal carries `attempts`, `ageMs` and `overStale`"}}
+  - {id: "VFACT-07", statement: "The sqlite edge and strategy are delivered but never composed for the CLI.",
+     check: {kind: "read", target: ["packages/core/src/state/driver/runtime-edge.ts#loadSqlite", "packages/core/src/state/index.ts#strategyFor", "packages/core/src/state/driver/strategy.ts#createSqliteStrategy"], observed: "`loadSqlite` prefers `bun:sqlite` then `node:sqlite` and `indexAvailable` is true when one loads; `strategyFor` returns the sqlite strategy only for driver `sqlite`, which no composition selects; the sqlite `afterAppend` rewrites the whole index from every record"}}
+  - {id: "VFACT-08", statement: "The ledger format is the six-field envelope with FNV-1a and contiguous sequence.",
+     check: {kind: "read", target: "packages/core/src/state/ledger.ts", observed: "`RECORD_FIELDS` is the six-field envelope, `CHECKSUM_HEX_LENGTH` is 16, `checksumOfPayload` is FNV-1a 64-bit over the canonical payload JSON, and `verifyLedger` enforces the terminal newline, framing, contiguous sequence and checksum"}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "May a read serve values without verifying the whole ledger?", choice: "Yes, from an index whose recorded ledger byte size equals the current ledger size; full verification is explicit and also runs on every index rebuild.",
+   why: "A read that verifies the whole ledger cannot meet the latency bound; the ledger stays truth and the index is disposable.", consequences: ["A same-size in-place tamper is caught by state verify and by the next size-changing rebuild, not by every read", "The state-layer spec states the trust boundary"], status: "accepted"}
+  - {id: "DEC-02", question: "How does an append derive the next sequence without reading the ledger?", choice: "Read a bounded tail window, require a terminal newline, verify the last frame's checksum and its sequence link to the preceding frame, and append the next sequence; a ledger smaller than the window is read whole.",
+   why: "The tail carries the only facts an append needs, and the bounded window keeps the fence critical section constant.", consequences: ["An earlier corruption is detected by explicit verify or by an index rebuild, not by append", "A torn or unframed tail refuses state.store.torn before any byte lands"], status: "accepted"}
+  - {id: "DEC-03", question: "How is index staleness decided?", choice: "The index records the ledger byte size and the header schema version it was built from; a read compares the current size and rebuilds once from a verified ledger when absent or stale, reporting the rebuild as evidence.",
+   why: "Size equality is O(1) and catches every append, truncation and salvage, which are the only writes.", consequences: ["A first read over an existing ledger builds the index once", "A rebuild is the only full read on the read path"], status: "accepted"}
+  - {id: "DEC-04", question: "What is the default fence wait and how is it overridden?", choice: "A bounded attempt count with small jitter through an injected sleeper; --wait-ms <n> sets the bound and --no-wait makes one attempt, resolved at the entrypoint and injected into composition.",
+   why: "Concurrent lanes must not surface a transient busy refusals inside a normal wait, and tests must control every millisecond.", consequences: ["state.lock.busy carries attempts and the bound", "No wall clock and no ambient argv read enters the core"], status: "accepted"}
+  - {id: "DEC-05", question: "How is one fence per batch achieved?", choice: "A batch append method appends every request of an effect batch under the one acquired fence, with each payload and checksum computed before the fence is acquired.",
+   why: "A per-record acquire serialises and multiplies the critical section.", consequences: ["The batch consumer is rewired to the batch method", "A counting edge port proves one acquisition"], status: "accepted"}
+  - {id: "DEC-06", question: "Where does the per-command telemetry live?", choice: "A host-local append-only artifact beside the store, written best-effort after the command's state work, never a ledger record and never a command outcome.",
+   why: "Recording telemetry in the ledger would add a write per command and grow the very history being bounded.", consequences: ["An absent or unwritable artifact changes no exit code or payload", "The artifact is bounded by retention, not by the ledger"], status: "accepted"}
+  openQuestions: []
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Append cost is bounded by a constant tail window, not by history.", observable: "A counting edge records the bytes read by each append at 10k, 50k and 200k records.", predicate: "Every append reads at most the declared cap; the resulting ledger's sequences are contiguous and every checksum verifies.", method: "test", notProven: "That the filesystem's page cache behaves identically on every host.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The two hot read commands stay under the latency bound on a large ledger.", observable: "The in-process read measures and the counting edge's read count for workflow status and brief change over a 50k ledger.", predicate: "Each completes in under 100 ms and reads fewer than the whole ledger's bytes.", method: "test", notProven: "Host scheduling variance beyond the recorded p99.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "No double write and no spurious busy refusal under contention.", observable: "Twenty concurrent writers on one store and one writer held past the bound.", predicate: "All appends land once with unique contiguous sequences; no default-wait caller sees state.lock.busy; exactly one caller is refused after the bound.", method: "test", notProven: "A distributed filesystem's cross-host semantics.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Full verification still detects corruption and existing ledgers open unchanged.", observable: "A tampered and a truncated ledger under state verify, and a pre-change ledger read by the new binary.", predicate: "verify reports state.store.torn with the position and mutates nothing; the pre-change ledger opens without migration and returns the same values.", method: "test", notProven: "An in-place tamper that changes no byte count, which only explicit verify catches by design.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "One fence acquisition covers an effect batch.", observable: "A counting edge port's acquisition count over a multi-record batch.", predicate: "Exactly one acquisition is observed and every payload is built before it.", method: "test", notProven: "Consumer paths outside the rewired batch.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The default wait absorbs contention and the overrides change the bound.", observable: "An injected sleeper's recorded delays and the busy envelope's attempts and bound.", predicate: "The default waits to its bound and refuses only then with attempts and bound; --wait-ms changes the bound and --no-wait makes one attempt.", method: "test", notProven: "A caller that never releases the fence.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "Every writing command leaves bounded telemetry without changing its outcome.", observable: "The host-local telemetry artifact after a writing command and the command's exit and payload with the artifact unwritable.", predicate: "One entry carries wait, hold and append durations; an unwritable artifact changes no exit code or payload.", method: "test", notProven: "Telemetry on a host with no writable state root.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The current truth states the new trust boundary honestly.", observable: "The state-layer spec and the state command reference.", predicate: "Both state the bounded-tail append, the size-fresh indexed read, the explicit verify, the default wait and the telemetry, and neither claims a whole-ledger verify on every read.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/state-append-tail.test.ts", case: "append reads a bounded tail at 10k, 50k and 200k records and the ledger stays contiguous"}
+    - {id: "TC-02", path: "tests/behaviour/state-read-latency.test.ts", case: "a 50k ledger serves workflow status and brief change in under 100 ms without reading the whole file"}
+    - {id: "TC-03", path: "tests/behaviour/state-concurrency.test.ts", case: "twenty concurrent writers land every append once and one over-bound refusal is typed"}
+    - {id: "TC-04", path: "tests/behaviour/state-verify.test.ts", case: "state verify detects a tampered checksum and a truncated tail and a pre-change ledger opens unchanged"}
+    - {id: "TC-05", path: "tests/behaviour/state-batch-fence.test.ts", case: "one effect batch acquires the fence once and computes every payload first"}
+    - {id: "TC-06", path: "tests/behaviour/state-fence-wait.test.ts", case: "the default wait retries with jitter to the bound and the two overrides change it"}
+    - {id: "TC-07", path: "tests/behaviour/state-telemetry.test.ts", case: "one telemetry entry records wait, hold and append and an unwritable artifact changes no outcome"}
+    - {id: "TC-08", path: "tests/behaviour/state-spec-current-truth.test.ts", case: "the state-layer spec and the state reference state the new trust boundary and no whole-ledger verify per read"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Bound the append to a verified tail and make full verification explicit"
+      goal: "An append derives the next sequence from a bounded tail, verifies the tail's chain link, and the whole-ledger verification is available only through an explicit verify or a stale-index rebuild."
+      criteria: ["AC-01", "AC-04"]
+      paths:
+        - "packages/core/src/state/edge.ts"
+        - "packages/core/src/state/ledger.ts"
+        - "packages/core/src/state/index.ts"
+        - "packages/core/src/state/driver/runtime-edge.ts"
+        - "packages/core/src/contracts/state.ts"
+        - "packages/cli/src/commands/state.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "tests/fixtures/state/harness.ts"
+        - {path: "tests/behaviour/state-append-tail.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-verify.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the bounded tail read, byte size and synchronous sleep to the injected edge and implement the tail verifier over the last frames"
+          paths:
+            - "packages/core/src/state/edge.ts"
+            - "packages/core/src/state/driver/runtime-edge.ts"
+            - "packages/core/src/state/ledger.ts"
+            - "tests/fixtures/state/harness.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "Rewire appendRecord to the tail verifier, keep the atomic append, and expose full verification through checkIntegrity and the new state verify verb"
+          paths:
+            - "packages/core/src/state/index.ts"
+            - "packages/core/src/contracts/state.ts"
+            - "packages/cli/src/commands/state.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/help.ts"
+            - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+          verify: [{cite: "append"}]
+        - id: "PH-01-S03"
+          action: "Prove the bounded tail read and the explicit verify refusals"
+          paths:
+            - {path: "tests/behaviour/state-append-tail.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-verify.test.ts", edit: "add"}
+          verify: [{cite: "append"}, {cite: "verify"}]
+      verify: [{cite: "append"}, {cite: "verify"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Serve reads from a size-fresh index and scope history reads to their key family"
+      goal: "read and a key-prefix readRecords answer in O(result) from a size-fresh sqlite index, rebuilding only when absent or stale, and the CLI and MCP compose the indexed driver."
+      criteria: ["AC-02", "AC-04"]
+      paths:
+        - "packages/core/src/state/edge.ts"
+        - "packages/core/src/state/index.ts"
+        - "packages/core/src/state/driver/strategy.ts"
+        - "packages/core/src/state/driver/runtime-edge.ts"
+        - "packages/core/src/state/artifact-boundary.ts"
+        - "packages/core/src/state/registry.ts"
+        - "packages/core/src/state/blockers.ts"
+        - "packages/core/src/contracts/state.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/mcp/src/serve.ts"
+        - "tests/fixtures/state/harness.ts"
+        - "tests/behaviour/state-index.test.ts"
+        - {path: "tests/behaviour/state-read-latency.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add the incremental index append and the index metadata read/write to the edge and the strategy, keyed on the ledger byte size and header schema"
+          paths:
+            - "packages/core/src/state/edge.ts"
+            - "packages/core/src/state/driver/runtime-edge.ts"
+            - "packages/core/src/state/driver/strategy.ts"
+            - "packages/core/src/contracts/state.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S02"
+          action: "Serve read and a key-prefix readRecords from a size-fresh index, rebuild once when absent or stale, and move the artifact boundary and registry to prefix reads"
+          paths:
+            - "packages/core/src/state/index.ts"
+            - "packages/core/src/state/artifact-boundary.ts"
+            - "packages/core/src/state/registry.ts"
+            - "packages/core/src/state/blockers.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S03"
+          action: "Compose the indexed driver in the CLI and MCP and prove the read latency bound"
+          paths:
+            - "packages/cli/src/production.ts"
+            - "packages/mcp/src/serve.ts"
+            - "tests/behaviour/state-index.test.ts"
+            - {path: "tests/behaviour/state-read-latency.test.ts", edit: "add"}
+          verify: [{cite: "index"}, {cite: "latency"}]
+      verify: [{cite: "index"}, {cite: "latency"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Wait by default, acquire one fence per batch, and record telemetry"
+      goal: "acquireFence waits with jitter to a bound and reports it, one effect batch acquires the fence once, and each writing command leaves host-local wait, hold and append durations."
+      criteria: ["AC-03", "AC-05", "AC-06", "AC-07"]
+      paths:
+        - "packages/core/src/state/edge.ts"
+        - "packages/core/src/state/index.ts"
+        - "packages/core/src/state/driver/runtime-edge.ts"
+        - "packages/core/src/contracts/state.ts"
+        - "packages/core/src/app/queue.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "packages/cli/src/index.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/state/harness.ts"
+        - {path: "tests/behaviour/state-concurrency.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-fence-wait.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Wait with jitter in acquireFence to a bounded attempt count through the injected sleeper and carry attempts and bound in the busy envelope"
+          paths:
+            - "packages/core/src/state/index.ts"
+            - "packages/core/src/state/edge.ts"
+            - "packages/core/src/state/driver/runtime-edge.ts"
+            - "packages/core/src/contracts/state.ts"
+          verify: [{cite: "fence-wait"}]
+        - id: "PH-03-S02"
+          action: "Add the batch append and rewire one command's effect batch to it"
+          paths:
+            - "packages/core/src/state/index.ts"
+            - "packages/core/src/app/queue.ts"
+          verify: [{cite: "batch"}]
+        - id: "PH-03-S03"
+          action: "Resolve --wait-ms and --no-wait at the entrypoint and inject the override into the composed store"
+          paths:
+            - "packages/cli/src/entrypoint.ts"
+            - "packages/cli/src/index.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S04"
+          action: "Record host-local fence wait, hold and append telemetry per writing command"
+          paths:
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/state/index.ts"
+          verify: [{cite: "telemetry"}]
+        - id: "PH-03-S05"
+          action: "Prove concurrency, the single batch acquisition, the wait bound and the telemetry"
+          paths:
+            - {path: "tests/behaviour/state-concurrency.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-fence-wait.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
+          verify: [{cite: "concurrency"}, {cite: "batch"}, {cite: "fence-wait"}, {cite: "telemetry"}]
+      verify: [{cite: "concurrency"}, {cite: "batch"}, {cite: "fence-wait"}, {cite: "telemetry"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Reconcile the current truth with the new trust boundary"
+      goal: "The state-layer spec and the state command reference state the bounded-tail append, the size-fresh indexed read, the explicit verify, the default wait and the telemetry without over-claiming verification."
+      criteria: ["AC-08"]
+      paths:
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "doc/guides/change-lifecycle.md"
+        - {path: "tests/behaviour/state-spec-current-truth.test.ts", edit: "add"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Reconcile the state-layer spec, the workflow and brief pages, the state reference and the lifecycle guide, and add the current-truth test"
+          verify: [{cite: "truth"}]
+      verify: [{cite: "truth"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "append", spec: {argv: ["bun", "test", "tests/behaviour/state-append-tail.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "verify", spec: {argv: ["bun", "test", "tests/behaviour/state-verify.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "index", spec: {argv: ["bun", "test", "tests/behaviour/state-index.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "latency", spec: {argv: ["bun", "test", "tests/behaviour/state-read-latency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "concurrency", spec: {argv: ["bun", "test", "tests/behaviour/state-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "batch", spec: {argv: ["bun", "test", "tests/behaviour/state-batch-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "fence-wait", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-wait.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
