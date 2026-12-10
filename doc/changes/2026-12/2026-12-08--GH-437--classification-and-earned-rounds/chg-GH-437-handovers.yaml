@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-437"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-03"
@@ -21,3 +21,20 @@ handovers:
         bytes: 209
         runId: "step-write"
         summary: "4 step events recorded in PH-03"
+  - phase: "PH-07"
+    done:
+      - "PH-07-S01: Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
+      - "PH-07-S02: Update the agent and command inventory row that names the definitions' new surface"
+    deviations:
+      - "Admission first refused RFIND-21 on the phase's uncommitted regenerated tree; the phase files landed as e4c5a2766 and admission then passed"
+    openRisks:
+      - "The fold still reads state preflight: the recorded outcome carries typed-block skipped, so preflightPassed never reads true"
+      - "doc-conformance still pins thirty-nine families on feature-cli-entrypoint and doc/00-index; PH-08 owns them"
+    nextInputs:
+      - "the reconciled spec pages, guides, registries and reference pages PH-08 reads"
+    evidence:
+      - kind: "run"
+        digest: "d80ece0bf14ddf43b03f8999ee367b635391c4ad9d73794e87ec45c7129a8ecd"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-07"
