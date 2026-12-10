@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-474"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-751112797da90040edc17131edbf6fd5"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Repro question for the change-arm answer path"
+    owner: "owner"
+    askedAt: "2026-12-10T21:33:43.524Z"
+    expires: "2026-12-31"
+    default: "the default"
+decisions: []
