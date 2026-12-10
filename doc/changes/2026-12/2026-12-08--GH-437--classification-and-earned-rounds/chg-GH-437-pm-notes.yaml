@@ -455,6 +455,22 @@ notes:
       146 commits, 0 offending."
     type: info
     date: "2026-12-10"
+  - text: "Pull request open: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/491
+      against main-tools, head feat/GH-437/classification-and-earned-rounds at
+      b62c20ab34988b4ab6757caa156f70d44cf1e493, MERGEABLE, not draft, with the full
+      evidence body (contract revision 36, five readiness rounds, three review rounds,
+      the gate pass, the blocker and owner-gate conditions on the head). Merge authority
+      stays with the owner; the lane stops here. Tail facts: the branch was level with
+      main-tools after a merge of 23fb32100 (GH-427) whose only conflicts were two spec
+      frontmatters, resolved as the lossless union and committed as b62c20ab3 because a
+      conflicted sync cannot complete the merge itself; the push landed as
+      lanePush=pushed on that head; one CI read on the pushed head answered
+      verdict=pass, reason=ci-green, runs=24; the sync reached up-to-date with
+      consumed=false but its ledger record and the push record both failed with
+      state.write.failed under another lane's fence, so the newest recorded sync fact is
+      the earlier conflicted one while the branch is verifiably current."
+    type: info
+    date: "2026-12-10"
   - text: "PH-03 delivered (the map read in lint and in the aggregate CI check).
       PH-03-S01 added packages/core/src/domain/surface-map.ts as the pure map read
       and its two rules: a protected touch (the declaration or the protected list)
