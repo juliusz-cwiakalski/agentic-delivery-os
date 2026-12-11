@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract add@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -56,17 +56,17 @@ facts:
   - {id: "VFACT-02", statement: "The store composes the ledger, header, index, fence, documents and quarantine paths from the injected state directory.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "createStateStore derives ledger.<workspace>.jsonl, header.<workspace>.json, index.<workspace>.sqlite, fence.<workspace>.lock, documents.<workspace> and quarantine.<workspace> from identity.stateDirectory and opens them without a write"}}
   - {id: "VFACT-03", statement: "The CLI composes the invoking store with the jsonl driver and a host-local telemetry sink beside the ledger.",
-     check: {kind: "read", target: "packages/cli/src/production.ts#openStore", observed: "The invoking store is createStateStore over the jsonl driver with a telemetry sink appending to <stateDirectory>/telemetry.<workspace>.jsonl; the MCP store and the audit store have their own compositions"}}
+     check: {kind: "read", target: "packages/cli/src/production.ts#createProductionComposer", observed: "The invoking store is createStateStore over the jsonl driver with a telemetry sink appending to <stateDirectory>/telemetry.<workspace>.jsonl; the MCP store and the audit store have their own compositions"}}
   - {id: "VFACT-04", statement: "The project state root is per repository clone under the host root, and a linked worktree shares its main checkout's root.",
      check: {kind: "read", target: "packages/core/src/app/state-scope.ts#projectStateRoot", observed: "projectStateRoot(hostRoot, cloneKey) is <host root>/projects/<cloneKey>; the host root comes from the environment override or the brand default, and the marker-minted clone key is shared by a worktree and its main checkout"}}
   - {id: "VFACT-05", statement: "The Unix control transport binds only inside a verified 0700 directory and applies 0600 to the socket.",
      check: {kind: "read", target: "packages/adapters/src/daemon/unix.ts#createUnixTransport", observed: "createUnixTransport refuses a path outside the state directory, verifyDirectory refuses a directory whose mode has group or other bits, and listen chmods the socket 0600"}}
   - {id: "VFACT-06", statement: "The rendered daemon unit is Type=simple with no KillMode line, so a unit stop kills the control group.",
-     check: {kind: "read", target: "packages/core/src/domain/daemon-supervisor.ts#renderUnit", observed: "The unit is Type=simple, ExecStart=<binary> daemon start --foreground, Restart=on-failure, with no KillMode and no PartOf"}}
+     check: {kind: "read", target: "packages/core/src/domain/daemon-supervisor.ts#renderSystemdUnit", observed: "The unit is Type=simple, ExecStart=<binary> daemon start --foreground, Restart=on-failure, with no KillMode and no PartOf"}}
   - {id: "VFACT-07", statement: "Control protocol v1 is newline-delimited JSON with a 65,536-byte frame bound and a 2,000 ms response bound.",
      check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#DAEMON_MAX_FRAME_BYTES", observed: "DAEMON_MAX_FRAME_BYTES is 65536 and DAEMON_DEFAULT_RESPONSE_TIMEOUT_MS is 2000; the codec is one JSON object plus one trailing newline"}}
   - {id: "VFACT-08", statement: "acquireFence waits by default and returns state.lock.busy with attempts and bound only after the bound.",
-     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "acquireFence waits DEFAULT_FENCE_ATTEMPTS (40) attempts at a 25 ms base plus 0-10 ms jitter through edge.sleep and returns a busy envelope carrying attempts and bound after it"}}
+     check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "acquireFence waits DEFAULT_FENCE_ATTEMPTS (40) attempts at a 25 ms base plus 0-10 ms jitter through edge.sleep and returns a busy envelope carrying attempts and bound after it"}}
   - {id: "VFACT-09", statement: "The StateStorePort is the one port every CLI state read and write already routes through.",
      check: {kind: "read", target: "packages/core/src/contracts/state.ts#StateStorePort", observed: "StateStorePort declares read, readRecords, append, appendBatch, replaceDocument, acquireFence, releaseFence, fenceStatus, recoverFence, checkIntegrity, repairTornTail, salvage, readStoreArtifact and ensureStoreArtifact"}}
   - {id: "VFACT-10", statement: "The torn-tail discipline locates the first break, salvages only a terminal tail, and refuses a mid-record tear with zero mutation.",
