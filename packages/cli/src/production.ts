@@ -730,10 +730,24 @@ const CHANGE_REF_GRAMMAR = new RegExp(QUEUE_REF_PATTERN, "u");
 const changeRefNumberOf = (ref: string): string | undefined =>
   CHANGE_REF_GRAMMAR.test(ref) ? ref.slice(ref.lastIndexOf("-") + 1) : undefined;
 
+/** The commands whose state read is served from the size-fresh index (AC-02). */
+const INDEXED_READ_COMMANDS: ReadonlySet<string> = new Set(["workflow", "brief"]);
+
+/** Whether this invocation's store opts into the size-fresh indexed driver. */
+const indexedInvokingCommand = (command: string | undefined): boolean =>
+  command !== undefined && INDEXED_READ_COMMANDS.has(command);
+
 /**
  * The read/index driver a production composition selects (GH-486 PH-02): the
- * size-fresh SQLite index when the runtime provides a binding, the verified scan
- * otherwise. Both answer the same port; only the read cost differs.
+ * size-fresh SQLite index when the composition opts in and the runtime provides
+ * a binding, the verified scan otherwise. Both answer the same port; only the
+ * read cost differs.
+ *
+ * Only the hot-read commands (`workflow status`, `brief change`) opt in: their
+ * first read may build the disposable index, which is what keeps the AC-02 read
+ * under its latency bound. Every other command, and the project, member and
+ * host-index stores, stay on the verified scan, so a read-only command writes no
+ * index file and keeps its read-only invariant.
  *
  * The optional `fenceWaitMs` and `telemetry` are the invoking-store facts the
  * entrypoint's invocation fact injects (GH-486 AC-06/AC-07); every other
@@ -742,11 +756,15 @@ const changeRefNumberOf = (ref: string): string | undefined =>
 const productionStateOptions = (
   edge: ReturnType<typeof createNodeStateEdge>,
   additions: {
+    readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
 ) => ({
-  driver: edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  driver:
+    additions.indexed === true && edge.indexAvailable()
+      ? ("sqlite" as const)
+      : ("jsonl" as const),
   edge,
   ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
   ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
@@ -3062,6 +3080,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         stateDirectory,
       },
       productionStateOptions(createNodeStateEdge(), {
+        indexed: indexedInvokingCommand(invocation?.command),
         ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
         telemetry: telemetrySink,
       }),
