@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 8
-generatedBy: "contract revise@0.1.0"
+revision: 9
+generatedBy: "contract set@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -15,14 +15,14 @@ goal:
     - "doc/spec/features/feature-harness-adapters.md"
   scope:
     in:
-      - "One append-only `dispatch.lane-worktree` record per ref, written by the dispatch engine immediately after a successful worktree provisioning and before the first spawn, carrying the lane identity (ref, repository, attempt, owner, harness kind) and the worktree path plus the base ref."
+      - "One append-only `dispatch.lane-worktree` record family keyed per ref: one record is appended on each successful `mode: \"worktree\"` provisioning (a fresh create or a reuse/adoption), every record is immutable, and the newest record for the ref is the read; each record is written before the first spawn and carries the lane identity (ref, repository, attempt, owner, harness kind) and the worktree path plus the base ref."
       - "The provisioning read side: reuse from the newest lane record or else the newest worktree record, adoption of a registered worktree at the placement path that no record names when it is detached at the base tip and clean, and re-creation at a recorded path whose worktree is missing, with no destructive act and no second worktree per lane."
       - "The park-edge stop's target rule: only the lane's own exact session identity is signalled, a process whose argv declares a harness server surface is never a target, and a group signal is issued only when the target leads its own group."
       - "The park classification for a session that is already gone when the nominated profile's window opens: a closed stop answer separates an absent session from a failed signal, and an absent one parks the lane with `session-state-not-preserved` instead of appending a failed attempt."
       - "One typed recorded act at the merge command edge that releases the landed ref's standing park records after a `merged` outcome, and writes nothing on a dry run, a refused merge, or a ref with no standing park."
       - "The four behaviour suites the ticket names plus one closed-surface pin, the lockstep minor changeset for the five packages, and the five current-truth pages reconciled."
     interfaces:
-      - {id: "API-01", surface: "the durable `dispatch.lane-worktree` record kind and its payload schema", impact: "added", contract: "A new append-only record family keyed per ref, one validated payload shape carrying the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time; the newest record for a ref is the provisioned lane worktree and the family never replaces `dispatch.lane`."}
+      - {id: "API-01", surface: "the durable `dispatch.lane-worktree` record kind and its payload schema", impact: "added", contract: "A new append-only record family keyed per ref, one record appended per successful worktree provisioning and each one immutable, one validated payload shape carrying the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time; the newest record for a ref is the provisioned lane worktree and the family never replaces `dispatch.lane`."}
       - {id: "API-02", surface: "the dispatch engine's provisioning port input", impact: "modified", contract: "The port takes the attempt identity the engine minted before provisioning, so the record the engine appends after provisioning names the same attempt the session will carry; an absent port keeps the delivered in-checkout shape byte-for-byte."}
       - {id: "API-03", surface: "the park stop's terminate seam and the closed preservation answer", impact: "modified", contract: "A stop answers confirmed-and-preserved, confirmed-and-not-preserved, an absent session (nothing to signal, the session already ended), or unconfirmed (a failure that still parks nothing); only the absent answer is new, and every delivered answer keeps its meaning."}
       - {id: "API-04", surface: "the merge command runtime", impact: "modified", contract: "The runtime gains one optional release act the command calls only after a `merged` outcome; the merge transaction's own ports and its first-failure gate read are unchanged."}
