@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 17
-generatedBy: "contract revise@0.1.0"
+revision: 18
+generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
