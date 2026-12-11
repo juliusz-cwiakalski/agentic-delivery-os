@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 14
+revision: 15
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -170,7 +170,7 @@ work:
     - id: "PH-02"
       title: "Run the durable resident service over the ledger and snapshots"
       goal: "The service process acquires a single-instance lock, binds a 0600 socket in a verified 0700 host root, group-commits a writer batch into one write and one fsync, writes rebuildable snapshots at the declared cadence, keeps the torn-tail discipline, renders a KillMode=process unit, and reports telemetry."
-      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-09", "AC-11"]
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-09", "AC-11", "AC-12", "AC-13", "AC-16"]
       paths:
         - {path: "packages/core/src/contracts/state-service.ts", edit: "add"}
         - "packages/core/src/contracts/index.ts"
@@ -198,7 +198,6 @@ work:
         - {path: "tests/behaviour/state-service-telemetry.test.ts", edit: "add"}
         - "packages/adapters/package.json"
         - {path: "tests/behaviour/state-service-socket.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-lane-independence.test.ts", edit: "add"}
         - ".dependency-cruiser.cjs"
       steps:
@@ -225,7 +224,7 @@ work:
     - id: "PH-03"
       title: "Wire CLI state through the service client with fallback"
       goal: "A service-backed StateStorePort answers the same port surface, the composition chooses the service when a live service is reachable and the O(1) file path otherwise with one warning, --no-service forces the file path, a live-but-unreachable gating write is refused state.service.unavailable, and a replayed append lands nothing."
-      criteria: ["AC-06", "AC-01"]
+      criteria: ["AC-06", "AC-01", "AC-12", "AC-14"]
       paths:
         - {path: "packages/core/src/state/service/client.ts", edit: "add"}
         - {path: "packages/core/src/state/service/index.ts", edit: "add"}
@@ -239,7 +238,8 @@ work:
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/edge.ts"
         - {path: "tests/behaviour/state-service-routing.test.ts", edit: "add"}
-        - {path: "packages/mcp/src/serve.ts", edit: "add"}
+        - "packages/mcp/src/serve.ts"
+        - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Add the service-backed StateStorePort client"
@@ -261,7 +261,7 @@ work:
     - id: "PH-04"
       title: "Migrate the existing ledger and prove the acceptance targets"
       goal: "The service loads the existing ledger once with full verification, writes a verified snapshot idempotently and resumably, and the recorded measurements prove read latency, write ack, twenty clients, restart replay and no double write."
-      criteria: ["AC-07", "AC-01", "AC-03", "AC-02", "AC-04", "AC-05"]
+      criteria: ["AC-07", "AC-01", "AC-03", "AC-02", "AC-04", "AC-05", "AC-15"]
       paths:
         - {path: "packages/core/src/state/service/engine.ts", edit: "add"}
         - {path: "packages/core/src/state/service/index.ts", edit: "add"}
@@ -281,6 +281,9 @@ work:
         - id: "PH-04-S03"
           action: "Record the measured read and write percentiles and the twenty-client result"
           verify: [{cite: "cmd-ledger"}]
+        - id: "PH-04-S04"
+          action: "Compute and serve the workflow, queue, lease and park folds at the pinned sequence and prove them in tests/behaviour/state-service-folds.test.ts"
+          verify: [{cite: "cmd-ledger"}]
       verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-03"]
       handover:
@@ -298,11 +301,11 @@ work:
         - "doc/guides/change-lifecycle.md"
         - {path: ".changeset/gh-489-state-service-minor.md", edit: "add"}
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", edit: "add"}
-        - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", edit: "add"}
-        - {path: "doc/decisions/00-register.md", edit: "add"}
+        - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
+        - "doc/decisions/00-register.md"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the state, daemon, nonfunctional and command pages and the lifecycle guide with the delivered service and add the current-truth test and the changeset"
+          action: "Reconcile the state, daemon, nonfunctional and command pages and the lifecycle guide, record the DEC-08/DEC-09 TDR-0090 erratum (WAL and migration amendments) and update the 00-register.md row including the owner-acceptance status when the owner confirms it, and add the current-truth test and the changeset"
           verify: [{cite: "cmd-ledger"}]
       verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-04"]
