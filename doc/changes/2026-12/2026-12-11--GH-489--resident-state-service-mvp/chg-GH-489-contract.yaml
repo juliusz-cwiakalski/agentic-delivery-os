@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -120,13 +120,13 @@ work:
       goal: "The length-prefixed state.protocol.v1 codec and the in-memory shard engine exist: a shard loads from a ledger, answers a read at a pinned sequence, applies an append assigning sequence and checksum in memory, and projects a snapshot."
       criteria: ["AC-08", "AC-10", "AC-02"]
       paths:
-        - "packages/core/src/contracts/state-service.ts"
+        - {path: "packages/core/src/contracts/state-service.ts", edit: "add"}
         - "packages/core/src/contracts/index.ts"
-        - "packages/core/src/state/service/protocol.ts"
-        - "packages/core/src/state/service/engine.ts"
-        - "packages/core/src/state/service/index.ts"
+        - {path: "packages/core/src/state/service/protocol.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/engine.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/index.ts", edit: "add"}
         - "packages/core/src/index.ts"
-        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-protocol.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-snapshot.test.ts", edit: "add"}
       steps:
@@ -149,24 +149,24 @@ work:
       goal: "The service process acquires a single-instance lock, binds a 0600 socket in a verified 0700 host root, group-commits a writer batch into one write and one fsync, writes rebuildable snapshots at the declared cadence, keeps the torn-tail discipline, renders a KillMode=process unit, and reports telemetry."
       criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-09", "AC-11"]
       paths:
-        - "packages/core/src/contracts/state-service.ts"
+        - {path: "packages/core/src/contracts/state-service.ts", edit: "add"}
         - "packages/core/src/contracts/index.ts"
-        - "packages/core/src/state/service/engine.ts"
-        - "packages/core/src/state/service/wal.ts"
-        - "packages/core/src/state/service/lock.ts"
-        - "packages/core/src/state/service/server.ts"
-        - "packages/core/src/state/service/index.ts"
-        - "packages/core/src/app/state-service-supervisor.ts"
+        - {path: "packages/core/src/state/service/engine.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/wal.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/lock.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/server.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/index.ts", edit: "add"}
+        - {path: "packages/core/src/app/state-service-supervisor.ts", edit: "add"}
         - "packages/core/src/index.ts"
-        - "packages/adapters/src/state/service-edge.ts"
-        - "packages/adapters/src/state/service-transport.ts"
-        - "packages/adapters/src/index.ts"
-        - "packages/cli/src/commands/state-service.ts"
-        - "packages/cli/src/service-main.ts"
+        - {path: "packages/adapters/src/state/service-edge.ts", edit: "add"}
+        - {path: "packages/adapters/src/state/service-transport.ts", edit: "add"}
+        - {path: "packages/adapters/src/index.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/state-service.ts", edit: "add"}
+        - {path: "packages/cli/src/service-main.ts", edit: "add"}
         - "packages/cli/src/commands/index.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
-        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-concurrency.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-write-ack.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-restart.test.ts", edit: "add"}
@@ -199,9 +199,9 @@ work:
       goal: "A service-backed StateStorePort answers the same port surface, the composition chooses the service when a live service is reachable and the O(1) file path otherwise with one warning, --no-service forces the file path, a live-but-unreachable gating write is refused state.service.unavailable, and a replayed append lands nothing."
       criteria: ["AC-06", "AC-01"]
       paths:
-        - "packages/core/src/state/service/client.ts"
-        - "packages/core/src/state/service/index.ts"
-        - "packages/core/src/contracts/state-service.ts"
+        - {path: "packages/core/src/state/service/client.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/index.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/state-service.ts", edit: "add"}
         - "packages/core/src/contracts/index.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/entrypoint.ts"
@@ -231,12 +231,12 @@ work:
       goal: "The service loads the existing ledger once with full verification, writes a verified snapshot idempotently and resumably, and the recorded measurements prove read latency, write ack, twenty clients, restart replay and no double write."
       criteria: ["AC-07", "AC-01", "AC-03", "AC-02", "AC-04", "AC-05"]
       paths:
-        - "packages/core/src/state/service/engine.ts"
-        - "packages/core/src/state/service/index.ts"
-        - "packages/core/src/contracts/state-service.ts"
-        - "packages/cli/src/commands/state-service.ts"
+        - {path: "packages/core/src/state/service/engine.ts", edit: "add"}
+        - {path: "packages/core/src/state/service/index.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/state-service.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/state-service.ts", edit: "add"}
         - "packages/cli/src/production.ts"
-        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-migration.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
