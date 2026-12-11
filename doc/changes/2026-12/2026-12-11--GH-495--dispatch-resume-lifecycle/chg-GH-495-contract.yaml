@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 25
+revision: 26
 generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -182,7 +182,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Keep the park-edge stop inside its own lane"
-      goal: "Make the park-edge target set and the group rule refuse a shared harness server and any sibling session in every harness mode, so one lane's park cannot end another lane's session."
+      goal: "Make the park-edge target set and the group rule refuse a shared harness server and any sibling session in the only composed mode and every declared mode, by deciding the signal from the group's contents rather than the mode."
       criteria: ["AC-04"]
       paths:
         - "packages/adapters/src/harness/opencode.ts"
@@ -190,10 +190,10 @@ work:
         - "tests/behaviour/dispatch-peak-isolation.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In `packages/adapters/src/harness/opencode.ts`, exclude from the exact-identity target set every process whose argv declares the managed-service surface (`service` with `start|restart|status|stop`) or the `api` server subcommand, while `--standalone`, `run`, `--server <url>`, `session`, `--format`, `--session` and the `ticket-<REF>` title stay targets; report the target facts the seam needs. In `packages/cli/src/production.ts`, make the group signal mode-aware: in `per-invocation-private-server` signal the group the target leads with the direct-pid fallback, and in `managed-background-service` and `running-server-client` signal only the exact client pid and never its group, so a shared server inside the client's group is never reached. Observable: an injected table with the real session and shared-server argv shapes yields a signalled set equal to A's session pid, the shared server survives, and no sibling pid is signalled."
+          action: "In `packages/adapters/src/harness/opencode.ts`, exclude from the exact-identity target set every process whose argv declares the managed-service surface (`service` with `start|restart|status|stop`) or the `api` server subcommand, while `--standalone`, `run`, `--server <url>`, `session`, `--format`, `--session` and the `ticket-<REF>` title stay targets; report the target facts, including each target's process group and whether that group holds a server-shaped process. In `packages/cli/src/production.ts`, decide the signal by the group's contents, not the mode: a target whose group holds no server-shaped process gets the group signal it leads with the direct-pid fallback; a target whose group holds a server-shaped process is not group-signalled — signal the exact target pid and each non-server group member individually, so the server survives; the declared `managed-background-service` and `running-server-client` modes signal only the exact client pid. Observable: an injected table with a default-mode group that contains the shared server yields a signalled set of A's session pid plus its non-server members, the shared server survives, no sibling pid is signalled, and a clean group is still group-signalled."
           verify: [{cite: "peak-isolation"}]
         - id: "PH-02-S02"
-          action: "Extend `tests/behaviour/dispatch-peak-isolation.test.ts` with the isolation case over the real argv shapes: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; seed lane A's `--standalone run ... --session/--title` session, lane B's session, and one shared server whose argv carries `service start|restart|status|stop` or the `api` subcommand. Assert one stop call carrying A's handle, a signalled set equal to A's session pid, no signal for B's session or the server, A's park recorded, and B's delivered result unchanged; the shared-server modes signal only the exact pid. Observable: the case fails on the base because the server-shaped target or the group signal is reached, and passes once PH-02-S01 lands."
+          action: "Extend `tests/behaviour/dispatch-peak-isolation.test.ts` with the isolation case over the real argv shapes: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; seed lane A's `--standalone run ... --session/--title` default-mode session, lane B's session, and one shared server whose argv carries `service start|restart|status|stop` or the `api` subcommand, placed in lane A's own group. Assert one stop call carrying A's handle, a signalled set equal to A's session pid plus its non-server group members, no signal for B's session or the server, the shared server survives, A's park recorded, and B's delivered result unchanged; a second case seeds a clean group and asserts the group signal is issued. Observable: the server-group case fails on the base because the group signal reaches the server, and passes once PH-02-S01 lands."
           verify: [{cite: "peak-standing-park"}]
       verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}, {cite: "worktree-seam-house-style"}, {cite: "dispatch-stop"}]
       dependsOn: ["PH-01"]
@@ -247,7 +247,7 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile the five current-truth pages"
-      goal: "State the durable lane-worktree record, the lane-scoped mode-aware park-edge stop, the absent-session park and the landed-ref release on their pages, and record the new cases in the two quality test-specs; the release obligation is the lockstep changeset this change landed in PH-01, and this phase closes the spec reconciliation."
+      goal: "State the durable lane-worktree record, the lane-scoped group-content-conservative park-edge stop, the absent-session park and the landed-ref release on their pages, and record the new cases in the two quality test-specs; the release obligation is the lockstep changeset this change landed in PH-01, and this phase closes the spec reconciliation."
       criteria: ["AC-08"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
@@ -259,7 +259,7 @@ work:
         - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
       steps:
         - id: "PH-05-S01"
-          action: "On `feature-dispatch-engine.md`, state the worktree record written before the first session, the reuse precedence and the adoption arm, and replace any statement that a provisioned worktree leaves nothing durable naming it. On `feature-peak-pausing.md`, state the lane-scoped mode-aware stop with the server exclusion and the absent-session park. On `feature-merge-verify-deploy.md` and `feature-scheduling-engine.md`, state the landed-ref peak-window release and that a peak-window park no longer necessarily stands to its expiry. On `feature-harness-adapters.md`, state the target rule and the closed stop answers. Record the new park-edge isolation, dead-session park and landed-ref release cases in their coverage rows on `doc/quality/test-specs/test-spec-dispatch-engine.md` and `doc/quality/test-specs/test-spec-merge-verify-deploy.md`. Observable: `bun test tests/checks/doc-conformance.test.ts` is green and each page carries its section's statement."
+          action: "On `feature-dispatch-engine.md`, state the worktree record written before the first session, the reuse precedence and the adoption arm, and replace any statement that a provisioned worktree leaves nothing durable naming it. On `feature-peak-pausing.md`, state the lane-scoped group-content-conservative stop with the server exclusion and the absent-session park. On `feature-merge-verify-deploy.md` and `feature-scheduling-engine.md`, state the landed-ref peak-window release and that a peak-window park no longer necessarily stands to its expiry. On `feature-harness-adapters.md`, state the target rule and the closed stop answers. Record the new park-edge isolation, dead-session park and landed-ref release cases in their coverage rows on `doc/quality/test-specs/test-spec-dispatch-engine.md` and `doc/quality/test-specs/test-spec-merge-verify-deploy.md`. Observable: `bun test tests/checks/doc-conformance.test.ts` is green and each page carries its section's statement."
           verify: [{cite: "doc-conformance"}]
       verify: [{cite: "doc-conformance"}]
       dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04"]
