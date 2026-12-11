@@ -624,10 +624,7 @@ const E2E_GITHUB_TRANSPORT = {
   },
 };
 
-const buildE2eProbe = (
-  ref: string,
-  seed: { readonly events?: string } = {},
-): E2eProbe => {
+const buildE2eProbe = (ref: string, seed: { readonly events?: string } = {}): E2eProbe => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   process.env.GIT_AUTHOR_NAME = "GH-436 fixture";

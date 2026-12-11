@@ -17,6 +17,21 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      Review round 1: PASS, zero formal findings (commit aa860c29d). The
+      reviewer verified the guard fix's exact allowlist, the four TC-43c
+      cases, the four-surface adoption check, the regenerated plugin, the
+      two reconciled spec pages, all five steps, and the lockstep changeset;
+      DoD met, no open finding. The review artifact
+      code-review/review-iter-1.yaml is an untracked change-folder file the PM
+      commits. Two observations were judged non-defects: AC-05/DEC-03 say
+      "three canonical phrases" while the check asserts four clauses (the check
+      is stricter; the gating clause is also required), and
+      feature-preflight.md names miss/error but not fail because the preflight
+      status set has no fail. The review state completed and the fold is at
+      gates.
+    type: info
+    date: "2026-12-11"
+  - text: >-
       PH-03 complete. @doc-syncer reconciled doc/spec/features/
       feature-preflight.md (the gate.outcome records each check status as its
       verdict; skipped is a declared absence, never a failure; preflightPassed
