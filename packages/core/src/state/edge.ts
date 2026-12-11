@@ -52,6 +52,16 @@ export interface StateRuntimeEdge {
   now(): number;
   exists(path: string): boolean;
   readText(path: string): string;
+  /**
+   * Read at most `maxBytes` from the end of the file (GH-486 DEC-02). A file
+   * smaller than the window is read whole; an absent file reads as empty. The
+   * bounded window is what keeps an append independent of ledger history.
+   */
+  readTail(path: string, maxBytes: number): string;
+  /** The file's byte size; 0 when the file does not exist (index staleness). */
+  byteSize(path: string): number;
+  /** Synchronous sleep through the injected runtime (bounded fence wait). */
+  sleep(milliseconds: number): void;
   writeFile(path: string, text: string): void;
   appendFile(path: string, text: string): void;
   /** Exclusive create (`wx`); returns false when the path already exists. */

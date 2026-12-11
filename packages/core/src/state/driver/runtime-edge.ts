@@ -16,6 +16,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -144,6 +145,29 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
   now: () => Date.now(),
   exists: (path) => existsSync(path),
   readText: (path) => readFileSync(path, "utf8"),
+  readTail: (path, maxBytes) => {
+    if (maxBytes <= 0 || !existsSync(path)) return "";
+    const size = statSync(path).size;
+    if (size <= maxBytes) return readFileSync(path, "utf8");
+    const descriptor = openSync(path, "r");
+    try {
+      const buffer = Buffer.alloc(maxBytes);
+      let offset = 0;
+      while (offset < maxBytes) {
+        const read = readSync(descriptor, buffer, offset, maxBytes - offset, size - maxBytes + offset);
+        if (read <= 0) break;
+        offset += read;
+      }
+      return buffer.subarray(0, offset).toString("utf8");
+    } finally {
+      closeSync(descriptor);
+    }
+  },
+  byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
+  sleep: (milliseconds) => {
+    if (milliseconds <= 0) return;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+  },
   writeFile: (path, text) => {
     writeGuarded(() => writeFileSync(path, text));
     ensureMode(path, "file");

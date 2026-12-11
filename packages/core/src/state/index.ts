@@ -45,8 +45,11 @@ import {
   analyzeTear,
   buildRecord,
   buildSalvageRecord,
+  checksumOfPayload,
+  parseRecordLine,
   serializeRecord,
   verifyLedger,
+  type TornTailVariant,
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
 
@@ -244,9 +247,30 @@ export type StateStoreOptions = {
   readonly edge: StateRuntimeEdge;
   /** Injected staleness window for fences; never read from a wall clock. */
   readonly staleFenceMs?: number;
+  /**
+   * Run the whole-ledger verification once at construction (GH-486 AC-04,
+   * PROOF-10). Absent by default: construction reads no record, and full
+   * verification stays explicit (`checkIntegrity`, `state verify`). A torn or
+   * schema-mismatched ledger then refuses at construction.
+   */
+  readonly verifyOnOpen?: boolean;
 };
 
 const DEFAULT_STALE_FENCE_MS = 30_000;
+
+/**
+ * The declared ceiling for the bytes one append reads back (AC-01, DEC-02):
+ * 256 KiB. The append reads a suffix of the ledger, never the whole body.
+ */
+const APPEND_READ_CAP_BYTES = 256 * 1024;
+
+/**
+ * The tail window an append reads. It sits a small reserve below the declared
+ * cap so the in-flight fence/header reads that accompany the append still keep
+ * the whole operation within the 256 KiB ceiling; the window itself is constant
+ * and independent of ledger size.
+ */
+const APPEND_TAIL_WINDOW_BYTES = APPEND_READ_CAP_BYTES - 4 * 1024;
 
 const ok = <T>(value: T): StateResult<T> => ({ ok: true, value });
 
@@ -264,6 +288,74 @@ const writeFailure = (error: unknown, path: string, record?: number): StateResul
   return isStorageExhaustion(error)
     ? fail("state.storage.exhausted", location)
     : fail("state.write.failed", location);
+};
+
+/**
+ * The verdict of a bounded-tail verification (GH-486 DEC-02): the tail carries
+ * only the facts an append needs. The last frame must frame, checksum and link
+ * to its immediately preceding sequence; earlier corruption is explicit verify's
+ * concern. `position` is the 1-based absolute record position of the last frame.
+ */
+type TailVerification =
+  | { readonly status: "empty" }
+  | { readonly status: "verified"; readonly lastSequence: number }
+  | { readonly status: "torn"; readonly variant: TornTailVariant; readonly position: number }
+  | { readonly status: "schema"; readonly position: number; readonly version: string };
+
+/** The last parseable frame's recorded sequence in a run of complete lines. */
+const lastParsedSequence = (lines: readonly string[]): number => {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const record = parseRecordLine(lines[index] as string);
+    if (record !== undefined) return record.sequence;
+  }
+  return 0;
+};
+
+/**
+ * Verify the bounded tail of the ledger (GH-486 AC-01, DEC-02).
+ *
+ * The window may begin mid-frame, so the first complete line is ignored for
+ * framing; the last complete line is the frame the next sequence derives from.
+ * A missing terminal newline refuses as a truncated tail; a bad checksum or a
+ * broken sequence link refuses as torn, with the absolute record position.
+ */
+const verifyLedgerTail = (tail: string, schemaVersion: string): TailVerification => {
+  if (tail.length === 0) return { status: "empty" };
+  if (!tail.endsWith("\n")) {
+    const lastNewline = tail.lastIndexOf("\n");
+    const complete = lastNewline < 0 ? "" : tail.slice(0, lastNewline + 1);
+    const lines = complete.length === 0 ? [] : complete.slice(0, -1).split("\n");
+    return { status: "torn", variant: "truncated-tail", position: lastParsedSequence(lines) + 1 };
+  }
+  const lines = tail.slice(0, -1).split("\n");
+  const lastLine = lines[lines.length - 1];
+  const last = lastLine === undefined ? undefined : parseRecordLine(lastLine);
+  if (last === undefined) {
+    return {
+      status: "torn",
+      variant: "framing",
+      position: lastParsedSequence(lines.slice(0, -1)) + 1,
+    };
+  }
+  // The immediately preceding complete frame carries the link target. Its
+  // absence is only valid for the first recorded frame (sequence 1).
+  const previousLine = lines.length >= 2 ? lines[lines.length - 2] : undefined;
+  const previous = previousLine === undefined ? undefined : parseRecordLine(previousLine);
+  const position = previous === undefined ? last.sequence : previous.sequence + 1;
+  if (last.schemaVersion !== schemaVersion) {
+    return { status: "schema", position, version: last.schemaVersion };
+  }
+  if (last.checksum !== checksumOfPayload(last.payload)) {
+    return { status: "torn", variant: "checksum", position };
+  }
+  if (previous !== undefined) {
+    if (last.sequence !== previous.sequence + 1) {
+      return { status: "torn", variant: "sequence-gap", position };
+    }
+  } else if (last.sequence !== 1) {
+    return { status: "torn", variant: "sequence-gap", position: last.sequence };
+  }
+  return { status: "verified", lastSequence: last.sequence };
 };
 
 const encodeSegment = (value: string): string => encodeURIComponent(value);
@@ -397,7 +489,7 @@ export const createStateStore = (
     return undefined;
   };
 
-  const failure = openFailure();
+  let failure = openFailure();
 
   const baseEvidence = (records: readonly StateRecord[]): StateReadEvidence => ({
     storePath: ledgerPath,
@@ -453,6 +545,14 @@ export const createStateStore = (
     return ok({ records: verification.records, evidence: baseEvidence(verification.records) });
   };
 
+  // The optional open-time verify (GH-486 AC-04, PROOF-10): a torn or
+  // schema-mismatched ledger refuses at construction, never on the first read.
+  // Absent, construction reads no record.
+  if (failure === undefined && options.verifyOnOpen === true) {
+    const opened = verifiedState();
+    if (!opened.ok) failure = opened.error;
+  }
+
   const lockState = (): { held: boolean; stale: boolean; token?: string } => {
     if (!edge.exists(fencePath)) return { held: false, stale: false };
     let parsed: unknown;
@@ -493,9 +593,19 @@ export const createStateStore = (
   ): StateResult<StateRecord> => {
     const fence = requireFence(handle);
     if (!fence.ok) return fence;
-    const verified = verifiedState();
-    if (!verified.ok) return verified;
-    const sequence = verified.value.records.length + 1;
+    const header = readHeader();
+    if (!header.ok) return header;
+    // GH-486 AC-01/DEC-02: derive the next sequence from a bounded tail, never
+    // the whole ledger. An absent ledger is an empty store (sequence 1).
+    const tail = edge.exists(ledgerPath) ? edge.readTail(ledgerPath, APPEND_TAIL_WINDOW_BYTES) : "";
+    const verification = verifyLedgerTail(tail, identity.schemaVersion);
+    if (verification.status === "schema") {
+      return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
+    }
+    if (verification.status === "torn") {
+      return torn(ledgerPath, verification.position);
+    }
+    const sequence = verification.status === "empty" ? 1 : verification.lastSequence + 1;
     const record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
     try {
       ensureRoot();
@@ -508,7 +618,10 @@ export const createStateStore = (
     // here simulates a writer dying before the fence is released (TC-015), so
     // it must escape rather than be reported as `not_landed`.
     edge.raiseFault("append-after-flush");
-    strategy.afterAppend([...verified.value.records, record], indexPath, edge);
+    // The landed record alone is what the append may project: the scan kind
+    // needs no projection, and the sqlite index is brought to a bounded
+    // incremental append in GH-486 PH-02 (a stale index still rebuilds on read).
+    strategy.afterAppend([record], indexPath, edge);
     return ok(record);
   };
 
