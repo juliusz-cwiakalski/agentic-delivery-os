@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
 revision: 7
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -259,7 +259,7 @@ work:
     - {name: "merge-landing", spec: {argv: ["bun", "test", "tests/behaviour/merge-landing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The record is appended after the worktree is created, so a kill inside that one-write window leaves an unrecorded worktree.", mitigation: "The adoption arm reuses an unrecorded worktree that is registered, detached at the base tip and clean, so no interleaving of the crash between creation and the record poisons the retry; the production case seeds both the recorded and the unrecorded shape."}
