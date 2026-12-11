@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract add@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -76,6 +76,8 @@ decisions:
    why: "A per-record acquire serialises and multiplies the critical section.", consequences: ["The batch consumer is rewired to the batch method", "A counting edge port proves one acquisition"], status: "accepted"}
   - {id: "DEC-06", question: "Where does the per-command telemetry live?", choice: "A host-local append-only artifact beside the store, written best-effort after the command's state work, never a ledger record and never a command outcome.",
    why: "Recording telemetry in the ledger would add a write per command and grow the very history being bounded.", consequences: ["An absent or unwritable artifact changes no exit code or payload", "The artifact is bounded by retention, not by the ledger"], status: "accepted"}
+  - {id: "DEC-07", question: "How is an obligation joined to the test that proves it?", choice: "Each obligation's cited test must exercise exactly its predicate. Evidence that needs a second, different test is a second obligation (PROOF-09 for append latency, PROOF-10 for the open-time flag), never an added clause on an obligation whose cited test cannot show it.",
+   why: "The expected-red acceptance tests are read-only inputs, so an obligation whose predicate names evidence its cited test cannot show reads as unproven at DoD (RFIND-08).", consequences: ["PROOF-01 keeps the tail cap, contiguity and checksum predicate", "PROOF-04 keeps torn detection, zero mutation and the pre-change open", "PROOF-09 and PROOF-10 own the latency and open-time evidence"], status: "accepted"}
   openQuestions: []
 proofs:
   obligations:
