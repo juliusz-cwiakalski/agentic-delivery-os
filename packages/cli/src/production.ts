@@ -762,9 +762,7 @@ const productionStateOptions = (
   } = {},
 ) => ({
   driver:
-    additions.indexed === true && edge.indexAvailable()
-      ? ("sqlite" as const)
-      : ("jsonl" as const),
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
   edge,
   ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
   ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
