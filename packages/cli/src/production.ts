@@ -10348,6 +10348,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       review: reviewRuntime,
       obligation: obligationRuntime,
       state: {
+        store,
         repairedBy: "pm",
         readFile: (path) => {
           try {

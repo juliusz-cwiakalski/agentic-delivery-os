@@ -29,7 +29,7 @@ import type {
   StateApplyOutcome,
   StateApplyRequest,
 } from "@delivery-os/core";
-import type { ChangeCommitRequest, ChangeLockPort } from "@delivery-os/core/contracts";
+import type { ChangeCommitRequest, ChangeLockPort, StateStorePort } from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 
@@ -71,6 +71,12 @@ export type StateCommandRuntime = {
    * transaction with a classified invocation.
    */
   readonly apply?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
+  /**
+   * The invoking composition's store (GH-486 API-5): `state verify` performs the
+   * explicit whole-ledger verification over it. Absent refuses the verb with a
+   * classified invocation.
+   */
+  readonly store?: StateStorePort;
 };
 
 const invocationFailure = (summary: string) => ({
@@ -192,6 +198,47 @@ const applyHandler = async (
   return { data: { arm: "change", verb: "apply", ...outcome.report } };
 };
 
+/**
+ * The explicit whole-ledger verification (GH-486 API-5, AC-04).
+ *
+ * `state verify [--json]` takes no work-item reference: it verifies the store
+ * the invoking composition resolves for the working directory, the same store
+ * the other state-family verbs open. It reads and reports; it repairs nothing.
+ */
+const verifyHandler = (
+  runtime: StateCommandRuntime,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  if (positionals.length > 1) {
+    return invocationFailure("state verify takes no work-item reference");
+  }
+  if (runtime.store === undefined) {
+    return invocationFailure("the state verify runtime is not configured");
+  }
+  const integrity = runtime.store.checkIntegrity();
+  if (!integrity.ok) {
+    const position = integrity.error.location.record;
+    const summary =
+      position === undefined
+        ? `state verify: ${integrity.error.code}`
+        : `state verify: ${integrity.error.code} at record ${position}`;
+    return {
+      error: { kind: integrity.error.kind, code: integrity.error.code, summary },
+    };
+  }
+  const evidence = integrity.value.evidence;
+  return {
+    data: {
+      arm: "state",
+      verb: "verify",
+      store: evidence.storePath,
+      records: evidence.recordCount,
+      verifiedEmpty: evidence.verifiedEmpty,
+      verification: evidence.verification,
+    },
+  };
+};
+
 const repairHandler = async (
   runtime: StateCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -298,6 +345,10 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       };
       return `state apply (change arm) ${String(record.changeRef ?? "")}: ${String(record.operations ?? 0)} operation(s), ${String(record.events ?? 0)} event(s)`;
     }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "verify") {
+      const record = data as { readonly records?: unknown };
+      return `state verify (state arm): ${String(record.records ?? 0)} record(s) verified`;
+    }
     if (typeof data === "object" && data !== null && "commitSha" in data) {
       return `state repair (change arm) ${String((data as { file?: unknown }).file ?? "")}`;
     }
@@ -307,6 +358,7 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
-    return invocationFailure("state requires: repair, migrate, apply");
+    if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
+    return invocationFailure("state requires: repair, migrate, apply, verify");
   },
 });

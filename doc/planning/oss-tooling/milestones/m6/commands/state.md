@@ -11,7 +11,9 @@ and it restores the canonical emission without changing a parsed value.
 specification, test plan, plan and ledger to one contract, in one commit after
 a backup commit, and refuses to drop content. `state apply <ref> --from-file
 <ops.yaml>` applies an ordered operations list as one transaction, one commit
-and one event per operation.
+and one event per operation. `state verify [--json]` performs the explicit
+whole-ledger verification of the invoking composition's store and refuses a
+torn ledger with the record position, mutating nothing.
 
 ## Help and version
 
@@ -26,13 +28,16 @@ jaiship --version
 jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
 jaiship state apply <ref> --from-file <ops.yaml>
+jaiship state verify [--json]
 ```
 
-One work-item reference per verb. `repair` takes one `--file` value, `migrate`
-the additive boolean `--dry-run`, and `apply` one `--from-file` value and no
-other flag. A missing or malformed reference, a missing required flag, or an
-undeclared flag is the delivered `fallback.invocation` refusal. The global
-`--json`, `--verbose` and `--pretty` flags are accepted.
+One work-item reference per write verb. `repair` takes one `--file` value,
+`migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
+and no other flag. `verify` takes no reference: it verifies the store the
+invoking composition resolves for the working directory. A missing or malformed
+reference, a missing required flag, an undeclared flag, or a reference supplied
+to `verify` is the delivered `fallback.invocation` refusal. The global `--json`,
+`--verbose` and `--pretty` flags are accepted.
 
 ## Inputs
 
@@ -90,6 +95,19 @@ decides one of four outcomes:
 - Finding identifiers are allocated from the next free `RFIND-<nn>` in operation order. The contract operation then runs through the delivered write transaction, every event is appended, and one commit lands with the derived subject `docs(<ref>): apply <n> operations`.
 - A failure after a write restores the capsule and the contract bytes, so ten findings never land as six. The report carries the operation count, the appended event count, the commit SHA, the contract revision and the allocated identifiers.
 
+`state verify` reads the invoking composition's store and performs the explicit
+whole-ledger verification:
+
+- Every frame is checked for framing, terminal completeness, contiguous
+  sequence and checksum. A torn or schema-mismatched ledger refuses with
+  `state.store.torn` or `state.schema.mismatch` and, for a torn ledger, names
+  the record position; nothing is written or repaired.
+- A healthy ledger (including a pre-change ledger opened with no migration)
+  reports its record count and the verification classes it applied.
+- This is the only read path that verifies the whole ledger besides an index
+  rebuild; an append reads only a bounded tail and a size-fresh indexed read
+  serves without a whole-ledger verification (GH-486).
+
 ## Supersession
 
 `doc/planning/oss-tooling/milestones/m1/commands/state.md` states "the `state`
@@ -104,8 +122,12 @@ A landed repair is success data (the file, the outcome, the preserved-values
 marker and the commit SHA). A migration is success data (the mapping, one commit
 after the backup SHA, the written files and the byte count; `--dry-run` returns
 the mapping with zero bytes). An apply is success data (the operation count, the
-event count, the commit SHA, the revision and the allocated identifiers). The
-`change.*` refusals project as the delivered user-validation class at exit 1.
+event count, the commit SHA, the revision and the allocated identifiers). A
+verify is success data (the store path, the record count and the verification
+classes), and a torn ledger is the `state.store.torn` refusal with the record
+position. The `change.*` refusals project as the delivered user-validation class
+at exit 1; the `state.*` refusals project as the platform-provider class at
+exit 2.
 
 ## Related
 
