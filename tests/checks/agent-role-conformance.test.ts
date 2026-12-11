@@ -118,4 +118,23 @@ describe("coordination role conformance", () => {
     expect(prManager).toContain("`commit` primitive");
     expect(prManager).toContain("push");
   });
+
+  test("the pre-code reader reproduces the ticket and the reviewer mutates through the obligation family", () => {
+    expect(readiness).toContain("light change");
+    expect(readiness).toContain("reproduce");
+    expect(readiness).toContain(
+      "review rounds allowed <workItemRef> --reader pre-code-reader --round <n>",
+    );
+    expect(reviewer).toContain("obligation mutate <workItemRef> --id PROOF-<nn>");
+    expect(reviewer).toContain("--role reviewer");
+    expect(reviewer).toContain("source tree, the contract and the capsule stay unchanged");
+  });
+
+  test("the second reviewer seat is round-one security-only on a distinct model", () => {
+    expect(reviewer).toContain("round 1 only for a change whose flags include `security`");
+    expect(reviewer).toContain("resolved model value is equal");
+    expect(pm).toContain("second reviewer seat");
+    expect(pm).toContain("only in round 1");
+    expect(pm).toContain("naming the seat rows");
+  });
 });

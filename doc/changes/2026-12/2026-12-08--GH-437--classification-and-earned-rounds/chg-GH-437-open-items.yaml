@@ -1,0 +1,29 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-437"
+revision: 4
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-d6a35f08f8f737fe8284c1a0b9f3704a"
+  outcome: "applied"
+blockers:
+  - ref: 2
+    text: "The preflight state cannot complete for GH-437: 'jaiship preflight GH-437' reports verdict=pass checks=7 misses=0, but the gate.outcome it records carries check typed-block status=skipped (the ticket carries no typed block), and packages/cli/src/production.ts gateVerdict requires every check verdict to be exactly pass, so preflightPassed reads met:false with reason 'the latest preflight gate failed' and 'workflow next' at state preflight appends nothing. Reproduced on three separate preflight runs (capsule sequences 7, 14 and 18, all with nonPass typed-block=skipped); every change whose ticket carries no typed block is blocked identically, and tests/behaviour/workflow-guard-completion.test.ts seeds only a pass entry so no test catches it. Fix options: (a) admit 'skipped' as non-blocking in gateVerdict and add a guard test that seeds a skipped entry, or (b) record a skipped check as a passing entry with a disclosure in the preflight edge. Decide whether the fix is minted as its own ticket or carried by this change's delivery."
+    owner: "juliusz-cwiakalski"
+    due: "PH-01"
+    raisedAt: "2026-12-08T21:00:46.551Z"
+  - ref: 3
+    text: "The ceiling raise is written as a passing review verdict and closes resolved findings. 'jaiship review rounds allowed GH-437 --reader pre-code-reader --round 4 --allow --reason ...' appended a review.verdict event with iteration 4, verdict pass and artifact 'ceiling-raised: <reason>' (packages/cli/src/commands/review.ts:396-401), and the same landing path closes every resolved finding (buildVerdictClosures, line 470), so RFIND-19 was closed by a governance record rather than by a reader's judgment on contract revision 22. The design says --allow records a round decision with a reason, not a verdict (design pack 15 section 6; doc/spec/features/feature-finding-lifecycle.md section 3.5 names a round decision), so the write kind should be a round decision that closes nothing, or the raise should record at a round number that no reader verdict uses. Consequence observed: the definition of done read met with no reader verdict on the corrected revision, and the raise consumed the round-4 slot. Fix options: (a) write the raise as a round-decision event that closes no finding, or (b) keep the verdict event but exclude ceiling-raised artifacts from buildVerdictClosures."
+    owner: "juliusz-cwiakalski"
+    due: "PH-01"
+    raisedAt: "2026-12-08T22:37:32.731Z"
+  - ref: 4
+    text: "The derived phase commit cannot pass commitlint. phaseTitleViolation (packages/core/src/domain/lint-change.ts:270) requires a phase title to start with a capitalised verb, and derivePhaseCommitMessage (packages/core/src/domain/phase-commit-message.ts:76) copies that title unchanged into the subject '<type>(<ref>): <title>', which @commitlint/config-conventional rejects: 'jaiship commit GH-437 --from-phase PH-01' answered commit.commitlint-failed with 'subject must not be sentence-case [subject-case]' (exit 1). Every phase of every contract whose title starts with a capitalised verb is blocked the same way; the same subject with a lower-case description passes commitlint --edit (exit 0). Fix options: (a) lower-case the first character of the derived description in derivePhaseCommitMessage, or (b) change the title rule and every contract title together. PH-01 was landed meanwhile through the primitive's phase-scoped form, and that deviation is recorded."
+    owner: "juliusz-cwiakalski"
+    due: "PH-02"
+    raisedAt: "2026-12-09T11:28:40.276Z"
+questions:
+  - ref: 1
+    text: "Sign off the protected-path flag for GH-437 (T4): the change creates the repository surface map, which the map itself declares a protected path, and decision 38 lets a map-touching change widen a pattern and never narrow one. The contract carries protected-path and AC-05/AC-06 enforce it; this gate asks for the owner's signature on the map's first declared pattern set."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-08T19:57:17.739Z"
+decisions: []

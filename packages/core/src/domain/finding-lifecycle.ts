@@ -1,36 +1,94 @@
 /**
- * The finding life cycle (GH-436 F-6; DEC-10, DEC-12, DEC-23;
- * AC-14, AC-15, AC-16, AC-17).
+ * The finding life cycle (GH-436 F-6, GH-437 PH-05; DEC-08, DEC-10, DEC-12,
+ * DEC-23; AC-08, AC-14, AC-15, AC-16, AC-17).
  *
  * Pure by construction: a finding is one `review.finding` event over
  * `RFIND-<nn>`, and its current state is the fold over the change's events. The
  * five statuses and the five transitions between them are declared once; an
  * illegal transition appends nothing. The tool allocates the identifier in the
  * event log, and the acceptance rule is authority plus a reason plus an expiry.
+ *
+ * The fold also reports what a finding earns: the escalation a material finding
+ * in `design`, `contract`, `security` or `data` carries (the flag, the add-ons
+ * that flag owes and the `contract classify` command that declares them), and
+ * the `process` finding a material `code` finding on a surface the contract
+ * does not flag is filed as. Both are projections: no escalation is written.
  */
 import {
   type CapsuleEvent,
+  CONTRACT_FLAGS,
+  CONTRACT_OWNER_FLAGS,
+  type ContractFlag,
   REVIEW_FINDING_ACCEPTORS,
-  type ReviewFindingAcceptor,
   REVIEW_FINDING_CATEGORIES,
-  type ReviewFindingCategory,
   REVIEW_FINDING_CHECKABLE_BY,
-  type ReviewFindingCheckableBy,
   REVIEW_FINDING_MATERIALITIES,
-  type ReviewFindingMateriality,
   REVIEW_FINDING_NON_MATERIAL_REASON_CATEGORIES,
   REVIEW_FINDING_PREFIX,
   REVIEW_FINDING_RAISED_BY,
-  type ReviewFindingRaisedBy,
   REVIEW_FINDING_ROUTE,
-  type ReviewFindingRouteHome,
   REVIEW_FINDING_STATUSES,
-  type ReviewFindingStatus,
-  type ReviewFindingAddressed,
   type ReviewFindingAcceptance,
+  type ReviewFindingAcceptor,
+  type ReviewFindingAddressed,
+  type ReviewFindingCategory,
+  type ReviewFindingCheckableBy,
+  type ReviewFindingMateriality,
+  type ReviewFindingRaisedBy,
+  type ReviewFindingRouteHome,
+  type ReviewFindingStatus,
+  type WorkflowState,
 } from "#contracts";
 import { deriveCapsuleEventKey } from "./capsule.js";
+import { CHANGE_BRIEF_FLAG_ADD_ONS } from "./change-brief.js";
 import { isStepId } from "./step-state.js";
+
+/** One add-on the flag an escalation declares owes, and the state it is due by (15 part 2). */
+export type FindingEscalationAddOn = {
+  readonly name: string;
+  readonly due: WorkflowState;
+};
+
+/**
+ * The escalation a material finding earns (DEC-08, AC-08): the flag its category
+ * names, the add-ons that flag carries and the classify command that declares
+ * them. A severity word never produces one; only the category and the
+ * materiality are read.
+ */
+export type FindingEscalation = {
+  readonly category: ReviewFindingCategory;
+  readonly flag: ContractFlag;
+  readonly role: "pm" | "owner";
+  readonly addOns: readonly FindingEscalationAddOn[];
+  readonly command: string;
+};
+
+/**
+ * The `process` finding a material `code` finding is filed as when it shows a
+ * surface the contract does not flag (DEC-08, AC-08): a misclassification, not a
+ * code defect, and the classify command that corrects it.
+ */
+export type FindingProcessRecord = {
+  readonly category: "process";
+  readonly flag: ContractFlag;
+  readonly role: "pm" | "owner";
+  readonly summary: string;
+  readonly command: string;
+};
+
+/** One mapped surface the change touched that the contract does not flag (AC-06). */
+export type UnflaggedSurfaceFact = {
+  readonly path: string;
+  readonly flag: string;
+};
+
+/**
+ * The outside facts the fold may read. Absent is not empty: a context with no
+ * unflagged-surface read records no process finding and claims none.
+ */
+export type FindingFoldContext = {
+  readonly unflaggedSurfaces?: readonly UnflaggedSurfaceFact[];
+};
 
 /** One folded finding: the record plus its open flag and route (DEC-10). */
 export type FoldedFinding = {
@@ -50,6 +108,10 @@ export type FoldedFinding = {
   readonly acceptance?: ReviewFindingAcceptance;
   readonly checkableBy?: ReviewFindingCheckableBy;
   readonly route?: ReviewFindingRouteHome;
+  /** What a material finding earns: its escalating flag and that flag's ask. */
+  readonly escalation?: FindingEscalation;
+  /** The misclassification a material code finding on a missed surface names. */
+  readonly processFinding?: FindingProcessRecord;
   readonly open: boolean;
 };
 
@@ -131,14 +193,89 @@ export const findingRouteOf = (
 ): ReviewFindingRouteHome | undefined =>
   category === undefined ? undefined : REVIEW_FINDING_ROUTE[category];
 
-/** The findings a change's events record, folded by identifier in log order. */
-export const foldFindings = (events: readonly CapsuleEvent[]): readonly FoldedFinding[] => {
+/**
+ * The flag a material finding's category earns (DEC-08; 15 part 6). The four
+ * categories that require a non-material reason are the four that escalate; a
+ * `code`, `coverage`, `fact`, `environment`, `format` or `process` finding names
+ * no flag however severe its summary reads.
+ */
+const FINDING_ESCALATION_FLAGS: Readonly<Partial<Record<ReviewFindingCategory, ContractFlag>>> = {
+  design: "contract",
+  contract: "contract",
+  security: "security",
+  data: "data",
+};
+
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isContractFlag = (value: string): value is ContractFlag =>
+  (CONTRACT_FLAGS as readonly string[]).includes(value);
+
+/** The role that declares a flag: the owner's for the four owner-only flags (VFACT-05). */
+const declaringRole = (flag: ContractFlag): "pm" | "owner" =>
+  (CONTRACT_OWNER_FLAGS as readonly string[]).includes(flag) ? "owner" : "pm";
+
+/** The classify command that declares one flag, in the delivered `contract classify` shape. */
+const classifyCommandOf = (changeRef: string, flag: ContractFlag): string =>
+  `contract classify ${changeRef} --confirm ${flag} --role ${declaringRole(flag)}`;
+
+/** The escalation one finding earns, or none: category and materiality only (AC-08). */
+const escalationOf = (finding: FoldedFinding, changeRef: string): FindingEscalation | undefined => {
+  if (finding.materiality !== "material" || finding.category === undefined) return undefined;
+  const flag = FINDING_ESCALATION_FLAGS[finding.category];
+  if (flag === undefined || !CHANGE_REF.test(changeRef)) return undefined;
+  return {
+    category: finding.category,
+    flag,
+    role: declaringRole(flag),
+    addOns: CHANGE_BRIEF_FLAG_ADD_ONS[flag].map((addOn) => ({
+      name: addOn.name,
+      due: addOn.due,
+    })),
+    command: classifyCommandOf(changeRef, flag),
+  };
+};
+
+/** The process finding one material code finding is filed as, or none (AC-08). */
+const processFindingOf = (
+  finding: FoldedFinding,
+  changeRef: string,
+  unflagged: readonly UnflaggedSurfaceFact[] | undefined,
+): FindingProcessRecord | undefined => {
+  if (finding.materiality !== "material" || finding.category !== "code") return undefined;
+  if (finding.path === undefined || unflagged === undefined) return undefined;
+  const touch = unflagged.find((surface) => surface.path === finding.path);
+  if (touch === undefined || !isContractFlag(touch.flag) || !CHANGE_REF.test(changeRef)) {
+    return undefined;
+  }
+  return {
+    category: "process",
+    flag: touch.flag,
+    role: declaringRole(touch.flag),
+    summary: `the contract does not flag the ${touch.flag} surface ${touch.path}; this is a contract misclassification, not a code defect`,
+    command: classifyCommandOf(changeRef, touch.flag),
+  };
+};
+
+/**
+ * The findings a change's events record, folded by identifier in log order.
+ *
+ * `context` supplies only outside facts: the mapped surfaces the contract does
+ * not flag, which decide whether a material code finding is a process finding.
+ * An absent read records no process finding and claims none.
+ */
+export const foldFindings = (
+  events: readonly CapsuleEvent[],
+  context: FindingFoldContext = {},
+): readonly FoldedFinding[] => {
   const folded = new Map<string, FoldedFinding>();
+  let changeRef = "";
   for (const event of events) {
     if (event.kind !== "review.finding" || !isRecord(event.payload)) continue;
     const id = text(event.payload.id);
     const status = event.payload.status;
     if (id === undefined || !isReviewFindingId(id) || !isStatus(status)) continue;
+    if (changeRef.length === 0) changeRef = event.workItemRef;
     const previous = folded.get(id);
     const category = isCategory(event.payload.category)
       ? event.payload.category
@@ -182,14 +319,25 @@ export const foldFindings = (events: readonly CapsuleEvent[]): readonly FoldedFi
       ...(route === undefined ? {} : { route }),
     });
   }
-  return [...folded.values()].sort((left, right) => left.id.localeCompare(right.id));
+  return [...folded.values()]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((finding) => {
+      const escalation = escalationOf(finding, changeRef);
+      const processFinding = processFindingOf(finding, changeRef, context.unflaggedSurfaces);
+      return {
+        ...finding,
+        ...(escalation === undefined ? {} : { escalation }),
+        ...(processFinding === undefined ? {} : { processFinding }),
+      };
+    });
 };
 
 /** One folded finding by identifier, or `undefined` when it is not recorded. */
 export const findFinding = (
   events: readonly CapsuleEvent[],
   id: string,
-): FoldedFinding | undefined => foldFindings(events).find((finding) => finding.id === id);
+  context: FindingFoldContext = {},
+): FoldedFinding | undefined => foldFindings(events, context).find((finding) => finding.id === id);
 
 /** The next free `RFIND-<nn>` identity; the tool alone allocates it. */
 export const nextFindingId = (events: readonly CapsuleEvent[]): string => {
@@ -538,13 +686,25 @@ export const buildVerdictClosures = (
       },
     }));
 
-/** The `review verdict` append: the delivered `review.verdict` kind (DEC-12). */
+/**
+ * The `review verdict` append: the delivered `review.verdict` kind (DEC-12).
+ *
+ * The event identity carries the reader, the round and the verdict (DEC-18), so
+ * two readers' verdicts at one round never collide and a re-run with the same
+ * reader, round and verdict is an idempotent replay. The payload keeps its
+ * declared fields; only the identity grows.
+ */
 export const buildReviewVerdict = (input: {
   readonly changeRef: string;
+  readonly reader: string;
   readonly round: number;
   readonly verdict: "pass" | "fail";
   readonly artifact?: string;
 }): ReviewEventBuild => {
+  const reader = input.reader.trim();
+  if (reader.length === 0) {
+    return refusal("change.schema.invalid", "a verdict names its reader");
+  }
   if (!Number.isInteger(input.round) || input.round < 1) {
     return refusal("change.schema.invalid", "a verdict names its round (an integer from 1)");
   }
@@ -560,6 +720,7 @@ export const buildReviewVerdict = (input: {
       eventKey: deriveCapsuleEventKey([
         input.changeRef,
         "review.verdict",
+        reader,
         "round",
         String(input.round),
         input.verdict,

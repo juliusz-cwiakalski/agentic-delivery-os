@@ -1,0 +1,148 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-437
+branch: feat/GH-437/classification-and-earned-rounds
+status: FAIL
+summary: >-
+  The surface-map declaration and its merge-base read, the stateless propose read,
+  the three-way shape with the shape-derived verifier set, the category-driven
+  escalation and the earned-round rule are implemented cleanly and reproduce over
+  the pure suites (workflow-shape, contract-classify, surface-map, review-rounds,
+  review-escalation, obligation-mutate domain all green). Two material gaps block
+  the round: the production review composition never supplies the injected
+  unflagged-surface read, so the process finding a material code finding on an
+  unflagged surface must file (AC-08, DEC-08, API-6) is inert in the shipped
+  binary; and the review.verdict event identity omits the reader, so the
+  reviewer's round-1 fail replays the pre-code-reader's recorded round-1 fail and
+  the round cannot be appended. Three useful notes follow: an un-wired
+  context-bundle ticket provider, a stale registry row, and a coverage source the
+  path source pre-empts.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-20
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:10152
+    message: >-
+      The production reviewRuntime literal declares read, events, append,
+      snapshot, restore, commit and nowIso, but not unflaggedSurfaces. review.ts's
+      readProcessSurfaces needs runtime.unflaggedSurfaces to compute the process
+      finding, so every advertised material code finding on an unflagged surface
+      reports processRead unreadable and records no process finding. The shipped
+      binary therefore cannot deliver the DEC-08/API-6/AC-08 process-finding
+      escalation; only review-escalation.test.ts's injected stub exercises it.
+    suggestion: >-
+      Wire unflaggedSurfaces in the production reviewRuntime (reuse the surface-map
+      read at the merge base plus the stored contract's active flags and call
+      unflaggedSurfaces from packages/core/src/domain/surface-map.ts), and add a
+      composition/entrypoint test that raises a material code finding with --path
+      on an unflagged mapped surface and asserts the process finding is present.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-24
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/finding-lifecycle.ts:708
+    message: >-
+      buildReviewVerdict keys the review.verdict event on (changeRef, round,
+      verdict) with no reader. The pre-code-reader already recorded (round 1,
+      fail) at sequence 31 (eventKey 7a5b717a...), so the reviewer's
+      `review verdict --reader reviewer --round 1 --verdict fail` is an exact
+      replay (nothing to commit) and the review round cannot be closed. In-ceiling
+      fail rounds 1-3 are all taken by the readiness rounds, so no distinct
+      reviewer fail verdict can be appended. This is the T3-delivered review.verdict
+      event GH-437 verifies (NG-06); the fix (add the reader to the event key) is
+      a T3-scoped change the PM should scope.
+    suggestion: >-
+      Include the reader in the event key (and payload) of buildReviewVerdict so a
+      per-reader round decision has a distinct identity, then re-run
+      `review verdict GH-437 --reader reviewer --round 1 --verdict fail`. Because
+      NG-06 keeps GH-437 from changing the review.verdict event, raise this back to
+      the owner/T3 rather than absorbing it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-21
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:9991
+    message: >-
+      The production contextRuntime wires read, state, handover, nowIso and
+      appendRead but no ticket provider, and ContextCommandRuntime.ticket's return
+      type still excludes checks. `jaiship context bundle GH-437 --for coder
+      --phase PH-01` reports missing [ticket, handover] and no refusal, so AC-07's
+      light coder bundle cannot carry the ticket or refuse an uncovered ticket
+      check except when a caller injects a ticket. change-surface-t4-entrypoint.test.ts
+      supplies the ticket itself and its comment defers the tracker read to an
+      absent caller.
+    suggestion: >-
+      Either wire a ticket provider (title, body, typed-block checks) in the
+      production context composer and widen the command runtime ticket type to
+      carry checks, or record the deferral explicitly as an open item so AC-07's
+      end-to-end behavior is tracked.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    ref: RFIND-22
+    severity: low
+    confidence: high
+    category: format
+    location: doc/planning/oss-tooling/cli-command-registry.md:425
+    message: >-
+      The registry's epic #440 section still lists `obligation | run <ref>, mutate
+      | planned` and the section intro says none of those exists yet and no row
+      above changes for them, while this change adds a delivered `ados obligation`
+      row and names obligation the fortieth prompt-required family in the provider
+      row. The same page now contradicts itself.
+    suggestion: >-
+      Move the obligation row to delivered and drop it from the "Still planned"
+      sentence and the stale table row (or split `run` as planned and `mutate` as
+      delivered), so the registry states one current truth for obligation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    ref: RFIND-23
+    severity: low
+    confidence: medium
+    category: coverage
+    location: packages/core/src/domain/flag-proposal.ts:253
+    message: >-
+      proposeFlags runs pathProposals before coverageProposals and appendOnce
+      de-duplicates by flag. Because the repository map maps thin-coverage to
+      packages/**/src/**, the path source proposes thin-coverage for every source
+      path, so the coverage proposal is dropped; the coverage run is executed and
+      discarded and no test asserts a source="coverage" proposal. DEC-04's coverage
+      source is effectively inert for this repository.
+    suggestion: >-
+      Either drop thin-coverage from the blanket path list so the coverage run
+      sources it, order coverage before path for thin-coverage, or add a test that
+      proves a below-threshold file is proposed by the coverage source; keep the
+      replay's majority report as the owner-facing signal.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-10T14:47:40Z
+next_step: >-
+  RETURN_TO_DELIVERY. The substantive round verdict is fail (RFIND-20 and
+  RFIND-24 material, open). The tool could not append a new reviewer round-1
+  verdict because (round 1, fail) already exists as sequence 31: `review verdict
+  GH-437 --reader reviewer --round 1 --verdict fail` returned
+  commit.staging-blocked-untracked (nothing to commit), the known empty-write-set
+  behaviour; the fix for the collision is RFIND-24.

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-436", "GH-410"]
+  related_changes: ["GH-436", "GH-437", "GH-410"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -82,7 +82,7 @@ The global `--json`, `--verbose` and `--pretty` flags are accepted. No verb read
 | `dod` | `pm` | Review | light, flagged, phased |
 | `pr` | `pr-manager` | Request open | light, flagged, phased |
 
-The shape is `phased` at three or more declared phases, `flagged` when the contract carries an active flag, and `light` otherwise. The eleven delivered lifecycle phase names project onto the nine states: `clarify_scope` onto `intake`; `specification`, `test_planning` and `delivery_planning` onto `contract`; `dor_check` onto `pre_code_read`; `delivery` and `system_spec_update` onto `delivery`; `review_fix` onto `review`; `quality_gates` onto `gates`; `dod_check` onto `dod`; and `pr_creation` onto `pr`. The read side accepts either a nine-state name or a delivered lifecycle name in a `phase.transition` record.
+The shape reads in one declared order: three or more declared phases is `phased`; below that count an active flag is `flagged`; below that a decision whose stored entry carries the record it needed is `phased`, because that decision needs the pre-code reading; and neither is `light`. A light change therefore runs no `pre_code_read` and reads its own delivery as the first reader. The shape's state order stays data: light is the declared nine-state order without `pre_code_read`, and flagged and phased are that same order whole. The eleven delivered lifecycle phase names project onto the nine states: `clarify_scope` onto `intake`; `specification`, `test_planning` and `delivery_planning` onto `contract`; `dor_check` onto `pre_code_read`; `delivery` and `system_spec_update` onto `delivery`; `review_fix` onto `review`; `quality_gates` onto `gates`; `dod_check` onto `dod`; and `pr_creation` onto `pr`. The read side accepts either a nine-state name or a delivered lifecycle name in a `phase.transition` record.
 
 ### 3.3 The fold
 

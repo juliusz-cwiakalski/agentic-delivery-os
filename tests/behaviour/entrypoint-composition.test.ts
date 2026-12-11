@@ -54,6 +54,7 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "step",
   "workflow",
   "review",
+  "obligation",
 ];
 
 const withExtras = (): CommandProgram => {

@@ -104,6 +104,11 @@
       "reason": "The scanner mechanism must spell the tokens or patterns it refuses (F-8/F-9; fence-self)."
     },
     {
+      "path": "tests/behaviour/change-surface-t4-entrypoint.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectStateRoot, parseProjectIdentityMarker through change-surface-t4-entrypoint.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
       "path": "tests/behaviour/clone-identity-fixtures.test.ts",
       "category": "persisted-name-pin",
       "reason": "Pins the delivered persisted name(s) groupKey through clone-identity-fixtures.test.ts (zero-rename fence; persisted-name-pin)."

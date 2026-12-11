@@ -1,0 +1,64 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-437"
+revision: 4
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "S01 lint step 4 reads the map from the merge base; the composition supplies the map and the signed flags"
+      - "S02 the aggregate surface-map check joins the chain; six chain pins moved with it"
+      - "S03 replay over origin/main-tools: 43 of 50 diffs flagged, 86 percent"
+      - "S04 the two map rows are landed with their pin suites"
+    deviations:
+      - "error-table-sync.test.ts needed no edit: it is the live-tree doc/code sync and pins no map row"
+    openRisks:
+      - "PH-02-S02..S05 are unrecorded in the fold; two declared write paths are unchanged in the diff"
+    nextInputs:
+      - "the replay's flagged share: 43/50 diffs (86 percent) over origin/main-tools at map version delivery.surface-map.v1#bf1ce086"
+    evidence:
+      - kind: "run"
+        digest: "85149179bcf5d154844dbb3f635b155a4df79befc97936cb1c2e0a906c3225c0"
+        bytes: 209
+        runId: "step-write"
+        summary: "4 step events recorded in PH-03"
+  - phase: "PH-07"
+    done:
+      - "PH-07-S01: Regenerate the Claude plugin from the authored definitions and never hand-edit the generated tree"
+      - "PH-07-S02: Update the agent and command inventory row that names the definitions' new surface"
+    deviations:
+      - "Admission first refused RFIND-21 on the phase's uncommitted regenerated tree; the phase files landed as e4c5a2766 and admission then passed"
+    openRisks:
+      - "The fold still reads state preflight: the recorded outcome carries typed-block skipped, so preflightPassed never reads true"
+      - "doc-conformance still pins thirty-nine families on feature-cli-entrypoint and doc/00-index; PH-08 owns them"
+    nextInputs:
+      - "the reconciled spec pages, guides, registries and reference pages PH-08 reads"
+    evidence:
+      - kind: "run"
+        digest: "d80ece0bf14ddf43b03f8999ee367b635391c4ad9d73794e87ec45c7129a8ecd"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-07"
+  - phase: "PH-08"
+    done:
+      - "S01 the map, proposal, shape, escalation and mutation behaviour are written into the spec pages and the guides"
+      - "S02 the reference pages, command registry, index rows and glossary carry the new family, the shape order and the tier boundary, and the count pins and page registry moved with them"
+    deviations:
+      - "The doc-syncer also had to move the doc-conformance count pins and the forbidden-literals page registry; contract revision 29 declared both afterwards"
+    openRisks:
+      - "Three historical documents keep stale counts and are frozen or owned elsewhere: the M1 provider snapshot page, the locked man-page sketch in the registry, and the m4 flip plan"
+    nextInputs:
+      - "The reconciled pages the reviewer reads"
+    evidence: []
+  - phase: "PH-09"
+    done:
+      - "S01 minor changeset for the map, the proposal, the shapes, earned rounds and obligation"
+      - "S02 the four arms answer through entrypoint over the production composition"
+      - "S03 three static checks plus the second-seat fixture and the plugin reach case"
+    deviations:
+      - "The light-bundle arm supplies the delivered context definition's ticket port; the production composer leaves that tracker read to its caller"
+    openRisks:
+      - "The changeset fixture suites fail under this host's global commit.gpgsign; no PH-09 gate uses them"
+    nextInputs:
+      - "review reads the four new suites, the changeset and the extended plugin reach check"
+      - "review reads the gate results: ci-checks, typecheck, check:boundaries, content-inventory"
+    evidence: []

@@ -16,6 +16,7 @@ import {
   type PmNotesParseOutcome,
   type PmNotesVariant,
   type StateFailure,
+  type WorkflowShape,
 } from "#contracts";
 import { lintPmNotes, type PmNotesLintFinding } from "./pm-notes-lint.js";
 
@@ -139,8 +140,12 @@ const failureOf = (finding: PmNotesLintFinding): VerifyFailure => ({
   summary: formatVerifySummary("failed", "unknown", [], findingDetail(finding)),
 });
 
-const effectiveVariantOf = (value: unknown): PmNotesVariant =>
-  isRecord(value) && value.variant === "lite" ? "lite" : "full";
+const effectiveVariantOf = (value: unknown, absentVariant: PmNotesVariant): PmNotesVariant =>
+  isRecord(value) && value.variant === "lite"
+    ? "lite"
+    : isRecord(value) && typeof value.variant === "string"
+      ? "full"
+      : absentVariant;
 
 const declaredCompletedOf = (value: unknown, requiredPhases: readonly string[]): string[] => {
   if (!isRecord(value) || !isRecord(value.phases)) return [];
@@ -151,20 +156,33 @@ const declaredCompletedOf = (value: unknown, requiredPhases: readonly string[]):
   });
 };
 
+/** The shape input a caller supplies beside the parsed pm-notes (AC-16). */
+export type VerifyDocumentOptions = {
+  /**
+   * The change's contract shape. It decides the effective variant only when the
+   * pm-notes declares none: light requires the lite set, flagged and phased the
+   * full set. Absent keeps the delivered `full` fallback.
+   */
+  readonly shape?: WorkflowShape;
+};
+
 /**
  * Stage 1 — classify the parsed document. Terminal findings (parse, keys,
  * value types, unknown variant) stop here; a required-phase-presence finding is
- * recorded and the caller proceeds to the registry read (C-7).
+ * recorded and the caller proceeds to the registry read (C-7). When the document
+ * declares no variant, the contract shape supplies the effective one (AC-16).
  */
 export const classifyVerifyDocument = (
   input: PmNotesParseOutcome,
+  options: VerifyDocumentOptions = {},
 ): VerifyDocumentClassification => {
-  const verdict = lintPmNotes(input);
+  const absentVariant: PmNotesVariant = options.shape === "light" ? "lite" : "full";
+  const verdict = lintPmNotes(input, { absentVariant });
   if (!verdict.ok) {
     const finding = verdict.finding;
     if (finding.code === "lint.phases.incomplete") {
       if (!input.ok) return failureOf(finding);
-      const variant = effectiveVariantOf(input.value);
+      const variant = effectiveVariantOf(input.value, absentVariant);
       return {
         ok: true,
         variant,

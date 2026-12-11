@@ -1,0 +1,10 @@
+change_id: GH-801
+title: "A light fixture whose card covers its ticket"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: "2026-12-01T00:01:00Z", completed: "2026-12-01T00:02:00Z" }
+  specification: { started: "2026-12-01T00:03:00Z", completed: "2026-12-01T00:04:00Z" }
+  delivery: { started: "2026-12-01T00:05:00Z", completed: "2026-12-01T00:06:00Z" }
+  quality_gates: { started: "2026-12-01T00:07:00Z", completed: "2026-12-01T00:08:00Z" }
+  dod_check: { started: "2026-12-01T00:09:00Z", completed: "2026-12-01T00:10:00Z" }
+  pr_creation: { started: "2026-12-01T00:11:00Z", completed: "2026-12-01T00:12:00Z" }

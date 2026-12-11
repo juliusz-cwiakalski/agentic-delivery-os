@@ -16,12 +16,12 @@
  */
 import {
   CANONICAL_PHASE_IDS,
+  type PhaseStateProjection,
   PM_NOTES_COLLECTION_KEYS,
   PM_NOTES_OPTIONAL_STRING_KEYS,
   PM_NOTES_REQUIRED_PHASES_BY_VARIANT,
   PM_NOTES_REQUIRED_TOP_LEVEL_KEYS,
   PM_NOTES_VARIANT_VALUES,
-  type PhaseStateProjection,
   type PmNotesLintCode,
   type PmNotesParseOutcome,
   type PmNotesVariant,
@@ -88,10 +88,24 @@ const requiredPhasesFor = (variant: PmNotesVariant): readonly string[] =>
   PM_NOTES_REQUIRED_PHASES_BY_VARIANT[variant];
 
 /**
+ * The lint options a caller supplies beside the parsed document.
+ *
+ * `absentVariant` is the effective variant when the document declares none: the
+ * verifier derives it from the contract shape (AC-16), so a light change's
+ * notes are read against the lite set. Absent reads the delivered `full`.
+ */
+export type PmNotesLintOptions = {
+  readonly absentVariant?: PmNotesVariant;
+};
+
+/**
  * Validate one pm-notes input. A parse failure arrives as a value, never as a
  * thrown crash; the returned verdict is deterministic for identical input.
  */
-export const lintPmNotes = (input: PmNotesParseOutcome): PmNotesLintVerdict => {
+export const lintPmNotes = (
+  input: PmNotesParseOutcome,
+  options: PmNotesLintOptions = {},
+): PmNotesLintVerdict => {
   if (!input.ok) {
     return failure(
       "lint.notes.malformed",
@@ -127,7 +141,8 @@ export const lintPmNotes = (input: PmNotesParseOutcome): PmNotesLintVerdict => {
   const variantDeclared = rawVariant !== undefined;
   const variantKnown = typeof rawVariant === "string" && isKnownVariant(rawVariant);
   const variantDecidable = !variantDeclared || variantKnown;
-  const effectiveVariant: PmNotesVariant = rawVariant === "lite" ? "lite" : "full";
+  const effectiveVariant: PmNotesVariant =
+    rawVariant === "lite" ? "lite" : variantKnown ? "full" : (options.absentVariant ?? "full");
   const requiredPhases = requiredPhasesFor(effectiveVariant);
   const rawPhases = document.phases;
   const phaseMap = isRecord(rawPhases) ? rawPhases : undefined;

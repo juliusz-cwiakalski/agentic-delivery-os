@@ -20,6 +20,7 @@ import type {
   PmNotesParseFailure,
   StateFailure,
   VerifyGatesReport,
+  WorkflowShape,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition, CommandHandler } from "../index.js";
 import {
@@ -60,6 +61,12 @@ export type VerifyRegistryRead =
 export type VerifyCommandRuntime = {
   readonly readPmNotes: (changeRef: string) => VerifyPmNotesRead;
   readonly readRegistry: (changeRef: string) => VerifyRegistryRead;
+  /**
+   * The contract shape of the change, when the composition can read it (AC-16).
+   * It decides the required phase set only when the pm-notes declares no
+   * variant; absent keeps the delivered `full` fallback.
+   */
+  readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
   /** The gates reads; absent means the `gates` subcommand is not composed. */
   readonly gates?: VerifyGatesCommandRuntime;
   /** The deploy reads; absent means the `deploy` subcommand is not composed. */
@@ -109,7 +116,8 @@ const changeHandler =
     const documentInput = read.ok
       ? { ok: true as const, value: read.value }
       : { ok: false as const, parseFailure: read.parseFailure };
-    const document = classifyVerifyDocument(documentInput);
+    const shape = runtime.readShape?.(changeRef);
+    const document = classifyVerifyDocument(documentInput, shape === undefined ? {} : { shape });
     if (!document.ok) return failure(document.kind, document.code, document.summary);
 
     const registry = runtime.readRegistry(changeRef);

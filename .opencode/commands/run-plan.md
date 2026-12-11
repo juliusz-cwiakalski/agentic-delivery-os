@@ -91,6 +91,8 @@ Defaults (no directive): phasesToRun=1; askForReview=true; one commit per plan p
 <phase_execution_rules>
 Admission, once per invocation before the first selected phase: run `jaiship workflow next <workItemRef>`. It re-runs `jaiship preflight <workItemRef>` on the current base and names the state, the phase, the step and the bundle command; a miss refuses with an `RFIND-`. On a miss make no edit, publish the blocker on the change arm (`jaiship blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`), and STOP.
 
+A light change's bundle carries the ticket and the card: when the card leaves a ticket check without an obligation, the run stops before implementation and names the uncovered check. The card goes back to its author, and no step is landed in its place.
+
 For each selected phase (a phase whose `executor` is not `coder` is handed to that executor — `@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data` — and its report is the phase's evidence):
 
 1. Read the phase from `jaiship context bundle <workItemRef> --for coder --phase <PH-nn>`: its declared work, steps, criteria and proofs. If the phase has no pending step and its acceptance evidence already exists, treat it as completion-only.

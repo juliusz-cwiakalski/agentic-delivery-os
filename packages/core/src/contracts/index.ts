@@ -3618,6 +3618,29 @@ export {
   type SupervisionSupervisorEntry,
   type SupervisionTruncationReason,
 } from "./supervise.js";
+// The `delivery.surface-map.v1` vocabulary (GH-437 PH-01; DEC-01, AC-05): the
+// closed key set, the eight flag names reused from the contract, the pattern
+// grammar, the protected list and the coverage threshold. Data and types only;
+// the module's one executable export is the pure parser.
+export {
+  parseSurfaceMap,
+  SURFACE_MAP_CONFIG_KEY,
+  SURFACE_MAP_DEFAULT_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_FLAG_KEYS,
+  SURFACE_MAP_KEYS,
+  SURFACE_MAP_MAX_PATTERN_CHARS,
+  SURFACE_MAP_MAX_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_MIN_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_PATTERN_FLAGS,
+  SURFACE_MAP_PATTERN_GRAMMAR,
+  SURFACE_MAP_PROTECTED_FLAG,
+  SURFACE_MAP_SCHEMA_VERSION,
+  type SurfaceMap,
+  type SurfaceMapFailure,
+  type SurfaceMapFlags,
+  type SurfaceMapParseResult,
+  type SurfaceMapPatternFlag,
+} from "./surface-map.js";
 // The public event-taxonomy v1 declaration (GH-290 F-1, DM-1, DM-7; DEC-E,
 // DEC-K, DEC-M): the six topics, their shapes, frame fields, lane rules, kind
 // records, derived payload-field unions, ordering, overflow, and the module's
@@ -3887,3 +3910,29 @@ export {
   type WorkflowStatusProjection,
   type WorkflowTransitionSource,
 } from "./workflow.js";
+// The obligation mutation vocabulary (GH-437 F-06; AC-09, DEC-09, OQ-04): the
+// host-local result, the fault set, the tree port and the policy port.
+export {
+  type MutationFault,
+  type MutationFaultSet,
+  type MutationTreePort,
+  OBLIGATION_FAULT_SET_DEFAULT,
+  OBLIGATION_FAULT_SET_DIRECTORY,
+  OBLIGATION_FAULT_SET_EXTENSIONS,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  OBLIGATION_MUTATION_RESULT_FILE,
+  OBLIGATION_MUTATION_ROLES,
+  OBLIGATION_MUTATION_SCHEMA_ID,
+  OBLIGATION_MUTATION_SCHEMA_NAME,
+  OBLIGATION_MUTATION_SCHEMA_VERSION,
+  OBLIGATION_MUTATION_STATUSES,
+  OBLIGATION_MUTATION_STORE_DIRECTORY,
+  type ObligationMutationRecord,
+  type ObligationMutationRole,
+  type ObligationMutationStatus,
+  type ObligationPolicyDenial,
+  type ObligationPolicyInvocation,
+  type ObligationPolicyPort,
+  type ObligationPolicyRecord,
+  type ObligationPolicyResult,
+} from "./obligation.js";

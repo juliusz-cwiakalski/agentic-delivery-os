@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437"]
 ---
 
 # Change Lifecycle
@@ -28,6 +28,24 @@ This guide defines the canonical change workflow for this repository. The PM age
 - Phases can be reopened: if PM discovers incomplete work in a later phase, PM reopens the relevant phase and delegates to the appropriate agent.
 - Artifact-creation phases (`specification` → `test_planning` → `delivery_planning`) are **strictly sequential typed passes over one contract**: each writes its own sections of `chg-<workItemRef>-contract.yaml`, must complete before the next begins, and the next pass reads the contract the previous one wrote. The tool allocates every identifier, so no author mints one, and one artifact cannot drift against two others. The PM delegates them one at a time, waiting for completion.
 - A change on the earlier shape — a separate specification, test plan and plan — stays readable through the compatibility projection until it lands; the tool never writes those files.
+
+## Change Shape
+
+Every change has one shape, derived from its contract and never stored: three or more declared phases is `phased`; below that count an active flag is `flagged`; below that a decision whose stored entry carries the record it needed is `phased`; and neither is `light` ([Workflow Family](../spec/features/feature-workflow-family.md)).
+
+| Shape | States | Pre-code reading | Required phase set when pm-notes declares no variant |
+|---|---|---|---|
+| `light` | The declared nine-state order without `pre_code_read` | None — the coder is the change's first reader | `lite` (no `dor_check`) |
+| `flagged` | All nine | `@readiness-reviewer` reproduces the ticket, then judges the artifacts | `full` |
+| `phased` | All nine | `@readiness-reviewer` reproduces the ticket, then judges the artifacts | `full` |
+
+- **A light change's coder is its first reader.** `context bundle <ref> --for coder` carries the ticket and the card, and the bundle refuses a card that leaves a ticket check without an obligation, naming the uncovered check. That refusal is a stop: the card goes back to its author and no step lands in its place.
+- **The pre-code reader reproduces before it judges.** `@readiness-reviewer` runs the read-only commands the ticket cites that the command policy admits, and records in its readiness record what reproduction established and what it could not: a fact it could not check is a gap, never an assumption, and a facet passes only on evidence it read or ran.
+- **A round is earned.** A further reading or review round runs only after a round that carried a material finding, and the reader requests the answer with `review rounds allowed` before it starts; a round with no material finding earns none.
+- **Escalation follows the category and the materiality.** A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the `contract classify` command that declares it; the PM applies it. A material `code` finding on a surface the contract does not flag is a `process` finding — a misclassification. A `useful` or `cosmetic` finding, and a severity word alone, names no escalation.
+- **The reviewer mutates, never edits.** `obligation mutate <ref> --id PROOF-<nn> --role reviewer` copies the tree, applies the declared fault set, runs the obligation under the command policy and records one host-local result; a survived mutation is a `coverage` finding. The source tree, the contract and the capsule stay unchanged ([`obligation` reference page](../planning/oss-tooling/milestones/m6/commands/obligation.md)).
+
+The change shape is not the plan `tier` (`full` or `lite`) and not the pm-notes `variant`: those two stay as the ceremony and verification vocabulary, and the closed #154 tier-selection proposal is superseded by the three shapes ([Machine-Readable Plan Schema](../spec/features/feature-plan-schema.md)).
 
 ## Branch and Commit Responsibility Model
 
@@ -224,7 +242,8 @@ flowchart TD
 
 **Actions**:
 
-- `@pm` confirms the change's flags first: `contract classify <workItemRef> (--confirm <flags> | --remove <flag> --reason <text>) --role pm`. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate.
+- `@pm` proposes the flags first: `contract classify <workItemRef> --paths <the ticket's named paths> --role pm` is a read that writes nothing and prints each proposed flag with the surface-map pattern, the delivered change or the coverage fact that proposed it, plus the `--confirm` and `--remove` command for each. The proposal reads the repository's surface map at the merge base, never the change's own tree.
+- `@pm` confirms a proposal with `contract classify <workItemRef> --confirm <flags> --role pm`. The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`; the owner's four (`security`, `data`, `irreversible`, `protected-path`) only after the owner's answer to a gate, recorded with `blockers answer <workItemRef> <item-ref> --flag <flag>`. A change that touches the map or a protected path is itself the owner's gate. The classify carries `--paths` at intake and reads the change's diff at the merge base at review, so the same propose read answers both moments.
 - **Light-card rule**: the PM writes the card itself — `contract set <workItemRef> --from-file <card> --role contract-author` — only when the ticket carries a typed block or a complete diagnosis and the change is expected to fit one phase. Every other change goes to `@contract-author`.
 - `@pm` delegates to `@contract-author` with `workItemRef` and the planning summary. The author writes the contract through `contract set <workItemRef> --from-file <form> --role contract-author`, or appends and revises with `contract add` and `contract revise`.
 - **Major decisions**: If the contract surfaces a hard-to-reverse, precedent-setting, or cross-component decision, delegate to `@decision-advisor` to produce a decision record (`doc/decisions/<TYPE>-<zeroPad4>-<slug>.md`) before proceeding, and record it as a `DEC-` in the contract.
@@ -282,11 +301,12 @@ flowchart TD
 
 **Actions**:
 
+- This phase runs for a `flagged` or `phased` change. A `light` change runs no pre-code reading: its coder is its first reader (phase 6), and the bundle refuses a card that leaves a ticket check without an obligation.
 - Confirm the `contract` state has completed with `workflow status <workItemRef>` before the gate; do not hand-edit timestamps.
 - `@pm` delegates to `@readiness-reviewer` with `workItemRef`.
-- `@readiness-reviewer` critiques the contract vs the ticket under an adversarial stance and emits `READY` or `NOT_READY` (with per-facet findings and a suggested remediation target phase); a change on the earlier shape is critiqued as its three documents.
+- `@readiness-reviewer` reproduces the ticket's reported behavior and facts before it judges — running the read-only commands the ticket cites that the command policy admits and recording what it could not reproduce as a gap — then critiques the contract vs the ticket under an adversarial stance and emits `READY` or `NOT_READY` (with per-facet findings and a suggested remediation target phase); a change on the earlier shape is critiqued as its three documents.
 - **On `READY`**: record the verdict/iteration and complete `dor_check` in PM notes, then commit the verdict and notes transition before delivery.
-- **On `NOT_READY`**: record the verdict/iteration, findings, reopened artifact-creation phase (`specification`, `test_planning`, or `delivery_planning`) — **never `delivery`** — remediation state, and retrospective note; commit that durable state with the verdict before re-delegating to the matching author agent. Re-run `dor_check` until `READY` (max 3 iterations; escalate to human on stalemate).
+- **On `NOT_READY`**: record the verdict/iteration, findings, reopened artifact-creation phase (`specification`, `test_planning`, or `delivery_planning`) — **never `delivery`** — remediation state, and retrospective note; commit that durable state with the verdict before re-delegating to the matching author agent. A further reading round is earned only by a round that carried a material finding: the reader requests the answer with `review rounds allowed <workItemRef> --reader pre-code-reader --round <n>` and the tool's ceiling decides; when the tool refuses another round, escalate to the human rather than looping.
 - **On a surfaced decision needing human input**: STOP and wait.
 - Hard gate by default; only an **explicit, recorded override** for a genuinely trivial change may bypass it (no silent skip). The override (`workItemRef`, triviality rationale, human approver, date) is recorded in `chg-<workItemRef>-pm-notes.yaml`.
 - Change-scoped decisions go to change docs; system-wide or precedent-setting decisions go to decision records via `@decision-advisor`.
@@ -307,6 +327,7 @@ flowchart TD
 **Actions**:
 
 - `@pm` invokes `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`).
+- On a `light` change the coder is the change's first reader: it starts from `context bundle <workItemRef> --for coder`, which carries the ticket and the card, and it stops on a refusal that names a ticket check no obligation covers — the card returns to its author.
 - `@coder` executes all plan phases, delegating to:
   - `@designer` for UI/UX work
   - `@decision-advisor` for decisions (any type)
@@ -353,7 +374,9 @@ flowchart TD
 **Actions**:
 
 - `@pm` invokes `@reviewer` with `workItemRef`.
-- `@reviewer` audits code vs. spec/plan, checks test coverage, identifies gaps.
+- `@reviewer` reproduces the change locally, requests a mutation through `obligation mutate <workItemRef> --id PROOF-<nn> --role reviewer` where a proof needs it, audits code vs. spec/plan, checks test coverage, and identifies gaps.
+- Every finding is a `review finding` event with a category and a materiality. A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the `contract classify` command, and the PM applies it through that command with the role it names; a material `code` finding on a surface the contract does not flag is reported as a `process` finding. A `useful` or `cosmetic` finding, and a severity word alone, names no escalation.
+- A further review round is earned only by a round that carried a material finding, and the reviewer requests it with `review rounds allowed <workItemRef> --reader reviewer --round <n>` before it starts. A second reviewer seat joins round 1 only for a change flagged `security`, on a model class different from the first seat's.
 - After every result, `@pm` records the review iteration and verdict in a pm-notes `notes:` entry before `workflow next` records the review state's completion.
 - On `Status=PASS`, PM runs `workflow next <workItemRef>` so the `review` completion lands before the next state.
 - If reviewer returns `Status=FAIL` or adds remediation tasks:
@@ -577,7 +600,7 @@ notes: [] # { text, type, date } — the PR URL is recorded here
 
 The enforced schema requires `change_id`, `title`, `delivery_mode`, and `phases`; `milestone`, `story_code`, and `variant` are optional typed keys, and the declared collections are validated when present. Extra phase or entry keys (for example `url`, `commits`, or `reopened`) are opaque and preserved.
 
-The default `full` variant requires the canonical eleven lifecycle phases. An explicit `variant: lite` declares the pinned six-phase required set (`clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation`) for small changes; omission never yields LITE. The CLI provides the `workflow` family as the state write path: `workflow status` reads the fold over the change's events, `workflow next` records exactly one completion when the state's guard passes, and `workflow reopen <state> --reason RFIND-<nn>|VFACT-<nn>` reopens a state with the finding or verified fact that authorised it. Lifecycle agents are its callers, and step progress is a `step done` event. The PR URL is recorded as a pm-notes `notes:` entry rather than a state field. The registry transition record, its idempotency matrix and the lint surface are specified at `doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md`; the workflow family is specified at `doc/spec/features/feature-workflow-family.md`.
+The default `full` variant requires the canonical eleven lifecycle phases. An explicit `variant: lite` declares the pinned six-phase required set (`clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation`) for small changes. When the key is absent the change shape supplies the set — a `light` contract requires `lite`, a `flagged` or `phased` one `full` — so omission never yields LITE on a `flagged` or `phased` change. The `variant` is not the change shape. The CLI provides the `workflow` family as the state write path: `workflow status` reads the fold over the change's events, `workflow next` records exactly one completion when the state's guard passes, and `workflow reopen <state> --reason RFIND-<nn>|VFACT-<nn>` reopens a state with the finding or verified fact that authorised it. Lifecycle agents are its callers, and step progress is a `step done` event. The PR URL is recorded as a pm-notes `notes:` entry rather than a state field. The registry transition record, its idempotency matrix and the lint surface are specified at `doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md`; the workflow family is specified at `doc/spec/features/feature-workflow-family.md`.
 
 Finalization is variant-aware and read-only. `verify change <ref>` checks the effective variant's required set against the declaration plus the verified delivery registry, names any missing phases in required-set order, and classifies the delivery result. Only a fully completed declared variant yields `finished` and exit `0`; `partial`, malformed, missing-target, and unverifiable outcomes are non-zero failures. The surface is specified at `doc/spec/features/feature-verify-change-and-exit-taxonomy.md`.
 

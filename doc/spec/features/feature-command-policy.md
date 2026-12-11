@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMAND-POLICY
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-04
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
 links:
-  related_changes: ["GH-435"]
+  related_changes: ["GH-435", "GH-437"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"
@@ -46,6 +46,8 @@ Ten facts are enforced: the argument vector must match a prefix on the repositor
 
 - **A cited command is a declared vector.** A citation carries an `argv` (a program and its arguments, never a command string), a `cwd`, and an origin of `tracker`, `author` or `tool`. A closed contract schema admits no other shape.
 - **The allowlist is repository data read at the merge base.** `.jaiship/config.yaml` declares `commandPolicy.allow` as a list of argument-vector prefixes. It is read from the merge base once per composition, never from the working tree, so a change cannot add its own vector to the list that judges it. An unresolvable base, an absent declaration or an undeclared key leaves the allowlist empty, so nothing is silently permitted. The repository's declaration admits `bun test`, `bun run scripts/checks`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries` and `git diff`.
+- **The coverage read is a policy-run command.** `contract classify`'s proposal runs the touched test files under `bun test --coverage` through the confined runner, so the run is admitted only by the merge-base allowlist, carries the minimal credential-free environment and writes its coverage report to a host temporary directory outside the worktree. A refused or failed run proposes no coverage fact; the proposal itself still writes no change byte.
+- **A mutation runs under the same decision in a copy.** `obligation mutate` copies the worktree to a temporary directory, applies the declared fault set there and runs the obligation's cited vector through the delivered confined runner with the copy as the worktree root. The merge-base allowlist still decides the vector, the environment stays credential-free, egress stays denied, and the source tree is never a command's cwd. The one host-local result records the decision id; no capsule event is written.
 - **A prefix match, not a substring.** An allowlist entry matches when it is a non-empty exact token prefix of the vector; any longer vector that begins with an entry is admitted only up to that entry's length. A hostile vector a change tried to allowlist for itself is still refused by its own reason, because the allowlist decides only what nothing else refuses.
 - **No shell.** A vector whose program is a shell (`sh`, `bash`, `dash`, `zsh`, `ksh`, `fish`, `csh`, `tcsh`, `cmd`, `cmd.exe`, `powershell`, `powershell.exe`, `pwsh`) and which carries a command-string flag (`-c`, `-lc`, `-ec`, `-ic`, `-xc`, `-command`, `/c`, `/k`) is refused `shell-vector`. The tool hands no command string to a shell.
 - **A confined `cwd`.** The declared working directory is relative to the worktree, with `.` as the root. An absolute path, a Windows drive path, a backslash segment or a `..` that would leave the worktree is refused; `.` and inner `..` normalise in place.
@@ -94,7 +96,7 @@ No UI. The surface is the decision's data: an admitted vector carries its normal
 
 ### 4.1 High-Level Design
 
-The policy is a pure function in the contracts-and-domain tier. It is consumed by three call sites: `lint change` step five, the preflight's command check, and the whole-file validation of a contract write. The confined runner in the adapters' host tier executes an already-allowed vector through the delivered spawn seam; it decides nothing itself and imports `node:child_process` nowhere. The CLI composition reads the merge-base declaration, resolves the worktree root and supplies the tracker hint.
+The policy is a pure function in the contracts-and-domain tier. It is consumed by three decision call sites: `lint change` step five, the preflight's command check, and the whole-file validation of a contract write; the delivered confined runner is also the executor `obligation mutate` uses, so an obligation's cited vector runs only after the same decision admits it. The confined runner in the adapters' host tier executes an already-allowed vector through the delivered spawn seam; it decides nothing itself and imports `node:child_process` nowhere. The CLI composition reads the merge-base declaration, resolves the worktree root and supplies the tracker hint.
 
 Because one module decides and one runner executes, the policy has one home, the decision is testable without a process, and the executing adapter cannot drift from the decision it consumes.
 
@@ -109,7 +111,7 @@ Because one module decides and one runner executes, the policy has one home, the
 | `packages/core/src/domain/preflight.ts` | Preflight consumer | Runs each cited command once through the injected runner and reports the bundle. |
 | `packages/core/src/domain/contract-write.ts` | Write consumer | Refuses a write whose whole document cites a refused command. |
 | `.jaiship/config.yaml` | Declaration | `commandPolicy.allow`: the repository's argument-vector prefixes. |
-| `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint. |
+| `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint; the mutation policy port binds the same decision and spawn seam to the copied tree. |
 
 ### 4.3 Key Classes & Functions
 

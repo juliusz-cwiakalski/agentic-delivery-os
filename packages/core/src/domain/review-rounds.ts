@@ -53,7 +53,15 @@ export type ReviewRoundsAnswer = {
   readonly allowed: boolean;
   readonly escalation: boolean;
   readonly reason: string;
+  /** The request that answers this round; absent when the caller names no change. */
+  readonly request?: string;
+  /** The request that answers the next round, which a reader makes before it (AC-12). */
+  readonly nextRequest?: string;
 };
+
+/** The request a reader makes to learn whether a round is allowed (AC-12). */
+const roundsRequestOf = (changeRef: string, reader: ReviewReader, round: number): string =>
+  `review rounds allowed ${changeRef} --reader ${reader} --round ${String(round)}`;
 
 /** Whether a material finding in one of the four categories escalates the change. */
 const escalates = (findings: readonly ReviewRoundFinding[]): boolean =>
@@ -72,7 +80,8 @@ const escalates = (findings: readonly ReviewRoundFinding[]): boolean =>
  * Round 1 runs for every flagged or phased change. A later round is earned only
  * by a material finding in the round before, never past the ceiling, and the
  * third round of a large change also needs the goal or a decision to have
- * changed in between. Escalation is reported, never written here.
+ * changed in between. Escalation is reported, never written here; a caller that
+ * names the change gets the request that answers this round and the next one.
  */
 export const reviewRoundsAllowed = (input: {
   readonly reader: ReviewReader;
@@ -80,11 +89,19 @@ export const reviewRoundsAllowed = (input: {
   readonly findings: readonly ReviewRoundFinding[];
   readonly largeChange: boolean;
   readonly goalChanged?: boolean;
+  /** The change the answer names, so the answer can carry the request; optional. */
+  readonly changeRef?: string;
 }): ReviewRoundsAnswer => {
   const ceiling = reviewRoundCeiling(input.reader, input.largeChange);
   const materialFindings = input.findings.filter(
     (finding) => finding.round === input.round - 1 && finding.materiality === "material",
   ).length;
+  const requested = (round: number): string | undefined =>
+    input.changeRef === undefined
+      ? undefined
+      : roundsRequestOf(input.changeRef, input.reader, round);
+  const request = requested(input.round);
+  const nextRequest = requested(input.round + 1);
   const answer = (allowed: boolean, reason: string): ReviewRoundsAnswer => ({
     reader: input.reader,
     round: input.round,
@@ -94,6 +111,8 @@ export const reviewRoundsAllowed = (input: {
     allowed,
     escalation: escalates(input.findings),
     reason,
+    ...(request === undefined ? {} : { request }),
+    ...(nextRequest === undefined ? {} : { nextRequest }),
   });
   if (!Number.isInteger(input.round) || input.round < 1) {
     return answer(false, "a round is an integer from 1");

@@ -9,24 +9,27 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable mirror of the Definition of Ready gate (dor_check) that runs before delivery."
 links:
-  related_changes: ["GH-226", "GH-418", "GH-435"]
+  related_changes: ["GH-226", "GH-418", "GH-435", "GH-437"]
 ---
 
 # Definition of Ready (DoR)
 
 > **The authoritative Definition of Ready lives in the `@readiness-reviewer` agent prompt (`.opencode/agents/readiness-reviewer.md`). This guide is a human-readable mirror; where they differ, the prompt wins.** Enforcement detail (facet rubrics, verdict record schema, severity taxonomy) is not duplicated here — see the prompt.
 
-The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the [change lifecycle](change-lifecycle.md)). Before any code is written, `@pm` delegates to `@readiness-reviewer`, which adversarially critiques the change's **contract against the source ticket** — or, for a change on the earlier shape, its specification, test plan and plan together — and emits a `READY` or `NOT_READY` verdict. Its goal is to catch gaps, contradictions, and unstated assumptions early — when they are cheap to fix — rather than discovering them during delivery or review.
+The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the [change lifecycle](change-lifecycle.md)) for a `flagged` or `phased` change. Before any code is written, `@pm` delegates to `@readiness-reviewer`, which reproduces the ticket's reported behavior and facts, then adversarially critiques the change's **contract against the source ticket** — or, for a change on the earlier shape, its specification, test plan and plan together — and emits a `READY` or `NOT_READY` verdict. Its goal is to catch gaps, contradictions, and unstated assumptions early — when they are cheap to fix — rather than discovering them during delivery or review.
+
+A `light` change — no active flag, fewer than three phases, no decision needing a record — runs no pre-code reading. Its coder is its first reader: `context bundle <ref> --for coder` carries the ticket and the card, and the bundle refuses a card that leaves a ticket check without an obligation, so the missing artifact is named at the cheapest moment it can be. `/check-readiness` is not invoked for a light change ([Change Shape](change-lifecycle.md#change-shape)).
 
 ## When it runs
 
 | Aspect | Value |
 |--------|-------|
 | Phase | 5. `dor_check` |
+| Applies to | A `flagged` or `phased` change; a `light` change has no pre-code reading |
 | Owner | `@pm` delegates to `@readiness-reviewer` |
 | Command | `/check-readiness <ref>` |
 | Inputs | source ticket + `chg-<ref>-contract.yaml` (rendered with `contract show <ref>`) + `chg-<ref>-pm-notes.yaml` + **existing system spec (`doc/spec/**`) and system/quality docs** (source code may be read to verify code-area coverage). A change on the earlier shape supplies `chg-<ref>-spec.md`, `chg-<ref>-test-plan.md` and `chg-<ref>-plan.yaml` instead. |
-| Precondition | `lint change <ref>` and `preflight <ref>` exit `0`: the mechanical half of readiness is the tool's verdict, and the gate spends its rounds on judgement |
+| Precondition | `lint change <ref>` and `preflight <ref>` exit `0`: the mechanical half of readiness is the tool's verdict, and the gate spends its rounds on judgement. The reader reproduces the ticket's reported behavior and facts with the read-only commands the command policy admits, and records what it could not reproduce as a gap |
 | Output | `READY` or `NOT_READY` + a persisted readiness-review record under `<change_folder>/readiness-review/` |
 
 ## DoR facets
@@ -72,7 +75,9 @@ Decisions surfaced at the gate are classified and routed:
 
 ## Reopening
 
-On `NOT_READY`, `@pm` reopens the relevant **artifact-creation** phase — `specification` (goal, criteria, facts, decisions), `test_planning` (proofs) or `delivery_planning` (work) — and re-delegates to `@contract-author`, which corrects the contract through `contract revise`, then re-runs the gate. DoR findings **never reopen `delivery`**. The loop repeats until `READY` or human escalation on stalemate.
+On `NOT_READY`, `@pm` reopens the relevant **artifact-creation** phase — `specification` (goal, criteria, facts, decisions), `test_planning` (proofs) or `delivery_planning` (work) — and re-delegates to `@contract-author`, which corrects the contract through `contract revise`, then re-runs the gate. DoR findings **never reopen `delivery`**.
+
+A further reading round is earned: it runs only after a round that carried a material finding, and the reader requests the answer with `review rounds allowed <ref> --reader pre-code-reader --round <n>` before it starts. The ceilings are 2 rounds for the pre-code reader on an ordinary change and 3 on a large one, and a raise is recorded with `--allow --reason <text>`. When the tool refuses another round, escalate to the human rather than looping.
 
 ## DoR / DoD pairing
 

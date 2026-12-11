@@ -139,6 +139,6 @@ describe("TC-23 workflow reopen and the retired family", () => {
 
   test("the phase family is absent from the prompt-required set", () => {
     expect([...PROMPT_REQUIRED_COMMANDS]).not.toContain("phase");
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(39);
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(40);
   });
 });

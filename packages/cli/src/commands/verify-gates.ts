@@ -56,6 +56,7 @@ import {
   VERIFY_GATES_SCHEMA_VERSION,
   type VerifySuiteMap,
   type VerifySuiteMapRead,
+  type WorkflowShape,
 } from "@delivery-os/core/contracts";
 import type { CommandHandler } from "../index.js";
 
@@ -124,6 +125,12 @@ export type VerifyGatesCommandRuntime = {
     limit: number,
   ) => Promise<VerifyGatesReadResult<VerifyGatesCheckRunPage>>;
   readonly readWorkItem: (changeRef: string) => Promise<VerifyGatesReadResult<VerifyGatesWorkItem>>;
+  /**
+   * The contract shape of the change, when the composition can read it (AC-16).
+   * It decides the lifecycle required phase set only when the pm-notes declares
+   * no variant; absent keeps the delivered `full` fallback.
+   */
+  readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
   /** R45: the injected clock and the `lane.ci-wait` bound for the head mode. */
   readonly sleep?: (ms: number) => Promise<void>;
   readonly ciWaitMs?: () => number;
@@ -257,8 +264,12 @@ const lifecycleEvaluation = (
   changeRef: string,
 ): VerifyGatesFacts["lifecycle"]["evaluation"] => {
   const read = runtime.readLifecycle(changeRef);
+  const shape = runtime.readShape?.(changeRef);
   const document = read.document.ok
-    ? classifyVerifyDocument({ ok: true, value: read.document.value })
+    ? classifyVerifyDocument(
+        { ok: true, value: read.document.value },
+        shape === undefined ? {} : { shape },
+      )
     : read.document.reason === "missing"
       ? {
           ok: false as const,
@@ -266,10 +277,13 @@ const lifecycleEvaluation = (
           code: "lint.target.missing",
           summary: GRAMMAR_SUMMARY,
         }
-      : classifyVerifyDocument({
-          ok: false,
-          parseFailure: read.document.parseFailure,
-        });
+      : classifyVerifyDocument(
+          {
+            ok: false,
+            parseFailure: read.document.parseFailure,
+          },
+          shape === undefined ? {} : { shape },
+        );
   return EvaluateVerifyChange({
     changeRef,
     document,

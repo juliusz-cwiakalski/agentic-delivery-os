@@ -39,6 +39,7 @@ import {
   type StateFailure,
   type StateReadEvidence,
   type StateResult,
+  type WorkflowShape,
 } from "@delivery-os/core/contracts";
 import { foldPhaseState } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
@@ -154,6 +155,11 @@ export type PhaseCommitExtension = {
 /** Everything the phase surface touches; all I/O, time, and state are injected. */
 export type PhaseCommandRuntime = {
   readonly readPmNotes: (changeRef: string) => PhasePmNotesRead;
+  /**
+   * The contract shape read (AC-16); it supplies the effective variant only when
+   * the pm-notes declares none. Absent keeps the delivered `full` fallback.
+   */
+  readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
   /** The repository-relative change folder for the ref, when present. */
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
   readonly stageEntry: (
@@ -262,6 +268,18 @@ const lintFailure = (finding: PmNotesLintFinding): TargetFailure => ({
   },
 });
 
+/**
+ * The lint options the change's shape supplies when the pm-notes declares no
+ * variant (AC-16): a light change's notes are read against the lite set, so its
+ * entry edits are not refused for a phase the shape never runs. Absent keeps the
+ * delivered `full` fallback.
+ */
+const lintOptionsOf = (
+  runtime: PhaseCommandRuntime,
+  changeRef: string,
+): { readonly absentVariant?: PmNotesVariant } =>
+  runtime.readShape?.(changeRef) === "light" ? { absentVariant: "lite" } : {};
+
 const stateFailure = (error: StateFailure): TargetFailure => ({
   ok: false,
   error: { ...error },
@@ -272,7 +290,10 @@ const internalFailure = (message: string): TargetFailure => ({
   error: { kind: "fallback", summary: message },
 });
 
-const targetFailure = (read: PhasePmNotesRead): TargetFailure | undefined => {
+const targetFailure = (
+  read: PhasePmNotesRead,
+  options: { readonly absentVariant?: PmNotesVariant },
+): TargetFailure | undefined => {
   if (read.ok) return undefined;
   if (read.reason === "missing") {
     return {
@@ -284,7 +305,7 @@ const targetFailure = (read: PhasePmNotesRead): TargetFailure | undefined => {
       },
     };
   }
-  const verdict = lintPmNotes({ ok: false, parseFailure: read.parseFailure });
+  const verdict = lintPmNotes({ ok: false, parseFailure: read.parseFailure }, options);
   return verdict.ok
     ? internalFailure("pm-notes target is not parseable")
     : lintFailure(verdict.finding);
@@ -813,17 +834,18 @@ const transitionTarget = async (
       : { ok: true, data: { ...data, capsule: disclosure } };
   };
   const read = runtime.readPmNotes(changeRef);
-  if (!read.ok) return targetFailure(read) ?? internalFailure("target read");
+  const lintOptions = lintOptionsOf(runtime, changeRef);
+  if (!read.ok) return targetFailure(read, lintOptions) ?? internalFailure("target read");
 
   const timestamp = runtime.nowIso();
   const staged = runtime.stageEntry(read.text, { phaseId, operation: kind, timestamp });
   if (!staged.ok) {
-    const verdict = lintPmNotes({ ok: false, parseFailure: staged.parseFailure });
+    const verdict = lintPmNotes({ ok: false, parseFailure: staged.parseFailure }, lintOptions);
     return verdict.ok
       ? internalFailure("staged document is not parseable")
       : lintFailure(verdict.finding);
   }
-  const verdict = lintPmNotes({ ok: true, value: staged.value });
+  const verdict = lintPmNotes({ ok: true, value: staged.value }, lintOptions);
   if (!verdict.ok) return lintFailure(verdict.finding);
 
   const registry = runtime.readRegistry(changeRef);

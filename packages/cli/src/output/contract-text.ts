@@ -416,6 +416,49 @@ export const renderContractFormText = (data: unknown): string | undefined => {
 };
 
 /**
+ * Render the propose read (GH-437 AC-02, AC-15): every proposed flag with the
+ * fact that proposed it and the two commands a person types to confirm or
+ * correct it, then each mapped path the stored contract does not flag. This is
+ * a read: the render says what nothing wrote.
+ */
+export const renderContractProposalText = (data: unknown): string | undefined => {
+  if (!isRecord(data) || data.arm !== "contract-propose") return undefined;
+  const ref = line(data.ref) ?? "";
+  const paths = listOf(data.paths);
+  const proposals = listOf(data.proposals);
+  const escalations = listOf(data.escalationInputs);
+  const out: string[] = [
+    `contract ${ref} proposed flags (${String(proposals.length)}) from ${textOf(data.pathSource)} paths (${String(paths.length)}); nothing was written`,
+  ];
+  if (data.mapReadable !== true) {
+    out.push(`surface map unreadable: ${textOf(data.mapDetail)}`);
+    out.push(`next ${textOf(data.nextCommand)}`);
+    return bounded(out);
+  }
+  out.push(`surface map read from ${textOf(data.mapSource)}`);
+  for (const entry of proposals) {
+    if (!isRecord(entry)) continue;
+    out.push(
+      `  ${textOf(entry.flag)} source=${textOf(entry.source)} ${textOf(entry.fact)}${line(entry.path) === undefined ? "" : ` path=${textOf(entry.path)}`}`,
+    );
+    out.push(`    confirm: ${textOf(entry.nextCommand)}`);
+    out.push(`    correct: ${textOf(entry.correctionCommand)}`);
+  }
+  if (proposals.length === 0) out.push("  no flag was proposed");
+  if (escalations.length > 0) {
+    out.push(
+      `escalation inputs: ${String(escalations.length)} mapped path(s) the contract does not flag`,
+    );
+    for (const entry of escalations) {
+      if (!isRecord(entry)) continue;
+      out.push(`  ${textOf(entry.flag)} ${textOf(entry.fact)}`);
+    }
+  }
+  out.push(`next ${textOf(data.nextCommand)}`);
+  return bounded(out);
+};
+
+/**
  * The schema-derived form a no-file `set` prints (AC-F2-1, DEC-8).
  *
  * It carries the base revision and the tool's proposals, and no allocated

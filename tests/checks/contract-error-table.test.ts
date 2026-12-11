@@ -1,8 +1,8 @@
 /**
  * TC-LINT-008 — the `change` kind holds the nine delivered rows plus the sixteen
- * rows this change adds, twenty-five in total, each with a named producer (or
- * the declared T4 deferral for the two surface-map rows), and the documented and
- * machine tables stay in sync in both directions.
+ * rows this change adds, twenty-five in total, each with a named producer (the
+ * two surface-map rows are landed with GH-437's lint read), and the documented
+ * and machine tables stay in sync in both directions.
  *
  * Every mutation runs in a temp copy; the live tree is never written. The case is
  * the phase's own exit evidence: the machine table, the documented table and the
@@ -37,8 +37,8 @@ const DELIVERED_CHANGE_CODES = [
  * The sixteen rows this change adds, each with the producer its summary names.
  *
  * A producer is one of `lint change` (with its step), `preflight`, the contract
- * write transaction or `state migrate`; the two surface-map rows name their
- * declared T4 deferral and report the map read verified-empty until then.
+ * write transaction or `state migrate`; the two surface-map rows name the step-4
+ * read the delivered surface map gives them (GH-437 DEC-15).
  */
 const ADDED_ROWS: readonly (readonly [string, string])[] = [
   ["change.ref.unresolved", "`lint change` step 2"],
@@ -48,8 +48,8 @@ const ADDED_ROWS: readonly (readonly [string, string])[] = [
   ["change.phase.title.invalid", "`lint change` step 3"],
   ["change.paths.out-of-scope", "`lint change` step 4"],
   ["change.paths.unmodified", "`lint change` step 4"],
-  ["change.map.protected", "`lint change` step 4 (declared T4 deferral)"],
-  ["change.map.narrowed", "`lint change` step 4 (declared T4 deferral)"],
+  ["change.map.protected", "`lint change` step 4"],
+  ["change.map.narrowed", "`lint change` step 4"],
   ["change.command.not-allowed", "`lint change` step 5, `preflight`"],
   ["change.secret.detected", "`lint change` step 6"],
   ["change.provenance.missing", "`lint change` step 8"],
@@ -128,7 +128,7 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
     });
   });
 
-  test("every new row names its producer, and the two map rows name the declared T4 deferral", () => {
+  test("every new row names its producer, and the two map rows are landed", () => {
     const rows = changeRows();
     for (const [code, producer] of ADDED_ROWS) {
       const row = rows.find((entry) => entry.code === code);
@@ -138,8 +138,9 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
     }
     for (const code of ["change.map.protected", "change.map.narrowed"]) {
       const row = rows.find((entry) => entry.code === code);
-      expect(row?.remediationHint ?? "", code).toContain("unreachable");
-      expect(row?.remediationHint ?? "", code).toContain("verified-empty");
+      expect(row?.consequence, code).toBe("landed");
+      expect(row?.remediationHint ?? "", code).not.toContain("verified-empty");
+      expect(row?.summary ?? "", code).not.toContain("T4");
     }
   });
 

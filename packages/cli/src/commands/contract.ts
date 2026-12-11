@@ -7,19 +7,25 @@
  * interactive: no handler reads stdin, prompts or blocks.
  */
 import {
+  CONTRACT_AUTHOR_SECTIONS,
   type ContractWriteOutcome,
   type ContractWriteRequest,
   type ContractYamlPort,
-  CONTRACT_AUTHOR_SECTIONS,
+  type CoverageFileFact,
   collectContractIdentifiers,
   contractNextCommand,
+  type DeliveredChangeFact,
   deriveChangeIdempotencyKey,
   parseContractWriteForm,
+  proposeFlags,
+  type SurfaceMap,
 } from "@delivery-os/core";
 import {
   type ChangeWriterRole,
+  CONTRACT_OWNER_FLAGS,
   CONTRACT_SECTIONS,
   type ContractDocument,
+  type ContractFlag,
   FALLBACK_INVOCATION_CODE,
   isCommitRefusalCode,
 } from "@delivery-os/core/contracts";
@@ -29,6 +35,7 @@ import {
   contractFormTemplate,
   renderContractFormText,
   renderContractIdsText,
+  renderContractProposalText,
   renderContractShowText,
 } from "../output/contract-text.js";
 
@@ -55,6 +62,33 @@ export type ContractRevisionRecord = {
   readonly allocations?: readonly { readonly prefix: string; readonly id: string }[];
 };
 
+/** One surface-map read: the parsed map or the reason it is unreadable. */
+export type SurfaceMapRead =
+  | {
+      readonly ok: true;
+      readonly map: SurfaceMap;
+      /** Where the map was read: the merge base in production, a value in tests. */
+      readonly source: "merge-base" | "injected";
+    }
+  | { readonly ok: false; readonly detail: string };
+
+/**
+ * The flag proposal's injected sources (GH-437 PH-02; AC-02, AC-15, DEC-03,
+ * DEC-04). The map is read at the merge base, the history is the repository's
+ * own delivered change contracts, the review input is the change's diff at the
+ * merge base and the coverage input is a policy-run coverage result. The
+ * proposal itself is a read: nothing here writes.
+ */
+export type ContractFlagProposalRuntime = {
+  readonly surfaceMap: () => Promise<SurfaceMapRead>;
+  /** The delivered contracts, excluding the change being read by `currentRef`. */
+  readonly deliveredChanges: (currentRef: string) => Promise<readonly DeliveredChangeFact[]>;
+  /** The review read's diff; `undefined` means no diff was available. */
+  readonly reviewChangedPaths?: () => Promise<readonly string[] | undefined>;
+  /** The coverage run over the touched files, under the command policy. */
+  readonly coverage?: (touchedPaths: readonly string[]) => Promise<readonly CoverageFileFact[]>;
+};
+
 /** Everything the contract handlers read or write; all I/O is injected. */
 export type ContractCommandRuntime = {
   readonly readFile: (path: string) => string | undefined;
@@ -67,6 +101,8 @@ export type ContractCommandRuntime = {
   readonly formPath: (changeRef: string) => string;
   /** Write the printed form; returns the path it landed at, or undefined when it could not. */
   readonly writeForm: (path: string, text: string) => boolean;
+  /** The proposal's injected sources; absent proposes nothing and writes nothing. */
+  readonly proposal?: ContractFlagProposalRuntime;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -453,6 +489,127 @@ const reviseHandler = async (
   });
 };
 
+/** Every declared path of a contract, phase paths and step paths, de-duplicated. */
+const declaredPathsOf = (document: ContractDocument): readonly string[] => {
+  const paths = new Set<string>();
+  for (const phase of document.work.phases) {
+    for (const entry of phase.paths) paths.add(entry.path);
+    for (const step of phase.steps) {
+      for (const entry of step.paths ?? []) paths.add(entry.path);
+    }
+  }
+  return [...paths];
+};
+
+const isOwnerFlag = (flag: string): boolean =>
+  (CONTRACT_OWNER_FLAGS as readonly string[]).includes(flag);
+
+/** The command a person types to confirm one proposed flag. */
+const confirmCommandFor = (ref: string, flag: ContractFlag): string =>
+  `contract classify ${ref} --confirm ${flag} --role ${isOwnerFlag(flag) ? "owner" : "pm"}`;
+
+/** The command a person types to correct one proposal, with its required evidence. */
+const correctionCommandFor = (ref: string, flag: ContractFlag): string =>
+  isOwnerFlag(flag)
+    ? `contract classify ${ref} --remove ${flag} --reason <owner answer> --role owner`
+    : `contract classify ${ref} --remove ${flag} --reason <VFACT-nn> --role pm`;
+
+/**
+ * The propose read (GH-437 PH-02-S02..S05; AC-02, AC-15): neither `--confirm`
+ * nor `--remove` is given, so the handler proposes and writes nothing. The
+ * intake read takes the ticket's named paths as `--paths`; the review read
+ * takes the change's diff at the merge base through the injected seam; with
+ * neither it falls back to the stored contract's declared paths.
+ */
+const proposeHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref)) {
+    return invocationFailure(
+      "contract classify requires: classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
+    );
+  }
+  const pathsFlag = listFlag(flags, "--paths");
+  const read = runtime.read(ref);
+  const activeFlags: readonly ContractFlag[] | undefined = read.ok
+    ? read.document.flags.active
+    : undefined;
+  let paths: readonly string[];
+  let pathSource: "paths" | "diff" | "contract";
+  if (pathsFlag !== undefined) {
+    paths = pathsFlag;
+    pathSource = "paths";
+  } else {
+    const diff =
+      runtime.proposal?.reviewChangedPaths === undefined
+        ? undefined
+        : await runtime.proposal.reviewChangedPaths();
+    if (diff !== undefined) {
+      paths = diff;
+      pathSource = "diff";
+    } else if (read.ok) {
+      paths = declaredPathsOf(read.document);
+      pathSource = "contract";
+    } else {
+      return changeFailure(read.code, read.detail);
+    }
+  }
+  const mapRead: SurfaceMapRead =
+    runtime.proposal === undefined
+      ? { ok: false, detail: "the composition supplies no surface map; nothing is proposed" }
+      : await runtime.proposal.surfaceMap();
+  if (!mapRead.ok) {
+    return {
+      data: {
+        arm: "contract-propose",
+        ref,
+        pathSource,
+        paths,
+        mapReadable: false,
+        mapDetail: mapRead.detail,
+        proposals: [],
+        escalationInputs: [],
+        nextCommand: `contract classify ${ref} --confirm <flag> --role pm`,
+      },
+    };
+  }
+  const delivered =
+    runtime.proposal === undefined ? [] : await runtime.proposal.deliveredChanges(ref);
+  const coverage =
+    runtime.proposal?.coverage === undefined ? [] : await runtime.proposal.coverage(paths);
+  const outcome = proposeFlags({
+    map: mapRead.map,
+    declaredPaths: paths,
+    delivered,
+    coverage,
+    ...(activeFlags === undefined ? {} : { activeFlags }),
+  });
+  const decorate = (proposal: (typeof outcome.proposals)[number]) => ({
+    ...proposal,
+    nextCommand: confirmCommandFor(ref, proposal.flag),
+    correctionCommand: correctionCommandFor(ref, proposal.flag),
+  });
+  const proposals = outcome.proposals.map(decorate);
+  const escalationInputs = outcome.escalationInputs.map(decorate);
+  return {
+    data: {
+      arm: "contract-propose",
+      ref,
+      pathSource,
+      paths,
+      mapReadable: true,
+      mapSource: mapRead.source,
+      proposals,
+      escalationInputs,
+      nextCommand:
+        proposals[0]?.nextCommand ?? contractNextCommand({ verb: "classify", changeRef: ref }),
+    },
+  };
+};
+
 const classifyHandler = async (
   runtime: ContractCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -462,10 +619,13 @@ const classifyHandler = async (
   const role = roleFlag(flags);
   const confirm = listFlag(flags, "--confirm");
   const remove = listFlag(flags, "--remove");
-  if (!isChangeRef(ref) || (confirm === undefined && remove === undefined)) {
+  if (!isChangeRef(ref)) {
     return invocationFailure(
       "contract classify requires: classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
     );
+  }
+  if (confirm === undefined && remove === undefined) {
+    return proposeHandler(runtime, flags, positionals);
   }
   if (role === undefined) {
     return changeFailure(
@@ -681,6 +841,7 @@ export const createContractCommandDefinition = (
     "--finding",
     "--confirm",
     "--remove",
+    "--paths",
     "--role",
     "--expect-revision",
     "--expect-generation",
@@ -694,6 +855,7 @@ export const createContractCommandDefinition = (
     "--finding",
     "--confirm",
     "--remove",
+    "--paths",
     "--role",
     "--expect-revision",
     "--expect-generation",
@@ -708,6 +870,8 @@ export const createContractCommandDefinition = (
     if (ids !== undefined) return ids;
     const form = renderContractFormText(data);
     if (form !== undefined) return form;
+    const proposal = renderContractProposalText(data);
+    if (proposal !== undefined) return proposal;
     if (typeof data === "object" && data !== null && "arm" in data) {
       const record = data as Record<string, unknown>;
       return `contract ${String(record.ref ?? "")} revision ${String(record.revision ?? "")} role ${String(record.role ?? "")} — next: ${String(record.nextCommand ?? "")}`;

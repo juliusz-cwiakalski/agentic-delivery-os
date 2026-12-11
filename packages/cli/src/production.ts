@@ -15,6 +15,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -129,8 +130,12 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createMutationPolicyRunner,
+  createNodeMutationStore,
+  createNodeMutationTree,
   createNodeReadTelemetryStore,
   readCommandPolicyDeclaration,
+  readMutationFaultSet,
 } from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
@@ -168,7 +173,9 @@ import {
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
+  type ContextBundleTicket,
   type CoordinatorSettings,
+  type CoverageFileFact,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
@@ -180,6 +187,7 @@ import {
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   type DaemonComposition,
+  type DeliveredChangeFact,
   type DispatchArtifactFacts,
   type DispatchLedgerFacts,
   type DispatchPeakWatchPorts,
@@ -265,9 +273,12 @@ import {
   parseHandoverValue,
   parseHostIndexDocument,
   parseInstallRecord,
+  parseLcovCoverage,
+  parseMutationFaultSet,
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
   previousPhaseOf,
@@ -280,6 +291,7 @@ import {
   projectMemberHealth,
   projectMemberOutcomeOfHealth,
   projectStateRoot,
+  proposeFlags,
   queueParkRecordKey,
   rankBlockerQuestions,
   readDaemonHeartbeat,
@@ -355,6 +367,7 @@ import type {
   CapsuleProducerRequest,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
+  WorkflowShape,
 } from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
@@ -2830,6 +2843,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     }
     const hostRoot = roots.hostRoot;
     const stateDirectory = roots.projectRoot;
+    // The host temporary root through the injected environment, never an
+    // ambient `node:os` read (TC-BIN-084): the absolute `TMPDIR` when the
+    // composition was handed one, else a directory under the injected state
+    // root. The mutation runner and the coverage run both draw from it.
+    const temporaryRoot =
+      facts.environment.TMPDIR !== undefined && isAbsolute(facts.environment.TMPDIR)
+        ? facts.environment.TMPDIR
+        : join(stateDirectory, "tmp");
     const checkoutRoot =
       scope.value.scope.kind === "project" ? scope.value.scope.checkoutRoot : cwd;
     const changesDirectory = `${cwd}/doc/changes`;
@@ -3414,10 +3435,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     });
 
     const plan = createPlanCommandRuntime({ changesDirectory, fs: notesFs });
+    // AC-16: the verifier's required phase set derives from the contract shape
+    // when the pm-notes declares no variant, so every verify surface reads the
+    // one stored-contract shape. The closure resolves `contractRead` at call
+    // time, after composition.
+    const workflowShapeOf = (changeRef: string): WorkflowShape | undefined => {
+      const read = contractRead(changeRef);
+      return read.ok ? deriveWorkflowShape(read.document) : undefined;
+    };
     const verifyRuntime = createVerifyCommandRuntime({
       store,
       changesDirectory,
       fs: notesFs,
+      readShape: workflowShapeOf,
     });
     const readChangeFolder = (changeRef: string): string | undefined =>
       relativeChangeFolder({
@@ -3497,6 +3527,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           mergeBase === undefined
             ? undefined
             : await gitBranches.changedPathsSince({ ref: mergeBase });
+        // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
+        // committed map with the change's committed tip, and read the owner's
+        // sign-off from the delivered `change.classified` signature. Both reads
+        // are committed reads, so a working-tree edit changes no verdict.
+        const surfaceMap = await readLintSurfaceMap(mergeBase);
+        const signedFlags = signedFlagsOf(changeRef);
         // N-2: the provenance trailer is the contract file's own writing commit,
         // resolved from the stored file's repository-relative path.
         const locatedContract = contractStore.resolve(changeRef);
@@ -3519,6 +3555,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           worktreeRoot: cwd,
           pathExists: pathOrGlobExists,
           diff,
+          surfaceMap,
+          signedFlags,
           secretScan: (value: string) =>
             CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
           shippedGeneratedBy: [
@@ -4251,6 +4289,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       github: { instance, credentials, transport },
       nowMs,
       readSuiteMap,
+      readShape: workflowShapeOf,
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates
       // runtime's append seam, so the record the handler computes is the
@@ -5264,8 +5303,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /** The verify-change ledger outcome for the ref, over the real notes and ledger. */
     const readVerifyOutcome = (changeRef: string): DeliveryResultToken => {
       const notes = verifyRuntime.readPmNotes(changeRef);
+      const shape = workflowShapeOf(changeRef);
       const document: VerifyDocumentClassification = notes.ok
-        ? classifyVerifyDocument({ ok: true, value: notes.value })
+        ? classifyVerifyDocument(
+            { ok: true, value: notes.value },
+            shape === undefined ? {} : { shape },
+          )
         : notes.reason === "missing"
           ? {
               ok: false,
@@ -5273,7 +5316,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               code: "lint.target.missing",
               summary: "result=failed; variant=unknown; missing=-",
             }
-          : classifyVerifyDocument({ ok: false, parseFailure: notes.parseFailure });
+          : classifyVerifyDocument(
+              { ok: false, parseFailure: notes.parseFailure },
+              shape === undefined ? {} : { shape },
+            );
       return EvaluateVerifyChange({
         changeRef,
         document,
@@ -8816,6 +8862,264 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         document: parsed.document,
       };
     };
+    /**
+     * The surface map read (GH-437 PH-02; AC-15, DEC-01): the committed
+     * `.jaiship/config.yaml` at the merge base, never the working tree, so a
+     * change cannot propose a flag against a map it edited itself. An
+     * unresolvable base or an absent branch is reported unreadable, never empty.
+     */
+    const readSurfaceMapAtBase = async (): Promise<
+      import("./commands/contract.js").SurfaceMapRead
+    > => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) {
+        return {
+          ok: false,
+          detail: "the merge base is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const text = await gitBranches.readCommittedBlobAt({
+        ref: mergeBase,
+        path: COMMAND_POLICY_DECLARATION_PATH,
+        maxBytes: 256 * 1024,
+      });
+      if (text === undefined) {
+        return {
+          ok: false,
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at the merge base ${mergeBase}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", mergeBase);
+      if (!parsed.ok) {
+        return {
+          ok: false,
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at the merge base ${mergeBase} does not parse`,
+        };
+      }
+      const map = parseSurfaceMap(parsed.facts.values.surfaceMap);
+      if (!map.ok) {
+        const first = map.failures[0];
+        return {
+          ok: false,
+          detail: `the surface map at the merge base ${mergeBase} is invalid: ${first?.field ?? "surfaceMap"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { ok: true, map: map.map, source: "merge-base" };
+    };
+    /**
+     * One committed surface-map revision for the lint's map rules (GH-437
+     * AC-04, AC-05): the declaration at `ref` through the delivered git read,
+     * never the working tree. A ref that declares no `surfaceMap` branch is a
+     * readable revision without a map, never an empty stand-in; an unreadable
+     * ref, an unparseable declaration and an invalid map are reported
+     * unreadable, so no rule is applied on a fact nobody read.
+     */
+    const readSurfaceMapRevision = async (ref: string) => {
+      let text: string | undefined;
+      try {
+        text = await gitBranches.readCommittedBlobAt({
+          ref,
+          path: COMMAND_POLICY_DECLARATION_PATH,
+          maxBytes: 256 * 1024,
+        });
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at ${ref}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", ref);
+      if (!parsed.ok) {
+        return {
+          status: "unreadable" as const,
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at ${ref} does not parse`,
+        };
+      }
+      const declared = parsed.facts.values.surfaceMap;
+      if (declared === undefined) return { status: "read" as const, revision: { ref } };
+      const map = parseSurfaceMap(declared);
+      if (!map.ok) {
+        const first = map.failures[0];
+        return {
+          status: "unreadable" as const,
+          detail: `the surface map at ${ref} is invalid: ${first?.field ?? "surfaceMap"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { status: "read" as const, revision: { ref, map: map.map } };
+    };
+    /**
+     * The two-revision map read `lint change` step 4 compares (GH-437 AC-04,
+     * AC-05): the merge base and the change's own committed tip, both read at
+     * their refs. An unresolvable base or tip reports the map unreadable rather
+     * than empty, so the map rules raise nothing on a read nobody made.
+     */
+    const readLintSurfaceMap = async (mergeBase: string | undefined) => {
+      if (mergeBase === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail: "the merge base is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const tip = await commitRuntime.currentHead();
+      if (tip === undefined) {
+        return {
+          status: "unreadable" as const,
+          detail:
+            "the change's committed tip is unreadable; the surface map is unreadable, not empty",
+        };
+      }
+      const base = await readSurfaceMapRevision(mergeBase);
+      if (base.status === "unreadable") return base;
+      const head = await readSurfaceMapRevision(tip);
+      if (head.status === "unreadable") return head;
+      return { status: "read" as const, base: base.revision, head: head.revision };
+    };
+    /**
+     * The flags the owner has signed off (GH-437 AC-05; VFACT-23): every
+     * `change.classified` event `blockers answer <ref> <item-ref> --flag <flag>`
+     * appends. That signature carries no revision, while a `contract classify`
+     * write always carries one, so a classification is never read as the
+     * owner's answer.
+     */
+    const signedFlagsOf = (ref: string): readonly string[] => {
+      const events = readChangeEvents(ref);
+      if (!events.ok) return [];
+      const signed: string[] = [];
+      for (const event of events.events) {
+        if (event.kind !== "change.classified") continue;
+        if (event.payload.revision !== undefined) continue;
+        const flag = event.payload.flag;
+        if (typeof flag === "string" && flag.length > 0 && !signed.includes(flag)) {
+          signed.push(flag);
+        }
+      }
+      return signed;
+    };
+    /**
+     * The history source (DEC-04): the repository's own delivered change
+     * contracts, read from their change folders, never from git log. Bounded, and
+     * the change being read is excluded because it is not delivered.
+     */
+    const deliveredChangeFacts = (currentRef: string): readonly DeliveredChangeFact[] => {
+      const facts: DeliveredChangeFact[] = [];
+      const stack: string[] = [changesDirectory];
+      let visited = 0;
+      while (stack.length > 0 && facts.length < 500 && visited < 5000) {
+        const directory = stack.pop();
+        if (directory === undefined) break;
+        visited += 1;
+        let entries: readonly {
+          readonly name: string;
+          isDirectory(): boolean;
+          isFile(): boolean;
+        }[];
+        try {
+          entries = readdirSync(directory, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const entry of entries) {
+          const path = join(directory, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name === "candidates" || entry.name === "readiness-review") continue;
+            stack.push(path);
+            continue;
+          }
+          if (!entry.isFile()) continue;
+          const match = /^chg-(.+)-contract\.yaml$/u.exec(entry.name);
+          const declaredRef = match?.[1];
+          if (declaredRef === undefined) continue;
+          let text: string;
+          try {
+            text = readFileSync(path, "utf8");
+          } catch {
+            continue;
+          }
+          const parsed = parseContractDocument(text, { parse: contractYamlParse });
+          if (!parsed.ok) continue;
+          const document = parsed.document;
+          if (document.changeRef === currentRef) continue;
+          const declared = new Set<string>();
+          for (const phase of document.work.phases) {
+            for (const declaredPath of phase.paths) declared.add(declaredPath.path);
+            for (const step of phase.steps) {
+              for (const declaredPath of step.paths ?? []) declared.add(declaredPath.path);
+            }
+          }
+          facts.push({
+            changeRef: document.changeRef,
+            flags: document.flags.active,
+            declaredPaths: [...declared],
+          });
+        }
+      }
+      return facts;
+    };
+    /**
+     * The coverage source (DEC-04, VFACT-16): the touched test files run under
+     * `bun test --coverage` through the confined command runner, so the run is
+     * allowed only by the merge-base allowlist and its report lands in a host
+     * temporary directory outside the worktree. No test file is touched and no
+     * report is written into the repository.
+     */
+    const runCoverageForPaths = async (
+      touchedPaths: readonly string[],
+    ): Promise<readonly CoverageFileFact[]> => {
+      const testPaths = touchedPaths.filter(
+        (path) => path.startsWith("tests/") && path.endsWith(".test.ts"),
+      );
+      if (testPaths.length === 0) return [];
+      const allowlist = await readCommandAllowlist();
+      if (allowlist.length === 0) return [];
+      let directory: string;
+      try {
+        mkdirSync(temporaryRoot, { recursive: true, mode: 0o700 });
+        directory = mkdtempSync(join(temporaryRoot, "jaiship-coverage-"));
+      } catch {
+        return [];
+      }
+      try {
+        const runner = createCommandPolicyRunner({
+          decide: decideCommandPolicy,
+          spawn: harnessSpawnRunner,
+          environment: facts.environment,
+        });
+        const result = await runner.run({
+          argv: [
+            "bun",
+            "test",
+            "--coverage",
+            "--coverage-reporter=lcov",
+            "--coverage-dir",
+            directory,
+            ...testPaths,
+          ],
+          cwd: ".",
+          origin: "tool",
+          allowlist,
+          worktreeRoot: cwd,
+          trackerHint: {
+            gateNames: ciGateNames(),
+            existingPath: (path) => existsSync(join(cwd, path)),
+          },
+          timeoutMs: 600_000,
+        });
+        if (result.denial !== undefined || result.record.exitCode !== 0) return [];
+        const reportPath = join(directory, "lcov.info");
+        if (!existsSync(reportPath)) return [];
+        return parseLcovCoverage(readFileSync(reportPath, "utf8")).map((fact) => ({
+          ...fact,
+          path: isAbsolute(fact.path) ? relativePath(cwd, fact.path) : fact.path,
+        }));
+      } catch {
+        return [];
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
         try {
@@ -8977,6 +9281,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-437 PH-02 (AC-02, AC-15; DEC-03, DEC-04): the proposal's injected
+      // sources. The map and the review diff are read at the merge base; the
+      // history is the repository's own delivered contracts; the coverage run is
+      // a confined policy command. None of the four writes a change byte, and no
+      // tracker read is added to the contract runtime.
+      proposal: {
+        surfaceMap: readSurfaceMapAtBase,
+        deliveredChanges: async (currentRef) => deliveredChangeFacts(currentRef),
+        reviewChangedPaths: async () => {
+          const mergeBase = await mergeBaseOf();
+          if (mergeBase === undefined) return undefined;
+          return await gitBranches.changedPathsSince({ ref: mergeBase });
+        },
+        coverage: runCoverageForPaths,
       },
     };
     // GH-436 F-3: the PM brief as state plus typed open items. The brief reads
@@ -9699,6 +10018,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
       return { facts, observations, ...factDisclosure };
     };
+    // GH-437 PH-04-S01 (AC-07, PROOF-07): the shipped context bundle carries the
+    // ticket, so a light coder's first read is the ticket and the card. The
+    // title comes from the tracker's work-item read and the typed block's checks
+    // from the same comment set the preflight reads. An unreadable read is
+    // `undefined`, and the bundle reports the ticket missing rather than
+    // inventing one.
+    const readContextTicket = async (ref: string): Promise<ContextBundleTicket | undefined> => {
+      const issueNumber = /^[A-Za-z]+-([0-9]+)$/u.exec(ref)?.[1];
+      if (issueNumber === undefined) return undefined;
+      try {
+        const observation = await client.readWorkItemObservation(issueNumber, {
+          includeComments: true,
+        });
+        if (observation.observation !== "observed") return undefined;
+        const item = observation.value;
+        const comments = item.comments;
+        const checks =
+          comments === undefined
+            ? []
+            : typedBlockFactsOf(
+                comments.map((comment) => comment.body),
+                { parse: (text: string) => parseYamlValue(text) },
+              ).checks;
+        return {
+          title: item.title,
+          ...(checks.length === 0 ? {} : { checks }),
+        };
+      } catch {
+        return undefined;
+      }
+    };
     // GH-436 F-1, F-8: the context bundle reads the same contract seam and writes
     // one host-local read record per bundle or fetch. The store lives under the
     // project state root, beside the harness telemetry, and is never committed;
@@ -9706,6 +10056,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // read (DEC-08, OQ-02).
     const contextRuntime: import("./commands/context.js").ContextCommandRuntime = {
       read: contractRead,
+      ticket: readContextTicket,
       state: (ref) => foldedStateOf(ref),
       // The bundle for one phase serves the phase before it (AC-11): the
       // confirmed entry only, never a transcript or an earlier step history.
@@ -9873,6 +10224,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { ok: false, code: read.code, detail: read.detail };
       },
       events: readChangeEvents,
+      // GH-437 PH-05-S02 (AC-08, DEC-08): the shipped composition supplies the
+      // unflagged-surface read from the merge-base map and the stored contract's
+      // active flags, so a material code finding on a mapped surface the
+      // contract misses records its process finding through the shipped binary
+      // rather than reporting the read absent. An unreadable map or contract is
+      // `undefined`: no process finding is claimed on a read nobody made.
+      unflaggedSurfaces: async (ref, paths) => {
+        const mapRead = await readSurfaceMapAtBase();
+        if (!mapRead.ok) return undefined;
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const outcome = proposeFlags({
+          map: mapRead.map,
+          declaredPaths: paths,
+          activeFlags: read.document.flags.active,
+        });
+        return outcome.escalationInputs.flatMap((proposal) =>
+          proposal.path === undefined ? [] : [{ path: proposal.path, flag: proposal.flag }],
+        );
+      },
       append: (request) =>
         changeCapsule.append({
           changeRef: request.changeRef,
@@ -9888,6 +10259,34 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
       nowIso,
       runId: "review-write",
+    };
+    // GH-437 F-06 (AC-09, DEC-09, OQ-04): the reviewer's mutation in a copy of
+    // the tree. The fault set is read only from `.jaiship/mutation/`, the run
+    // goes through the delivered command policy in the copy, and the one result
+    // lands in the host-local store under the project state root, never in the
+    // change folder.
+    const mutationTemporaryRoot = join(temporaryRoot, "jaiship-mutation");
+    const obligationRuntime: import("./commands/obligation.js").ObligationCommandRuntime = {
+      read: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, ref: read.ref, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      readFaultSet: (name) =>
+        readMutationFaultSet({ root: cwd, name, parse: parseMutationFaultSet }),
+      readAllowlist: readCommandAllowlist,
+      tree: createNodeMutationTree(),
+      policy: createMutationPolicyRunner({
+        decide: decideCommandPolicy,
+        spawn: harnessSpawnRunner,
+        environment: facts.environment,
+      }),
+      store: (ref) => createNodeMutationStore(stateDirectory, ref),
+      worktreeRoot: cwd,
+      tempRoot: mutationTemporaryRoot,
+      nowIso,
+      runId: invocation?.runId ?? "obligation-mutate",
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -9954,6 +10353,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       step: stepRuntime,
       workflow: workflowRuntime,
       review: reviewRuntime,
+      obligation: obligationRuntime,
       state: {
         repairedBy: "pm",
         readFile: (path) => {

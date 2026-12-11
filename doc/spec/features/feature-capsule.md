@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CAPSULE
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-04
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v3 events.jsonl stream (the v1 and v2 envelopes stay readable) with a closed fifteen-kind/seven-writer vocabulary, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, verify, contract, step, and review producers with non-gating disclosure, the two declared `change.classified` producers, the ten-input fold set declared once, and the state generation the typed change-folder write reads; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, and terminal close."
 links:
-  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436"]
+  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436", "GH-437"]
   contracts:
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/contracts/memory-record.ts"

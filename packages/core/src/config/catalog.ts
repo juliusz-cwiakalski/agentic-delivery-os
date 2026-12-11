@@ -416,6 +416,51 @@ export const COMMAND_POLICY_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `surfaceMap` branch (GH-437 PH-01; DEC-01, AC-05).
+ *
+ * The repository's surface map: one repository-relative pattern list per risk
+ * flag (the seven flags other than `protected-path`), the `protected` list
+ * that supplies `protected-path` and the owner gate, and the thin-coverage
+ * threshold. Like `commandPolicy.allow`, the consumer reads the declaration at
+ * the MERGE BASE, so a change cannot widen the map that classifies it; this
+ * branch constrains whole-document validity, while the pure parser owns the
+ * pattern grammar, the non-empty lists and the threshold bound.
+ *
+ * `thinCoverageBelow` defaults to 0.6 at the catalog layer, so an absent key
+ * still reports a defaults-layer origin; the parser applies the same value to
+ * a map read outside the configuration resolver (OQ-01).
+ */
+const SURFACE_MAP_PATTERN_LIST = {
+  type: "array",
+  items: { type: "string" },
+} as const satisfies CatalogField;
+
+export const SURFACE_MAP_BRANCH = {
+  type: "object",
+  fields: {
+    schemaVersion: { type: "string" },
+    flags: {
+      type: "object",
+      fields: {
+        contract: SURFACE_MAP_PATTERN_LIST,
+        "environment-bound": SURFACE_MAP_PATTERN_LIST,
+        "first-of-a-kind": SURFACE_MAP_PATTERN_LIST,
+        "thin-coverage": SURFACE_MAP_PATTERN_LIST,
+        security: SURFACE_MAP_PATTERN_LIST,
+        data: SURFACE_MAP_PATTERN_LIST,
+        irreversible: SURFACE_MAP_PATTERN_LIST,
+      },
+    },
+    protected: SURFACE_MAP_PATTERN_LIST,
+    thinCoverageBelow: {
+      type: "number",
+      default: 0.6,
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 457 },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The typed `metrics` branch (GH-299 DM-6, DEC-4).
  *
  * One key, `metrics.burn-rate`, default absent: no default threshold is
@@ -644,6 +689,7 @@ export const PRODUCTION_CATALOG = {
   verify: VERIFY_BRANCH,
   commandPolicy: COMMAND_POLICY_BRANCH,
   metrics: METRICS_BRANCH,
+  surfaceMap: SURFACE_MAP_BRANCH,
   lane: LANE_BRANCH,
   queue: QUEUE_BRANCH,
   daemon: DAEMON_BRANCH,
