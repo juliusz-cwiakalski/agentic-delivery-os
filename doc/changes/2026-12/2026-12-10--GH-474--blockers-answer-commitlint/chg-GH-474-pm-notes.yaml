@@ -123,3 +123,30 @@ notes:
       the recorded GH-410/DEC-12 waiver.
     type: info
     date: "2026-12-10"
+  - text: >-
+      Plan phase PH-01 landed with phase commit
+      038b724ab6c1cf25492cbf187b55ddfcba7c76cb (the probe resolves
+      <cwd>/node_modules/.bin/commitlint and exports commitlintExecFileRunner,
+      an execution failure names its cause, the change-arm refusal kind derives
+      from the declared code prefix, and the answer commit carries a wrapped,
+      hard-split, 1200-character-bounded body with the declared truncation
+      marker). Declared tests: 27 pass in cmd-answer-suite (TC-01, TC-02, TC-03,
+      TC-04, TC-05), 53 pass in cmd-consumer-check, pnpm typecheck green, and
+      the aggregate stages (boundaries, memory, prompt, v1-frontmatter,
+      exports-parity, forbidden-literals, namespace-tree, ci-topology) green;
+      the full pnpm check run failed only on two 5-second per-test timeouts
+      (TC-CHGSET-030, TC-SYNCTAIL-004) that pass isolated with a raised timeout
+      and are unrelated to this change.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Delivery deviation: the phase commit was landed with the generic
+      `jaiship commit GH-474` subject instead of `--from-phase PH-01`. The
+      delivered derivation requires a phase title that starts with a
+      capitalised verb (`change.phase.title.invalid`) and then uses that title
+      verbatim as the commit subject, which the repository commitlint refuses
+      as sentence-case over 72 characters. The two requirements contradict each
+      other; this change does not absorb the product defect. Recorded for the
+      reviewer and the PR body.
+    type: retro
+    date: "2026-12-11"
