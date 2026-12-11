@@ -2177,6 +2177,20 @@ export {
   type MetricsLedgerEvidence,
   readMetricsLedger,
 } from "./state/metrics-reads.js";
+// GH-489 PH-01: the `state.protocol.v1` codec and the in-memory shard.
+export {
+  completeStateServiceHello,
+  createStateServiceEngine,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+  isMonotoneStateServiceRequestId,
+  negotiateStateServiceVersion,
+  nextStateServiceRequestId,
+  parseStateServiceFrame,
+  type StateServiceEngine,
+  type StateServiceEngineOptions,
+  stateServiceKeyFamily,
+} from "./state/service/index.js";
 // The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04):
 // the stored obligation and fault set in, the host-local result or a refusal out.
 export {

@@ -3292,6 +3292,54 @@ export {
   type SpendWindowExclusion,
   type SpendWindowExclusionReason,
 } from "./spend.js";
+// The `state.protocol.v1` resident state-service vocabulary (GH-489 F-1, F-8;
+// TDR-0090; DEC-01..DEC-09): the version, the frame bound and cadence, the
+// operation set, the hello and request/response envelopes, the pinned read and
+// append shapes, the snapshot and telemetry shapes, and the protocol refusal
+// reasons. Runtime-neutral: constants and types only.
+export {
+  STATE_PROTOCOL_OFFERED_VERSIONS,
+  STATE_PROTOCOL_VERSION,
+  STATE_PROTOCOL_VERSION_RANKS,
+  STATE_SERVICE_LENGTH_PREFIX_BYTES,
+  STATE_SERVICE_MAX_FRAME_BYTES,
+  STATE_SERVICE_OPERATIONS,
+  STATE_SERVICE_REFUSAL_REASONS,
+  STATE_SERVICE_SNAPSHOT_CADENCE_BYTES,
+  STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES,
+  STATE_SERVICE_SNAPSHOT_CADENCE_MS,
+  type StateProtocolVersion,
+  type StateServiceAppend,
+  type StateServiceAppendBatch,
+  type StateServiceAppendOutcome,
+  type StateServiceArtifactRequest,
+  type StateServiceClientIdentity,
+  type StateServiceDocumentRequest,
+  type StateServiceFenceRequest,
+  type StateServiceFrame,
+  type StateServiceHelloFrame,
+  type StateServiceHelloNegotiation,
+  type StateServiceHelloReply,
+  type StateServiceHelloReplyFrame,
+  type StateServiceHelloRequest,
+  type StateServiceOperation,
+  type StateServiceOperationRequest,
+  type StateServicePinnedRead,
+  type StateServicePinnedRecordsRead,
+  type StateServiceReadOutcome,
+  type StateServiceRecordsOutcome,
+  type StateServiceRefusal,
+  type StateServiceRefusalFrame,
+  type StateServiceRefusalReason,
+  type StateServiceRequestFrame,
+  type StateServiceResponseFrame,
+  type StateServiceResult,
+  type StateServiceShardDescriptor,
+  type StateServiceShardTarget,
+  type StateServiceSnapshot,
+  type StateServiceStatusSnapshot,
+  type StateServiceTelemetrySnapshot,
+} from "./state-service.js";
 // The state layer's driver-neutral store vocabulary (GH-174 D1, DM-1..DM-5;
 // GH-222 adds salvage and artifact-boundary declarations).
 // Runtime-neutral: types and the single `as const` schema-version home only.
