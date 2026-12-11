@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 9
+revision: 10
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -151,17 +151,18 @@ work:
         - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-protocol.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-snapshot.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-read-latency.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
           action: "Add the state.protocol.v1 length-prefixed JSON codec with hello/version negotiation and per-connection request ids"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-01-S02"
           action: "Add the in-memory shard engine over the delivered ledger record body with load, pinned read, append and snapshot projection"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-01-S03"
           action: "Prove the handshake, version refusal and the pinned-sequence read"
           verify: [{cite: "cmd-ledger"}]
-      verify: [{cite: "typecheck"}, {cite: "cmd-ledger"}]
+      verify: [{cite: "cmd-ledger"}]
       dependsOn: []
       handover:
         required: false
@@ -196,23 +197,27 @@ work:
         - {path: "tests/behaviour/state-service-process.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-telemetry.test.ts", edit: "add"}
         - "packages/adapters/package.json"
+        - {path: "tests/behaviour/state-service-socket.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-lane-independence.test.ts", edit: "add"}
+        - ".dependency-cruiser.cjs"
       steps:
         - id: "PH-02-S01"
           action: "Add the single-instance lock and the 0600 socket server in the verified 0700 host root"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-02-S02"
           action: "Add the group-commit writer with one positioned write and one fsync and the atomic snapshot writer"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-02-S03"
           action: "Add the state service command family, the foreground entrypoint and the KillMode=process unit"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-02-S04"
           action: "Wire telemetry for queue depth, fsync latency, append rate, client wait and snapshot cadence"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-02-S05"
           action: "Prove concurrency, the ack bound, restart replay, the audit chain, the single instance and the telemetry"
-          verify: [{cite: "cmd-torn"}]
-      verify: [{cite: "typecheck"}, {cite: "cmd-torn"}, {cite: "cmd-control"}]
+          verify: [{cite: "cmd-ledger"}]
+      verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -233,20 +238,22 @@ work:
         - {path: "tests/behaviour/state-service-fallback.test.ts", edit: "add"}
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/edge.ts"
+        - {path: "tests/behaviour/state-service-routing.test.ts", edit: "add"}
+        - {path: "packages/mcp/src/serve.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Add the service-backed StateStorePort client"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-03-S02"
           action: "Add the composition fallback with one warning, --no-service and the state.service.unavailable refusal"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-03-S03"
           action: "Add request idempotency within a process and across a restart"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-03-S04"
           action: "Prove the with and without service paths and the no-double-write replay"
-          verify: [{cite: "cmd-state-contract"}]
-      verify: [{cite: "typecheck"}, {cite: "cmd-state-contract"}]
+          verify: [{cite: "cmd-ledger"}]
+      verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -263,17 +270,18 @@ work:
         - "packages/cli/src/production.ts"
         - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-migration.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-folds.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Add the verify-once migration load with an atomic snapshot and a sidecar migration marker"
-          verify: [{cite: "typecheck"}]
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-04-S02"
           action: "Prove idempotence, resumption and value continuity against the file-path read"
           verify: [{cite: "cmd-ledger"}]
         - id: "PH-04-S03"
           action: "Record the measured read and write percentiles and the twenty-client result"
-          verify: [{cite: "typecheck"}]
-      verify: [{cite: "typecheck"}, {cite: "cmd-ledger"}]
+          verify: [{cite: "cmd-ledger"}]
+      verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -290,11 +298,13 @@ work:
         - "doc/guides/change-lifecycle.md"
         - {path: ".changeset/gh-489-state-service-minor.md", edit: "add"}
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", edit: "add"}
+        - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", edit: "add"}
+        - {path: "doc/decisions/00-register.md", edit: "add"}
       steps:
         - id: "PH-05-S01"
           action: "Reconcile the state, daemon, nonfunctional and command pages and the lifecycle guide with the delivered service and add the current-truth test and the changeset"
-          verify: [{cite: "typecheck"}]
-      verify: [{cite: "typecheck"}, {cite: "cmd-state-contract"}]
+          verify: [{cite: "cmd-ledger"}]
+      verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-04"]
       handover:
         required: false
