@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
@@ -112,34 +112,38 @@ work:
   phases:
     - id: "PH-01"
       title: "Write the TDR-0090 decision record"
-      goal: "Write doc/decisions/TDR-0090-resident-state-service-architecture.md as one R2 technical decision record that decides every area of AC-01 to AC-13 in the template's section order."
+      goal: "Write doc/decisions/TDR-0090-resident-state-service-architecture.md as one R2 technical decision record that decides every area of AC-01 to AC-13 in the template's section order; the phase's acceptance is the manual obligation set PROOF-01 to PROOF-12, each read against its observable and its predicate, and cmd-01 only proves the file changed while the doc-distribution guard proves the doc set."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10", "AC-11", "AC-12", "AC-13"]
       paths:
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Author the record in one pass: front matter, the required sections in the template's order, the eleven decision areas, the rejected alternatives, the measurable targets and the #486 then #489 then #490 then #487 plan."
+          action: "Author the record in one pass: the template front matter, the R2 sections in the template's order, the eleven decision areas, the WAL-sole-durable-truth statement, the 60-kind durability mapping table with each class's crash consequence, the control protocol v1 reconciliation, the TDR-0004 and TDR-0022 relationship, the rejected alternatives, the measurable targets and the #486 then #489 then #490 then #487 plan."
           verify: [{cite: "cmd-01"}]
         - id: "PH-01-S02"
-          action: "Self-check the record against AC-01 to AC-12 and correct any gap: every decision area has its decision, every durability class names its crash consequence, the targets are quantitative and the dependency order is explicit."
+          action: "Self-check the record against AC-01 to AC-13 and correct any gap: every delivered record kind has one class and its crash consequence, one class keeps doc-distribution, the scope section names the per-repository root and any host-root-scoped service's several roots, the security and observability section names every AC-09 item, the targets are quantitative and the dependency order is explicit."
           verify: [{cite: "cmd-01"}]
-      verify: [{cite: "cmd-01"}]
+        - id: "PH-01-S03"
+          action: "Walk PROOF-01 to PROOF-12 against their observables and predicates and record each verdict; a failed obligation sends the record back to PH-01-S01 rather than passing the phase."
+          verify: [{cite: "cmd-01"}]
+      verify: [{gate: "doc-distribution-guard"}, {cite: "cmd-01"}]
       dependsOn: []
       handover:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Publish the record in the decisions index and verify the doc set"
-      goal: "Add TDR-0090's row and prose paragraph to doc/decisions/00-index.md and prove the doc-distribution guard green."
+      title: "Publish the record in the decisions index and register"
+      goal: "Add TDR-0090's row and prose paragraph to doc/decisions/00-index.md, apply the register's own update rule to doc/decisions/00-register.md's State schema row, and prove the doc-distribution guard green."
       criteria: ["AC-13", "AC-14"]
       paths:
         - "doc/decisions/00-index.md"
+        - "doc/decisions/00-register.md"
       steps:
         - id: "PH-02-S01"
           action: "Add the TDR-0090 row and its prose paragraph to doc/decisions/00-index.md in the delivered style."
           verify: [{cite: "cmd-01"}]
         - id: "PH-02-S02"
-          action: "Read the decisions README and the register and confirm the conventions require no cross-link beyond the 00-index row; the index row is the only publication surface."
+          action: "Read the decisions README, the register's Bindings table and its Update rule, and apply that rule: when TDR-0090 supersedes or amends TDR-0004's state-schema binding, replace the State schema row with TDR-0090 and its anchor; when the relationship is relates-only, leave the register unchanged and state that in the record. The 00-index row is not the only publication surface the conventions name."
           verify: [{cite: "cmd-01"}]
         - id: "PH-02-S03"
           action: "Run the doc-distribution guard (the doc-distribution-guard CI gate runs bash scripts/.tests/test-doc-distribution.sh) and confirm it is green."
