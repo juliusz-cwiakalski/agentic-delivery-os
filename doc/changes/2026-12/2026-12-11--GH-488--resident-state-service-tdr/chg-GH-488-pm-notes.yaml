@@ -3,6 +3,18 @@ title: "Decide the resident state-service architecture: one writer, in-memory re
 branch: docs/GH-488/resident-state-service-tdr
 milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-11T12:52:50.095Z }
+  specification: { started: null, completed: 2026-12-11T12:54:52.589Z }
+  test_planning: { started: null, completed: 2026-12-11T12:54:52.589Z }
+  delivery_planning: { started: null, completed: 2026-12-11T12:54:52.589Z }
+  dor_check: { started: null, completed: 2026-12-11T13:42:42.454Z }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-11T14:58:37.658Z }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
 notes:
   - text: "Intake. The ticket carries milestone M6: Efficient change delivery, and its body is complete: ten decision topics, the acceptance shape (TDR with rejected alternatives, explicit per-record-kind durability classification, offline fallback and migration as contract, measurable targets) and the relation set (#486 Phase 0, #487 scope/retention, #489 MVP, #490 outbox, #417 lane independence). It is a decision-only change: the deliverable is the TDR under doc/decisions plus its index row and prose paragraph, with the phased implementation plan stated in the record. No production code, no authority, permission, merge-policy or decision-policy change, and none of #486, #487, #489, #490, #493, #495, #496 or #497 is absorbed beyond a cited dependency."
     type: info
