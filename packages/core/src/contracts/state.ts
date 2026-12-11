@@ -331,11 +331,13 @@ export type StateStorePort = {
   readonly identity: StateStoreIdentity;
   read(request: StateReadRequest): StateResult<StateReadOutcome>;
   /**
-   * Read every verified ledger record in sequence order. Consumer ledgers that
+   * Read verified ledger records in sequence order. Consumer ledgers that
    * append one event per record fold their history from this view; the
-   * latest-value `read` remains the projection for single-value keys.
+   * latest-value `read` remains the projection for single-value keys. An
+   * optional `keyPrefix` scopes the read to one key family (GH-486 API-2): a
+   * size-fresh index answers it in O(result) without reading the whole ledger.
    */
-  readRecords(): StateResult<{
+  readRecords(prefix?: string): StateResult<{
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }>;

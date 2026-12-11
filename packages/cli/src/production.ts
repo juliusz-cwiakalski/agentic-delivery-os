@@ -729,6 +729,16 @@ const CHANGE_REF_GRAMMAR = new RegExp(QUEUE_REF_PATTERN, "u");
 const changeRefNumberOf = (ref: string): string | undefined =>
   CHANGE_REF_GRAMMAR.test(ref) ? ref.slice(ref.lastIndexOf("-") + 1) : undefined;
 
+/**
+ * The read/index driver a production composition selects (GH-486 PH-02): the
+ * size-fresh SQLite index when the runtime provides a binding, the verified scan
+ * otherwise. Both answer the same port; only the read cost differs.
+ */
+const productionStateOptions = (edge: ReturnType<typeof createNodeStateEdge>) =>
+  edge.indexAvailable()
+    ? ({ driver: "sqlite", edge } as const)
+    : ({ driver: "jsonl", edge } as const);
+
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
 
@@ -3018,7 +3028,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         schemaVersion: STATE_SCHEMA_VERSION,
         stateDirectory,
       },
-      { driver: "jsonl", edge: createNodeStateEdge() },
+      productionStateOptions(createNodeStateEdge()),
     );
     const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
 
@@ -7567,7 +7577,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: stateLocation,
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const ledger = readDispatchHandover(projectStore);
       if (!ledger.ok) {
@@ -8215,7 +8225,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: projectStateRoot(hostRoot, member.repoKey),
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const composition: QueueComposition = withRepositoryBinding(
         {
@@ -10842,7 +10852,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               schemaVersion: STATE_SCHEMA_VERSION,
               stateDirectory: stateLocation,
             },
-            { driver: "jsonl", edge: createNodeStateEdge() },
+            productionStateOptions(createNodeStateEdge()),
           ),
         readOwnerHold,
         // R59: the board passes each listed project's own store into the join,

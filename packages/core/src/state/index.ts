@@ -19,6 +19,7 @@ import {
   type StateFenceRecoveryReport,
   type StateFenceReleaseReport,
   type StateFenceStatus,
+  type StateIndexRebuildReport,
   type StateIntegrityOutcome,
   type StateJsonValue,
   type StateReadEvidence,
@@ -38,9 +39,10 @@ import {
 import {
   createJsonlStrategy,
   createSqliteStrategy,
+  type StateIndexStrategy,
   type StateReadStrategy,
 } from "./driver/strategy.js";
-import type { StateRuntimeEdge } from "./edge.js";
+import type { StateIndexMetadata, StateIndexRow, StateRuntimeEdge } from "./edge.js";
 import {
   analyzeTear,
   buildRecord,
@@ -49,6 +51,7 @@ import {
   parseRecordLine,
   serializeRecord,
   type TornTailVariant,
+  valuesFromRecords,
   verifyLedger,
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
@@ -132,6 +135,7 @@ export {
 } from "./economics.js";
 export type {
   StateEdgeFaultPoint,
+  StateIndexMetadata,
   StateIndexRow,
   StatePathKind,
   StatePlatform,
@@ -271,6 +275,77 @@ const APPEND_READ_CAP_BYTES = 256 * 1024;
  * and independent of ledger size.
  */
 const APPEND_TAIL_WINDOW_BYTES = APPEND_READ_CAP_BYTES - 4 * 1024;
+
+/**
+ * The bounded tail an indexed read re-verifies on top of the size-fresh check
+ * (GH-486 DEC-01/DEC-03): a fresh index still confirms the ledger's last frame
+ * checksums and links to its predecessor, and that the tail's last sequence
+ * matches the index's recorded record count. This is a constant window, never
+ * the whole ledger; a same-size mid-file tamper stays explicit verify's concern.
+ */
+const INDEX_TAIL_PROBE_BYTES = APPEND_TAIL_WINDOW_BYTES;
+
+/** Parse one projected row payload; undefined when the row is malformed. */
+const payloadOfRow = (row: StateIndexRow): StateJsonValue | undefined => {
+  try {
+    return JSON.parse(row.payload) as StateJsonValue;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Latest-value projection of derived rows (a later sequence wins per key). */
+const valuesFromRows = (
+  rows: readonly StateIndexRow[],
+): Record<string, StateJsonValue> | undefined => {
+  const values: Record<string, StateJsonValue> = {};
+  for (const row of rows) {
+    const payload = payloadOfRow(row);
+    if (payload === undefined) return undefined;
+    values[row.key] = payload;
+  }
+  return values;
+};
+
+/** Reconstruct ledger records from derived rows; undefined on a malformed row. */
+const recordsFromRows = (
+  rows: readonly StateIndexRow[],
+  schemaVersion: string,
+): readonly StateRecord[] | undefined => {
+  const records: StateRecord[] = [];
+  for (const row of rows) {
+    const payload = payloadOfRow(row);
+    if (payload === undefined) return undefined;
+    records.push({
+      schemaVersion,
+      kind: row.kind,
+      key: row.key,
+      sequence: row.sequence,
+      checksum: row.checksum,
+      payload,
+    });
+  }
+  return records;
+};
+
+/** Pick the requested keys from a values map, preserving request order. */
+const pickValues = (
+  values: Readonly<Record<string, StateJsonValue>>,
+  keys: readonly string[],
+): Record<string, StateJsonValue> => {
+  const picked: Record<string, StateJsonValue> = {};
+  for (const key of keys) {
+    const value = values[key];
+    if (value !== undefined) picked[key] = value;
+  }
+  return picked;
+};
+
+const filterByPrefix = (
+  records: readonly StateRecord[],
+  prefix: string | undefined,
+): readonly StateRecord[] =>
+  prefix === undefined ? records : records.filter((record) => record.key.startsWith(prefix));
 
 const ok = <T>(value: T): StateResult<T> => ({ ok: true, value });
 
@@ -553,6 +628,216 @@ export const createStateStore = (
     if (!opened.ok) failure = opened.error;
   }
 
+  /** Evidence for a read served from a size-fresh index (no whole-ledger verify). */
+  const freshEvidence = (metadata: StateIndexMetadata): StateReadEvidence => ({
+    storePath: ledgerPath,
+    verification: ["index"],
+    verifiedEmpty: metadata.recordCount === 0,
+    recordCount: metadata.recordCount,
+    ...(cleanedTemporaries.length > 0 ? { cleanedTemporaries: [...cleanedTemporaries] } : {}),
+  });
+
+  /**
+   * The freshness verdict (GH-486 DEC-03): fresh when the index records the
+   * current ledger byte size and header schema and the bounded tail still ends
+   * where the index says it does; otherwise a rebuild is required.
+   */
+  type IndexResolution =
+    | { readonly status: "empty" }
+    | { readonly status: "fresh"; readonly metadata: StateIndexMetadata }
+    | { readonly status: "rebuild"; readonly reason: StateIndexRebuildReport["reason"] }
+    | { readonly status: "failure"; readonly error: StateFailure };
+
+  const resolveIndexed = (): IndexResolution => {
+    const header = readHeader();
+    if (!header.ok) return { status: "failure", error: header.error };
+    if (!edge.exists(ledgerPath)) {
+      // An absent ledger is an empty store: no index is created by a read.
+      return { status: "empty" };
+    }
+    const ledgerBytes = edge.byteSize(ledgerPath);
+    const metadata = edge.indexMetadataRead(indexPath);
+    if (metadata === undefined) {
+      return { status: "rebuild", reason: edge.exists(indexPath) ? "corrupt" : "missing" };
+    }
+    if (metadata.ledgerBytes !== ledgerBytes || metadata.schemaVersion !== identity.schemaVersion) {
+      return { status: "rebuild", reason: "divergent" };
+    }
+    const tail = edge.readTail(ledgerPath, INDEX_TAIL_PROBE_BYTES);
+    const verification = verifyLedgerTail(tail, identity.schemaVersion);
+    if (verification.status === "schema") {
+      return {
+        status: "failure",
+        error: {
+          kind: "state",
+          code: "state.schema.mismatch",
+          consequence: "not_landed",
+          location: { path: ledgerPath, record: verification.position },
+        },
+      };
+    }
+    if (verification.status === "torn") {
+      return {
+        status: "failure",
+        error: {
+          kind: "state",
+          code: "state.store.torn",
+          consequence: "not_landed",
+          location: { path: ledgerPath, record: verification.position },
+        },
+      };
+    }
+    if (verification.status === "empty") {
+      return metadata.recordCount === 0
+        ? { status: "fresh", metadata }
+        : { status: "rebuild", reason: "divergent" };
+    }
+    return verification.lastSequence === metadata.recordCount
+      ? { status: "fresh", metadata }
+      : { status: "rebuild", reason: "divergent" };
+  };
+
+  /** Rebuild the index once from a verified ledger read and report it (DEC-03). */
+  const rebuildIndex = (
+    strategy: StateIndexStrategy,
+    reason: StateIndexRebuildReport["reason"],
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const verified = verifiedState();
+    if (!verified.ok) return verified;
+    const metadata: StateIndexMetadata = {
+      ledgerBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
+      schemaVersion: identity.schemaVersion,
+      recordCount: verified.value.records.length,
+    };
+    try {
+      strategy.rebuild(indexPath, verified.value.records, metadata, edge);
+    } catch {
+      // A failed rebuild never serves a stale read (AC-F3-1).
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: "state.write.failed",
+          consequence: "not_landed",
+          location: { path: indexPath },
+        },
+      };
+    }
+    return ok({
+      records: verified.value.records,
+      evidence: {
+        ...verified.value.evidence,
+        rebuild: { reason, records: metadata.recordCount, path: indexPath },
+      },
+    });
+  };
+
+  /** Serve a `read` from fully verified records (rebuild and scan paths). */
+  const serveReadFromRecords = (
+    records: readonly StateRecord[],
+    requiredKeys: readonly string[],
+    evidence: StateReadEvidence,
+  ): StateResult<StateReadOutcome> => {
+    const values = valuesFromRecords(records);
+    const missing = requiredKeys.filter((key) => !Object.hasOwn(values, key));
+    if (missing.length > 0) {
+      return fail("state.keys.missing", {
+        path: ledgerPath,
+        record: records.length,
+        missingKeys: missing,
+      });
+    }
+    return ok({ values: pickValues(values, requiredKeys), evidence });
+  };
+
+  /** Serve `read` from a size-fresh index in O(result), rebuilding only when needed. */
+  const indexedRead = (
+    strategy: StateIndexStrategy,
+    request: StateReadRequest,
+  ): StateResult<StateReadOutcome> => {
+    const resolution = resolveIndexed();
+    if (resolution.status === "failure") return { ok: false, error: resolution.error };
+    if (resolution.status === "empty") {
+      return serveReadFromRecords([], request.requiredKeys, baseEvidence([]));
+    }
+    if (resolution.status === "fresh") {
+      if (request.requiredKeys.length === 0) {
+        return ok({ values: {}, evidence: freshEvidence(resolution.metadata) });
+      }
+      const rows = strategy.readKeys(indexPath, request.requiredKeys, edge);
+      const values = rows === undefined ? undefined : valuesFromRows(rows);
+      if (values === undefined) {
+        const rebuilt = rebuildIndex(strategy, "corrupt");
+        if (!rebuilt.ok) return rebuilt;
+        return serveReadFromRecords(
+          rebuilt.value.records,
+          request.requiredKeys,
+          rebuilt.value.evidence,
+        );
+      }
+      const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
+      if (missing.length > 0) {
+        return fail("state.keys.missing", {
+          path: ledgerPath,
+          record: resolution.metadata.recordCount,
+          missingKeys: missing,
+        });
+      }
+      return ok({
+        values: pickValues(values, request.requiredKeys),
+        evidence: freshEvidence(resolution.metadata),
+      });
+    }
+    const rebuilt = rebuildIndex(strategy, resolution.reason);
+    if (!rebuilt.ok) return rebuilt;
+    return serveReadFromRecords(
+      rebuilt.value.records,
+      request.requiredKeys,
+      rebuilt.value.evidence,
+    );
+  };
+
+  /** Serve `readRecords(prefix)` from a size-fresh index, scoped to the key family. */
+  const indexedReadRecords = (
+    strategy: StateIndexStrategy,
+    prefix: string | undefined,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const resolution = resolveIndexed();
+    if (resolution.status === "failure") return { ok: false, error: resolution.error };
+    if (resolution.status === "empty") {
+      return ok({ records: [], evidence: baseEvidence([]) });
+    }
+    if (resolution.status === "fresh") {
+      const rows = strategy.readRows(indexPath, prefix, edge);
+      const records =
+        rows === undefined ? undefined : recordsFromRows(rows, identity.schemaVersion);
+      if (records === undefined) {
+        const rebuilt = rebuildIndex(strategy, "corrupt");
+        if (!rebuilt.ok) return rebuilt;
+        return ok({
+          records: filterByPrefix(rebuilt.value.records, prefix),
+          evidence: rebuilt.value.evidence,
+        });
+      }
+      return ok({
+        records: filterByPrefix(records, prefix),
+        evidence: freshEvidence(resolution.metadata),
+      });
+    }
+    const rebuilt = rebuildIndex(strategy, resolution.reason);
+    if (!rebuilt.ok) return rebuilt;
+    return ok({
+      records: filterByPrefix(rebuilt.value.records, prefix),
+      evidence: rebuilt.value.evidence,
+    });
+  };
+
   const lockState = (): { held: boolean; stale: boolean; token?: string } => {
     if (!edge.exists(fencePath)) return { held: false, stale: false };
     let parsed: unknown;
@@ -607,6 +892,7 @@ export const createStateStore = (
     }
     const sequence = verification.status === "empty" ? 1 : verification.lastSequence + 1;
     const record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
+    const preAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
     try {
       ensureRoot();
       edge.raiseFault("append-before-flush");
@@ -619,9 +905,30 @@ export const createStateStore = (
     // it must escape rather than be reported as `not_landed`.
     edge.raiseFault("append-after-flush");
     // The landed record alone is what the append may project: the scan kind
-    // needs no projection, and the sqlite index is brought to a bounded
-    // incremental append in GH-486 PH-02 (a stale index still rebuilds on read).
-    strategy.afterAppend([record], indexPath, edge);
+    // needs no projection, and the indexed kind maintains its index
+    // incrementally, seeding it from an empty ledger and otherwise leaving a
+    // stale index for the next read to rebuild (GH-486 DEC-03).
+    if (strategy.kind === "indexed") {
+      strategy.afterAppend(
+        {
+          indexPath,
+          schemaVersion: identity.schemaVersion,
+          sequence: record.sequence,
+          preAppendBytes,
+          postAppendBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
+          row: {
+            sequence: record.sequence,
+            key: record.key,
+            kind: record.kind,
+            checksum: record.checksum,
+            payload: JSON.stringify(record.payload),
+          },
+        },
+        edge,
+      );
+    } else {
+      strategy.afterAppend();
+    }
     return ok(record);
   };
 
@@ -699,39 +1006,28 @@ export const createStateStore = (
     identity,
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
+      if (strategy.kind === "indexed") return indexedRead(strategy, request);
       const verified = verifiedState();
       if (!verified.ok) return verified;
-      const outcome = strategy.read(verified.value.records, indexPath, edge);
-      if (!outcome.ok) return { ok: false, error: outcome.error };
-      const values = outcome.value.values;
-      const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
-      if (missing.length > 0) {
-        return fail("state.keys.missing", {
-          path: ledgerPath,
-          record: verified.value.records.length,
-          missingKeys: missing,
-        });
-      }
-      const picked: Record<string, StateJsonValue> = {};
-      for (const key of request.requiredKeys) {
-        const value = values[key];
-        if (value !== undefined) picked[key] = value;
-      }
-      const evidence: StateReadEvidence = {
-        ...verified.value.evidence,
-        ...(outcome.value.rebuild !== undefined ? { rebuild: outcome.value.rebuild } : {}),
-      };
-      return ok({ values: picked, evidence });
+      return serveReadFromRecords(
+        verified.value.records,
+        request.requiredKeys,
+        verified.value.evidence,
+      );
     },
 
-    readRecords(): StateResult<{
+    readRecords(prefix?: string): StateResult<{
       readonly records: readonly StateRecord[];
       readonly evidence: StateReadEvidence;
     }> {
       if (failure !== undefined) return { ok: false, error: failure };
+      if (strategy.kind === "indexed") return indexedReadRecords(strategy, prefix);
       const verified = verifiedState();
       if (!verified.ok) return verified;
-      return ok({ records: verified.value.records, evidence: verified.value.evidence });
+      return ok({
+        records: filterByPrefix(verified.value.records, prefix),
+        evidence: verified.value.evidence,
+      });
     },
 
     append(handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome> {

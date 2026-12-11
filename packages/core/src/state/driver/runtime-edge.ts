@@ -61,6 +61,28 @@ const INDEX_TABLE =
   "CREATE TABLE IF NOT EXISTS records (sequence INTEGER PRIMARY KEY, " +
   "key TEXT NOT NULL, kind TEXT NOT NULL, checksum TEXT NOT NULL, payload TEXT NOT NULL)";
 
+/** The index's one-row self-description table (GH-486 DEC-03). */
+const INDEX_META_TABLE =
+  "CREATE TABLE IF NOT EXISTS index_meta (id INTEGER PRIMARY KEY CHECK (id = 0), " +
+  "ledger_bytes INTEGER NOT NULL, schema_version TEXT NOT NULL, record_count INTEGER NOT NULL)";
+
+const INDEX_SELECT = "SELECT sequence, key, kind, checksum, payload FROM records";
+
+/** Map one raw database row to the projected index row shape. */
+const toIndexRow = (row: unknown): StateIndexRow => {
+  const candidate = row as Partial<Record<keyof StateIndexRow, unknown>>;
+  return {
+    sequence: Number(candidate.sequence),
+    key: String(candidate.key),
+    kind: String(candidate.kind),
+    checksum: String(candidate.checksum),
+    payload: String(candidate.payload),
+  };
+};
+
+const toIndexRows = (rows: readonly unknown[]): readonly StateIndexRow[] =>
+  rows.map((row) => toIndexRow(row));
+
 const loadSqlite = (): SqliteModule | undefined => {
   // TDR-0004: prefer Bun's built-in, fall back to Node's built-in. A runtime
   // without either is declared unsupported for the `sqlite` kind only.
@@ -242,26 +264,73 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
     const database = openDatabase(path);
     if (database === undefined) return undefined;
     try {
-      const rows = database
-        .prepare("SELECT sequence, key, kind, checksum, payload FROM records ORDER BY sequence")
-        .all();
-      return rows.map((row) => {
-        const candidate = row as Partial<Record<keyof StateIndexRow, unknown>>;
-        return {
-          sequence: Number(candidate.sequence),
-          key: String(candidate.key),
-          kind: String(candidate.kind),
-          checksum: String(candidate.checksum),
-          payload: String(candidate.payload),
-        };
-      });
+      const rows = database.prepare(`${INDEX_SELECT} ORDER BY sequence`).all();
+      return toIndexRows(rows);
     } catch {
       return undefined;
     } finally {
       database.close();
     }
   },
-  indexWrite: (path, rows) =>
+  indexMetadataRead: (path) => {
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const rows = database
+        .prepare("SELECT ledger_bytes, schema_version, record_count FROM index_meta WHERE id = 0")
+        .all();
+      const first = rows[0];
+      if (first === undefined) return undefined;
+      const candidate = first as Partial<{
+        ledger_bytes: unknown;
+        schema_version: unknown;
+        record_count: unknown;
+      }>;
+      return {
+        ledgerBytes: Number(candidate.ledger_bytes),
+        schemaVersion: String(candidate.schema_version),
+        recordCount: Number(candidate.record_count),
+      };
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexReadKeys: (path, keys) => {
+    if (keys.length === 0) return [];
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const placeholders = keys.map(() => "?").join(", ");
+      const rows = database
+        .prepare(`${INDEX_SELECT} WHERE key IN (${placeholders}) ORDER BY sequence`)
+        .all(...keys);
+      return toIndexRows(rows);
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexReadPrefix: (path, prefix) => {
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const rows = database
+        .prepare(`${INDEX_SELECT} WHERE substr(key, 1, ?) = ? ORDER BY sequence`)
+        .all(prefix.length, prefix);
+      return toIndexRows(rows);
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexWrite: (path, rows, metadata) =>
     writeGuarded(() => {
       const temporary = `${path}.tmp`;
       rmSync(temporary, { force: true });
@@ -269,7 +338,13 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       if (database === undefined) throw new Error("no sqlite binding");
       try {
         database.exec(INDEX_TABLE);
+        database.exec(INDEX_META_TABLE);
         database.exec("BEGIN");
+        database
+          .prepare(
+            "INSERT INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+          )
+          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
         const insert = database.prepare(
           "INSERT INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
         );
@@ -282,6 +357,37 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       }
       ensureMode(temporary, "file");
       renameSync(temporary, path);
+      ensureMode(path, "file");
+    }),
+  indexAppend: (path, row, metadata) =>
+    writeGuarded(() => {
+      const database = openDatabase(path);
+      if (database === undefined) throw new Error("no sqlite binding");
+      try {
+        database.exec(INDEX_TABLE);
+        database.exec(INDEX_META_TABLE);
+        database.exec("BEGIN");
+        database
+          .prepare(
+            "INSERT OR REPLACE INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
+          )
+          .run(row.sequence, row.key, row.kind, row.checksum, row.payload);
+        database
+          .prepare(
+            "INSERT OR REPLACE INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+          )
+          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
+        database.exec("COMMIT");
+      } catch (error) {
+        try {
+          database.exec("ROLLBACK");
+        } catch {
+          // Best effort: a failed rollback leaves the index stale, never truth.
+        }
+        throw error;
+      } finally {
+        database.close();
+      }
       ensureMode(path, "file");
     }),
   indexRemove: (path) => rmSync(path, { force: true }),
