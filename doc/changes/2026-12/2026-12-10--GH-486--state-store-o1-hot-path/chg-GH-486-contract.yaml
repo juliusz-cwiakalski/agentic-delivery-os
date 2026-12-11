@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 15
-generatedBy: "contract classify@0.1.0"
+revision: 16
+generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -124,6 +124,7 @@ work:
         - {path: "tests/behaviour/state-open-verify.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-append-tail.test.ts", access: "read"}
         - {path: "tests/behaviour/state-verify.test.ts", access: "read"}
+        - "tests/fixtures/entrypoint/alias-baseline.json"
       steps:
         - id: "PH-01-S01"
           action: "Add the bounded tail read, byte size, synchronous sleep and the optional open-time full-verify flag to the injected edge and store, and implement the tail verifier over the last frames"
@@ -141,6 +142,7 @@ work:
             - "packages/cli/src/production.ts"
             - "packages/cli/src/help.ts"
             - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+            - "tests/fixtures/entrypoint/alias-baseline.json"
           verify: [{cite: "ledger"}]
         - id: "PH-01-S03"
           action: "Prove the bounded tail read, the append latency independence, the explicit verify refusals and the open-time flag"
@@ -163,8 +165,6 @@ work:
         - "packages/core/src/state/driver/strategy.ts"
         - "packages/core/src/state/driver/runtime-edge.ts"
         - "packages/core/src/state/artifact-boundary.ts"
-        - "packages/core/src/state/registry.ts"
-        - "packages/core/src/state/blockers.ts"
         - "packages/core/src/contracts/state.ts"
         - "packages/cli/src/production.ts"
         - "packages/mcp/src/serve.ts"
@@ -185,8 +185,6 @@ work:
           paths:
             - "packages/core/src/state/index.ts"
             - "packages/core/src/state/artifact-boundary.ts"
-            - "packages/core/src/state/registry.ts"
-            - "packages/core/src/state/blockers.ts"
           verify: [{cite: "index"}]
         - id: "PH-02-S03"
           action: "Compose the indexed driver in the CLI and MCP and prove the read latency bound"
