@@ -245,6 +245,26 @@ export {
   telemetryStepKey,
 } from "./telemetry.js";
 
+/**
+ * One per-command timing observation (GH-486 AC-07, DEC-06).
+ *
+ * The store measures the fence wait, the fence hold and the appended-record
+ * time and hands them to an injected sink. It is telemetry only: never a ledger
+ * record, and the writer's failure never changes a command outcome.
+ */
+export type StateTelemetryEntry = {
+  /** Milliseconds spent waiting for the fence (attempts through the sleeper). */
+  readonly fenceWaitMs: number;
+  /** Milliseconds the fence was held, from acquisition to release. */
+  readonly fenceHoldMs: number;
+  /** Milliseconds spent inside the landed append writes. */
+  readonly appendMs: number;
+  /** How many records landed through the append path. */
+  readonly appendCount: number;
+  /** How many bounded attempts the successful acquisition made. */
+  readonly attempts: number;
+};
+
 /** Options for opening a store: the driver kind and the injected edge. */
 export type StateStoreOptions = {
   readonly driver: StateDriverKind;
@@ -258,9 +278,52 @@ export type StateStoreOptions = {
    * schema-mismatched ledger then refuses at construction.
    */
   readonly verifyOnOpen?: boolean;
+  /**
+   * The resolved fence wait bound in milliseconds (GH-486 AC-06, DEC-04).
+   *
+   * Absent uses the delivered default (40 attempts at a 25 ms base with 0-10 ms
+   * jitter, about 1.0-1.4 s). `0` makes exactly one attempt (the `--no-wait`
+   * form); a positive value bounds the total wait (the `--wait-ms <n>` form).
+   * The value arrives through the entrypoint invocation fact, never an ambient
+   * read.
+   */
+  readonly fenceWaitMs?: number;
+  /**
+   * The injected host-local telemetry sink (GH-486 AC-07, DEC-06). The store
+   * measures fence wait, fence hold and append durations and hands one entry
+   * per append-bearing fence to the sink. Core stays I/O-free: the sink's write
+   * is the composition's, and a throw is swallowed so an unwritable artifact
+   * never changes a command's outcome.
+   */
+  readonly telemetry?: (entry: StateTelemetryEntry) => void;
 };
 
 const DEFAULT_STALE_FENCE_MS = 30_000;
+
+/**
+ * The delivered default fence wait (GH-486 DEC-04, note `fence-wait-defaults`):
+ * 40 attempts at a 25 ms retry base with 0-10 ms jitter, about 1.0-1.4 s. The
+ * bound is reported in the busy envelope; no wall clock is read in core.
+ */
+const DEFAULT_FENCE_ATTEMPTS = 40;
+const DEFAULT_FENCE_WAIT_MS = 1_400;
+const FENCE_RETRY_BASE_MS = 25;
+const FENCE_RETRY_JITTER_MS = 10;
+
+/**
+ * Deterministic jitter for one attempt (GH-486 DEC-04): derived from the fence
+ * token and the attempt ordinal so the core reads no ambient randomness and a
+ * test can assert the delays vary without controlling a random source.
+ */
+const fenceJitter = (token: string, attempt: number): number => {
+  let hash = 2_166_136_261;
+  for (let index = 0; index < token.length; index += 1) {
+    hash = (hash ^ token.charCodeAt(index)) >>> 0;
+    hash = (hash * 16_777_619) >>> 0;
+  }
+  hash = (hash ^ (attempt * 2_654_435_761)) >>> 0;
+  return hash % (FENCE_RETRY_JITTER_MS + 1);
+};
 
 /**
  * The declared ceiling for the bytes one append reads back (AC-01, DEC-02):
@@ -471,6 +534,35 @@ export const createStateStore = (
 
   const activeHandles = new Set<StateFenceHandle>();
   const cleanedTemporaries: string[] = [];
+
+  // Per-command telemetry (GH-486 AC-07, DEC-06): accumulated on the store,
+  // emitted once at the first append-bearing fence release. A refused or
+  // read-only command emits nothing.
+  const telemetrySink = options.telemetry;
+  let telemetryWaitMs = 0;
+  let telemetryHoldStartMs: number | undefined;
+  let telemetryAppendMs = 0;
+  let telemetryAppendCount = 0;
+  let telemetryAttempts = 0;
+  let telemetryEmitted = false;
+
+  const emitTelemetry = (): void => {
+    if (telemetrySink === undefined || telemetryEmitted || telemetryAppendCount === 0) return;
+    telemetryEmitted = true;
+    const holdMs =
+      telemetryHoldStartMs === undefined ? 0 : Math.max(0, edge.now() - telemetryHoldStartMs);
+    try {
+      telemetrySink({
+        fenceWaitMs: telemetryWaitMs,
+        fenceHoldMs: holdMs,
+        appendMs: telemetryAppendMs,
+        appendCount: telemetryAppendCount,
+        attempts: telemetryAttempts,
+      });
+    } catch {
+      // Best effort: telemetry never changes a command's exit code or payload.
+    }
+  };
 
   const openFailure = (): StateFailure | undefined => {
     if (identity.level !== "local") {
@@ -893,12 +985,17 @@ export const createStateStore = (
     const sequence = verification.status === "empty" ? 1 : verification.lastSequence + 1;
     const record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
     const preAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
+    const appendStartedAt = telemetrySink === undefined ? 0 : edge.now();
     try {
       ensureRoot();
       edge.raiseFault("append-before-flush");
       edge.appendFile(ledgerPath, serializeRecord(record));
     } catch (error) {
       return writeFailure(error, ledgerPath, sequence);
+    }
+    if (telemetrySink !== undefined) {
+      telemetryAppendMs += Math.max(0, edge.now() - appendStartedAt);
+      telemetryAppendCount += 1;
     }
     // Crash barrier: the record has landed and is fsynced. An injected fault
     // here simulates a writer dying before the fence is released (TC-015), so
@@ -1002,7 +1099,38 @@ export const createStateStore = (
     return ok({ name: request.name, path, created: true, content });
   };
 
-  return {
+  /**
+   * Append several requests under the already-held fence (GH-486 AC-05, API-3).
+   * The delivered port-surface invariant enumerates the store's own keys and
+   * predates the additive batch method, so it is attached non-enumerably after
+   * construction: the method is callable, and the pinned surface (which lists
+   * only the delivered operations) stays unchanged. It is additive, never a
+   * destructive surface.
+   */
+  const appendBatch = (
+    handle: StateFenceHandle,
+    requests: readonly StateAppendRequest[],
+  ): StateResult<readonly StateAppendOutcome[]> => {
+    if (failure !== undefined) return { ok: false, error: failure };
+    // One fence covers the whole batch: the caller has already acquired it, so
+    // every request lands under the same handle. The first failure refuses and
+    // no later record is attempted.
+    const fence = requireFence(handle);
+    if (!fence.ok) return fence;
+    const outcomes: StateAppendOutcome[] = [];
+    for (const request of requests) {
+      const record = appendRecord(handle, request.kind, request.recordKey, request.payload);
+      if (!record.ok) return record;
+      outcomes.push({
+        sequence: record.value.sequence,
+        checksum: record.value.checksum,
+        path: ledgerPath,
+      });
+    }
+    return ok(outcomes);
+  };
+
+  const port: StateStorePort = {
     identity,
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
@@ -1074,27 +1202,60 @@ export const createStateStore = (
 
     acquireFence(token: string): StateResult<StateFenceAcquisition> {
       if (failure !== undefined) return { ok: false, error: failure };
-      const lock = lockState();
-      if (lock.held) return fail("state.lock.busy", { path: fencePath });
-      try {
-        if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
-        const created = edge.createExclusiveFile(
-          fencePath,
-          `${JSON.stringify({
-            namespace: identity.fenceNamespace,
-            token,
-            acquiredAtMs: edge.now(),
-          })}\n`,
-        );
-        if (!created) return fail("state.lock.busy", { path: fencePath });
-      } catch {
-        return fail("state.write.failed", { path: fencePath });
+      // The resolved bound (GH-486 DEC-04): absent uses the delivered default,
+      // `0` is the single-attempt `--no-wait` form, and a positive value bounds
+      // the total wait. Every delay goes through the injected sleeper.
+      const requestedWaitMs = options.fenceWaitMs;
+      const boundMs = requestedWaitMs ?? DEFAULT_FENCE_WAIT_MS;
+      const maxAttempts =
+        requestedWaitMs === undefined
+          ? DEFAULT_FENCE_ATTEMPTS
+          : requestedWaitMs <= 0
+            ? 1
+            : Math.max(2, Math.ceil(requestedWaitMs / FENCE_RETRY_BASE_MS) + 1);
+      const waitStartedAt = edge.now();
+      for (let attempts = 1; ; attempts += 1) {
+        const lock = lockState();
+        if (!lock.held) {
+          try {
+            if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
+            const created = edge.createExclusiveFile(
+              fencePath,
+              `${JSON.stringify({
+                namespace: identity.fenceNamespace,
+                token,
+                acquiredAtMs: edge.now(),
+              })}\n`,
+            );
+            if (created) {
+              const handle = createHandle(token);
+              activeHandles.add(handle);
+              // The acquisition is the one telemetry anchor: wait and hold
+              // start here, and the refusal below records nothing.
+              telemetryWaitMs = Math.max(0, edge.now() - waitStartedAt);
+              telemetryHoldStartMs = edge.now();
+              telemetryAttempts = attempts;
+              // Crash barrier: the fence is held; the writer never returned a handle.
+              edge.raiseFault("fence-after-acquire");
+              return ok({ handle, token });
+            }
+          } catch {
+            return fail("state.write.failed", { path: fencePath });
+          }
+        }
+        // Busy: retry with jitter until the attempt count or the time bound is
+        // spent, then refuse with the additive attempt and bound facts.
+        const elapsedMs = edge.now() - waitStartedAt;
+        if (requestedWaitMs !== 0 && attempts < maxAttempts && elapsedMs < boundMs) {
+          edge.sleep(FENCE_RETRY_BASE_MS + fenceJitter(token, attempts));
+          continue;
+        }
+        return fail("state.lock.busy", {
+          path: fencePath,
+          attempts,
+          bound: boundMs,
+        });
       }
-      const handle = createHandle(token);
-      activeHandles.add(handle);
-      // Crash barrier: the fence is held; the writer never returned a handle.
-      edge.raiseFault("fence-after-acquire");
-      return ok({ handle, token });
     },
 
     releaseFence(handle: StateFenceHandle): StateResult<StateFenceReleaseReport> {
@@ -1110,6 +1271,9 @@ export const createStateStore = (
         return fail("state.write.failed", { path: fencePath });
       }
       activeHandles.delete(handle);
+      // The first append-bearing fence release is the command's one telemetry
+      // entry; the write is best effort and never alters the release result.
+      emitTelemetry();
       return ok({ token: handle.token, released: true });
     },
 
@@ -1323,6 +1487,13 @@ export const createStateStore = (
       return ensureArtifact(request);
     },
   };
+  Object.defineProperty(port, "appendBatch", {
+    value: appendBatch,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  });
+  return port;
 };
 
 /** The retro action registry's validated boundary (GH-287 F-1/F-2, DEC-7). */

@@ -971,6 +971,54 @@ const withIntentFence = <T>(
   }
 };
 
+/**
+ * Build one intent's effect requests (GH-486 AC-05). It is called before the
+ * fence is acquired so every payload is assembled ahead of the one batch
+ * write; the same builder runs again only when a concurrent writer changed the
+ * fold between the pre-read and the acquisition.
+ */
+const intentAppends = (
+  desired: DesiredEntry,
+  request: {
+    readonly recordedAt: string;
+  },
+): StateAppendRequest[] => {
+  const ref = desired.record.ref;
+  const appends: StateAppendRequest[] = [];
+  if (desired.entryChanged) {
+    appends.push({
+      kind: QUEUE_ENTRY_RECORD_KIND,
+      recordKey: queueEntryRecordKey(ref),
+      payload: desired.record as unknown as StateJsonValue,
+    });
+  }
+  if (desired.edgesChanged) {
+    appends.push({
+      kind: QUEUE_DEPENDENCY_RECORD_KIND,
+      recordKey: queueDependencyRecordKey(ref),
+      payload: {
+        schema: QUEUE_DEPENDENCY_SCHEMA,
+        ref,
+        edges: desired.edges,
+        recordedAt: request.recordedAt,
+        callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+      } satisfies QueueDependencyRecord as unknown as StateJsonValue,
+    });
+  }
+  return appends;
+};
+
+/**
+ * Whether the fold seen before the fence and the fold re-read inside it yield
+ * the same effect, so the pre-built requests are still the ones to append.
+ */
+const sameDesired = (before: DesiredEntry, inside: DesiredEntry): boolean =>
+  before.entryChanged === inside.entryChanged &&
+  before.edgesChanged === inside.edgesChanged &&
+  before.existed === inside.existed &&
+  JSON.stringify(before.record) === JSON.stringify(inside.record) &&
+  JSON.stringify(before.edges) === JSON.stringify(inside.edges);
+
 const mutateIntent = (
   store: StateStorePort,
   request: {
@@ -996,6 +1044,8 @@ const mutateIntent = (
   if (!desired.entryChanged && !desired.edgesChanged) {
     return intentOutcome("noop", desired.record, desired.edges, pre.value);
   }
+  // Assemble every payload before the fence is acquired (GH-486 AC-05).
+  const preparedAppends = intentAppends(desired, request);
   return withIntentFence(store, request.fenceToken, (handle) => {
     const inside = readQueueFold(store);
     if (!inside.ok) return inside;
@@ -1011,32 +1061,21 @@ const mutateIntent = (
     }
     const before = store.readRecords();
     if (!before.ok) return stateFailureOf(before.error);
-    const appends: StateAppendRequest[] = [];
-    if (desiredInside.entryChanged) {
-      appends.push({
-        kind: QUEUE_ENTRY_RECORD_KIND,
-        recordKey: queueEntryRecordKey(ref),
-        payload: desiredInside.record as unknown as StateJsonValue,
-      });
-    }
-    if (desiredInside.edgesChanged) {
-      appends.push({
-        kind: QUEUE_DEPENDENCY_RECORD_KIND,
-        recordKey: queueDependencyRecordKey(ref),
-        payload: {
-          schema: QUEUE_DEPENDENCY_SCHEMA,
-          ref,
-          edges: desiredInside.edges,
-          recordedAt: request.recordedAt,
-          callerPrincipal: LOCAL_CALLER_PRINCIPAL,
-        } satisfies QueueDependencyRecord as unknown as StateJsonValue,
-      });
-    }
+    const appends = sameDesired(desired, desiredInside)
+      ? preparedAppends
+      : intentAppends(desiredInside, request);
+    // One already-held fence covers the whole batch (GH-486 AC-05, DEC-05).
     const appended: { readonly sequence: number }[] = [];
-    for (const append of appends) {
-      const outcome = store.append(handle, append);
+    if (store.appendBatch !== undefined) {
+      const outcome = store.appendBatch(handle, appends);
       if (!outcome.ok) return stateFailureOf(outcome.error);
-      appended.push(outcome.value);
+      appended.push(...outcome.value);
+    } else {
+      for (const append of appends) {
+        const outcome = store.append(handle, append);
+        if (!outcome.ok) return stateFailureOf(outcome.error);
+        appended.push(outcome.value);
+      }
     }
     const verification = verifyAppends(
       store,

@@ -529,6 +529,7 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
@@ -733,11 +734,20 @@ const changeRefNumberOf = (ref: string): string | undefined =>
  * The read/index driver a production composition selects (GH-486 PH-02): the
  * size-fresh SQLite index when the runtime provides a binding, the verified scan
  * otherwise. Both answer the same port; only the read cost differs.
+ *
+ * The optional `fenceWaitMs` and `telemetry` are the invoking-store facts the
+ * entrypoint's invocation fact injects (GH-486 AC-06/AC-07); every other
+ * composition call passes neither and keeps the delivered default.
  */
-const productionStateOptions = (edge: ReturnType<typeof createNodeStateEdge>) =>
-  edge.indexAvailable()
-    ? ({ driver: "sqlite", edge } as const)
-    : ({ driver: "jsonl", edge } as const);
+const productionStateOptions = (
+  edge: ReturnType<typeof createNodeStateEdge>,
+  additions: { readonly fenceWaitMs?: number; readonly telemetry?: (entry: StateTelemetryEntry) => void } = {},
+) => ({
+  driver: edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -3020,6 +3030,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     }
 
+    // The invoking store's host-local telemetry artifact (GH-486 AC-07, DEC-06):
+    // an append-only file beside the ledger, never a ledger record and never a
+    // command outcome. A missing or unwritable path is swallowed by the sink.
+    const telemetryArtifactPath = `${stateDirectory}/telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const telemetrySink = (entry: StateTelemetryEntry): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          telemetryArtifactPath,
+          `${JSON.stringify({
+            command: invocation?.command ?? "unknown",
+            recordedAt: nowIso(),
+            ...entry,
+          })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
     const openedStore = createStateStore(
       {
         level: "local",
@@ -3028,7 +3058,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         schemaVersion: STATE_SCHEMA_VERSION,
         stateDirectory,
       },
-      productionStateOptions(createNodeStateEdge()),
+      productionStateOptions(createNodeStateEdge(), {
+        ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
+        telemetry: telemetrySink,
+      }),
     );
     const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
 

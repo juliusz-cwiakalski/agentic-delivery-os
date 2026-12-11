@@ -109,6 +109,13 @@ export type EntrypointInvocationFact = {
    * deliver the lines it already produced (GH-320 F-1, AC-F5-6).
    */
   readonly onCompositionNotice?: (notice: string) => void;
+  /**
+   * The resolved fence wait bound in milliseconds (GH-486 AC-06, API-6):
+   * `--wait-ms <n>` sets it and `--no-wait` resolves it to `0` (one attempt).
+   * Absent keeps the delivered default. It reaches the composed store only
+   * through this invocation fact; no ambient argv or environment read exists.
+   */
+  readonly fenceWaitMs?: number;
 };
 
 /**
@@ -243,10 +250,62 @@ export const resolveEntrypointBrand = (options: {
 };
 
 const isGlobalFlag = (token: string): boolean =>
-  token === "--json" || token === "--verbose" || token === "--pretty";
+  token === "--json" || token === "--verbose" || token === "--pretty" || token === "--no-wait";
 
-const nonGlobalTokens = (argv: readonly string[]): readonly string[] =>
-  argv.filter((token) => !isGlobalFlag(token));
+const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
+  const tokens: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index] as string;
+    // The fence-wait override is global (GH-486 API-6): its value token never
+    // becomes a positional, so neither form disturbs the command path.
+    if (token === "--wait-ms") {
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("--wait-ms=")) continue;
+    if (isGlobalFlag(token)) continue;
+    tokens.push(token);
+  }
+  return tokens;
+};
+
+/**
+ * Resolve the global fence-wait override and strip it from the command argv
+ * (GH-486 AC-06, API-6). `--no-wait` resolves to `0` (one attempt); a valid
+ * `--wait-ms <n>` resolves to `n`; anything else leaves the delivered default.
+ * The command parsers never see either flag or the `--wait-ms` value token.
+ */
+const extractFenceWait = (
+  argv: readonly string[],
+): { readonly argv: readonly string[]; readonly fenceWaitMs?: number } => {
+  const remaining: string[] = [];
+  let fenceWaitMs: number | undefined;
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index] as string;
+    if (token === "--no-wait") {
+      fenceWaitMs = 0;
+      continue;
+    }
+    if (token === "--wait-ms") {
+      const value = argv[index + 1];
+      if (value !== undefined && !value.startsWith("--")) {
+        index += 1;
+        const parsed = Number(value);
+        if (Number.isFinite(parsed) && parsed >= 0) fenceWaitMs = Math.trunc(parsed);
+      }
+      continue;
+    }
+    if (token.startsWith("--wait-ms=")) {
+      const parsed = Number(token.slice("--wait-ms=".length));
+      if (Number.isFinite(parsed) && parsed >= 0) fenceWaitMs = Math.trunc(parsed);
+      continue;
+    }
+    remaining.push(token);
+  }
+  return fenceWaitMs === undefined
+    ? { argv: remaining }
+    : { argv: remaining, fenceWaitMs };
+};
 
 /**
  * Whether the invocation is a group-scoped read (GH-309 F-3): the additive
@@ -341,6 +400,7 @@ const dependenciesFor = (
   program: CommandProgram,
   runId: string,
   secrets: SecretRegistry,
+  fenceWaitMs?: number,
 ): CliDependencies => ({
   brand: entrypoint.brand,
   clock: options.clock ?? { now: () => Date.now() },
@@ -351,6 +411,7 @@ const dependenciesFor = (
   program,
   ...(options.mode === undefined ? {} : { mode: options.mode }),
   ...(options.audit === undefined ? {} : { audit: options.audit }),
+  ...(fenceWaitMs === undefined ? {} : { fenceWaitMs }),
 });
 
 /**
@@ -436,7 +497,11 @@ export const runEntrypoint = async (
   argv: readonly string[],
   options: EntrypointOptions,
 ): Promise<number> => {
-  const tokens = nonGlobalTokens(argv);
+  // The global fence-wait override is resolved once and stripped before any
+  // command parser sees it (GH-486 AC-06, API-6).
+  const fenceWait = extractFenceWait(argv);
+  const commandArgv = fenceWait.argv;
+  const tokens = nonGlobalTokens(commandArgv);
   const first = tokens[0];
   if (!entrypointBrandOutcome(options).ok) {
     return emitNoIdentityContainment(first, options, argv.includes("--json"));
@@ -478,8 +543,8 @@ export const runEntrypoint = async (
   // instead of a grammar refusal for the flag.
   const cliArgv =
     versionIndex === 1 && helpEntryFor([first]) === undefined
-      ? argv.filter((token) => token !== "--version")
-      : argv;
+      ? commandArgv.filter((token) => token !== "--version")
+      : commandArgv;
 
   const command = first;
   // One run identity per invocation, generated before composition so capture
@@ -513,6 +578,9 @@ export const runEntrypoint = async (
         onCompositionNotice: (notice) => {
           compositionNotices.push(notice);
         },
+        ...(fenceWait.fenceWaitMs === undefined
+          ? {}
+          : { fenceWaitMs: fenceWait.fenceWaitMs }),
       });
       return selectPromptRequiredProgram(program);
     } catch {
@@ -529,7 +597,7 @@ export const runEntrypoint = async (
   return runCli(
     cliArgv,
     options.streams,
-    dependenciesFor(options, entrypoint, program, runId, registeredSecrets),
+    dependenciesFor(options, entrypoint, program, runId, registeredSecrets, fenceWait.fenceWaitMs),
   );
 };
 

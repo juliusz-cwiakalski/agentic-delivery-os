@@ -64,11 +64,20 @@ export type StateVerificationClass =
   | "index"
   | "permissions";
 
-/** A safe failure/evidence location: paths and positions only (AC-F9-2). */
+/**
+ * A safe failure/evidence location: paths and positions only (AC-F9-2).
+ *
+ * `attempts` and `bound` are the additive busy-envelope facts (GH-486 AC-06,
+ * NG-06): a `state.lock.busy` refusal reports how many bounded fence attempts
+ * were made and the resolved wait bound in milliseconds. No failure code's
+ * identity changes.
+ */
 export type StateSafeLocation = {
   readonly path: string;
   readonly record?: number;
   readonly missingKeys?: readonly string[];
+  readonly attempts?: number;
+  readonly bound?: number;
 };
 
 /** The nine dedicated state failure codes (GH-174 §8.3; GH-222 DEC-5). */
@@ -342,6 +351,17 @@ export type StateStorePort = {
     readonly evidence: StateReadEvidence;
   }>;
   append(handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome>;
+  /**
+   * Append several requests under an already-held fence (GH-486 AC-05, API-3):
+   * every request is appended in order and its landed outcome returned; the
+   * first failure refuses with that failure and no later record is attempted.
+   * Optional so an embedder or a test double that predates the batch consumer
+   * keeps its port shape; the delivered store always implements it.
+   */
+  appendBatch?(
+    handle: StateFenceHandle,
+    requests: readonly StateAppendRequest[],
+  ): StateResult<readonly StateAppendOutcome[]>;
   replaceDocument(
     handle: StateFenceHandle,
     request: StateDocumentReplaceRequest,
