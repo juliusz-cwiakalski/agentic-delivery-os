@@ -197,3 +197,30 @@ notes:
       RFIND-14, and the lifecycle fold reads preflight because #473 is open.
     type: blocker
     date: "2026-12-11"
+  - text: >-
+      Quality gates on cec08ff65: the branch-range commitlint gate PASS with 73
+      commits and 0 offending (repository-local node_modules/.bin/commitlint
+      over the merge base fa59063a); the focused behaviour suites 35 pass;
+      pnpm typecheck green; and pnpm check 15326 pass / 10 fail / 4 skip. Nine
+      failures are 5-second per-test timeouts under host load (TC-PRIVACY-008,
+      TC-PRIVACY-020, TC-WIRE-002, TC-CHGSET-044, TC-CHGSET-024, TC-CHGSET-030,
+      TC-SYNCTAIL-004, TC-ATTEMPT-009/010/037, TC-PARITY-003), each green when
+      re-run alone. The tenth is real: TC-BLK-037 forbids `while (` in the
+      blockers command module and the RFIND-11 binary search used one; fixed at
+      439f4f61682c9df498e97363758604770bb038a0 by a bounded for loop over
+      Math.ceil(log2(length+1)) passes with identical cut semantics (brute-force
+      equivalence over lengths 1-400 and budgets 0..len+2). The fix commit's
+      subject passes commitlint.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Live end-to-end proof of the ticket on the change itself: both leftover
+      open items were answered through the fixed change-arm command. Question 1
+      (the reproduction artifact) at 65ac6e900 and question 2 (the #473 waiver,
+      a long multi-line punctuated answer) at cec08ff65; each commit carries the
+      wrapped `Question:`/`Answer:` body and passed commitlint, and
+      `blockers list` now reports zero questions. The sanitizer stripped the
+      foreign `GH-410`/`DEC-12` refs from the second answer's message body, the
+      documented behaviour (RSK-01).
+    type: retro
+    date: "2026-12-11"
