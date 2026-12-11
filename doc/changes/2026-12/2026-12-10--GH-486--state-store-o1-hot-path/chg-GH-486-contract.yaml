@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -112,7 +112,6 @@ work:
       criteria: ["AC-01", "AC-04"]
       paths:
         - "packages/core/src/state/edge.ts"
-        - "packages/core/src/state/ledger.ts"
         - "packages/core/src/state/index.ts"
         - "packages/core/src/state/driver/runtime-edge.ts"
         - "packages/core/src/contracts/state.ts"
@@ -131,7 +130,6 @@ work:
           paths:
             - "packages/core/src/state/edge.ts"
             - "packages/core/src/state/driver/runtime-edge.ts"
-            - "packages/core/src/state/ledger.ts"
             - "tests/fixtures/state/harness.ts"
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
