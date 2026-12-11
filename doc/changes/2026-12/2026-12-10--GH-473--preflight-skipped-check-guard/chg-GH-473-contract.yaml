@@ -1,0 +1,180 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-473"
+revision: 5
+generatedBy: "contract classify@0.1.0"
+title: "Preflight guard fails a change with no typed block (skipped check is treated as not-passing)"
+kind: "fix"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A skipped preflight check is not a failure in the workflow guard, so a change with no typed block reaches pre_code_read while a genuinely failed check refuses, and the PM, coder and CEO prompts and the lifecycle guide state together that the fold is gating."
+  docs:
+    - "doc/spec/features/feature-preflight.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/guides/change-lifecycle.md"
+  scope:
+    in:
+      - "The shared gate fact in `packages/cli/src/production.ts` counting a gate entry whose verdict is `skipped` as non-failing beside `pass`, while `miss`, `error`, `fail` and an unknown verdict stay non-passing and an absent outcome or an empty gate list stays unknown."
+      - "Four behaviour cases over the real production composer through `workflow next` with a seeded `change.preflight.v1` gate outcome: typed-block skipped, typed-block pass, typed-block miss and a non-typed check miss."
+      - "The gating statement on the PM, coder and CEO prompts and on `doc/guides/change-lifecycle.md`, pinned by `tests/checks/guard-adoption.test.ts` across the four surfaces, with the regenerated Claude plugin."
+      - "The two current-truth pages reconciled with the skipped-check rule and the guard's skipped-versus-failed distinction, and the lockstep minor changeset."
+    interfaces:
+      - {id: "API-01", surface: "`packages/cli/src/production.ts` `gateVerdict`", impact: "modified", contract: "A gate entry counts as passing when its verdict is `pass` or `skipped`, and as not passing for `miss`, `error`, `fail` and any unknown verdict; an absent gate outcome or an empty gate list stays unknown, so the fact is never `true` without an observed passing entry."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change does not alter the preflight domain's four check statuses, the preflight command's gate-outcome mapping, or any check's own verdict computation."}
+    - {id: "NG-02", statement: "This change does not soften a `miss`, an `error`, a `fail` or an unknown verdict into a pass, and it does not remove a required gate or the independent review."}
+    - {id: "NG-03", statement: "This change does not touch the merge transaction's own gate comparison, the closeout gate reads, or any authority, permission, merge-policy or decision-policy rule."}
+    - {id: "NG-04", statement: "This change does not rewrite any current-truth page beyond the two pages in `goal.docs` and the lifecycle guide, and it adds no new documentation area."}
+    - {id: "NG-05", statement: "This change does not touch the retired shell entry points, the dispatch or daemon surface, or any cloud and private-part surface."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a change whose latest `change.preflight.v1` gate outcome records the `typed-block` check as `skipped` and every other check as `pass`, when `workflow next` evaluates the preflight guard through the production composer, then it records the preflight completion and prints `pre_code_read` as the next state."}
+  - {id: "AC-02", type: "example", statement: "Given the same seeded gate outcome with the `typed-block` check as `pass` and every other check `pass`, when `workflow next` evaluates the guard, then it records the preflight completion and prints `pre_code_read`."}
+  - {id: "AC-03", type: "example", statement: "Given the seeded gate outcome recording the `typed-block` check as `miss`, when `workflow next` evaluates the guard, then it refuses, records no completion, and the folded state stays `preflight`."}
+  - {id: "AC-04", type: "example", statement: "Given a seeded gate outcome recording a non-typed check (`citations`) as `miss` while `typed-block` is `pass`, when `workflow next` evaluates the guard, then it refuses, records no completion, and the folded state stays `preflight`."}
+  - {id: "AC-05", type: "property", statement: "Given the PM, coder and CEO prompts and `doc/guides/change-lifecycle.md`, when they are read together, then each states that the fold is gating, that `step done` requires the prior state guard, that a red guard blocks the next step, and that no lane may improvise an evidence bypass, every required gate and the independent review stay in place, and `tests/checks/guard-adoption.test.ts` pins the four surfaces and the three canonical phrases."}
+  - {id: "AC-06", type: "property", statement: "Given the two current-truth pages `feature-preflight.md` and `feature-workflow-family.md`, when they are read together, then each states that the `change.preflight.v1` gate outcome records a skipped check and that the workflow guard treats a skipped check as non-failing while a miss, an error or a fail refuses, and neither page states a skipped check as a failure."}
+facts:
+  - {id: "VFACT-01", statement: "The preflight domain records the typed-block check as `skipped` when the ticket carries no typed block.",
+     check: {kind: "read", target: "packages/core/src/domain/preflight.ts#typedBlockCheck", observed: "An absent or unread check returns status `skipped` with its reason, zero checked, no miss and no error, beside the four declared statuses `pass`, `miss`, `error` and `skipped`."}}
+  - {id: "VFACT-02", statement: "The preflight command maps each check status straight to the gate entry verdict.",
+     check: {kind: "read", target: "packages/cli/src/commands/preflight.ts#appendPreflightGate", observed: "The appended `gate.outcome` payload carries `gates` with `gateId`, `verdict` set to `check.status` and `reason`, so a skipped check is stored as the verdict `skipped`."}}
+  - {id: "VFACT-03", statement: "The workflow guard treats a gate entry as passing only when its verdict is `pass`.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#gateVerdict", observed: "The fact returns `gates.every((entry) => recordOf(entry)?.verdict === \"pass\")`, and `undefined` when the outcome is absent or the gate list is empty, so a `skipped` entry makes the fact `false`."}}
+  - {id: "VFACT-04", statement: "One shared gate fact serves the lint, the preflight and the merge-gate reads.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#preflightPassed", observed: "`lintPasses`, `preflightPassed` and `gatesGreen` are three reads of the same `gateVerdict` fact over `change.lint.v1`, `change.preflight.v1` and `delivery.merge.gates.v1`."}}
+  - {id: "VFACT-05", statement: "A lint gate outcome already carries a `skipped` step status.",
+     check: {kind: "read", target: "packages/core/src/domain/lint-change.ts#LintChangeStepReport", observed: "A lint step's status is `pass`, `fail` or `skipped`, and every step after the first failure is recorded `skipped`, so a skip already exists in a recorded gate outcome."}}
+  - {id: "VFACT-06", statement: "The preflight page already states an absent typed block is skipped and fails nothing.",
+     check: {kind: "read", target: "doc/spec/features/feature-preflight.md#3.4 Edge Cases & Error Handling", observed: "The page states the `typed-block` check is `skipped` with the reason, visibly, and fails nothing, and that each check reports one of `pass`, `miss`, `error` or `skipped`."}}
+  - {id: "VFACT-07", statement: "The workflow page states the admission re-run and that a green preflight admits.",
+     check: {kind: "read", target: "doc/spec/features/feature-workflow-family.md#3.4 Guard evaluation and the one completion", observed: "The page states that at admission `workflow next` re-runs `preflight <ref>` at the folded state `preflight`, that a green preflight writes no artifact byte and admits, and that a miss returns its classified refusal with its `RFIND-` and records no completion."}}
+  - {id: "VFACT-08", statement: "The three prompts and the lifecycle guide state that the tool records a completion when the guard passes, and none carries the three canonical adoption phrases.",
+     check: {kind: "read", target: [".opencode/agents/pm.md", ".opencode/agents/coder.md", ".opencode/agents/ceo.md", "doc/guides/change-lifecycle.md"], observed: "The PM prompt states that a state's transition is recorded when its guard passes and that a state which has not moved means its guard has not passed; the coder prompt states that the tool records the transition when the guard passes; the CEO prompt points at the lifecycle guide; the guide states that `workflow next` records a state completion when its guard passes. None carries the phrases `step done requires the prior state guard`, `a red guard blocks the next step` or `no lane may improvise an evidence bypass`."}}
+  - {id: "VFACT-09", statement: "CI regenerates the Claude plugin and fails when the regeneration changes a byte.",
+     check: {kind: "read", target: ".github/workflows/ci.yml", observed: "The workflow runs `./scripts/build-claude-plugin.sh --verbose` and fails with `Generated plugin is stale` when the regenerated output differs, so a source prompt change and the regenerated plugin travel together."}}
+  - {id: "VFACT-10", statement: "The merge transaction keeps its own first-failure read over gate verdicts.",
+     check: {kind: "read", target: "packages/core/src/domain/merge-transaction.ts#firstFailure", observed: "The transaction refuses on `gates.find((gate) => gate.verdict !== \"pass\")`, so a merge gate verdict other than `pass` still stops a merge whatever the workflow guard does."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which gate entry verdicts count as passing in the shared gate fact?", choice: "Exactly `pass` and `skipped`; `miss`, `error`, `fail` and an unknown verdict stay non-passing, and an absent outcome or an empty gate list stays unknown.",
+   why: "The preflight records a skipped check when the ticket carries no typed block and the spec states it fails nothing, while a failed or unknown gate must never be softened into a pass. Keeping the empty set unknown preserves the guard's refusal to assume a condition it did not observe.", consequences: ["A change with no typed block records its preflight completion and reaches `pre_code_read`.", "A `miss`, an `error`, a `fail` or an unknown verdict still refuses and records nothing.", "The same fact also serves the lint and merge-gate reads, so a skipped lint step stops failing the lint guard too."], status: "accepted"}
+  - {id: "DEC-02", question: "How are the four guard outcomes exercised?", choice: "Through the real production composer and `workflow next` with a seeded `change.preflight.v1` gate outcome whose entries carry the statuses the preflight command actually emits.",
+   why: "A hand-shaped pass or a mocked predicate would not exercise the skipped entry as the command writes it, and the ticket names the production seam as the reproduction.", consequences: ["The new cases live beside the existing guard-completion cases and reuse the file's probe builders.", "No production event is hand-edited; the seeded outcome is the input a real preflight run produces."], status: "accepted"}
+  - {id: "DEC-03", question: "How is the prompt and guide adoption pinned?", choice: "One check suite, `tests/checks/guard-adoption.test.ts`, asserting the four surfaces and the three canonical phrases.",
+   why: "A stated rule on four surfaces drifts silently; a check pins the phrases across all four and fails when one surface loses them. The scope source is the ticket's adoption-scope comment (GH-473: \"Adoption scope for this delivery (standing prompt-adoption rule, CEO-D-221)\") and the shipped precedent: the GH-374 prompt-adoption scan and GH-423's guidance check over the four surfaces and the guide.", consequences: ["The three prompts and the guide are edited together with the check.", "The check reads the four surfaces by path and compares the canonical phrases, so a reworded surface fails it."], status: "accepted"}
+  - {id: "DEC-04", question: "Does this change carry the `contract` flag?", choice: "Yes, `contract` is the only active flag.",
+   why: "The guard and the folded state are a machine interface that autonomous lanes and downstream automation consume; a change to a gate verdict and to the fold's admission rule changes a consumed contract, so the reviewer must read it as one.", consequences: ["The reviewer reads the change as a contract change, beyond the code diff.", "No `security`, `data`, `environment-bound`, `first-of-a-kind`, `thin-coverage`, `irreversible` or `protected-path` flag applies."], status: "accepted"}
+  - {id: "DEC-05", question: "How is the new guard-adoption check exercised?", choice: "Through PH-02-S01's action, the declared test TC-05 and the repository test gate, never as a declared contract command.",
+   why: "The preflight runs every declared command vector, and `bun test` on a file that does not exist yet exits 1, so a declared `guard-adoption` vector would make this contract's own preflight and every pre-delivery admission a miss until PH-02-S01 lands. The file is a gate from the moment it exists: the repository test gate executes it and TC-05 pins it.", consequences: ["PH-02-S01 declares the run in its action and the coder reports the file and its run as step evidence.", "PH-02-S01's declared verify is the prompt-conformance scan, which is green before and after the change.", "No command vector in this contract fails on the base or after the change."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the guard keep accepting `skipped` for the merge gate set, where no skipped verdict is emitted today?",
+   default: "Yes. The fact is shared and a merge entry never carries `skipped`, so accepting it changes no merge verdict; the merge transaction keeps its own non-`pass` first-failure read. A later change may narrow the fact per gate set if a merge entry ever emits `skipped`."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A skipped typed-block entry does not fail the preflight guard.", observable: "The `workflow next` envelope from the production composer over a change whose seeded `change.preflight.v1` outcome records `typed-block` as `skipped` and every other check as `pass`.", predicate: "The preflight completion is recorded and the next state printed is `pre_code_read`.", method: "test", notProven: "It does not run a live tracker or a real preflight run; the seeded outcome carries the statuses the command emits.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A passing typed-block entry keeps admitting.", observable: "The same `workflow next` envelope with the `typed-block` verdict `pass`.", predicate: "The preflight completion is recorded and `pre_code_read` is printed.", method: "test", notProven: "It does not prove that every other check status admits; the four cases cover one failing kind each.", test: "TC-02", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "A missed typed-block entry still refuses.", observable: "The same `workflow next` envelope with the `typed-block` verdict `miss`.", predicate: "The command refuses, no completion is recorded and the folded state stays `preflight`.", method: "test", notProven: "It does not prove the refusal's reason text beyond the state and the absence of a completion.", test: "TC-03", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A miss on any other check still refuses, so the skip exception is scoped to `skipped`.", observable: "The same `workflow next` envelope with `citations` recorded `miss` and `typed-block` recorded `pass`.", predicate: "The command refuses, no completion is recorded and the folded state stays `preflight`.", method: "test", notProven: "It exercises one non-typed check; the predicate is the shared fact, not each check in turn.", test: "TC-04", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The four adoption surfaces carry the gating rule and the three canonical phrases, and the check pins them.", observable: "The four surface files read by `tests/checks/guard-adoption.test.ts`, whose cases fail when a surface loses a phrase.", predicate: "Each surface contains the three canonical phrases and the gating statement; the check passes; every required gate and the independent review remain stated.", method: "test", notProven: "It does not prove a lane obeys the rule; it pins the stated rule on the four surfaces.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The two current-truth pages state the skipped-check rule and the guard's skipped-versus-failed distinction.", observable: "The two pages read side by side: `feature-preflight.md` and `feature-workflow-family.md`.", predicate: "Each page states that the `change.preflight.v1` outcome records a skipped check and that the guard treats a skipped check as non-failing while a miss, an error or a fail refuses; no page states a skipped check as a failure.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the doc-conformance suite runs in PH-03's verify.", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "a seeded typed-block verdict skipped with every other check pass completes the preflight state and prints pre_code_read"}
+    - {id: "TC-02", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "a seeded typed-block verdict pass completes the preflight state and prints pre_code_read"}
+    - {id: "TC-03", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "a seeded typed-block verdict miss refuses, records no completion and the state stays preflight"}
+    - {id: "TC-04", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "a seeded citations verdict miss with typed-block pass refuses, records no completion and the state stays preflight"}
+    - {id: "TC-05", path: "tests/checks/guard-adoption.test.ts", case: "the four adoption surfaces state the gating rule and the three canonical phrases, and the check fails when a surface loses one"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Make a skipped preflight check non-failing in the workflow guard"
+      goal: "Re-run the declared verifies over the guard fact and the four behaviour cases already landed as the bootstrap, then record the two steps and commit the phase; the fact counts a skipped gate entry as non-failing and the four outcomes stay pinned through the real composer's `workflow next`."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      paths:
+        - {path: "packages/cli/src/production.ts", access: "read"}
+        - {path: "tests/behaviour/workflow-guard-completion.test.ts", access: "read"}
+      steps:
+        - id: "PH-01-S01"
+          action: "The bootstrap already made the shared gate fact count a gate entry whose verdict is `skipped` as non-failing beside `pass`, while `miss`, `error`, `fail` and an unknown verdict stay non-passing, and an absent outcome or an empty gate list stays unknown. Do not author the edit again: confirm `packages/cli/src/production.ts` carries exactly that fact, re-run `typecheck`, and record this step as satisfied by the bootstrap (2026-12-10, the PM's coder dispatch) before the phase commit; change no other consumer's meaning of a failed gate."
+          paths:
+            - {path: "packages/cli/src/production.ts", access: "read"}
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "The bootstrap already added the four-case guard block to the existing behaviour file, driving the real production composer through `workflow next` with a seeded `change.preflight.v1` gate outcome: typed-block `skipped` with every other check `pass` completes and prints `pre_code_read`; typed-block `pass` completes and prints `pre_code_read`; typed-block `miss` refuses with no completion and the state staying `preflight`; a non-typed `citations` `miss` refuses with no completion and the state staying `preflight`. Do not author the cases again: confirm they are present, re-run `guard-tests`, and record this step as satisfied by the bootstrap before the phase commit; reuse the file's existing probe builders, use the tree whose declared paths exist so the real admission preflight passes, and hand-edit no production event."
+          paths:
+            - {path: "tests/behaviour/workflow-guard-completion.test.ts", access: "read"}
+          verify: [{cite: "guard-tests"}]
+      verify: [{cite: "typecheck"}, {cite: "guard-tests"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Declare the gating fold in the PM, coder and CEO prompts and the lifecycle guide"
+      goal: "State the gating rule on the four adoption surfaces, pin it with one check, and regenerate the Claude plugin with a lockstep changeset."
+      criteria: ["AC-05"]
+      paths:
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/coder.md"
+        - ".opencode/agents/ceo.md"
+        - "doc/guides/change-lifecycle.md"
+        - {path: "tests/checks/guard-adoption.test.ts", edit: "add"}
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/coder.md"
+        - ".ados-claude/agents/ceo.md"
+        - {path: ".changeset/gh-473-preflight-skipped-check-guard-minor.md", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Apply the gating statement to `doc/guides/change-lifecycle.md`: the fold is gating, `step done` requires the prior state guard, a red guard blocks the next step, and no lane may improvise an evidence bypass, while every required gate and the independent review stay in place. The three prompts `.opencode/agents/{pm,coder,ceo}.md` are already authored by `@toolsmith` under the PM's dispatch before this phase (see the `bootstrap-and-predispatch` note) and land in this step's commit; the coder does not author them. Author `tests/checks/guard-adoption.test.ts` pinning the three canonical phrases across all four surfaces, then run `bun test tests/checks/guard-adoption.test.ts` once the file exists and report the file and this run as the step's evidence; the declared `prompt-conformance` verify runs alongside. The run is not a declared contract command because it would fail the change's own preflight before the file exists."
+          paths:
+            - ".opencode/agents/pm.md"
+            - ".opencode/agents/coder.md"
+            - ".opencode/agents/ceo.md"
+            - "doc/guides/change-lifecycle.md"
+            - {path: "tests/checks/guard-adoption.test.ts", edit: "add"}
+          verify: [{cite: "prompt-conformance"}]
+        - id: "PH-02-S02"
+          action: "Regenerate `.ados-claude` with `scripts/build-claude-plugin.sh` so the generated plugin matches the three edited prompts, and add the lockstep minor changeset."
+          paths:
+            - ".ados-claude/agents/pm.md"
+            - ".ados-claude/agents/coder.md"
+            - ".ados-claude/agents/ceo.md"
+            - {path: ".changeset/gh-473-preflight-skipped-check-guard-minor.md", edit: "add"}
+          verify: [{cite: "plugin-current"}]
+      verify: [{cite: "prompt-conformance"}, {cite: "typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Reconcile the preflight and workflow-family specs"
+      goal: "State the skipped-check rule and the guard's skipped-versus-failed distinction on the two current-truth pages; this phase closes the change's spec-reconciliation obligation, while the lockstep changeset landed in PH-02 is its release obligation."
+      criteria: ["AC-06"]
+      paths:
+        - "doc/spec/features/feature-preflight.md"
+        - "doc/spec/features/feature-workflow-family.md"
+      steps:
+        - id: "PH-03-S01"
+          action: "State on both pages that the `change.preflight.v1` gate outcome records a skipped check and that the workflow guard treats a skipped check as non-failing while a miss, an error or a fail refuses, and remove any statement that reads a skipped check as a failure."
+          verify: [{cite: "doc-conformance"}]
+      verify: [{cite: "doc-conformance"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "guard-tests", spec: {argv: ["bun", "test", "tests/behaviour/workflow-guard-completion.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "prompt-conformance", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "plugin-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "thin-coverage", "irreversible", "protected-path"]
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "An unknown or a failed verdict could become passing if the fact were widened beyond `skipped`.", mitigation: "The fact accepts exactly `pass` and `skipped`; `miss`, `error`, `fail` and any unknown verdict stay non-passing, an absent outcome or an empty gate list stays unknown, and the behaviour cases pin the refusal for a typed-block `miss` and for a `citations` `miss`."}
+    - {id: "RSK-02", statement: "The generated Claude plugin drifts from the three edited prompts and CI fails on a stale plugin.", mitigation: "PH-02-S02 regenerates `.ados-claude` with `scripts/build-claude-plugin.sh` in the same change, and the declared `plugin-current` command reads the regeneration and the CI staleness rule."}
+    - {id: "RSK-03", statement: "The change's own preflight records the typed-block check as `skipped`, which is the reproduction, so the guard must let the fold advance on the same head after the fix.", mitigation: "After PH-01 lands, re-run `jaiship preflight GH-473` and `jaiship workflow next GH-473` on the same head and record that run in pm-notes; no event is hand-edited and no typed block is invented, and a red or unknown verdict still refuses."}
+notes:
+  - {name: "adoption-window", readBy: ["coder", "reviewer", "pm"], text: "The new guard-adoption file does not exist until PH-02-S01 writes it, so PH-02-S01's declared verify is the prompt-conformance scan and the coder runs `bun test tests/checks/guard-adoption.test.ts` locally once the file exists, then reports the file and the run. PH-01's two leads are the guard fact and the four cases; S02's cases are written against the composer the existing file already builds, and the seeded outcome is the input, never an edited production event. The expected-red set is TC-01 and TC-05: TC-01 is red until S01 changes the fact, TC-05 is red until PH-02-S01 authors the file. TC-02, TC-03 and TC-04 are green on the base and must stay green, so a red among them is a defect to stop on."}
+  - {name: "shared-gate-fact", readBy: ["coder", "reviewer"], text: "One fact serves three gate sets. `skipped` is emitted by the preflight (an absent or malformed typed block) and already by the lint (every step after the first failure), so accepting it repairs both without widening anything else. The merge gate entries carry only `pass` or `fail`, and the merge transaction keeps its own `verdict !== \"pass\"` first-failure read, so a skipped entry can never soften a merge. An absent outcome and an empty gate list stay unknown; a `miss`, an `error`, a `fail` and an unknown verdict stay non-passing, so a change cannot reach `pre_code_read` on an unobserved or failed gate. Only the preflight arm and the two `miss` arms are pinned by the four behaviour cases. The non-preflight consumers (a skipped `change.lint.v1` entry, and `gatesGreen` over `delivery.merge.gates.v1`) and the `error`, unknown, absent and empty arms are not separately pinned: they rest on the conservative allowlist in the fact (exactly `pass` and `skipped`, never `true` without an observed passing entry) and on `merge-transaction.ts`'s own `verdict !== \"pass\"` first-failure read, so a widened pass cannot soften a merge. That boundary is argued, not separately pinned."}
+  - {name: "bootstrap-and-predispatch", readBy: ["pm", "coder", "reviewer"], text: "Bootstrap landing (RFIND-01). PH-01-S01 and PH-01-S02 were landed as the bootstrap because the defect blocked the very fold that carries the fix: on 2026-12-10, before the pre_code_read transition, the PM dispatched @coder to make `packages/cli/src/production.ts` `gateVerdict` accept `pass` and `skipped` (miss/error/fail/unknown non-passing; absent outcome and empty gate list unknown) and to add the four TC-43c cases to `tests/behaviour/workflow-guard-completion.test.ts`. Evidence: the recorded green preflight at revision 3 and head `4667f0d79` ran the declared guard-tests, and `jaiship workflow next GH-473` then recorded the preflight completion and printed `pre_code_read`. PH-01's remaining work is to re-run `typecheck` and `guard-tests`, record both steps and commit the phase; neither edit is authored again. Definitions pre-dispatch (RFIND-02). The three prompt edits `.opencode/agents/{pm,coder,ceo}.md` are authored by @toolsmith under the PM's dispatch before PH-02 runs, as `.opencode/agents/coder.md` requires; the coder does not author them. PH-02-S01's coder part is mechanical: apply the guide edit, author `tests/checks/guard-adoption.test.ts`, run `bun test tests/checks/guard-adoption.test.ts` once it exists and report the run as step evidence, then stage the tool-authored prompts in the step commit. PH-01's two paths are declared `access: read` because the bootstrap already wrote them and the remaining phase work only re-runs the declared verifies; the branch diff proves those writes landed, so the phase declares no new write and the lint's pre-delivery disclosure stays a warning, not a failure."}
