@@ -741,7 +741,10 @@ const changeRefNumberOf = (ref: string): string | undefined =>
  */
 const productionStateOptions = (
   edge: ReturnType<typeof createNodeStateEdge>,
-  additions: { readonly fenceWaitMs?: number; readonly telemetry?: (entry: StateTelemetryEntry) => void } = {},
+  additions: {
+    readonly fenceWaitMs?: number;
+    readonly telemetry?: (entry: StateTelemetryEntry) => void;
+  } = {},
 ) => ({
   driver: edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
   edge,

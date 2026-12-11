@@ -101,16 +101,15 @@ const ownerHoldDetail = (hold: Extract<OwnerHoldFact, { readonly active: true }>
     : `owner hold active (${hold.source}): ${hold.reason}`;
 
 import { isMemberRef, parseMemberRef } from "../domain/plan-members.js";
-import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
 import {
+  budgetAdmits,
+  budgetRequiredTotal,
   claimScope,
   earliestTakeoverAtIso,
   foldActiveLeases,
   isLeaseStale,
   leaseConflict,
   leaseHeartbeatAgeMs,
-  budgetAdmits,
-  budgetRequiredTotal,
   liveLaneCount,
   makeLeaseId,
   newestOtherRefLease,
@@ -133,6 +132,7 @@ import {
   releasedParkRecord,
 } from "../domain/queue-park.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
+import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
 export type {
   QueueGraphEdge,

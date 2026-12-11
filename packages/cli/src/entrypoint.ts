@@ -302,9 +302,7 @@ const extractFenceWait = (
     }
     remaining.push(token);
   }
-  return fenceWaitMs === undefined
-    ? { argv: remaining }
-    : { argv: remaining, fenceWaitMs };
+  return fenceWaitMs === undefined ? { argv: remaining } : { argv: remaining, fenceWaitMs };
 };
 
 /**
@@ -578,9 +576,7 @@ export const runEntrypoint = async (
         onCompositionNotice: (notice) => {
           compositionNotices.push(notice);
         },
-        ...(fenceWait.fenceWaitMs === undefined
-          ? {}
-          : { fenceWaitMs: fenceWait.fenceWaitMs }),
+        ...(fenceWait.fenceWaitMs === undefined ? {} : { fenceWaitMs: fenceWait.fenceWaitMs }),
       });
       return selectPromptRequiredProgram(program);
     } catch {
