@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
 revision: 17
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -219,7 +219,7 @@ work:
     - {name: "cmd-answer-suite", spec: {argv: ["bun", "test", "tests/behaviour/blockers-answer-commit.test.ts", "tests/behaviour/commitlint-probe-resolution.test.ts", "tests/behaviour/blockers-change-arm.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/open-items-store.test.ts", "tests/behaviour/change-write-transaction.test.ts", "tests/behaviour/open-items-write-validation.test.ts", "tests/behaviour/workflow-next-output.test.ts", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["irreversible", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The sanitizer strips a foreign tracker reference or collapses a run of newlines inside an answer, so the landed body differs from the supplied text.", mitigation: "The message is deterministic over the declared sanitization, the determinism case compares two renders byte for byte, and the note names the sanitization the builder works within."}
