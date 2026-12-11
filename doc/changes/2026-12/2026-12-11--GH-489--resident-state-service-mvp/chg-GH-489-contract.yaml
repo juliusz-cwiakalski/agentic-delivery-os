@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 16
+revision: 17
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -152,6 +152,9 @@ work:
         - {path: "tests/behaviour/state-service-protocol.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-snapshot.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-read-latency.test.ts", edit: "add"}
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "scripts/checks/error-table-sync.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add the state.protocol.v1 length-prefixed JSON codec with hello/version negotiation and per-connection request ids"
@@ -240,7 +243,17 @@ work:
         - {path: "tests/behaviour/state-service-routing.test.ts", edit: "add"}
         - "packages/mcp/src/serve.ts"
         - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", edit: "add"}
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/contracts/result.ts"
+        - "doc/spec/features/feature-result-contract.md"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
       steps:
+        - id: "PH-03-S05"
+          action: "Register the state.service.unavailable and at-seq refusal identities in the closed error table, its union and the documented table, and update every identity pin site"
+          verify: [{cite: "cmd-ledger"}]
         - id: "PH-03-S01"
           action: "Add the service-backed StateStorePort client"
           verify: [{cite: "cmd-ledger"}]
