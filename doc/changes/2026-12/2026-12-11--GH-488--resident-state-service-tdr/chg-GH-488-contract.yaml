@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
@@ -148,6 +148,9 @@ work:
         - id: "PH-02-S03"
           action: "Run the doc-distribution guard (the doc-distribution-guard CI gate runs bash scripts/.tests/test-doc-distribution.sh) and confirm it is green."
           verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-02-S04"
+          action: "Reconcile the declared documentation pages: confirm that `doc/spec/features/feature-state-layer.md`, `feature-resident-daemon.md` and `feature-event-taxonomy.md` state the delivered behaviour unchanged, and that this decision-only change leaves them to #489, #490 and #487 as NG-05 assigns them, then record the reconciliation as this step's landing"
+          verify: [{cite: "cmd-01"}]
       verify: [{gate: "doc-distribution-guard"}, {cite: "cmd-01"}]
       dependsOn: ["PH-01"]
       handover:
