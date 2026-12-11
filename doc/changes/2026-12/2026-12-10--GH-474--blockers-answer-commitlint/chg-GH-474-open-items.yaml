@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-474"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-f6b1ae61eb8381eae5d5e0f4c50ad657"
+  key: "idem-b3f497f50bb4a810c1bd9da408df99ea"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "The delivered preflight guard records the typed-block check as skipped for a ticket with no typed block and gateVerdict requires every check pass, so preflightPassed is false and the workflow fold cannot leave preflight (#473, open, out of this change's scope). Proceed under the GH-410/DEC-12 waiver: the DoR and delivery evidence come from plan validate, lint change and a passing preflight, and #473 remains the separate fix."
-    owner: "owner"
-    askedAt: "2026-12-10T21:53:17.415Z"
-    expires: "2026-12-17"
-    default: "Proceed under the GH-410/DEC-12 waiver; #473 stays the separate fix; the DoR and delivery evidence come from plan validate, lint change and a passing preflight."
+questions: []
 decisions: []
