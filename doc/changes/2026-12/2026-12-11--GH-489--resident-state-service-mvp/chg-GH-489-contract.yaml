@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 11
+revision: 12
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -75,7 +75,7 @@ facts:
      check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#DAEMON_MAX_FRAME_BYTES", observed: "DAEMON_MAX_FRAME_BYTES is 65536 and DAEMON_DEFAULT_RESPONSE_TIMEOUT_MS is 2000; the codec is one JSON object plus one trailing newline"}}
   - {id: "VFACT-08", statement: "acquireFence waits by default and returns state.lock.busy with attempts and bound only after the bound.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "acquireFence waits DEFAULT_FENCE_ATTEMPTS (40) attempts at a 25 ms base plus 0-10 ms jitter through edge.sleep and returns a busy envelope carrying attempts and bound after it"}}
-  - {id: "VFACT-09", statement: "The StateStorePort is the one port every CLI state read and write already routes through.",
+  - {id: "VFACT-09", statement: "The StateStorePort is the one port every store-backed CLI state read and write already routes through; capsule events and the findings fold are file-path reads, not port reads.",
      check: {kind: "read", target: "packages/core/src/contracts/state.ts#StateStorePort", observed: "StateStorePort declares read, readRecords, append, appendBatch, replaceDocument, acquireFence, releaseFence, fenceStatus, recoverFence, checkIntegrity, repairTornTail, salvage, readStoreArtifact and ensureStoreArtifact"}}
   - {id: "VFACT-10", statement: "The torn-tail discipline locates the first break, salvages only a terminal tail, and refuses a mid-record tear with zero mutation.",
      check: {kind: "read", target: "packages/core/src/state/ledger.ts#analyzeTear", observed: "verifyLedger, analyzeTear and buildSalvageRecord classify the tear topology, and the store's salvage truncates and quarantines only a terminal tail"}}
