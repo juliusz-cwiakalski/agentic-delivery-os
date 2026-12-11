@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -136,7 +136,7 @@ proofs:
     - {id: "TC-03", path: "tests/behaviour/dispatch-resume-recovery.test.ts", case: "a worktree record with no lane record lets a fresh dispatch reuse the recorded path with its uncommitted file byte-identical and its HEAD unchanged"}
     - {id: "TC-04", path: "tests/behaviour/dispatch-peak-isolation.test.ts", case: "lane A's default-mode park-edge stop signals exactly A's session and its non-server group members and never a shared server or lane B, and B returns its own result; the table seeds the real `--standalone ... --session/--title` session argv and the shared-server `service ...`/`api` argv inside A's own group, no group signal is issued when the group holds the server, a clean group is group-signalled, and the shared server and every sibling survive"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-peak-watch.test.ts", case: "a session already gone when the window opens parks with session-state-not-preserved and no failed attempt, while an accepted-by-none stop still refuses and parks nothing"}
-    - {id: "TC-06", path: "tests/behaviour/merge-production-composition.test.ts", case: "a merged landing releases the ref's standing peak-window park so a later resume is not refused, the dry-run, refused and no-park paths append nothing, and a standing owner-hold or liveness-stall park is left byte-unchanged"}
+    - {id: "TC-06", path: "tests/behaviour/merge-production-composition.test.ts", case: "a merged landing releases the landed ref's standing peak-window park so a later resume is not refused, the dry-run, refused and no-park paths append nothing, and a separate ref carrying a standing owner-hold or liveness-stall park is left byte-unchanged"}
     - {id: "TC-07", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "TC-WT-003 the lease is claimed, the worktree is provisioned, the worktree record is appended, then the lane spawns in it; a provisioning refusal releases the lease and retries nothing"}
     - {id: "TC-08", path: "tests/checks/dispatch-contract-invariance.test.ts", case: "the closed dispatch vocabularies keep their delivered members and the one added record kind and schema are declared exactly once"}
     - {id: "TC-09", path: "tests/checks/worktree-seam-house-style.test.ts", case: "the worktree seam keeps no-shell, no-force and no-network"}
