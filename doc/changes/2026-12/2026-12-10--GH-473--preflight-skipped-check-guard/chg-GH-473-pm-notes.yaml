@@ -17,6 +17,18 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      PH-03 complete. @doc-syncer reconciled doc/spec/features/
+      feature-preflight.md (the gate.outcome records each check status as its
+      verdict; skipped is a declared absence, never a failure; preflightPassed
+      treats pass|skipped as non-failing and miss|error as refusal) and
+      doc/spec/features/feature-workflow-family.md (a gate fact reads
+      pass|skipped as non-failing and miss/error/fail/unknown as non-passing).
+      Step 9ee7048cd (PH-03-S01, role doc-syncer) also staged the two page
+      edits, so it is the phase's code commit; a separate phase commit had no
+      pending work. doc-conformance 76 pass / 0 fail.
+    type: info
+    date: "2026-12-11"
+  - text: >-
       PH-02 complete. The @toolsmith authored the gating statement in
       .opencode/agents/pm.md, coder.md and ceo.md; the coder added the same
       statement to doc/guides/change-lifecycle.md, authored
