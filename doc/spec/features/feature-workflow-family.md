@@ -147,7 +147,7 @@ A phase title that is not a verb phrase with an object is refused `change.phase.
 
 ### 4.1 High-level design
 
-The fold and the next projection are pure functions over the parsed contract and the change's events. The command handler reads the contract and the events, resolves legacy transitions for a change in flight, evaluates the guard, appends at most one completion, commits the event log and returns the projection. The CLI edge owns rendering and exit codes.
+The fold and the next projection are pure functions over the parsed contract and the change's events. The command handler reads the contract and the events, resolves legacy transitions for a change in flight from the delivery registry's records through the size-fresh indexed state read (O(result), not a whole-ledger scan), evaluates the guard, appends at most one completion, commits the event log and returns the projection. The CLI edge owns rendering and exit codes.
 
 ### 4.2 Core components
 
@@ -166,7 +166,7 @@ The fold and the next projection are pure functions over the parsed contract and
 
 ### 4.3 Data architecture
 
-State and step transitions live in the change capsule's `events.jsonl` as `phase.transition` records. A completion event's payload is `phaseId`, `operation` and `outcome`; a step landing is a `step.done` record. The handover is the one committed prose artifact, and the contract stores no progress.
+State and step transitions live in the change capsule's `events.jsonl` as `phase.transition` records. A completion event's payload is `phaseId`, `operation` and `outcome`; a step landing is a `step.done` record. A change in flight that predates the capsule also carries registry `phase.transition` records; they are read through the size-fresh indexed state read and merged under capsule precedence per state, never by scanning the whole ledger. The handover is the one committed prose artifact, and the contract stores no progress.
 
 ## 5. Non-Functional Requirements
 

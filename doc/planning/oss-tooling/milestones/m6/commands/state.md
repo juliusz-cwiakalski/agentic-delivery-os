@@ -37,7 +37,8 @@ and no other flag. `verify` takes no reference: it verifies the store the
 invoking composition resolves for the working directory. A missing or malformed
 reference, a missing required flag, an undeclared flag, or a reference supplied
 to `verify` is the delivered `fallback.invocation` refusal. The global `--json`,
-`--verbose` and `--pretty` flags are accepted.
+`--verbose`, `--pretty`, `--wait-ms <n>` and `--no-wait` flags are accepted; the
+two fence-wait overrides apply to the invoking store.
 
 ## Inputs
 
@@ -47,8 +48,22 @@ to `verify` is the delivered `fallback.invocation` refusal. The global `--json`,
   (`repair` only).
 - `--dry-run` — print the mapping and write nothing (`migrate` only).
 - `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
+- `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
+  invoking store only; the default is the delivered bound).
+- `--no-wait` — make one fence attempt instead of waiting (the invoking store
+  only).
 
 ## Behaviour
+
+Every `state` verb opens the invoking store with the delivered default bounded
+fence wait: about 40 attempts at a 25 ms retry base plus 0-10 ms jitter, roughly
+1.0-1.4 s, so transient contention inside the bound is absorbed and no writer
+sees `state.lock.busy` for it. The global `--wait-ms <n>` bounds the wait and
+`--no-wait` makes one attempt; a busy refusal comes only after the bound and
+carries `attempts` and `bound` in its location. A writing command leaves one
+host-local append-only telemetry entry beside the ledger — the fence wait, fence
+hold and append durations — written best-effort, and the entry never changes the
+command's exit code or payload.
 
 `state repair` reads the working file and its committed blob, parses both, and
 decides one of four outcomes:
