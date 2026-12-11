@@ -17,6 +17,20 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      PR open: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/494
+      (base main-tools, head 200064ccf0eb587cd1c41ef67de07dc7a1021d52, title
+      "fix(GH-473): treat a skipped preflight check as non-failing in the
+      workflow guard"). CI completed 24/24 check runs success on that head. The
+      push landed with `recorded=false` under state-lock contention and the
+      remote head was verified with `git ls-remote`. The fold stays at `gates`
+      for finalization: `jaiship verify gates GH-473` (the call that appends the
+      delivery.merge.gates.v1 outcome) could not read the provider seam here
+      (`verify.gates.unavailable`), and the protected-path owner gate
+      (questions#1) is open until the owner signs, so no fold transition is
+      claimed.
+    type: info
+    date: "2026-12-11"
+  - text: >-
       Gates, final head c1951e7fb (merged with main-tools 13dc5e2): `pnpm check`
       reports 15461 pass / 3 fail in 2440 s, and all three failures are the
       5 s default test bound, not assertions: TC-PRIVACY-008 (6488 ms),
