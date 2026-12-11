@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -84,10 +84,10 @@ facts:
      check: {kind: "read", target: "packages/core/src/domain/event-projection.ts#recoveredAt", observed: "The `resumed` frame requires a `recoveredAt` instant and the `preserved` classification, while a record without `recoveredAt` emits the `park-edge` frame only."}}
   - {id: "VFACT-20", statement: "The existing recovery suite asserts that provisioning appends no lane record, and it is green at the base.",
      check: {kind: "read", target: "tests/behaviour/dispatch-resume-recovery.test.ts#provisioning appends no lane record; only the run path writes dispatch.lane", observed: "The case asserts the lane record count is unchanged across a provisioning path, which stays true under this change; the case is extended to assert the worktree record the provisioning path appends."}}
-  - {id: "VFACT-21", statement: "The five delivered suites and the doc-conformance suite are green at the base commit.",
-     check: {kind: "command", target: "bun test tests/behaviour/dispatch-worktree-lifecycle.test.ts", observed: "8 pass 0 fail; `dispatch-production-worktree` 22 pass, `dispatch-resume-recovery` 4 pass, `dispatch-peak-isolation` and `dispatch-peak-standing-park` 6 pass together, `merge-landing` 17 pass, `tests/checks/doc-conformance` 76 pass, and `pnpm typecheck` clean at 9b90f3484."}}
-  - {id: "VFACT-22", statement: "A park edge over an already-ended session records no park and classifies the run as a failure at the base.",
-     check: {kind: "command", target: "bun test .ai/local/contract-author/probe2.test.ts", observed: "With a failing collection and an unconfirmed stop the dispatch exits 2 with `state-unverified`/`failed`, appends zero parks and states no episode, which is the ticket's `failed` with no park for a lane whose window was open."}}
+  - {id: "VFACT-21", statement: "An unconfirmed stop is not an episode, so a lane whose session is already gone never parks.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch-peak-pause.ts#observeDispatchPeak", observed: "A stop that answers `confirmed: false` returns the `unconfirmed` outcome and the watch keeps observing under occupancy, appending no park; a failing collection then classifies `dispatch.state-unverified` at exit 2 with zero park records, measured over the delivered peak scenario with a failing collection and an unconfirmed stop."}}
+  - {id: "VFACT-22", statement: "The delivered worktree-lifecycle suite pins the lease-first provisioning order, and it is green at the base.",
+     check: {kind: "read", target: "tests/behaviour/dispatch-worktree-lifecycle.test.ts#TC-WT-003 dispatch creates the worktree before the first phase, lease-first", observed: "The case asserts the claim, then the provisioning, then the spawn, in that order; at 9b90f3484 the file reports 8 pass and 0 fail, and `pnpm typecheck` is clean."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where does the lane identity and worktree path become durable before a session exists?", choice: "One new append-only `dispatch.lane-worktree` record, appended by the dispatch engine immediately after a successful worktree provisioning returns and before the first spawn, mirroring the delivered lane-push and lane-sync families.",
