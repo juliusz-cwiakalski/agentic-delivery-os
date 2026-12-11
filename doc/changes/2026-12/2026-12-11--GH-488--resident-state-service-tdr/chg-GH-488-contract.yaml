@@ -1,25 +1,28 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 3
+revision: 4
 generatedBy: "contract set@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "A technical decision record (TDR-0090) under doc/decisions/ fixes the resident state-service architecture — one writer per product group, in-memory reads served by the service, a durable append-only WAL with periodic snapshots and group commit, an asynchronous durable outbox for non-gating effects, an explicit per-record-kind durability classification with its crash consequence, an offline O(1) fallback, migration and cutover, and measurable targets — and records the phased implementation order #486 then #489 then #490 then #487; the record is published in the decisions index and no production code is written."
-  docs: none
+  statement: "A technical decision record (TDR-0090) under doc/decisions/ fixes the resident state-service architecture — one writer per repository clone state root with in-memory reads served by the service, a durable append-only WAL that stays the sole durable truth while periodic snapshots and every in-memory view are rebuildable projections of it, group commit, an asynchronous durable outbox for non-gating effects, an explicit per-record-kind durability classification with its crash consequence, an offline O(1) fallback, migration and cutover, and measurable targets — and records the phased implementation order #486 then #489 then #490 then #487; the record is published in the decisions index and, where the register's own update rule requires it, in the decisions register, and no production code is written. The doc/spec pages named in docs are this change's current truth for reference only: they are reconciled by #489, #490 and #487 as each lands, never by a second truth here."
+  docs:
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-resident-daemon.md"
+    - "doc/spec/features/feature-event-taxonomy.md"
   scope:
     in:
       - "The decision record doc/decisions/TDR-0090-resident-state-service-architecture.md"
       - "Its row and prose paragraph in doc/decisions/00-index.md"
-      - "Any doc/decisions/README.md or register cross-link the conventions genuinely require"
+      - "Its State schema row in doc/decisions/00-register.md when the record supersedes or amends that binding topic, plus any doc/decisions/README.md cross-link the conventions genuinely require"
     interfaces: []
   nonGoals:
     - {id: "NG-01", statement: "No production code, schema, store, port, prompt or workflow file is written by this change."}
     - {id: "NG-02", statement: "No authority, permission, merge-policy or decision-policy is changed."}
     - {id: "NG-03", statement: "Do not absorb #486, #487, #489, #490, #493, #495, #496 or #497 beyond a cited dependency."}
     - {id: "NG-04", statement: "Do not implement the state service; the implementation phases are recorded as dependencies and delivered by their own changes."}
-    - {id: "NG-05", statement: "Do not reconcile doc/spec/** in this change; the record is the deliverable and a later change updates current truth."}
+    - {id: "NG-05", statement: "Do not reconcile doc/spec/** in this change: the record is the deliverable, the pages named in docs are current truth this change reads and not its write target, and #489 (state layer and resident daemon control protocol), #490 (async outbox and the event durability split) and #487 (scope and sharding) reconcile them as each implementation lands."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given TDR-0090, when its process-model and lifecycle decision is read, then it names one model (extend the delivered daemon and supervisor or a distinct state-service mode), one scope (per host or per product group as the operator-local projects.yaml declares), and states supervision, upgrade and restart independent of lane lifecycles, how the service survives a lane stop (#417), and how a park interacts with it."}
   - {id: "AC-02", type: "example", statement: "Given TDR-0090, when its IPC and protocol decision is read, then it fixes a local-only Unix socket path and permissions, length-prefixed JSON framing, version negotiation, a handshake and request ids, and states that nothing is exposed on the network."}
