@@ -1,0 +1,47 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-473
+branch: fix/GH-473/preflight-skipped-check-guard
+status: PASS
+summary: >-
+  The preflight guard fix is correct: `gateVerdict` in
+  `packages/cli/src/production.ts` now counts a gate entry verdict of `pass` or
+  `skipped` as non-failing, while `miss`, `error`, `fail` and an unknown verdict
+  stay non-passing and an absent outcome or empty gate list stays unknown (DEC-01).
+  Four behaviour cases over the real production composer through `workflow next`
+  are green and pin the skipped-admit and both miss-refuse arms (TC-43c; TC-01 is
+  red on the base predicate). The three prompts and the lifecycle guide state the
+  gating fold together and `tests/checks/guard-adoption.test.ts` pins the four
+  surfaces; the Claude plugin is regenerated in sync and the lockstep minor
+  changeset is present. The two current-truth pages carry the skipped-versus-failed
+  rule. All declared verifies pass (typecheck, guard-tests, doc-conformance 76,
+  prompt-conformance 8, plugin-current 10, guard-adoption 1).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-11T00:34:17Z
+next_step: PROCEED
+notes:
+  - >-
+    Non-blocking observation (not raised as a finding): the contract AC-05,
+    DEC-03 and PROOF-05 say "the three canonical phrases" while
+    `tests/checks/guard-adoption.test.ts` asserts four canonical clauses
+    (`step done` requires the prior state guard; a red guard blocks the next
+    step; no lane may improvise an evidence bypass; every required gate and the
+    independent review). The delivered check is stricter than the stated
+    criterion, and the "the fold is gating" lead-in is stated on all four
+    surfaces, so AC-05 is satisfied in substance; only the contract's count
+    wording is imprecise.
+  - >-
+    Non-blocking observation (not raised as a finding): `feature-preflight.md`
+    states the guard treats "a `miss` or `error` as a refusal" (omitting `fail`),
+    which is accurate for the preflight domain (it emits only pass/miss/error/
+    skipped); `feature-workflow-family.md` states the full pass/skipped versus
+    miss/error/fail/unknown rule for the shared fact. Read together, AC-06 holds.
