@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
 revision: 15
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -289,7 +289,7 @@ work:
     - {name: "fence", spec: {argv: ["bun", "test", "tests/behaviour/state-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "contract-structure", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "thin-coverage", "contract"]
+  active: ["data", "thin-coverage", "contract", "irreversible"]
   removed: []
   risks: []
 notes:
