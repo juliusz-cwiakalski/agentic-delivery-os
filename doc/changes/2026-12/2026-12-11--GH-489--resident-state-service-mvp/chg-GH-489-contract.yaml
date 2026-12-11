@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 8
+revision: 9
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -113,6 +113,11 @@ proofs:
     - {id: "PROOF-09", criterion: "AC-09", establishes: "One service per host root and lane independence.", observable: "A second start on one host root and the rendered unit.", predicate: "The second start is refused by the single-instance lock; the unit renders KillMode=process with no PartOf.", method: "test", notProven: "A platform without systemd-user.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-10", criterion: "AC-10", establishes: "A pinned read is consistent.", observable: "A multi-call read pinned to an atSeq and a read older than retained history.", predicate: "Every call answers at the pinned sequence; an older sequence is refused rather than answered newer.", method: "test", notProven: "History retention across a snapshot rotation, which #487 owns.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-11", criterion: "AC-11", establishes: "The named telemetry is visible.", observable: "state service stats after a batch of writes and a snapshot.", predicate: "The report carries queue depth, fsync latency, append rate, client wait time and snapshot cadence.", method: "test", notProven: "Telemetry on a host with no writable state root.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "A crash between append and ack loses nothing acked and duplicates nothing; a replay lands nothing.", observable: "A service killed between the WAL write and the ack, a retry within the process, and a retry after restart.", predicate: "Every acknowledged record survives, no record is duplicated, and a repeated (client instance, request id) or (kind, key, digest) returns the prior sequence and checksum and lands nothing.", method: "test", notProven: "A disk that reorders writes below the fsync contract.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-13", establishes: "The local-only socket and the no-secret rule hold.", observable: "The socket file mode and its parent directory mode, a path outside the root, an abstract/TCP attempt, the wire contents, and a gating write with an unidentified client.", predicate: "The socket is 0600 in a verified 0700 root, a path outside the root is refused, no network listener exists, no secret is on the wire, and an unidentified gating write is refused.", method: "test", notProven: "A kernel that ignores the mode bits.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-14", establishes: "Every live-service read and write routes through the service and no live composition takes the file fence.", observable: "The CLI and MCP compositions with a live service and each StateStorePort method's outcome.", predicate: "Every read and write is served by a service action, no live-service composition writes a ledger file or takes the file fence, and every method with no action is a declared refusal.", method: "test", notProven: "A third-party embedder that composes its own store.", test: "TC-14", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-15", criterion: "AC-15", establishes: "The workflow, queue, lease and park folds are computed in the service at the pinned sequence.", observable: "The fold replies over a shard with queue entries, a lease and a park.", predicate: "The service returns each fold at the pinned sequence and the client folds none of them.", method: "test", notProven: "A cross-repository queue, which #487 owns.", test: "TC-15", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-16", criterion: "AC-16", establishes: "Lane independence (#417) holds.", observable: "A daemon stop and a lane stop beside a running service, and a service restart during a lane's write.", predicate: "A daemon or lane stop signals no service process, and a service restart does not interrupt a lane because the lane retries within its bounded wait.", method: "test", notProven: "A platform without systemd-user.", test: "TC-16", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/state-service-concurrency.test.ts", case: "twenty concurrent clients land every append once with no caller-visible busy"}
     - {id: "TC-02", path: "tests/behaviour/state-service-read-latency.test.ts", case: "a 50k in-memory shard serves 1,000 reads under a 10 ms p99"}
@@ -125,6 +130,11 @@ proofs:
     - {id: "TC-09", path: "tests/behaviour/state-service-process.test.ts", case: "a second start is refused and the unit carries KillMode=process"}
     - {id: "TC-10", path: "tests/behaviour/state-service-snapshot.test.ts", case: "a pinned read stays consistent and an old sequence is refused"}
     - {id: "TC-11", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats reports queue depth, fsync latency, append rate, client wait and snapshot cadence"}
+    - {id: "TC-12", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "a crash between append and ack loses nothing acked and a replay lands nothing"}
+    - {id: "TC-13", path: "tests/behaviour/state-service-socket.test.ts", case: "the socket is 0600 in a 0700 root, refuses outside the root, and no secret crosses"}
+    - {id: "TC-14", path: "tests/behaviour/state-service-routing.test.ts", case: "every live-service read and write routes through the service and none takes the file fence"}
+    - {id: "TC-15", path: "tests/behaviour/state-service-folds.test.ts", case: "the workflow, queue, lease and park folds are served at the pinned sequence"}
+    - {id: "TC-16", path: "tests/behaviour/state-service-lane-independence.test.ts", case: "a daemon or lane stop signals no service process and a restart does not interrupt a lane"}
 work:
   phases:
     - id: "PH-01"
