@@ -1,0 +1,254 @@
+change_id: GH-474
+title: "blockers answer refuses every change-arm answer with commitlint rejected"
+milestone: "M6: Efficient change delivery"
+branch: fix/GH-474/blockers-answer-commitlint
+delivery_mode: interactive
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Intake: ticket GH-474 read; milestone M6 attached; change branch
+      fix/GH-474/blockers-answer-commitlint created from main-tools tip
+      fa59063a7. Spec cross-check read doc/spec/features/feature-open-items-store.md
+      (the change arm closes and removes an item; the removal commit is the
+      record) and doc/spec/features/feature-commit-primitive.md (the commitlint
+      probe and the 1200-char/100-column body bounds).
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Reproduced the reported refusal. With node_modules/.bin absent from PATH,
+      `jaiship blockers answer GH-474 <ref> --text "answer under a restricted
+      PATH"` fails `fallback.internal / summary: commitlint rejected the
+      message`, applies nothing and leaves the worktree clean; the same answer
+      with node_modules/.bin on PATH lands. Root cause: the commitlint probe
+      spawns `commitlint` by bare name, so the lane shell's PATH misses the
+      repository-local binary; execFile reports ENOENT with empty output and the
+      probe turns it into the generic "commitlint rejected the message"
+      (`packages/adapters/src/file/commitlint.ts`). Reproduction commits on the
+      branch: 786563075, 31598765c (answer succeeds with the binary on PATH),
+      927d313a3 (publish before the restricted-PATH answer refusal).
+    type: retro
+    date: "2026-12-10"
+  - text: >-
+      Second defect confirmed: change-arm refusals are all classified
+      `fallback.internal`. `changeFailure` in packages/cli/src/commands/blockers.ts
+      (and decisions.ts) hardcodes kind "change", so a declared code from another
+      family (blockers.unknown-id, state.lock.busy, commit.commitlint-failed,
+      capsule.folder-absent) fails classifyDomainKind and is contained; the
+      observed output names the raw code as a summary and hides the cause.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Scope decision: the answer commit message keeps the fixed conventional
+      subject `feat(<ref>): blockers answer` and carries the answer in a
+      deterministic, wrapped body (100-column lines, bounded by the commit
+      primitive's 1200-character body cap with a documented truncation marker),
+      so long, punctuated and multi-line answers cannot make the message
+      invalid. The `decisions` family shares the same classification defect; it
+      is out of this change's scope and recorded as an observation, not a new
+      ticket.
+    type: decision
+    date: "2026-12-10"
+  - text: >-
+      Docs impact: doc/spec/features/feature-open-items-store.md (the answer
+      verb's commit message and body bounds) and
+      doc/spec/features/feature-commit-primitive.md (probe binary resolution and
+      the named execution-failure cause). No authority, permission, merge-policy
+      or decision-policy change.
+    type: risk
+    date: "2026-12-10"
+  - text: >-
+      Contract evidence: the contract reached revision 3 (two preflight anchor
+      corrections on the facts after RFIND-70). `jaiship lint change GH-474`
+      verdict pass (reachedStep measures), `jaiship plan validate GH-474` valid
+      (tier full, readyForDevelopment true), and `jaiship preflight GH-474`
+      verdict pass (7 checks, 0 misses, 6 cited commands ran exit 0, 24 cited
+      paths and anchors resolve). The intake state completed once the tracker
+      read was given a credential; the contract state completed after the
+      revision.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Delivered defect, out of scope: the workflow fold stays at `preflight`
+      because #473 is open. The preflight records the typed-block check as
+      verdict skipped for a ticket with no typed block
+      (`packages/cli/src/commands/preflight.ts` maps the check status into the
+      gate set) and `gateVerdict` requires every gate verdict pass
+      (`packages/cli/src/production.ts`), so preflightPassed is false and
+      `workflow next` records no preflight completion. Applying the
+      GH-410/DEC-12 pattern: the blocker is published as change-arm question 1
+      with a default, the DoR and delivery evidence read from plan validate,
+      lint change and the passing preflight, and delivery proceeds on the
+      recorded waiver. #473 remains the separate fix; no event is hand-edited
+      and no typed block is invented.
+    type: blocker
+    date: "2026-12-10"
+  - text: >-
+      Readiness iteration 1: NOT_READY, 7 findings (RFIND-01..05 material,
+      RFIND-06..07 useful), all routed to the contract author. Grouped by root
+      cause: proof of the real commit (01), a deterministic body-cap oracle
+      (02), the over-long-token case (03), the sanitizer misstatement (04), the
+      production spawn mapping (05), the goal's fallback wording (06), and a
+      step command naming an uncreated test file (07). Reopened `contract` with
+      RFIND-01 and delegated the revision; the contract reached revision 9 with
+      every identifier kept. Round 2 is earned.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Preflight refused at revision 9: work.commands.cmd-answer-commit names
+      the test file PH-01-S04 creates, so the pre-delivery command check ran it
+      against an absent path and bun exited 1 (RFIND-74). Remediation: remove
+      that command and verify S04 with the ts-typecheck gate; the phase keeps
+      cmd-answer-suite, which names the existing blockers-change-arm file.
+    type: retro
+    date: "2026-12-10"
+  - text: >-
+      Readiness iteration 2 (revision 10): READY, round 2 pass, all seven
+      round-1 findings closed by the revision. Three non-blocking findings were
+      raised and are absorbed by the contract wording: RFIND-08 (DEC-05/NG-06
+      contradicted the temporary git harness), RFIND-09 (DEC-04/scope-boundary
+      contradicted the commitlintExecFileRunner export and pin update), RFIND-10
+      (AC-05 column counts vs the Answer prefix). Delivery is cleared; the
+      preflight fold still cannot record completion because #473 is open, under
+      the recorded GH-410/DEC-12 waiver.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Plan phase PH-01 landed with phase commit
+      038b724ab6c1cf25492cbf187b55ddfcba7c76cb (the probe resolves
+      <cwd>/node_modules/.bin/commitlint and exports commitlintExecFileRunner,
+      an execution failure names its cause, the change-arm refusal kind derives
+      from the declared code prefix, and the answer commit carries a wrapped,
+      hard-split, 1200-character-bounded body with the declared truncation
+      marker). Declared tests: 27 pass in cmd-answer-suite (TC-01, TC-02, TC-03,
+      TC-04, TC-05), 53 pass in cmd-consumer-check, pnpm typecheck green, and
+      the aggregate stages (boundaries, memory, prompt, v1-frontmatter,
+      exports-parity, forbidden-literals, namespace-tree, ci-topology) green;
+      the full pnpm check run failed only on two 5-second per-test timeouts
+      (TC-CHGSET-030, TC-SYNCTAIL-004) that pass isolated with a raised timeout
+      and are unrelated to this change.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Delivery deviation: the phase commit was landed with the generic
+      `jaiship commit GH-474` subject instead of `--from-phase PH-01`. The
+      delivered derivation requires a phase title that starts with a
+      capitalised verb (`change.phase.title.invalid`) and then uses that title
+      verbatim as the commit subject, which the repository commitlint refuses
+      as sentence-case over 72 characters. The two requirements contradict each
+      other; this change does not absorb the product defect. Recorded for the
+      reviewer and the PR body.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Plan phase PH-02 landed with phase commit
+      faa3ba1e6489d1a6bd854a93f8b0802b79acc84f (step S01) and
+      d113cf06e42f58d07e4f7c9c3456ba361e5e7e43 (step S02); the declared tests
+      ran green: doc-distribution-guard pass, doc-conformance 76 pass 0 fail,
+      vocabulary-prose pass, format:check clean, and the range lint PASS over 59
+      commits. The open-items page gained the answer-commit section and the
+      commit-primitive page gained the probe section and its named execution
+      failure.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Review round 1: FAIL. RFIND-01..10 closed/settled by the verdict. Two
+      material code findings returned the change to delivery: RFIND-11 (a
+      single unbroken token over about 1131 characters renders a 1211-character
+      body because the hard-split newlines are not reserved in the cut
+      allowance, so the primitive refuses the answer) and RFIND-12 (the
+      punctuation/newline answer is covered only through the in-memory stub, not
+      the delivered transaction and real commit port). RFIND-13 (useful,
+      process) asked for the PH-02 evidence note above. Remediation target:
+      delivery, dispatched to the coder; the preflight fold is not reopened
+      (#473 stays the separate fix).
+    type: blocker
+    date: "2026-12-11"
+  - text: >-
+      Review round 2: PASS. RFIND-11 and RFIND-12 are closed/settled (the
+      rendered-length cut keeps every body at or under 1200 with the marker
+      last, verified across edge inputs; the punctuated answer now runs through
+      the delivered transaction, the real commit port and the real probe, 29
+      cases pass). RFIND-01..13 are settled.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Out-of-scope delivered defect, recorded for the CEO: RFIND-14 (material,
+      process, route pm). `buildReviewVerdict` derives the `review.verdict`
+      eventKey from (changeRef, round, verdict) with no reader seat, so the
+      reviewer's round-1 fail and round-2 pass collide with the pre-code-reader
+      events of the same round; the distinct reviewer verdict never appends
+      (events.jsonl holds only the readiness round-1 fail and round-2 pass), and
+      the PM cannot record a round-2 ceiling raise (the raise writes the same
+      colliding key). The finding closures still append, so RFIND-11/12 settled.
+      Proposed separate fix: include the reader in the verdict eventKey. The PM
+      cannot accept a material finding; the CEO decides in the PR. Consequence:
+      `jaiship brief change GH-474` reads definition-of-done not met on
+      RFIND-14, and the lifecycle fold reads preflight because #473 is open.
+    type: blocker
+    date: "2026-12-11"
+  - text: >-
+      Quality gates on cec08ff65: the branch-range commitlint gate PASS with 73
+      commits and 0 offending (repository-local node_modules/.bin/commitlint
+      over the merge base fa59063a); the focused behaviour suites 35 pass;
+      pnpm typecheck green; and pnpm check 15326 pass / 10 fail / 4 skip. Nine
+      failures are 5-second per-test timeouts under host load (TC-PRIVACY-008,
+      TC-PRIVACY-020, TC-WIRE-002, TC-CHGSET-044, TC-CHGSET-024, TC-CHGSET-030,
+      TC-SYNCTAIL-004, TC-ATTEMPT-009/010/037, TC-PARITY-003), each green when
+      re-run alone. The tenth is real: TC-BLK-037 forbids `while (` in the
+      blockers command module and the RFIND-11 binary search used one; fixed at
+      439f4f61682c9df498e97363758604770bb038a0 by a bounded for loop over
+      Math.ceil(log2(length+1)) passes with identical cut semantics (brute-force
+      equivalence over lengths 1-400 and budgets 0..len+2). The fix commit's
+      subject passes commitlint.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Live end-to-end proof of the ticket on the change itself: both leftover
+      open items were answered through the fixed change-arm command. Question 1
+      (the reproduction artifact) at 65ac6e900 and question 2 (the #473 waiver,
+      a long multi-line punctuated answer) at cec08ff65; each commit carries the
+      wrapped `Question:`/`Answer:` body and passed commitlint, and
+      `blockers list` now reports zero questions. The sanitizer stripped the
+      foreign `GH-410`/`DEC-12` refs from the second answer's message body, the
+      documented behaviour (RSK-01).
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      After merging main-tools 13dc5e2, the delivered surface-map check
+      (scripts/checks/surface-map.ts, delivered by GH-437) failed CI on
+      e7679919: the contract did not carry the flags the `.jaiship/config.yaml`
+      surfaceMap branch proposes for this diff. `jaiship contract classify
+      GH-474` named three unflagged mapped paths; the flags were confirmed at
+      e04e58bba (`irreversible` for the changeset path, `first-of-a-kind` and
+      `thin-coverage` for packages/adapters/src/file/commitlint.ts).
+      `scripts/checks/surface-map.ts` now exits 0 and the three surface-map
+      suites pass 20/20; `lint change` still passes. The change shape is
+      `flagged` with the pre-code reader already run.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Host note for the aggregate flakes: this host sets commit.gpgsign=true, so
+      the changeset tests' scratch `git commit` blocks on GPG pinentry and hits
+      the 5-second per-test timeout; the same tests pass with signing disabled
+      for the run. The aggregate's other timeout failures are host load, each
+      green alone. CI on a clean runner is the authority.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      PR opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/498
+      (base main-tools, head fix/GH-474/blockers-answer-commitlint, head
+      e04e58bba at open, 19 files). Open for the CEO to verify and merge; not
+      merged by the lane.
+    type: info
+    date: "2026-12-11"

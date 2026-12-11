@@ -21,6 +21,11 @@ export type CommitlintProbeChildResult = {
   readonly stdout: string;
   readonly stderr: string;
   readonly status: number;
+  /**
+   * The spawn failure's own symbol (for example `ENOENT`), present only when
+   * the child never executed; a lint rejection reports its output instead.
+   */
+  readonly spawnCode?: string;
 };
 
 /** The injectable child seam (production default: `execFile`). */
@@ -55,6 +60,15 @@ export const COMMITLINT_CONFIG_FILES: readonly string[] = [
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+/**
+ * The production child mapping (VFACT-02, API-03), module-local: the file
+ * reaches it through `createCommitlintProbe` and the exported alias below.
+ *
+ * A spawn that never executes carries a string code (`ENOENT` and its family)
+ * and no output; that code is kept on the result so the probe can name the
+ * cause rather than report a rejection the binary never produced. A numeric
+ * code is the child's own exit status and stays a lint verdict.
+ */
 const execFileRunner: CommitlintProbeRunner = (file, args, options) =>
   new Promise((resolve) => {
     execFile(
@@ -62,16 +76,33 @@ const execFileRunner: CommitlintProbeRunner = (file, args, options) =>
       [...args],
       { cwd: options.cwd, timeout: options.timeout, encoding: "utf8" },
       (error, stdout, stderr) => {
-        const status =
-          error === null
-            ? 0
-            : typeof (error as { readonly code?: unknown }).code === "number"
-              ? (error as { readonly code: number }).code
-              : 1;
-        resolve({ stdout, stderr, status });
+        if (error === null) {
+          resolve({ stdout, stderr, status: 0 });
+          return;
+        }
+        const code = (error as { readonly code?: unknown }).code;
+        const spawnCode = typeof code === "string" ? code : undefined;
+        resolve({
+          stdout,
+          stderr,
+          status: typeof code === "number" ? code : 1,
+          ...(spawnCode === undefined ? {} : { spawnCode }),
+        });
       },
     );
   });
+
+/** The exported production child mapping (API-03). */
+export const commitlintExecFileRunner: CommitlintProbeRunner = execFileRunner;
+
+/**
+ * The binary the probe runs (API-03): the repository-local install when it is
+ * present under `<cwd>/node_modules/.bin`, the bare name otherwise.
+ */
+const commitlintBinary = (cwd: string): string => {
+  const local = join(cwd, "node_modules", ".bin", "commitlint");
+  return existsSync(local) ? local : "commitlint";
+};
 
 const packageJsonHasCommitlint = (cwd: string): boolean => {
   const path = join(cwd, "package.json");
@@ -98,9 +129,14 @@ const errorsOf = (value: string): readonly string[] =>
     .filter((line) => line.length > 0)
     .slice(0, 20);
 
+/** The named execution failure (API-03): the cause, never a rejection sentence. */
+const executionFailure = (detail: string): readonly string[] => [
+  `commitlint could not be executed: ${detail}`,
+];
+
 /** Build the commitlint probe over an injected child runner. */
 export const createCommitlintProbe = (options: CommitlintProbeOptions): CommitlintPort => {
-  const runner = options.runner ?? execFileRunner;
+  const runner = options.runner ?? commitlintExecFileRunner;
   const present = hasCommitlintConfig(options.cwd, options.configFiles);
   return {
     check: async (message: CommitMessageDraft): Promise<CommitlintOutcome> => {
@@ -112,18 +148,22 @@ export const createCommitlintProbe = (options: CommitlintProbeOptions): Commitli
           path,
           message.body === undefined ? message.subject : `${message.subject}\n\n${message.body}`,
         );
-        const result = await runner("commitlint", ["--edit", path], {
+        const result = await runner(commitlintBinary(options.cwd), ["--edit", path], {
           cwd: options.cwd,
           timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         });
         if (result.status === 0) return { status: "valid", errors: [] };
+        if (result.spawnCode !== undefined) {
+          return { status: "invalid", errors: executionFailure(result.spawnCode) };
+        }
         const errors = [...errorsOf(result.stderr), ...errorsOf(result.stdout)];
         return {
           status: "invalid",
           errors: errors.length === 0 ? ["commitlint rejected the message"] : errors,
         };
-      } catch {
-        return { status: "invalid", errors: ["commitlint could not be executed"] };
+      } catch (thrown: unknown) {
+        const detail = thrown instanceof Error ? thrown.message : String(thrown);
+        return { status: "invalid", errors: executionFailure(detail) };
       } finally {
         try {
           rmSync(root, { recursive: true, force: true });

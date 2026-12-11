@@ -1,0 +1,77 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-474
+branch: fix/GH-474/blockers-answer-commitlint
+status: PASS
+summary: >-
+  Round 2 re-reviewed only the remediation delta (f003b2188..fdd08ee2c, 3 commits)
+  and closes RFIND-11 and RFIND-12. RFIND-11 fix: answerCommitBody now binary-searches
+  the largest prefix whose rendered body plus the marker fits COMMIT_MAX_BODY_CHARS,
+  backs off to a word boundary, trims, and appends the marker last — verified on the
+  new 2000-character single-token vector (body 1200, marker last, lines <= 100, real
+  probe valid) and on an independent probe over 15 edge inputs (tokens 1131..5000,
+  word answers 900..5000, punctuation, emoji, CJK, short-word+giant-token): every
+  result is <= 1200 chars with no line > 100, no blank line, no double whitespace, and
+  the marker present only when cut. RFIND-12 fix: TC-02 now drives the punctuated
+  multi-line answer through committedArm (real runChangeWrite + createCommitHarness +
+  commitRepositoryPort + repository probe), asserts the persisted questions is empty,
+  reads the HEAD commit body, a clean temp repo, and valid lint. Focused suite 29 pass
+  0 fail; pnpm typecheck green. The two accepted deviations from round 1 (#473 preflight
+  fold waiver, generic PH-01/PH-02 subjects with range lint PASS) are unchanged and not
+  re-raised. One new out-of-scope tooling defect, RFIND-14, is recorded: the
+  review.verdict event key omits the reader seat, so this round's reviewer pass collided
+  with the pre-code-reader round-2 pass and appended no distinct verdict event (only the
+  two closures appended). It is routed to the PM and is not a defect of GH-474's code.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+resolved_this_round:
+  - id: RFIND-11
+    disposition: closed
+    evidence: >-
+      rendered-measured binary-search cut; TC-05 2000-token vector (body<=1200, marker
+      last, lines<=100, real probe valid) plus an independent probe over tokens and word
+      answers above/below the cap.
+  - id: RFIND-12
+    disposition: closed
+    evidence: >-
+      TC-02 new case drives PUNCTUATED through committedArm, asserts questions empty,
+      reads HEAD commit body, clean temp repo, valid lint.
+findings:
+  - id: RFIND-14
+    severity: medium
+    confidence: high
+    category: process
+    location: packages/core/src/domain/finding-lifecycle.ts:542
+    message: >-
+      Out-of-scope delivered tooling defect surfaced by round 2: buildReviewVerdict
+      derives the review.verdict eventKey from (changeRef, "review.verdict", "round",
+      round, verdict) with no reader seat, so a reviewer round-2 pass collides with the
+      pre-code-reader round-2 pass (events.jsonl seq 35). This round's verdict pass
+      appended only the two closures (appended=2, closed=[RFIND-11, RFIND-12]); the
+      distinct reviewer verdict event was not appended, and the PM's ceiling raise is
+      blocked. Not a GH-474 code defect.
+    suggestion: >-
+      Include the reader seat in the review-verdict eventKey derivation so each reader's
+      verdict for a round is distinct; file the separate fix and accept/route RFIND-14
+      before dod_check.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-11T06:10:00Z
+verdict_envelope:
+  roundEarned: false
+  roundReason: "round 2 is past the ceiling of 1; the PM or the CEO decides between the positions, or raises the ceiling with a recorded reason"
+  closed: [RFIND-11, RFIND-12]
+  appended: 2
+  commitSha: b8b3058320e5934fd7ba5469689b47d2983650f8
+next_step: >-
+  PROCEED on GH-474 (RFIND-11/12 settled); the change's DoD remains open only on
+  RFIND-14, the out-of-scope verdict-key defect, which the PM must accept/route as a
+  separate fix. roundEarned=false is the ceiling readout, not a refusal.

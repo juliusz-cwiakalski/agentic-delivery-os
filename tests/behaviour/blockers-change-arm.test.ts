@@ -18,6 +18,7 @@ import {
   type DecisionsCommandRuntime,
 } from "../../packages/cli/src/commands/decisions";
 import type { ChangeOpenItemsDocument } from "../../packages/core/src/contracts/index";
+import { classifyThrown } from "../../packages/cli/src/classify";
 import {
   emptyOpenItemsDocument,
   parseOpenItemsValue,
@@ -303,6 +304,73 @@ describe("TC-STATE-008..011 the decisions family", () => {
       ],
     };
     expect(parseOpenItemsValue(document).ok).toBe(true);
+  });
+});
+
+describe("GH-474 TC-03 the change-arm refusals classify at their declared kind", () => {
+  const refusalOf = async (
+    arm: ChangeArmRuntime,
+    positionals: readonly string[],
+  ): Promise<{ readonly kind?: string; readonly code?: string }> => {
+    const definition = createBlockersCommandDefinition(blockers(arm));
+    const result = (await definition.handler?.({
+      positionals,
+      flags: { "--text": "answered" },
+    } as never)) as { error?: { kind?: string; code?: string } };
+    return result.error ?? {};
+  };
+
+  test("an unknown item ref refuses at blockers, never as fallback.internal", async () => {
+    const { arm } = fakeArm(empty());
+    const error = await refusalOf(arm, ["answer", REF, "1"]);
+    expect(error.code).toBe("blockers.unknown-id");
+    const entry = classifyThrown(error);
+    expect(entry.domainKind).toBe("blockers");
+    expect(entry.code).toBe("blockers.unknown-id");
+    expect(entry.code).not.toBe("fallback.internal");
+  });
+
+  test("a busy state lock on the read path refuses at state", async () => {
+    const arm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => ({ ok: false, code: "state.lock.busy", detail: "another writer holds it" }),
+      apply: async () => ({
+        ok: false,
+        code: "state.lock.busy",
+        detail: "another writer holds it",
+      }),
+    };
+    const error = await refusalOf(arm, ["list", REF]);
+    expect(error.kind).toBe("state");
+    const entry = classifyThrown(error);
+    expect(entry.domainKind).toBe("state");
+    expect(entry.code).toBe("state.lock.busy");
+    expect(entry.code).not.toBe("fallback.internal");
+  });
+
+  test("a commitlint refusal on the apply path refuses at commit", async () => {
+    const arm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => ({
+        ok: true,
+        document: {
+          ...empty(),
+          revision: 1,
+          questions: [{ ref: 1, text: "gate", owner: "owner", askedAt: "2026-12-01T09:00:00Z" }],
+        },
+      }),
+      apply: async () => ({
+        ok: false,
+        code: "commit.commitlint-failed",
+        detail: "the message was rejected",
+      }),
+    };
+    const error = await refusalOf(arm, ["answer", REF, "1"]);
+    expect(error.kind).toBe("commit");
+    const entry = classifyThrown(error);
+    expect(entry.domainKind).toBe("commit");
+    expect(entry.code).toBe("commit.commitlint-failed");
+    expect(entry.code).not.toBe("fallback.internal");
   });
 });
 

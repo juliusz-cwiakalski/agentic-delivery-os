@@ -3976,6 +3976,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "adapters/src/file/commitlint.ts": [
     "COMMITLINT_CONFIG_FILES",
+    "commitlintExecFileRunner",
     "createCommitlintProbe",
     "hasCommitlintConfig",
   ],

@@ -1,0 +1,95 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-474
+branch: fix/GH-474/blockers-answer-commitlint
+status: FAIL
+summary: >-
+  The change resolves the reported refusal and the classification defect on the
+  declared inputs: the commitlint probe resolves `<cwd>/node_modules/.bin/commitlint`
+  and names an execution failure, a change-arm refusal derives its declared kind
+  (blockers/state/commit, never fallback.internal) on both read and apply, and the
+  answer commit carries a `Question:`/`Answer:` body wrapped at 100 columns and
+  bounded at 1200 characters with the marker only when cut. All 27 declared cases
+  pass and the base range lint is PASS (59 commits, 0 offending). Two material gaps
+  remain: a single unbroken token longer than ~1131 characters overruns the
+  1200-character cap (hard-split newlines are not reserved in the cut allowance)
+  and is refused `commit.commitlint-failed` — contradicting API-01, DEC-01's "never
+  refused" and the goal's "unbroken-token" validity; and AC-06/PROOF-06's
+  punctuation-and-newline answer is exercised only through the in-memory stub arm,
+  never through the delivered write transaction over the real commit port. The two
+  recorded deviations were judged acceptable: the #473 stuck preflight fold is the
+  recorded GH-410/DEC-12 waiver (not a contract gap), and the generic PH-01/PH-02
+  subjects are the noted `--from-phase` product defect with the range lint green.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: RFIND-11
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/blockers.ts:459
+    message: >-
+      A single unbroken token longer than the cap allowance (~1131 chars) overruns
+      the 1200-char body: answerCommitBody cuts at a word boundary of
+      allowance=1200-frame-1-marker=1130, but wrapAnswer then hard-splits the
+      space-less token and adds newlines the allowance did not reserve, so an
+      ~1130-char token renders a 1211-char body that validateCommitMessage rejects
+      as "body is 1211 characters; the cap is 1200" => commit.commitlint-failed and
+      the answer is refused.
+    suggestion: >-
+      Account for the newlines hard-splitting will add when choosing the cut, or
+      clamp the final rendered body to 1200 characters while keeping the marker line
+      last, so any free-text answer (CJK text, base64, long URL) stays within the
+      cap and lints valid.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-12
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/blockers-answer-commit.test.ts:340
+    message: >-
+      AC-06/PROOF-06 require a punctuation-and-newline answer driven through the
+      delivered write transaction over the real commit port and the real probe,
+      asserting the question no longer lists open. TC-02 renders the punctuated
+      answer only through renderedMessage's in-memory stub arm (no runChangeWrite,
+      no commit object, no persisted-document assertion); only TC-01's word answer
+      traverses committedArm, so the primitive's sanitize/validation never sees a
+      punctuated answer on the real path.
+    suggestion: >-
+      Add a punctuated/newline answer case through committedArm that commits to the
+      real temporary repository, reads the commit back and asserts the question no
+      longer lists open and the message lints valid.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-13
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-10--GH-474--blockers-answer-commitlint/chg-GH-474-pm-notes.yaml
+    message: >-
+      PH-02 (spec reconciliation) steps are done (S01 faa3ba1, S02 d113cf0) and both
+      current-truth pages landed, but no pm-notes notes: entry records the PH-02
+      phase evidence (phase commit + doc-distribution-guard/ts-aggregate verify
+      result), unlike PH-01's note; the per-phase completion-evidence requirement is
+      unmet for PH-02.
+    suggestion: >-
+      PM records a PH-02 evidence note naming the phase commit and the verify gate
+      results.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-11T05:30:00Z
+next_step: >-
+  RETURN_TO_DELIVERY — RFIND-11 and RFIND-12 return to the coder (a plan step);
+  RFIND-13 returns to the PM as a pm-notes evidence entry. Do not reopen
+  preflight; #473 stays the separate fix.
