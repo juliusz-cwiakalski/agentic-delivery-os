@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract set@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
 milestone: "M6: Efficient change delivery"
@@ -102,7 +102,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Author the TDR-0090 decision record"
+      title: "Write the TDR-0090 decision record"
       goal: "Write doc/decisions/TDR-0090-resident-state-service-architecture.md as one R2 technical decision record that decides every area of AC-01 to AC-13 in the template's section order."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10", "AC-11", "AC-12", "AC-13"]
       paths:
