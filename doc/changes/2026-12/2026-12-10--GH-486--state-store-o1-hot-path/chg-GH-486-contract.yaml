@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 18
+revision: 19
 generatedBy: "contract set@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -295,3 +295,4 @@ flags:
 notes:
   - {name: "append-tail-cap", readBy: ["coder", "reviewer"], text: "The append tail window is a declared constant of 262144 bytes (256 KiB). The store reads at most that suffix; a ledger smaller than the cap is read whole. TC-01 asserts the cap and PROOF-09 asserts the p50/p99 independence at 10k, 50k and 200k."}
   - {name: "fence-wait-defaults", readBy: ["coder", "reviewer"], text: "The default fence wait is 40 attempts with a 25 ms retry base and 0-10 ms jitter (about 1.0-1.4 s), slept through the injected sleeper as jittered delays. --wait-ms <n> sets the bound in milliseconds and --no-wait makes one attempt. The bound must absorb the 20-writer acceptance rehearsal, which releases the held fence 80 ms after the barrier."}
+  - {name: "index-opt-in", readBy: ["coder", "reviewer"], text: "Only the AC-02 hot readers (`workflow`, `brief`) compose the size-fresh SQLite index; every other CLI command and the project, member and host-index stores keep the verified scan, so a read-only command writes no `index.<workspace>.sqlite` and keeps its read-only invariant. This records the delivered fix for TC-ATTEMPT-014."}
