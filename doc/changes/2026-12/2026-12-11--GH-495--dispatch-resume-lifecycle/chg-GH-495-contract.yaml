@@ -1,0 +1,268 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-495"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
+kind: "fix"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A dispatch records the lane identity and worktree path durably at provisioning and before any session, so a spawn-stage failure or a dead dispatch CLI never poisons the next attempt; the park-edge stop reaches only its own lane's session and never a shared harness server or a sibling; a lane whose session is already gone when its window opens parks cleanly instead of being recorded as a failed attempt; and landing a ref releases that ref's standing peak-window park."
+  docs:
+    - "doc/spec/features/feature-dispatch-engine.md"
+    - "doc/spec/features/feature-peak-pausing.md"
+    - "doc/spec/features/feature-merge-verify-deploy.md"
+    - "doc/spec/features/feature-scheduling-engine.md"
+    - "doc/spec/features/feature-harness-adapters.md"
+  scope:
+    in:
+      - "One append-only `dispatch.lane-worktree` record per ref, written by the dispatch engine immediately after a successful worktree provisioning and before the first spawn, carrying the lane identity (ref, repository, attempt, owner, harness kind) and the worktree path plus the base ref."
+      - "The provisioning read side: reuse from the newest lane record or else the newest worktree record, adoption of a registered worktree at the placement path that no record names when it is detached at at base tip and clean, and re-creation at a recorded path whose worktree is missing, with no destructive act and no second worktree per lane."
+      - "The park-edge stop's target rule: only the lane's own exact session identity is signalled, a process whose argv declares a harness server surface is never a target, and a group signal is issued only when the target leads its own group."
+      - "The park classification for a session that is already gone when the nominated profile's window opens: a closed stop answer separates an absent session from a failed signal, and an absent one parks the lane with `session-state-not-preserved` instead of appending a failed attempt."
+      - "One typed recorded act at the merge command edge that releases the landed ref's standing park records after a `merged` outcome, and writes nothing on a dry run, a refused merge, or a ref with no standing park."
+      - "The four behaviour suites the ticket names plus one closed-surface pin, the lockstep minor changeset for the five packages, and the five current-truth pages reconciled."
+    interfaces:
+      - {id: "API-01", surface: "the durable `dispatch.lane-worktree` record kind and its payload schema", impact: "added", contract: "A new append-only record family keyed per ref, one validated payload shape carrying the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time; the newest record for a ref is the provisioned lane worktree and the family never replaces `dispatch.lane`."}
+      - {id: "API-02", surface: "the dispatch engine's provisioning port input", impact: "modified", contract: "The port takes the attempt identity the engine minted before provisioning, so the record the engine appends after provisioning names the same attempt the session will carry; an absent port keeps the delivered in-checkout shape byte-for-byte."}
+      - {id: "API-03", surface: "the park stop's terminate seam and the closed preservation answer", impact: "modified", contract: "A stop answers confirmed-and-preserved, confirmed-and-not-preserved, an absent session (nothing to signal, the session already ended), or unconfirmed (a failure that still parks nothing); only the absent answer is new, and every delivered answer keeps its meaning."}
+      - {id: "API-04", surface: "the merge command runtime", impact: "modified", contract: "The runtime gains one optional release act the command calls only after a `merged` outcome; the merge transaction's own ports and its first-failure gate read are unchanged."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change does not alter any authority, permission, merge-policy, approval, or decision-policy rule, and it adds no merge authority."}
+    - {id: "NG-02", statement: "This change adds no configuration key; the lane, queue, harness and merge branches keep exactly their declared fields."}
+    - {id: "NG-03", statement: "This change does not absorb #486 (the state hot path), #488 (the resident state-service TDR), #493 (merge re-land), or #496/#497 (contract metadata and the prep wave), and it does not start the resident state-service program."}
+    - {id: "NG-04", statement: "This change hand-edits no event and adds no writer: the append-only event stream keeps its writers, one typed write per state change, and no new capsule kind."}
+    - {id: "NG-05", statement: "This change edits no agent or command definition and regenerates no plugin, because no lane's operating rule changes."}
+    - {id: "NG-06", statement: "This change removes no worktree it did not create and resets no worktree's state: an unrecorded worktree that is not detached at the base tip and clean is refused with its path named, never cleaned."}
+    - {id: "NG-07", statement: "This change touches no retired shell entry point, no daemon supervision contract, and no cloud or private-part surface."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a dispatch that provisioned a lane worktree and then failed before a session existed, when the next dispatch for the ref runs, then it reuses the recorded worktree at the recorded path, the record is the one appended before the first spawn, no second worktree is created at the placement path, and no `worktree-add-refused` is reported."}
+  - {id: "AC-02", type: "example", statement: "Given a registered worktree of this repository at the ref's placement path that no lane or worktree record names, detached at the base tip with a clean working tree, when a dispatch provisions the lane, then the worktree is adopted, recorded and reused with no second worktree and no manual cleanup, while a worktree that is not detached at the base tip or not clean is refused with the delivered refusal naming its path and left byte-unchanged."}
+  - {id: "AC-03", type: "example", statement: "Given a durable worktree record naming a path that exists with uncommitted changes and no `dispatch.lane` record for the ref, when a fresh dispatch runs, then it recovers the lane identity and worktree path from the store alone, spawns in that worktree with its HEAD unchanged and its uncommitted file byte-identical, and no manual work-in-progress preservation ritual is needed."}
+  - {id: "AC-04", type: "property", statement: "Given one host process table holding lane A's session process, lane B's session process and one harness server process whose argv declares a server surface, when the park edge stops lane A and the opened window governs only A's profile, then the resolved target set is exactly A's own session process, every signal is issued to that pid or to the group it leads, no signal reaches B's process or the server, A's park is recorded, and B's dispatch returns its own delivered result with no attempt failure caused by the stop."}
+  - {id: "AC-05", type: "example", statement: "Given a lane whose session is already gone when its nominated profile's window opens, when the park edge observes the window, then the lane is parked with the closed preservation value `session-state-not-preserved` and one episode's stop, parked and park-edge frames, its collection failure is not classified as a failed attempt, and a stop whose targets existed but accepted no signal still refuses and parks nothing."}
+  - {id: "AC-06", type: "example", statement: "Given a ref carrying a standing un-expired `peak-window` park, when `merge <ref>` lands the change, then one recorded act releases that park, a later `dispatch resume <ref>` is not refused `dispatch.resume-parked`, and a dry run, a refused merge, and a ref with no standing park write no park record."}
+  - {id: "AC-07", type: "property", statement: "Given the delivered dispatch engine with the new record and reads, when its order and refusals are read together, then provisioning still runs strictly after the lease claim and before any session, a provisioning refusal still releases the lease and retries nothing, no retry is blind, no force path exists, one typed write is made per state change, and the delivered order and refusal cases stay green unedited."}
+  - {id: "AC-08", type: "property", statement: "Given the five current-truth pages in `goal.docs`, when they are read together, then they state the pre-acquisition lane-worktree record with its reuse and adoption rules, the lane-scoped park-edge stop with the server exclusion, the absent-session park classification, and the landed-ref park release, and no page states that a provisioned worktree leaves nothing durable naming it or that a landed ref's park stands to its window end."}
+facts:
+  - {id: "VFACT-01", statement: "Provisioning runs strictly after the lease claim and before the first phase, spawn or session.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch.ts#runDispatch", observed: "The `ports.provisionWorktree` call is awaited inside the try that follows a successful `claimLease`, before the attempt identity and the first session, and a refusal returns `dispatch.session.spawn-failed` with the lease released and no retry."}}
+  - {id: "VFACT-02", statement: "The durable lane record is appended only at a session acquisition and requires a session identity.",
+     check: {kind: "read", target: "packages/core/src/contracts/dispatch.ts#DISPATCH_LANE_STATES", observed: "The closed lane states are `active` and `terminal`, and `DispatchLaneRecord.sessionId` is a required string, so a lane record cannot exist before a session does."}}
+  - {id: "VFACT-03", statement: "The ledger validator refuses an empty session identity on a lane record.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch-ledger.ts#isDispatchLaneRecord", observed: "The guard requires a `sessionId` of at least one character, so the record family cannot carry a session-less lane whatever the state."}}
+  - {id: "VFACT-04", statement: "The lane resolver reads only a record that carries a session identity.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch-lane.ts#resolveDispatchLane", observed: "The dispatch candidate is built from `latestDispatchLaneFor(...)` and carries `record.sessionId` into the handle, so a session-less provisioning fact cannot be resolved as a resumable lane."}}
+  - {id: "VFACT-05", statement: "Provisioning reuses only the path the newest lane record carries, and verifies the reused worktree.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#provisionLaneWorktree", observed: "The reuse arm reads `latestDispatchLaneFor(lanes.records, ref)` and requires `latest.worktreePath !== undefined` with the path present on disk; the checkout is accepted detached at the base tip or on a `<type>/<REF>/` delivery branch, and a foreign branch refuses `lane-worktree-branch-mismatch`."}}
+  - {id: "VFACT-06", statement: "A post-creation provisioning failure already removes the worktree it created.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#provisionLaneWorktree", observed: "The `rollback` closure awaits `gitBranches.removeWorktree` for the placement path and discloses a refused removal in the refusal detail, so a failed gate child leaves no orphaned registration."}}
+  - {id: "VFACT-07", statement: "A git worktree creation refusal names the path and its prune recovery and leaves the directory in place.",
+     check: {kind: "read", target: "packages/adapters/src/git/index.ts#addWorktree", observed: "A non-zero `git worktree add --detach` returns `worktree-add-refused` with the path, the bounded stderr tail and the `git worktree prune` recovery, and removes nothing."}}
+  - {id: "VFACT-08", statement: "The delivered recovery arm covers an active lane whose recorded worktree is missing and whose run is not in flight.",
+     check: {kind: "read", target: "doc/spec/features/feature-dispatch-engine.md#Lane worktrees", observed: "The resume table records that a path on an active record whose worktree is missing and whose run is not in flight is re-created at the recorded path, and that provisioning appends no lane record because only the run path writes `dispatch.lane`."}}
+  - {id: "VFACT-09", statement: "Every harness session is spawned detached into its own process group.",
+     check: {kind: "read", target: "packages/adapters/src/host/index.ts#createHostSpawnStarter", observed: "The starter spawns with `detached: true` and `shell: false`, so the spawned runtime leads its own group and the caller's group is never signalled."}}
+  - {id: "VFACT-10", statement: "The terminate target set is the exact session identity or the deterministic work-item title, and nothing broader.",
+     check: {kind: "read", target: "packages/adapters/src/harness/opencode.ts#exactIdentityTargets", observed: "A target is a process whose argv contains an argument equal to the session identity or to `ticket-<REF>`; no prefix, pattern or ancestor match exists, and a target is matched whatever else the process is."}}
+  - {id: "VFACT-11", statement: "The production tree signal addresses the group the process leads and falls back to the direct process.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#productionTerminateTree", observed: "`signalTree` signals `-pid` first and the direct `pid` only when the group signal fails, and the seam never widens beyond the pid it was given."}}
+  - {id: "VFACT-12", statement: "The harness contract declares a shared-server integration mode beside the per-invocation one.",
+     check: {kind: "read", target: "packages/core/src/contracts/harness.ts#HARNESS_MODES", observed: "The closed mode set is `per-invocation-private-server`, `managed-background-service` and `running-server-client`, whose observed surfaces are `--standalone`, `service start|restart|status|stop` and `--server / api`, so a session may be a client of one running server."}}
+  - {id: "VFACT-13", statement: "The dispatch-owned park stop issues this lane's terminate with this lane's handle and appends a park only on a confirmed terminate.",
+     check: {kind: "read", target: "doc/spec/features/feature-peak-pausing.md#Dispatch-owned watch (one-shot lanes)", observed: "The watch stops the lane's session with the composed grace, appends one park record per episode with the preservation classification, and suppresses the park entirely when the stop is not confirmed."}}
+  - {id: "VFACT-14", statement: "A peak-window park clears at its condition expiry, never because the ref landed.",
+     check: {kind: "read", target: "packages/core/src/domain/queue-park.ts#evaluateParkRecord", observed: "A `provider-window` condition is cleared only when the injected instant is at or past its `expiresAt`; a `released` or `recovered` record evaluates `none`, and no branch reads the ref's merge state."}}
+  - {id: "VFACT-15", statement: "The operator release transition exists and evaluates as no park.",
+     check: {kind: "read", target: "packages/core/src/domain/queue-park.ts#releasedParkRecord", observed: "`releasedParkRecord` writes `recoveryState: \"released\"` with the new evaluated instant and keeps the record's episode fields, and a released record is excluded from occupancy."}}
+  - {id: "VFACT-16", statement: "An un-expired standing peak-window park refuses a resume before any session exists.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch-peak-pause.ts#standingPeakPark", observed: "Occupancy is a `parked` or `clear-observed` record, and the dispatch admission refuses `dispatch.resume-parked` at exit 2 with cause and `until` while writing nothing."}}
+  - {id: "VFACT-17", statement: "The merge transaction lands through injected ports and touches no park record.",
+     check: {kind: "read", target: "packages/core/src/domain/merge-transaction.ts#runMergeTransaction", observed: "The transaction reads and appends gate verifications, waivers and transactions through its ports and calls no queue park reader or writer."}}
+  - {id: "VFACT-18", statement: "Parks are read and closed through the queue family.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts#readQueueParks", observed: "`readQueueParks` folds the `queue.park` records and fails closed on two active parks, and `recoverQueueParks` writes the clear-observed marker, the recovered record and the auto-recovery incident under one fence."}}
+  - {id: "VFACT-19", statement: "A released peak-window record projects a park edge and no fabricated resume.",
+     check: {kind: "read", target: "packages/core/src/domain/event-projection.ts#recoveredAt", observed: "The `resumed` frame requires a `recoveredAt` instant and the `preserved` classification, while a record without `recoveredAt` emits the `park-edge` frame only."}}
+  - {id: "VFACT-20", statement: "The existing recovery suite asserts that provisioning appends no lane record, and it is green at the base.",
+     check: {kind: "read", target: "tests/behaviour/dispatch-resume-recovery.test.ts#provisioning appends no lane record; only the run path writes dispatch.lane", observed: "The case asserts the lane record count is unchanged across a provisioning path, which stays true under this change; the case is extended to assert the worktree record the provisioning path appends."}}
+  - {id: "VFACT-21", statement: "The five delivered suites and the doc-conformance suite are green at the base commit.",
+     check: {kind: "command", target: "bun test tests/behaviour/dispatch-worktree-lifecycle.test.ts", observed: "8 pass 0 fail; `dispatch-production-worktree` 22 pass, `dispatch-resume-recovery` 4 pass, `dispatch-peak-isolation` and `dispatch-peak-standing-park` 6 pass together, `merge-landing` 17 pass, `tests/checks/doc-conformance` 76 pass, and `pnpm typecheck` clean at 9b90f3484."}}
+  - {id: "VFACT-22", statement: "A park edge over an already-ended session records no park and classifies the run as a failure at the base.",
+     check: {kind: "command", target: "bun test .ai/local/contract-author/probe2.test.ts", observed: "With a failing collection and an unconfirmed stop the dispatch exits 2 with `state-unverified`/`failed`, appends zero parks and states no episode, which is the ticket's `failed` with no park for a lane whose window was open."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where does the lane identity and worktree path become durable before a session exists?", choice: "One new append-only `dispatch.lane-worktree` record, appended by the dispatch engine immediately after a successful worktree provisioning returns and before the first spawn, mirroring the delivered lane-push and lane-sync families.",
+   why: "The lane record's own contract is acquisition-anchored and its validator requires a session identity, so a pre-session fact cannot be a lane state without changing what every lane reader means; a separate attempt-scoped family states exactly the fact that exists and leaves every delivered lane reader, marker and surface untouched.", consequences: ["The newest lane record's path still wins when it exists, and the newest worktree record answers only when no lane record names a worktree.", "A CLI killed between the worktree's creation and the record's append leaves an unrecorded worktree, which the adoption arm reuses instead of refusing, so the retry loop is not poisoned in any interleaving.", "`dispatch.lane` keeps its two states and its required session identity, and `resolveDispatchLane` keeps resolving only session-bearing lanes."], status: "accepted"}
+  - {id: "DEC-02", question: "Which attempt identity and facts does the record carry, and how does the engine learn the attempt identity early enough?", choice: "The engine mints the attempt identity before provisioning and passes it into the provisioning port; the record also carries the repository, the advisory owner facts, the harness kind, the worktree path, the base ref and the nominated profile when one exists.",
+   why: "The record must name the same attempt the session will carry, or a resume cannot tell a provisioned attempt from a stale one; minting before provisioning costs one call and keeps one identity per attempt.", consequences: ["The provisioning port gains one input member; a function that ignores its argument stays assignable, so the delivered engine fixtures keep compiling.", "The record is bounded to identifiers, one path, one base ref and one instant, so it carries no prompt, transcript, diff or credential."], status: "accepted"}
+  - {id: "DEC-03", question: "What does provisioning do with a worktree path that exists but no record names?", choice: "Adopt it when it is a registered worktree of this repository, detached at the base tip and clean, and otherwise refuse with the delivered refusal naming the path and remove nothing.",
+   why: "The ticket requires no manual cleanup and no poisoned retry, and the only two states that can be adopted without destroying lane work are the pristine detached-at-base shape and the lane's own delivery branch; anything else may hold another lane's or the operator's work.", consequences: ["The adoption narrows the refusal to a worktree that is genuinely foreign or dirty, and its detail names the path so the operator's one recovery step is visible.", "Adoption never resets, checks out or cleans: a dirty worktree is refused, never repaired."], status: "accepted"}
+  - {id: "DEC-04", question: "How is the park-edge stop kept inside its own lane?", choice: "A process whose argv declares a harness server surface is never a target, a target is signalled as a group only when it leads its own group, and the stop refuses rather than widening when the only match is a server.",
+   why: "The harness declares a mode in which every session is a client of one running server, so a signal that reaches a server ends every sibling session at once; the delivered target rule matches only exact session identities and the delivered group signal reaches what that process leads, so the guard belongs at both edges.", consequences: ["An operator or watch stop still reaches a session whose argv carries the lane identity, which is the delivered shape.", "A refused wide signal is disclosed and never silently retried against a broader target set."], status: "accepted"}
+  - {id: "DEC-05", question: "What does a park edge do when the session it must stop is already gone?", choice: "A closed stop answer separates an absent session from a failed signal; an absent session parks the lane with `session-state-not-preserved` under the delivered graceful episode, and a target set that existed but accepted no signal still parks nothing.",
+   why: "The window governs the lane whether or not its process survived, and the delivered recovery routes a not-preserved episode to the interrupted-lane recovery; collapsing the two answers into `confirmed: false` is what turns a server death into an unrecorded failure.", consequences: ["The lane's attempt is not classified as a failed run, so the lane's ledger truth is the park the window caused.", "A genuine signal failure keeps the delivered refusal, so a stop that did not happen is never reported as a park."], status: "accepted"}
+  - {id: "DEC-06", question: "Where and how is the landed ref's standing park released?", choice: "At the merge command edge, after a `merged` outcome only, through one runtime act that appends the operator release transition for each standing park record of the ref under one fence; the merge transaction is not touched.",
+   why: "The transaction is a pure derivation over injected ports and its ports are the gate and landing seams, while parks are a queue fact with its own typed reader and transitions; a release at the edge keeps one writer per fact and one typed write per state change.", consequences: ["A released record evaluates as no park, so a later resume is not refused `dispatch.resume-parked`, and the projection emits the park edge only, never a fabricated resume.", "A dry run, a refused merge and a ref with no standing park append nothing, and a second call is a no-op."], status: "accepted"}
+  - {id: "DEC-07", question: "Which flags does this contract carry?", choice: "The three PM-owned proposals `contract`, `thin-coverage` and `first-of-a-kind` are recorded as active because `contract classify --paths` proposed them from the declared paths and the history, and no owner flag is recorded by the author.",
+   why: "The classification is the PM's act and an owner flag is removed only after the owner's answer to a gate; the author records the proposal it read and leaves the owner's four to the PM, as an open question.", consequences: ["The PM confirms or corrects `contract`, `thin-coverage` and `first-of-a-kind` before the readiness gate.", "The owner-shaped proposals `security`, `irreversible`, `protected-path` and `data` stay out of `flags.active` until the PM or the owner answers OQ-01."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Do the owner-shaped proposals `security`, `irreversible`, `protected-path` and `data` apply to this change, given that it writes a lane-worktree record, a park release and a stop target rule?",
+   default: "They stay out of `flags.active` until the PM or the owner confirms or removes them: the three facts are a bounded local record, an append-only release of a park record, and a narrower signal target, and none of them touches credentials, personal data or a remote write. The delivery proceeds on that basis and the flags section changes only through `contract classify`."}
+  - {id: "OQ-02", question: "Was the observed park-edge server death caused by a shared harness server being signalled, or by a session that had already ended when its own stop was issued?",
+   default: "Both causes are guarded and neither is asserted as the recorded one. The isolation rule refuses a server-shaped target and never widens a signal, and the absent-session answer parks a lane whose process is already gone; the change's own cases pin both properties, and if a reproduction shows a third mechanism the fix moves to that seam while keeping the two properties."}
+  - {id: "OQ-03", question: "What happens to a worktree left behind by a dispatch that ran before this change and no record names?",
+   default: "It is adopted when it is a registered worktree detached at the base tip and clean, and otherwise refused with its path named so the operator removes it once; this change never deletes a worktree it did not create, and no migration rewrites a delivered record."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A worktree provisioned by a dispatch that then failed before a session is reused by the next attempt.", observable: "The `dispatch.lane-worktree` record written by the engine before the first spawn, and the second dispatch driven through the production composition over the same repository.", predicate: "Exactly one worktree record exists for the ref before any spawn, the second dispatch spawns in the recorded path, the placement path holds one worktree, and no `worktree-add-refused` appears in either envelope.", method: "test", notProven: "It does not prove the crash window between creation and the record append, which the adoption case covers.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "An unrecorded but pristine worktree at the placement path is adopted, and a foreign or dirty one is refused untouched.", observable: "The worktree listing, the record set and the dispatch envelope for a fixture repository seeded with each shape.", predicate: "The pristine shape is adopted with one record and no second worktree, and the foreign or dirty shape refuses with the path named and its directory byte-unchanged.", method: "test", notProven: "It does not enumerate every foreign state, only the detached-at-base, delivery-branch, dirty and foreign-branch shapes it seeds.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "A dead dispatch CLI's worktree and uncommitted work are recovered from durable state alone.", observable: "A worktree record plus a worktree holding an uncommitted file, with no `dispatch.lane` record, driven by a fresh dispatch.", predicate: "The fresh dispatch resolves the path from the store, spawns there, the file is byte-identical, the worktree's HEAD is unchanged, and no second worktree is created.", method: "test", notProven: "It does not kill a live CLI; the dead-CLI shape is the durable record with no acquisition record, which is the state a kill leaves.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "One lane's park-edge stop reaches only that lane's session.", observable: "The signalled pid set recorded by an injected tree seam over a process table holding both lanes and one server, and the two lanes' results.", predicate: "The signalled set is exactly lane A's session pid, no signal names lane B's pid or the server pid, lane A's park is recorded, and lane B's result carries neither the stop nor a failure.", method: "test", notProven: "It does not reproduce the incident's real host table; it proves the rule over a table that carries the shapes the rule must separate.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A lane whose session is already gone when its window opens parks instead of failing, and a genuine signal failure still refuses.", observable: "The park records, the episode frames and the envelope of a dispatch whose collection fails while the window is open.", predicate: "The absent-session case appends one park with `session-state-not-preserved` and no failed attempt naming the stop, and the failed-signal case appends no park and keeps its refusal.", method: "test", notProven: "It does not prove a real host signal failure; the two answers are injected at the stop seam the composition consumes.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Landing releases the ref's standing park and a later resume is admitted.", observable: "The park records of the ref after each path of the merge command over a real store seeded with a standing peak-window park.", predicate: "The merged path appends one released record per standing park and a later admission is not refused `dispatch.resume-parked`; the dry-run, refused and no-park paths append nothing.", method: "test", notProven: "It does not run a live provider landing; the landing is injected and only the park act is under test.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The delivered dispatch order and refusals are unchanged.", observable: "The delivered worktree-lifecycle order case, the provisioning-refusal case and the dispatch contract-invariance check, all green.", predicate: "The lease is claimed before the worktree is provisioned and the session spawns after it, a provisioning refusal releases the lease and retries nothing, and no closed vocabulary the check pins changes except the one record family this change declares.", method: "test", notProven: "It does not prove the absence of every force path; it pins the declared order and the closed vocabularies the repository already checks.", test: "TC-07", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The five current-truth pages state the new behaviour and drop the superseded statements.", observable: "The five pages read side by side and the doc-conformance suite.", predicate: "Each page states its share of the four behaviours, no page states that a provisioned worktree leaves nothing durable naming it, and no page states that a landed ref's park stands to its window end; the doc-conformance suite is green.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the conformance suite checks structure, not the truth of a sentence.", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "a refused state write after provisioning leaves the worktree record and the next dispatch spawns in the recorded path with one worktree and no worktree-add-refused"}
+    - {id: "TC-02", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "an unrecorded registered worktree detached at the base tip is adopted and recorded, while a dirty or foreign-branch one refuses naming its path and is left byte-unchanged"}
+    - {id: "TC-03", path: "tests/behaviour/dispatch-resume-recovery.test.ts", case: "a worktree record with no lane record lets a fresh dispatch reuse the recorded path with its uncommitted file byte-identical and its HEAD unchanged"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-park-edge-isolation.test.ts", case: "lane A's park-edge stop signals exactly A's session and never a shared server or lane B, and B returns its own result"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-park-clean-outcome.test.ts", case: "a session already gone when the window opens parks with session-state-not-preserved and no failed attempt, while an accepted-by-none stop still refuses and parks nothing"}
+    - {id: "TC-06", path: "tests/behaviour/merge-landed-park-release.test.ts", case: "a merged landing releases the ref's standing peak-window park so a later resume is not refused, and the dry-run, refused and no-park paths append nothing"}
+    - {id: "TC-07", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "TC-WT-003 the lease is claimed, the worktree is provisioned, the worktree record is appended, then the lane spawns in it; a provisioning refusal releases the lease and retries nothing"}
+    - {id: "TC-08", path: "tests/checks/dispatch-contract-invariance.test.ts", case: "the closed dispatch vocabularies keep their delivered members and the one added record kind and schema are declared exactly once"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Record the lane worktree durably and reuse or adopt it"
+      goal: "Make provisioning leave a durable lane-worktree fact and make reuse tolerate every leftover shape, so a spawn-stage failure or a dead CLI never poisons the retry; this phase also lands the lockstep minor changeset for the five packages, because it is the first phase that changes package behaviour."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-07"]
+      paths:
+        - "packages/core/src/contracts/dispatch.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/app/dispatch-ledger.ts"
+        - "packages/core/src/app/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
+        - "tests/behaviour/dispatch-production-worktree.test.ts"
+        - "tests/behaviour/dispatch-resume-recovery.test.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
+        - {path: ".changeset/gh-495-dispatch-resume-lifecycle-minor.md", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Declare the record family in `packages/core/src/contracts/dispatch.ts` (kind, payload schema, key prefix, the payload type) and re-export it from `packages/core/src/contracts/index.ts`; add the guarded validator, the append and the newest-per-ref read to `packages/core/src/app/dispatch-ledger.ts` and export them from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. The payload carries the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time, and the guard refuses a relative path, an empty identity and an unknown harness kind. Observable: `pnpm typecheck` is clean and the new symbols are importable from `@delivery-os/core`."
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "Mint the attempt identity before provisioning in `packages/core/src/app/dispatch.ts` and append the worktree record immediately after a successful `mode: \"worktree\"` provisioning and before the first spawn, through the new append; keep the in-checkout shape byte-for-byte and keep the lease-first order. In `packages/cli/src/production.ts`, read the newest lane record's path first and the newest worktree record's path second, reuse on the delivered verification, adopt a registered worktree at the placement path that no record names when it is detached at the base tip and clean, and re-create at a recorded path whose worktree is missing. Observable: the delivered order case still sees lease, then worktree, then spawn, and a second dispatch over the same repository creates no second worktree."
+          verify: [{cite: "worktree-lifecycle"}, {cite: "production-worktree"}]
+        - id: "PH-01-S03"
+          action: "Extend `tests/behaviour/dispatch-worktree-lifecycle.test.ts` with the record-before-spawn order and a refused state write after provisioning; extend `tests/behaviour/dispatch-production-worktree.test.ts` with the adoption, dirty and foreign-branch shapes and the dead-CLI reuse; extend `tests/behaviour/dispatch-resume-recovery.test.ts` so the delivered case asserts both facts (no `dispatch.lane` record and one worktree record); pin the one added record kind and schema in `tests/checks/dispatch-contract-invariance.test.ts`; add `.changeset/gh-495-dispatch-resume-lifecycle-minor.md` with the five packages at minor. Observable: the three suites are green, the invariance pin lists exactly the delivered members plus the one new record family, and the changeset parses as five minor entries."
+          verify: [{cite: "production-worktree"}, {cite: "resume-recovery"}]
+      verify: [{cite: "typecheck"}, {cite: "worktree-lifecycle"}, {cite: "production-worktree"}, {cite: "resume-recovery"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Keep the park-edge stop inside its own lane"
+      goal: "Make the park-edge target set and the group rule refuse a shared harness server and any sibling session, so one lane's park cannot end another lane's session."
+      criteria: ["AC-04"]
+      paths:
+        - "packages/adapters/src/harness/opencode.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/dispatch-park-edge-isolation.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "In `packages/adapters/src/harness/opencode.ts`, exclude every process whose argv declares a harness server surface from the exact-identity target set, and report the target facts the seam needs; in `packages/cli/src/production.ts`, issue the group signal only for a target that leads its own group and keep the direct-pid fallback, so a signal never reaches a process outside lane A's own session. Observable: an injected table holding lane A's session, lane B's session and one server yields a signalled set equal to A's session pid."
+          verify: [{cite: "peak-isolation"}]
+        - id: "PH-02-S02"
+          action: "Author `tests/behaviour/dispatch-park-edge-isolation.test.ts`: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; assert one stop call carrying A's handle, a signalled set equal to A's session pid, no signal for B's session or the server, A's park recorded, and B's delivered result unchanged. Observable: the case fails on the base because the server-shaped target is signalled, and passes once PH-02-S01 lands."
+          verify: [{cite: "peak-standing-park"}]
+      verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Classify a dead-session park as a clean park"
+      goal: "Separate an absent session from a failed signal at the stop seam and park the lane when its session is already gone, so a server death is a park and not a failed attempt."
+      criteria: ["AC-05"]
+      paths:
+        - "packages/core/src/domain/dispatch-peak-pause.ts"
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/dispatch/golden/harness.ts"
+        - {path: "tests/behaviour/dispatch-park-clean-outcome.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Add the closed absent-session answer to the stop seam in `packages/core/src/domain/dispatch-peak-pause.ts` and consume it there and in `packages/core/src/app/dispatch.ts`: an absent session parks the lane with `session-state-not-preserved` under the delivered episode and its collection failure is not classified as a failed run, while an accepted-by-none stop keeps the delivered refusal and appends no park. In `packages/cli/src/production.ts`, derive the absent answer from the terminate facts already returned (nothing matched and nothing reaped) rather than collapsing it into an unconfirmed stop."
+          verify: [{cite: "peak-standing-park"}]
+        - id: "PH-03-S02"
+          action: "Let `tests/fixtures/dispatch/golden/harness.ts` compose a failing collection and an unconfirmed stop, and author `tests/behaviour/dispatch-park-clean-outcome.test.ts` with three cases: an absent session parks with `session-state-not-preserved` and no failed attempt; a confirmed stop still parks with `preserved` and keeps the delivered classification; an accepted-by-none stop appends no park and keeps its refusal. Observable: the first case is red on the base (exit 2, `state-unverified`, zero parks) and green after PH-03-S01, and the other two are green before and after."
+          verify: [{cite: "peak-isolation"}]
+      verify: [{cite: "typecheck"}, {cite: "peak-standing-park"}, {cite: "peak-isolation"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Release a landed ref's standing park"
+      goal: "Release the ref's standing park when the change lands, through one typed act at the merge command edge, so a landed ref is not held by a park until its window ends."
+      criteria: ["AC-06"]
+      paths:
+        - "packages/core/src/app/queue.ts"
+        - "packages/core/src/app/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/merge.ts"
+        - "packages/cli/src/edge.ts"
+        - {path: "tests/behaviour/merge-landed-park-release.test.ts", edit: "add"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, and the released record evaluates as no park."
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S02"
+          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in `packages/cli/src/edge.ts` over the store; then author `tests/behaviour/merge-landed-park-release.test.ts` covering the released park, the admitted later resume, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released record and a later admission is not `dispatch.resume-parked`; the other three paths show the record set unchanged."
+          verify: [{cite: "merge-landing"}]
+      verify: [{cite: "typecheck"}, {cite: "merge-landing"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Reconcile the five current-truth pages"
+      goal: "State the durable lane-worktree record, the lane-scoped park-edge stop, the absent-session park and the landed-ref release on their pages; the release obligation is the lockstep changeset this change landed in PH-01, and this phase closes the spec reconciliation."
+      criteria: ["AC-08"]
+      paths:
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-peak-pausing.md"
+        - "doc/spec/features/feature-merge-verify-deploy.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-harness-adapters.md"
+      steps:
+        - id: "PH-05-S01"
+          action: "On `feature-dispatch-engine.md`, state the worktree record written before the first session, the reuse precedence and the adoption arm, and replace any statement that a provisioned worktree leaves nothing durable naming it. On `feature-peak-pausing.md`, state the lane-scoped stop with the server exclusion and the absent-session park. On `feature-merge-verify-deploy.md` and `feature-scheduling-engine.md`, state the landed-ref release and that a peak-window park no longer necessarily stands to its expiry. On `feature-harness-adapters.md`, state the target rule and the closed stop answers. Observable: `bun test tests/checks/doc-conformance.test.ts` is green and each page carries its section's statement."
+          verify: [{cite: "doc-conformance"}]
+      verify: [{cite: "doc-conformance"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "worktree-lifecycle", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-worktree-lifecycle.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "production-worktree", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "resume-recovery", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-resume-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "peak-isolation", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-isolation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "peak-standing-park", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-standing-park.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "merge-landing", spec: {argv: ["bun", "test", "tests/behaviour/merge-landing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "worktree-record-boundary", readBy: ["coder", "reviewer"], text: "The record is attempt-scoped, not a lane state: `dispatch.lane` keeps `active` and `terminal` and its required session identity, so `resolveDispatchLane`, the marker, the operator view and the corroborator read exactly what they read today. The atomicity boundary is honest and closed by two arms: a crash after creation but before the append leaves an unrecorded pristine worktree, which the adoption arm reuses; a crash after the append leaves a recorded worktree, which the reuse arm reuses. No interleaving can create a second worktree for one ref, and nothing is ever removed that this change did not create. The record is written by the engine (it owns the attempt identity and the durable writes) and read by provisioning, so there is one writer and one reader. The delivered suite case in dispatch-resume-recovery keeps its lane-record assertion and gains the worktree-record one; the spec sentence 'provisioning appends no lane record' stays true and is joined by the record it does append."}
+  - {name: "park-edge-mechanism", readBy: ["coder", "reviewer", "pm"], text: "Two causes are guarded and neither is claimed as the recorded incident's cause (OQ-02). At the base, a park edge over a session that is already gone records zero parks and classifies `state-unverified`/`failed` (measured: exit 2, no episode, no park), which is the ticket's `failed` for a lane whose window was open; that is the absent-session arm. The delivered target rule matches exact identities and the production tree signal addresses the group a pid leads, so a shared server can only be reached when its argv carries the lane identity or when it sits in a group the matched pid leads; the isolation arm refuses a server-shaped target and never widens. The two-lane case separates the lanes with an injected table and a recording signal seam, so the property is proven without a live provider."}
+  - {name: "red-on-base-and-commands", readBy: ["coder", "reviewer"], text: "Expected red on the base: TC-01, TC-02, TC-03, TC-04, TC-05 and TC-06 (each reproduces the defect it pins); TC-07 and TC-08 are green on the base and must stay green, so a red among them is a defect to stop on. The three new test files and the changeset do not exist before delivery, so no declared command cites them: each step runs its own file and reports the run as step evidence, and every declared command is a delivered suite that is green at the base (measured: worktree-lifecycle 8, production-worktree 22, resume-recovery 4, peak-isolation and peak-standing-park 6 together, merge-landing 17, doc-conformance 76, typecheck clean). A phase's declared verify therefore never fails on the base for a reason unrelated to the change."}
