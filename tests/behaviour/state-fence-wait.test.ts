@@ -238,6 +238,9 @@ describe("AC-06 --wait-ms and --no-wait change the fence bound at the entrypoint
         code: "state.lock.busy",
       });
       expect(numericField(error, /bound|wait|deadline/i) ?? 0).toBe(400);
+      // Every wait override reports both facts in the CLI envelope: `--wait-ms`
+      // carries the store's achieved attempt count as well as the bound.
+      expect(numericField(error, /attempt/i) ?? 0).toBeGreaterThan(0);
       // The real wait is bounded by the injected 400 ms, so it cannot answer
       // before it and cannot hang.
       expect(elapsed).toBeGreaterThanOrEqual(350);

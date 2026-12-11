@@ -449,23 +449,77 @@ const lastParsedSequence = (lines: readonly string[]): number => {
   return 0;
 };
 
+/** The number of LF terminators in a byte slice read from the ledger's end. */
+const newlineCount = (text: string): number => {
+  let count = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) === 10) count += 1;
+  }
+  return count;
+};
+
+/**
+ * The minimum newline count that leaves the last frame and its immediate
+ * predecessor complete after a possible leading partial line is discarded.
+ * A complete read needs three LF terminators (partial line, predecessor, last
+ * frame); a truncated read needs two (partial line, last complete frame).
+ */
+const requiredTailNewlines = (endsWithNewline: boolean): number => (endsWithNewline ? 3 : 2);
+
+/**
+ * Read the ledger's tail with an extent bounded by what the verifier needs
+ * (GH-486 AC-01, DEC-02): start at the declared window and grow only while the
+ * slice cannot frame the last record and its link. The extent therefore grows
+ * at most with the size of the last frame(s) at the tail, never with ledger
+ * history: the first window already proves the tail for any ledger whose recent
+ * records are smaller than it.
+ */
+const readVerifiableTail = (
+  readEdge: StateRuntimeEdge,
+  path: string,
+  initialWindow: number,
+): { readonly text: string; readonly atStart: boolean } => {
+  const size = readEdge.byteSize(path);
+  if (size === 0) return { text: "", atStart: true };
+  let window = Math.min(initialWindow, size);
+  let text = readEdge.readTail(path, window);
+  let atStart = window >= size;
+  const satisfied = (): boolean => {
+    if (atStart) return true;
+    return newlineCount(text) >= requiredTailNewlines(text.endsWith("\n"));
+  };
+  while (!satisfied()) {
+    window = Math.min(window * 2, size);
+    text = readEdge.readTail(path, window);
+    atStart = window >= size;
+  }
+  return { text, atStart };
+};
+
 /**
  * Verify the bounded tail of the ledger (GH-486 AC-01, DEC-02).
  *
- * The window may begin mid-frame, so the first complete line is ignored for
- * framing; the last complete line is the frame the next sequence derives from.
+ * The window may begin mid-frame, so the leading partial line is discarded when
+ * the slice does not reach the file's start; the last complete line is the frame
+ * the next sequence derives from and the one before it carries the link target.
  * A missing terminal newline refuses as a truncated tail; a bad checksum or a
  * broken sequence link refuses as torn, with the absolute record position.
  */
-const verifyLedgerTail = (tail: string, schemaVersion: string): TailVerification => {
+const verifyLedgerTail = (
+  tail: string,
+  schemaVersion: string,
+  atStart: boolean,
+): TailVerification => {
   if (tail.length === 0) return { status: "empty" };
   if (!tail.endsWith("\n")) {
     const lastNewline = tail.lastIndexOf("\n");
     const complete = lastNewline < 0 ? "" : tail.slice(0, lastNewline + 1);
-    const lines = complete.length === 0 ? [] : complete.slice(0, -1).split("\n");
+    const segments = complete.length === 0 ? [] : complete.slice(0, -1).split("\n");
+    const lines = atStart ? segments : segments.slice(1);
     return { status: "torn", variant: "truncated-tail", position: lastParsedSequence(lines) + 1 };
   }
-  const lines = tail.slice(0, -1).split("\n");
+  const segments = tail.slice(0, -1).split("\n");
+  const lines = atStart ? segments : segments.slice(1);
   const lastLine = lines[lines.length - 1];
   const last = lastLine === undefined ? undefined : parseRecordLine(lastLine);
   if (last === undefined) {
@@ -755,8 +809,8 @@ export const createStateStore = (
     if (metadata.ledgerBytes !== ledgerBytes || metadata.schemaVersion !== identity.schemaVersion) {
       return { status: "rebuild", reason: "divergent" };
     }
-    const tail = edge.readTail(ledgerPath, INDEX_TAIL_PROBE_BYTES);
-    const verification = verifyLedgerTail(tail, identity.schemaVersion);
+    const { text: tail, atStart } = readVerifiableTail(edge, ledgerPath, INDEX_TAIL_PROBE_BYTES);
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart);
     if (verification.status === "schema") {
       return {
         status: "failure",
@@ -974,8 +1028,10 @@ export const createStateStore = (
     if (!header.ok) return header;
     // GH-486 AC-01/DEC-02: derive the next sequence from a bounded tail, never
     // the whole ledger. An absent ledger is an empty store (sequence 1).
-    const tail = edge.exists(ledgerPath) ? edge.readTail(ledgerPath, APPEND_TAIL_WINDOW_BYTES) : "";
-    const verification = verifyLedgerTail(tail, identity.schemaVersion);
+    const { text: tail, atStart } = edge.exists(ledgerPath)
+      ? readVerifiableTail(edge, ledgerPath, APPEND_TAIL_WINDOW_BYTES)
+      : { text: "", atStart: true };
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart);
     if (verification.status === "schema") {
       return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
     }

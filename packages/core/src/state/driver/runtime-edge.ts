@@ -66,6 +66,33 @@ const INDEX_META_TABLE =
   "CREATE TABLE IF NOT EXISTS index_meta (id INTEGER PRIMARY KEY CHECK (id = 0), " +
   "ledger_bytes INTEGER NOT NULL, schema_version TEXT NOT NULL, record_count INTEGER NOT NULL)";
 
+/**
+ * The disposable key index (GH-486 AC-02, API-2): key and key-prefix reads are
+ * served from a BINARY range over `key`, so their cost is O(result) instead of
+ * a scan of every row. A rebuild recreates it; no migration exists.
+ */
+const INDEX_KEY_INDEX = "CREATE INDEX IF NOT EXISTS records_key ON records(key)";
+
+/**
+ * The exclusive upper bound of a BINARY prefix range over Unicode code points.
+ * UTF-8 preserves code-point order, so `key >= prefix AND key < bound` selects
+ * exactly the keys that start with `prefix`. `undefined` means no finite bound
+ * (an empty or all-maximum prefix), which the caller reads as an open range.
+ */
+const prefixUpperBound = (prefix: string): string | undefined => {
+  const points = Array.from(prefix);
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const point = points[index]?.codePointAt(0);
+    if (point === undefined) continue;
+    if (point >= 0x10ffff) continue;
+    let next = point + 1;
+    // Surrogates are not valid scalar values; skip the block.
+    if (next >= 0xd800 && next <= 0xdfff) next = 0xe000;
+    return `${points.slice(0, index).join("")}${String.fromCodePoint(next)}`;
+  }
+  return undefined;
+};
+
 const INDEX_SELECT = "SELECT sequence, key, kind, checksum, payload FROM records";
 
 /** Map one raw database row to the projected index row shape. */
@@ -320,9 +347,13 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
     const database = openDatabase(path);
     if (database === undefined) return undefined;
     try {
-      const rows = database
-        .prepare(`${INDEX_SELECT} WHERE substr(key, 1, ?) = ? ORDER BY sequence`)
-        .all(prefix.length, prefix);
+      const bound = prefixUpperBound(prefix);
+      const rows =
+        bound === undefined
+          ? database.prepare(`${INDEX_SELECT} WHERE key >= ? ORDER BY sequence`).all(prefix)
+          : database
+              .prepare(`${INDEX_SELECT} WHERE key >= ? AND key < ? ORDER BY sequence`)
+              .all(prefix, bound);
       return toIndexRows(rows);
     } catch {
       return undefined;
@@ -339,6 +370,7 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       try {
         database.exec(INDEX_TABLE);
         database.exec(INDEX_META_TABLE);
+        database.exec(INDEX_KEY_INDEX);
         database.exec("BEGIN");
         database
           .prepare(
@@ -366,6 +398,7 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       try {
         database.exec(INDEX_TABLE);
         database.exec(INDEX_META_TABLE);
+        database.exec(INDEX_KEY_INDEX);
         database.exec("BEGIN");
         database
           .prepare(

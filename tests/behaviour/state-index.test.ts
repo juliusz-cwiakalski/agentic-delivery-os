@@ -3,6 +3,8 @@
  * detected, rebuilt from verified ledger truth, reported, or fails exactly
  * `state.write.failed` (AC-F3-1, TDR-0004 §4).
  */
+
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
@@ -464,6 +466,75 @@ describe("GH-486 PH-02 size-fresh index", () => {
     } finally {
       removeRoot(root);
     }
+  });
+
+  test("key and key-prefix reads cost O(result) from the key index, not the history", () => {
+    const SELECT = "SELECT sequence, key, kind, checksum, payload FROM records";
+    const buildRows = (count: number) => {
+      const rows = [];
+      for (let sequence = 1; sequence <= count; sequence += 1) {
+        const payload = JSON.stringify({ n: sequence });
+        rows.push({
+          sequence,
+          key: sequence === 1 ? "phase.transitions:GH-486" : `park.key-${sequence}`,
+          kind: "park",
+          checksum: "0000000000000000",
+          payload,
+        });
+      }
+      return rows;
+    };
+    /** Minimum milliseconds over repeated warm prefix reads. */
+    const minPrefixMs = (edge: ReturnType<typeof createTestEdge>, path: string): number => {
+      edge.indexReadPrefix(path, "phase.transitions:");
+      let best = Number.POSITIVE_INFINITY;
+      for (let round = 0; round < 50; round += 1) {
+        const started = performance.now();
+        edge.indexReadPrefix(path, "phase.transitions:");
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
+    };
+    const measurements: { readonly count: number; readonly best: number }[] = [];
+    for (const count of [10_000, 200_000]) {
+      const root = makeTempRoot(`index-prefix-cost-${count}`);
+      try {
+        const edge = createTestEdge();
+        const path = `${root}/index.cost.sqlite`;
+        edge.indexWrite(path, buildRows(count), {
+          ledgerBytes: count * 100,
+          schemaVersion: STATE_SCHEMA_VERSION,
+          recordCount: count,
+        });
+        // The prefix read returns only its own family.
+        expect(edge.indexReadPrefix(path, "phase.transitions:")?.map((row) => row.key)).toEqual([
+          "phase.transitions:GH-486",
+        ]);
+        // The disposable records table carries a key index and the range query
+        // uses it (SEARCH ... USING INDEX), never a full scan.
+        const database = new Database(path);
+        try {
+          const plan = database
+            .prepare(`EXPLAIN QUERY PLAN ${SELECT} WHERE key >= ? AND key < ? ORDER BY sequence`)
+            .all("phase.transitions:", "phase.transitiont") as readonly {
+            readonly detail?: string;
+          }[];
+          const text = plan.map((row) => row.detail ?? "").join("\n");
+          expect(text).toContain("USING INDEX records_key");
+          expect(text).not.toContain("SCAN records");
+        } finally {
+          database.close();
+        }
+        measurements.push({ count, best: minPrefixMs(edge, path) });
+      } finally {
+        removeRoot(root);
+      }
+    }
+    const at10k = measurements[0]?.best ?? 0;
+    const at200k = measurements[1]?.best ?? Number.POSITIVE_INFINITY;
+    // A scan would grow ~20x from 10k to 200k; the indexed read stays flat
+    // within a loose absolute-plus-relative bound.
+    expect(at200k).toBeLessThan(at10k * 3 + 2);
   });
 
   test("a key-prefix readRecords serves only its own key family", () => {

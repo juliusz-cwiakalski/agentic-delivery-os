@@ -198,6 +198,87 @@ describe("AC-01 one append reads a bounded tail at 10k, 50k and 200k records", (
   });
 });
 
+/** One serialized frame whose payload is `payload`; the on-disk format is unchanged. */
+const frameLine = (sequence: number, key: string, payload: unknown): string =>
+  JSON.stringify({
+    schemaVersion: STATE_SCHEMA_VERSION,
+    kind: "park",
+    key,
+    sequence,
+    checksum: independentChecksum(payload),
+    payload,
+  });
+
+/** The declared window; a single record larger than this exceeds it. */
+const TAIL_WINDOW_BYTES = 256 * 1024 - 4 * 1024;
+
+describe("AC-01 a healthy ledger whose last frame exceeds the window never reads torn", () => {
+  test("a single record larger than the window appends and a warm indexed read serves it", () => {
+    const root = makeTempRoot("append-tail-huge-record");
+    try {
+      const identity = makeIdentity(root);
+      // One record whose serialized line is larger than the tail window: the
+      // bounded read must grow to the last frame instead of mistaking its
+      // leading fragment for a previous frame and reporting a torn ledger.
+      const hugePayload = { text: "h".repeat(TAIL_WINDOW_BYTES + 40_000) };
+      const hugeLine = frameLine(1, "huge", hugePayload);
+      expect(Buffer.byteLength(hugeLine, "utf8")).toBeGreaterThan(TAIL_WINDOW_BYTES);
+      writeFileSync(ledgerPath(identity), `${hugeLine}\n`, { mode: 0o600 });
+
+      // The append must derive sequence 2 from the huge last frame, not refuse.
+      const { store } = openStore(identity);
+      const appended = underFence(store, "huge-writer", (handle) =>
+        store.append(handle, { kind: "park", recordKey: "after", payload: { n: 2 } }),
+      );
+      expect(appended.ok).toBe(true);
+      if (appended.ok) expect(appended.value.sequence).toBe(2);
+
+      // A warm indexed read must serve the huge record: the first read rebuilds
+      // the index from verified truth, the second is served size-fresh.
+      const indexed = openStore(identity, { driver: "sqlite" }).store;
+      const rebuilt = indexed.read({ requiredKeys: ["huge"] });
+      expect(rebuilt.ok).toBe(true);
+      if (rebuilt.ok) {
+        expect(rebuilt.value.values.huge).toEqual(hugePayload);
+      }
+      const warm = indexed.read({ requiredKeys: ["huge"] });
+      expect(warm.ok).toBe(true);
+      if (warm.ok) {
+        expect(warm.value.values.huge).toEqual(hugePayload);
+        expect(warm.value.evidence.rebuild).toBeUndefined();
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a huge truncated tail still refuses state.store.torn with the position", () => {
+    const root = makeTempRoot("append-tail-huge-torn");
+    try {
+      const identity = makeIdentity(root);
+      const first = frameLine(1, "small", { n: 1 });
+      // A huge partial frame after a valid one: no terminal newline, larger
+      // than the window, so the verifier must grow past it to locate record 1.
+      const partial = `{"schemaVersion":"${STATE_SCHEMA_VERSION}","kind":"park","key":"broken","sequence":2,"checksum":"0000000000000000","payload":"${"x".repeat(TAIL_WINDOW_BYTES + 40_000)}`;
+      writeFileSync(ledgerPath(identity), `${first}\n${partial}`, { mode: 0o600 });
+      const before = loadLedger(identity);
+      const { store } = openStore(identity);
+
+      const outcome = underFence(store, "huge-torn-writer", (handle) =>
+        store.append(handle, { kind: "park", recordKey: "appended", payload: 1 }),
+      );
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.error.code).toBe("state.store.torn");
+        expect(outcome.error.location.record).toBe(2);
+      }
+      expect(loadLedger(identity)).toBe(before);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
 describe("AC-01 the tail verifier checks the last frame's checksum and its sequence link", () => {
   test("a last frame whose checksum does not verify refuses the append with state.store.torn", () => {
     const root = makeTempRoot("append-tail-bad-checksum");
