@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 10
-generatedBy: "contract classify@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -54,7 +54,7 @@ criteria:
   - {id: "AC-10", type: "example", statement: "Given a multi-call read pinned to the shard's last applied sequence, then every call answers at that sequence, and a read pinned to a sequence older than the snapshot base the service retains is refused with a classified identity rather than answered with a silently newer snapshot (retention beyond the snapshot base is #487)."}
   - {id: "AC-11", type: "example", statement: "Given a running service, when state service stats runs, then it reports queue depth, fsync latency, append rate, client wait time and snapshot cadence."}
   - {id: "AC-12", type: "example", statement: "Given a service killed between the WAL write and the acknowledgement, when the client retries within the process and after a restart, then an acknowledged write is never lost, nothing is duplicated, and a replay of the same (client instance, request id) or the same (kind, key, payload digest) returns the prior sequence and checksum and lands nothing."}
-  - {id: "AC-13", type: "example", statement: "Given the service socket, then it is bound 0600 inside a verified 0700 host root, a socket path outside the root is refused, no TCP or abstract-namespace listener exists, no secret or credential crosses state.protocol.v1, and every gating write records the client identity and refuses one that cannot be established."}
+  - {id: "AC-13", type: "example", statement: "Given the service socket, then it is bound 0600 inside a verified 0700 host root, a socket path outside the root is refused, no TCP or abstract-namespace listener exists, no secret or credential crosses state.protocol.v1, an identified gating write leaves one identity record in the host-local service audit artifact, and a gating write whose client identity cannot be established is refused."}
   - {id: "AC-14", type: "example", statement: "Given a live service, then every CLI and MCP state read and write routes through the service port, no live-service composition writes a ledger file or takes the file fence, and each StateStorePort method is served by a service action, a service-owned admin operation, or a declared refusal."}
   - {id: "AC-15", type: "example", statement: "Given a live service, then the workflow state, the queue ready set, leases and parks are served as folds computed in the service at the pinned sequence, and the client folds none of them."}
   - {id: "AC-16", type: "example", statement: "Given a running service, then a daemon or lane stop signals no service process (the unit carries KillMode=process and no PartOf), and a service restart interrupts no lane because the lane retries within its bounded wait."}
