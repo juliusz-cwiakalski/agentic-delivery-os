@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 2
+revision: 3
 generatedBy: "contract set@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
@@ -121,17 +121,16 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Publish the record in the decisions index and verify the doc set"
-      goal: "Add TDR-0090's row and prose paragraph to doc/decisions/00-index.md, add any cross-link the conventions genuinely require, and prove the doc-distribution guard green."
+      goal: "Add TDR-0090's row and prose paragraph to doc/decisions/00-index.md and prove the doc-distribution guard green."
       criteria: ["AC-13", "AC-14"]
       paths:
         - "doc/decisions/00-index.md"
-        - "doc/decisions/README.md"
       steps:
         - id: "PH-02-S01"
           action: "Add the TDR-0090 row and its prose paragraph to doc/decisions/00-index.md in the delivered style."
           verify: [{cite: "cmd-01"}]
         - id: "PH-02-S02"
-          action: "Add a README or register cross-link only where the conventions require one; otherwise leave the file unchanged."
+          action: "Read the decisions README and the register and confirm the conventions require no cross-link beyond the 00-index row; the index row is the only publication surface."
           verify: [{cite: "cmd-01"}]
         - id: "PH-02-S03"
           action: "Run the doc-distribution guard (the doc-distribution-guard CI gate runs bash scripts/.tests/test-doc-distribution.sh) and confirm it is green."
