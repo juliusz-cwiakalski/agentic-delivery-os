@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 27
+revision: 28
 generatedBy: "contract set@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -195,7 +195,7 @@ work:
         - id: "PH-02-S02"
           action: "Extend `tests/behaviour/dispatch-peak-isolation.test.ts` with the isolation case over the real argv shapes: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; seed lane A's `--standalone run ... --session/--title` default-mode session, lane B's session, and one shared server whose argv carries `service start|restart|status|stop` or the `api` subcommand, placed in lane A's own group. Assert one stop call carrying A's handle, a signalled set equal to A's session pid plus its non-server group members, no signal for B's session or the server, the shared server survives, A's park recorded, and B's delivered result unchanged; a second case seeds a clean group and asserts the group signal is issued. Observable: the server-group case fails on the base because the group signal reaches the server, and passes once PH-02-S01 lands."
           verify: [{cite: "peak-standing-park"}]
-      verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}, {cite: "worktree-seam-house-style"}, {cite: "dispatch-stop"}]
+      verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}, {cite: "worktree-seam-house-style"}, {cite: "dispatch-stop"}, {cite: "harness-resume-stream"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -235,10 +235,10 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref, filters to `cause === \"peak-window\"`, and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; an `owner-hold` or `liveness-stall` park of the ref is left byte-unchanged and is never released here. Export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, a standing owner-hold park is byte-unchanged, and the released record evaluates as no park."
+          action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref, filters to `cause === \"peak-window\"`, and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; an `owner-hold` or `liveness-stall` park of another ref is left byte-unchanged and is never released here. Export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, a separate ref carrying a standing owner-hold park is byte-unchanged, and the released record evaluates as no park."
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
-          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then extend `tests/behaviour/merge-production-composition.test.ts` covering the released peak-window park, the admitted later resume, the untouched owner-hold (or liveness-stall) park, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released peak-window record and a later admission is not `dispatch.resume-parked`; the owner-hold park is byte-unchanged; the other three paths show the record set unchanged."
+          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then extend `tests/behaviour/merge-production-composition.test.ts` covering the released peak-window park, the admitted later resume, a second ref carrying an owner-hold (or liveness-stall) park, left byte-unchanged, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released peak-window record and a later admission is not `dispatch.resume-parked`; the separate ref's owner-hold park is byte-unchanged; the other three paths show the record set unchanged."
           verify: [{cite: "merge-landing"}]
       verify: [{cite: "typecheck"}, {cite: "merge-composition"}, {cite: "merge-landing"}]
       dependsOn: ["PH-01"]
@@ -282,6 +282,7 @@ work:
     - {name: "worktree-seam-house-style", spec: {argv: ["bun", "test", "tests/checks/worktree-seam-house-style.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "dispatch-stop", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop.test.ts", "tests/behaviour/dispatch-stop-safety.test.ts", "tests/behaviour/dispatch-stop-cause.test.ts", "tests/behaviour/dispatch-stop-handoff.test.ts", "tests/behaviour/dispatch-stop-race.test.ts", "tests/behaviour/dispatch-stop-refusal.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "harness-resume-stream", spec: {argv: ["bun", "test", "tests/behaviour/harness-opencode-resume-stream.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
