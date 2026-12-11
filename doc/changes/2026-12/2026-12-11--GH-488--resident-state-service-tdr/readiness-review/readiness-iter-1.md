@@ -20,7 +20,7 @@ Pause Required: no
 
 ## Reproduction
 
-Commands run from `/home/juliusz/git/jaiship/jaiship-GH-488` with `TMPDIR=$PWD/tmp/tmpdir` and `GITHUB_TOKEN=$(gh auth token)`.
+Commands run from the change's checkout with `TMPDIR=$PWD/tmp/tmpdir` and `GITHUB_TOKEN=$(gh auth token)`.
 
 | Check | Observed |
 |---|---|
@@ -30,7 +30,7 @@ Commands run from `/home/juliusz/git/jaiship/jaiship-GH-488` with `TMPDIR=$PWD/t
 | `jaiship lint change GH-488` | gate appended; shape `phases=2`, `activeFlags=[]` |
 | `bash scripts/.tests/test-doc-distribution.sh` | exit 0, no drift, 96 in-scope docs |
 | `jaiship workflow status GH-488` | state `preflight`, shape `phased`; next `workflow next GH-488` |
-| Reference-host ledger `/home/juliusz/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742/ledger.default.jsonl` | 51,620,502 bytes (~49.2 MB), 51,521 records. The ticket measured 49,141,888 bytes / 48,820 records on 2026-12-10; the PM's 2026-12-11 13:38Z note records 51,557,831 bytes / 51,452 records. Growth, not a contradiction |
+| Reference-host ledger `<host state root>/projects/<cloneKey>/ledger.default.jsonl` | 51,620,502 bytes (~49.2 MB), 51,521 records. The ticket measured 49,141,888 bytes / 48,820 records on 2026-12-10; the PM's 2026-12-11 13:38Z note records 51,557,831 bytes / 51,452 records. Growth, not a contradiction |
 | `jaiship workflow status GH-488` cost | three runs: 17.66 s / 662,864 KB RSS, 15.505 s, 20.233 s. The ticket's 0.47 s / ~125 MB is not reproduced; the observed cost is worse. The PM's note records 16.83/16.93/15.06 s at ~661 MB |
 | `packages/core/src/domain/control-codec.ts:68` | `encodeControlFrame` returns `${JSON.stringify(frame)}\n` — newline-delimited, not length-prefixed |
 | `packages/core/src/contracts/daemon.ts:21,28` | `DAEMON_MAX_FRAME_BYTES = 65_536`; `DAEMON_DEFAULT_RESPONSE_TIMEOUT_MS = 2_000` |

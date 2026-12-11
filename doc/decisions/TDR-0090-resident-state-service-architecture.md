@@ -537,7 +537,7 @@ The table below assigns each of the 60 delivered record kinds to exactly one cla
 
 **Cross-shard reads.** A cross-shard read (status, board, cost, closeout) composes in one reply with each shard's sequence named; it claims no global snapshot and takes no global fence. It is a composition of per-shard reads, not a distributed transaction.
 
-**The workflow fold is in the service.** The client does not fold workflow state, the queue, leases, parks, blockers, spend, cost or closeout; it asks the service, which returns the fold at `atSeq`. The findings fold is likewise computed in the service, but from the change capsule's file read (D7), not from the WAL.
+**The workflow fold is in the service.** The client does not fold workflow state, the queue, leases, parks, blockers, spend, cost or closeout; it asks the service, which returns the fold at `atSeq`. The findings fold is not folded in the service: the delivered file reader computes it over the change capsule's `events.jsonl` in the change folder, and the service neither reads nor folds capsule events in this decision; serving capsule reads (if #489 does) is a later decision, not this record's claim.
 
 ### D6: Offline and fallback — `state-service.lock` liveness-first arbitration, a refuse-or-warn policy by command class, and a complete file-path writer
 
