@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 13
+revision: 14
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -29,7 +29,7 @@ goal:
     interfaces:
       - {id: "API-1", surface: "StateServiceEngine", impact: "added", contract: "an in-memory shard over the delivered ledger record body: load from a snapshot plus the ledger tail, read at a pinned sequence, apply an append with sequence and checksum assigned in memory, project a snapshot, and fold the values and key-prefix views"}
       - {id: "API-2", surface: "state.protocol.v1 codec", impact: "added", contract: "a 4-byte big-endian length prefix plus a UTF-8 JSON frame with a declared frame bound, a hello handshake carrying min/max version and client identity, a chosen-version reply, and monotone per-connection request ids"}
-      - {id: "API-3", surface: "StateServiceServer", impact: "added", contract: "a socket adapter that binds a 0600 socket in a verified 0700 host root through an injected transport port, accepts many connections, and serves the read, readRecords, append, appendBatch, fence, status, stats, verify and hello actions, refusing an unknown protocol version; core holds no filesystem or network call"}
+      - {id: "API-3", surface: "StateServiceServer", impact: "added", contract: "a socket adapter that binds a 0600 socket in a verified 0700 host root through an injected transport port, accepts many connections, and serves the read, readRecords, append, appendBatch, fence, readStoreArtifact, ensureStoreArtifact, replaceDocument, checkIntegrity, repairTornTail, salvage, recoverFence, status, stats, verify and hello actions, refusing an unknown protocol version; core holds no filesystem or network call"}
       - {id: "API-4", surface: "StateStorePort", impact: "modified", contract: "the service-backed StateStorePort routes read, readRecords, append, appendBatch, fenceStatus, readStoreArtifact and ensureStoreArtifact to service actions; checkIntegrity, repairTornTail, salvage and recoverFence are service-owned admin operations; replaceDocument is a service-owned derived-document replace; acquireFence and releaseFence are serialised by the service so a live-service client takes no file fence and writes no ledger file directly; any method with no service action is a declared refusal, never a silent local write"}
       - {id: "API-5", surface: "jaiship state service", impact: "added", contract: "start --foreground, stop, status, stats and migrate: start acquires the single-instance lock and serves, stop releases cleanly, status reports liveness and shard sequences, stats reports the named telemetry, and migrate loads and snapshots the existing ledger idempotently"}
       - {id: "API-6", surface: "the composition's service/fallback decision", impact: "added", contract: "the invoking store is service-backed when a live service is reachable, the O(1) file path with one warning line when no service is live, and a refusal state.service.unavailable for a gating write when the service lock is live but the socket is unreachable; --no-service forces the file path"}
