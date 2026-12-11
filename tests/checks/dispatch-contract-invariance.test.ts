@@ -17,13 +17,21 @@ import {
   DISPATCH_ATTEMPT_PAYLOAD_SCHEMA,
   DISPATCH_COMPARISON_REASONS,
   DISPATCH_CORROBORATION_SOURCES,
+  DISPATCH_LANE_PUSH_RECORD_KIND,
   DISPATCH_LANE_PUSH_VERDICTS,
+  DISPATCH_LANE_RECORD_KIND,
+  DISPATCH_LANE_SYNC_RECORD_KIND,
+  DISPATCH_LANE_WORKTREE_KEY_PREFIX,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_RECORD_KIND,
   DISPATCH_PUSH_CAUSES,
   DISPATCH_PUSH_GUARD_ONLY_CAUSES,
   DISPATCH_PUSH_RECORDABLE_CAUSES,
   DISPATCH_PUSH_VERDICTS,
+  DISPATCH_SEAT_BINDING_RECORD_KIND,
   dispatchLanePushCauseEvidenceRef,
   dispatchLanePushEvidenceRef,
+  dispatchLaneWorktreeRecordKey,
   dispatchPushEvidenceRef,
   ERROR_TABLE,
 } from "../../packages/core/src/contracts/index";
@@ -354,5 +362,34 @@ describe("GH-416 the lane-push cause set is closed", () => {
 
   test("the old spelling `protected-branch` is not a token", () => {
     expect(DISPATCH_PUSH_CAUSES).not.toContain("protected-branch");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 — the ONE added record family is the lane-worktree family; every    */
+/* delivered dispatch record family keeps its exact identity.                 */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-495 the lane-worktree record family is the one added family", () => {
+  test("the record kind, schema, key prefix, and key builder are exact", () => {
+    expect(DISPATCH_LANE_WORKTREE_RECORD_KIND).toBe("dispatch.lane-worktree");
+    expect(DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA).toBe("delivery.dispatch.lane-worktree.v1");
+    expect(DISPATCH_LANE_WORKTREE_KEY_PREFIX).toBe("dispatch.lane-worktrees:");
+    expect(dispatchLaneWorktreeRecordKey("GH-495")).toBe("dispatch.lane-worktrees:GH-495");
+  });
+
+  test("the delivered record families keep their identities and never collide", () => {
+    expect(DISPATCH_LANE_RECORD_KIND).toBe("dispatch.lane");
+    expect(DISPATCH_LANE_PUSH_RECORD_KIND).toBe("dispatch.lane-push");
+    expect(DISPATCH_LANE_SYNC_RECORD_KIND).toBe("dispatch.lane-sync");
+    expect(DISPATCH_SEAT_BINDING_RECORD_KIND).toBe("dispatch.seat-binding");
+    const delivered: readonly string[] = [
+      DISPATCH_LANE_RECORD_KIND,
+      DISPATCH_LANE_PUSH_RECORD_KIND,
+      DISPATCH_LANE_SYNC_RECORD_KIND,
+      DISPATCH_SEAT_BINDING_RECORD_KIND,
+    ];
+    expect(delivered).not.toContain(DISPATCH_LANE_WORKTREE_RECORD_KIND);
+    expect(new Set([...delivered, DISPATCH_LANE_WORKTREE_RECORD_KIND]).size).toBe(5);
   });
 });

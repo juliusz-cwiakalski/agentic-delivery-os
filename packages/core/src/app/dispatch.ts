@@ -18,6 +18,7 @@ import {
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
@@ -100,6 +101,7 @@ import {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchLane,
+  appendDispatchLaneWorktree,
   appendDispatchSeatBinding,
   foldDispatchDivergences,
   latestDispatchSeatBindingFor,
@@ -1189,6 +1191,11 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     leaseRenewalFailure = outcome.code;
   };
   try {
+    // GH-495 F-1: mint the attempt identity BEFORE provisioning, so the
+    // worktree record the engine appends after provisioning names the same
+    // attempt the session will carry. Minting it here keeps the delivered
+    // lease-first order and the in-checkout shape byte-for-byte.
+    const attemptId = ports.newAttemptId();
     // The lane's worktree provisioning (GH-404 F-2, TC-WT-003): strictly after
     // the lease claim — the lease-first order is this engine's own sequence
     // (NG-2) — and before the first phase, spawn, or session. Absent keeps the
@@ -1211,6 +1218,28 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ? undefined
         : provisioned;
     const laneWorktreePath = provisionedWorktree?.worktreePath;
+    // GH-495 F-1, API-01: the durable lane-worktree fact. Appended immediately
+    // after a successful `mode: "worktree"` provisioning and before the first
+    // spawn, so a spawn-stage failure or a dead CLI never poisons the retry: the
+    // newest record's path is reusable by the next dispatch. Append-only
+    // (`immutable: false`), so a second provisioning append for the same ref is
+    // a new record, never `state.write.failed`. Owner facts are required of the
+    // record; a composition without them keeps the in-checkout shape and writes
+    // nothing (the lane record's own rule).
+    if (provisionedWorktree !== undefined && ports.laneOwner !== undefined) {
+      appendDispatchLaneWorktree(ports.store, ports.fenceToken, {
+        schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+        ref: ports.ref,
+        repository: ports.repository,
+        attemptId,
+        owner: ports.laneOwner,
+        harnessKind: ports.harnessKind,
+        worktreePath: provisionedWorktree.worktreePath,
+        ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
+        ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+        recordedAt: ports.nowIso(),
+      });
+    }
     // The worktree-scoped descriptor (GH-404 F-3): a provisioned lane's
     // working directory IS its worktree, for the fresh spawn and every restart
     // resume. Absent keeps the delivered descriptor byte-for-byte (F-8).
@@ -1219,7 +1248,6 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ? ports.descriptor
         : { ...ports.descriptor, workDirectory: provisionedWorktree.worktreePath };
     const now = ports.nowIso();
-    const attemptId = ports.newAttemptId();
     let restarts = ports.initialRestarts ?? 0;
     // Whether this invocation has already acquired a session: a LATER
     // acquisition is a qualifying write moment for the recorded pass, the first

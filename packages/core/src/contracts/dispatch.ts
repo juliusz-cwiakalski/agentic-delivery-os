@@ -1101,7 +1101,51 @@ export type SyncLaneSyncFact = {
 export type SyncCommandData = {
   readonly ref: string;
   readonly repository: string;
+
   readonly laneSync: SyncLaneSyncFact;
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 — the append-only lane-worktree record: the durable pre-session    */
+/* provisioning fact. Data, types, and pure key builders only.                */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The lane-worktree record kind and its self-describing payload schema (API-01).
+ * Append-only (`immutable: false`, one record per successful `mode: "worktree"`
+ * provisioning), newest read per ref, so a second provisioning append can never
+ * hit `state.write.failed`. The family never replaces `dispatch.lane`.
+ */
+export const DISPATCH_LANE_WORKTREE_RECORD_KIND = "dispatch.lane-worktree" as const;
+export const DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA = "delivery.dispatch.lane-worktree.v1" as const;
+export const DISPATCH_LANE_WORKTREE_KEY_PREFIX = "dispatch.lane-worktrees:" as const;
+
+/**
+ * The per-ref lane-worktree record key: one key per work-item reference, so the
+ * append-only family folds to the newest record for that ref.
+ */
+export const dispatchLaneWorktreeRecordKey = (ref: string): string =>
+  `${DISPATCH_LANE_WORKTREE_KEY_PREFIX}${ref}`;
+
+/**
+ * The durable lane-worktree payload (API-01): the ref, repository, the attempt
+ * the engine minted before provisioning, the advisory owner facts, the harness
+ * kind, the worktree path, the base ref (when resolved), the optional nominated
+ * provider profile, and the recorded instant. Identifiers and absolute paths
+ * only; no prompt, transcript, diff, credential, or provider payload can pass
+ * the guard.
+ */
+export type DispatchLaneWorktreeRecord = {
+  readonly schema: typeof DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA;
+  readonly ref: string;
+  readonly repository: string;
+  readonly attemptId: string;
+  readonly owner: DispatchLaneOwner;
+  readonly harnessKind: HarnessKind;
+  readonly worktreePath: string;
+  readonly baseRef?: string;
+  readonly providerProfile?: string;
+  readonly recordedAt: string;
 };
 
 const SAFE_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
