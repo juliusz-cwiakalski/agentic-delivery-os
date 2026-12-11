@@ -1490,8 +1490,8 @@ export const createStateStore = (
   Object.defineProperty(port, "appendBatch", {
     value: appendBatch,
     enumerable: false,
-    writable: false,
-    configurable: false,
+    writable: true,
+    configurable: true,
   });
   return port;
 };
