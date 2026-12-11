@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 5
-generatedBy: "contract revise@0.1.0"
+revision: 6
+generatedBy: "contract add@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -189,14 +189,14 @@ work:
       goal: "Separate an absent session from a failed signal at the stop seam and park the lane when its session is already gone, so a server death is a park and not a failed attempt."
       criteria: ["AC-05"]
       paths:
-        - "packages/core/src/domain/dispatch-peak-pause.ts"
+        - "packages/core/src/app/dispatch-peak-pause.ts"
         - "packages/core/src/app/dispatch.ts"
         - "packages/cli/src/production.ts"
         - "tests/fixtures/dispatch/golden/harness.ts"
         - {path: "tests/behaviour/dispatch-park-clean-outcome.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Add the closed absent-session answer to the stop seam in `packages/core/src/domain/dispatch-peak-pause.ts` and consume it there and in `packages/core/src/app/dispatch.ts`: an absent session parks the lane with `session-state-not-preserved` under the delivered episode and its collection failure is not classified as a failed run, while an accepted-by-none stop keeps the delivered refusal and appends no park. In `packages/cli/src/production.ts`, derive the absent answer from the terminate facts already returned (nothing matched and nothing reaped) rather than collapsing it into an unconfirmed stop."
+          action: "Add the closed absent-session answer to the stop seam in `packages/core/src/app/dispatch-peak-pause.ts` and consume it there and in `packages/core/src/app/dispatch.ts`: an absent session parks the lane with `session-state-not-preserved` under the delivered episode and its collection failure is not classified as a failed run, while an accepted-by-none stop keeps the delivered refusal and appends no park. In `packages/cli/src/production.ts`, derive the absent answer from the terminate facts already returned (nothing matched and nothing reaped) rather than collapsing it into an unconfirmed stop."
           verify: [{cite: "peak-standing-park"}]
         - id: "PH-03-S02"
           action: "Let `tests/fixtures/dispatch/golden/harness.ts` compose a failing collection and an unconfirmed stop, and author `tests/behaviour/dispatch-park-clean-outcome.test.ts` with three cases: an absent session parks with `session-state-not-preserved` and no failed attempt; a confirmed stop still parks with `preserved` and keeps the delivered classification; an accepted-by-none stop appends no park and keeps its refusal. Observable: the first case is red on the base (exit 2, `state-unverified`, zero parks) and green after PH-03-S01, and the other two are green before and after."
