@@ -431,12 +431,26 @@ const wrapAnswer = (answer: string, firstWidth: number, width: number): readonly
   return lines;
 };
 
-/** Cut the normalized answer at a word boundary no longer than the bound. */
-const cutAtWordBoundary = (answer: string, bound: number): string => {
-  if (answer.length <= bound) return answer;
-  const head = answer.slice(0, bound);
-  const boundary = head.lastIndexOf(" ");
-  return boundary > 0 ? head.slice(0, boundary) : head;
+/**
+ * The longest prefix whose rendered body leaves room for the marker.
+ *
+ * The cut is measured on the rendered body, never on the source length: a hard
+ * split adds a newline the answer's own characters never account for, so only a
+ * rendered measurement keeps the bound deterministic for every input.
+ */
+const largestFittingPrefix = (
+  render: (text: string) => string,
+  answer: string,
+  budget: number,
+): number => {
+  let low = 0;
+  let high = answer.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (render(answer.slice(0, mid)).length <= budget) low = mid;
+    else high = mid - 1;
+  }
+  return low;
 };
 
 /**
@@ -445,8 +459,10 @@ const cutAtWordBoundary = (answer: string, bound: number): string => {
  * `Question: <item-ref>` then `Answer: ` and the answer, wrapped at 100
  * columns, hard-split at that bound for a longer word, and bounded by the
  * commit primitive's body cap with the declared marker line when the cap cuts
- * the answer. The rendering is a pure function of the item ref and the answer,
- * so the same input is byte-identical across runs.
+ * the answer. The cut is the largest prefix whose rendered body plus the marker
+ * line fits the cap, trimmed to a word boundary when it does not consume the
+ * whole answer. The rendering is a pure function of the item ref and the
+ * answer, so the same input is byte-identical across runs.
  */
 const answerCommitBody = (itemRef: number, answer: string): string => {
   const frame = `Question: ${String(itemRef)}\nAnswer: `;
@@ -456,8 +472,13 @@ const answerCommitBody = (itemRef: number, answer: string): string => {
   const normalized = normalizeAnswer(answer);
   const body = render(normalized);
   if (body.length <= COMMIT_MAX_BODY_CHARS) return body;
-  const allowance = COMMIT_MAX_BODY_CHARS - frame.length - 1 - ANSWER_TRUNCATION_MARKER.length;
-  return `${render(cutAtWordBoundary(normalized, allowance))}\n${ANSWER_TRUNCATION_MARKER}`;
+  const suffix = `\n${ANSWER_TRUNCATION_MARKER}`;
+  const budget = COMMIT_MAX_BODY_CHARS - suffix.length;
+  const fitted = largestFittingPrefix(render, normalized, budget);
+  const boundary = normalized.lastIndexOf(" ", fitted);
+  const cut = boundary > 0 ? boundary : fitted;
+  const prefix = normalized.slice(0, cut).replace(/\s+$/u, "");
+  return `${render(prefix)}${suffix}`;
 };
 
 const changeRead = (

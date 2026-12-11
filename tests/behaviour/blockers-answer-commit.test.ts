@@ -337,6 +337,20 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
   const PUNCTUATED =
     'Yes, with care: keep the (quoted) "scope" intact!\n\nSecond paragraph, after a blank line?\nAnd a third one; no double  space either.';
 
+  /** Seed the fixture's one open question and commit it as the harness baseline. */
+  const seedHarness = (harness: CommitHarness): string => {
+    harness.repo.write(ITEMS_FILE, canonicalOpenItemsBytes(seeded()));
+    harness.repo.run(["add", "-A", "--", "doc"]);
+    harness.repo.run([
+      "commit",
+      "--no-verify",
+      "--no-gpg-sign",
+      "-m",
+      "docs: seed the answer fixture",
+    ]);
+    return harness.repo.head();
+  };
+
   test("two renders are byte-identical, start with the question and lint valid", async () => {
     const first = await renderedMessage(PUNCTUATED);
     const second = await renderedMessage(PUNCTUATED);
@@ -355,6 +369,53 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
     // The embedded newlines collapse exactly as the primitive's sanitizer does.
     const collapsed = await renderedMessage(PUNCTUATED.replace(/\s+/gu, " ").trim());
     expect(collapsed.body).toBe(first.body);
+  });
+
+  test("the punctuated, multi-line answer commits through the delivered write transaction", async () => {
+    const harness = createCommitHarness();
+    try {
+      seedHarness(harness);
+      const writes: ChangeArmWrite[] = [];
+      const definition = createBlockersCommandDefinition(
+        blockersRuntime(committedArm(harness, writes)),
+      );
+
+      const result = (await definition.handler?.({
+        positionals: ["answer", REF, "1"],
+        flags: { "--text": PUNCTUATED },
+      } as never)) as { data?: Record<string, unknown>; error?: unknown };
+
+      expect(result.error).toBeUndefined();
+      expect(result.data?.arm).toBe("change");
+
+      // The question no longer lists as open in the persisted document.
+      const document = parseItems(harness.repo.read(ITEMS_FILE));
+      expect(document?.questions).toEqual([]);
+      expect(document?.revision).toBe(2);
+
+      // The commit object at HEAD carries the punctuated answer, collapsed.
+      const message = harness.repo.run(["log", "-1", "--format=%B"]).stdout;
+      const [subject = "", , ...bodyLines] = message.split("\n");
+      const body = bodyLines.join("\n").trimEnd();
+      expect(subject).toBe(`feat(${REF}): blockers answer`);
+      expect(body.startsWith("Question: 1\nAnswer: ")).toBe(true);
+      const flat = body.replace(/\s+/gu, " ");
+      expect(flat).toContain('Yes, with care: keep the (quoted) "scope" intact!');
+      expect(flat).toContain("Second paragraph, after a blank line?");
+      expect(flat).toContain("And a third one; no double space either.");
+      expect(flat).toContain(PUNCTUATED.replace(/\s+/gu, " ").trim());
+      expect(body).not.toContain("\n\n");
+      expect(body).not.toMatch(/\s{2,}/u);
+      expectLineBounds(body);
+
+      // Nothing the write touched is left uncommitted in the temporary repository.
+      expect(harness.repo.statusPorcelain().trim()).toBe("");
+
+      // The committed message is what the repository's commitlint accepts.
+      expect(await lintOf({ subject: subject, body: body })).toBe("valid");
+    } finally {
+      harness.cleanup();
+    }
   });
 });
 
@@ -394,6 +455,16 @@ describe("TC-05 the body respects 100 columns, 1200 characters and the marker ru
     expect(lines.map((line) => line.length)).toEqual([11, 100, 100, 58]);
     expect(body.split("\n").at(-1)?.length).toBe(58);
     expect(body).not.toContain(TRUNCATION_MARKER);
+  });
+
+  test("a single unbroken 2000-character token is cut with the marker last", async () => {
+    // Hard-split newlines are part of the rendered body, so the cut is measured
+    // on the render rather than on the answer's own length (RFIND-11).
+    const { body, lines } = await measure("x".repeat(2000));
+    expect(body.length).toBeLessThanOrEqual(1200);
+    expect(lines.at(-1)).toBe(TRUNCATION_MARKER);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(100);
+    expect(body).not.toContain("\n\n");
   });
 
   test("an answer with an embedded blank line keeps no blank line and no double whitespace", async () => {
