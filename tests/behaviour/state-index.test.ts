@@ -496,7 +496,7 @@ describe("GH-486 PH-02 size-fresh index", () => {
       return best;
     };
     const measurements: { readonly count: number; readonly best: number }[] = [];
-    for (const count of [10_000, 200_000]) {
+    for (const count of [10_000, 50_000, 200_000]) {
       const root = makeTempRoot(`index-prefix-cost-${count}`);
       try {
         const edge = createTestEdge();
@@ -531,9 +531,11 @@ describe("GH-486 PH-02 size-fresh index", () => {
       }
     }
     const at10k = measurements[0]?.best ?? 0;
-    const at200k = measurements[1]?.best ?? Number.POSITIVE_INFINITY;
-    // A scan would grow ~20x from 10k to 200k; the indexed read stays flat
-    // within a loose absolute-plus-relative bound.
+    const at50k = measurements[1]?.best ?? Number.POSITIVE_INFINITY;
+    const at200k = measurements[2]?.best ?? Number.POSITIVE_INFINITY;
+    // A scan would grow ~20x from 10k to 200k; the indexed read stays flat at
+    // every size within a loose absolute-plus-relative bound.
+    expect(at50k).toBeLessThan(at10k * 3 + 2);
     expect(at200k).toBeLessThan(at10k * 3 + 2);
   });
 
