@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -261,7 +261,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The record is appended after the worktree is created, so a kill inside that one-write window leaves an unrecorded worktree.", mitigation: "The adoption arm reuses an unrecorded worktree that is registered, detached at the base tip and clean, so no interleaving of the crash between creation and the record poisons the retry; the production case seeds both the recorded and the unrecorded shape."}
+    - {id: "RSK-02", statement: "Adoption could take a worktree that belongs to someone else, such as an operator's detached checkout parked at the base tip.", mitigation: "Adoption requires the ref's own placement path, a registered worktree of this repository, a detached HEAD equal to the base tip, a clean working tree and no record naming it; a dirty, foreign-branch or non-registered path is refused with its path named and left untouched."}
+    - {id: "RSK-03", statement: "Excluding a server-shaped process could leave a lane running when its identity appears only in that server's argv.", mitigation: "The absent-session answer parks the lane with `session-state-not-preserved` under the delivered episode, so an exclusion never leaves a window-governed lane unparked, and a target set that existed but accepted no signal keeps the delivered refusal."}
+    - {id: "RSK-04", statement: "Releasing a park on landing could clear a park another ref or another lane still needs.", mitigation: "The act is scoped to the landed ref's own latest occupying park records under one fence, appends nothing when none stands, and is called only after a `merged` outcome; the queue reader's duplicate-active invariant and the projection's park-edge-only shape are unchanged."}
+    - {id: "RSK-05", statement: "A second worktree fact could drift from the lane record's own path and make the reuse decision ambiguous.", mitigation: "The newest lane record's path wins whenever it carries one, the worktree record is written once per provisioning attempt and never rewritten, and the closed-surface pin asserts the record family's declared shape and its one key prefix."}
 notes:
   - {name: "worktree-record-boundary", readBy: ["coder", "reviewer"], text: "The record is attempt-scoped, not a lane state: `dispatch.lane` keeps `active` and `terminal` and its required session identity, so `resolveDispatchLane`, the marker, the operator view and the corroborator read exactly what they read today. The atomicity boundary is honest and closed by two arms: a crash after creation but before the append leaves an unrecorded pristine worktree, which the adoption arm reuses; a crash after the append leaves a recorded worktree, which the reuse arm reuses. No interleaving can create a second worktree for one ref, and nothing is ever removed that this change did not create. The record is written by the engine (it owns the attempt identity and the durable writes) and read by provisioning, so there is one writer and one reader. The delivered suite case in dispatch-resume-recovery keeps its lane-record assertion and gains the worktree-record one; the spec sentence 'provisioning appends no lane record' stays true and is joined by the record it does append."}
   - {name: "park-edge-mechanism", readBy: ["coder", "reviewer", "pm"], text: "Two causes are guarded and neither is claimed as the recorded incident's cause (OQ-02). At the base, a park edge over a session that is already gone records zero parks and classifies `state-unverified`/`failed` (measured: exit 2, no episode, no park), which is the ticket's `failed` for a lane whose window was open; that is the absent-session arm. The delivered target rule matches exact identities and the production tree signal addresses the group a pid leads, so a shared server can only be reached when its argv carries the lane identity or when it sits in a group the matched pid leads; the isolation arm refuses a server-shaped target and never widens. The two-lane case separates the lanes with an injected table and a recording signal seam, so the property is proven without a live provider."}
