@@ -1,0 +1,287 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-489"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
+kind: "feature"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A resident state service of the same binary owns one in-memory view per repository shard, serves reads from memory over a length-prefixed versioned protocol with a pinned snapshot sequence, group-commits concurrent sync appends into one positioned write and one fsync, bounds restart by a rebuildable snapshot over the append-only ledger, migrates the existing ledger idempotently, and leaves the O(1) file path as a complete offline writer with one warning line, so a status read and a write no longer pay the whole-ledger cost and twenty concurrent clients stop serialising on the file fence."
+  docs:
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-resident-daemon.md"
+    - "doc/spec/nonfunctional.md"
+    - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+  scope:
+    in:
+      - "A resident state service process, one per host state root, with a single-instance lock and a user-only Unix socket, independent of lane and daemon lifecycles"
+      - "state.protocol.v1 over the socket: length-prefixed JSON, hello/version negotiation and per-connection request ids"
+      - "An in-memory record table, per-family indexes and the workflow-fold/values views built on start from a snapshot plus the ledger tail"
+      - "A durable write path that reuses the delivered six-field ledger frame, group-commits a writer batch into one positioned write and one fsync, and bounds restart replay by a rebuildable snapshot"
+      - "A client StateStorePort that routes every jaiship state read and write through the service when it is available, keeping domain logic in the CLI"
+      - "A consistent read pinned to the shard's last applied sequence"
+      - "A one-time, idempotent, resumable migration from the existing ledger to a verified in-memory load and snapshot"
+      - "An offline fallback to the O(1) file path with one warning line and a refusal identity for an unreachable live service"
+      - "Telemetry for queue depth, fsync latency, append rate, client wait and snapshot cadence"
+    interfaces:
+      - {id: "API-1", surface: "StateServiceEngine", impact: "added", contract: "an in-memory shard over the delivered ledger record body: load from a snapshot plus the ledger tail, read at a pinned sequence, apply an append with sequence and checksum assigned in memory, project a snapshot, and fold the values and key-prefix views"}
+      - {id: "API-2", surface: "state.protocol.v1 codec", impact: "added", contract: "a 4-byte big-endian length prefix plus a UTF-8 JSON frame with a declared frame bound, a hello handshake carrying min/max version and client identity, a chosen-version reply, and monotone per-connection request ids"}
+      - {id: "API-3", surface: "StateServiceServer", impact: "added", contract: "binds a 0600 socket in a verified 0700 host root, accepts many connections, and serves read/readRecords/append/appendBatch/fence/status/stats/verify/hello requests, refusing an unknown protocol version"}
+      - {id: "API-4", surface: "StateStorePort", impact: "modified", contract: "gains a service-backed implementation of the same port surface; the port's declared shape is unchanged so the CLI keeps its domain logic, and the same read, readRecords, append, appendBatch and fence methods answer from the service when it is available"}
+      - {id: "API-5", surface: "jaiship state service", impact: "added", contract: "start --foreground, stop, status, stats and migrate: start acquires the single-instance lock and serves, stop releases cleanly, status reports liveness and shard sequences, stats reports the named telemetry, and migrate loads and snapshots the existing ledger idempotently"}
+      - {id: "API-6", surface: "the composition's service/fallback decision", impact: "added", contract: "the invoking store is service-backed when a live service is reachable, the O(1) file path with one warning line when no service is live, and a refusal state.service.unavailable for a gating write when the service lock is live but the socket is unreachable; --no-service forces the file path"}
+  nonGoals:
+    - {id: "NG-01", statement: "No change to the delivered six-field ledger record body, the FNV-1a checksum, the contiguous sequence or the append-only discipline; the service writes the same frames the offline path reads"}
+    - {id: "NG-02", statement: "No host/repository/change sharding, sealing, compaction or retention; #487 owns sharding and retention, and this change keeps the delivered per-repository-clone root as the one shard"}
+    - {id: "NG-03", statement: "No async outbox; #490 owns the async effects path, and every kind this change writes is the delivered sync path"}
+    - {id: "NG-04", statement: "No lane admission change (#472), no merge re-land (#493), no dispatch lifecycle change (#495, #496), no new authority, permission, merge-policy or decision-policy"}
+    - {id: "NG-05", statement: "No new ledger record kind; the delivered record-kind set stands, and the migration identity is a sidecar marker, not a state record"}
+    - {id: "NG-06", statement: "No network listener, no TCP, no abstract namespace; the socket is local-only, 0600, inside a verified 0700 host root"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given the service running on one shard and twenty concurrent clients, when each performs one thousand sync appends, then every append lands exactly once with unique contiguous sequences, no record is duplicated, and no caller observes state.lock.busy."}
+  - {id: "AC-02", type: "property", statement: "Given a shard of at least fifty thousand records held in memory, when one thousand distinct reads are served from memory, then the read p99 is below ten milliseconds and the measured p50 and p99 are recorded."}
+  - {id: "AC-03", type: "property", statement: "Given twenty concurrent clients and the group-commit path, when one thousand sync writes are acknowledged, then the acknowledgement p99 is below one hundred milliseconds and the measured value is recorded."}
+  - {id: "AC-04", type: "example", statement: "Given a snapshot and a ledger tail, when the service is killed and restarted, then replay from the last snapshot to the first served read completes in under one second, no acknowledged write is lost, and no write is duplicated."}
+  - {id: "AC-05", type: "example", statement: "Given the ledger after service writes, when state verify runs, then the ledger is append-only, sequence and checksum continuous, and verifies, and a torn tail is still detected with its position."}
+  - {id: "AC-06", type: "example", statement: "Given the service absent or --no-service, when a CLI read and a CLI write run, then each uses the O(1) file path, prints one warning line, and completes; given a live lock whose socket is unreachable, a gating write is refused state.service.unavailable and never falls back."}
+  - {id: "AC-07", type: "example", statement: "Given an existing ledger, when migration runs twice, then the second run lands nothing new, an interrupted run resumes without loss, and the migrated in-memory values equal the file-path read."}
+  - {id: "AC-08", type: "example", statement: "Given a client, when it connects, then hello negotiates state.protocol.v1 by length-prefixed JSON with per-connection request ids, an unknown version is refused with a declared identity, and no secret crosses the wire."}
+  - {id: "AC-09", type: "example", statement: "Given one service running on a host root, when a second start runs, then the single-instance lock refuses it, and the rendered unit carries KillMode=process with no PartOf so a lane or daemon stop signals no service process."}
+  - {id: "AC-10", type: "example", statement: "Given a multi-call read pinned to a sequence, then every call answers at that sequence, and a read older than the retained history is refused rather than answered with a silently newer snapshot."}
+  - {id: "AC-11", type: "example", statement: "Given a running service, when state service stats runs, then it reports queue depth, fsync latency, append rate, client wait time and snapshot cadence."}
+facts:
+  - {id: "VFACT-01", statement: "The durable record is the six-field envelope with an FNV-1a 64-bit payload checksum and a contiguous per-store sequence.",
+     check: {kind: "read", target: "packages/core/src/state/ledger.ts#RECORD_FIELDS", observed: "RECORD_FIELDS is schemaVersion, kind, key, sequence, checksum and payload; checksumOfPayload is FNV-1a 64-bit over the canonical payload JSON; verifyLedger enforces the terminal newline, framing, contiguous sequence and checksum"}}
+  - {id: "VFACT-02", statement: "The store composes the ledger, header, index, fence, documents and quarantine paths from the injected state directory.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#createStateStore", observed: "createStateStore derives ledger.<workspace>.jsonl, header.<workspace>.json, index.<workspace>.sqlite, fence.<workspace>.lock, documents.<workspace> and quarantine.<workspace> from identity.stateDirectory and opens them without a write"}}
+  - {id: "VFACT-03", statement: "The CLI composes the invoking store with the jsonl driver and a host-local telemetry sink beside the ledger.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#openStore", observed: "The invoking store is createStateStore over the jsonl driver with a telemetry sink appending to <stateDirectory>/telemetry.<workspace>.jsonl; the MCP store and the audit store have their own compositions"}}
+  - {id: "VFACT-04", statement: "The project state root is per repository clone under the host root, and a linked worktree shares its main checkout's root.",
+     check: {kind: "read", target: "packages/core/src/app/state-scope.ts#projectStateRoot", observed: "projectStateRoot(hostRoot, cloneKey) is <host root>/projects/<cloneKey>; the host root comes from the environment override or the brand default, and the marker-minted clone key is shared by a worktree and its main checkout"}}
+  - {id: "VFACT-05", statement: "The Unix control transport binds only inside a verified 0700 directory and applies 0600 to the socket.",
+     check: {kind: "read", target: "packages/adapters/src/daemon/unix.ts#createUnixTransport", observed: "createUnixTransport refuses a path outside the state directory, verifyDirectory refuses a directory whose mode has group or other bits, and listen chmods the socket 0600"}}
+  - {id: "VFACT-06", statement: "The rendered daemon unit is Type=simple with no KillMode line, so a unit stop kills the control group.",
+     check: {kind: "read", target: "packages/core/src/domain/daemon-supervisor.ts#renderUnit", observed: "The unit is Type=simple, ExecStart=<binary> daemon start --foreground, Restart=on-failure, with no KillMode and no PartOf"}}
+  - {id: "VFACT-07", statement: "Control protocol v1 is newline-delimited JSON with a 65,536-byte frame bound and a 2,000 ms response bound.",
+     check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#DAEMON_MAX_FRAME_BYTES", observed: "DAEMON_MAX_FRAME_BYTES is 65536 and DAEMON_DEFAULT_RESPONSE_TIMEOUT_MS is 2000; the codec is one JSON object plus one trailing newline"}}
+  - {id: "VFACT-08", statement: "acquireFence waits by default and returns state.lock.busy with attempts and bound only after the bound.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "acquireFence waits DEFAULT_FENCE_ATTEMPTS (40) attempts at a 25 ms base plus 0-10 ms jitter through edge.sleep and returns a busy envelope carrying attempts and bound after it"}}
+  - {id: "VFACT-09", statement: "The StateStorePort is the one port every CLI state read and write already routes through.",
+     check: {kind: "read", target: "packages/core/src/contracts/state.ts#StateStorePort", observed: "StateStorePort declares read, readRecords, append, appendBatch, replaceDocument, acquireFence, releaseFence, fenceStatus, recoverFence, checkIntegrity, repairTornTail, salvage, readStoreArtifact and ensureStoreArtifact"}}
+  - {id: "VFACT-10", statement: "The torn-tail discipline locates the first break, salvages only a terminal tail, and refuses a mid-record tear with zero mutation.",
+     check: {kind: "read", target: "packages/core/src/state/ledger.ts#analyzeTear", observed: "verifyLedger, analyzeTear and buildSalvageRecord classify the tear topology, and the store's salvage truncates and quarantines only a terminal tail"}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Does the service's durable write reuse the delivered ledger file as its WAL, or introduce a separate WAL file with an added previous-frame link field?", choice: "The WAL is the delivered ledger file with the six-field frame unchanged; the chain is the in-memory last-checksum plus the contiguous sequence, verified on demand by state verify, and no seventh link field is added.",
+   why: "parseRecordLine accepts exactly six fields, so a seventh link field would make the ledger unreadable by the offline path and break C-9; the delivered checksum chain already gives sequence and checksum continuity that state verify reconstructs.", consequences: ["The offline path reads and writes the same bytes the service writes", "The previous-frame link is realized in memory and by the contiguous sequence check, not as a stored field", "state verify remains the on-demand chain verification"], status: "accepted"}
+  - {id: "DEC-02", question: "How many shards does this change open, and where does the socket and lock live?", choice: "One service per host state root; each repository clone's projectStateRoot is one shard keyed by its path; the lock and socket live in the verified 0700 host root; host, change and cross-repository sharding stay #487.",
+   why: "The delivered root is per repository clone and sharding is out of scope; the host root gives one lock and one socket while each project root keeps its own ledger and fence identity.", consequences: ["The service may open several project roots but never composes a cross-root write", "A linked worktree resolves its main checkout's root and writes the same shard"], status: "accepted"}
+  - {id: "DEC-03", question: "What does a snapshot contain and how does replay use it?", choice: "A snapshot carries the shard's last sequence, its ledger byte offset and last checksum, and the derived values and key-prefix indexes; replay loads the snapshot then reads only the ledger suffix after the byte offset and applies it",
+   why: "A snapshot must bound replay without becoming a second truth; storing the byte offset keeps replay to the tail and keeps the ledger sole truth, so a deleted snapshot rebuilds from the whole ledger.", consequences: ["Restart is bounded by the snapshot cadence, not history", "A corrupt snapshot is rebuilt from the ledger", "The snapshot is written by the delivered atomic temp-flush-rename technique"], status: "accepted"}
+  - {id: "DEC-04", question: "What is the fallback policy by command class?", choice: "With no live service, every command uses the O(1) file path and a write prints one warning line; with a live lock whose socket is unreachable a gating write is refused state.service.unavailable and never falls back, while a read falls back only when the lock is not live; --no-service forces the file path.",
+   why: "Two writers must never exist on one root, and the service must not be a single point of data loss.", consequences: ["CI and single-shot commands need no daemon as long as no live service holds the lock", "A refused gating write is one declared identity, not a silent second writer"], status: "accepted"}
+  - {id: "DEC-05", question: "How do concurrent sync writes acknowledge?", choice: "The service collects pending appends, assigns sequence and checksum in memory, performs one positioned write of the whole batch and one fsync, then acknowledges every waiter with its sequence and checksum.",
+   why: "An ack bounded by one flush removes the per-writer fence serialisation and meets the ack target.", consequences: ["A client ack follows one disk flush", "A crash before the flush lands nothing and the client retries"], status: "accepted"}
+  - {id: "DEC-06", question: "How is a replayed append kept from landing twice?", choice: "Within a process a (client instance, request id) pair returns the recorded outcome; across a restart a (kind, key, payload digest) match returns the prior sequence and checksum and lands nothing.",
+   why: "A retry after a lost ack must not double-write.", consequences: ["The engine keeps a bounded replay table for the live process", "A restart rebuilds the digest index from the load"], status: "accepted"}
+  - {id: "DEC-07", question: "What is migration and what is its identity?", choice: "Migration is a verify-once full load of the existing ledger plus an atomic snapshot write; it is idempotent by snapshot freshness (sequence, byte offset and checksum) and resumable because the ledger is untouched; a sidecar migration marker records the source digest, byte count and record count, and no ledger record kind is added.",
+   why: "The delivered record-kind set is fixed and a snapshot already proves the load; a sidecar marker gives evidence without a new kind.", consequences: ["A second migration over a fresh snapshot writes nothing", "A crash during the snapshot write leaves the ledger untouched and the next run rebuilds"], status: "accepted"}
+  openQuestions: []
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Twenty concurrent clients land every append once with no caller-visible busy.", observable: "Twenty concurrent client connections each append 1,000 records to one shard through the service.", predicate: "Every record lands exactly once with unique contiguous sequences and no caller observes state.lock.busy.", method: "test", notProven: "Cross-host semantics on a distributed filesystem.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A memory read is bounded by the read handler, not by history.", observable: "One thousand distinct reads over a 50,000-record in-memory shard.", predicate: "The read p99 is below ten milliseconds and the measured p50 and p99 are recorded.", method: "test", notProven: "Host scheduling variance beyond the recorded distribution.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "Group commit bounds the ack by one flush.", observable: "One thousand acknowledged sync writes from twenty concurrent clients.", predicate: "The acknowledgement p99 is below one hundred milliseconds and the measured value is recorded.", method: "test", notProven: "A slower disk than the recorded distribution.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A snapshot bounds replay and a crash loses nothing acked.", observable: "A service killed after a snapshot and restarted over a ledger tail.", predicate: "Replay to the first served read is under one second, every acked record survives and none is duplicated.", method: "test", notProven: "A disk whose fsync latency exceeds the replay budget.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The ledger stays append-only, continuous and verifiable.", observable: "state verify over the ledger after service writes and over a torn tail.", predicate: "The ledger verifies, its sequence and checksums are continuous, and a torn tail is reported with its position and zero mutation.", method: "test", notProven: "A same-size in-place tamper, which explicit verify catches by design.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The CLI works with and without the service and never double-writes.", observable: "A read and a write with the service absent, with --no-service, and with a live lock whose socket is unreachable.", predicate: "Absent or --no-service uses the file path with one warning and completes; a live-but-unreachable gating write is refused state.service.unavailable and lands nothing.", method: "test", notProven: "A host with no writable state root.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "Migration is idempotent, resumable and value-preserving.", observable: "Two migration runs over one ledger and a run interrupted before the snapshot rename.", predicate: "The second run writes no new snapshot and the migrated values equal the file-path read; an interrupted run resumes with no loss.", method: "test", notProven: "A ledger torn before migration, which state verify refuses first.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The wire is a versioned length-prefixed protocol that refuses an unknown client.", observable: "A hello handshake, a pipelined request with ids, and a client offering an unknown version.", predicate: "The frame is a length-prefixed JSON, the chosen version is state.protocol.v1, request ids are echoed and monotone, an unknown version is refused with a declared identity, and no secret is sent.", method: "test", notProven: "A transport that reorders or drops bytes.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "One service per host root and lane independence.", observable: "A second start on one host root and the rendered unit.", predicate: "The second start is refused by the single-instance lock; the unit renders KillMode=process with no PartOf.", method: "test", notProven: "A platform without systemd-user.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "A pinned read is consistent.", observable: "A multi-call read pinned to an atSeq and a read older than retained history.", predicate: "Every call answers at the pinned sequence; an older sequence is refused rather than answered newer.", method: "test", notProven: "History retention across a snapshot rotation, which #487 owns.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "The named telemetry is visible.", observable: "state service stats after a batch of writes and a snapshot.", predicate: "The report carries queue depth, fsync latency, append rate, client wait time and snapshot cadence.", method: "test", notProven: "Telemetry on a host with no writable state root.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/state-service-concurrency.test.ts", case: "twenty concurrent clients land every append once with no caller-visible busy"}
+    - {id: "TC-02", path: "tests/behaviour/state-service-read-latency.test.ts", case: "a 50k in-memory shard serves 1,000 reads under a 10 ms p99"}
+    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "1,000 acknowledged sync writes stay under a 100 ms p99 with group commit"}
+    - {id: "TC-04", path: "tests/behaviour/state-service-restart.test.ts", case: "replay from a snapshot is under one second and loses nothing acked"}
+    - {id: "TC-05", path: "tests/behaviour/state-service-audit.test.ts", case: "state verify stays continuous after service writes and still detects a torn tail"}
+    - {id: "TC-06", path: "tests/behaviour/state-service-fallback.test.ts", case: "the CLI reads and writes with and without the service and never double-writes"}
+    - {id: "TC-07", path: "tests/behaviour/state-service-migration.test.ts", case: "migration is idempotent, resumable and value-preserving"}
+    - {id: "TC-08", path: "tests/behaviour/state-service-protocol.test.ts", case: "hello negotiates v1 by length-prefixed JSON and refuses an unknown version"}
+    - {id: "TC-09", path: "tests/behaviour/state-service-process.test.ts", case: "a second start is refused and the unit carries KillMode=process"}
+    - {id: "TC-10", path: "tests/behaviour/state-service-snapshot.test.ts", case: "a pinned read stays consistent and an old sequence is refused"}
+    - {id: "TC-11", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats reports queue depth, fsync latency, append rate, client wait and snapshot cadence"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Define the state protocol and the in-memory shard"
+      goal: "The length-prefixed state.protocol.v1 codec and the in-memory shard engine exist: a shard loads from a ledger, answers a read at a pinned sequence, applies an append assigning sequence and checksum in memory, and projects a snapshot."
+      criteria: ["AC-08", "AC-10", "AC-02"]
+      paths:
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/state/service/protocol.ts"
+        - "packages/core/src/state/service/engine.ts"
+        - "packages/core/src/state/service/index.ts"
+        - "packages/core/src/index.ts"
+        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/behaviour/state-service-protocol.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-snapshot.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the state.protocol.v1 length-prefixed JSON codec with hello/version negotiation and per-connection request ids"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "Add the in-memory shard engine over the delivered ledger record body with load, pinned read, append and snapshot projection"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S03"
+          action: "Prove the handshake, version refusal and the pinned-sequence read"
+          verify: [{cite: "cmd-ledger"}]
+      verify: [{cite: "typecheck"}, {cite: "cmd-ledger"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Run the durable resident service over the ledger and snapshots"
+      goal: "The service process acquires a single-instance lock, binds a 0600 socket in a verified 0700 host root, group-commits a writer batch into one write and one fsync, writes rebuildable snapshots at the declared cadence, keeps the torn-tail discipline, renders a KillMode=process unit, and reports telemetry."
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-05", "AC-09", "AC-11"]
+      paths:
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/state/service/engine.ts"
+        - "packages/core/src/state/service/wal.ts"
+        - "packages/core/src/state/service/lock.ts"
+        - "packages/core/src/state/service/server.ts"
+        - "packages/core/src/state/service/index.ts"
+        - "packages/core/src/app/state-service-supervisor.ts"
+        - "packages/core/src/index.ts"
+        - "packages/adapters/src/state/service-edge.ts"
+        - "packages/adapters/src/state/service-transport.ts"
+        - "packages/adapters/src/index.ts"
+        - "packages/cli/src/commands/state-service.ts"
+        - "packages/cli/src/service-main.ts"
+        - "packages/cli/src/commands/index.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/behaviour/state-service-concurrency.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-write-ack.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-restart.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-audit.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-process.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-telemetry.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add the single-instance lock and the 0600 socket server in the verified 0700 host root"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S02"
+          action: "Add the group-commit writer with one positioned write and one fsync and the atomic snapshot writer"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S03"
+          action: "Add the state service command family, the foreground entrypoint and the KillMode=process unit"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S04"
+          action: "Wire telemetry for queue depth, fsync latency, append rate, client wait and snapshot cadence"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-02-S05"
+          action: "Prove concurrency, the ack bound, restart replay, the audit chain, the single instance and the telemetry"
+          verify: [{cite: "cmd-torn"}]
+      verify: [{cite: "typecheck"}, {cite: "cmd-torn"}, {cite: "cmd-control"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Route CLI state through the service client with fallback"
+      goal: "A service-backed StateStorePort answers the same port surface, the composition chooses the service when a live service is reachable and the O(1) file path otherwise with one warning, --no-service forces the file path, a live-but-unreachable gating write is refused state.service.unavailable, and a replayed append lands nothing."
+      criteria: ["AC-06", "AC-01"]
+      paths:
+        - "packages/core/src/state/service/client.ts"
+        - "packages/core/src/state/service/index.ts"
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/core/src/index.ts"
+        - {path: "tests/behaviour/state-service-fallback.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Add the service-backed StateStorePort client"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S02"
+          action: "Add the composition fallback with one warning, --no-service and the state.service.unavailable refusal"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S03"
+          action: "Add request idempotency within a process and across a restart"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-03-S04"
+          action: "Prove the with and without service paths and the no-double-write replay"
+          verify: [{cite: "cmd-state-contract"}]
+      verify: [{cite: "typecheck"}, {cite: "cmd-state-contract"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Migrate the existing ledger and prove the acceptance targets"
+      goal: "The service loads the existing ledger once with full verification, writes a verified snapshot idempotently and resumably, and the recorded measurements prove read latency, write ack, twenty clients, restart replay and no double write."
+      criteria: ["AC-07", "AC-01", "AC-03", "AC-02", "AC-04", "AC-05"]
+      paths:
+        - "packages/core/src/state/service/engine.ts"
+        - "packages/core/src/state/service/index.ts"
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/cli/src/commands/state-service.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/behaviour/state-service-migration.test.ts", edit: "add"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Add the verify-once migration load with an atomic snapshot and a sidecar migration marker"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-04-S02"
+          action: "Prove idempotence, resumption and value continuity against the file-path read"
+          verify: [{cite: "cmd-ledger"}]
+        - id: "PH-04-S03"
+          action: "Record the measured read and write percentiles and the twenty-client result"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "cmd-ledger"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Reconcile the current truth and publish the change"
+      goal: "The state-layer, resident-daemon and nonfunctional pages, the state command reference and the lifecycle guide state the service, the protocol, the WAL, the snapshot, the fallback and the telemetry without over-claiming, and the release changeset lands."
+      criteria: ["AC-08", "AC-06", "AC-11"]
+      paths:
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-resident-daemon.md"
+        - "doc/spec/nonfunctional.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "doc/guides/change-lifecycle.md"
+        - {path: ".changeset/gh-489-state-service-minor.md", edit: "add"}
+        - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", edit: "add"}
+      steps:
+        - id: "PH-05-S01"
+          action: "Reconcile the state, daemon, nonfunctional and command pages and the lifecycle guide with the delivered service and add the current-truth test and the changeset"
+          verify: [{cite: "typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "cmd-state-contract"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ledger", spec: {argv: ["bun", "test", "tests/behaviour/state-ledger.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-torn", spec: {argv: ["bun", "test", "tests/behaviour/state-torn.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-control", spec: {argv: ["bun", "test", "tests/behaviour/control-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-state-contract", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
