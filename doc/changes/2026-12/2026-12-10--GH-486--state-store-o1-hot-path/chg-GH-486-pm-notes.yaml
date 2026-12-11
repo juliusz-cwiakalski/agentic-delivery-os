@@ -3,6 +3,18 @@ title: "State store hot path is O(ledger): append and reads parse all 49 MB unde
 branch: feat/GH-486/state-store-o1-hot-path
 milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
 notes:
   - text: "Intake. Ticket GH-486 is OPEN, labels `change`, milestone `M6: Efficient change delivery` (number 7). No change folder existed. Branch `feat/GH-486/state-store-o1-hot-path` created from the current main-tools tip 13dc5e284 (origin/main-tools at the same commit; the request named fa59063a, its parent and one commit behind the actual tip, so the tip is the base). Worktree was clean before branching."
     type: info
@@ -48,4 +60,13 @@ notes:
     date: "2026-12-11"
   - text: "Environment retro (GH-486). The lane worktree was reaped twice mid-run, each time because the worktree was clean: once during the first full battery and once during the runner's `pnpm check`. The reaper replaced it with a fresh detached worktree at main-tools, so recovery required re-attaching the branch and reinstalling node_modules. Cost: two full gate runs lost (~30 min each); branch commits were never at risk. Improvement: do not reap a clean worktree whose branch head is ahead of the base, or re-attach the existing branch instead of a detached main-tools checkout."
     type: retro
+    date: "2026-12-11"
+  - text: "Duplicate-writer incident on resume (2026-12-11). This worktree was recreated detached at main-tools 296b326 for the current lane, but the prior opencode session (pid 568122, 3 h 45 m old) survived with a deleted working directory and kept writing into the same path: it edited packages/cli/src/production.ts (the index opt-in fix), tests/fixtures/entrypoint/alias-baseline.json and this pm-notes file, and was running `jaiship commit GH-486` in this worktree when found. Two writers in one worktree would have raced the git index and the state fence, so the stale session was stopped (SIGTERM) after its cwd was confirmed deleted. Its substantive fix was kept and re-verified; its hand-typed phases block with fabricated 00:00:00Z completions was replaced by the canonical all-null block the pm-notes schema requires. Improvement: the reaper must terminate the session that owned a removed worktree, not only the directory."
+    type: retro
+    date: "2026-12-11"
+  - text: "Resume verification (2026-12-11). Branch feat/GH-486/state-store-o1-hot-path checked out at bbaea0142 on the recreated worktree. Evidence re-established read-only before any new write: `pnpm typecheck` green; the five cited suites state-ledger/state-torn/state-index/state-index-post-salvage/state-fence 53 pass; the two acceptance suites state-append-tail/state-verify plus the two new proofs state-append-latency/state-open-verify 16 pass; state-read-latency/state-batch-fence/state-concurrency/state-fence-wait/state-telemetry/state-spec-current-truth 14 pass. The inherited index opt-in fix was then proven by dispatch-attempts-scope and provider-alias-baseline (11 pass) and by a green typecheck run."
+    type: info
+    date: "2026-12-11"
+  - text: "Contract lint at resume: `jaiship lint change GH-486` failed `change.paths.unmodified` at work.phases[1].paths[5] because PH-02 declares packages/core/src/state/registry.ts and packages/core/src/state/blockers.ts as write paths but neither module needed a change — both read through `createArtifactBoundary`/`store.read` and append through `store.append`, so the boundary's new `readRecords(declaration.recordKeyPrefix)` serves them from the size-fresh index unchanged. PH-01-S02 also changed the `state` help summary without declaring the pinned fixture tests/fixtures/entrypoint/alias-baseline.json, which is now updated. One contract revision was delegated to @contract-author to align the work section with the delivered diff."
+    type: info
     date: "2026-12-11"
