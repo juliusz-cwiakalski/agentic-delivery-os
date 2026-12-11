@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
@@ -64,6 +64,8 @@ facts:
      check: {kind: "read", target: "packages/core/src/state/ledger.ts", observed: "`RECORD_FIELDS` is the six-field envelope, `CHECKSUM_HEX_LENGTH` is 16, `checksumOfPayload` is FNV-1a 64-bit over the canonical payload JSON, and `verifyLedger` enforces the terminal newline, framing, contiguous sequence and checksum"}}
   - {id: "VFACT-09", statement: "The bounded-tail verifier is a module-private helper in the store facade because the ledger module's export set is pinned by a structure invariant outside this change's declared paths; it reuses the existing ledger exports and adds none.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#verifyLedgerTail", observed: "`verifyLedgerTail` and its `TailVerification` verdict are module-private declarations in `packages/core/src/state/index.ts` and call the existing ledger exports `parseRecordLine` and `checksumOfPayload`, so `packages/core/src/state/ledger.ts` needs no change; that module's exact export set is pinned in `EXECUTABLE_ALLOWANCES[\"core/src/state/ledger.ts\"]` by `tests/structure/content-inventory.test.ts`, a structure test outside this change's declared paths"}}
+  - {id: "VFACT-10", statement: "The two artifact-boundary consumers need no change because the boundary passes its declaration's key prefix to the indexed read.",
+     check: {kind: "read", target: "packages/core/src/state/artifact-boundary.ts#createArtifactBoundary", observed: "`createArtifactBoundary(...).read()` calls `store.readRecords(declaration.recordKeyPrefix)`, so `packages/core/src/state/registry.ts` (lines 306, 353, 448) and `packages/core/src/state/blockers.ts` (lines 344, 401) already reach the size-fresh indexed read through the boundary and their `store.append` path is untouched; neither module is modified by this change and neither needs to be"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "May a read serve values without verifying the whole ledger?", choice: "Yes, from an index whose recorded ledger byte size equals the current ledger size; full verification is explicit and also runs on every index rebuild.",
