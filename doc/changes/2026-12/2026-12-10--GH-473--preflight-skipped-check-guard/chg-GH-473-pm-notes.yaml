@@ -17,6 +17,64 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      Gates, final head c1951e7fb (merged with main-tools 13dc5e2): `pnpm check`
+      reports 15461 pass / 3 fail in 2440 s, and all three failures are the
+      5 s default test bound, not assertions: TC-PRIVACY-008 (6488 ms),
+      TC-PRIVACY-020 (5601 ms) and TC-WIRE-002 (5005 ms). They run the
+      whole-tree privacy scan, which takes 6.6 s on this host (6361 tracked
+      files, 7 rules) while three sibling lanes (GH-486, GH-474, GH-473) run
+      concurrently at load ~9/16. The same three files pass 53/53 at
+      `--timeout 60000`, and the same code passed them in the pre-merge run
+      (15325/0) and the post-merge run (15463/1, that one failure being the
+      surface-map check this change then fixed). No assertion failed and no
+      file this change touches is involved; the host-load timeout is recorded,
+      never reported as a pass, and CI on dedicated runners is the authority.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Range lint gate on the final head: PASS — 41 commits in range, 0
+      offending, 0 distinct rules, mode none, base main-tools (explicit),
+      merge-base 13dc5e28480da5ccccaa0d1e2cf33acbca80f6ab, head
+      c1951e7fb589ee91dc00354239828b0eecb7b44e, commitlint
+      node_modules/.bin/commitlint (repository-local). The merge commit
+      `Merge commit '13dc5e2…' into fix/GH-473/…` is covered by commitlint's
+      default merge-commit ignore, so it lints clean.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Surface-map gate after the merge (GH-437, landed on main-tools, member of
+      the aggregate chain). `scripts/checks/surface-map.ts` reported three
+      unflagged surfaces of this diff: .changeset/** -> irreversible,
+      .opencode/agents/** -> protected-path, packages/cli/src/production.ts
+      -> thin-coverage. The propose read proposed exactly those from `path`.
+      Decision (PM, recorded): declare the three flags through
+      `contract classify GH-473 --confirm thin-coverage,irreversible,protected-path
+      --role pm` (contract revision 5) — this is the classification of this
+      diff and cannot forge the owner's signature, because `signedFlags` reads
+      only a revision-less `change.classified` appended by
+      `blockers answer --flag`. The protected-path owner gate was then published
+      (questions#1, `--owner owner --no-default`) so the sign-off stays the
+      owner's act and the merge stays gated. `scripts/checks/surface-map.ts`
+      now answers OK; `lint change` still reports `change.map.protected`
+      (RFIND-74) until the owner signs, which is the designed open-gate state,
+      not a bypass.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Sync before the PR tail. `jaiship sync GH-473` fetched main-tools, merged
+      13dc5e28480da5ccccaa0d1e2cf33acbca80f6ab into the change branch cleanly as
+      4b805f93a, then failed to land its own record (`state.write.failed`) under
+      state-lock contention. A re-run answered up-to-date and recorded
+      (baseRef main-tools, baseHead 13dc5e2, headBefore 4b805f93a,
+      consumed=false, recorded=true). A following sync attempt failed at load
+      with a stale `dist/` (the merge brought main-tools source); `pnpm build`
+      regenerated it and the CLI answered again. The merge itself is the
+      clean, non-overlapping one: main-tools changed production.ts outside
+      `gateVerdict`, and the prompts, guide and spec pages in sections this
+      change does not touch. No human-authored commit and no hand-edited event.
+    type: info
+    date: "2026-12-11"
+  - text: >-
       Gates environment note. The first full `pnpm check` (head 17005e7f1)
       failed only at tests/checks/changeset-precheck.test.ts TC-CHGSET-030: the
       hermetic fixture in tests/checks/changeset-support.ts commits with no
