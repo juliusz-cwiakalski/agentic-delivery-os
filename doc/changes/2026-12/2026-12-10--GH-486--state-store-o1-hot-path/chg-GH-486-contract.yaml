@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 21
-generatedBy: "contract add@0.1.0"
+revision: 22
+generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -211,11 +211,13 @@ work:
         - "packages/core/src/state/edge.ts"
         - "packages/core/src/state/index.ts"
         - "packages/core/src/state/driver/runtime-edge.ts"
+        - "packages/core/src/state/action-registry.ts"
         - "packages/core/src/contracts/state.ts"
         - "packages/core/src/app/queue.ts"
         - "packages/cli/src/entrypoint.ts"
         - "packages/cli/src/index.ts"
         - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/retro.ts"
         - "tests/fixtures/state/harness.ts"
         - {path: "tests/behaviour/state-batch-fence.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-telemetry.test.ts", edit: "add"}
@@ -252,6 +254,8 @@ work:
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/state/index.ts"
+            - "packages/core/src/state/action-registry.ts"
+            - "packages/cli/src/commands/retro.ts"
           verify: [{cite: "typecheck"}]
         - id: "PH-03-S05"
           action: "Prove concurrency, the single batch acquisition, the wait bound and the telemetry"
