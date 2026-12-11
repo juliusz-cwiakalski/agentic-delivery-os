@@ -326,7 +326,10 @@ export const createRetroActionRegistryPort = (store: StateStorePort): RetroActio
           kind: "state",
           code: read.error.code,
           consequence: "not_landed",
-          location: { path: read.error.location.path },
+          // Carry the full safe location (path plus the additive busy-envelope
+          // attempt/bound facts, GH-486 AC-06) rather than only the path, so
+          // the CLI can project the store's own refusal facts.
+          location: read.error.location,
         },
       };
     }
@@ -346,7 +349,9 @@ export const createRetroActionRegistryPort = (store: StateStorePort): RetroActio
             kind: "state",
             code: appended.error.code,
             consequence: "not_landed",
-            location: { path: appended.error.location.path },
+            // Full location: the fence refusal carries attempts and bound
+            // (GH-486 AC-06) and the CLI projects them additively.
+            location: appended.error.location,
           },
         };
   },
@@ -360,7 +365,7 @@ export const createRetroActionRegistryPort = (store: StateStorePort): RetroActio
             kind: "state",
             code: appended.error.code,
             consequence: "not_landed",
-            location: { path: appended.error.location.path },
+            location: appended.error.location,
           },
         };
   },

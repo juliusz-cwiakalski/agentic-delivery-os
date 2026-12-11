@@ -39,6 +39,19 @@ export type StateIndexRow = {
   readonly payload: string;
 };
 
+/**
+ * The disposable index's self-description (GH-486 DEC-03): the ledger byte size
+ * and header schema version it was projected from, plus the record count it
+ * holds. A read is served from the index only when the recorded byte size equals
+ * the ledger's current size and the schema matches; otherwise the index is
+ * rebuilt once from verified ledger truth.
+ */
+export type StateIndexMetadata = {
+  readonly ledgerBytes: number;
+  readonly schemaVersion: string;
+  readonly recordCount: number;
+};
+
 /** The integrity classes a read performs; exported for evidence assembly. */
 export type StateVerificationSet = readonly StateVerificationClass[];
 
@@ -52,6 +65,16 @@ export interface StateRuntimeEdge {
   now(): number;
   exists(path: string): boolean;
   readText(path: string): string;
+  /**
+   * Read at most `maxBytes` from the end of the file (GH-486 DEC-02). A file
+   * smaller than the window is read whole; an absent file reads as empty. The
+   * bounded window is what keeps an append independent of ledger history.
+   */
+  readTail(path: string, maxBytes: number): string;
+  /** The file's byte size; 0 when the file does not exist (index staleness). */
+  byteSize(path: string): number;
+  /** Synchronous sleep through the injected runtime (bounded fence wait). */
+  sleep(milliseconds: number): void;
   writeFile(path: string, text: string): void;
   appendFile(path: string, text: string): void;
   /** Exclusive create (`wx`); returns false when the path already exists. */
@@ -77,6 +100,29 @@ export interface StateRuntimeEdge {
   indexAvailable(): boolean;
   /** Returns derived rows, or undefined when the index is missing/unreadable. */
   indexRead(path: string): readonly StateIndexRow[] | undefined;
-  indexWrite(path: string, rows: readonly StateIndexRow[]): void;
+  /**
+   * The index's recorded self-description, or undefined when the index is
+   * absent, unreadable, or was written before the metadata existed (DEC-03).
+   */
+  indexMetadataRead(path: string): StateIndexMetadata | undefined;
+  /**
+   * Derived rows for the given keys, ordered by sequence; undefined when the
+   * index is missing/unreadable. An empty key set reads no row.
+   */
+  indexReadKeys(path: string, keys: readonly string[]): readonly StateIndexRow[] | undefined;
+  /**
+   * Derived rows whose key carries `prefix`, ordered by sequence; undefined when
+   * the index is missing/unreadable. This is what keeps a history consumer's
+   * read scoped to its own key family (DEC-03, API-2).
+   */
+  indexReadPrefix(path: string, prefix: string): readonly StateIndexRow[] | undefined;
+  /** Writes the whole index (rows plus metadata) atomically. */
+  indexWrite(path: string, rows: readonly StateIndexRow[], metadata: StateIndexMetadata): void;
+  /**
+   * Appends one row and updates the metadata in an existing index atomically.
+   * Best-effort maintenance after a landed append; a failure leaves the index
+   * stale so the next read rebuilds it.
+   */
+  indexAppend(path: string, row: StateIndexRow, metadata: StateIndexMetadata): void;
   indexRemove(path: string): void;
 }

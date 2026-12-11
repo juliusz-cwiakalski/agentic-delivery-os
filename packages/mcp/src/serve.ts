@@ -339,6 +339,16 @@ export type ServeState =
   | { readonly ok: false; readonly code: string };
 
 /**
+ * The read/index driver the MCP composition selects (GH-486 PH-02): the
+ * size-fresh SQLite index when the runtime provides a binding, the verified scan
+ * otherwise. Both answer the same port; only the read cost differs.
+ */
+const productionStateOptions = (edge: ReturnType<typeof createNodeStateEdge>) =>
+  edge.indexAvailable()
+    ? ({ driver: "sqlite", edge } as const)
+    : ({ driver: "jsonl", edge } as const);
+
+/**
  * Compose the MCP store and its owner-hold read over the one policy (GH-288 F-6).
  *
  * This is the seam the parity suite drives in process: the same checkout, the
@@ -368,7 +378,7 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory: roots.projectRoot,
     },
-    { driver: "jsonl", edge: createNodeStateEdge() },
+    productionStateOptions(createNodeStateEdge()),
   );
   const readOwnerHold = (): OwnerHoldFact => {
     const marker = readOwnerHoldMarker(

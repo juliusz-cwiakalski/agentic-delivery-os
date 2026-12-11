@@ -529,6 +529,7 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
@@ -728,6 +729,44 @@ const CHANGE_REF_GRAMMAR = new RegExp(QUEUE_REF_PATTERN, "u");
 /** The work-item number a ref carries, or `undefined` when it is not a ref. */
 const changeRefNumberOf = (ref: string): string | undefined =>
   CHANGE_REF_GRAMMAR.test(ref) ? ref.slice(ref.lastIndexOf("-") + 1) : undefined;
+
+/** The commands whose state read is served from the size-fresh index (AC-02). */
+const INDEXED_READ_COMMANDS: ReadonlySet<string> = new Set(["workflow", "brief"]);
+
+/** Whether this invocation's store opts into the size-fresh indexed driver. */
+const indexedInvokingCommand = (command: string | undefined): boolean =>
+  command !== undefined && INDEXED_READ_COMMANDS.has(command);
+
+/**
+ * The read/index driver a production composition selects (GH-486 PH-02): the
+ * size-fresh SQLite index when the composition opts in and the runtime provides
+ * a binding, the verified scan otherwise. Both answer the same port; only the
+ * read cost differs.
+ *
+ * Only the hot-read commands (`workflow status`, `brief change`) opt in: their
+ * first read may build the disposable index, which is what keeps the AC-02 read
+ * under its latency bound. Every other command, and the project, member and
+ * host-index stores, stay on the verified scan, so a read-only command writes no
+ * index file and keeps its read-only invariant.
+ *
+ * The optional `fenceWaitMs` and `telemetry` are the invoking-store facts the
+ * entrypoint's invocation fact injects (GH-486 AC-06/AC-07); every other
+ * composition call passes neither and keeps the delivered default.
+ */
+const productionStateOptions = (
+  edge: ReturnType<typeof createNodeStateEdge>,
+  additions: {
+    readonly indexed?: boolean;
+    readonly fenceWaitMs?: number;
+    readonly telemetry?: (entry: StateTelemetryEntry) => void;
+  } = {},
+) => ({
+  driver:
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -3010,6 +3049,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     }
 
+    // The invoking store's host-local telemetry artifact (GH-486 AC-07, DEC-06):
+    // an append-only file beside the ledger, never a ledger record and never a
+    // command outcome. A missing or unwritable path is swallowed by the sink.
+    const telemetryArtifactPath = `${stateDirectory}/telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const telemetrySink = (entry: StateTelemetryEntry): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          telemetryArtifactPath,
+          `${JSON.stringify({
+            command: invocation?.command ?? "unknown",
+            recordedAt: nowIso(),
+            ...entry,
+          })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
     const openedStore = createStateStore(
       {
         level: "local",
@@ -3018,7 +3077,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         schemaVersion: STATE_SCHEMA_VERSION,
         stateDirectory,
       },
-      { driver: "jsonl", edge: createNodeStateEdge() },
+      productionStateOptions(createNodeStateEdge(), {
+        indexed: indexedInvokingCommand(invocation?.command),
+        ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
+        telemetry: telemetrySink,
+      }),
     );
     const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
 
@@ -7567,7 +7630,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: stateLocation,
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const ledger = readDispatchHandover(projectStore);
       if (!ledger.ok) {
@@ -8215,7 +8278,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: projectStateRoot(hostRoot, member.repoKey),
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const composition: QueueComposition = withRepositoryBinding(
         {
@@ -10355,6 +10418,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       review: reviewRuntime,
       obligation: obligationRuntime,
       state: {
+        store,
         repairedBy: "pm",
         readFile: (path) => {
           try {
@@ -10848,7 +10912,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               schemaVersion: STATE_SCHEMA_VERSION,
               stateDirectory: stateLocation,
             },
-            { driver: "jsonl", edge: createNodeStateEdge() },
+            productionStateOptions(createNodeStateEdge()),
           ),
         readOwnerHold,
         // R59: the board passes each listed project's own store into the join,

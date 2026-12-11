@@ -16,6 +16,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -59,6 +60,55 @@ type SqliteModule = {
 const INDEX_TABLE =
   "CREATE TABLE IF NOT EXISTS records (sequence INTEGER PRIMARY KEY, " +
   "key TEXT NOT NULL, kind TEXT NOT NULL, checksum TEXT NOT NULL, payload TEXT NOT NULL)";
+
+/** The index's one-row self-description table (GH-486 DEC-03). */
+const INDEX_META_TABLE =
+  "CREATE TABLE IF NOT EXISTS index_meta (id INTEGER PRIMARY KEY CHECK (id = 0), " +
+  "ledger_bytes INTEGER NOT NULL, schema_version TEXT NOT NULL, record_count INTEGER NOT NULL)";
+
+/**
+ * The disposable key index (GH-486 AC-02, API-2): key and key-prefix reads are
+ * served from a BINARY range over `key`, so their cost is O(result) instead of
+ * a scan of every row. A rebuild recreates it; no migration exists.
+ */
+const INDEX_KEY_INDEX = "CREATE INDEX IF NOT EXISTS records_key ON records(key)";
+
+/**
+ * The exclusive upper bound of a BINARY prefix range over Unicode code points.
+ * UTF-8 preserves code-point order, so `key >= prefix AND key < bound` selects
+ * exactly the keys that start with `prefix`. `undefined` means no finite bound
+ * (an empty or all-maximum prefix), which the caller reads as an open range.
+ */
+const prefixUpperBound = (prefix: string): string | undefined => {
+  const points = Array.from(prefix);
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const point = points[index]?.codePointAt(0);
+    if (point === undefined) continue;
+    if (point >= 0x10ffff) continue;
+    let next = point + 1;
+    // Surrogates are not valid scalar values; skip the block.
+    if (next >= 0xd800 && next <= 0xdfff) next = 0xe000;
+    return `${points.slice(0, index).join("")}${String.fromCodePoint(next)}`;
+  }
+  return undefined;
+};
+
+const INDEX_SELECT = "SELECT sequence, key, kind, checksum, payload FROM records";
+
+/** Map one raw database row to the projected index row shape. */
+const toIndexRow = (row: unknown): StateIndexRow => {
+  const candidate = row as Partial<Record<keyof StateIndexRow, unknown>>;
+  return {
+    sequence: Number(candidate.sequence),
+    key: String(candidate.key),
+    kind: String(candidate.kind),
+    checksum: String(candidate.checksum),
+    payload: String(candidate.payload),
+  };
+};
+
+const toIndexRows = (rows: readonly unknown[]): readonly StateIndexRow[] =>
+  rows.map((row) => toIndexRow(row));
 
 const loadSqlite = (): SqliteModule | undefined => {
   // TDR-0004: prefer Bun's built-in, fall back to Node's built-in. A runtime
@@ -144,6 +194,35 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
   now: () => Date.now(),
   exists: (path) => existsSync(path),
   readText: (path) => readFileSync(path, "utf8"),
+  readTail: (path, maxBytes) => {
+    if (maxBytes <= 0 || !existsSync(path)) return "";
+    const size = statSync(path).size;
+    if (size <= maxBytes) return readFileSync(path, "utf8");
+    const descriptor = openSync(path, "r");
+    try {
+      const buffer = Buffer.alloc(maxBytes);
+      let offset = 0;
+      while (offset < maxBytes) {
+        const read = readSync(
+          descriptor,
+          buffer,
+          offset,
+          maxBytes - offset,
+          size - maxBytes + offset,
+        );
+        if (read <= 0) break;
+        offset += read;
+      }
+      return buffer.subarray(0, offset).toString("utf8");
+    } finally {
+      closeSync(descriptor);
+    }
+  },
+  byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
+  sleep: (milliseconds) => {
+    if (milliseconds <= 0) return;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+  },
   writeFile: (path, text) => {
     writeGuarded(() => writeFileSync(path, text));
     ensureMode(path, "file");
@@ -212,26 +291,77 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
     const database = openDatabase(path);
     if (database === undefined) return undefined;
     try {
-      const rows = database
-        .prepare("SELECT sequence, key, kind, checksum, payload FROM records ORDER BY sequence")
-        .all();
-      return rows.map((row) => {
-        const candidate = row as Partial<Record<keyof StateIndexRow, unknown>>;
-        return {
-          sequence: Number(candidate.sequence),
-          key: String(candidate.key),
-          kind: String(candidate.kind),
-          checksum: String(candidate.checksum),
-          payload: String(candidate.payload),
-        };
-      });
+      const rows = database.prepare(`${INDEX_SELECT} ORDER BY sequence`).all();
+      return toIndexRows(rows);
     } catch {
       return undefined;
     } finally {
       database.close();
     }
   },
-  indexWrite: (path, rows) =>
+  indexMetadataRead: (path) => {
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const rows = database
+        .prepare("SELECT ledger_bytes, schema_version, record_count FROM index_meta WHERE id = 0")
+        .all();
+      const first = rows[0];
+      if (first === undefined) return undefined;
+      const candidate = first as Partial<{
+        ledger_bytes: unknown;
+        schema_version: unknown;
+        record_count: unknown;
+      }>;
+      return {
+        ledgerBytes: Number(candidate.ledger_bytes),
+        schemaVersion: String(candidate.schema_version),
+        recordCount: Number(candidate.record_count),
+      };
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexReadKeys: (path, keys) => {
+    if (keys.length === 0) return [];
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const placeholders = keys.map(() => "?").join(", ");
+      const rows = database
+        .prepare(`${INDEX_SELECT} WHERE key IN (${placeholders}) ORDER BY sequence`)
+        .all(...keys);
+      return toIndexRows(rows);
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexReadPrefix: (path, prefix) => {
+    if (!existsSync(path)) return undefined;
+    const database = openDatabase(path);
+    if (database === undefined) return undefined;
+    try {
+      const bound = prefixUpperBound(prefix);
+      const rows =
+        bound === undefined
+          ? database.prepare(`${INDEX_SELECT} WHERE key >= ? ORDER BY sequence`).all(prefix)
+          : database
+              .prepare(`${INDEX_SELECT} WHERE key >= ? AND key < ? ORDER BY sequence`)
+              .all(prefix, bound);
+      return toIndexRows(rows);
+    } catch {
+      return undefined;
+    } finally {
+      database.close();
+    }
+  },
+  indexWrite: (path, rows, metadata) =>
     writeGuarded(() => {
       const temporary = `${path}.tmp`;
       rmSync(temporary, { force: true });
@@ -239,7 +369,14 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       if (database === undefined) throw new Error("no sqlite binding");
       try {
         database.exec(INDEX_TABLE);
+        database.exec(INDEX_META_TABLE);
+        database.exec(INDEX_KEY_INDEX);
         database.exec("BEGIN");
+        database
+          .prepare(
+            "INSERT INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+          )
+          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
         const insert = database.prepare(
           "INSERT INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
         );
@@ -252,6 +389,38 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       }
       ensureMode(temporary, "file");
       renameSync(temporary, path);
+      ensureMode(path, "file");
+    }),
+  indexAppend: (path, row, metadata) =>
+    writeGuarded(() => {
+      const database = openDatabase(path);
+      if (database === undefined) throw new Error("no sqlite binding");
+      try {
+        database.exec(INDEX_TABLE);
+        database.exec(INDEX_META_TABLE);
+        database.exec(INDEX_KEY_INDEX);
+        database.exec("BEGIN");
+        database
+          .prepare(
+            "INSERT OR REPLACE INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
+          )
+          .run(row.sequence, row.key, row.kind, row.checksum, row.payload);
+        database
+          .prepare(
+            "INSERT OR REPLACE INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+          )
+          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
+        database.exec("COMMIT");
+      } catch (error) {
+        try {
+          database.exec("ROLLBACK");
+        } catch {
+          // Best effort: a failed rollback leaves the index stale, never truth.
+        }
+        throw error;
+      } finally {
+        database.close();
+      }
       ensureMode(path, "file");
     }),
   indexRemove: (path) => rmSync(path, { force: true }),

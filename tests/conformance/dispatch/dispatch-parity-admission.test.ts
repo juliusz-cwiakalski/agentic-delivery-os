@@ -123,7 +123,11 @@ describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surf
 });
 
 describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit 2", () => {
-  test("the durable fence holder is never released: state kind, bounded wait, zero records", async () => {
+  // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts); the
+  // held fence is waited out for the whole bound before the refusal lands.
+  test("the durable fence holder is never released: state kind, bounded wait, zero records", {
+    timeout: 180_000,
+  }, async () => {
     const h = createParityHarness({ label: "admit-persistent-contention" });
     try {
       h.holdFence();

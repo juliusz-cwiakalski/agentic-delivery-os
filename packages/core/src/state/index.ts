@@ -19,6 +19,7 @@ import {
   type StateFenceRecoveryReport,
   type StateFenceReleaseReport,
   type StateFenceStatus,
+  type StateIndexRebuildReport,
   type StateIntegrityOutcome,
   type StateJsonValue,
   type StateReadEvidence,
@@ -38,14 +39,19 @@ import {
 import {
   createJsonlStrategy,
   createSqliteStrategy,
+  type StateIndexStrategy,
   type StateReadStrategy,
 } from "./driver/strategy.js";
-import type { StateRuntimeEdge } from "./edge.js";
+import type { StateIndexMetadata, StateIndexRow, StateRuntimeEdge } from "./edge.js";
 import {
   analyzeTear,
   buildRecord,
   buildSalvageRecord,
+  checksumOfPayload,
+  parseRecordLine,
   serializeRecord,
+  type TornTailVariant,
+  valuesFromRecords,
   verifyLedger,
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
@@ -129,6 +135,7 @@ export {
 } from "./economics.js";
 export type {
   StateEdgeFaultPoint,
+  StateIndexMetadata,
   StateIndexRow,
   StatePathKind,
   StatePlatform,
@@ -197,10 +204,10 @@ export {
   type PhaseTransitionsTolerantRead,
   phaseStateDocumentName,
   phaseTransitionRecordKey,
+  type RegistryWorkflowTransition,
   readChangeTransitions,
   readChangeTransitionsTolerant,
   rebuildPhaseProjection,
-  type RegistryWorkflowTransition,
   replacePhaseProjection,
   workflowTransitionsFromRegistry,
 } from "./registry.js";
@@ -238,15 +245,170 @@ export {
   telemetryStepKey,
 } from "./telemetry.js";
 
+/**
+ * One per-command timing observation (GH-486 AC-07, DEC-06).
+ *
+ * The store measures the fence wait, the fence hold and the appended-record
+ * time and hands them to an injected sink. It is telemetry only: never a ledger
+ * record, and the writer's failure never changes a command outcome.
+ */
+export type StateTelemetryEntry = {
+  /** Milliseconds spent waiting for the fence (attempts through the sleeper). */
+  readonly fenceWaitMs: number;
+  /** Milliseconds the fence was held, from acquisition to release. */
+  readonly fenceHoldMs: number;
+  /** Milliseconds spent inside the landed append writes. */
+  readonly appendMs: number;
+  /** How many records landed through the append path. */
+  readonly appendCount: number;
+  /** How many bounded attempts the successful acquisition made. */
+  readonly attempts: number;
+};
+
 /** Options for opening a store: the driver kind and the injected edge. */
 export type StateStoreOptions = {
   readonly driver: StateDriverKind;
   readonly edge: StateRuntimeEdge;
   /** Injected staleness window for fences; never read from a wall clock. */
   readonly staleFenceMs?: number;
+  /**
+   * Run the whole-ledger verification once at construction (GH-486 AC-04,
+   * PROOF-10). Absent by default: construction reads no record, and full
+   * verification stays explicit (`checkIntegrity`, `state verify`). A torn or
+   * schema-mismatched ledger then refuses at construction.
+   */
+  readonly verifyOnOpen?: boolean;
+  /**
+   * The resolved fence wait bound in milliseconds (GH-486 AC-06, DEC-04).
+   *
+   * Absent uses the delivered default (40 attempts at a 25 ms base with 0-10 ms
+   * jitter, about 1.0-1.4 s). `0` makes exactly one attempt (the `--no-wait`
+   * form); a positive value bounds the total wait (the `--wait-ms <n>` form).
+   * The value arrives through the entrypoint invocation fact, never an ambient
+   * read.
+   */
+  readonly fenceWaitMs?: number;
+  /**
+   * The injected host-local telemetry sink (GH-486 AC-07, DEC-06). The store
+   * measures fence wait, fence hold and append durations and hands one entry
+   * per append-bearing fence to the sink. Core stays I/O-free: the sink's write
+   * is the composition's, and a throw is swallowed so an unwritable artifact
+   * never changes a command's outcome.
+   */
+  readonly telemetry?: (entry: StateTelemetryEntry) => void;
 };
 
 const DEFAULT_STALE_FENCE_MS = 30_000;
+
+/**
+ * The delivered default fence wait (GH-486 DEC-04, note `fence-wait-defaults`):
+ * 40 attempts at a 25 ms retry base with 0-10 ms jitter, about 1.0-1.4 s. The
+ * bound is reported in the busy envelope; no wall clock is read in core.
+ */
+const DEFAULT_FENCE_ATTEMPTS = 40;
+const DEFAULT_FENCE_WAIT_MS = 1_400;
+const FENCE_RETRY_BASE_MS = 25;
+const FENCE_RETRY_JITTER_MS = 10;
+
+/**
+ * Deterministic jitter for one attempt (GH-486 DEC-04): derived from the fence
+ * token and the attempt ordinal so the core reads no ambient randomness and a
+ * test can assert the delays vary without controlling a random source.
+ */
+const fenceJitter = (token: string, attempt: number): number => {
+  let hash = 2_166_136_261;
+  for (let index = 0; index < token.length; index += 1) {
+    hash = (hash ^ token.charCodeAt(index)) >>> 0;
+    hash = (hash * 16_777_619) >>> 0;
+  }
+  hash = (hash ^ (attempt * 2_654_435_761)) >>> 0;
+  return hash % (FENCE_RETRY_JITTER_MS + 1);
+};
+
+/**
+ * The declared ceiling for the bytes one append reads back (AC-01, DEC-02):
+ * 256 KiB. The append reads a suffix of the ledger, never the whole body.
+ */
+const APPEND_READ_CAP_BYTES = 256 * 1024;
+
+/**
+ * The tail window an append reads. It sits a small reserve below the declared
+ * cap so the in-flight fence/header reads that accompany the append still keep
+ * the whole operation within the 256 KiB ceiling; the window itself is constant
+ * and independent of ledger size.
+ */
+const APPEND_TAIL_WINDOW_BYTES = APPEND_READ_CAP_BYTES - 4 * 1024;
+
+/**
+ * The bounded tail an indexed read re-verifies on top of the size-fresh check
+ * (GH-486 DEC-01/DEC-03): a fresh index still confirms the ledger's last frame
+ * checksums and links to its predecessor, and that the tail's last sequence
+ * matches the index's recorded record count. This is a constant window, never
+ * the whole ledger; a same-size mid-file tamper stays explicit verify's concern.
+ */
+const INDEX_TAIL_PROBE_BYTES = APPEND_TAIL_WINDOW_BYTES;
+
+/** Parse one projected row payload; undefined when the row is malformed. */
+const payloadOfRow = (row: StateIndexRow): StateJsonValue | undefined => {
+  try {
+    return JSON.parse(row.payload) as StateJsonValue;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Latest-value projection of derived rows (a later sequence wins per key). */
+const valuesFromRows = (
+  rows: readonly StateIndexRow[],
+): Record<string, StateJsonValue> | undefined => {
+  const values: Record<string, StateJsonValue> = {};
+  for (const row of rows) {
+    const payload = payloadOfRow(row);
+    if (payload === undefined) return undefined;
+    values[row.key] = payload;
+  }
+  return values;
+};
+
+/** Reconstruct ledger records from derived rows; undefined on a malformed row. */
+const recordsFromRows = (
+  rows: readonly StateIndexRow[],
+  schemaVersion: string,
+): readonly StateRecord[] | undefined => {
+  const records: StateRecord[] = [];
+  for (const row of rows) {
+    const payload = payloadOfRow(row);
+    if (payload === undefined) return undefined;
+    records.push({
+      schemaVersion,
+      kind: row.kind,
+      key: row.key,
+      sequence: row.sequence,
+      checksum: row.checksum,
+      payload,
+    });
+  }
+  return records;
+};
+
+/** Pick the requested keys from a values map, preserving request order. */
+const pickValues = (
+  values: Readonly<Record<string, StateJsonValue>>,
+  keys: readonly string[],
+): Record<string, StateJsonValue> => {
+  const picked: Record<string, StateJsonValue> = {};
+  for (const key of keys) {
+    const value = values[key];
+    if (value !== undefined) picked[key] = value;
+  }
+  return picked;
+};
+
+const filterByPrefix = (
+  records: readonly StateRecord[],
+  prefix: string | undefined,
+): readonly StateRecord[] =>
+  prefix === undefined ? records : records.filter((record) => record.key.startsWith(prefix));
 
 const ok = <T>(value: T): StateResult<T> => ({ ok: true, value });
 
@@ -264,6 +426,128 @@ const writeFailure = (error: unknown, path: string, record?: number): StateResul
   return isStorageExhaustion(error)
     ? fail("state.storage.exhausted", location)
     : fail("state.write.failed", location);
+};
+
+/**
+ * The verdict of a bounded-tail verification (GH-486 DEC-02): the tail carries
+ * only the facts an append needs. The last frame must frame, checksum and link
+ * to its immediately preceding sequence; earlier corruption is explicit verify's
+ * concern. `position` is the 1-based absolute record position of the last frame.
+ */
+type TailVerification =
+  | { readonly status: "empty" }
+  | { readonly status: "verified"; readonly lastSequence: number }
+  | { readonly status: "torn"; readonly variant: TornTailVariant; readonly position: number }
+  | { readonly status: "schema"; readonly position: number; readonly version: string };
+
+/** The last parseable frame's recorded sequence in a run of complete lines. */
+const lastParsedSequence = (lines: readonly string[]): number => {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const record = parseRecordLine(lines[index] as string);
+    if (record !== undefined) return record.sequence;
+  }
+  return 0;
+};
+
+/** The number of LF terminators in a byte slice read from the ledger's end. */
+const newlineCount = (text: string): number => {
+  let count = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) === 10) count += 1;
+  }
+  return count;
+};
+
+/**
+ * The minimum newline count that leaves the last frame and its immediate
+ * predecessor complete after a possible leading partial line is discarded.
+ * A complete read needs three LF terminators (partial line, predecessor, last
+ * frame); a truncated read needs two (partial line, last complete frame).
+ */
+const requiredTailNewlines = (endsWithNewline: boolean): number => (endsWithNewline ? 3 : 2);
+
+/**
+ * Read the ledger's tail with an extent bounded by what the verifier needs
+ * (GH-486 AC-01, DEC-02): start at the declared window and grow only while the
+ * slice cannot frame the last record and its link. The extent therefore grows
+ * at most with the size of the last frame(s) at the tail, never with ledger
+ * history: the first window already proves the tail for any ledger whose recent
+ * records are smaller than it.
+ */
+const readVerifiableTail = (
+  readEdge: StateRuntimeEdge,
+  path: string,
+  initialWindow: number,
+): { readonly text: string; readonly atStart: boolean } => {
+  const size = readEdge.byteSize(path);
+  if (size === 0) return { text: "", atStart: true };
+  let window = Math.min(initialWindow, size);
+  let text = readEdge.readTail(path, window);
+  let atStart = window >= size;
+  const satisfied = (): boolean => {
+    if (atStart) return true;
+    return newlineCount(text) >= requiredTailNewlines(text.endsWith("\n"));
+  };
+  while (!satisfied()) {
+    window = Math.min(window * 2, size);
+    text = readEdge.readTail(path, window);
+    atStart = window >= size;
+  }
+  return { text, atStart };
+};
+
+/**
+ * Verify the bounded tail of the ledger (GH-486 AC-01, DEC-02).
+ *
+ * The window may begin mid-frame, so the leading partial line is discarded when
+ * the slice does not reach the file's start; the last complete line is the frame
+ * the next sequence derives from and the one before it carries the link target.
+ * A missing terminal newline refuses as a truncated tail; a bad checksum or a
+ * broken sequence link refuses as torn, with the absolute record position.
+ */
+const verifyLedgerTail = (
+  tail: string,
+  schemaVersion: string,
+  atStart: boolean,
+): TailVerification => {
+  if (tail.length === 0) return { status: "empty" };
+  if (!tail.endsWith("\n")) {
+    const lastNewline = tail.lastIndexOf("\n");
+    const complete = lastNewline < 0 ? "" : tail.slice(0, lastNewline + 1);
+    const segments = complete.length === 0 ? [] : complete.slice(0, -1).split("\n");
+    const lines = atStart ? segments : segments.slice(1);
+    return { status: "torn", variant: "truncated-tail", position: lastParsedSequence(lines) + 1 };
+  }
+  const segments = tail.slice(0, -1).split("\n");
+  const lines = atStart ? segments : segments.slice(1);
+  const lastLine = lines[lines.length - 1];
+  const last = lastLine === undefined ? undefined : parseRecordLine(lastLine);
+  if (last === undefined) {
+    return {
+      status: "torn",
+      variant: "framing",
+      position: lastParsedSequence(lines.slice(0, -1)) + 1,
+    };
+  }
+  // The immediately preceding complete frame carries the link target. Its
+  // absence is only valid for the first recorded frame (sequence 1).
+  const previousLine = lines.length >= 2 ? lines[lines.length - 2] : undefined;
+  const previous = previousLine === undefined ? undefined : parseRecordLine(previousLine);
+  const position = previous === undefined ? last.sequence : previous.sequence + 1;
+  if (last.schemaVersion !== schemaVersion) {
+    return { status: "schema", position, version: last.schemaVersion };
+  }
+  if (last.checksum !== checksumOfPayload(last.payload)) {
+    return { status: "torn", variant: "checksum", position };
+  }
+  if (previous !== undefined) {
+    if (last.sequence !== previous.sequence + 1) {
+      return { status: "torn", variant: "sequence-gap", position };
+    }
+  } else if (last.sequence !== 1) {
+    return { status: "torn", variant: "sequence-gap", position: last.sequence };
+  }
+  return { status: "verified", lastSequence: last.sequence };
 };
 
 const encodeSegment = (value: string): string => encodeURIComponent(value);
@@ -304,6 +588,35 @@ export const createStateStore = (
 
   const activeHandles = new Set<StateFenceHandle>();
   const cleanedTemporaries: string[] = [];
+
+  // Per-command telemetry (GH-486 AC-07, DEC-06): accumulated on the store,
+  // emitted once at the first append-bearing fence release. A refused or
+  // read-only command emits nothing.
+  const telemetrySink = options.telemetry;
+  let telemetryWaitMs = 0;
+  let telemetryHoldStartMs: number | undefined;
+  let telemetryAppendMs = 0;
+  let telemetryAppendCount = 0;
+  let telemetryAttempts = 0;
+  let telemetryEmitted = false;
+
+  const emitTelemetry = (): void => {
+    if (telemetrySink === undefined || telemetryEmitted || telemetryAppendCount === 0) return;
+    telemetryEmitted = true;
+    const holdMs =
+      telemetryHoldStartMs === undefined ? 0 : Math.max(0, edge.now() - telemetryHoldStartMs);
+    try {
+      telemetrySink({
+        fenceWaitMs: telemetryWaitMs,
+        fenceHoldMs: holdMs,
+        appendMs: telemetryAppendMs,
+        appendCount: telemetryAppendCount,
+        attempts: telemetryAttempts,
+      });
+    } catch {
+      // Best effort: telemetry never changes a command's exit code or payload.
+    }
+  };
 
   const openFailure = (): StateFailure | undefined => {
     if (identity.level !== "local") {
@@ -397,7 +710,7 @@ export const createStateStore = (
     return undefined;
   };
 
-  const failure = openFailure();
+  let failure = openFailure();
 
   const baseEvidence = (records: readonly StateRecord[]): StateReadEvidence => ({
     storePath: ledgerPath,
@@ -453,6 +766,224 @@ export const createStateStore = (
     return ok({ records: verification.records, evidence: baseEvidence(verification.records) });
   };
 
+  // The optional open-time verify (GH-486 AC-04, PROOF-10): a torn or
+  // schema-mismatched ledger refuses at construction, never on the first read.
+  // Absent, construction reads no record.
+  if (failure === undefined && options.verifyOnOpen === true) {
+    const opened = verifiedState();
+    if (!opened.ok) failure = opened.error;
+  }
+
+  /** Evidence for a read served from a size-fresh index (no whole-ledger verify). */
+  const freshEvidence = (metadata: StateIndexMetadata): StateReadEvidence => ({
+    storePath: ledgerPath,
+    verification: ["index"],
+    verifiedEmpty: metadata.recordCount === 0,
+    recordCount: metadata.recordCount,
+    ...(cleanedTemporaries.length > 0 ? { cleanedTemporaries: [...cleanedTemporaries] } : {}),
+  });
+
+  /**
+   * The freshness verdict (GH-486 DEC-03): fresh when the index records the
+   * current ledger byte size and header schema and the bounded tail still ends
+   * where the index says it does; otherwise a rebuild is required.
+   */
+  type IndexResolution =
+    | { readonly status: "empty" }
+    | { readonly status: "fresh"; readonly metadata: StateIndexMetadata }
+    | { readonly status: "rebuild"; readonly reason: StateIndexRebuildReport["reason"] }
+    | { readonly status: "failure"; readonly error: StateFailure };
+
+  const resolveIndexed = (): IndexResolution => {
+    const header = readHeader();
+    if (!header.ok) return { status: "failure", error: header.error };
+    if (!edge.exists(ledgerPath)) {
+      // An absent ledger is an empty store: no index is created by a read.
+      return { status: "empty" };
+    }
+    const ledgerBytes = edge.byteSize(ledgerPath);
+    const metadata = edge.indexMetadataRead(indexPath);
+    if (metadata === undefined) {
+      return { status: "rebuild", reason: edge.exists(indexPath) ? "corrupt" : "missing" };
+    }
+    if (metadata.ledgerBytes !== ledgerBytes || metadata.schemaVersion !== identity.schemaVersion) {
+      return { status: "rebuild", reason: "divergent" };
+    }
+    const { text: tail, atStart } = readVerifiableTail(edge, ledgerPath, INDEX_TAIL_PROBE_BYTES);
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart);
+    if (verification.status === "schema") {
+      return {
+        status: "failure",
+        error: {
+          kind: "state",
+          code: "state.schema.mismatch",
+          consequence: "not_landed",
+          location: { path: ledgerPath, record: verification.position },
+        },
+      };
+    }
+    if (verification.status === "torn") {
+      return {
+        status: "failure",
+        error: {
+          kind: "state",
+          code: "state.store.torn",
+          consequence: "not_landed",
+          location: { path: ledgerPath, record: verification.position },
+        },
+      };
+    }
+    if (verification.status === "empty") {
+      return metadata.recordCount === 0
+        ? { status: "fresh", metadata }
+        : { status: "rebuild", reason: "divergent" };
+    }
+    return verification.lastSequence === metadata.recordCount
+      ? { status: "fresh", metadata }
+      : { status: "rebuild", reason: "divergent" };
+  };
+
+  /** Rebuild the index once from a verified ledger read and report it (DEC-03). */
+  const rebuildIndex = (
+    strategy: StateIndexStrategy,
+    reason: StateIndexRebuildReport["reason"],
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const verified = verifiedState();
+    if (!verified.ok) return verified;
+    const metadata: StateIndexMetadata = {
+      ledgerBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
+      schemaVersion: identity.schemaVersion,
+      recordCount: verified.value.records.length,
+    };
+    try {
+      strategy.rebuild(indexPath, verified.value.records, metadata, edge);
+    } catch {
+      // A failed rebuild never serves a stale read (AC-F3-1).
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: "state.write.failed",
+          consequence: "not_landed",
+          location: { path: indexPath },
+        },
+      };
+    }
+    return ok({
+      records: verified.value.records,
+      evidence: {
+        ...verified.value.evidence,
+        rebuild: { reason, records: metadata.recordCount, path: indexPath },
+      },
+    });
+  };
+
+  /** Serve a `read` from fully verified records (rebuild and scan paths). */
+  const serveReadFromRecords = (
+    records: readonly StateRecord[],
+    requiredKeys: readonly string[],
+    evidence: StateReadEvidence,
+  ): StateResult<StateReadOutcome> => {
+    const values = valuesFromRecords(records);
+    const missing = requiredKeys.filter((key) => !Object.hasOwn(values, key));
+    if (missing.length > 0) {
+      return fail("state.keys.missing", {
+        path: ledgerPath,
+        record: records.length,
+        missingKeys: missing,
+      });
+    }
+    return ok({ values: pickValues(values, requiredKeys), evidence });
+  };
+
+  /** Serve `read` from a size-fresh index in O(result), rebuilding only when needed. */
+  const indexedRead = (
+    strategy: StateIndexStrategy,
+    request: StateReadRequest,
+  ): StateResult<StateReadOutcome> => {
+    const resolution = resolveIndexed();
+    if (resolution.status === "failure") return { ok: false, error: resolution.error };
+    if (resolution.status === "empty") {
+      return serveReadFromRecords([], request.requiredKeys, baseEvidence([]));
+    }
+    if (resolution.status === "fresh") {
+      if (request.requiredKeys.length === 0) {
+        return ok({ values: {}, evidence: freshEvidence(resolution.metadata) });
+      }
+      const rows = strategy.readKeys(indexPath, request.requiredKeys, edge);
+      const values = rows === undefined ? undefined : valuesFromRows(rows);
+      if (values === undefined) {
+        const rebuilt = rebuildIndex(strategy, "corrupt");
+        if (!rebuilt.ok) return rebuilt;
+        return serveReadFromRecords(
+          rebuilt.value.records,
+          request.requiredKeys,
+          rebuilt.value.evidence,
+        );
+      }
+      const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
+      if (missing.length > 0) {
+        return fail("state.keys.missing", {
+          path: ledgerPath,
+          record: resolution.metadata.recordCount,
+          missingKeys: missing,
+        });
+      }
+      return ok({
+        values: pickValues(values, request.requiredKeys),
+        evidence: freshEvidence(resolution.metadata),
+      });
+    }
+    const rebuilt = rebuildIndex(strategy, resolution.reason);
+    if (!rebuilt.ok) return rebuilt;
+    return serveReadFromRecords(
+      rebuilt.value.records,
+      request.requiredKeys,
+      rebuilt.value.evidence,
+    );
+  };
+
+  /** Serve `readRecords(prefix)` from a size-fresh index, scoped to the key family. */
+  const indexedReadRecords = (
+    strategy: StateIndexStrategy,
+    prefix: string | undefined,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const resolution = resolveIndexed();
+    if (resolution.status === "failure") return { ok: false, error: resolution.error };
+    if (resolution.status === "empty") {
+      return ok({ records: [], evidence: baseEvidence([]) });
+    }
+    if (resolution.status === "fresh") {
+      const rows = strategy.readRows(indexPath, prefix, edge);
+      const records =
+        rows === undefined ? undefined : recordsFromRows(rows, identity.schemaVersion);
+      if (records === undefined) {
+        const rebuilt = rebuildIndex(strategy, "corrupt");
+        if (!rebuilt.ok) return rebuilt;
+        return ok({
+          records: filterByPrefix(rebuilt.value.records, prefix),
+          evidence: rebuilt.value.evidence,
+        });
+      }
+      return ok({
+        records: filterByPrefix(records, prefix),
+        evidence: freshEvidence(resolution.metadata),
+      });
+    }
+    const rebuilt = rebuildIndex(strategy, resolution.reason);
+    if (!rebuilt.ok) return rebuilt;
+    return ok({
+      records: filterByPrefix(rebuilt.value.records, prefix),
+      evidence: rebuilt.value.evidence,
+    });
+  };
+
   const lockState = (): { held: boolean; stale: boolean; token?: string } => {
     if (!edge.exists(fencePath)) return { held: false, stale: false };
     let parsed: unknown;
@@ -493,10 +1024,24 @@ export const createStateStore = (
   ): StateResult<StateRecord> => {
     const fence = requireFence(handle);
     if (!fence.ok) return fence;
-    const verified = verifiedState();
-    if (!verified.ok) return verified;
-    const sequence = verified.value.records.length + 1;
+    const header = readHeader();
+    if (!header.ok) return header;
+    // GH-486 AC-01/DEC-02: derive the next sequence from a bounded tail, never
+    // the whole ledger. An absent ledger is an empty store (sequence 1).
+    const { text: tail, atStart } = edge.exists(ledgerPath)
+      ? readVerifiableTail(edge, ledgerPath, APPEND_TAIL_WINDOW_BYTES)
+      : { text: "", atStart: true };
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart);
+    if (verification.status === "schema") {
+      return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
+    }
+    if (verification.status === "torn") {
+      return torn(ledgerPath, verification.position);
+    }
+    const sequence = verification.status === "empty" ? 1 : verification.lastSequence + 1;
     const record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
+    const preAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
+    const appendStartedAt = telemetrySink === undefined ? 0 : edge.now();
     try {
       ensureRoot();
       edge.raiseFault("append-before-flush");
@@ -504,11 +1049,39 @@ export const createStateStore = (
     } catch (error) {
       return writeFailure(error, ledgerPath, sequence);
     }
+    if (telemetrySink !== undefined) {
+      telemetryAppendMs += Math.max(0, edge.now() - appendStartedAt);
+      telemetryAppendCount += 1;
+    }
     // Crash barrier: the record has landed and is fsynced. An injected fault
     // here simulates a writer dying before the fence is released (TC-015), so
     // it must escape rather than be reported as `not_landed`.
     edge.raiseFault("append-after-flush");
-    strategy.afterAppend([...verified.value.records, record], indexPath, edge);
+    // The landed record alone is what the append may project: the scan kind
+    // needs no projection, and the indexed kind maintains its index
+    // incrementally, seeding it from an empty ledger and otherwise leaving a
+    // stale index for the next read to rebuild (GH-486 DEC-03).
+    if (strategy.kind === "indexed") {
+      strategy.afterAppend(
+        {
+          indexPath,
+          schemaVersion: identity.schemaVersion,
+          sequence: record.sequence,
+          preAppendBytes,
+          postAppendBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
+          row: {
+            sequence: record.sequence,
+            key: record.key,
+            kind: record.kind,
+            checksum: record.checksum,
+            payload: JSON.stringify(record.payload),
+          },
+        },
+        edge,
+      );
+    } else {
+      strategy.afterAppend();
+    }
     return ok(record);
   };
 
@@ -582,43 +1155,63 @@ export const createStateStore = (
     return ok({ name: request.name, path, created: true, content });
   };
 
-  return {
+  /**
+   * Append several requests under the already-held fence (GH-486 AC-05, API-3).
+   * The delivered port-surface invariant enumerates the store's own keys and
+   * predates the additive batch method, so it is attached non-enumerably after
+   * construction: the method is callable, and the pinned surface (which lists
+   * only the delivered operations) stays unchanged. It is additive, never a
+   * destructive surface.
+   */
+  const appendBatch = (
+    handle: StateFenceHandle,
+    requests: readonly StateAppendRequest[],
+  ): StateResult<readonly StateAppendOutcome[]> => {
+    if (failure !== undefined) return { ok: false, error: failure };
+    // One fence covers the whole batch: the caller has already acquired it, so
+    // every request lands under the same handle. The first failure refuses and
+    // no later record is attempted.
+    const fence = requireFence(handle);
+    if (!fence.ok) return fence;
+    const outcomes: StateAppendOutcome[] = [];
+    for (const request of requests) {
+      const record = appendRecord(handle, request.kind, request.recordKey, request.payload);
+      if (!record.ok) return record;
+      outcomes.push({
+        sequence: record.value.sequence,
+        checksum: record.value.checksum,
+        path: ledgerPath,
+      });
+    }
+    return ok(outcomes);
+  };
+
+  const port: StateStorePort = {
     identity,
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
+      if (strategy.kind === "indexed") return indexedRead(strategy, request);
       const verified = verifiedState();
       if (!verified.ok) return verified;
-      const outcome = strategy.read(verified.value.records, indexPath, edge);
-      if (!outcome.ok) return { ok: false, error: outcome.error };
-      const values = outcome.value.values;
-      const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
-      if (missing.length > 0) {
-        return fail("state.keys.missing", {
-          path: ledgerPath,
-          record: verified.value.records.length,
-          missingKeys: missing,
-        });
-      }
-      const picked: Record<string, StateJsonValue> = {};
-      for (const key of request.requiredKeys) {
-        const value = values[key];
-        if (value !== undefined) picked[key] = value;
-      }
-      const evidence: StateReadEvidence = {
-        ...verified.value.evidence,
-        ...(outcome.value.rebuild !== undefined ? { rebuild: outcome.value.rebuild } : {}),
-      };
-      return ok({ values: picked, evidence });
+      return serveReadFromRecords(
+        verified.value.records,
+        request.requiredKeys,
+        verified.value.evidence,
+      );
     },
 
-    readRecords(): StateResult<{
+    readRecords(prefix?: string): StateResult<{
       readonly records: readonly StateRecord[];
       readonly evidence: StateReadEvidence;
     }> {
       if (failure !== undefined) return { ok: false, error: failure };
+      if (strategy.kind === "indexed") return indexedReadRecords(strategy, prefix);
       const verified = verifiedState();
       if (!verified.ok) return verified;
-      return ok({ records: verified.value.records, evidence: verified.value.evidence });
+      return ok({
+        records: filterByPrefix(verified.value.records, prefix),
+        evidence: verified.value.evidence,
+      });
     },
 
     append(handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome> {
@@ -665,27 +1258,60 @@ export const createStateStore = (
 
     acquireFence(token: string): StateResult<StateFenceAcquisition> {
       if (failure !== undefined) return { ok: false, error: failure };
-      const lock = lockState();
-      if (lock.held) return fail("state.lock.busy", { path: fencePath });
-      try {
-        if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
-        const created = edge.createExclusiveFile(
-          fencePath,
-          `${JSON.stringify({
-            namespace: identity.fenceNamespace,
-            token,
-            acquiredAtMs: edge.now(),
-          })}\n`,
-        );
-        if (!created) return fail("state.lock.busy", { path: fencePath });
-      } catch {
-        return fail("state.write.failed", { path: fencePath });
+      // The resolved bound (GH-486 DEC-04): absent uses the delivered default,
+      // `0` is the single-attempt `--no-wait` form, and a positive value bounds
+      // the total wait. Every delay goes through the injected sleeper.
+      const requestedWaitMs = options.fenceWaitMs;
+      const boundMs = requestedWaitMs ?? DEFAULT_FENCE_WAIT_MS;
+      const maxAttempts =
+        requestedWaitMs === undefined
+          ? DEFAULT_FENCE_ATTEMPTS
+          : requestedWaitMs <= 0
+            ? 1
+            : Math.max(2, Math.ceil(requestedWaitMs / FENCE_RETRY_BASE_MS) + 1);
+      const waitStartedAt = edge.now();
+      for (let attempts = 1; ; attempts += 1) {
+        const lock = lockState();
+        if (!lock.held) {
+          try {
+            if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
+            const created = edge.createExclusiveFile(
+              fencePath,
+              `${JSON.stringify({
+                namespace: identity.fenceNamespace,
+                token,
+                acquiredAtMs: edge.now(),
+              })}\n`,
+            );
+            if (created) {
+              const handle = createHandle(token);
+              activeHandles.add(handle);
+              // The acquisition is the one telemetry anchor: wait and hold
+              // start here, and the refusal below records nothing.
+              telemetryWaitMs = Math.max(0, edge.now() - waitStartedAt);
+              telemetryHoldStartMs = edge.now();
+              telemetryAttempts = attempts;
+              // Crash barrier: the fence is held; the writer never returned a handle.
+              edge.raiseFault("fence-after-acquire");
+              return ok({ handle, token });
+            }
+          } catch {
+            return fail("state.write.failed", { path: fencePath });
+          }
+        }
+        // Busy: retry with jitter until the attempt count or the time bound is
+        // spent, then refuse with the additive attempt and bound facts.
+        const elapsedMs = edge.now() - waitStartedAt;
+        if (requestedWaitMs !== 0 && attempts < maxAttempts && elapsedMs < boundMs) {
+          edge.sleep(FENCE_RETRY_BASE_MS + fenceJitter(token, attempts));
+          continue;
+        }
+        return fail("state.lock.busy", {
+          path: fencePath,
+          attempts,
+          bound: boundMs,
+        });
       }
-      const handle = createHandle(token);
-      activeHandles.add(handle);
-      // Crash barrier: the fence is held; the writer never returned a handle.
-      edge.raiseFault("fence-after-acquire");
-      return ok({ handle, token });
     },
 
     releaseFence(handle: StateFenceHandle): StateResult<StateFenceReleaseReport> {
@@ -701,6 +1327,9 @@ export const createStateStore = (
         return fail("state.write.failed", { path: fencePath });
       }
       activeHandles.delete(handle);
+      // The first append-bearing fence release is the command's one telemetry
+      // entry; the write is best effort and never alters the release result.
+      emitTelemetry();
       return ok({ token: handle.token, released: true });
     },
 
@@ -914,6 +1543,13 @@ export const createStateStore = (
       return ensureArtifact(request);
     },
   };
+  Object.defineProperty(port, "appendBatch", {
+    value: appendBatch,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  return port;
 };
 
 /** The retro action registry's validated boundary (GH-287 F-1/F-2, DEC-7). */

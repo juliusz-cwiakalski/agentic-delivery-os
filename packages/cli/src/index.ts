@@ -19,8 +19,8 @@ import {
   type CommandFailureHarnessDetail,
   type CommandResult,
   type CommandResultDetail,
-  type CommandResultReport,
   type CommandResultError,
+  type CommandResultReport,
   type ErrorTableEntry,
   FALLBACK_INTERNAL_CODE,
   FALLBACK_INVOCATION_CODE,
@@ -164,6 +164,12 @@ export type CliDependencies = {
   readonly mode?: CliMode;
   /** Injected audit writer; when absent the run is not audited. */
   readonly audit?: CliAuditDependencies;
+  /**
+   * The resolved fence-wait override for this invocation (GH-486 AC-06): the
+   * value `--wait-ms <n>` set, or `0` for `--no-wait`. Present only when the
+   * override was declared, so an ordinary invocation carries no extra fact.
+   */
+  readonly fenceWaitMs?: number;
 };
 
 /**
@@ -812,6 +818,29 @@ export async function runCli(
   const finishedAt = deps.clock.now();
   const timing = { totalMs: Math.max(0, Math.trunc(finishedAt - startedAt)) };
   const envelope = buildEnvelope(outcome, runId, timing, successProjection);
+  // GH-486 AC-06/NG-06: a `state.lock.busy` envelope carries the additive fence
+  // wait facts. The store's own refusal reports the achieved attempt count and
+  // the resolved bound; project them for the default wait and for every
+  // override (`--wait-ms <n>` and `--no-wait`). The envelope's identity,
+  // consequence and exit projection are unchanged.
+  if (
+    outcome.type === "failure" &&
+    outcome.entry.code === "state.lock.busy" &&
+    "error" in envelope
+  ) {
+    const error = envelope.error as unknown as Record<string, unknown>;
+    const location =
+      isRecord(outcome.value) && isRecord(outcome.value.location)
+        ? (outcome.value.location as Record<string, unknown>)
+        : undefined;
+    const storeAttempts = typeof location?.attempts === "number" ? location.attempts : undefined;
+    const storeBound = typeof location?.bound === "number" ? location.bound : undefined;
+    const bound = deps.fenceWaitMs ?? storeBound;
+    if (bound !== undefined) error.bound = bound;
+    // Prefer the store's achieved count; `--no-wait` is always one attempt.
+    const attempts = storeAttempts ?? (deps.fenceWaitMs === 0 ? 1 : undefined);
+    if (attempts !== undefined) error.attempts = attempts;
+  }
   const outcomeClass: ProjectionClass =
     outcome.type === "success" ? successProjection : outcome.entry.projectionClass;
 
