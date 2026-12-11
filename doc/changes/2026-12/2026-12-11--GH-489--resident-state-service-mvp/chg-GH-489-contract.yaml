@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 5
-generatedBy: "contract add@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -41,15 +41,20 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given the service running on one shard and twenty concurrent clients, when each performs one thousand sync appends, then every append lands exactly once with unique contiguous sequences, no record is duplicated, and no caller observes state.lock.busy."}
   - {id: "AC-02", type: "property", statement: "Given a shard of at least fifty thousand records held in memory, when one thousand distinct reads are served from memory, then the read p99 is below ten milliseconds and the measured p50 and p99 are recorded."}
-  - {id: "AC-03", type: "property", statement: "Given twenty concurrent clients and the group-commit path, when one thousand sync writes are acknowledged, then the acknowledgement p99 is below one hundred milliseconds and the measured value is recorded."}
+  - {id: "AC-03", type: "property", statement: "Given twenty concurrent clients and the group-commit path on one shard, when each performs its sync appends, then every append lands exactly once, the acknowledgement p99 is below one hundred milliseconds, and no caller observes state.lock.busy."}
   - {id: "AC-04", type: "example", statement: "Given a snapshot and a ledger tail, when the service is killed and restarted, then replay from the last snapshot to the first served read completes in under one second, no acknowledged write is lost, and no write is duplicated."}
   - {id: "AC-05", type: "example", statement: "Given the ledger after service writes, when state verify runs, then the ledger is append-only, sequence and checksum continuous, and verifies, and a torn tail is still detected with its position."}
   - {id: "AC-06", type: "example", statement: "Given the service absent or --no-service, when a CLI read and a CLI write run, then each uses the O(1) file path, prints one warning line, and completes; given a live lock whose socket is unreachable, a gating write is refused state.service.unavailable and never falls back."}
   - {id: "AC-07", type: "example", statement: "Given an existing ledger, when migration runs twice, then the second run lands nothing new, an interrupted run resumes without loss, and the migrated in-memory values equal the file-path read."}
   - {id: "AC-08", type: "example", statement: "Given a client, when it connects, then hello negotiates state.protocol.v1 by length-prefixed JSON with per-connection request ids, an unknown version is refused with a declared identity, and no secret crosses the wire."}
   - {id: "AC-09", type: "example", statement: "Given one service running on a host root, when a second start runs, then the single-instance lock refuses it, and the rendered unit carries KillMode=process with no PartOf so a lane or daemon stop signals no service process."}
-  - {id: "AC-10", type: "example", statement: "Given a multi-call read pinned to a sequence, then every call answers at that sequence, and a read older than the retained history is refused rather than answered with a silently newer snapshot."}
+  - {id: "AC-10", type: "example", statement: "Given a multi-call read pinned to the shard's last applied sequence, then every call answers at that sequence, and a read pinned to a sequence older than the snapshot base the service retains is refused with a classified identity rather than answered with a silently newer snapshot (retention beyond the snapshot base is #487)."}
   - {id: "AC-11", type: "example", statement: "Given a running service, when state service stats runs, then it reports queue depth, fsync latency, append rate, client wait time and snapshot cadence."}
+  - {id: "AC-12", type: "example", statement: "Given a service killed between the WAL write and the acknowledgement, when the client retries within the process and after a restart, then an acknowledged write is never lost, nothing is duplicated, and a replay of the same (client instance, request id) or the same (kind, key, payload digest) returns the prior sequence and checksum and lands nothing."}
+  - {id: "AC-13", type: "example", statement: "Given the service socket, then it is bound 0600 inside a verified 0700 host root, a socket path outside the root is refused, no TCP or abstract-namespace listener exists, no secret or credential crosses state.protocol.v1, and every gating write records the client identity and refuses one that cannot be established."}
+  - {id: "AC-14", type: "example", statement: "Given a live service, then every CLI and MCP state read and write routes through the service port, no live-service composition writes a ledger file or takes the file fence, and each StateStorePort method is served by a service action, a service-owned admin operation, or a declared refusal."}
+  - {id: "AC-15", type: "example", statement: "Given a live service, then the workflow state, the queue ready set, leases and parks are served as folds computed in the service at the pinned sequence, and the client folds none of them."}
+  - {id: "AC-16", type: "example", statement: "Given a running service, then a daemon or lane stop signals no service process (the unit carries KillMode=process and no PartOf), and a service restart interrupts no lane because the lane retries within its bounded wait."}
 facts:
   - {id: "VFACT-01", statement: "The durable record is the six-field envelope with an FNV-1a 64-bit payload checksum and a contiguous per-store sequence.",
      check: {kind: "read", target: "packages/core/src/state/ledger.ts#RECORD_FIELDS", observed: "RECORD_FIELDS is schemaVersion, kind, key, sequence, checksum and payload; checksumOfPayload is FNV-1a 64-bit over the canonical payload JSON; verifyLedger enforces the terminal newline, framing, contiguous sequence and checksum"}}
