@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -90,6 +90,8 @@ facts:
      check: {kind: "read", target: "packages/core/src/app/dispatch-peak-pause.ts#observeDispatchPeak", observed: "A stop that answers `confirmed: false` returns the `unconfirmed` outcome and the watch keeps observing under occupancy, appending no park; a failing collection then classifies `dispatch.state-unverified` at exit 2 with zero park records, measured over the delivered peak scenario with a failing collection and an unconfirmed stop."}}
   - {id: "VFACT-22", statement: "The delivered worktree-lifecycle suite pins the lease-first provisioning order, and it is green at the base.",
      check: {kind: "read", target: "tests/behaviour/dispatch-worktree-lifecycle.test.ts#TC-WT-003 dispatch creates the worktree before the first phase, lease-first", observed: "The case asserts the claim, then the provisioning, then the spawn, in that order; at 9b90f3484 the file reports 8 pass and 0 fail, and `pnpm typecheck` is clean."}}
+  - {id: "VFACT-23", statement: "A lane session always runs on the `--standalone` surface, while a shared harness server carries the managed-service surface or the `api` subcommand, so the two are distinguishable by argv.",
+     check: {kind: "read", target: ["packages/cli/src/production.ts#PRODUCTION_OPENCODE_ARGS", "packages/core/src/contracts/harness.ts#HARNESS_MODE_SURFACES"], observed: "Spawn is `--standalone run --format json`, resume adds `--session`, and list is `--standalone session list --format json`, so every lane session is a `--standalone` process; the mode surfaces are `per-invocation-private-server: --standalone`, `managed-background-service: service start|restart|status|stop` and `running-server-client: --server / api`, so a managed server carries `service ...` and a running server carries the `api` subcommand while a client carries `--server <url>`."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where does the lane identity and worktree path become durable before a session exists?", choice: "One new append-only `dispatch.lane-worktree` record, appended by the dispatch engine immediately after a successful worktree provisioning returns and before the first spawn, mirroring the delivered lane-push and lane-sync families.",
