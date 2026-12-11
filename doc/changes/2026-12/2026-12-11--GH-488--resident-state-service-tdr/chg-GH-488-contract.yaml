@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
@@ -83,8 +83,8 @@ decisions:
    why: "The ticket is decision-only; the record is the deliverable and the binding design the later implementation tickets cite.", consequences: ["No production code, schema, store, port, prompt or workflow file is written by this change.", "The record stays Proposed until the owner accepts it at the GH-488 pull-request review."], record: "TDR-0090", status: "accepted"}
   - {id: "DEC-02", question: "Which record identifier and path does the record take?", choice: "TDR-0090 at doc/decisions/TDR-0090-resident-state-service-architecture.md.",
    why: "TDR-0089 is the latest record in 00-index.md, so the next free number is TDR-0090; the slug is kebab-case and 35 characters, within the 60-character convention.", consequences: ["The index row and prose paragraph use the same identifier.", "No existing record is renumbered or edited."], status: "accepted"}
-  - {id: "DEC-03", question: "What is the change's boundary?", choice: "Documentation-only: the TDR, its index row and prose paragraph, and any cross-link the conventions require; no code, schema, store, port, prompt or workflow file, and no authority, permission, merge-policy or decision-policy change.",
-   why: "The owner's ticket scopes the change to the decision record and index/link updates and forbids absorbing #486, #487, #489, #490, #493, #495, #496 or #497 beyond a cited dependency.", consequences: ["The diff is confined to doc/decisions/** and the change folder, with .ai/local never committed.", "The implementation phases are recorded in the TDR as dependencies and delivered by their own changes, not here."], status: "accepted"}
+  - {id: "DEC-03", question: "What is the change's boundary?", choice: "Documentation-only: the TDR, its row and prose paragraph in doc/decisions/00-index.md, its State schema row in doc/decisions/00-register.md when the register's update rule requires it, and any doc/decisions/README.md cross-link the conventions require; no code, schema, store, port, prompt or workflow file, and no authority, permission, merge-policy or decision-policy change.",
+   why: "The owner's ticket scopes the change to the decision record and its publication and forbids absorbing #486, #487, #489, #490, #493, #495, #496 or #497 beyond a cited dependency; the register is a publication surface its own update rule names, so the boundary carries it without widening to any other doc set.", consequences: ["The diff is confined to doc/decisions/** and the change folder, with .ai/local never committed.", "The implementation phases are recorded in the TDR as dependencies and delivered by their own changes, not here."], status: "accepted"}
   - {id: "DEC-04", question: "How does this change treat the four flags proposed from the index path's delivered-change history?", choice: "No flag is confirmed. contract and first-of-a-kind are disposed as removed with the index path's history as the only source, and security and data are not confirmed and are disclosed in a note.",
    why: "The change writes no code, schema or store, touches no contract shape and introduces no novel code path; the proposal came only from the index path's delivered-change history.", consequences: ["flags.active stays empty.", "The change's shape comes from DEC-01's record, not from a flag.", "Where the tool requires a flag to be active before it can be removed, flags.removed stays empty and the disposition is recorded in the flag notes and the change report."], status: "accepted"}
   openQuestions:
