@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-474"
-revision: 15
-generatedBy: "contract set@0.1.0"
+revision: 16
+generatedBy: "contract revise@0.1.0"
 title: "The change-arm blocker answer lands a commitlint-valid commit that carries the answer, and its refusals name their own declared identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -126,7 +126,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Build a bounded answer commit message and self-describing refusals"
+      title: "land a bounded answer commit and named refusals"
       goal: "The answer commit carries the answer inside both lint bounds, the change-arm refusal names its declared identity on both paths, the probe resolves the repository-local binary and names an execution failure, and the lockstep changeset exists."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
       paths:
@@ -192,7 +192,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Reconcile the open-items and commit-probe spec pages"
+      title: "reconcile the open-items and commit-probe pages"
       goal: "The two current-truth pages state the answer commit's message, its wrap and its bound with the declared marker, and the probe's binary resolution with its named execution failure, so the release obligation landed in PH-01 is reconciled with the specification."
       criteria: ["AC-01", "AC-04", "AC-05"]
       paths:

@@ -409,22 +409,22 @@ const wrapAnswer = (answer: string, firstWidth: number, width: number): readonly
     capacity = width;
   };
   const place = (word: string): void => {
-    if (line.length === 0) {
-      let rest = word;
-      while (rest.length > capacity) {
-        line = rest.slice(0, capacity);
-        rest = rest.slice(capacity);
-        flush();
+    if (line.length > 0) {
+      if (line.length + 1 + word.length <= capacity) {
+        line = `${line} ${word}`;
+        return;
       }
-      line = rest;
+      flush();
+    }
+    // A fresh line: split the word at the room this line has, then continue.
+    if (word.length <= capacity) {
+      line = word;
       return;
     }
-    if (line.length + 1 + word.length <= capacity) {
-      line = `${line} ${word}`;
-      return;
-    }
+    line = word.slice(0, capacity);
+    const rest = word.slice(capacity);
     flush();
-    place(word);
+    place(rest);
   };
   for (const word of answer.split(" ")) place(word);
   if (line.length > 0 || lines.length === 0) lines.push(line);
@@ -445,8 +445,8 @@ const cutAtWordBoundary = (answer: string, bound: number): string => {
  * `Question: <item-ref>` then `Answer: ` and the answer, wrapped at 100
  * columns, hard-split at that bound for a longer word, and bounded by the
  * commit primitive's body cap with the declared marker line when the cap cuts
- * the answer. The rendering is a pure function of the ref, the item and the
- * answer, so the same input is byte-identical across runs.
+ * the answer. The rendering is a pure function of the item ref and the answer,
+ * so the same input is byte-identical across runs.
  */
 const answerCommitBody = (itemRef: number, answer: string): string => {
   const frame = `Question: ${String(itemRef)}\nAnswer: `;
