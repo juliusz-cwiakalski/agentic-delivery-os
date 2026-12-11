@@ -12,9 +12,9 @@ phases:
   delivery: { started: null, completed: 2026-12-11T16:36:34.758Z }
   system_spec_update: { started: null, completed: 2026-12-11T16:34:56.000Z }
   review_fix: { started: null, completed: 2026-12-11T16:37:37.524Z }
-  quality_gates: { started: null, completed: null }
-  dod_check: { started: null, completed: null }
-  pr_creation: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-11T17:14:19.000Z }
+  dod_check: { started: null, completed: 2026-12-11T18:52:08.000Z }
+  pr_creation: { started: null, completed: 2026-12-11T18:15:28.000Z }
 notes:
   - text: "Intake. The ticket carries milestone M6: Efficient change delivery, and its body is complete: ten decision topics, the acceptance shape (TDR with rejected alternatives, explicit per-record-kind durability classification, offline fallback and migration as contract, measurable targets) and the relation set (#486 Phase 0, #487 scope/retention, #489 MVP, #490 outbox, #417 lane independence). It is a decision-only change: the deliverable is the TDR under doc/decisions plus its index row and prose paragraph, with the phased implementation plan stated in the record. No production code, no authority, permission, merge-policy or decision-policy change, and none of #486, #487, #489, #490, #493, #495, #496 or #497 is absorbed beyond a cited dependency."
     type: info
