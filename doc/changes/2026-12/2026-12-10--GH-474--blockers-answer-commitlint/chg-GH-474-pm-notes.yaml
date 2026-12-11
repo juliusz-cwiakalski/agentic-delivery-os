@@ -245,3 +245,10 @@ notes:
       green alone. CI on a clean runner is the authority.
     type: info
     date: "2026-12-11"
+  - text: >-
+      PR opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/498
+      (base main-tools, head fix/GH-474/blockers-answer-commitlint, head
+      e04e58bba at open, 19 files). Open for the CEO to verify and merge; not
+      merged by the lane.
+    type: info
+    date: "2026-12-11"
