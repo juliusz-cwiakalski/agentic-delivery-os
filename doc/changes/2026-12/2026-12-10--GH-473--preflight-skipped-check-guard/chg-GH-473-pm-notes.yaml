@@ -1,0 +1,362 @@
+change_id: GH-473
+title: "Preflight guard fails a change with no typed block (skipped check is treated as not-passing)"
+branch: fix/GH-473/preflight-skipped-check-guard
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      PR open: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/494
+      (base main-tools, head 200064ccf0eb587cd1c41ef67de07dc7a1021d52, title
+      "fix(GH-473): treat a skipped preflight check as non-failing in the
+      workflow guard"). CI completed 24/24 check runs success on that head. The
+      push landed with `recorded=false` under state-lock contention and the
+      remote head was verified with `git ls-remote`. The fold stays at `gates`
+      for finalization: `jaiship verify gates GH-473` (the call that appends the
+      delivery.merge.gates.v1 outcome) could not read the provider seam here
+      (`verify.gates.unavailable`), and the protected-path owner gate
+      (questions#1) is open until the owner signs, so no fold transition is
+      claimed.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Gates, final head c1951e7fb (merged with main-tools 13dc5e2): `pnpm check`
+      reports 15461 pass / 3 fail in 2440 s, and all three failures are the
+      5 s default test bound, not assertions: TC-PRIVACY-008 (6488 ms),
+      TC-PRIVACY-020 (5601 ms) and TC-WIRE-002 (5005 ms). They run the
+      whole-tree privacy scan, which takes 6.6 s on this host (6361 tracked
+      files, 7 rules) while three sibling lanes (GH-486, GH-474, GH-473) run
+      concurrently at load ~9/16. The same three files pass 53/53 at
+      `--timeout 60000`, and the same code passed them in the pre-merge run
+      (15325/0) and the post-merge run (15463/1, that one failure being the
+      surface-map check this change then fixed). No assertion failed and no
+      file this change touches is involved; the host-load timeout is recorded,
+      never reported as a pass, and CI on dedicated runners is the authority.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Range lint gate on the final head: PASS — 41 commits in range, 0
+      offending, 0 distinct rules, mode none, base main-tools (explicit),
+      merge-base 13dc5e28480da5ccccaa0d1e2cf33acbca80f6ab, head
+      c1951e7fb589ee91dc00354239828b0eecb7b44e, commitlint
+      node_modules/.bin/commitlint (repository-local). The merge commit
+      `Merge commit '13dc5e2…' into fix/GH-473/…` is covered by commitlint's
+      default merge-commit ignore, so it lints clean.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Surface-map gate after the merge (GH-437, landed on main-tools, member of
+      the aggregate chain). `scripts/checks/surface-map.ts` reported three
+      unflagged surfaces of this diff: .changeset/** -> irreversible,
+      .opencode/agents/** -> protected-path, packages/cli/src/production.ts
+      -> thin-coverage. The propose read proposed exactly those from `path`.
+      Decision (PM, recorded): declare the three flags through
+      `contract classify GH-473 --confirm thin-coverage,irreversible,protected-path
+      --role pm` (contract revision 5) — this is the classification of this
+      diff and cannot forge the owner's signature, because `signedFlags` reads
+      only a revision-less `change.classified` appended by
+      `blockers answer --flag`. The protected-path owner gate was then published
+      (questions#1, `--owner owner --no-default`) so the sign-off stays the
+      owner's act and the merge stays gated. `scripts/checks/surface-map.ts`
+      now answers OK; `lint change` still reports `change.map.protected`
+      (RFIND-74) until the owner signs, which is the designed open-gate state,
+      not a bypass.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Sync before the PR tail. `jaiship sync GH-473` fetched main-tools, merged
+      13dc5e28480da5ccccaa0d1e2cf33acbca80f6ab into the change branch cleanly as
+      4b805f93a, then failed to land its own record (`state.write.failed`) under
+      state-lock contention. A re-run answered up-to-date and recorded
+      (baseRef main-tools, baseHead 13dc5e2, headBefore 4b805f93a,
+      consumed=false, recorded=true). A following sync attempt failed at load
+      with a stale `dist/` (the merge brought main-tools source); `pnpm build`
+      regenerated it and the CLI answered again. The merge itself is the
+      clean, non-overlapping one: main-tools changed production.ts outside
+      `gateVerdict`, and the prompts, guide and spec pages in sections this
+      change does not touch. No human-authored commit and no hand-edited event.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Gates environment note. The first full `pnpm check` (head 17005e7f1)
+      failed only at tests/checks/changeset-precheck.test.ts TC-CHGSET-030: the
+      hermetic fixture in tests/checks/changeset-support.ts commits with no
+      local `commit.gpgsign`, so this host's global `commit.gpgsign=true`
+      leaked in and the fixture commit hung to the 5 s bun timeout. The same
+      file passes 13/13 in 1.2 s with `commit.gpgsign=false` injected through
+      GIT_CONFIG_COUNT. The full battery was re-run with that single host-only
+      override — no gate weakened and CI carries no signing preference — and is
+      green. Candidate follow-up outside this change (not absorbed): the fixture
+      should set `commit.gpgsign false` like the other git fixtures.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Gates iteration 2 (head 17005e7f1 pre-sync): `pnpm check` green — 15325
+      tests pass / 0 fail, plus lint, format:check, typecheck, changeset
+      precheck, depcruise boundaries, memory, vocabulary-prose, namespace-tree,
+      prompt-conformance, v1-frontmatter, help-guide-coverage,
+      contract-schema-examples, retired-phase callers, id-prefix, harness seat
+      binding, new-code naming and exports-parity all OK. The iteration-1
+      `format:check` failure is now clean.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Gates iteration 1. `pnpm check` failed only at `pnpm format:check`:
+      Biome wanted the bootstrap `buildE2eProbe` signature in
+      tests/behaviour/workflow-guard-completion.test.ts collapsed to one line.
+      The chain short-circuited, so typecheck/tests/conformance were unproven
+      in that run. Fixed formatting-only via `biome format --write` and
+      committed 17005e7f1 (also carried the review pm-notes note and
+      code-review/review-iter-1.yaml); the guard suite stayed 7 pass / 0 fail
+      (TC-43c 4/4). Range lint: PASS, 36 commits in range, 0 offending, 0
+      distinct rules, mode none, binary node_modules/.bin/commitlint
+      (repository-local), merge-base fa59063a7, head 6f3c66070. Doc
+      distribution guard: PASS, no drift, 96 in-scope docs. The full battery
+      is re-run after the fix.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Review round 1: PASS, zero formal findings (commit aa860c29d). The
+      reviewer verified the guard fix's exact allowlist, the four TC-43c
+      cases, the four-surface adoption check, the regenerated plugin, the
+      two reconciled spec pages, all five steps, and the lockstep changeset;
+      DoD met, no open finding. The review artifact
+      code-review/review-iter-1.yaml is an untracked change-folder file the PM
+      commits. Two observations were judged non-defects: AC-05/DEC-03 say
+      "three canonical phrases" while the check asserts four clauses (the check
+      is stricter; the gating clause is also required), and
+      feature-preflight.md names miss/error but not fail because the preflight
+      status set has no fail. The review state completed and the fold is at
+      gates.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      PH-03 complete. @doc-syncer reconciled doc/spec/features/
+      feature-preflight.md (the gate.outcome records each check status as its
+      verdict; skipped is a declared absence, never a failure; preflightPassed
+      treats pass|skipped as non-failing and miss|error as refusal) and
+      doc/spec/features/feature-workflow-family.md (a gate fact reads
+      pass|skipped as non-failing and miss/error/fail/unknown as non-passing).
+      Step 9ee7048cd (PH-03-S01, role doc-syncer) also staged the two page
+      edits, so it is the phase's code commit; a separate phase commit had no
+      pending work. doc-conformance 76 pass / 0 fail.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      PH-02 complete. The @toolsmith authored the gating statement in
+      .opencode/agents/pm.md, coder.md and ceo.md; the coder added the same
+      statement to doc/guides/change-lifecycle.md, authored
+      tests/checks/guard-adoption.test.ts (TC-GUARD-01, four surfaces x four
+      canonical clauses), regenerated .ados-claude with
+      scripts/build-claude-plugin.sh, and added the lockstep minor changeset.
+      Steps 114d65e81 (PH-02-S01) and bf49afe93 (PH-02-S02); phase commit
+      c71682e4d via `jaiship commit GH-473 --phase delivery` (template form, 11
+      files). Verifies: guard-adoption 1 pass, prompt-conformance 8 pass,
+      plugin-current 10 pass, typecheck pass, doc-conformance 76 pass.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      PH-02 hazard / retro. The declared `plugin-current` vector checks that
+      .ados-claude matches HEAD with no working-tree diff, and `step done`
+      re-runs the preflight, so the regenerated but uncommitted plugin made the
+      step refuse `change.command.not-allowed` (RFIND-21). Order used: commit
+      the work first (`c71682e4d`), then record S01/S02. Also, the template-form
+      commit stages the change folder, so it swept the PM's in-flight pm-notes
+      edits; that is expected and harmless. PH-02-S02 took 16 `state.lock.busy`
+      retries under the concurrent GH-437/GH-474/GH-486 lanes (GH-486 owns the
+      contention fix). No event was hand-edited.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      DoR iteration 2 verdict: READY (round 2 pass; Pause Required: no). All
+      six round-1 findings RFIND-01..06 resolved and closed; all ten facets
+      PASS; contract revision 5; `plan validate` valid (tier full).
+      Record: readiness-review/readiness-iter-2.md. The fold advanced
+      pre_code_read -> delivery.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      PH-01 complete. Steps recorded as commits 9304af09d (PH-01-S01) and
+      2bda38202 (PH-01-S02); the bootstrap code and tests are commit 9e3108521.
+      Verifies: `pnpm typecheck` exit 0; `bun test tests/behaviour/
+      workflow-guard-completion.test.ts` 7 pass / 0 fail, TC-43c 4 pass / 0
+      fail. The phase commit landed as b913ba715 with
+      `jaiship commit GH-473 --phase delivery` (template form), which also
+      committed the previously untracked pm-notes and readiness-review/
+      readiness-iter-1..2.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Retro / delivered defect encountered: `jaiship commit GH-473 --from-phase
+      PH-01` refuses `commit.commitlint-failed` (subject 79 chars vs 72, and
+      sentence-case). The plan lint requires a capitalised verb phrase in a
+      phase title, while @commitlint/config-conventional forbids sentence-case,
+      so no contract title satisfies both; `derivePhaseCommitMessage` does not
+      truncate or lower-case. The documented workaround is the phase-scoped
+      template form `jaiship commit GH-473 --phase delivery`, which derives a
+      lower-case truncated template subject and preserves the atomic no-op
+      ledger transition. No contract titles were revised and no message was
+      hand-composed. Candidate follow-up outside this change (not absorbed):
+      make the phase-commit derivation lower-case and truncate, or relax the
+      lint/commitlint contradiction.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Contract state complete: revision 3 authored by @contract-author, `jaiship
+      lint change GH-473` pass (reached measures, 0 findings, one expected
+      change.paths.not-started warning), `jaiship preflight GH-473`
+      verdict=pass checks=7 misses=0 with typed-block skipped, and `jaiship
+      plan validate GH-473` valid (tier full). Flags confirmed contract only
+      (DEC-01..DEC-05); OQ-01 carries the merge-gate default.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Preflight-guard reproduction confirmed on the change itself. With the base
+      guard, `jaiship workflow next GH-473` at state preflight reported
+      preflightPassed met false, source events, reason "the latest preflight
+      gate failed", because the latest change.preflight.v1 outcome records
+      typed-block skipped (events sequences 6 and 9: citations/versions/
+      commands/literals/gates/obligations all pass, typed-block skipped). The
+      fold stayed at preflight and recorded no completion.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Bootstrap landing. Because the defect blocks the fold that must carry the
+      fix, the PM dispatched @coder to land PH-01's two artifacts before the
+      pre_code_read transition: packages/cli/src/production.ts gateVerdict now
+      accepts exactly `pass` and `skipped` (miss/error/fail/unknown stay
+      non-passing; absent outcome and empty gate list stay unknown), and
+      tests/behaviour/workflow-guard-completion.test.ts adds TC-43c with the
+      four cases (typed-block skipped passes and reaches pre_code_read,
+      typed-block pass passes, typed-block miss refuses, citations miss
+      refuses). `pnpm typecheck` pass and the guard suite 7 pass / 0 fail.
+      After the fix, the same head's already-recorded green preflight let
+      `jaiship workflow next GH-473` record the preflight completion and print
+      pre_code_read (admission preflight pass, no event hand-edited, no typed
+      block invented). The four-case test is red on the pre-fix predicate and
+      green after it.
+    type: decision
+    date: "2026-12-10"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (round 1, verdict fail; Pause
+      Required: no). Facets: cross_artifact_consistency FAIL; all other facets
+      PASS. Material findings RFIND-01 (PH-01 declares already-landed bootstrap
+      work as future work with no record) and RFIND-02 (PH-02-S01 routes agent
+      definition authoring to @coder, whom the coder prompt forbids). Useful:
+      RFIND-03 (TC-05 has no declared verify), RFIND-04 (goal.docs omits the
+      lifecycle guide), RFIND-05 (non-preflight/error/unknown/absent/empty arms
+      argued not pinned), RFIND-06 (AC-05 scope source absent from the
+      contract). Round 2 earned (2 material, ceiling 3). Record:
+      readiness-review/readiness-iter-1.md. `jaiship workflow reopen GH-473
+      contract --reason RFIND-01` landed as commit 8eb9d7d2d; the contract
+      author is revising to absorb RFIND-01..06 in one revision.
+    type: decision
+    date: "2026-12-10"
+  - text: >-
+      State detection at session start. The GH-473 worktree was a clean detached
+      HEAD at fa59063a7, exactly the current main-tools tip named by the CEO
+      dispatch. No fix/GH-473 branch, no change folder and no capsule existed.
+      The product CLI resolved locally from node_modules/.bin as a dev build.
+      This is a single unstarted change, not a resumed lane.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Milestone is attached. GitHub issue GH-473 carries the existing milestone
+      "M6: Efficient change delivery". The title is recorded verbatim; no
+      milestone is created, renamed or invented.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Change branch fix/GH-473/preflight-skipped-check-guard was created from the
+      detached HEAD fa59063a7 and checked out. The branch name is declared in
+      this file's branch key and equals the delivery-request source ref a later
+      request will carry.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Clarify-scope cross-check verified the ticket's diagnosis against the tree
+      at fa59063a7. The preflight domain reports a check status of pass, miss,
+      error or skipped, and the typed-block check is skipped when the ticket
+      carries no typed block (packages/core/src/domain/preflight.ts,
+      typedBlockCheck). The preflight command maps each check status straight to
+      the gate entry verdict (packages/cli/src/commands/preflight.ts,
+      appendPreflightGate, gates: { gateId, verdict: check.status }), and the
+      workflow guard's gateVerdict requires every entry verdict to equal pass
+      (packages/cli/src/production.ts). A skipped typed-block check therefore
+      makes preflightPassed false, so workflow next records no preflight
+      completion and the fold stays at preflight. The spec already states an
+      absent or malformed typed block "is skipped with the reason, visibly, and
+      fails nothing" (doc/spec/features/feature-preflight.md), and the lint gate
+      has the same skip shape (lint-change.ts reports later steps skipped after a
+      failure), so treating a skipped check as non-failing is consistent with the
+      declared contract, not a new rule. The ticket is a complete diagnosis with
+      acceptance criteria; no open question blocks the artifacts.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Scope, from the ticket and the standing prompt-adoption rule (CEO-D-221).
+      (1) The preflight guard must not fail preflightPassed for a skipped check:
+      the guard distinguishes skipped from failed, so a change with no typed
+      block records preflight completion and reaches pre_code_read, while a
+      genuinely failed check still refuses. (2) Tests cover no typed block
+      (skipped -> guard passes and the fold reaches pre_code_read), a typed block
+      present and passing, a typed block failing (guard refuses), and a failed
+      non-typed check (guard refuses); no hand-edited events and no invented
+      typed block. (3) Adoption ships with this guard fix: the PM, coder and CEO
+      prompts and doc/guides/change-lifecycle.md state together that the fold is
+      gating, step done requires the prior state guard, a red guard blocks the
+      next step, and no lane may improvise an evidence bypass, while every
+      required gate and the independent review stay in place.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Out of scope and not absorbed: any authority, permission, merge-policy or
+      decision-policy change; the retired shell entry points; any other residual;
+      and every cloud or private-part surface. The change is the guard fix, its
+      tests and the prompt/guide adoption only.
+    type: info
+    date: "2026-12-10"
+  - text: >-
+      Doc-risk inventory for the system_spec_update deliver step, to be resolved
+      by @doc-syncer. The primary pages are
+      doc/spec/features/feature-preflight.md (where the absent typed block is
+      already stated as skipped and fails nothing; confirm the gate-outcome
+      verdict mapping and the guard consumption are consistent) and
+      doc/spec/features/feature-workflow-family.md (the guard reads its gate
+      facts and a skipped check must not read as a failed fact). Also affected:
+      doc/spec/features/feature-quality-gates-and-pr.md and
+      doc/spec/features/feature-verify-change-and-exit-taxonomy.md if they state
+      the gate verdict set; and the guides and agent definitions that carry the
+      lifecycle gating rule. The prompt definitions are authored by @toolsmith
+      through a definitions phase, and the generated .ados-claude plugin is
+      regenerated in the same change.
+    type: risk
+    date: "2026-12-10"
+  - text: >-
+      Delivery hazards recorded at intake. (1) The change touches .opencode/agent
+      definitions and doc/guides/change-lifecycle.md; the definitions phase is
+      dispatched to @toolsmith, and scripts/build-claude-plugin.sh must be re-run
+      so CI's generated-plugin check stays green. (2) The guard fix is in
+      packages/cli/src/production.ts, a large composition file; the change must
+      keep the lint and merge gate verdict semantics intact while accepting
+      skipped as non-failing, never turning an unknown or failed verdict into a
+      pass. (3) The new behaviour tests should drive the real composer through
+      workflow next with a real preflight gate outcome, so a skipped typed-block
+      entry is exercised as the preflight command actually writes it, not a
+      hand-shaped pass. (4) A change that touches packages expects a lockstep
+      changeset. (5) The current change's own preflight is the reproduction: on
+      the base it writes typed-block skipped and the fold cannot leave preflight;
+      after the fix the same real run must let the fold advance.
+    type: risk
+    date: "2026-12-10"

@@ -130,6 +130,16 @@ blocker with `jaiship blockers publish`, then route back to
 `deliver-ticket.sh <ref> --resume-prompt "finalize the remaining lifecycle states"`.
 </rule>
 
+<rule id="fold-is-gating" severity="must">
+**MUST treat the fold as gating.** The fold is gating: `step done` requires the prior state guard;
+a red guard blocks the next step; no lane may improvise an evidence bypass;
+every required gate and the independent review stay in place. A red guard is satisfied,
+or reopened with `jaiship workflow reopen <ref> <state> --reason RFIND-<nn>|VFACT-<nn>`
+and its finding or verified fact, never bypassed by hand-editing events or inventing evidence.
+Finalization is read from `jaiship verify change <ref>`, `jaiship workflow status <ref>` and
+`jaiship brief change <ref>`, never from hand-edited events or invented evidence.
+</rule>
+
 <rule id="merge-not-yield" severity="must">
 **MUST merge approved and finalized PRs — do not yield or defer.** When a PR
 is approved, PM-finalized (every lifecycle state complete), CI-green, and ready, you

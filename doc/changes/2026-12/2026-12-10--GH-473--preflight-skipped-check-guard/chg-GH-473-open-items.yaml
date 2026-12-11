@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-473"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-781d3ef858c8fb00863ec83ba3db21b4"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Sign the protected-path gate for GH-473. The change edits .opencode/agents/pm.md, coder.md and ceo.md and doc/guides/change-lifecycle.md to state the gating fold, and adds a changeset; the surface map now maps each to protected-path, irreversible and thin-coverage, which the contract declares. The owner's signature is the remaining merge gate: run 'jaiship blockers answer GH-473 <item-ref> --flag protected-path --text <sign-off>' if the four surfaces keep every gate, or name the prompt or changeset edit to revert."
+    owner: "owner"
+    askedAt: "2026-12-11T10:27:42.464Z"
+decisions: []
