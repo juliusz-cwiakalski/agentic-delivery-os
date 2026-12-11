@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMIT-PRIMITIVE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-09
+last_updated: 2026-12-11
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), the plan-phase staging scope behind `commit --phase <phase>` that scopes a commit to a plan phase and records no lifecycle completion, the guarded `workflow next` producer as the only writer of a lifecycle completion, the retained internal `phase` seam that the composed surface does not mount, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
+summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), the plan-phase staging scope behind `commit --phase <phase>` that scopes a commit to a plan phase and records no lifecycle completion, the guarded `workflow next` producer as the only writer of a lifecycle completion, the retained internal `phase` seam that the composed surface does not mount, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, the commitlint probe's repository-local binary resolution with the named execution failure it reports instead of a rejection, the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436"]
+  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436", "GH-474"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0005", "TDR-0013", "TDR-0014"]
   contracts:
     - "packages/core/src/contracts/commit.ts"
@@ -71,6 +71,14 @@ The skeleton is computed, never generated: the resolved ref, the ref source (`ar
 Exactly one constrained model call carries the bundle. Its output is schema-constrained to `{subject, body, breaking}` with temperature `0.1`, an output cap of 512 tokens, subject cap 72 characters, and body cap 1200 characters. The model may omit the body; a body is required when the staging set spans more than one top-level area (more than one distinct first path segment), because a multi-area change is auditor-relevant.
 
 Validation is deterministic plus the repository's own rules. It checks that the subject parses as a conventional header, that the type is in the allowlist and equals the computed candidate, that the scope equals the resolved ref, that the breaking marker matches the message flag, that the subject and body stay inside their caps, and that no tracker reference other than the resolved ref survives — fabricated references are stripped mechanically before validation. When the repository configures commitlint, its verdict is consulted and its errors count as validation errors; absent configuration degrades to the deterministic checks only. A failed attempt is retried exactly once with the validation errors fed back into the next call. A second failure falls back to the deterministic template `<type>(<ref>): <plan-phase summary, first staged path, or "update the change workspace">`, capped at the subject limit. A template that still violates the repository's commitlint configuration aborts the commit with `commit.commitlint-failed`; nothing is staged or committed.
+
+### The commitlint probe
+
+The repository verdict comes from one bounded `--edit` probe over a temporary message file, and the probe answers with exactly three outcomes — `valid`, `invalid` or `absent` — and adds no error-table code and no row. A failed attempt's `invalid` verdict is classified by the primitive as `commit.commitlint-failed` exactly like any other validation error.
+
+- **Discovery.** The probe reports `absent` when the repository root configures no commitlint, so the commit degrades to the deterministic checks. A root `.commitlintrc`, `.commitlintrc.json|yaml|yml|js|cjs|mjs`, `commitlint.config.js|cjs|mjs|ts`, or a root `package.json` carrying a `commitlint` key makes it configured.
+- **Binary resolution.** The probe spawns `<cwd>/node_modules/.bin/commitlint` when that file exists and the bare `commitlint` name otherwise, so a repository lints through its own pinned CLI even when that directory is not on `PATH`. The production child mapping is exported as `commitlintExecFileRunner`; the injected runner seam it satisfies takes the file, the argument list and the bounded `{cwd, timeout}` options, so a probe case drives either the resolved path or a synthetic failure.
+- **Execution failure.** A child that never executes — an absent binary, a non-executable file, a permission fault — is not a rejection. The mapping reports status `1`, empty stdout and stderr, and the spawn's own string code, and the probe returns `invalid` with the cause `commitlint could not be executed: <detail>`. A child that ran and refused stays `invalid` with the lines it reported, and an `invalid` outcome with nothing to report carries the generic rejection sentence. The two causes are therefore distinguishable: no message claims a rejection the binary never produced.
 
 ### Caller-rendered messages and repair trailers
 
@@ -174,7 +182,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 | `packages/core/src/state/registry.ts` | The delivery registry: intent-carrying `phase.transition` append (one append), presence-tolerant verified reads, pure fold, atomic projection replace. |
 | `packages/adapters/src/git/commit.ts` | The git commit seam: fixed-argv, no-shell, local-only child processes with bounded timeouts; tree facts with an 8000-byte binary probe, batched tracked-file diffs, budget-capped hunks, pathspec staging, commit-object creation, head read, and mixed reset for abort. |
 | `packages/adapters/src/file/secret-scan.ts` | The deterministic scanner over committed content and filename patterns and the forbidden/binary guards; a read failure reports unavailable. |
-| `packages/adapters/src/file/commitlint.ts` | Repository commitlint discovery and the bounded `--edit` probe; absent configuration reports `absent`. |
+| `packages/adapters/src/file/commitlint.ts` | Repository commitlint discovery and the bounded `--edit` probe: the binary resolves to `<cwd>/node_modules/.bin/commitlint` when present and the bare `commitlint` name otherwise, an absent configuration reports `absent`, an execution failure reports `invalid` with the `commitlint could not be executed:` cause, and the production child mapping is exported as `commitlintExecFileRunner`. |
 | `packages/adapters/src/session/commit-one-shot.ts` | The harness one-shot transport: temporary empty repository directory, prompt file only, sanitized environment, bounded invocation, temp removal including on failure. |
 | `packages/adapters/src/session/delivery-session-facts.ts` | Edge-injected delivery-session facts over declared environment keys; the commit, workflow and step commands do not consume them. |
 | `packages/adapters/src/inference/index.ts` | The core-owned inference transport: provider HTTP edge plus credential port, schema-constrained response parsing, classified failures, token-spend extraction. |
@@ -205,7 +213,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 | Latency | Dry-run p95 under 2 s and template-fallback p95 under 5 s on the reference environment; a model-transport commit is bounded by the provider call. |
 | Determinism | Identical tree state, context, and injected dependencies yield identical dry-run output; paths are normalized and sorted, and rendering reads no clock, environment, or locale. |
 | Privacy | Only safety-scanned content enters a model bundle; generated noise is stripped before any model sees it; the one-shot loads no repository context; telemetry carries metadata only. |
-| Bounds | Diff bundles stay inside the shipped input budget; git children are bounded and killed on timeout; the commitlint probe caps reported errors. |
+| Bounds | Diff bundles stay inside the shipped input budget; git children are bounded and killed on timeout; the commitlint probe caps reported errors and names a child it could not execute instead of reporting a rejection. |
 
 ## Related
 
