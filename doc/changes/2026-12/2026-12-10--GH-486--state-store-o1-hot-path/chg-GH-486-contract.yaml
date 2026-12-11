@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-486"
-revision: 13
-generatedBy: "contract add@0.1.0"
+revision: 14
+generatedBy: "contract revise@0.1.0"
 title: "State store hot path is O(1) append and indexed reads"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -62,6 +62,8 @@ facts:
      check: {kind: "read", target: ["packages/core/src/state/driver/runtime-edge.ts#loadSqlite", "packages/core/src/state/index.ts#strategyFor", "packages/core/src/state/driver/strategy.ts#createSqliteStrategy"], observed: "`loadSqlite` prefers `bun:sqlite` then `node:sqlite` and `indexAvailable` is true when one loads; `strategyFor` returns the sqlite strategy only for driver `sqlite`, which no composition selects; the sqlite `afterAppend` rewrites the whole index from every record"}}
   - {id: "VFACT-08", statement: "The ledger format is the six-field envelope with FNV-1a and contiguous sequence.",
      check: {kind: "read", target: "packages/core/src/state/ledger.ts", observed: "`RECORD_FIELDS` is the six-field envelope, `CHECKSUM_HEX_LENGTH` is 16, `checksumOfPayload` is FNV-1a 64-bit over the canonical payload JSON, and `verifyLedger` enforces the terminal newline, framing, contiguous sequence and checksum"}}
+  - {id: "VFACT-09", statement: "The bounded-tail verifier is a module-private helper in the store facade because the ledger module's export set is pinned by a structure invariant outside this change's declared paths; it reuses the existing ledger exports and adds none.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#verifyLedgerTail", observed: "`verifyLedgerTail` and its `TailVerification` verdict are module-private declarations in `packages/core/src/state/index.ts` and call the existing ledger exports `parseRecordLine` and `checksumOfPayload`, so `packages/core/src/state/ledger.ts` needs no change; that module's exact export set is pinned in `EXECUTABLE_ALLOWANCES[\"core/src/state/ledger.ts\"]` by `tests/structure/content-inventory.test.ts`, a structure test outside this change's declared paths"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "May a read serve values without verifying the whole ledger?", choice: "Yes, from an index whose recorded ledger byte size equals the current ledger size; full verification is explicit and also runs on every index rebuild.",
