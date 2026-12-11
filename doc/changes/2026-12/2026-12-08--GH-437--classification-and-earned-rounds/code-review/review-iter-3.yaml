@@ -1,0 +1,140 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-437
+branch: feat/GH-437/classification-and-earned-rounds
+status: PASS
+summary: >-
+  Round 3 is a confirmation round, not an earned one. `review rounds allowed
+  --round 3` answered allowed=no with reason "the third round of a large change
+  needs the goal or a decision to have changed in between", because round 2
+  carried no material finding; the PM authorised this round to close four
+  already-fixed useful findings rather than leave them open. Each was verified at
+  its remediated location in f2c88e79f, against source and reproduction, not the
+  resolve note. All four hold: the entrypoint test names both persisted
+  identifiers again and one persisted-name-pin baseline entry states what the
+  fence allows, with the fence demonstrably seeing them (four retired-segment
+  hits, four violations with the entry removed, zero with it); review finding
+  list derives the next reviewer round instead of printing a literal 1; the
+  tracker read is paid only when the ticket is served, measured at zero connect
+  syscalls for goal and flags against a live control that does reach the tracker;
+  and the shipped composition's unflagged-surface read and ticket read are
+  exercised through the entrypoint with no injected stub. Typecheck, biome lint
+  and format, the naming fence and the affected suites are green, and nothing
+  new broke.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+verification:
+  rounds_answer: >-
+    `review rounds allowed GH-437 --reader reviewer --round 3` answered verbatim:
+    "review rounds allowed GH-437 round=3 reader=reviewer / allowed=no
+    material_findings=4 large=yes ceiling=3 escalation=yes / reason the third round
+    of a large change needs the goal or a decision to have changed in between".
+    Not earned. Recorded as a PM-authorised confirmation round to close four
+    already-fixed useful findings; its pass closes them.
+  checks:
+    - ref: RFIND-26
+      outcome: fixed
+      evidence: >-
+        change-surface-t4-entrypoint.test.ts:21-22 imports parseProjectIdentityMarker
+        and projectStateRoot by name and uses them at 284 and 288; no bracket string
+        key or `as unknown as` remains in the file.
+        new-code-naming.baseline.json:107-111 carries one persisted-name-pin entry
+        for that path naming both identifiers, the shape clones-list-contract.test.ts
+        already uses. `bun run scripts/checks/new-code-naming.ts` reports "2981
+        governed file(s) scanned, 0 violations, 60 baseline entry(ies)". Visibility
+        proved with the check's own exports rather than assumed:
+        findRetiredIdentifiers returns four retired-segment violations at 21, 22, 284
+        and 288; scanNaming over that one file reports 0 violations with the entry
+        and 4 with the entry removed, so the fence sees the names and the baseline
+        entry is what allows them. biome lint and format are clean on the file (the
+        two noDynamicNamespaceImportAccess warnings are gone).
+    - ref: RFIND-27
+      outcome: fixed
+      evidence: >-
+        review.ts:433-467 nextReviewerRound scans review.verdict events for the key
+        derived over (changeRef, kind, reviewer, round, verdict) and returns the
+        latest reviewer round plus one; review.ts:483 prints it instead of a literal.
+        finding-lifecycle.ts:722-727 keys the event on the reader, so a verdict the
+        pre-code-reader recorded cannot match the reviewer key. Reproduced live: this
+        change's events carry readiness-keyed verdicts through round 5 beside the
+        reviewer's round 1 fail and round 2 pass, and `review finding list GH-437`
+        printed round 3 before this round and round 4 after it, where a readiness
+        verdict would have printed 6. review-finding-lifecycle.test.ts:144 pins the
+        rule.
+    - ref: RFIND-28
+      outcome: fixed
+      evidence: >-
+        context.ts:125-137 pays runtime.ticket only when includeTicket is set; the
+        bundle handler passes selectBundleSections(...).includes("ticket") and the
+        get handler passes section === "ticket" or a ticket.* prefix. Reproduced
+        under strace with the shipped binary: `context get GH-437 --section goal` and
+        `--section flags` each perform zero connect(2) syscalls, while the control
+        `--section ticket` performs DNS plus a 443 connect to 140.82.121.5
+        api.github.com, so the three HTTPS connections round 2 measured are gone and
+        the capture still sees the network when a ticket is genuinely served.
+        context-bundle-mandatory-set.test.ts:208-270 answers goal and flags with a
+        throwing ticket port; both that suite and the entrypoint arms are green.
+    - ref: RFIND-25
+      outcome: fixed
+      evidence: >-
+        change-surface-t4-entrypoint.test.ts:555-580 exercises the shipped
+        composition with no injected unflaggedSurfaces: `review finding add` with
+        --path on a mapped surface the contract does not flag records a process
+        finding carrying flag data and the contract classify command. Lines 493-552
+        exercise the shipped readContextTicket through a recording transport: the
+        uncovered card refuses with change.coverage.missing at CHK-02 after reading
+        /issues/901, a covering card serves the bundle with ticket among its
+        sections, and a goal fetch leaves the call count unchanged. Both arms pass,
+        so the round-1 defect class (suite green, shipped composition inert) is now
+        covered through the entrypoint the other tests bypass.
+    - ref: gates
+      outcome: hold
+      evidence: >-
+        pnpm typecheck exits 0 across all six packages and tests/types; biome lint
+        and biome format are clean on the four touched sources. `biome check` files
+        one assist-only organizeImports nit in context-bundle-mandatory-set.test.ts
+        that untouched test files share, so it is repo-wide assist drift and not a
+        gate: the gate is `biome lint .` plus `biome format .`. The affected suites
+        pass: entrypoint 5, context-bundle-mandatory-set 10, the seven-file context-*
+        battery 20, review-finding-lifecycle plus review-rounds 17, with 0 failures.
+        The remediation touched exactly six files: context.ts, review.ts, the naming
+        baseline, and three test files.
+observations:
+  - >-
+    `jaiship lint change GH-437` still answers change.map.protected for the
+    .jaiship/config.yaml step paths. Not raised: it is the known protected-path
+    condition awaiting the owner signature (question ref 1, RFIND-05).
+  - >-
+    The not-findings stay out of this round as instructed: the preflight fold
+    (GH-473, blocker ref 2), the --from-phase refusal (ref 4), the
+    ceiling-raise-as-verdict (ref 3), the open owner signature with the
+    change.map.protected lint finding it explains (question ref 1), the
+    doc-syncer's three frozen historical residuals, and the absent fault set
+    (NG-03).
+  - >-
+    The verdict commit cc82338e0 carries six event rows: the gate.outcome at
+    sequence 187 that the PM's lint run left pending, the review.verdict at 188,
+    and the four closures at 189-192. The same wholesale-events commit behaviour
+    round 2 recorded, harmless here because the pending row belongs to this
+    change's own lint run at HEAD.
+  - >-
+    review-iter-2.yaml in this folder is not valid YAML: its verification block
+    mixes a rounds_answer scalar key with a "- ref:" sequence at the same
+    indentation, so the file cannot be parsed as written. Nothing reads it as
+    data, and this iteration uses an explicit checks: list. Not raised, because
+    the record the tool folds is events.jsonl and the report is a report.
+reviewed_at: 2026-12-10T18:05:00Z
+next_step: >-
+  PROCEED. All four resolved findings hold and the round-3 verdict closes them, so
+  the definition of done now reads met with no open finding and no material
+  finding stands against this change. No escalation is due: no finding was raised
+  this round, and category plus materiality, not the round's verdict, decide a
+  flag.

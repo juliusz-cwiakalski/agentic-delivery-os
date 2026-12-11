@@ -12,9 +12,9 @@
  * because executing one is the preflight's job and the policy runner's.
  */
 import {
+  type ChangeRegisterGrammar,
   CONTRACT_LINT_STEP_IDS,
   CONTRACT_MAX_NOTES,
-  type ChangeRegisterGrammar,
   type ContractCommandSlot,
   type ContractCommandSpec,
   type ContractDocument,
@@ -24,7 +24,7 @@ import {
 } from "#contracts";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { compactContract, checkStepPaths, effectiveStepPaths } from "./contract-compact-form.js";
+import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -34,6 +34,12 @@ import {
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
 import { globToRegExp } from "./plan-paths.js";
+import {
+  checkSurfaceMap,
+  type SurfaceMapRead,
+  type SurfaceMapReport,
+  surfaceMapReport,
+} from "./surface-map.js";
 
 /** The one gate-set identity a `lint change` run records (EVT-GATE-OUTCOME). */
 export const LINT_CHANGE_GATE_SET = "change.lint.v1" as const;
@@ -77,7 +83,7 @@ export type LintChangeWarningKind = (typeof LINT_CHANGE_WARNING_KINDS)[number];
 const MILESTONE_UNREADABLE_DISCLOSURE =
   "the milestone source is unreadable; the milestone rule was not applied";
 
-/** The two surface-map codes the path step declares and reports verified-empty until T4. */
+/** The two surface-map codes step 4 raises (GH-437; AC-05). */
 export const LINT_CHANGE_SURFACE_MAP_CODES = [
   "change.map.protected",
   "change.map.narrowed",
@@ -144,11 +150,8 @@ export type LintChangeReport = {
   readonly counts: Readonly<Record<string, number>>;
   readonly finding?: string;
   readonly mirrors: { readonly mirrored: readonly string[]; readonly missing: readonly string[] };
-  readonly map: {
-    readonly status: "verified-empty";
-    readonly deferredTo: "T4";
-    readonly codes: readonly string[];
-  };
+  /** The surface-map read and the two rules' status (GH-437; AC-04, AC-05). */
+  readonly map: SurfaceMapReport;
   readonly diff: { readonly status: "read" | "unreadable"; readonly paths: readonly string[] };
   readonly scope: readonly LintChangeScopeEntry[];
   readonly shape: {
@@ -176,6 +179,18 @@ export type LintChangeRuntime = {
   readonly pathCaps?: () => readonly string[];
   /** `undefined` is an unreadable diff: the diff rules are reported, never guessed. */
   readonly diff: readonly string[] | undefined;
+  /**
+   * The two surface-map revisions the map rules compare (GH-437; AC-04, AC-05):
+   * the merge base's map and the change's committed tip, read at their refs and
+   * never from the working tree. Absent reports the map unreadable, not empty.
+   */
+  readonly surfaceMap?: SurfaceMapRead;
+  /**
+   * The flags a delivered `change.classified` event signs without a revision:
+   * the bare signature `blockers answer <ref> <item-ref> --flag <flag>` appends
+   * (VFACT-23). A `contract classify` write carries a revision and never signs.
+   */
+  readonly signedFlags?: readonly string[];
   readonly secretScan: (value: string) => boolean;
   readonly shippedGeneratedBy: readonly string[];
   readonly writingCommit?: { readonly trailer: boolean };
@@ -781,7 +796,7 @@ const identifierStep = (
   return findings;
 };
 
-/** Step 4: existence, the diff's scope, the unchanged write paths and the T4 map. */
+/** Step 4: existence, the diff's scope and the unchanged write paths. */
 const pathStep = (
   runtime: LintChangeRuntime,
   document: ContractDocument,
@@ -1043,6 +1058,9 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
   let document: ContractDocument | undefined;
   let reachedStep: ContractLintStep = CONTRACT_LINT_STEP_IDS[0];
   let failed = false;
+  let mapReport: SurfaceMapReport = surfaceMapReport(runtime.surfaceMap, [
+    ...LINT_CHANGE_SURFACE_MAP_CODES,
+  ]);
 
   for (const stepId of CONTRACT_LINT_STEP_IDS) {
     if (failed) {
@@ -1067,9 +1085,24 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
         run =
           document === undefined ? EMPTY_STEP : { findings: joinProofs(document), warnings: [] };
         break;
-      case "paths":
-        run = document === undefined ? EMPTY_STEP : pathStep(runtime, document, read.folder);
+      case "paths": {
+        if (document === undefined) {
+          run = EMPTY_STEP;
+          break;
+        }
+        // GH-437 AC-05: step 4 applies the two map rules from the merge-base
+        // read, never from the working tree, and echoes the read's status.
+        const mapVerdict = checkSurfaceMap({
+          read: runtime.surfaceMap,
+          changedPaths: runtime.diff ?? [],
+          activeFlags: document.flags.active,
+          signedFlags: runtime.signedFlags ?? [],
+        });
+        mapReport = mapVerdict.report;
+        const paths = pathStep(runtime, document, read.folder);
+        run = { findings: [...paths.findings, ...mapVerdict.findings], warnings: paths.warnings };
         break;
+      }
       case "commands": {
         if (document === undefined) {
           run = EMPTY_STEP;
@@ -1149,11 +1182,7 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
     counts,
     ...(finding === undefined ? {} : { finding }),
     mirrors: { mirrored, missing: missingMirrors },
-    map: {
-      status: "verified-empty",
-      deferredTo: "T4",
-      codes: [...LINT_CHANGE_SURFACE_MAP_CODES],
-    },
+    map: mapReport,
     diff:
       runtime.diff === undefined
         ? { status: "unreadable" as const, paths: [] }

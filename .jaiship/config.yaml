@@ -178,3 +178,46 @@ commandPolicy:
     - [pnpm, test]
     - [pnpm, check:boundaries]
     - [git, diff]
+
+# GH-437 PH-01, DEC-01, AC-05: the repository surface map. Patterns are
+# repository-relative and read from the MERGE BASE, so a change cannot widen the
+# map that classifies it. A map-touching change takes protected-path and needs
+# the owner's signature; it may widen a pattern and never narrow one. The
+# protected list is protected-path's source and also opens the owner gate.
+surfaceMap:
+  schemaVersion: delivery.surface-map.v1
+  flags:
+    security:
+      - packages/adapters/src/credentials/**
+      - packages/core/src/contracts/credentials.ts
+      - packages/core/src/contracts/principal.ts
+      - packages/core/src/app/control-server.ts
+    data:
+      - packages/core/src/state/**
+      - packages/adapters/src/session/**
+      - packages/core/src/contracts/state.ts
+      - packages/core/src/contracts/capsule.ts
+      - packages/core/src/contracts/audit.ts
+    contract:
+      - packages/core/src/contracts/**
+      - schemas/**
+    irreversible:
+      - .changeset/**
+      - .github/workflows/release.yml
+      - scripts/install.sh
+    environment-bound:
+      - .github/workflows/**
+      - scripts/install.sh
+      - scripts/build-binary.ts
+      - bunfig.toml
+      - .bun-version
+    first-of-a-kind:
+      - packages/adapters/src/**
+    thin-coverage:
+      - packages/**/src/**
+  protected:
+    - .jaiship/config.yaml
+    - .opencode/agents/**
+    - .opencode/commands/**
+    - .opencode/skills/**
+  thinCoverageBelow: 0.6

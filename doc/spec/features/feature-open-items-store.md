@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The typed change-folder working state: `chg-<ref>-open-items.yaml` under `change.open-items.v1`, its closed header and per-list field sets, the within-file `ref`, the blockers/questions/owner-gates/decisions model with no next-actions list, the canonical emission that makes a hand edit detectable, the 128 KiB cap, the injected register grammar the identifier and reference rules consume, the ranked read, the writers (`blockers` change arm and `decisions`), the answer commit's message with its `Question:`/`Answer:` frame, its 100-column wrap and its 1200-character body bound, the `lint --open-items` verdicts and the `state repair` path, and its standing as a tool-written file outside both the state ledger and the capsule."
 links:
-  related_changes: ["GH-434", "GH-436", "GH-474"]
+  related_changes: ["GH-434", "GH-436", "GH-437", "GH-474"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/change.ts"
@@ -49,7 +49,7 @@ The file is the PM's working state, not delivery history. History lives in the s
 
 - **Location and identity.** The store is `<change folder>/chg-<workItemRef>-open-items.yaml`; the file-name pattern is `^chg-[A-Za-z]+-[0-9]+-open-items\.yaml$`. The change folder is resolved by the delivered read-only month-scan resolver, so the store shares the capsule's and the plan's folder resolution and never creates a folder. The document's schema name is `change.open-items`, its version `v1`, and its identifier `change.open-items.v1`; the header and every write carry that identity.
 - **Open items only.** A blocker, a question (with its default and expiry), an owner gate (the same record without a default) and a decision are the four record shapes in three lists. An item is closed by removing it; the removal commit is the record. Nothing is retained as a tombstone and no "done" list exists. An answered question or owner gate follows the same rule, and its removal commit carries the answer in its message body ([§3.5](#35-the-answer-commit)).
-- **A question is not a gate.** `default` and `expires` are present together on a question and absent together on an owner gate. An owner gate therefore cannot expire and is closed only by the owner signature.
+- **A question is not a gate.** `default` and `expires` are present together on a question and absent together on an owner gate. An owner gate therefore cannot expire and is closed only by the owner signature. The signature is carried by the answer's `change.classified` event: an owner-only flag is removed through `contract classify` only after that event exists, and `lint change` reads the same events as the owner's sign-off for a change that touches a protected path or the surface map. The answer closes the gate and records the signature in one write, so silence never clears either. The signature carries no revision while a `contract classify` write always carries one, so a classification is never read as the owner's answer.
 - **One writer.** Only the `blockers` change arm and the `decisions` family write the file. An absent file is verified-empty rather than an error, and the file is created by the first typed write at revision `1`.
 - **Detectable emission.** The canonical emission pins key order, quoting and the LF ending, so an unchanged document re-emits byte for byte and any hand edit — key order, whitespace, quote style, line endings — is a reported divergence rather than a silently accepted file.
 - **Bounded input.** The canonical document is capped at 128 KiB (131 072 UTF-8 bytes); a document over the cap is refused before any byte lands. Every string content path is scanned for secret-shaped material, and a hit names the field without echoing the value.
@@ -95,7 +95,7 @@ Because the emission is total over the parsed document, `state repair` can resto
 | `blockers list <ref>` | change | The open blockers, questions and gates under the ranking below. |
 | `blockers publish question <ref> "<text>" --owner <owner> --default <text> --expires <when>` | change | Appends a question with its default and expiry. |
 | `blockers publish owner-gate <ref> "<text>" --owner <owner>` | change | Appends an owner gate: no default and no expiry, and supplying either is refused. |
-| `blockers answer <ref> <item-ref> [--text <answer>] [--flag <name>]` | change | Closes and removes the question or gate as the owner and lands the answer commit of [§3.5](#35-the-answer-commit); `--flag` names the owner-only flag the signature removes and appends the `change.classified` capsule event. |
+| `blockers answer <ref> <item-ref> [--text <answer>] [--flag <name>]` | change | Closes and removes the question or gate as the owner and lands the answer commit of [§3.5](#35-the-answer-commit); `--flag` names the owner-only flag the signature authorises and appends the `change.classified` capsule event. |
 | `decisions add <ref> "<text>" --owner <owner> --due <PH-id> [--cites a,b]` | change | Appends a decision to take. |
 | `decisions close <ref> <item-ref>` | change | Closes and removes the decision; the commit is the record. |
 

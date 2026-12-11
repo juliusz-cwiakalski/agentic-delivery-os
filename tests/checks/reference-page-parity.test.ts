@@ -65,7 +65,9 @@ const pageFor = (command: string): string =>
                                                 ? `${M6_PAGE_ROOT}/workflow.md`
                                                 : command === "review"
                                                   ? `${M6_PAGE_ROOT}/review.md`
-                                                  : `${PAGE_ROOT}/${command}.md`;
+                                                  : command === "obligation"
+                                                    ? `${M6_PAGE_ROOT}/obligation.md`
+                                                    : `${PAGE_ROOT}/${command}.md`;
 const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };

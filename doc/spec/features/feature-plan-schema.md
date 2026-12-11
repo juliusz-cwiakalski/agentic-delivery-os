@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PLAN-SCHEMA
 status: Current
 created: 2026-11-05
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 owners: ["engineering"]
 service: delivery-os
 summary: "The versioned machine-readable delivery plan (`delivery.plan.v1`) and the `plan` command family: the YAML document shape (per-phase optional summary, scope, typed done-artifacts, leases, weight class, interactions, and ceremony tier as data), the additive document-level `members[]` cross-repository member declaration with closed validation, verbatim echo, pinned bounds, and the derived `<canonicalChangeRef>@<repoKey>` member ref, the YAML-before-markdown artifact precedence with the classified legacy transition, the contract projection that synthesizes the plan from a change contract's `work` section when no plan artifact exists (with its `origin` provenance on the seam read, served under the contract's 262,144-visit node budget while a plan-shaped document and the emitted projection keep the 2,048-node budget), the pure validate/diff/overlap verdicts (ready-for-development, per-path scope classification, pairwise sequence versus parallel with named overlapping paths and producer-first ordering), the shared `plan.*` error identities, the additive `lint plan` target, the DEC-1 exit projection, and the deterministic, read-only, bounded-output posture."
 links:
-  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296", "GH-435", "GH-464", "GH-436"]
+  related_changes: ["GH-226", "GH-242", "GH-310", "GH-296", "GH-435", "GH-464", "GH-436", "GH-437"]
   related_decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/contracts/plan.ts"
@@ -139,6 +139,18 @@ The verdict never consults a built-in phase set. The declared tier is echoed ver
 The plan's `tier` declaration has a delivered consumer: the ceremony tier engine. The engine maps exactly two declarations — this plan `tier` (`name` in `PLAN_KNOWN_TIERS`, optional integer `phases`, optional `escalationTriggers`) and the change's pm-notes `variant` with `PM_NOTES_REQUIRED_PHASES_BY_VARIANT` — into one verdict: the effective tier, the effective phase set in canonical order with its source, the declared tier and variant, each declared escalation trigger's evaluation state, the escalations that fired with their evidence, and findings (`tier-mismatch`, `unresolved-phase`, `unevaluated-trigger`). The recorded pm-notes variant supplies the effective set and governs a disagreement; plan `tier.phases` narrows within the canonical eleven; a declared escalation trigger outside the five-member vocabulary is reported verbatim as `unevaluated`. Findings are verdict data, not error identities.
 
 This consumer changes no plan contract: `plan validate`, `plan diff`, and `plan overlap` still echo the tier and never evaluate it, `plan.tier.unknown` still refuses a tier outside `PLAN_KNOWN_TIERS`, and no tier name outside `full`|`lite` exists. The tier engine reads its plan input from the plan source, so for a contract-only change it reads the projected `tier` (the pm-notes variant and canonical 1..11 indices) and never a leftover plan document. The mapping is stated once in [Ceremony Runner](feature-ceremony-runner.md#38-tier-engine).
+
+### The plan tier, the pm-notes variant and the change shape
+
+Three declarations are easy to confuse, and they answer different questions:
+
+| Declaration | Values | What it decides | Where it is stated |
+|---|---|---|---|
+| Plan `tier` | `full` or `lite`, plus optional `phases` and `escalationTriggers` | The ceremony tier: which ceremonies the change is obligated to run, and which escalation triggers fire | The plan document, or the contract projection's synthesized tier |
+| pm-notes `variant` | `full` or `lite` | The verifier's required phase set: `full` includes `dor_check`, `lite` omits it | The change's pm-notes document |
+| Change shape | `light`, `flagged` or `phased` | Whether the change runs a pre-code reading, and how many states its lifecycle folds through | Derived from the change contract, never stored |
+
+The plan `tier` and the pm-notes `variant` stay as delivered; they are the ceremony and verification vocabulary, and the plan contract does not change because a change is `light`. When the pm-notes declares no `variant`, the verifier reads the change shape for its required set — a `light` contract requires the `lite` set and a `flagged` or `phased` one the `full` set ([Verify Change and Exit Taxonomy](feature-verify-change-and-exit-taxonomy.md)). The closed #154 tier-selection proposal is superseded by the three shapes: no tier value selects a change's shape, and no shape renames a tier ([Workflow Family](feature-workflow-family.md), [Delivery Lifecycle](feature-delivery-lifecycle.md)).
 
 ### Diff verdict
 

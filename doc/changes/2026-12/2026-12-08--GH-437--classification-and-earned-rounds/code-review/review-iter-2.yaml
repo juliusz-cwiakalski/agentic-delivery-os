@@ -1,0 +1,219 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-437
+branch: feat/GH-437/classification-and-earned-rounds
+status: PASS
+summary: >-
+  Round 2 reviewed the remediation delta (851f8641d plus contract revisions 30-35
+  at HEAD 6ff6e068c) and verified each round-1 finding at its remediated location,
+  against the source rather than the resolve note. All five hold: the reviewer's
+  verdict identity now carries the reader, so this round's round-2 verdict records
+  where round 1 could not (proved by recording it); the shipped composition
+  supplies the unflagged-surface read and the ticket read, both reproduced through
+  the binary; a coverage-sourced proposal survives beside a path-sourced one; and
+  the registry states one current truth for obligation. The pins and baselines the
+  remediation moved all hold: the full tests/structure and tests/checks battery ran
+  4382 tests over 477 files with 0 failures. Four useful findings follow from the
+  remediation's own choices and none is material: both new production wirings are
+  reachable but untested; the entrypoint test now hides two identifiers from the
+  new-code-naming fence by string indexing (reproduced with the check's own
+  findRetiredIdentifiers) and adds two lint warnings; the definition-of-done view
+  still prints a hardcoded round 1; and the ticket read now runs on every context
+  read (three api.github.com connections measured for a non-ticket section fetch).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 4
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-25
+    severity: low
+    confidence: high
+    category: coverage
+    location: packages/cli/src/production.ts:10208
+    message: >-
+      The two wirings the round-1 remediation added are reachable but untested:
+      the review unflaggedSurfaces closure and readContextTicket have no
+      composition or entrypoint test. The suites that cover the behaviour inject
+      the read (review-escalation.test.ts stubs unflaggedSurfaces;
+      change-surface-t4-entrypoint.test.ts arm 4 overrides the context
+      definition's ticket), so the exact defect RFIND-20 and RFIND-21 recorded —
+      pure suite green, shipped composition inert — would return silently.
+      TC-08 and TC-07 keep the contract's proofs, so this is coverage, not a
+      proof failure.
+    suggestion: >-
+      Add one arm to the TC-30 production probe, which already builds the scratch
+      repository, the map and the contract: raise a material code finding with
+      --path on a mapped surface and assert the process finding is present. A
+      ticket read that needs no network can be covered by the same probe once the
+      composer accepts an injected work-item read.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-26
+    severity: low
+    confidence: high
+    category: code
+    location: tests/behaviour/change-surface-t4-entrypoint.test.ts:275
+    message: >-
+      The remediation defeats the new-code-naming retired-segment fence rather
+      than using it: the file dropped its named imports for a namespace import and
+      reads parseProjectIdentityMarker and projectStateRoot through bracket string
+      keys (lines 275 and 280), which the fence masks as string literals.
+      Reproduced with the check's own exported findRetiredIdentifiers: the named
+      form reports two retired-segment violations for projectStateRoot, the
+      bracket form reports none. Biome newly warns twice
+      (noDynamicNamespaceImportAccess) in a file that had no warning.
+    suggestion: >-
+      Restore the named imports and add one baseline entry of category
+      persisted-name-pin for the file, exactly as
+      tests/behaviour/clones-list-contract.test.ts carries for projectStateRoot,
+      so the fence states the fact it allows instead of not seeing it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-27
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/review.ts:447
+    message: >-
+      review finding list prints the definition-of-done next command with a
+      hardcoded round 1. On this change, whose reviewer is in round 2, it answered
+      `next review verdict GH-437 --reader reviewer --round 1 --verdict pass`. A
+      reader who follows the tool records a reviewer round-1 pass that contradicts
+      the round-1 report's fail, and DEC-18's reader-keyed identity now lets that
+      write land where it previously collided, so the stale literal becomes a
+      false capsule fact rather than a no-op.
+    suggestion: >-
+      Derive the round from the recorded reviewer verdicts (or from the earned
+      rounds answer) and print that round, or omit --round from the printed
+      command so the reader supplies the round it is on.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    ref: RFIND-28
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/context.ts:129
+    message: >-
+      The round-1 ticket wiring makes every context read pay the tracker call:
+      context.ts:129 awaits runtime.ticket?.(ref) inside bundleInputOf, which
+      serves both bundle and get, so a get of any section other than ticket, and a
+      bundle for runner (whose mandatory set is proofs and work), performs the
+      ticket read anyway. Measured under strace: `context get GH-437 --section
+      goal` and `--section flags` each open three HTTPS connections to
+      api.github.com. context get is the on-demand fetch the bundle measures count
+      (BUNDLE_FETCH_RATE_TARGET, served-read amplification).
+    suggestion: >-
+      Read the ticket only when the ticket section is selected (the role's section
+      set for a bundle, --section ticket for get), or memoize the read for the
+      process, so the on-demand fetch stays a local read.
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  rounds_answer: >-
+    `review rounds allowed GH-437 --reader reviewer --round 2` answered:
+    allowed=yes material_findings=10 large=yes ceiling=3 escalation=yes, reason
+    "round 2 is earned by a material finding".
+  - ref: RFIND-24
+    outcome: fixed
+    evidence: >-
+      finding-lifecycle.ts:697-731 keys review.verdict on (changeRef, kind,
+      reader, round, verdict) with a refusal for a blank reader; both call sites
+      (review.ts:477 rounds --allow, review.ts:552 verdict) pass the reader; no
+      other caller exists. The unit test in review-finding-lifecycle.test.ts:144
+      asserts two readers at one round differ and a same-reader re-run replays.
+      Proven live by this round: `review verdict --reader reviewer --round 2`
+      lands where the round-1 attempt was refused commit.staging-blocked-untracked.
+  - ref: RFIND-20
+    outcome: fixed
+    evidence: >-
+      production.ts:10208 supplies unflaggedSurfaces: it reads the map at the merge
+      base (readSurfaceMapAtBase), reads the stored contract, and returns
+      proposeFlags escalationInputs filtered to path-sourced proposals, answering
+      undefined on an unreadable map or contract so no process finding is claimed
+      on a read nobody made. review.ts:259-279 treats absent and undefined alike as
+      unreadable. Not reproduced end to end (that needs a material code finding on
+      an unflagged surface); the gap in proving it is F-1.
+  - ref: RFIND-21
+    outcome: fixed
+    evidence: >-
+      production.ts:9996-10024 supplies readContextTicket (tracker work-item read
+      with comments, typed-block checks through typedBlockFactsOf, undefined on an
+      unreadable read) and context.ts:129 awaits it, so the command runtime now
+      accepts a promise. Reproduced: `context bundle GH-437 --for reviewer` lists
+      ticket among its sections (round 1 reported missing [ticket, handover]) and
+      `context get --section ticket` answers the ticket title. The port's WorkItem
+      carries no body, so the body field stays a test/embedder input.
+  - ref: RFIND-23
+    outcome: fixed
+    evidence: >-
+      flag-proposal.ts appendOnce now de-duplicates within one source, so a
+      coverage-sourced thin-coverage survives beside the path-sourced pattern
+      match; contract-classify-propose.test.ts asserts both facts are present with
+      exactly one coverage row. contract classify --confirm takes flag names, so a
+      duplicated flag in the proposal list changes no write.
+  - ref: RFIND-22
+    outcome: fixed
+    evidence: >-
+      cli-command-registry.md:412 names GH-437 as adding the obligation family and
+      drops obligation from the still-planned list; the row at 425 reads
+      "`mutate` delivered by GH-437; `run` planned". One current truth.
+  - ref: pins
+    outcome: hold
+    evidence: >-
+      The eleven pin and baseline moves hold against the full battery: 4382 tests
+      over 477 files, 0 failures (tests/structure and tests/checks, run with
+      commit.gpgsign neutralised through GIT_CONFIG_* for the fixture commits).
+      configurationKeyCount 101->113 with the branch-list test at eleven,
+      PROMPT_REQUIRED_COMMANDS 39->40 with the tail slice at -21, commandPages
+      54->55, the entrypoint, events-mount, CLI-edge-seam and mount-mutant sets
+      each gaining obligation.
+  - ref: node-os
+    outcome: removed
+    evidence: >-
+      production.ts no longer imports node:os: temporaryRoot comes from
+      facts.environment.TMPDIR when absolute and otherwise
+      <project state root>/tmp, created 0700 before mkdtemp; the coverage
+      directory is removed in a finally and the mutation copy's parent is created
+      by createNodeMutationTree.copy. scripts/checks/ambient-globals.ts reports the
+      321 neutral-set files clean.
+  - ref: retired-nouns
+    outcome: resolved-by-evasion
+    evidence: >-
+      The retired-noun identifier in the new entrypoint test was cleared by string
+      indexing rather than by the fence's baseline mechanism; recorded as F-2.
+observations:
+  - >-
+    Two implementations of "the mapped surfaces the contract does not flag" now
+    exist: the core unflaggedSurfaces (surface-map.ts:201, which also reports the
+    map declaration path) and the production closure built on proposeFlags. They
+    agree on this repository because .jaiship/config.yaml lists its own declaration
+    in protected; a repository whose map does not would see the CI check report a
+    surface the review process finding misses. Not raised: no behavioural
+    difference here.
+  - >-
+    The changeset names the classified-flag, shape, escalation and obligation work
+    but not DEC-18's reader in the verdict identity, whose emission changes the
+    event keys written. Not raised.
+  - >-
+    The gated finding appends commit the change's events.jsonl wholesale, so the
+    first add carried the two gate.outcome rows the PM's lint and preflight runs had
+    left pending beside the finding event.
+reviewed_at: 2026-12-10T17:35:00Z
+next_step: >-
+  PROCEED. No material finding is open, so the round passes: the round-2 verdict
+  closes RFIND-20 through RFIND-24 as verified. RFIND-25 (coverage), RFIND-26,
+  RFIND-27 and RFIND-28 (code) are useful and route to the coder through the PM on
+  the next delivery pass; none blocks this change.

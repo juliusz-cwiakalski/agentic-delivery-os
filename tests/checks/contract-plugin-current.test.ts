@@ -130,6 +130,32 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
     }
   });
 
+  test("the generated reviewer and reader carry the delivered instruction lines from their sources", () => {
+    const pairs = [
+      {
+        source: ".opencode/agents/readiness-reviewer.md",
+        generated: `${PLUGIN}/agents/readiness-reviewer.md`,
+        lines: ["<reproduce_before_judging>", "reproduce the ticket's reported behavior and facts"],
+      },
+      {
+        source: ".opencode/agents/reviewer.md",
+        generated: `${PLUGIN}/agents/reviewer.md`,
+        lines: [
+          "<reproduce_and_mutate>",
+          "`jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer`",
+        ],
+      },
+    ] as const;
+    for (const pair of pairs) {
+      const source = read(pair.source);
+      const generated = read(pair.generated);
+      for (const line of pair.lines) {
+        expect(source, pair.source).toContain(line);
+        expect(generated, pair.generated).toContain(line);
+      }
+    }
+  });
+
   test("a one-line source change produces a plugin diff (non-vacuity control)", () => {
     // The control runs on a copy, so the live sources and the live index are
     // never touched: the restoration the control owes is the live tree's own

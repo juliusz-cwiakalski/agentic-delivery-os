@@ -184,6 +184,8 @@ export const DELIVERED_INLINE_NAMES = [
   "step",
   "workflow",
   "review",
+  // GH-437 adds the obligation family, mounted inline in the composition.
+  "obligation",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

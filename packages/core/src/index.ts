@@ -443,6 +443,7 @@ export {
   type SupervisionWritePort,
 } from "./app/supervise.js";
 export { type WatchInput, type WatchRead, watchLines } from "./app/watch.js";
+export { SURFACE_MAP_BRANCH } from "./config/catalog.js";
 export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
@@ -590,6 +591,43 @@ export {
   type SteerRecordProjection,
   type SteerSendData,
 } from "./contracts/steer.js";
+// The surface-map schema (GH-437 PH-01; DEC-01, AC-05): the closed flag set,
+// the pattern grammar, the protected list, the coverage threshold and the pure
+// parser. The typed catalog branch is exported beside the config exports.
+export {
+  parseSurfaceMap,
+  SURFACE_MAP_CONFIG_KEY,
+  SURFACE_MAP_DEFAULT_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_FLAG_KEYS,
+  SURFACE_MAP_KEYS,
+  SURFACE_MAP_MAX_PATTERN_CHARS,
+  SURFACE_MAP_MAX_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_MIN_THIN_COVERAGE_BELOW,
+  SURFACE_MAP_PATTERN_FLAGS,
+  SURFACE_MAP_PATTERN_GRAMMAR,
+  SURFACE_MAP_PROTECTED_FLAG,
+  SURFACE_MAP_SCHEMA_VERSION,
+  type SurfaceMap,
+  type SurfaceMapFailure,
+  type SurfaceMapFlags,
+  type SurfaceMapParseResult,
+  type SurfaceMapPatternFlag,
+} from "./contracts/surface-map.js";
+// The stateless flag proposal (GH-437 PH-02; AC-02, AC-15): the map, the
+// declared paths and the history and coverage facts in, each proposed flag and
+// its source out.
+export {
+  type CoverageFileFact,
+  type DeliveredChangeFact,
+  FLAG_PROPOSAL_SOURCES,
+  type FlagProposal,
+  type FlagProposalInput,
+  type FlagProposalOutcome,
+  type FlagProposalSource,
+  matchesSurfacePattern,
+  parseLcovCoverage,
+  proposeFlags,
+} from "./domain/flag-proposal.js";
 export {
   actionOpenDays,
   evaluateActionAging,
@@ -2139,3 +2177,18 @@ export {
   type MetricsLedgerEvidence,
   readMetricsLedger,
 } from "./state/metrics-reads.js";
+// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04):
+// the stored obligation and fault set in, the host-local result or a refusal out.
+export {
+  isMutationFaultSetName,
+  mutationStatusOf,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  type ObligationMutationInput,
+  type ObligationMutationOutcome,
+  type ObligationMutationRefusal,
+  obligationFaultSetPath,
+  parseMutationFaultSet,
+  type ResolvedMutationObligation,
+  resolveMutationObligation,
+  runObligationMutation,
+} from "./domain/obligation-mutate.js";

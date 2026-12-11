@@ -33,7 +33,7 @@ claude:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -126,6 +126,26 @@ A finding is one `review.finding` event over `RFIND-<nn>`; its status is the fol
 
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>
+
+<reproduce_and_mutate>
+- Reproduce the change locally before judging it: run the commands the proofs cite and the gate commands the command policy admits, and read each result. A finding you reproduced names the command and its output; one you could not reproduce says so.
+- Request mutation instead of performing it: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer` copies the tree, applies the declared fault set, runs the obligation under the command policy and records one host-local result. The role is `reviewer`; every other role is refused.
+- Read the recorded result and record a `coverage` finding when the mutation survives: `jaiship review finding add <workItemRef> --category coverage --raised-by reviewer --summary "<the fault set survived PROOF-<nn>>" --materiality <material|useful|cosmetic> --round <n>`. A killed mutation is evidence for the obligation, not a finding.
+- The source tree, the contract and the capsule stay unchanged: the copy is the tool's, and you never edit a file to simulate a fault.
+</reproduce_and_mutate>
+
+<second_seat>
+- A second seat joins round 1 only for a change whose flags include `security`; no other flag adds one, and no round after the first does.
+- The second seat runs in a model class different from the first seat's: two seats whose resolved model value is equal are the same class, and a second seat whose resolved model equals the first seat's is refused, naming the seat rows in the profile configuration.
+- Both seats record into the same round: one `--round <n>`, one `review verdict` for the round.
+</second_seat>
+
+<escalation>
+- A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the exact `jaiship contract classify` command; the `review finding add` answer carries them in `escalation`, with the command as `nextCommand`, and you report them unchanged.
+- A material `code` finding on a surface the contract does not flag is filed as a `process` finding — the misclassification — with the same command shape in `processFinding`.
+- A `useful` or `cosmetic` finding, and a severity word alone, names no escalation: category and materiality decide.
+- Declaring the flag is the PM's act through the named command, never yours.
+</escalation>
 
 <workspace_convention>
 Remote mode artifacts written under a per-branch folder:
@@ -283,7 +303,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     **Persist review report** to the change folder — a SINGLE YAML per iteration at `<change_folder>/code-review/review-iter-<N>.yaml`, where N is the review iteration number (1, 2, 3...). Determine N by counting existing `review-iter-*.yaml` files + 1. The YAML uses the consolidated schema (see `<review_yaml_schema>` below) capturing findings + summary + severity breakdown + spec/plan compliance + status + next-step. It is the human-readable report; the `review` family is the record. Do NOT write a separate JSON or MD for the review output.
     - On subsequent review iterations, load the previous `review-iter-<N>.yaml` to understand what was already found and what's new.
 
-    **Round verdict:** close the round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`; a mechanical finding never earns one.
+    **Round verdict:** close the round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`, which you request before any round after the first; a mechanical finding never earns one.
 
     **Remediation (if findings exist):** the fix never lands as an appended phase. A code, coverage, security, data or environment finding returns the change to `delivery` through the PM (`jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>`) and rides a declared plan step; a contract, design or fact finding is a revision request the PM hands to `@contract-author` for `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`. You record the finding; you never write the contract.
 

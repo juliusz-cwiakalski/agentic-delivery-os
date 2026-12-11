@@ -9,7 +9,7 @@ created: 2026-01-09
 owners: ["engineering"]
 summary: "Comprehensive guide to Opencode AI agents and commands for manual and autopilot workflows."
 links:
-  related_changes: ["GH-185", "GH-226", "GH-242", "GH-415", "GH-416", "GH-436"]
+  related_changes: ["GH-185", "GH-226", "GH-242", "GH-415", "GH-416", "GH-436", "GH-437"]
   related_decisions: ["TDR-0084"]
 ---
 
@@ -87,6 +87,7 @@ Use these when you need intelligent analysis or orchestration.
 | `@decision-advisor` | **Decision Advisor**. Decisions of all types (architecture, product, business, technical, operating); decision record authoring. | Use for complex decisions or ADR/PDR/BDR/TDR/ODR. |
 | `@contract-author` | **Contract Author**. Writes the change contract (goal, criteria, facts, decisions, proofs, work) through the `contract` family. | Invoked by PM or via `/write-contract`. |
 | `@acceptance-author` | **Acceptance Author**. Writes the acceptance criteria and tests first, invoked only by the `security` and `data` flags. | Invoked by PM when the flags require it. |
+| `@readiness-reviewer` | **Pre-code reader**. Reproduces the ticket's reported behavior and facts, then critiques the contract (or the earlier shape's specification, test plan and plan) against it; occupies `pre_code_read`. | Invoked by PM or via `/check-readiness`; a light change has none. |
 | `@reviewer`       | **Reviewer**. Reviews code against spec/plan (read-only).                                  | Invoked by PM or via `/review`.                 |
 | `@fixer`          | **Troubleshooter**. Fixes broken tests or quality gates.                                   | Use when tests fail or bugs arise.              |
 | `@designer`       | **Designer**. Implements UI/UX per design system.                                          | Use for frontend work.                          |
@@ -139,7 +140,7 @@ _Output_: `doc/changes/.../chg-<ref>-contract.yaml` under `change.contract.v1`.
 
 > **Sequence**: `specification` writes the goal, criteria, facts and decisions; `test_planning` writes the proofs; `delivery_planning` writes the work section and then runs `lint change <ref>` and `preflight <ref>`, which must both exit `0` before any reader is invoked.
 
-> **Readiness gate**: Before implementing, run `/check-readiness <ref>` (`@readiness-reviewer`) to adversarially critique the contract against the ticket. See [Definition of Ready](definition-of-ready.md).
+> **Readiness gate**: Before implementing, run `/check-readiness <ref>` (`@readiness-reviewer`) on a `flagged` or `phased` change to reproduce the ticket and adversarially critique the contract against it. A `light` change runs no pre-code reading: its coder is its first reader in the next step. See [Definition of Ready](definition-of-ready.md) and [Change Shape](change-lifecycle.md#change-shape).
 
 ### Step 4: Implement (Phased Loop)
 
@@ -151,6 +152,8 @@ Execute the plan one phase at a time.
 
 _Action_: The agent reads its bundle, implements the current step, records each step with `step done` (plan phase id, commit hash and test result also land as pm-notes `notes:` entries), commits each phase through the `commit --from-phase` derivation, and runs relevant validations (for log-heavy runs it may delegate to `@runner`). At the end of delivery it runs `workflow next <ref>` so the `delivery` state records its completion when its guard passes.
 
+On a `light` change the coder is the change's first reader: `context bundle <ref> --for coder` carries the ticket and the card, and the bundle refuses a card that leaves a ticket check without an obligation — that refusal stops the run and returns the card to its author.
+
 ### Step 5: Review & Refine
 
 Ask for a code review against the spec.
@@ -159,8 +162,7 @@ Ask for a code review against the spec.
 /review <ref>
 ```
 
-_Action_: The reviewer checks code vs. spec. If issues are found, it adds a remediation phase to your plan. You then run
-`/run-plan <ref>` again to fix them.
+_Action_: The reviewer reproduces the change locally and checks code vs. spec, recording each finding as a `review finding` event with a category and a materiality; where a proof needs it, it requests a mutation through `obligation mutate <ref> --id PROOF-<nn> --role reviewer` instead of editing a file. A material finding in `design`, `contract`, `security` or `data` names the flag it earns and the `contract classify` command that declares it, and a material `code` finding on an unflagged surface is reported as a `process` finding; the PM applies the escalation. A further review round is earned by a round that carried a material finding, and the reviewer requests it with `review rounds allowed` before it starts. If issues are found, the fix rides a declared delivery step and you run `/run-plan <ref>` again.
 
 ### Step 6: Reconcile Docs
 
@@ -231,10 +233,10 @@ The `@pm` orchestrates these phases (see `doc/guides/change-lifecycle.md` for de
 2. **specification** — Delegate to `@contract-author` to write the contract's goal, criteria, facts and decisions
 3. **test_planning** — Delegate to `@contract-author` to write the contract's proofs (and `@acceptance-author` for the `security`/`data` flags)
 4. **delivery_planning** — Delegate to `@contract-author` to write the work section, then run `lint change <ref>` and `preflight <ref>`
-5. **dor_check** — Delegate to `@readiness-reviewer`; hard DoR gate before delivery; reopen artifact phases on `NOT_READY`
+5. **dor_check** — Delegate to `@readiness-reviewer` on a `flagged` or `phased` change; hard DoR gate before delivery; reopen artifact phases on `NOT_READY`. A `light` change has no pre-code reading and its coder is its first reader
 6. **delivery** — Invoke `@coder` for implementation (via `/run-plan`)
 7. **system_spec_update** — Delegate to `@doc-syncer` to reconcile system docs
-8. **review_fix** — Run `@reviewer`; if FAIL, fix and repeat until PASS
+8. **review_fix** — Run `@reviewer`; findings carry a category and a materiality, a material finding names the flag it escalates, and a further round is earned by a round that carried one; if FAIL, fix and repeat until PASS
 9. **quality_gates** — Run builds/tests via `@runner`; fix via `@fixer` if needed
 10. **dod_check** — PM verifies all phases complete and all AC satisfied
 11. **pr_creation** — Create PR/MR via `@pr-manager`, record its URL as a pm-notes `notes:` entry, run `workflow next <ref>` so the `pr` completion is recorded when its guard passes, run `push <ref>` so the lane's own last evidence commit reaches the remote, report the PR URL and the push outcome, assign to human, STOP

@@ -27,7 +27,7 @@ jaiship --version
 jaiship contract set <ref> [--from-file <form>] --role <role>
 jaiship contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]
 jaiship contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]
-jaiship contract classify <ref> (--confirm <flags> | --remove <flag> --reason <text>) --role <role>
+jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
 ```
@@ -58,9 +58,21 @@ verb reads stdin and none prompts. The global `--json`, `--verbose` and
 - `contract revise` writes a new revision, keeps every identifier, records the
   reason and cites `--finding` when given. A revise without `--reason` is
   refused before any write.
-- `contract classify` writes only `flags` and raises no content revision. The
-  PM's four flags are removed only with a `VFACT-`; the owner's four only after
-  the owner's answer to a gate.
+- `contract classify` writes only `flags` and raises no content revision. With
+  neither `--confirm` nor `--remove` it is the propose read: it prints each
+  proposed flag with the fact that proposed it and writes no event, byte or
+  revision. The three sources are the surface map's per-flag and protected
+  patterns (`path`), the declared paths of the repository's delivered change
+  contracts (`history`, where a path no delivered change declared proposes
+  `first-of-a-kind`) and per-file line coverage below the map's threshold
+  (`coverage`). The paths are the ticket's `--paths` at intake, the change's
+  diff at the merge base at review, and the stored contract's declared paths
+  when neither is supplied; each proposal prints the `--confirm` command and the
+  correction command that applies or removes it. A mapped path whose flag the
+  stored contract does not carry is reported as an escalation input. The PM's
+  four flags are removed only with a `VFACT-`; the owner's four only after the
+  owner's answer to a gate, recorded by
+  `blockers answer <ref> <item-ref> --flag <flag>`.
 - `contract show` renders the seven sections; `--since-revision` adds the
   sections written and the classifications recorded after that revision.
 - `contract ids` prints every identifier with its kind, status, home and
@@ -80,4 +92,5 @@ the next allowed command.
 ## Related
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
+- [Surface map](../../../../../spec/features/feature-config-layer.md) — the patterns a proposal reads, at the merge base
 - [`state`](state.md), [`decisions`](decisions.md)

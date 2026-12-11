@@ -9,6 +9,7 @@ import {
   ERROR_TABLE,
   LITE_REQUIRED_PHASES,
   type PhaseTransitionRecord,
+  type WorkflowShape,
 } from "../../packages/core/src/contracts/index";
 import {
   classifyVerifyChange,
@@ -527,7 +528,12 @@ const withHarness = async (
   document: unknown,
   setup: (state: VerifyState) => void,
   body: HarnessBody,
-  options: { readonly omitTarget?: boolean; readonly state?: VerifyState } = {},
+  options: {
+    readonly omitTarget?: boolean;
+    readonly state?: VerifyState;
+    /** The contract shape the runtime reports (AC-16). */
+    readonly shape?: WorkflowShape;
+  } = {},
 ): Promise<void> => {
   const state = options.state ?? createVerifyState();
   const ownsState = options.state === undefined;
@@ -535,6 +541,7 @@ const withHarness = async (
     setup(state);
     const harness = createVerifyHarness({
       ...(options.omitTarget === true ? { omitTarget: true } : { targetText: stringify(document) }),
+      ...(options.shape === undefined ? {} : { shape: options.shape }),
       state,
     });
     try {
@@ -697,6 +704,34 @@ describe("TC-VERIFY-003 LITE required six (command)", () => {
         },
       );
     }
+  });
+
+  test("an absent variant reads the contract shape's set", async () => {
+    const declared = liteCompleteAbsent();
+    const undeclared: Record<string, unknown> = { ...declared };
+    delete undeclared.variant;
+    await withHarness(
+      undeclared,
+      () => {},
+      async (harness) => {
+        const data = expectSuccessEnvelope(await runOnce(harness));
+        expect(data.variant).toBe("lite");
+        expect(data.requiredPhases).toEqual([...LITE_REQUIRED_PHASES]);
+      },
+      { shape: "light" },
+    );
+    await withHarness(
+      undeclared,
+      () => {},
+      async (harness) => {
+        // No shape: the delivered full fallback names the phases LITE omits.
+        expectErrorEnvelope(
+          await runOnce(harness),
+          "lint.phases.incomplete",
+          "result=partial; variant=full; missing=test_planning,delivery_planning,dor_check,system_spec_update,review_fix",
+        );
+      },
+    );
   });
 
   test("complete LITE controls finish and the full dor_check control names dor_check", async () => {

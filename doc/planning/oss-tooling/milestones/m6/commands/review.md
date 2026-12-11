@@ -62,6 +62,30 @@ A reader records `material`, `useful` or `cosmetic`. A non-material finding in
 would have to be true for it to be material. A mechanical finding (the lint or
 the preflight) carries no materiality and no round, and it never earns one.
 
+## Escalation and the process finding
+
+Escalation is a projection of the category and the materiality, and of nothing
+else; the summary is never read for it, so a severity word alone names no
+escalation.
+
+| A `material` finding in | Names the flag | Declared with |
+|---|---|---|
+| `design`, `contract` | `contract` | `contract classify <ref> --confirm contract --role pm` |
+| `security` | `security` | `contract classify <ref> --confirm security --role owner` |
+| `data` | `data` | `contract classify <ref> --confirm data --role owner` |
+
+The `review finding add` answer carries the flag, the add-ons that flag owes and
+that classify command in `escalation`, with the command as `nextCommand`. The
+declaring role is the owner's for the four owner-only flags, because an
+owner-only flag is declared by the owner's answer to a gate.
+
+A `material` `code` finding that names a path the surface map assigns to a flag
+the contract does not carry is a misclassification, not a code defect: the
+answer carries a `process` finding that names the missed surface, the flag it
+earns and the classify command, in `processFinding`. A `useful` or `cosmetic`
+finding, and a `material` finding in `code`, `coverage`, `fact`, `environment`,
+`format` or `process`, names none. Both are reported by the read, never written.
+
 ## Rounds are earned
 
 A round is earned only by a material finding in the round before. The ceiling is
@@ -69,7 +93,23 @@ A round is earned only by a material finding in the round before. The ceiling is
 either reader on a large change (three phases or two flags); a large change's
 third round also needs the goal or a decision to have changed (`--goal-changed`).
 `review rounds allowed --allow --reason <text>` records the PM's or the CEO's
-ceiling raise for one change.
+ceiling raise for one change. A reader requests the answer before any round after
+the first, so no round starts on an assumption; the answer carries its refusal in
+its reason and the request that asks again.
+
+## Mutation
+
+The reviewer requests a mutation rather than editing a file to simulate a fault:
+
+```text
+jaiship obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer
+```
+
+The command copies the tree, applies the declared fault set inside the copy, runs
+the obligation under the command policy and records one host-local result. A
+survived mutation is a `coverage` finding; a killed one is evidence for the
+obligation. The source tree, the contract and the capsule stay unchanged, and the
+role is `reviewer` — every other role is refused ([`obligation`](obligation.md)).
 
 ## The definition of done
 
@@ -89,3 +129,9 @@ The tool stamps every event from its injected clock in UTC RFC 3339 with
 millisecond precision. No field of a finding or a handover carries an
 agent-typed date or time; an acceptance's `expires` is a date the PM or the CEO
 sets, and it is the only date a person supplies.
+
+## Related
+
+- [Change lifecycle](../../../../../guides/change-lifecycle.md)
+- [Finding Life Cycle](../../../../../spec/features/feature-finding-lifecycle.md)
+- [`workflow`](workflow.md), [`obligation`](obligation.md)

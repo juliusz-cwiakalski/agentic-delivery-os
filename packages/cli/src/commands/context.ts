@@ -11,8 +11,10 @@
 import {
   buildContextBundle,
   type ContextBundleBuildInput,
+  type ContextBundleTicket,
   contextSectionValues,
   readContextSection,
+  selectBundleSections,
 } from "@delivery-os/core";
 import {
   CONTEXT_BUNDLE_ROLES,
@@ -58,7 +60,14 @@ const readWarning = (outcome: ContextReadAppend | undefined): string | undefined
 /** Everything the `context` handlers read or write; all I/O is injected. */
 export type ContextCommandRuntime = {
   readonly read: (changeRef: string) => ContextReadResult;
-  readonly ticket?: (changeRef: string) => { title?: string; body?: string } | undefined;
+  /**
+   * The tracker's ticket for this change, when the composition can read it. The
+   * production composition supplies an asynchronous tracker read (GH-437
+   * PH-04-S01); a synchronous value stays valid for a test or an embedder.
+   */
+  readonly ticket?: (
+    changeRef: string,
+  ) => ContextBundleTicket | Promise<ContextBundleTicket | undefined> | undefined;
   readonly state?: (changeRef: string) => string;
   readonly handover?: (changeRef: string, phase: string) => unknown;
   readonly appendRead?: (record: ReadTelemetryRecord, changeRef: string) => ContextReadAppend;
@@ -66,6 +75,18 @@ export type ContextCommandRuntime = {
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A refused bundle still answers as data, so the envelope and the machine
+ * payload keep the refusal; the human rendering names it and the invocation
+ * exits non-zero (AC-07), so a scripted reader fails closed instead of dying
+ * on a payload that carries no section.
+ */
+const bundleRefused = (data: unknown): boolean =>
+  isRecord(data) && isRecord(data.bundle) && isRecord(data.bundle.refusal);
 
 const isChangeRef = (value: string | undefined): value is string =>
   value !== undefined && CHANGE_REF.test(value);
@@ -98,15 +119,22 @@ const refOf = (
   positionals: readonly string[],
 ): string | undefined => positionals[1] ?? stringFlag(flags, "--ref");
 
-const bundleInputOf = (
+/**
+ * Build one command input. The tracker read is paid only when the served
+ * section set includes the ticket: an on-demand fetch of `goal` or `flags` is a
+ * local read, and a runner bundle (whose mandatory set omits the ticket) never
+ * opens a tracker connection.
+ */
+const bundleInputOf = async (
   runtime: ContextCommandRuntime,
   document: ContractDocument,
   ref: string,
   role: ContextBundleRole,
   phase: string | undefined,
   flags: readonly string[],
-): ContextBundleBuildInput => {
-  const ticket = runtime.ticket?.(ref);
+  includeTicket: boolean,
+): Promise<ContextBundleBuildInput> => {
+  const ticket = includeTicket ? await runtime.ticket?.(ref) : undefined;
   const handover = phase === undefined ? undefined : runtime.handover?.(ref, phase);
   return {
     document,
@@ -119,11 +147,11 @@ const bundleInputOf = (
   };
 };
 
-const bundleHandler = (
+const bundleHandler = async (
   runtime: ContextCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const ref = refOf(flags, positionals);
   const role = roleOf(flags);
   if (!isChangeRef(ref)) {
@@ -137,8 +165,17 @@ const bundleHandler = (
   const read = runtime.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
+  const servesTicket = selectBundleSections(role, read.document, phase).includes("ticket");
   const bundle: ContextBundleDocument = buildContextBundle(
-    bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(
+      runtime,
+      read.document,
+      ref,
+      role,
+      phase,
+      read.document.flags.active,
+      servesTicket,
+    ),
   );
   const warning = readWarning(
     runtime.appendRead?.(
@@ -166,11 +203,11 @@ const bundleHandler = (
   };
 };
 
-const getHandler = (
+const getHandler = async (
   runtime: ContextCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const ref = refOf(flags, positionals);
   const section = stringFlag(flags, "--section");
   const role = roleOf(flags);
@@ -186,8 +223,17 @@ const getHandler = (
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
   const reason = stringFlag(flags, "--reason") ?? "on-demand fetch";
+  const servesTicket = section === "ticket" || section.startsWith("ticket.");
   const values = contextSectionValues(
-    bundleInputOf(runtime, read.document, ref, role, phase, read.document.flags.active),
+    await bundleInputOf(
+      runtime,
+      read.document,
+      ref,
+      role,
+      phase,
+      read.document.flags.active,
+      servesTicket,
+    ),
   );
   const found = readContextSection(values, section);
   if (!found.ok) return changeFailure("change.schema.invalid", found.reason);
@@ -233,6 +279,7 @@ export const createContextCommandDefinition = (
     if (bundle !== undefined) return bundle;
     return renderContextSectionText(data);
   },
+  exitProjection: (data) => (bundleRefused(data) ? "user-validation" : "success"),
   handler: ({ flags, positionals }) => {
     const verb = positionals[0];
     if (verb === "bundle") return bundleHandler(runtime, flags, positionals);

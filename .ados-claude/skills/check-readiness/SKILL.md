@@ -31,6 +31,10 @@ allowed-tools:
 Run the Definition of Ready gate for change `<workItemRef>`: delegate to `@readiness-reviewer` to adversarially critique the change's artifacts — its contract, or its spec + test-plan + plan on the earlier shape — against the source ticket before delivery.
 </purpose>
 
+<scope>
+A flagged or phased change runs the pre-code reader, and its reader reproduces the ticket's reported behavior and facts before it judges. A light change runs no pre-code reading: its coder is its first reader, and this command is not invoked for it.
+</scope>
+
 <inputs>
   <item>workItemRef='$1' — Tracker reference (e.g., `PDEV-123`, `GH-456`). REQUIRED.</item>
   <item>All arguments are available as `$ARGUMENTS`.</item>

@@ -195,7 +195,7 @@ const CLI_INVOCATION_ELEMENTS = ["<binary>", "<prefix>", "<help>", "<efficiency>
  * mid-sentence form only.
  */
 const BARE_FAMILY_AFTER_CUE =
-  /(?:run|invoke|execute|call|record|use|with|via)\s+`?(?:contract|context|workflow|step|review|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/u;
+  /(?:run|invoke|execute|call|record|use|with|via)\s+`?(?:contract|context|workflow|step|review|obligation|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/u;
 
 /**
  * The same question with the blind spot closed: it requires the backtick and
@@ -203,7 +203,7 @@ const BARE_FAMILY_AFTER_CUE =
  * sentences ("Run `contract set ...`"), which the literal scan cannot see.
  */
 const BACKTICKED_BARE_FAMILY_AFTER_CUE =
-  /(?:run|invoke|execute|call|record|use|with|via)\s+`(?:contract|context|workflow|step|review|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/iu;
+  /(?:run|invoke|execute|call|record|use|with|via)\s+`(?:contract|context|workflow|step|review|obligation|state|plan|blockers|decisions|brief|commit|lint|preflight)\s+[a-z<-]/iu;
 
 /**
  * Both tripwires read one line at a time: a construction split across lines is

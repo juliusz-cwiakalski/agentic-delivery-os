@@ -18,7 +18,10 @@
         "contract classify",
         "lint change",
         "preflight <workItemRef>",
-        "contract projection"
+        "contract projection",
+        "light change",
+        "second reviewer seat",
+        "review rounds allowed"
       ],
       "forbidden": [
         "Record decisions as they happen",
@@ -41,7 +44,10 @@
         "changeset before the first gate run",
         "context bundle",
         "preflight <workItemRef>",
-        "contract projection"
+        "contract projection",
+        "light change",
+        "first reader",
+        "obligation mutate"
       ],
       "forbidden": ["chg-<workItemRef>-plan.yaml"]
     },
@@ -68,9 +74,23 @@
         "changeset before the first gate run",
         "context bundle",
         "preflight <workItemRef>",
-        "contract projection"
+        "contract projection",
+        "light change",
+        "carries the ticket and the card"
       ],
       "forbidden": ["commit per task", "chg-<workItemRef>-plan.yaml", "/write-plan"]
+    },
+    {
+      "path": ".opencode/commands/check-readiness.md",
+      "kind": "lifecycle",
+      "required": ["light change", "first reader", "reproduce"],
+      "forbidden": ["chg-<workItemRef>-plan.yaml"]
+    },
+    {
+      "path": ".opencode/commands/review.md",
+      "kind": "lifecycle",
+      "required": ["obligation mutate", "escalation", "contract classify"],
+      "forbidden": ["chg-<workItemRef>-plan.yaml"]
     },
     {
       "path": ".opencode/commands/check.md",
@@ -115,7 +135,16 @@
     {
       "path": ".opencode/agents/reviewer.md",
       "kind": "lifecycle",
-      "required": ["contract projection", "plan validate <workItemRef>", "contract revise"],
+      "required": [
+        "contract projection",
+        "plan validate <workItemRef>",
+        "contract revise",
+        "obligation mutate",
+        "second seat",
+        "round 1",
+        "escalation",
+        "contract classify"
+      ],
       "forbidden": ["chg-<workItemRef>-plan.yaml"]
     },
     {
@@ -127,7 +156,13 @@
     {
       "path": ".opencode/agents/readiness-reviewer.md",
       "kind": "lifecycle",
-      "required": ["contract projection", "plan validate <workItemRef>"],
+      "required": [
+        "contract projection",
+        "plan validate <workItemRef>",
+        "light change",
+        "reproduce",
+        "review rounds allowed <workItemRef> --reader pre-code-reader --round <n>"
+      ],
       "forbidden": [
         "@spec-writer",
         "@plan-writer",

@@ -13,6 +13,7 @@ import type {
   PhaseTransitionRecord,
   PmNotesParseFailure,
   StateFailure,
+  WorkflowShape,
 } from "@delivery-os/core/contracts";
 import { failureFromValue, type McpToolResult } from "../output/payload.js";
 
@@ -42,6 +43,11 @@ export type VerifyRegistryRead =
 export type VerifyArtifactToolRuntime = {
   readonly readPmNotes: (changeRef: string) => VerifyPmNotesRead;
   readonly readRegistry: (changeRef: string) => VerifyRegistryRead;
+  /**
+   * The contract shape read (AC-16); it decides the required phase set only when
+   * the pm-notes declares no variant, and absent keeps the delivered fallback.
+   */
+  readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
 };
 
 /** The CLI grammar-rejection summary analogue (mirror parity). */
@@ -68,7 +74,8 @@ export const runVerifyArtifactTool = (
   const documentInput = read.ok
     ? { ok: true as const, value: read.value }
     : { ok: false as const, parseFailure: read.parseFailure };
-  const document = classifyVerifyDocument(documentInput);
+  const shape = runtime.readShape?.(changeRef);
+  const document = classifyVerifyDocument(documentInput, shape === undefined ? {} : { shape });
   if (!document.ok) return failure(document.kind, document.code, document.summary);
 
   const registry = runtime.readRegistry(changeRef);
