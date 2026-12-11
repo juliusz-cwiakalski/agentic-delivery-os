@@ -17,6 +17,44 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      Gates environment note. The first full `pnpm check` (head 17005e7f1)
+      failed only at tests/checks/changeset-precheck.test.ts TC-CHGSET-030: the
+      hermetic fixture in tests/checks/changeset-support.ts commits with no
+      local `commit.gpgsign`, so this host's global `commit.gpgsign=true`
+      leaked in and the fixture commit hung to the 5 s bun timeout. The same
+      file passes 13/13 in 1.2 s with `commit.gpgsign=false` injected through
+      GIT_CONFIG_COUNT. The full battery was re-run with that single host-only
+      override — no gate weakened and CI carries no signing preference — and is
+      green. Candidate follow-up outside this change (not absorbed): the fixture
+      should set `commit.gpgsign false` like the other git fixtures.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
+      Gates iteration 2 (head 17005e7f1 pre-sync): `pnpm check` green — 15325
+      tests pass / 0 fail, plus lint, format:check, typecheck, changeset
+      precheck, depcruise boundaries, memory, vocabulary-prose, namespace-tree,
+      prompt-conformance, v1-frontmatter, help-guide-coverage,
+      contract-schema-examples, retired-phase callers, id-prefix, harness seat
+      binding, new-code naming and exports-parity all OK. The iteration-1
+      `format:check` failure is now clean.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Gates iteration 1. `pnpm check` failed only at `pnpm format:check`:
+      Biome wanted the bootstrap `buildE2eProbe` signature in
+      tests/behaviour/workflow-guard-completion.test.ts collapsed to one line.
+      The chain short-circuited, so typecheck/tests/conformance were unproven
+      in that run. Fixed formatting-only via `biome format --write` and
+      committed 17005e7f1 (also carried the review pm-notes note and
+      code-review/review-iter-1.yaml); the guard suite stayed 7 pass / 0 fail
+      (TC-43c 4/4). Range lint: PASS, 36 commits in range, 0 offending, 0
+      distinct rules, mode none, binary node_modules/.bin/commitlint
+      (repository-local), merge-base fa59063a7, head 6f3c66070. Doc
+      distribution guard: PASS, no drift, 96 in-scope docs. The full battery
+      is re-run after the fix.
+    type: info
+    date: "2026-12-11"
+  - text: >-
       Review round 1: PASS, zero formal findings (commit aa860c29d). The
       reviewer verified the guard fix's exact allowlist, the four TC-43c
       cases, the four-surface adoption check, the regenerated plugin, the
