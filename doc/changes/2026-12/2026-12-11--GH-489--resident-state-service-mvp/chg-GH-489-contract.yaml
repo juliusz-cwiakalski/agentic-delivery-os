@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 4
+revision: 5
 generatedBy: "contract add@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -158,9 +158,9 @@ work:
         - {path: "packages/core/src/state/service/index.ts", edit: "add"}
         - {path: "packages/core/src/app/state-service-supervisor.ts", edit: "add"}
         - "packages/core/src/index.ts"
-        - {path: "packages/adapters/src/state/service-edge.ts", edit: "add"}
-        - {path: "packages/adapters/src/state/service-transport.ts", edit: "add"}
-        - {path: "packages/adapters/src/index.ts", edit: "add"}
+        - {path: "packages/adapters/src/service/node-service-edge.ts", edit: "add"}
+        - {path: "packages/adapters/src/service/transport.ts", edit: "add"}
+        - {path: "packages/adapters/src/service/index.ts", edit: "add"}
         - {path: "packages/cli/src/commands/state-service.ts", edit: "add"}
         - {path: "packages/cli/src/service-main.ts", edit: "add"}
         - "packages/cli/src/commands/index.ts"
@@ -173,6 +173,7 @@ work:
         - {path: "tests/behaviour/state-service-audit.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-process.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-telemetry.test.ts", edit: "add"}
+        - "packages/adapters/package.json"
       steps:
         - id: "PH-02-S01"
           action: "Add the single-instance lock and the 0600 socket server in the verified 0700 host root"
@@ -208,6 +209,8 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/core/src/index.ts"
         - {path: "tests/behaviour/state-service-fallback.test.ts", edit: "add"}
+        - "packages/cli/src/commands/state.ts"
+        - "packages/cli/src/edge.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add the service-backed StateStorePort client"
