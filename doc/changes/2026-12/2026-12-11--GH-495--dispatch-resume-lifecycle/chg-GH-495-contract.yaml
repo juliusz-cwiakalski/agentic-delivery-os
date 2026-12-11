@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
@@ -105,8 +105,8 @@ decisions:
   - {id: "DEC-07", question: "Which flags does this contract carry, and who writes them?", choice: "None is written by the author: the three PM-owned proposals `contract`, `thin-coverage` and `first-of-a-kind` are the PM's to confirm through `contract classify --confirm`, and the owner's four are removed only after the owner's answer to a gate.",
    why: "`contract classify` is the only writer of the flags section, and the classification is the PM's act; the author records the proposal it read and never confirms or removes one, so no flag enters this document by an author's assertion.", consequences: ["The PM confirms or corrects `contract`, `thin-coverage` and `first-of-a-kind` before the readiness gate, and the proposal read is recorded in the change's evidence.", "The owner-shaped proposals `security`, `irreversible`, `protected-path` and `data` stay out of `flags.active` until the PM or the owner answers OQ-01.", "The delivery shape stays `phased` from its five declared phases whatever the confirmed flag set, so the pre-code reading runs either way."], status: "accepted"}
   openQuestions:
-  - {id: "OQ-01", question: "Do the owner-shaped proposals `security`, `irreversible`, `protected-path` and `data` apply to this change, given that it writes a lane-worktree record, a park release and a stop target rule?",
-   default: "They stay out of `flags.active` until the PM or the owner confirms or removes them: the three facts are a bounded local record, an append-only release of a park record, and a narrower signal target, and none of them touches credentials, personal data or a remote write. The delivery proceeds on that basis and the flags section changes only through `contract classify`."}
+  - {id: "OQ-01", question: "Which flags apply: do the PM-owned proposals `contract`, `thin-coverage` and `first-of-a-kind` stay, and do the owner-shaped proposals `security`, `irreversible`, `protected-path` and `data` apply to a change that writes a lane-worktree record, releases a park record and narrows a signal target?",
+   default: "The PM confirms or corrects the three PM-owned proposals, and the owner-shaped four stay out of `flags.active` until the PM or the owner answers: the change writes a bounded local record, appends a release transition for a park record of its own ref, and narrows a signal target, and none of them touches a credential, personal data or a remote write. The delivery proceeds on that basis and the flags section changes only through `contract classify`."}
   - {id: "OQ-02", question: "Was the observed park-edge server death caused by a shared harness server being signalled, or by a session that had already ended when its own stop was issued?",
    default: "Both causes are guarded and neither is asserted as the recorded one. The isolation rule refuses a server-shaped target and never widens a signal, and the absent-session answer parks a lane whose process is already gone; the change's own cases pin both properties, and if a reproduction shows a third mechanism the fix moves to that seam while keeping the two properties."}
   - {id: "OQ-03", question: "What happens to a worktree left behind by a dispatch that ran before this change and no record names?",
