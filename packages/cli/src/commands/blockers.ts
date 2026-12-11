@@ -445,7 +445,12 @@ const largestFittingPrefix = (
 ): number => {
   let low = 0;
   let high = answer.length - 1;
-  while (low < high) {
+  // A bounded scan: each pass halves the live range, so `ceil(log2(n + 1))`
+  // passes cover a range of `n` prefixes for any answer length. The bound is
+  // computed once from the input, so the scan is deterministic and cannot
+  // outrun it.
+  const passes = Math.ceil(Math.log2(answer.length + 1));
+  for (let pass = 0; pass < passes && low < high; pass += 1) {
     const mid = Math.ceil((low + high) / 2);
     if (render(answer.slice(0, mid)).length <= budget) low = mid;
     else high = mid - 1;
