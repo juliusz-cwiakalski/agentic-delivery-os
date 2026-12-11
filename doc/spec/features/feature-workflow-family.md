@@ -92,7 +92,7 @@ The step position is the first declared step with no `step.done` event in contra
 
 ### 3.4 Guard evaluation and the one completion
 
-Each state declares its exit guard as a set of named facts. A read surface observes each fact as true, false or absent. Any observed false fact makes the guard red, any unobserved required fact makes it unknown, and only a complete set observed true passes. A red or unknown guard records nothing.
+Each state declares its exit guard as a set of named facts. A read surface observes each fact as true, false or absent. Any observed false fact makes the guard red, any unobserved required fact makes it unknown, and only a complete set observed true passes. A red or unknown guard records nothing. A gate fact reads its gate outcome conservatively: a check reported `pass` or `skipped` is not a failure, while `miss`, `error`, `fail` and an unknown verdict are. A skipped check therefore never blocks a state, and a failed check always does.
 
 `workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive with the subject `chore(<ref>): <state> complete`, and prints the next state. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
 

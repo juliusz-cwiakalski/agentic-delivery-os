@@ -17,6 +17,31 @@ phases:
   pr_creation: { started: null, completed: null }
 notes:
   - text: >-
+      PH-02 complete. The @toolsmith authored the gating statement in
+      .opencode/agents/pm.md, coder.md and ceo.md; the coder added the same
+      statement to doc/guides/change-lifecycle.md, authored
+      tests/checks/guard-adoption.test.ts (TC-GUARD-01, four surfaces x four
+      canonical clauses), regenerated .ados-claude with
+      scripts/build-claude-plugin.sh, and added the lockstep minor changeset.
+      Steps 114d65e81 (PH-02-S01) and bf49afe93 (PH-02-S02); phase commit
+      c71682e4d via `jaiship commit GH-473 --phase delivery` (template form, 11
+      files). Verifies: guard-adoption 1 pass, prompt-conformance 8 pass,
+      plugin-current 10 pass, typecheck pass, doc-conformance 76 pass.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      PH-02 hazard / retro. The declared `plugin-current` vector checks that
+      .ados-claude matches HEAD with no working-tree diff, and `step done`
+      re-runs the preflight, so the regenerated but uncommitted plugin made the
+      step refuse `change.command.not-allowed` (RFIND-21). Order used: commit
+      the work first (`c71682e4d`), then record S01/S02. Also, the template-form
+      commit stages the change folder, so it swept the PM's in-flight pm-notes
+      edits; that is expected and harmless. PH-02-S02 took 16 `state.lock.busy`
+      retries under the concurrent GH-437/GH-474/GH-486 lanes (GH-486 owns the
+      contention fix). No event was hand-edited.
+    type: retro
+    date: "2026-12-11"
+  - text: >-
       DoR iteration 2 verdict: READY (round 2 pass; Pause Required: no). All
       six round-1 findings RFIND-01..06 resolved and closed; all ten facets
       PASS; contract revision 5; `plan validate` valid (tier full).
