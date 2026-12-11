@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-488"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Decide the resident state-service architecture: one writer, in-memory reads, durable WAL, async outbox"
 kind: "docs"
 milestone: "M6: Efficient change delivery"
@@ -145,7 +145,9 @@ work:
     - {name: "cmd-01", spec: {argv: ["git", "diff", "--name-only"], cwd: ".", origin: "author"}}
 flags:
   active: []
-  removed: []
+  removed:
+    - {flag: "contract", reason: "VFACT-15: the index path's delivered-change history is the only source of the proposal; this change touches no contract shape and introduces no novel code path"}
+    - {flag: "first-of-a-kind", reason: "VFACT-15: the index path's delivered-change history is the only source of the proposal; this change touches no contract shape and introduces no novel code path"}
   risks: []
 notes:
   - {name: "flag-disposition-security-data", readBy: ["pm", "owner", "readiness-reviewer"], text: "The four flags proposed for GH-488 came only from the delivered-change history of the index path doc/decisions/00-index.md: data, contract, security and first-of-a-kind. The owner's ticket scopes this change to the decision record and its index and link updates. No security or data surface is touched: the change writes no code, schema, store, port, prompt or workflow file, so no security or data flag is confirmed for this delivery."}
