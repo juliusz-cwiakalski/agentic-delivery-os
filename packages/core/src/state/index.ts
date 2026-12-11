@@ -48,8 +48,8 @@ import {
   checksumOfPayload,
   parseRecordLine,
   serializeRecord,
-  verifyLedger,
   type TornTailVariant,
+  verifyLedger,
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
 
@@ -200,10 +200,10 @@ export {
   type PhaseTransitionsTolerantRead,
   phaseStateDocumentName,
   phaseTransitionRecordKey,
+  type RegistryWorkflowTransition,
   readChangeTransitions,
   readChangeTransitionsTolerant,
   rebuildPhaseProjection,
-  type RegistryWorkflowTransition,
   replacePhaseProjection,
   workflowTransitionsFromRegistry,
 } from "./registry.js";

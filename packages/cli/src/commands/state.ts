@@ -15,13 +15,7 @@
  * every fact with no home, idempotent on a second run, and `--dry-run` printing
  * the mapping without writing.
  */
-import {
-  appendTrailerLines,
-  decideChangeRepair,
-  parseOpenItemsValue,
-  repairTrailerLines,
-} from "@delivery-os/core";
-import { acquireChangeLock, releaseChangeLock } from "@delivery-os/core";
+
 import type {
   ChangeMigrateOutcome,
   ChangeMigrateRequest,
@@ -29,7 +23,19 @@ import type {
   StateApplyOutcome,
   StateApplyRequest,
 } from "@delivery-os/core";
-import type { ChangeCommitRequest, ChangeLockPort, StateStorePort } from "@delivery-os/core/contracts";
+import {
+  acquireChangeLock,
+  appendTrailerLines,
+  decideChangeRepair,
+  parseOpenItemsValue,
+  releaseChangeLock,
+  repairTrailerLines,
+} from "@delivery-os/core";
+import type {
+  ChangeCommitRequest,
+  ChangeLockPort,
+  StateStorePort,
+} from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 

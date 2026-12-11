@@ -154,7 +154,13 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
       const buffer = Buffer.alloc(maxBytes);
       let offset = 0;
       while (offset < maxBytes) {
-        const read = readSync(descriptor, buffer, offset, maxBytes - offset, size - maxBytes + offset);
+        const read = readSync(
+          descriptor,
+          buffer,
+          offset,
+          maxBytes - offset,
+          size - maxBytes + offset,
+        );
         if (read <= 0) break;
         offset += read;
       }
