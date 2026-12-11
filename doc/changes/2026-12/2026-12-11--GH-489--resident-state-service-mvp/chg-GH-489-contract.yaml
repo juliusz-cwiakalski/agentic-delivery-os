@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -195,7 +195,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Route CLI state through the service client with fallback"
+      title: "Wire CLI state through the service client with fallback"
       goal: "A service-backed StateStorePort answers the same port surface, the composition chooses the service when a live service is reachable and the O(1) file path otherwise with one warning, --no-service forces the file path, a live-but-unreachable gating write is refused state.service.unavailable, and a replayed append lands nothing."
       criteria: ["AC-06", "AC-01"]
       paths:
