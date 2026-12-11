@@ -123,33 +123,39 @@ describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surf
 });
 
 describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit 2", () => {
-  test("the durable fence holder is never released: state kind, bounded wait, zero records", async () => {
-    const h = createParityHarness({ label: "admit-persistent-contention" });
-    try {
-      h.holdFence();
-      const result = await h.run();
-      const observation = h.observe();
-      const code = result.envelope?.error?.code ?? "";
-      expect(result.exit).toBe(2);
-      expect(code.startsWith("state.")).toBe(true);
-      const row = ERROR_TABLE.find((entry) => entry.code === code);
-      expect(row).toBeDefined();
-      expect(row?.domainKind).toBe("state");
-      expect(row?.projectionClass).toBe("platform-provider");
-      expect(JSON.stringify(result.envelope ?? {})).not.toContain("fallback.internal");
-      expect(observation.attempts).toHaveLength(0);
-      expect(observation.lanes).toHaveLength(0);
-      expect(observation.leaseRecords).toBe(0);
-      expect(observation.leaseAcquisitions).toBe(0);
-      const waits = observation.waits.filter((wait) => wait.reason === "claim-fence");
-      const cumulative = waits.reduce((total, wait) => total + wait.ms, 0);
-      expect(waits.length).toBeGreaterThan(0);
-      expect(cumulative).toBeLessThanOrEqual(90_000);
-      expect(waits.length).toBeLessThan(90_000);
-    } finally {
-      h.dispose();
-    }
-  });
+  // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts); the
+  // held fence is waited out for the whole bound before the refusal lands.
+  test(
+    "the durable fence holder is never released: state kind, bounded wait, zero records",
+    { timeout: 180_000 },
+    async () => {
+      const h = createParityHarness({ label: "admit-persistent-contention" });
+      try {
+        h.holdFence();
+        const result = await h.run();
+        const observation = h.observe();
+        const code = result.envelope?.error?.code ?? "";
+        expect(result.exit).toBe(2);
+        expect(code.startsWith("state.")).toBe(true);
+        const row = ERROR_TABLE.find((entry) => entry.code === code);
+        expect(row).toBeDefined();
+        expect(row?.domainKind).toBe("state");
+        expect(row?.projectionClass).toBe("platform-provider");
+        expect(JSON.stringify(result.envelope ?? {})).not.toContain("fallback.internal");
+        expect(observation.attempts).toHaveLength(0);
+        expect(observation.lanes).toHaveLength(0);
+        expect(observation.leaseRecords).toBe(0);
+        expect(observation.leaseAcquisitions).toBe(0);
+        const waits = observation.waits.filter((wait) => wait.reason === "claim-fence");
+        const cumulative = waits.reduce((total, wait) => total + wait.ms, 0);
+        expect(waits.length).toBeGreaterThan(0);
+        expect(cumulative).toBeLessThanOrEqual(90_000);
+        expect(waits.length).toBeLessThan(90_000);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
 });
 
 describe("TC-ADMIT-005 every refusal exits its mapped code with zero records", () => {
