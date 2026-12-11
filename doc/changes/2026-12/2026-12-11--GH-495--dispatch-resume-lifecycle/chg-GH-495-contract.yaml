@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 7
-generatedBy: "contract classify@0.1.0"
+revision: 8
+generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -215,14 +215,14 @@ work:
         - "packages/core/src/app/index.ts"
         - "packages/core/src/index.ts"
         - "packages/cli/src/commands/merge.ts"
-        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
         - {path: "tests/behaviour/merge-landed-park-release.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, and the released record evaluates as no park."
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
-          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in `packages/cli/src/edge.ts` over the store; then author `tests/behaviour/merge-landed-park-release.test.ts` covering the released park, the admitted later resume, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released record and a later admission is not `dispatch.resume-parked`; the other three paths show the record set unchanged."
+          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then author `tests/behaviour/merge-landed-park-release.test.ts` covering the released park, the admitted later resume, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released record and a later admission is not `dispatch.resume-parked`; the other three paths show the record set unchanged."
           verify: [{cite: "merge-landing"}]
       verify: [{cite: "typecheck"}, {cite: "merge-landing"}]
       dependsOn: ["PH-01"]
