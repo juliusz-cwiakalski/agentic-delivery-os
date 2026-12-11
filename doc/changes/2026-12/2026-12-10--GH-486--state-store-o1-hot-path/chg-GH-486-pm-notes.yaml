@@ -1,0 +1,39 @@
+change_id: GH-486
+title: "State store hot path is O(ledger): append and reads parse all 49 MB under the fence"
+branch: feat/GH-486/state-store-o1-hot-path
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+notes:
+  - text: "Intake. Ticket GH-486 is OPEN, labels `change`, milestone `M6: Efficient change delivery` (number 7). No change folder existed. Branch `feat/GH-486/state-store-o1-hot-path` created from the current main-tools tip 13dc5e284 (origin/main-tools at the same commit; the request named fa59063a, its parent and one commit behind the actual tip, so the tip is the base). Worktree was clean before branching."
+    type: info
+    date: "2026-12-10"
+  - text: "Scope read. Hot path: `appendRecord` in packages/core/src/state/index.ts calls `verifiedState()` (whole file read + whole-ledger verify) then `strategy.afterAppend([...records, record])`; the CLI composes driver `jsonl`. `read()` and `readRecords()` both call `verifiedState()`, so `workflow status`'s registry/tolerant read is O(ledger). sqlite strategy exists and its `indexRead`/`indexWrite` edge hook is live (bun:sqlite / node:sqlite), but the facade still verifies the whole ledger before the strategy runs. `acquireFence` is a single non-retrying `createExclusiveFile`; `state.lock.busy` is returned immediately when held. `acquireChangeLock` (packages/core/src/domain/change-lock.ts) carries the attempts/retryMs/staleness shape to mirror."
+    type: info
+    date: "2026-12-10"
+  - text: "Contract and flags (revision 7). @contract-author wrote the contract; two preflight citation anchors were retargeted to `createStateStore` (VFACT-03/05) and the work commands were moved to existing suites because `jaiship preflight` executes every cited command. Flags confirmed with `contract classify`: `data` (packages/core/src/state/** and contracts/state.ts), `contract` (packages/core/src/contracts/**) and `thin-coverage` (packages/**/src/**). The history-only `security` and `protected-path` proposals were left unconfirmed: no touched path matches the map's security or protected patterns, and PM cannot remove an owner flag (removal needs an owner answer). `first-of-a-kind` was proposed only from history and left unconfirmed. `jaiship lint change GH-486` verdict=pass; `jaiship preflight GH-486` verdict=pass checks=7 misses=0, typed-block skipped (no typed block in the ticket)."
+    type: info
+    date: "2026-12-11"
+  - text: "Known tool limitation, not a change defect: the fold stays at `preflight`. `gateVerdict` treats a `typed-block: skipped` gate as not-pass (`gates.every(verdict === 'pass')`), so `preflightPassed` reads false and `workflow next` cannot record the preflight completion. This is the GH-473-shaped limitation recorded on GH-481; it is out of this ticket's scope. Delivery, review, gates and the pull request proceed with the limitation disclosed, and no fold completion is claimed."
+    type: info
+    date: "2026-12-11"
+  - text: "Observed symptom during intake: `contract set/revise/classify`, `workflow next` and the admission preflight hit `state.lock.busy` repeatedly (exit 2 `commit.atomic-abort`, zero bytes written) and landed only after 2-4 retries with 7-9 s backoff. This is the ticket's own symptom (host-wide fence, no wait) and is the runtime evidence for AC-03/AC-06."
+    type: info
+    date: "2026-12-11"
+  - text: "Pre-code read round 1: NOT_READY (round earned, 3 material findings). Reproduction measured host ledger 50,447,151 B / 50,231 records and `workflow status` at 16.85-16.97 s / 666-667 MB RSS — the O(ledger) symptom reproduces and is worse than the ticket. Findings: RFIND-01 lint `change.paths.unmodified` because the committed acceptance tests were write paths and started delivery; RFIND-02 `state verify` no-ref grammar undeclared; RFIND-06 AC-08 did not name the spec's 'detected before any value returns' sentence; RFIND-03/04/05/07 useful coverage gaps (tail cap, telemetry scope, open-time flag, default fence bound). Contract reopened to `contract` with RFIND-01."
+    type: info
+    date: "2026-12-11"
+  - text: "Readiness remediation, contract revision 10. Acceptance test files declared `access: read` (in scope, not started writes) which makes `lint change` pass (verdict=pass, reachedStep=measures). API-5/PH-01-S02 declare `state verify [--json]` over the invoking store; AC-01/PROOF-01 add the 256 KiB cap and p50/p99 independence (PROOF-09/TC-09); AC-04/PROOF-04 add the optional open-time verify (PROOF-10/TC-10); AC-07 scopes telemetry to CLI invoking-store commands; AC-08/PROOF-08 name the spec sentence and the size-fresh boundary; the `fence-wait-defaults` note declares 40 attempts x 25 ms + 0-10 ms jitter. Preflight re-ran green (7 checks, 0 misses). Round 2 dispatched."
+    type: info
+    date: "2026-12-11"
+  - text: "Pre-code read round 2: NOT_READY on one new material finding RFIND-08 — PROOF-01/PROOF-04 over-claimed evidence their `access: read` tests cannot exercise. Remediation at revision 13: PROOF-01 keeps the cap/contiguity/checksum predicate, PROOF-04 keeps torn detection/zero mutation/pre-change open, PROOF-09/PROOF-10 own the removed evidence, and DEC-07 records the proof-join rule (an obligation's cited test must exercise its predicate; distinct evidence is a distinct obligation). All eight findings resolved through `review finding resolve`; lint change and preflight re-ran green. Round 3 is allowed because a decision (DEC-07) changed; dispatched targeted to the proofs delta."
+    type: info
+    date: "2026-12-11"
+  - text: "Pre-code read round 3: READY (pass). No new finding; all eight findings settled; every criterion covered; lint change and preflight green at revision 13. The fold remains at `preflight` per the GH-473 typed-block limitation and was not advanced. Delivery (PH-01..PH-03) dispatched to @coder; PH-04 stays with @doc-syncer."
+    type: info
+    date: "2026-12-11"
+  - text: "Park and resume (2026-12-11). The lane was parked for the provider peak at 00:55:27Z with `preservation: preserved` (episode peak-GH-486-260f2fa8, window end 04:05Z); the resume acquired its lease at 04:14:38Z and recorded a `park-auto-recovery` incident with an observation gap of 3.3 h. The resumed worktree was recreated detached at main-tools 13dc5e284 and clean: the lane's four uncommitted artifacts (this pm-notes file and readiness-iter-1/2/3.md) were absent. All four were recovered byte-for-byte from the parked worktree's harness snapshot tree 70248b9e, and a path-by-path comparison of that tree against branch head e48ac2bcb shows those four files were the entire uncommitted set: no source or test file was pending, so no implementation work was lost. Branch head e48ac2bcb is the pre-code-read round 3 pass; delivery had not started."
+    type: info
+    date: "2026-12-11"
+  - text: "Retro (park/resume): a park recorded as preserved lost its pending artifacts, because the resume recreated the worktree instead of reattaching the preserved one. Cost: one recovery pass (~10 min) plus the risk that the readiness evidence would be unrecoverable if the snapshot store had been pruned. Contributing cause on this change: the pre-code-read records were written to the change folder and never committed, because a bare `commit <ref>` on a contract-bearing change derives its staging scope from the contract phases and drops the change folder, so the primitive refuses with `commit.staging-blocked-untracked` (the folder is only added under `--phase`). Improvement: commit lifecycle artifacts as they are written (the `--phase <canonical>` form stages the change folder), and treat a resume that finds a clean worktree at the base tip as a preservation failure, not a fresh start."
+    type: retro
+    date: "2026-12-11"
