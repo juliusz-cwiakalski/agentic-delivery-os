@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "A resident state service of the same binary owns one in-memory view per repository shard, serves reads from memory over a length-prefixed versioned protocol with a pinned snapshot sequence, group-commits concurrent sync appends into one positioned write and one fsync, bounds restart by a rebuildable snapshot over the append-only ledger, migrates the existing ledger idempotently, and leaves the O(1) file path as a complete offline writer with one warning line, so a status read and a write no longer pay the whole-ledger cost and twenty concurrent clients stop serialising on the file fence."
+  statement: "A resident state service of the same binary owns one in-memory view per repository shard through an injected edge, serves reads and computes the workflow, queue, lease and park folds from memory over a length-prefixed versioned local-only protocol with a pinned sequence, group-commits concurrent sync appends into one positioned write and one fsync, bounds restart by a rebuildable snapshot over the append-only ledger, migrates the existing ledger idempotently, and leaves the O(1) file path as a complete offline writer with one warning line, so a status read and a write no longer pay the whole-ledger cost and twenty concurrent clients stop serialising on the file fence; capsule events and the findings fold stay on the file path and are never routed through the service."
   docs:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-resident-daemon.md"
@@ -24,13 +24,16 @@ goal:
       - "A one-time, idempotent, resumable migration from the existing ledger to a verified in-memory load and snapshot"
       - "An offline fallback to the O(1) file path with one warning line and a refusal identity for an unreachable live service"
       - "Telemetry for queue depth, fsync latency, append rate, client wait and snapshot cadence"
+      - "The workflow, queue, lease and park folds computed in the service and served at a pinned sequence"
+      - "Routing of every CLI and MCP state read and write through the service when it is live, with the capsule and findings folds kept on the file path"
     interfaces:
       - {id: "API-1", surface: "StateServiceEngine", impact: "added", contract: "an in-memory shard over the delivered ledger record body: load from a snapshot plus the ledger tail, read at a pinned sequence, apply an append with sequence and checksum assigned in memory, project a snapshot, and fold the values and key-prefix views"}
       - {id: "API-2", surface: "state.protocol.v1 codec", impact: "added", contract: "a 4-byte big-endian length prefix plus a UTF-8 JSON frame with a declared frame bound, a hello handshake carrying min/max version and client identity, a chosen-version reply, and monotone per-connection request ids"}
-      - {id: "API-3", surface: "StateServiceServer", impact: "added", contract: "binds a 0600 socket in a verified 0700 host root, accepts many connections, and serves read/readRecords/append/appendBatch/fence/status/stats/verify/hello requests, refusing an unknown protocol version"}
-      - {id: "API-4", surface: "StateStorePort", impact: "modified", contract: "gains a service-backed implementation of the same port surface; the port's declared shape is unchanged so the CLI keeps its domain logic, and the same read, readRecords, append, appendBatch and fence methods answer from the service when it is available"}
+      - {id: "API-3", surface: "StateServiceServer", impact: "added", contract: "a socket adapter that binds a 0600 socket in a verified 0700 host root through an injected transport port, accepts many connections, and serves the read, readRecords, append, appendBatch, fence, status, stats, verify and hello actions, refusing an unknown protocol version; core holds no filesystem or network call"}
+      - {id: "API-4", surface: "StateStorePort", impact: "modified", contract: "the service-backed StateStorePort routes read, readRecords, append, appendBatch, fenceStatus, readStoreArtifact and ensureStoreArtifact to service actions; checkIntegrity, repairTornTail, salvage and recoverFence are service-owned admin operations; replaceDocument is a service-owned derived-document replace; acquireFence and releaseFence are serialised by the service so a live-service client takes no file fence and writes no ledger file directly; any method with no service action is a declared refusal, never a silent local write"}
       - {id: "API-5", surface: "jaiship state service", impact: "added", contract: "start --foreground, stop, status, stats and migrate: start acquires the single-instance lock and serves, stop releases cleanly, status reports liveness and shard sequences, stats reports the named telemetry, and migrate loads and snapshots the existing ledger idempotently"}
       - {id: "API-6", surface: "the composition's service/fallback decision", impact: "added", contract: "the invoking store is service-backed when a live service is reachable, the O(1) file path with one warning line when no service is live, and a refusal state.service.unavailable for a gating write when the service lock is live but the socket is unreachable; --no-service forces the file path"}
+      - {id: "API-7", surface: "StateFoldsView", impact: "added", contract: "the service computes the workflow state, the queue ready set, leases and parks as projections over the shard records at a pinned sequence, and the client asks the service for each fold instead of folding it"}
   nonGoals:
     - {id: "NG-01", statement: "No change to the delivered six-field ledger record body, the FNV-1a checksum, the contiguous sequence or the append-only discipline; the service writes the same frames the offline path reads"}
     - {id: "NG-02", statement: "No host/repository/change sharding, sealing, compaction or retention; #487 owns sharding and retention, and this change keeps the delivered per-repository-clone root as the one shard"}
