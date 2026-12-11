@@ -150,3 +150,27 @@ notes:
       reviewer and the PR body.
     type: retro
     date: "2026-12-11"
+  - text: >-
+      Plan phase PH-02 landed with phase commit
+      faa3ba1e6489d1a6bd854a93f8b0802b79acc84f (step S01) and
+      d113cf06e42f58d07e4f7c9c3456ba361e5e7e43 (step S02); the declared tests
+      ran green: doc-distribution-guard pass, doc-conformance 76 pass 0 fail,
+      vocabulary-prose pass, format:check clean, and the range lint PASS over 59
+      commits. The open-items page gained the answer-commit section and the
+      commit-primitive page gained the probe section and its named execution
+      failure.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Review round 1: FAIL. RFIND-01..10 closed/settled by the verdict. Two
+      material code findings returned the change to delivery: RFIND-11 (a
+      single unbroken token over about 1131 characters renders a 1211-character
+      body because the hard-split newlines are not reserved in the cut
+      allowance, so the primitive refuses the answer) and RFIND-12 (the
+      punctuation/newline answer is covered only through the in-memory stub, not
+      the delivered transaction and real commit port). RFIND-13 (useful,
+      process) asked for the PH-02 evidence note above. Remediation target:
+      delivery, dispatched to the coder; the preflight fold is not reopened
+      (#473 stays the separate fix).
+    type: blocker
+    date: "2026-12-11"
