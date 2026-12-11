@@ -174,3 +174,26 @@ notes:
       (#473 stays the separate fix).
     type: blocker
     date: "2026-12-11"
+  - text: >-
+      Review round 2: PASS. RFIND-11 and RFIND-12 are closed/settled (the
+      rendered-length cut keeps every body at or under 1200 with the marker
+      last, verified across edge inputs; the punctuated answer now runs through
+      the delivered transaction, the real commit port and the real probe, 29
+      cases pass). RFIND-01..13 are settled.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Out-of-scope delivered defect, recorded for the CEO: RFIND-14 (material,
+      process, route pm). `buildReviewVerdict` derives the `review.verdict`
+      eventKey from (changeRef, round, verdict) with no reader seat, so the
+      reviewer's round-1 fail and round-2 pass collide with the pre-code-reader
+      events of the same round; the distinct reviewer verdict never appends
+      (events.jsonl holds only the readiness round-1 fail and round-2 pass), and
+      the PM cannot record a round-2 ceiling raise (the raise writes the same
+      colliding key). The finding closures still append, so RFIND-11/12 settled.
+      Proposed separate fix: include the reader in the verdict eventKey. The PM
+      cannot accept a material finding; the CEO decides in the PR. Consequence:
+      `jaiship brief change GH-474` reads definition-of-done not met on
+      RFIND-14, and the lifecycle fold reads preflight because #473 is open.
+    type: blocker
+    date: "2026-12-11"
