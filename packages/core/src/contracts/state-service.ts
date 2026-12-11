@@ -1,0 +1,319 @@
+/**
+ * The resident state-service vocabulary — `state.protocol.v1` (GH-489 F-1,
+ * F-8; TDR-0090; DEC-01..DEC-09).
+ *
+ * Runtime-neutral: constants and types only. The length-prefixed codec and the
+ * in-memory shard live in the core state tier; the process, the socket
+ * transport and the client live at the adapters and CLI edges. No clock,
+ * randomness, environment, filesystem or network call exists in this module.
+ */
+import type { StateAppendRequest, StateJsonValue, StateRecord } from "./state.js";
+
+/* ------------------------------- version --------------------------------- */
+
+/** The one current protocol version name. */
+export const STATE_PROTOCOL_VERSION = "state.protocol.v1" as const;
+
+export type StateProtocolVersion = typeof STATE_PROTOCOL_VERSION;
+
+/** The offered versions, ascending by ordinal. */
+export const STATE_PROTOCOL_OFFERED_VERSIONS = [STATE_PROTOCOL_VERSION] as const;
+
+/** The ordinal of every offered version; negotiation compares ordinals. */
+export const STATE_PROTOCOL_VERSION_RANKS = {
+  "state.protocol.v1": 1,
+} as const satisfies Readonly<Record<StateProtocolVersion, number>>;
+
+/* -------------------------------- bounds --------------------------------- */
+
+/**
+ * The frame bound. A state read may legitimately carry a large record set, so
+ * the bound sits far above control protocol v1's 65,536 bytes.
+ */
+export const STATE_SERVICE_MAX_FRAME_BYTES = 16_777_216 as const;
+
+/** The big-endian length prefix width in bytes. */
+export const STATE_SERVICE_LENGTH_PREFIX_BYTES = 4 as const;
+
+/** The snapshot cadence (DEC-03): whichever of the three bounds comes first. */
+export const STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES = 10_000 as const;
+export const STATE_SERVICE_SNAPSHOT_CADENCE_BYTES = 16_777_216 as const;
+export const STATE_SERVICE_SNAPSHOT_CADENCE_MS = 60_000 as const;
+
+/* ------------------------------ operations ------------------------------- */
+
+/** Every declared operation; `hello` is the handshake, the rest are requests. */
+export const STATE_SERVICE_OPERATIONS = [
+  "hello",
+  "read",
+  "readRecords",
+  "append",
+  "appendBatch",
+  "fence",
+  "readStoreArtifact",
+  "ensureStoreArtifact",
+  "replaceDocument",
+  "checkIntegrity",
+  "repairTornTail",
+  "salvage",
+  "recoverFence",
+  "status",
+  "stats",
+  "verify",
+] as const;
+
+export type StateServiceOperation = (typeof STATE_SERVICE_OPERATIONS)[number];
+
+/* ------------------------------- refusals -------------------------------- */
+
+/**
+ * The declared protocol refusal reasons a peer may receive. These are the wire
+ * reasons, not surface envelope codes: the composition maps each reason to its
+ * classified state-service identity where a surface needs one.
+ */
+export const STATE_SERVICE_REFUSAL_REASONS = [
+  "version-unknown",
+  "at-seq-too-old",
+  "at-seq-too-new",
+  "service-unavailable",
+  "frame-malformed",
+  "frame-oversize",
+] as const;
+
+export type StateServiceRefusalReason = (typeof STATE_SERVICE_REFUSAL_REASONS)[number];
+
+/** A refusal: a declared protocol reason and a safe one-line detail. */
+export type StateServiceRefusal = {
+  readonly reason: StateServiceRefusalReason;
+  readonly detail: string;
+};
+
+/** The tier's result envelope for a step that may refuse. */
+export type StateServiceResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: StateServiceRefusal };
+
+/* ---------------------------- client identity ---------------------------- */
+
+/**
+ * The client instance identity the handshake carries. `pid` and
+ * `processStartMs` name the process instance; `buildId` names the client
+ * build; `changeRef` and `laneId` are supplied only when the caller runs
+ * inside a change or a lane.
+ */
+export type StateServiceClientIdentity = {
+  readonly pid: number;
+  readonly processStartMs: number;
+  readonly buildId: string;
+  readonly changeRef?: string;
+  readonly laneId?: string;
+};
+
+/** One shard the service serves: its resolved root and its last applied seq. */
+export type StateServiceShardDescriptor = {
+  readonly root: string;
+  readonly seq: number;
+};
+
+/* ------------------------------- handshake ------------------------------- */
+
+/** The client's version offer and identity (hello request). */
+export type StateServiceHelloRequest = {
+  readonly minVersion: string;
+  readonly maxVersion: string;
+  readonly client: StateServiceClientIdentity;
+};
+
+/** The negotiated version, the service build and the served shards. */
+export type StateServiceHelloReply = {
+  readonly version: StateProtocolVersion;
+  readonly buildId: string;
+  readonly shards: readonly StateServiceShardDescriptor[];
+};
+
+/** The hello frame: the first frame on a connection. */
+export type StateServiceHelloFrame = {
+  readonly frame: "hello";
+  readonly requestId: number;
+} & StateServiceHelloRequest;
+
+/** The hello reply frame: the connection is usable only after it. */
+export type StateServiceHelloReplyFrame = {
+  readonly frame: "hello-reply";
+  readonly requestId: number;
+  readonly reply: StateServiceHelloReply;
+};
+
+/** A negotiation outcome: the chosen version or a declared refusal. */
+export type StateServiceHelloNegotiation =
+  | { readonly ok: true; readonly version: StateProtocolVersion }
+  | { readonly ok: false; readonly error: StateServiceRefusal };
+
+/* ------------------------------ read shapes ------------------------------ */
+
+/**
+ * A consistent read pinned to a shard sequence (AC-10). The caller names the
+ * keys, a key prefix, or both; nothing is answered from a newer sequence.
+ */
+export type StateServicePinnedRead = {
+  readonly atSeq: number;
+  readonly keys?: readonly string[];
+  readonly keyPrefix?: string;
+};
+
+/** A pinned record read, optionally scoped to one key family. */
+export type StateServicePinnedRecordsRead = {
+  readonly atSeq: number;
+  readonly keyPrefix?: string;
+};
+
+/** The pinned read result: the requested values and the keys that were absent. */
+export type StateServiceReadOutcome = {
+  readonly seq: number;
+  readonly values: Readonly<Record<string, StateJsonValue>>;
+  readonly missing: readonly string[];
+};
+
+/** The pinned record read result: matching records in sequence order. */
+export type StateServiceRecordsOutcome = {
+  readonly seq: number;
+  readonly records: readonly StateRecord[];
+};
+
+/* ----------------------------- write shapes ------------------------------ */
+
+/** One append's observable outcome; `replayed` marks a digest match. */
+export type StateServiceAppendOutcome = {
+  readonly sequence: number;
+  readonly checksum: string;
+  readonly replayed: boolean;
+};
+
+/** One append's shape: the delivered `(kind, recordKey, payload)` request. */
+export type StateServiceAppend = StateAppendRequest;
+
+/** One batch append: an ordered list of append requests. */
+export type StateServiceAppendBatch = {
+  readonly requests: readonly StateServiceAppend[];
+};
+
+/* ------------------------------ admin shapes ----------------------------- */
+
+/** One shard target for an admin operation. */
+export type StateServiceShardTarget = {
+  readonly root: string;
+};
+
+/** One fence request or fence recovery request. */
+export type StateServiceFenceRequest = {
+  readonly root: string;
+  readonly token?: string;
+  readonly handle?: string;
+};
+
+/** One store-artifact read or get-or-create request. */
+export type StateServiceArtifactRequest = {
+  readonly root: string;
+  readonly name: string;
+};
+
+/** One derived-document replace request. */
+export type StateServiceDocumentRequest = {
+  readonly root: string;
+  readonly name: string;
+  readonly content: StateJsonValue;
+};
+
+/* ------------------------------ request union ---------------------------- */
+
+/**
+ * One request body, discriminated by operation. The four shapes PH-01 needs
+ * are fully typed; the admin operations carry their target and are refined by
+ * the phase that serves them.
+ */
+export type StateServiceOperationRequest =
+  | { readonly operation: "read"; readonly read: StateServicePinnedRead }
+  | { readonly operation: "readRecords"; readonly readRecords: StateServicePinnedRecordsRead }
+  | { readonly operation: "append"; readonly append: StateServiceAppend }
+  | { readonly operation: "appendBatch"; readonly appendBatch: StateServiceAppendBatch }
+  | { readonly operation: "fence"; readonly fence: StateServiceFenceRequest }
+  | { readonly operation: "readStoreArtifact"; readonly artifact: StateServiceArtifactRequest }
+  | { readonly operation: "ensureStoreArtifact"; readonly artifact: StateServiceArtifactRequest }
+  | { readonly operation: "replaceDocument"; readonly document: StateServiceDocumentRequest }
+  | { readonly operation: "checkIntegrity"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "repairTornTail"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "salvage"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "recoverFence"; readonly fence: StateServiceFenceRequest }
+  | { readonly operation: "status" }
+  | { readonly operation: "stats" }
+  | { readonly operation: "verify"; readonly shard: StateServiceShardTarget };
+
+/**
+ * A request frame. `requestId` is the per-connection monotone id; the client
+ * increments it once per request and the service echoes it in the reply.
+ */
+export type StateServiceRequestFrame = {
+  readonly frame: "request";
+  readonly requestId: number;
+} & StateServiceOperationRequest;
+
+/**
+ * A response frame. The body is the operation's JSON result; the client
+ * narrows it by the echoed `operation`, and the typed outcome shapes above
+ * declare what each operation returns.
+ */
+export type StateServiceResponseFrame = {
+  readonly frame: "response";
+  readonly requestId: number;
+  readonly operation: StateServiceOperation;
+  readonly body: StateJsonValue;
+};
+
+/** A refusal frame: the echoed request id and a declared refusal identity. */
+export type StateServiceRefusalFrame = {
+  readonly frame: "refusal";
+  readonly requestId: number;
+  readonly refusal: StateServiceRefusal;
+};
+
+/** Every frame `state.protocol.v1` puts on the wire. */
+export type StateServiceFrame =
+  | StateServiceHelloFrame
+  | StateServiceHelloReplyFrame
+  | StateServiceRequestFrame
+  | StateServiceResponseFrame
+  | StateServiceRefusalFrame;
+
+/* ------------------------------- snapshots ------------------------------- */
+
+/**
+ * A rebuildable snapshot (DEC-03): the shard's last sequence, its ledger byte
+ * offset and last checksum, the folded latest value per key, and the key-family
+ * index. Replay resumes from `byteOffset`; the ledger stays sole truth.
+ */
+export type StateServiceSnapshot = {
+  readonly schemaVersion: string;
+  readonly seq: number;
+  readonly byteOffset: number;
+  readonly lastChecksum: string;
+  readonly values: Readonly<Record<string, StateJsonValue>>;
+  readonly indexByPrefix: Readonly<Record<string, readonly string[]>>;
+};
+
+/** The named write-path telemetry (AC-11). */
+export type StateServiceTelemetrySnapshot = {
+  readonly queueDepth: number;
+  readonly fsyncLatencyMs: number;
+  readonly appendRatePerSec: number;
+  readonly clientWaitMs: number;
+  readonly snapshotCadenceFrames: number;
+};
+
+/** The `status` reply: the shard identity and its applied position. */
+export type StateServiceStatusSnapshot = {
+  readonly root: string;
+  readonly seq: number;
+  readonly byteOffset: number;
+  readonly lastChecksum: string;
+  readonly records: number;
+};
