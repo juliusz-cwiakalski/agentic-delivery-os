@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 15
+revision: 16
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -214,7 +214,7 @@ work:
           action: "Wire telemetry for queue depth, fsync latency, append rate, client wait and snapshot cadence"
           verify: [{cite: "cmd-ledger"}]
         - id: "PH-02-S05"
-          action: "Prove concurrency, the ack bound, restart replay, the audit chain, the single instance and the telemetry"
+          action: "Prove concurrency, the ack bound, restart replay, the audit chain, the single instance, the telemetry, the 0600 socket and lane independence in tests/behaviour/state-service-concurrency.test.ts, state-service-write-ack.test.ts, state-service-restart.test.ts, state-service-audit.test.ts, state-service-process.test.ts, state-service-telemetry.test.ts, state-service-socket.test.ts and state-service-lane-independence.test.ts"
           verify: [{cite: "cmd-ledger"}]
       verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-01"]
@@ -251,7 +251,7 @@ work:
           action: "Add request idempotency within a process and across a restart"
           verify: [{cite: "cmd-ledger"}]
         - id: "PH-03-S04"
-          action: "Prove the with and without service paths and the no-double-write replay"
+          action: "Prove the with and without service paths, routing and the no-double-write replay in tests/behaviour/state-service-fallback.test.ts, state-service-routing.test.ts and state-service-crash-idempotency.test.ts"
           verify: [{cite: "cmd-ledger"}]
       verify: [{cite: "cmd-ledger"}]
       dependsOn: ["PH-02"]
