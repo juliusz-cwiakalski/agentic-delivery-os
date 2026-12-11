@@ -224,3 +224,24 @@ notes:
       documented behaviour (RSK-01).
     type: retro
     date: "2026-12-11"
+  - text: >-
+      After merging main-tools 13dc5e2, the delivered surface-map check
+      (scripts/checks/surface-map.ts, delivered by GH-437) failed CI on
+      e7679919: the contract did not carry the flags the `.jaiship/config.yaml`
+      surfaceMap branch proposes for this diff. `jaiship contract classify
+      GH-474` named three unflagged mapped paths; the flags were confirmed at
+      e04e58bba (`irreversible` for the changeset path, `first-of-a-kind` and
+      `thin-coverage` for packages/adapters/src/file/commitlint.ts).
+      `scripts/checks/surface-map.ts` now exits 0 and the three surface-map
+      suites pass 20/20; `lint change` still passes. The change shape is
+      `flagged` with the pre-code reader already run.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Host note for the aggregate flakes: this host sets commit.gpgsign=true, so
+      the changeset tests' scratch `git commit` blocks on GPG pinentry and hits
+      the 5-second per-test timeout; the same tests pass with signing disabled
+      for the run. The aggregate's other timeout failures are host load, each
+      green alone. CI on a clean runner is the authority.
+    type: info
+    date: "2026-12-11"
