@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 14
-generatedBy: "contract revise@0.1.0"
+revision: 15
+generatedBy: "contract set@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -154,38 +154,44 @@ work:
         - "tests/behaviour/dispatch-production-worktree.test.ts"
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
         - "tests/checks/dispatch-contract-invariance.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
         - {path: ".changeset/gh-495-dispatch-resume-lifecycle-minor.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Declare the record family in `packages/core/src/contracts/dispatch.ts` (kind, payload schema, key prefix, the payload type) and re-export it from `packages/core/src/contracts/index.ts`; add the guarded validator, the append and the newest-per-ref read to `packages/core/src/app/dispatch-ledger.ts` and export them from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. The payload carries the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time, and the guard refuses a relative path, an empty identity and an unknown harness kind. Observable: `pnpm typecheck` is clean and the new symbols are importable from `@delivery-os/core`."
+          action: "Declare the record family in `packages/core/src/contracts/dispatch.ts` (kind, payload schema, key prefix, the payload type) and re-export it from `packages/core/src/contracts/index.ts`; add the guarded validator, the append and the newest-per-ref read to `packages/core/src/app/dispatch-ledger.ts` and export them from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. The payload carries the ref, repository, attempt identity, advisory owner facts, harness kind, worktree path, base ref, optional provider profile and recorded time, and the guard refuses a relative path, an empty identity and an unknown harness kind. The append passes `immutable: false` like the lane-push and lane-sync families, one record per successful provisioning, the newest read, so a second provisioning append cannot hit `state.write.failed`. Observable: `pnpm typecheck` is clean and the new symbols are importable from `@delivery-os/core`."
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
-          action: "Mint the attempt identity before provisioning in `packages/core/src/app/dispatch.ts` and append the worktree record immediately after a successful `mode: \"worktree\"` provisioning and before the first spawn, through the new append; keep the in-checkout shape byte-for-byte and keep the lease-first order. In `packages/cli/src/production.ts`, read the newest lane record's path first and the newest worktree record's path second, reuse on the delivered verification, adopt a registered worktree at the placement path that no record names when it is detached at the base tip and clean, and re-create at a recorded path whose worktree is missing. Observable: the delivered order case still sees lease, then worktree, then spawn, and a second dispatch over the same repository creates no second worktree."
+          action: "Mint the attempt identity before provisioning in `packages/core/src/app/dispatch.ts` and append the worktree record immediately after a successful `mode: \"worktree\"` provisioning and before the first spawn, through the new append; keep the in-checkout shape byte-for-byte and keep the lease-first order. In `packages/cli/src/production.ts`, read the newest lane record's path first and the newest worktree record's path second, reuse on the delivered verification, adopt a registered worktree at the placement path that no record names when it is detached at the base tip and clean, and re-create at a recorded path whose worktree is missing. The adoption arm tracks ownership: an adopted worktree is never passed to the create-path `rollback`, and a provisioning-step failure after adoption (install or build) leaves it registered, unchanged, unreset and unremoved, so the change removes no worktree it did not create (NG-06). Observable: the delivered order case still sees lease, then worktree, then spawn; a second dispatch over the same repository creates no second worktree; and a failed step after adoption leaves the adopted worktree byte-identical and registered."
           verify: [{cite: "worktree-lifecycle"}, {cite: "production-worktree"}]
         - id: "PH-01-S03"
-          action: "Extend `tests/behaviour/dispatch-worktree-lifecycle.test.ts` with the record-before-spawn order and a refused state write after provisioning; extend `tests/behaviour/dispatch-production-worktree.test.ts` with the adoption, dirty and foreign-branch shapes and the dead-CLI reuse; extend `tests/behaviour/dispatch-resume-recovery.test.ts` so the delivered case asserts both facts (no `dispatch.lane` record and one worktree record); pin the one added record kind and schema in `tests/checks/dispatch-contract-invariance.test.ts`; add `.changeset/gh-495-dispatch-resume-lifecycle-minor.md` with the five packages at minor. Observable: the three suites are green, the invariance pin lists exactly the delivered members plus the one new record family, and the changeset parses as five minor entries."
+          action: "Extend `tests/behaviour/dispatch-worktree-lifecycle.test.ts` with the record-before-spawn order and a refused state write after provisioning; extend `tests/behaviour/dispatch-production-worktree.test.ts` with the adoption, dirty and foreign-branch shapes, the dead-CLI reuse, and a failed install or build after adoption that leaves the adopted worktree registered and byte-identical; extend `tests/behaviour/dispatch-resume-recovery.test.ts` so the delivered case asserts both facts (no `dispatch.lane` record and one worktree record); pin the one added record kind and schema in `tests/checks/dispatch-contract-invariance.test.ts`; add `.changeset/gh-495-dispatch-resume-lifecycle-minor.md` with the five packages at minor. Observable: the three suites are green, the invariance pin lists exactly the delivered members plus the one new record family, and the changeset parses as five minor entries."
           verify: [{cite: "production-worktree"}, {cite: "resume-recovery"}]
-      verify: [{cite: "typecheck"}, {cite: "worktree-lifecycle"}, {cite: "production-worktree"}, {cite: "resume-recovery"}]
+        - id: "PH-01-S04"
+          action: "Update the exact-surface census the new record family changes: regenerate `tests/fixtures/ports/v1-contract-inventory.json` for `packages/core/src/contracts/dispatch.ts` and `packages/core/src/contracts/index.ts`, add the new export rows to `tests/structure/content-inventory.test.ts`'s `EXECUTABLE_ALLOWANCES` for `contracts/dispatch.ts` and `app/dispatch-ledger.ts`, and regenerate `tests/fixtures/events/state-additivity-baseline.json` for the new `_RECORD_KIND`/`_PAYLOAD_SCHEMA`/`_KEY_PREFIX` constants; the `port-contract-inventory`, `event-state-additivity` and `cross-repository-contract` test logic is unchanged. Observable: the `census` command exits 0 with the new rows present."
+          verify: [{cite: "census"}]
+      verify: [{cite: "typecheck"}, {cite: "worktree-lifecycle"}, {cite: "production-worktree"}, {cite: "resume-recovery"}, {cite: "census"}, {cite: "dispatch-contract-invariance"}]
       dependsOn: []
       handover:
         required: false
         nextInputs: []
     - id: "PH-02"
       title: "Keep the park-edge stop inside its own lane"
-      goal: "Make the park-edge target set and the group rule refuse a shared harness server and any sibling session, so one lane's park cannot end another lane's session."
+      goal: "Make the park-edge target set and the group rule refuse a shared harness server and any sibling session in every harness mode, so one lane's park cannot end another lane's session."
       criteria: ["AC-04"]
       paths:
         - "packages/adapters/src/harness/opencode.ts"
         - "packages/cli/src/production.ts"
-        - {path: "tests/behaviour/dispatch-park-edge-isolation.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-peak-isolation.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In `packages/adapters/src/harness/opencode.ts`, exclude every process whose argv declares a harness server surface from the exact-identity target set, and report the target facts the seam needs; in `packages/cli/src/production.ts`, issue the group signal only for a target that leads its own group and keep the direct-pid fallback, so a signal never reaches a process outside lane A's own session. Observable: an injected table holding lane A's session, lane B's session and one server yields a signalled set equal to A's session pid."
+          action: "In `packages/adapters/src/harness/opencode.ts`, exclude from the exact-identity target set every process whose argv declares the managed-service surface (`service` with `start|restart|status|stop`) or the `api` server subcommand, while `--standalone`, `run`, `--server <url>`, `session`, `--format`, `--session` and the `ticket-<REF>` title stay targets; report the target facts the seam needs. In `packages/cli/src/production.ts`, make the group signal mode-aware: in `per-invocation-private-server` signal the group the target leads with the direct-pid fallback, and in `managed-background-service` and `running-server-client` signal only the exact client pid and never its group, so a shared server inside the client's group is never reached. Observable: an injected table with the real session and shared-server argv shapes yields a signalled set equal to A's session pid, the shared server survives, and no sibling pid is signalled."
           verify: [{cite: "peak-isolation"}]
         - id: "PH-02-S02"
-          action: "Author `tests/behaviour/dispatch-park-edge-isolation.test.ts`: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; assert one stop call carrying A's handle, a signalled set equal to A's session pid, no signal for B's session or the server, A's park recorded, and B's delivered result unchanged. Observable: the case fails on the base because the server-shaped target is signalled, and passes once PH-02-S01 lands."
+          action: "Extend `tests/behaviour/dispatch-peak-isolation.test.ts` with the isolation case over the real argv shapes: two peak scenarios, lane A nominated to the open window and lane B to a profile with no window, with an injected tree seam recording every signal; seed lane A's `--standalone run ... --session/--title` session, lane B's session, and one shared server whose argv carries `service start|restart|status|stop` or the `api` subcommand. Assert one stop call carrying A's handle, a signalled set equal to A's session pid, no signal for B's session or the server, A's park recorded, and B's delivered result unchanged; the shared-server modes signal only the exact pid. Observable: the case fails on the base because the server-shaped target or the group signal is reached, and passes once PH-02-S01 lands."
           verify: [{cite: "peak-standing-park"}]
-      verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}]
+      verify: [{cite: "typecheck"}, {cite: "peak-isolation"}, {cite: "peak-standing-park"}, {cite: "worktree-seam-house-style"}, {cite: "dispatch-stop"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -199,22 +205,22 @@ work:
         - "packages/core/src/app/dispatch.ts"
         - "packages/cli/src/production.ts"
         - "tests/fixtures/dispatch/golden/harness.ts"
-        - {path: "tests/behaviour/dispatch-park-clean-outcome.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-peak-watch.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add the closed absent-session answer to the stop seam in `packages/core/src/app/dispatch-peak-pause.ts` and consume it there and in `packages/core/src/app/dispatch.ts`: an absent session parks the lane with `session-state-not-preserved` under the delivered episode and its collection failure is not classified as a failed run, while an accepted-by-none stop keeps the delivered refusal and appends no park. In `packages/cli/src/production.ts`, derive the absent answer from the terminate facts already returned (nothing matched and nothing reaped) rather than collapsing it into an unconfirmed stop."
           verify: [{cite: "peak-standing-park"}]
         - id: "PH-03-S02"
-          action: "Let `tests/fixtures/dispatch/golden/harness.ts` compose a failing collection and an unconfirmed stop, and author `tests/behaviour/dispatch-park-clean-outcome.test.ts` with three cases: an absent session parks with `session-state-not-preserved` and no failed attempt; a confirmed stop still parks with `preserved` and keeps the delivered classification; an accepted-by-none stop appends no park and keeps its refusal. Observable: the first case is red on the base (exit 2, `state-unverified`, zero parks) and green after PH-03-S01, and the other two are green before and after."
+          action: "Let `tests/fixtures/dispatch/golden/harness.ts` compose a failing collection and an unconfirmed stop, and extend `tests/behaviour/dispatch-peak-watch.test.ts` with three cases: an absent session parks with `session-state-not-preserved` and no failed attempt; a confirmed stop still parks with `preserved` and keeps the delivered classification; an accepted-by-none stop appends no park and keeps its refusal. Observable: the first case is red on the base (exit 2, `state-unverified`, zero parks) and green after PH-03-S01, and the other two are green before and after."
           verify: [{cite: "peak-isolation"}]
-      verify: [{cite: "typecheck"}, {cite: "peak-standing-park"}, {cite: "peak-isolation"}]
+      verify: [{cite: "typecheck"}, {cite: "peak-watch"}, {cite: "peak-standing-park"}, {cite: "peak-isolation"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-04"
       title: "Release a landed ref's standing park"
-      goal: "Release the ref's standing park when the change lands, through one typed act at the merge command edge, so a landed ref is not held by a park until its window ends."
+      goal: "Release the ref's standing peak-window park when the change lands, through one typed act at the merge command edge, so a landed ref is not held by a peak-window park until its window ends, while an operator-hold or liveness-stall park keeps its own writer."
       criteria: ["AC-06"]
       paths:
         - "packages/core/src/app/queue.ts"
@@ -222,22 +228,22 @@ work:
         - "packages/core/src/index.ts"
         - "packages/cli/src/commands/merge.ts"
         - "packages/cli/src/production.ts"
-        - {path: "tests/behaviour/merge-landed-park-release.test.ts", edit: "add"}
+        - "tests/behaviour/merge-production-composition.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, and the released record evaluates as no park."
+          action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref, filters to `cause === \"peak-window\"`, and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; an `owner-hold` or `liveness-stall` park of the ref is left byte-unchanged and is never released here. Export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, a standing owner-hold park is byte-unchanged, and the released record evaluates as no park."
           verify: [{cite: "typecheck"}]
         - id: "PH-04-S02"
-          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then author `tests/behaviour/merge-landed-park-release.test.ts` covering the released park, the admitted later resume, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released record and a later admission is not `dispatch.resume-parked`; the other three paths show the record set unchanged."
+          action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then extend `tests/behaviour/merge-production-composition.test.ts` covering the released peak-window park, the admitted later resume, the untouched owner-hold (or liveness-stall) park, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released peak-window record and a later admission is not `dispatch.resume-parked`; the owner-hold park is byte-unchanged; the other three paths show the record set unchanged."
           verify: [{cite: "merge-landing"}]
-      verify: [{cite: "typecheck"}, {cite: "merge-landing"}]
+      verify: [{cite: "typecheck"}, {cite: "merge-composition"}, {cite: "merge-landing"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile the five current-truth pages"
-      goal: "State the durable lane-worktree record, the lane-scoped park-edge stop, the absent-session park and the landed-ref release on their pages; the release obligation is the lockstep changeset this change landed in PH-01, and this phase closes the spec reconciliation."
+      goal: "State the durable lane-worktree record, the lane-scoped mode-aware park-edge stop, the absent-session park and the landed-ref release on their pages, and record the new cases in the two quality test-specs; the release obligation is the lockstep changeset this change landed in PH-01, and this phase closes the spec reconciliation."
       criteria: ["AC-08"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
@@ -245,9 +251,11 @@ work:
         - "doc/spec/features/feature-merge-verify-deploy.md"
         - "doc/spec/features/feature-scheduling-engine.md"
         - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+        - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
       steps:
         - id: "PH-05-S01"
-          action: "On `feature-dispatch-engine.md`, state the worktree record written before the first session, the reuse precedence and the adoption arm, and replace any statement that a provisioned worktree leaves nothing durable naming it. On `feature-peak-pausing.md`, state the lane-scoped stop with the server exclusion and the absent-session park. On `feature-merge-verify-deploy.md` and `feature-scheduling-engine.md`, state the landed-ref release and that a peak-window park no longer necessarily stands to its expiry. On `feature-harness-adapters.md`, state the target rule and the closed stop answers. Observable: `bun test tests/checks/doc-conformance.test.ts` is green and each page carries its section's statement."
+          action: "On `feature-dispatch-engine.md`, state the worktree record written before the first session, the reuse precedence and the adoption arm, and replace any statement that a provisioned worktree leaves nothing durable naming it. On `feature-peak-pausing.md`, state the lane-scoped mode-aware stop with the server exclusion and the absent-session park. On `feature-merge-verify-deploy.md` and `feature-scheduling-engine.md`, state the landed-ref peak-window release and that a peak-window park no longer necessarily stands to its expiry. On `feature-harness-adapters.md`, state the target rule and the closed stop answers. Record the new park-edge isolation, dead-session park and landed-ref release cases in their coverage rows on `doc/quality/test-specs/test-spec-dispatch-engine.md` and `doc/quality/test-specs/test-spec-merge-verify-deploy.md`. Observable: `bun test tests/checks/doc-conformance.test.ts` is green and each page carries its section's statement."
           verify: [{cite: "doc-conformance"}]
       verify: [{cite: "doc-conformance"}]
       dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04"]
@@ -261,8 +269,14 @@ work:
     - {name: "production-worktree", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "resume-recovery", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-resume-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "peak-isolation", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-isolation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "peak-watch", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-watch.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "peak-standing-park", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-standing-park.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "merge-composition", spec: {argv: ["bun", "test", "tests/behaviour/merge-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "merge-landing", spec: {argv: ["bun", "test", "tests/behaviour/merge-landing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "census", spec: {argv: ["bun", "test", "tests/structure/port-contract-inventory.test.ts", "tests/structure/content-inventory.test.ts", "tests/structure/event-state-additivity.test.ts", "tests/structure/cross-repository-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "dispatch-contract-invariance", spec: {argv: ["bun", "test", "tests/checks/dispatch-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "worktree-seam-house-style", spec: {argv: ["bun", "test", "tests/checks/worktree-seam-house-style.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "dispatch-stop", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop.test.ts", "tests/behaviour/dispatch-stop-safety.test.ts", "tests/behaviour/dispatch-stop-cause.test.ts", "tests/behaviour/dispatch-stop-handoff.test.ts", "tests/behaviour/dispatch-stop-race.test.ts", "tests/behaviour/dispatch-stop-refusal.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
