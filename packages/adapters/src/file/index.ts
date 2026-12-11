@@ -53,6 +53,7 @@ export {
   type CommitlintProbeChildResult,
   type CommitlintProbeOptions,
   type CommitlintProbeRunner,
+  commitlintExecFileRunner,
   createCommitlintProbe,
   hasCommitlintConfig,
 } from "./commitlint.js";

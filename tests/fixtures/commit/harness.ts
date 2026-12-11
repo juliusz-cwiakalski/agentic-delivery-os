@@ -561,9 +561,13 @@ export const withCommitHarness = async (
  * transaction's repository port (GH-434 M-1). The helper calls the same
  * `runAct` the production composition calls, with a caller-rendered draft; it is
  * a test seam over the one commit path, never a second one.
+ *
+ * `changeRef` names the change the commit belongs to (GH-474); it defaults to
+ * the fixture's own ref, so every earlier caller keeps its GH-310 commit.
  */
 export const commitRepositoryPort = (
   harness: CommitHarness,
+  changeRef: string = COMMIT_REF,
 ): {
   readonly commit: (request: {
     readonly files: readonly string[];
@@ -579,10 +583,10 @@ export const commitRepositoryPort = (
     const outcome = await harness.commitRuntime.runAct({
       mode: "standalone",
       skeleton: {
-        ref: COMMIT_REF,
+        ref: changeRef,
         refSource: "argument",
         type: "feat",
-        scope: COMMIT_REF,
+        scope: changeRef,
         breaking: false,
       },
       scope: {
