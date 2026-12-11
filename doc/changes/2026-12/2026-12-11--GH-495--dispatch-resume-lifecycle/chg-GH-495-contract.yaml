@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract set@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -16,7 +16,7 @@ goal:
   scope:
     in:
       - "One append-only `dispatch.lane-worktree` record per ref, written by the dispatch engine immediately after a successful worktree provisioning and before the first spawn, carrying the lane identity (ref, repository, attempt, owner, harness kind) and the worktree path plus the base ref."
-      - "The provisioning read side: reuse from the newest lane record or else the newest worktree record, adoption of a registered worktree at the placement path that no record names when it is detached at at base tip and clean, and re-creation at a recorded path whose worktree is missing, with no destructive act and no second worktree per lane."
+      - "The provisioning read side: reuse from the newest lane record or else the newest worktree record, adoption of a registered worktree at the placement path that no record names when it is detached at the base tip and clean, and re-creation at a recorded path whose worktree is missing, with no destructive act and no second worktree per lane."
       - "The park-edge stop's target rule: only the lane's own exact session identity is signalled, a process whose argv declares a harness server surface is never a target, and a group signal is issued only when the target leads its own group."
       - "The park classification for a session that is already gone when the nominated profile's window opens: a closed stop answer separates an absent session from a failed signal, and an absent one parks the lane with `session-state-not-preserved` instead of appending a failed attempt."
       - "One typed recorded act at the merge command edge that releases the landed ref's standing park records after a `merged` outcome, and writes nothing on a dry run, a refused merge, or a ref with no standing park."
