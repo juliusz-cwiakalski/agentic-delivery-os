@@ -55,6 +55,9 @@ notes:
   - text: "PH-03 phase commit. The phase title and its criteria AC-05/AC-06 derive the phase commit; the code and the host-cleanup evidence are in the step commits cff3b7df (S05), 293a16ca (S01), 4e4b562f (S02), 5caef485 (S03) and 7d5c7001 (S04). Focused PH-03 set green: dispatch-worktree-lifecycle, dispatch-failure-worktree-cleanup and queue-orphan-lease-reconcile 18 pass / 0 fail, with the queue reconcile/lease/cli/reference-page set green at 72 pass / 0 fail and pnpm typecheck clean."
     type: info
     date: "2026-12-12"
+  - text: "Post-phase fix (PH-01 consumer). The state family's help summary is pinned byte-for-byte by tests/checks/provider-alias-baseline.test.ts, whose baseline regenerates only in a deliberate ceremony; AC-02 needs the state help ENTRY and the M6 page to list both fence verbs, not a new summary. The summary keeps its delivered wording and the two `state fence status` / `state fence recover` usage lines plus the recover example carry the verbs; the alias baseline is again green without regenerating it. The check batch is otherwise green except two failures that are PH-06 preconditions, not test failures: TC-RELEASE-001 and TC-BIN-084 half (b) both fail because no changeset exists yet — the contract places `.changeset/gh-472-lane-admission-and-recoverable-fence-minor.md` in PH-06's step."
+    type: info
+    date: "2026-12-12"
   - text: "Host reproduction of the orphan-lease symptom, read through the typed queue commands: `jaiship queue list` reports entries=39 leases=16 parks=15 degraded=daemon-unreachable and `jaiship queue plan --next 5` reports next=0. Many entries are long-closed refs still held by leases (GH-336/340/351/352/358/359/360/367/368/378). This is the operational cleanup target for acceptance item 6 once the lease reconcile exists; the state fence cleanup will use the delivered recovery verb and is not diagnosed by hand."
     type: info
     date: "2026-12-12"

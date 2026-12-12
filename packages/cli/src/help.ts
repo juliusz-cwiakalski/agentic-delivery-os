@@ -1420,7 +1420,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   // GH-434: the typed working-state family documents itself in the M6 root.
   m6PageEntry("state")(
     ["state"],
-    "Repair a tool-written open-items file, convert an earlier change, apply an operations batch, verify the invoking state store, and read or recover its state fence",
+    "Repair a tool-written open-items file, convert an earlier change, apply an operations batch, and verify the invoking state store",
     [
       "<binary> state repair <ref> --file <path>",
       "<binary> state migrate <ref> [--dry-run]",
