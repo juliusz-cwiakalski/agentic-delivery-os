@@ -1,0 +1,634 @@
+/**
+ * TC-04 / AC-04 / PROOF-04 (GH-489 PH-02) — a service killed after a snapshot
+ * and restarted over a ledger tail replays to its first served read in under one
+ * second, every acknowledged record survives, and none is duplicated.
+ *
+ * The composed start is driven through `createStateServiceRuntime().start`
+ * (which runs `runForeground`), not only the bare loader: the in-memory shard is
+ * seeded from the snapshot's full record projection plus the ledger suffix, so
+ * `readRecords`, the four folds, `status.records` and a cross-restart replay
+ * stay correct for pre-snapshot history (RFIND-26). A counting edge proves a
+ * fresh start reads only the bounded tail and the suffix, never the whole
+ * ledger (RFIND-27).
+ */
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
+import { verifyLedger } from "../../packages/core/src/state/ledger";
+import {
+  createStateServiceEngine,
+  createStateServiceGroupCommitWriter,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+  encodeStateServiceSnapshot,
+  loadStateServiceShard,
+} from "../../packages/core/src/state/service/index";
+import {
+  STATE_SCHEMA_VERSION,
+  type StateJsonValue,
+  type StateServiceConnectionPort,
+  type StateServiceEdgePort,
+  type StateServiceFrame,
+  type StateServiceOperationRequest,
+  type StateServiceTransportPort,
+  type StateStoreIdentity,
+  type StateStorePort,
+} from "../../packages/core/src/contracts/index";
+import {
+  createStateServiceRuntime,
+  type StateServiceComposition,
+} from "../../packages/cli/src/service-main";
+
+const SNAPSHOT_AT = 2_000;
+const TAIL_RECORDS = 500;
+const REPLAY_BOUND_MS = 1_000;
+
+type AppendSpec = {
+  readonly kind: string;
+  readonly recordKey: string;
+  readonly payload: StateJsonValue;
+};
+
+const payloadOf = (ordinal: number): { readonly ordinal: number } => ({ ordinal });
+
+const appendRange = (
+  writer: ReturnType<typeof createStateServiceGroupCommitWriter>,
+  ledgerPath: string,
+  from: number,
+  to: number,
+): void => {
+  for (let start = from; start <= to; start += 100) {
+    const end = Math.min(start + 99, to);
+    const requests: AppendSpec[] = [];
+    for (let ordinal = start; ordinal <= end; ordinal += 1) {
+      requests.push({
+        kind: "restart",
+        recordKey: `restart:${ordinal}`,
+        payload: payloadOf(ordinal),
+      });
+    }
+    const committed = writer.appendBatch({ path: ledgerPath }, requests);
+    if (!committed.ok) throw new Error(`append failed: ${committed.detail}`);
+  }
+};
+
+/* ----------------------- composed start test harness ---------------------- */
+
+type ComposedHarness = {
+  readonly composition: StateServiceComposition;
+  readonly edge: StateServiceEdgePort;
+  readonly listening: Promise<void>;
+  readonly release: () => void;
+  readonly connectionHandler: () => ((connection: StateServiceConnectionPort) => void) | undefined;
+  readonly ledgerReadTexts: () => number;
+  readonly ledgerReadFromOffsets: () => readonly number[];
+  readonly ledgerBytesRead: () => number;
+};
+
+/** A store stub: the composed start serves admin operations through it only. */
+const stubStore = (identity: StateStoreIdentity): StateStorePort => {
+  const refuse = () => ({
+    ok: false as const,
+    error: {
+      kind: "state" as const,
+      code: "state.store.unknown" as const,
+      consequence: "not_landed" as const,
+      location: { path: identity.stateDirectory },
+    },
+  });
+  return {
+    identity,
+    read: refuse,
+    readRecords: refuse,
+    append: refuse,
+    appendBatch: refuse,
+    replaceDocument: refuse,
+    acquireFence: refuse,
+    releaseFence: refuse,
+    fenceStatus: () => ({ held: false, stale: false }),
+    recoverFence: refuse,
+    checkIntegrity: refuse,
+    repairTornTail: refuse,
+    salvage: refuse,
+    readStoreArtifact: refuse,
+    ensureStoreArtifact: refuse,
+  };
+};
+
+/**
+ * Build the runtime composition over a real node edge, counting the ledger
+ * bytes any load reads, and a transport whose `listen` captures the server's
+ * connection handler so the test can speak the wire protocol directly.
+ */
+const buildComposedHarness = (input: {
+  readonly root: string;
+  readonly hostRoot: string;
+  readonly ledgerPath: string;
+  readonly snapshotPath: string;
+}): ComposedHarness => {
+  const base = createNodeServiceEdge();
+  const counters = { readTexts: 0, bytes: 0, offsets: [] as number[] };
+  const counted: StateServiceEdgePort = {
+    ...base,
+    readText: (path) => {
+      if (path === input.ledgerPath) counters.readTexts += 1;
+      return base.readText(path);
+    },
+    readFrom: (path, offset) => {
+      const bytes = base.readFrom(path, offset);
+      if (path === input.ledgerPath) {
+        counters.offsets.push(offset);
+        counters.bytes += bytes.length;
+      }
+      return bytes;
+    },
+  };
+
+  let release: (() => void) | undefined;
+  const stopped = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const edge: StateServiceEdgePort = { ...counted, waitForStopSignal: () => stopped };
+
+  let handler: ((connection: StateServiceConnectionPort) => void) | undefined;
+  let markListening: (() => void) | undefined;
+  const listening = new Promise<void>((resolve) => {
+    markListening = resolve;
+  });
+  const transport: StateServiceTransportPort = {
+    listen: async (onConnection) => {
+      handler = onConnection;
+      markListening?.();
+    },
+    connect: async () => {
+      throw new Error("the composed test opens a connection on the captured handler");
+    },
+    close: async () => undefined,
+  };
+
+  const identity: StateStoreIdentity = {
+    level: "local",
+    workspaceId: "default",
+    fenceNamespace: "cli",
+    schemaVersion: STATE_SCHEMA_VERSION,
+    stateDirectory: input.root,
+  };
+
+  const composition: StateServiceComposition = {
+    buildId: "restart-test",
+    primaryRoot: input.root,
+    workspaceId: "default",
+    hostRoot: input.hostRoot,
+    socketPath: join(input.hostRoot, "state-service.sock"),
+    lockPath: join(input.hostRoot, "state-service.lock"),
+    snapshotPath: input.snapshotPath,
+    ledgerPath: input.ledgerPath,
+    migrationPath: join(input.root, "migration.default.json"),
+    telemetryPath: join(input.root, "service-telemetry.default.jsonl"),
+    auditPath: join(input.root, "service-audit.default.jsonl"),
+    edge,
+    transport,
+    store: stubStore(identity),
+    unit: "jaiship-state.service",
+    newToken: () => "restart-token",
+  };
+
+  return {
+    composition,
+    edge,
+    listening,
+    release: () => release?.(),
+    connectionHandler: () => handler,
+    ledgerReadTexts: () => counters.readTexts,
+    ledgerReadFromOffsets: () => [...counters.offsets],
+    ledgerBytesRead: () => counters.bytes,
+  };
+};
+
+type ServiceTestClient = {
+  readonly replies: StateServiceFrame[];
+  readonly request: (requestId: number, request: StateServiceOperationRequest) => void;
+};
+
+/** Speak the wire protocol over one captured server connection. */
+const openComposedClient = (
+  handler: (connection: StateServiceConnectionPort) => void,
+): ServiceTestClient => {
+  const replies: StateServiceFrame[] = [];
+  let receive: ((bytes: Uint8Array) => void) | undefined;
+  const connection: StateServiceConnectionPort = {
+    id: "restart-client",
+    write: (bytes) => {
+      const decoded = decodeStateServiceFrame(bytes);
+      if (decoded.ok) replies.push(decoded.value);
+    },
+    onBytes: (next) => {
+      receive = next;
+    },
+    onClose: () => undefined,
+    close: () => undefined,
+  };
+  handler(connection);
+  const send = (frame: StateServiceFrame): void => {
+    const encoded = encodeStateServiceFrame(frame);
+    if (encoded.ok) receive?.(encoded.value);
+  };
+  send({
+    frame: "hello",
+    requestId: 1,
+    minVersion: "state.protocol.v1",
+    maxVersion: "state.protocol.v1",
+    client: { pid: 4_100, processStartMs: 1, buildId: "restart-client" },
+  });
+  return {
+    replies,
+    request: (requestId, request) =>
+      send({ frame: "request", requestId, ...request } as StateServiceFrame),
+  };
+};
+
+const replyBody = (
+  client: ServiceTestClient,
+  requestId: number,
+): Readonly<Record<string, StateJsonValue>> | undefined => {
+  const frame = client.replies.find(
+    (candidate) => "requestId" in candidate && candidate.requestId === requestId,
+  );
+  return frame !== undefined && frame.frame === "response"
+    ? (frame.body as Readonly<Record<string, StateJsonValue>>)
+    : undefined;
+};
+
+const withTimeout = async <T>(promise: Promise<T>, label: string): Promise<T> =>
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error(`${label} timed out`)), 10_000);
+    }),
+  ]);
+
+describe("TC-04 snapshot-bounded restart", () => {
+  test("replay from the snapshot is under one second and loses nothing acked", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh489-restart-"));
+    try {
+      const edge = createNodeServiceEdge();
+      edge.ensurePrivateDirectory(root);
+      const ledgerPath = join(root, "ledger.default.jsonl");
+      const snapshotPath = join(root, "snapshot.default.json");
+
+      const engine = createStateServiceEngine();
+      const writer = createStateServiceGroupCommitWriter(edge, engine);
+      appendRange(writer, ledgerPath, 1, SNAPSHOT_AT);
+      expect(engine.currentSeq()).toBe(SNAPSHOT_AT);
+
+      edge.writeSnapshotAtomically(snapshotPath, encodeStateServiceSnapshot(engine.snapshot()));
+      appendRange(writer, ledgerPath, SNAPSHOT_AT + 1, SNAPSHOT_AT + TAIL_RECORDS);
+      expect(engine.currentSeq()).toBe(SNAPSHOT_AT + TAIL_RECORDS);
+
+      // "Kill" the process: a fresh edge and a fresh load over the same bytes.
+      const restartedEdge = createNodeServiceEdge();
+      const started = performance.now();
+      const loaded = loadStateServiceShard({
+        port: restartedEdge,
+        snapshotPath,
+        ledgerPath,
+        createEngine: (options) => createStateServiceEngine(options),
+      });
+      const replayMs = performance.now() - started;
+
+      expect(loaded.ok).toBe(true);
+      if (!loaded.ok) return;
+      expect(loaded.value.usedSnapshot).toBe(true);
+      expect(loaded.value.replayedRecords).toBe(TAIL_RECORDS);
+      expect(loaded.value.engine.currentSeq()).toBe(SNAPSHOT_AT + TAIL_RECORDS);
+      // The record projection survives the restart: kinds are real, not a seed.
+      const records = loaded.value.engine.readRecordsAt(SNAPSHOT_AT + TAIL_RECORDS);
+      expect(records.ok).toBe(true);
+      if (records.ok) {
+        expect(records.value.records).toHaveLength(SNAPSHOT_AT + TAIL_RECORDS);
+        expect(records.value.records.every((record) => record.kind === "restart")).toBe(true);
+      }
+      console.log(
+        `TC-04 restart: snapshotAt=${SNAPSHOT_AT} tail=${TAIL_RECORDS} ` +
+          `replay=${replayMs.toFixed(3)}ms (loaded report=${loaded.value.replayMs}ms)`,
+      );
+      expect(replayMs).toBeLessThan(REPLAY_BOUND_MS);
+
+      // A read at the first served sequence answers the snapshot's value.
+      const seed = loaded.value.engine.readAt(SNAPSHOT_AT, ["restart:1"]);
+      expect(seed.ok).toBe(true);
+      if (seed.ok) expect(seed.value.values["restart:1"]).toEqual(payloadOf(1));
+
+      // A read of the last tail record answers its payload, and no record is
+      // duplicated: the whole ledger still verifies with one contiguous frame per
+      // acknowledged write.
+      const tail = loaded.value.engine.readAt(SNAPSHOT_AT + TAIL_RECORDS, [
+        `restart:${SNAPSHOT_AT + TAIL_RECORDS}`,
+      ]);
+      expect(tail.ok).toBe(true);
+      if (tail.ok) {
+        expect(tail.value.values[`restart:${SNAPSHOT_AT + TAIL_RECORDS}`]).toEqual(
+          payloadOf(SNAPSHOT_AT + TAIL_RECORDS),
+        );
+      }
+      const verification = verifyLedger(restartedEdge.readText(ledgerPath) ?? "");
+      expect(verification.status).toBe("verified");
+      if (verification.status === "verified") {
+        expect(verification.records).toHaveLength(SNAPSHOT_AT + TAIL_RECORDS);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ------------------- composed runForeground/start coverage ---------------- */
+
+const PHASE_RECORD: AppendSpec = {
+  kind: "phase.transition",
+  recordKey: "phase.transition:GH-1",
+  payload: {
+    changeRef: "GH-1",
+    phaseId: "PH-01",
+    operation: "complete",
+    timestamp: "2026-01-01T00:00:00Z",
+    outcome: "landed",
+  },
+};
+
+const COMPOSED_PRE_SNAPSHOT: readonly AppendSpec[] = [
+  PHASE_RECORD,
+  {
+    kind: "queue.entry",
+    recordKey: "queue.entries:GH-1",
+    payload: {
+      schema: "delivery.queue.entry.v1",
+      ref: "GH-1",
+      priority: 100,
+      recordedAt: "2026-01-01T00:00:01Z",
+    },
+  },
+  {
+    kind: "queue.entry",
+    recordKey: "queue.entries:GH-2",
+    payload: {
+      schema: "delivery.queue.entry.v1",
+      ref: "GH-2",
+      priority: 100,
+      recordedAt: "2026-01-01T00:00:02Z",
+    },
+  },
+  {
+    kind: "queue.removal",
+    recordKey: "queue.removals:GH-2",
+    payload: {
+      schema: "delivery.queue.removal.v1",
+      ref: "GH-2",
+      reason: "landed",
+      recordedAt: "2026-01-01T00:00:03Z",
+    },
+  },
+  {
+    kind: "queue.lease",
+    recordKey: "queue.leases:repo",
+    payload: {
+      schema: "delivery.queue.lease.v1",
+      repository: "repo",
+      ref: "GH-1",
+      operation: "claimed",
+      recordedAt: "2026-01-01T00:00:04Z",
+    },
+  },
+  {
+    kind: "queue.park",
+    recordKey: "queue.parks:GH-1",
+    payload: {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-1",
+      recoveryState: "parked",
+      recordedAt: "2026-01-01T00:00:05Z",
+    },
+  },
+];
+
+const COMPOSED_TAIL: readonly AppendSpec[] = ["GH-3", "GH-4", "GH-5", "GH-6"].map((ref) => ({
+  kind: "queue.entry",
+  recordKey: `queue.entries:${ref}`,
+  payload: {
+    schema: "delivery.queue.entry.v1",
+    ref,
+    priority: 100,
+    recordedAt: "2026-01-01T00:00:06Z",
+  },
+}));
+
+const COMPOSED_SEQ = COMPOSED_PRE_SNAPSHOT.length + COMPOSED_TAIL.length;
+
+describe("TC-04 composed start keeps pre-snapshot history", () => {
+  test("records, the four folds, status and a pre-snapshot replay survive a restart", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh489-composed-"));
+    let harness: ComposedHarness | undefined;
+    let startPromise: Promise<unknown> | undefined;
+    try {
+      const root = join(base, "shard");
+      const hostRoot = join(base, "host");
+      const ledgerPath = join(root, "ledger.default.jsonl");
+      const snapshotPath = join(root, "snapshot.default.json");
+
+      const writerEdge = createNodeServiceEdge();
+      writerEdge.ensurePrivateDirectory(root);
+      writerEdge.ensurePrivateDirectory(hostRoot);
+      const engine = createStateServiceEngine();
+      const writer = createStateServiceGroupCommitWriter(writerEdge, engine);
+      const pre = writer.appendBatch({ path: ledgerPath }, COMPOSED_PRE_SNAPSHOT);
+      expect(pre.ok).toBe(true);
+      writerEdge.writeSnapshotAtomically(
+        snapshotPath,
+        encodeStateServiceSnapshot(engine.snapshot()),
+      );
+      const tail = writer.appendBatch({ path: ledgerPath }, COMPOSED_TAIL);
+      expect(tail.ok).toBe(true);
+
+      harness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
+      const runtime = createStateServiceRuntime(harness.composition);
+      startPromise = runtime.start({ foreground: true });
+      await withTimeout(harness.listening, "composed start listen");
+
+      const handler = harness.connectionHandler();
+      if (handler === undefined)
+        throw new Error("the service did not register a connection handler");
+      const client = openComposedClient(handler);
+
+      // readRecords returns the real pre-snapshot kinds, never a synthetic seed.
+      client.request(2, { operation: "readRecords", readRecords: { atSeq: COMPOSED_SEQ } });
+      const recordsBody = replyBody(client, 2);
+      const records = recordsBody?.records as
+        | readonly { readonly kind: string; readonly schemaVersion: string }[]
+        | undefined;
+      expect(records?.length).toBe(COMPOSED_SEQ);
+      const kinds = new Set((records ?? []).map((record) => record.kind));
+      expect(kinds.has("__snapshot")).toBe(false);
+      for (const kind of [
+        "phase.transition",
+        "queue.entry",
+        "queue.removal",
+        "queue.lease",
+        "queue.park",
+      ]) {
+        expect(kinds.has(kind)).toBe(true);
+      }
+      expect((records ?? []).every((record) => record.schemaVersion === STATE_SCHEMA_VERSION)).toBe(
+        true,
+      );
+
+      // The workflow fold sees the pre-snapshot completion.
+      client.request(3, { operation: "fold", fold: { atSeq: COMPOSED_SEQ, fold: "workflow" } });
+      const workflow = replyBody(client, 3)?.value as unknown as {
+        readonly changes: readonly {
+          readonly changeRef: string;
+          readonly phases: Readonly<Record<string, { readonly completed: string | null }>>;
+        }[];
+      };
+      const change = workflow.changes.find((candidate) => candidate.changeRef === "GH-1");
+      expect(change?.phases["PH-01"]?.completed).not.toBeNull();
+
+      // The queue fold keeps the entry and drops the removed ref.
+      client.request(4, { operation: "fold", fold: { atSeq: COMPOSED_SEQ, fold: "queue" } });
+      const queue = replyBody(client, 4)?.value as unknown as { readonly refs: readonly string[] };
+      expect([...queue.refs]).toEqual(["GH-1", "GH-3", "GH-4", "GH-5", "GH-6"]);
+
+      // The lease and park folds see their pre-snapshot records.
+      client.request(5, { operation: "fold", fold: { atSeq: COMPOSED_SEQ, fold: "leases" } });
+      const leases = replyBody(client, 5)?.value as unknown as {
+        readonly leases: readonly { readonly ref: string }[];
+      };
+      expect(leases.leases.map((lease) => lease.ref)).toEqual(["GH-1"]);
+
+      client.request(6, { operation: "fold", fold: { atSeq: COMPOSED_SEQ, fold: "parks" } });
+      const parks = replyBody(client, 6)?.value as unknown as {
+        readonly parks: readonly { readonly ref: string }[];
+      };
+      expect(parks.parks.map((park) => park.ref)).toEqual(["GH-1"]);
+
+      // status.records counts the whole shard, not the seed projection.
+      client.request(7, { operation: "status" });
+      const status = replyBody(client, 7) as
+        | { readonly records: number; readonly seq: number }
+        | undefined;
+      expect(status?.records).toBe(COMPOSED_SEQ);
+      expect(status?.seq).toBe(COMPOSED_SEQ);
+
+      // A replay of a pre-snapshot append lands nothing new.
+      const before = harness.edge.byteSize(ledgerPath);
+      client.request(8, {
+        operation: "append",
+        append: {
+          kind: PHASE_RECORD.kind,
+          recordKey: PHASE_RECORD.recordKey,
+          payload: PHASE_RECORD.payload,
+        },
+      });
+      const replay = replyBody(client, 8) as
+        | { readonly sequence: number; readonly replayed: boolean }
+        | undefined;
+      expect(replay?.replayed).toBe(true);
+      expect(replay?.sequence).toBe(1);
+      expect(harness.edge.byteSize(ledgerPath)).toBe(before);
+
+      client.request(9, { operation: "status" });
+      const after = replyBody(client, 9) as { readonly seq: number } | undefined;
+      expect(after?.seq).toBe(COMPOSED_SEQ);
+    } finally {
+      harness?.release();
+      if (startPromise !== undefined) await startPromise.catch(() => undefined);
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+const LARGE_RECORDS = 50_000;
+const LARGE_TAIL = 200;
+
+describe("TC-04 composed start is snapshot-bounded", () => {
+  test("a 50k-record fresh snapshot starts in under one second without reading the whole ledger", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh489-composed-large-"));
+    let harness: ComposedHarness | undefined;
+    let startPromise: Promise<unknown> | undefined;
+    try {
+      const root = join(base, "shard");
+      const hostRoot = join(base, "host");
+      const ledgerPath = join(root, "ledger.default.jsonl");
+      const snapshotPath = join(root, "snapshot.default.json");
+
+      const writerEdge = createNodeServiceEdge();
+      writerEdge.ensurePrivateDirectory(root);
+      writerEdge.ensurePrivateDirectory(hostRoot);
+      const engine = createStateServiceEngine();
+      const writer = createStateServiceGroupCommitWriter(writerEdge, engine);
+
+      const requests: AppendSpec[] = [];
+      for (let ordinal = 1; ordinal <= LARGE_RECORDS; ordinal += 1) {
+        requests.push({
+          kind: "queue.entry",
+          recordKey: `queue.entries:${ordinal % 1_000}`,
+          payload: { n: ordinal },
+        });
+      }
+      const written = writer.appendBatch({ path: ledgerPath }, requests);
+      if (!written.ok) throw new Error(`large append failed: ${written.detail}`);
+      writerEdge.writeSnapshotAtomically(
+        snapshotPath,
+        encodeStateServiceSnapshot(engine.snapshot()),
+      );
+
+      const tailRequests: AppendSpec[] = [];
+      for (let ordinal = 1; ordinal <= LARGE_TAIL; ordinal += 1) {
+        tailRequests.push({
+          kind: "queue.entry",
+          recordKey: `queue.entries:tail-${ordinal}`,
+          payload: { n: LARGE_RECORDS + ordinal },
+        });
+      }
+      const tailWritten = writer.appendBatch({ path: ledgerPath }, tailRequests);
+      if (!tailWritten.ok) throw new Error(`large tail failed: ${tailWritten.detail}`);
+
+      const ledgerSize = writerEdge.byteSize(ledgerPath);
+      harness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
+      const runtime = createStateServiceRuntime(harness.composition);
+      const startedAt = performance.now();
+      startPromise = runtime.start({ foreground: true });
+      await withTimeout(harness.listening, "composed start listen");
+      const composedStartMs = performance.now() - startedAt;
+
+      const handler = harness.connectionHandler();
+      if (handler === undefined)
+        throw new Error("the service did not register a connection handler");
+      const client = openComposedClient(handler);
+      client.request(2, { operation: "status" });
+      const status = replyBody(client, 2) as
+        | { readonly records: number; readonly seq: number }
+        | undefined;
+      expect(status?.records).toBe(LARGE_RECORDS + LARGE_TAIL);
+      expect(status?.seq).toBe(LARGE_RECORDS + LARGE_TAIL);
+
+      const ledgerBytesRead = harness.ledgerBytesRead();
+      console.log(
+        `TC-04 composed restart: records=${LARGE_RECORDS} tail=${LARGE_TAIL} ` +
+          `ledger=${ledgerSize}B start=${composedStartMs.toFixed(1)}ms ` +
+          `ledgerBytesRead=${ledgerBytesRead}B wholeLedgerReads=${harness.ledgerReadTexts()}`,
+      );
+      expect(composedStartMs).toBeLessThan(REPLAY_BOUND_MS);
+      // The fresh path never reads the ledger whole: no `readText` and only the
+      // bounded freshness window plus the suffix.
+      expect(harness.ledgerReadTexts()).toBe(0);
+      expect(ledgerBytesRead).toBeLessThan(ledgerSize * 0.2);
+      expect(harness.ledgerReadFromOffsets().every((offset) => offset > 0)).toBe(true);
+    } finally {
+      harness?.release();
+      if (startPromise !== undefined) await startPromise.catch(() => undefined);
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});

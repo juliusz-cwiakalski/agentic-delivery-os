@@ -1,0 +1,420 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-496"
+revision: 14
+generatedBy: "contract add@0.1.0"
+title: "Contract carries the change type, the delivery-request text and the squash landing message"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-496): carry the delivery metadata in the change contract"
+  description: "One sentence about a change was authored three times: the PM wrote the pull request title and body, `@pr-manager` regenerated them from the branch diff, and the merge primitive took the provider's title as the squash subject and always wrote the same fixed message. The three could disagree, and the text that landed was not always the text that was reviewed.\n\nThe change contract now carries that sentence once, in three additive `change.contract.v1` header keys:\n\n- `changeType`: the conventional type, reusing `COMMIT_TYPES`; it must equal the `deliveryRequest.title` prefix.\n- `deliveryRequest {title, description}`: the exact pull request title and body, at most 100 and 16 384 UTF-16 code units, the description non-empty and scanned by the delivered secret rule.\n- `squash {commitTitle, commitMessage}`: the landing text, optional; when it is absent the merge derives it from `deliveryRequest`, and when neither is declared the delivered behaviour stands.\n\nThe pull request path reads `jaiship contract show <ref> --json` once and copies those values verbatim, so the definitions generate no sentence of their own. The merge lands `squash.commitTitle` and `squash.commitMessage`, validates a declared title through the landing header contract, refuses a provider title that diverges from `deliveryRequest.title` after whitespace normalization, and refuses a contract record that is present but unreadable, unparseable or over the 256 KiB cap. An absent record is indistinguishable from a contract written before this change.\n\nNew contracts must declare `changeType` and `deliveryRequest`; a contract created earlier stays valid and keeps the derived defaults, so no delivered change needs a hand edit.\n\nOut of scope: no authority, permission, merge-policy or decision-policy change, and no absorption of #493, #495, #486, #488 or #497."
+squash:
+  commitTitle: "feat(GH-496): carry the delivery metadata in the change contract"
+  commitMessage: "One sentence about a change was authored three times: the PM wrote the pull request title and body, `@pr-manager` regenerated them from the branch diff, and the merge primitive took the provider's title as the squash subject and always wrote the same fixed message. The three could disagree, and the text that landed was not always the text that was reviewed.\n\nThe change contract now carries that sentence once, in three additive `change.contract.v1` header keys:\n\n- `changeType`: the conventional type, reusing `COMMIT_TYPES`; it must equal the `deliveryRequest.title` prefix.\n- `deliveryRequest {title, description}`: the exact pull request title and body, at most 100 and 16 384 UTF-16 code units, the description non-empty and scanned by the delivered secret rule.\n- `squash {commitTitle, commitMessage}`: the landing text, optional; when it is absent the merge derives it from `deliveryRequest`, and when neither is declared the delivered behaviour stands.\n\nThe pull request path reads `jaiship contract show <ref> --json` once and copies those values verbatim, so the definitions generate no sentence of their own. The merge lands `squash.commitTitle` and `squash.commitMessage`, validates a declared title through the landing header contract, refuses a provider title that diverges from `deliveryRequest.title` after whitespace normalization, and refuses a contract record that is present but unreadable, unparseable or over the 256 KiB cap. An absent record is indistinguishable from a contract written before this change.\n\nNew contracts must declare `changeType` and `deliveryRequest`; a contract created earlier stays valid and keeps the derived defaults, so no delivered change needs a hand edit.\n\nOut of scope: no authority, permission, merge-policy or decision-policy change, and no absorption of #493, #495, #486, #488 or #497."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "The contract carries the delivery-facing metadata once (changeType, the delivery-request title and description, and the squash commit title and message), the pull request and the landed squash commit are derived from it, and this change's own contract is the first that declares it, so one sentence is no longer authored three times."
+  docs:
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-merge-verify-deploy.md"
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-change-write-transaction.md"
+    - "doc/spec/features/feature-adapter-ports.md"
+    - "doc/guides/change-lifecycle.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
+    - "doc/planning/concepts/structured-change-artifacts/03-schemas.md"
+    - ".ai/agent/pr-instructions.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+    - "doc/overview/glossary.md"
+    - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
+    - "doc/spec/features/feature-ceremony-runner.md"
+    - "doc/spec/features/feature-install-lifecycle.md"
+    - "doc/spec/features/feature-metrics.md"
+    - "doc/spec/features/feature-supervise.md"
+  scope:
+    in:
+      - "Three optional header keys inside change.contract.v1: changeType, deliveryRequest {title, description} and squash {commitTitle, commitMessage}, with the declared dependency pair and the derived defaults."
+      - "The readiness validation of the three keys in lint change, the creation-write rule that requires changeType and deliveryRequest and records the declaration, and the derived defaults an existing contract takes."
+      - "The merge primitive's read of the contract at the asserted head, its squash title and message, the divergence refusal and the refusal of a present but unreadable or over-cap record."
+      - "The contract show projection the pull-request path reads, the two definitions that read it, the adoption of the three keys on this change's own contract, and the current-truth pages that state the rules."
+    interfaces:
+      - {id: "API-01", surface: "jaiship contract show <ref> --json", impact: "modified", contract: "Both arms carry changeType, deliveryRequest and squash beside title, kind and milestone; the truncated arm carries them beside its counts, so the pull-request path reads them under either bound."}
+      - {id: "API-02", surface: "the merge primitive's landing input (commit_title and commit_message)", impact: "modified", contract: "The landing title and message come from squash, else from deliveryRequest, else from the delivered provider-asserted subject and fixed message; a provider-asserted title that diverges after whitespace normalization refuses merge.landing-metadata-divergent, an unusable declared squash title refuses merge.landing-subject-unusable, and a present but unreadable, unparseable or over-cap record refuses merge.delivery-metadata-unreadable, each before any landing call."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change alters no authority, permission, merge policy or decision policy, and writes no hand-edited event."}
+    - {id: "NG-02", statement: "This change absorbs none of #493, #495, #486, #488 or #497, and changes no dispatch, state-store or prep-wave behaviour."}
+    - {id: "NG-03", statement: "This change adds no second parser, no second conventional vocabulary and no second secret pattern list."}
+    - {id: "NG-04", statement: "This change writes no tracker label, so a changeType-to-label mapping stays out of scope until a ticket asks for it."}
+criteria:
+  - {id: "AC-01", type: "property", statement: "Given a contract that declares changeType, deliveryRequest and squash, when it is written through contract set and read back, then each value is stored in its declared emission position, the file re-emits byte-identically, the schema keeps every object closed and carries the two declared dependencies, and the two stored examples and every negative fixture keep their declared verdict."}
+  - id: "AC-02"
+    type: "table"
+    statement: "Given one stored contract per row, when jaiship lint change runs, then the row's declared verdict and named code hold."
+    vectors:
+      - {input: "A contract whose creation record reads deliveryMetadata: declared and which carries changeType but no deliveryRequest", expected: "Refused with change.schema.invalid naming deliveryRequest"}
+      - {input: "changeType: feat with deliveryRequest.title docs(GH-1): rewrite the page", expected: "Refused with change.schema.invalid naming the changeType and title-prefix agreement"}
+      - {input: "A contract whose squash object is present with no deliveryRequest", expected: "Refused with change.schema.invalid naming deliveryRequest, by the parser at write and read and by the schema"}
+      - {input: "A deliveryRequest.title of 101 UTF-16 code units", expected: "Refused with change.schema.invalid naming deliveryRequest.title"}
+      - {input: "A deliveryRequest.description of 16 385 UTF-16 code units", expected: "Refused with change.schema.invalid naming deliveryRequest.description"}
+      - {input: "A deliveryRequest.description carrying a string the injected secret scanner matches", expected: "Refused with change.secret.detected and the value never echoed"}
+      - {input: "A contract created before this change, with none of the three keys and no creation marker", expected: "Passes, and the derived defaults apply"}
+  - {id: "AC-03", type: "example", statement: "Given a contract with declared delivery metadata, when the pull-request path runs, then jaiship contract show <ref> --json carries changeType, deliveryRequest and squash in both its full and its truncated arm, and the pr-manager and pm definitions name that read as their only source of the PR title and body with no independent generation."}
+  - {id: "AC-04", type: "example", statement: "Given a contract that declares squash, when the merge primitive lands the request through the fixture provider, then the landing call carries squash.commitTitle and squash.commitMessage, and when squash is absent it carries deliveryRequest.title and deliveryRequest.description."}
+  - {id: "AC-05", type: "example", statement: "Given a contract that declares deliveryRequest.title and a provider-asserted PR title that differs from it after the landing subject's whitespace normalization, when the merge primitive runs, then it refuses merge.landing-metadata-divergent with the reason title-mismatch, issues zero landing calls, writes no transaction record and rewrites no PR record."}
+  - {id: "AC-06", type: "example", statement: "Given a change whose contract declares none of the three keys — a contract created before this change, or no contract file at the request's head — when it is merged and linted, then it lands the delivered provider-asserted subject and the fixed message, lints without a finding, and appends no hand-written event."}
+  - {id: "AC-07", type: "example", statement: "Given this change's own contract declares the three keys, when the pull-request path creates or updates GH-496's pull request, then the provider record's title and body equal deliveryRequest.title and deliveryRequest.description, because the definitions read the contract and generate nothing."}
+  - {id: "AC-08", type: "example", statement: "Given this change's own contract after the adoption phase, when it is read through jaiship contract show <ref> --json, then changeType is feat, deliveryRequest.title is a conventional feat(GH-496) header of at most 100 UTF-16 code units with a non-empty description, and squash declares the landing title and message."}
+  - {id: "AC-09", type: "example", statement: "Given a contract whose squash.commitTitle the landing header evaluator would normalize rather than pass unchanged, when the merge primitive runs, then it lands no rewritten title: it refuses merge.landing-subject-unusable with residual-non-conforming before any landing call, issues no landing call and writes no transaction record, while a declared title that passes unchanged is transmitted byte-identically."}
+  - {id: "AC-10", type: "example", statement: "Given a change whose contract file is present at the request's head but unreadable, unparseable or larger than the 256 KiB contract cap, when the merge primitive runs, then it refuses merge.delivery-metadata-unreadable with the reason read-failed, unparseable or over-cap, issues zero landing calls and writes no transaction record."}
+  - {id: "AC-11", type: "example", statement: "Given a change with no stored contract, when contract set runs without changeType or without deliveryRequest, then the write is refused with change.schema.invalid naming the missing field and nothing lands, and when it runs with them the creation contract.written payload carries deliveryMetadata: declared."}
+facts:
+  - {id: "VFACT-01", statement: "The contract header is closed in three places, so a new header key is a coordinated edit of the vocabulary, the parser and emitter, and the schema.",
+     check: {kind: "read", target: ["packages/core/src/contracts/contract.ts#CONTRACT_HEADER_KEYS", "packages/core/src/domain/contract-document.ts#emitContractDocument", "schemas/contract.schema.json"], observed: "Seven header keys and a closed root key set; a parse and a canonical emit; the schema closes every object with additionalProperties false and a thirteen-key required list."}}
+  - {id: "VFACT-02", statement: "The contract kind vocabulary holds six values while the conventional vocabulary holds eleven, so changeType must reuse COMMIT_TYPES instead of a second list.",
+     check: {kind: "read", target: ["packages/core/src/contracts/contract.ts#CONTRACT_KINDS", "packages/core/src/contracts/commit.ts#COMMIT_TYPES"], observed: "Six kinds (fix, feature, refactor, behavior-change, docs, infra) and eleven commit types (feat, fix, docs, chore, test, refactor, perf, build, ci, style, revert)."}}
+  - {id: "VFACT-03", statement: "The landing subject today is decided from the provider-asserted title under the repository's header contract and refuses one closed three-reason identity.",
+     check: {kind: "read", target: ["packages/core/src/domain/merge-landing-subject.ts#decideLandingSubject", "packages/core/src/domain/merge-landing-subject.ts#LANDING_SUBJECT_CONTRACT", "packages/core/src/contracts/merge.ts#MERGE_LANDING_SUBJECT_REFUSAL_REASONS"], observed: "The header bound is 100 UTF-16 code units; the reasons are prefix-over-budget, description-unfittable and residual-non-conforming."}}
+  - {id: "VFACT-04", statement: "The merge transaction computes the landing subject lazily from the request and always writes one fixed landing message.",
+     check: {kind: "read", target: ["packages/core/src/domain/merge-transaction.ts#landingInputOf", "packages/core/src/domain/merge-transaction.ts#MERGE_LANDING_COMMIT_MESSAGE"], observed: "landingInputOf sets commitMessage to the constant Landed by the delivery lifecycle merge primitive for every landing, and the subject comes from landingSubjectOf."}}
+  - {id: "VFACT-05", statement: "Both adapters already transmit a landing title and message, so the merge can carry the contract's values with no adapter change.",
+     check: {kind: "read", target: ["packages/adapters/src/github/client.ts#landingBody", "packages/adapters/src/gitlab/client.ts#squash_commit_message"], observed: "The GitHub client maps commitTitle to commit_title and commitMessage to commit_message, and the GitLab client joins the landing body components into squash_commit_message."}}
+  - {id: "VFACT-06", statement: "The merge already reads one committed change artifact at the request's asserted head through a bounded git seam, so a contract read at head mirrors a delivered shape.",
+     check: {kind: "read", target: ["packages/adapters/src/git/merge.ts#readChangeRecord", "packages/core/src/domain/merge-transaction.ts#MergeTransactionPorts", "packages/cli/src/production.ts#mergeRecordAtHead"], observed: "One ls-tree over doc/changes, one cat-file blob of the chg-<ref>-pm-notes.yaml path, no shell and no fetch, with a byte cap that refuses rather than truncates; the optional port is composed over that read."}}
+  - {id: "VFACT-07", statement: "The contract show machine output carries the header and the seven sections under a declared byte bound, with a truncated arm that keeps counts only.",
+     check: {kind: "read", target: ["packages/cli/src/commands/contract.ts#showHandler", "packages/cli/src/output/contract-text.ts#CONTRACT_SHOW_MACHINE_MAX_BYTES"], observed: "The full arm carries title, kind, an optional milestone, the sections and the notes; above 65 536 bytes the arm carries per-section counts and the omitted list."}}
+  - {id: "VFACT-08", statement: "The pull-request definition authors the PR description from the branch diff and states that the title and description are used verbatim as the squash message.",
+     check: {kind: "read", target: [".opencode/agents/pr-manager.md"], observed: "The purpose section generates tmp/pr/<branchPath>/description.md from the branch diff and states the verbatim squash-merge rule."}}
+  - {id: "VFACT-09", statement: "The repository PR instructions name a create call and a branch-update call but no operation that sets a pull request's title or body.",
+     check: {kind: "read", target: [".ai/agent/pr-instructions.md#Operations Reference"], observed: "The MCP table lists create, fetch, files, comments, reviews, status, merge, branch update and issue calls, and no update-title-or-body operation."}}
+  - {id: "VFACT-10", statement: "The contract lint is a closed nine-step run over a closed fifteen-code failure table, so a new readiness rule lands in a named step with a declared code.",
+     check: {kind: "read", target: ["packages/core/src/contracts/contract.ts#CONTRACT_LINT_STEP_IDS", "packages/core/src/domain/lint-change.ts#LINT_CHANGE_FAILURE_CODES"], observed: "nine ordered step ids from parse-and-schema to measures, and fifteen failure codes including change.schema.invalid and change.secret.detected."}}
+  - {id: "VFACT-11", statement: "The secret rule already walks every persisted string of a contract, so a new header field is scanned with no second pattern list.",
+     check: {kind: "read", target: ["packages/core/src/domain/contract-write.ts#contractScanStrings", "packages/core/src/domain/lint-change.ts#secretStep"], observed: "contractScanStrings walks the whole document recursively and secretStep feeds each value to the injected scanner, refusing change.secret.detected without echoing the value."}}
+  - {id: "VFACT-12", statement: "A contract is stored canonically and capped, so a new header key needs a declared emission position and no growth beyond the cap.",
+     check: {kind: "read", target: ["packages/core/src/contracts/contract.ts#CONTRACT_MAX_BYTES", "packages/core/src/domain/contract-document.ts#emitContractDocument"], observed: "The cap is 256 KiB, and the provenance lint step compares the stored bytes with the emitter's output so a hand edit is refused."}}
+  - {id: "VFACT-13", statement: "One CI check validates the two stored contract examples and refuses every declared negative fixture at its declared field.",
+     check: {kind: "read", target: ["scripts/checks/contract-schema-examples.ts", "tests/fixtures/contract/negative"], observed: "The check compiles schemas/contract.schema.json with ajv, validates the GH-389 and GH-416 examples, and iterates every file under the negative directory expecting its expectField."}}
+  - {id: "VFACT-14", statement: "The command policy allowlist and the surface map bind this change's verify commands and its classification.",
+     check: {kind: "read", target: [".jaiship/config.yaml#commandPolicy.allow", ".jaiship/config.yaml#surfaceMap"], observed: "Only bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff are admitted; .opencode/agents/** is protected, .changeset/** is irreversible, packages/core/src/contracts/** and schemas/** are contract, and packages/adapters/src/** is first-of-a-kind."}}
+  - {id: "VFACT-15", statement: "The contract write already records one contract.written event per revision whose payload is a closed key set declared in two contracts modules and pinned by a fixture and two suites.",
+     check: {kind: "read", target: ["packages/core/src/domain/contract-write.ts#runContractWrite", "packages/core/src/contracts/change.ts#CONTRACT_WRITTEN_PAYLOAD_FIELDS", "packages/core/src/contracts/capsule.ts#CAPSULE_PAYLOAD_FIELDS", "tests/fixtures/contract/events/payload-keys.json"], observed: "The set arm returns a contract.written event carrying revision, sections, reason and throughCommand with optional allocations, aliases and storedIds, and both the change.ts and capsule.ts copies plus the fixture and its two pinning suites assert that key set."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Does the delivery metadata arrive as a new change.contract.v2 or as an additive change inside change.contract.v1?", choice: "Additive inside change.contract.v1: three optional header keys, additionalProperties false on every object and the required list unchanged.",
+   why: "The ticket permits a declared additive version, and an additive key set keeps every stored contract, every example and every reader valid with no compatibility branch and no second schema identifier.", consequences: ["A v2 identifier with a compatibility read is rejected: it forks the parser, the schema id, both stored examples and every reader for no behaviour the additive path cannot carry.", "The three keys take their declared positions in the canonical emission, after kind and before goal, and the 256 KiB cap is unchanged."], status: "accepted"}
+  - {id: "DEC-02", question: "How do kind and changeType relate, and which agreement does validation enforce?", choice: "kind stays the change's nature; changeType is the independent conventional type reusing COMMIT_TYPES, and agreement is enforced only between changeType and the deliveryRequest.title prefix.",
+   why: "The ticket asks for changeType/title agreement only, and a derived kind-to-changeType mapping would refuse legitimate pairs such as kind behavior-change with changeType feat while adding a constraint nobody asked for.", consequences: ["No second vocabulary is declared: COMMIT_TYPES stays the one conventional list.", "A contract may legally carry kind docs and changeType refactor; only the title prefix must equal changeType.", "The ticket's informal list is corrected to the eleven declared values: a security change is typed fix(security) or feat(security), because security is not a commit type, and style and revert stay available although the ticket omits them."], status: "accepted"}
+  - {id: "DEC-03", question: "Where does each layer refuse the delivery metadata, so that a new contract must declare it while every existing contract stays valid?", choice: "The parser, mirrored by the schema, refuses broken structure and the dependency pair (deliveryRequest requires changeType, squash requires deliveryRequest, and both nested objects require both members); the creation write requires changeType and deliveryRequest and records deliveryMetadata: declared; lint change requires those two for a marked contract and applies the semantic rules; squash stays optional.",
+   why: "One home per rule keeps the layers from contradicting each other: the dependency pair is what JSON Schema can express as dependentRequired in draft 2020-12, which the workspace's ajv 2020-12 validator supports, while the runtime validates through the parser and never through the schema file, so the parser enforces the same pair at write and read.", consequences: ["The editor, the parser and the pr-manager formatter are unaffected by the missing key: a contract created before this change carries no creation marker, so lint applies no requirement and the derived defaults hold.", "squash being optional keeps AC-04's derivation arm reachable: a contract may declare changeType and deliveryRequest, land from the delivery-request values, and add squash later.", "A later write that drops changeType or deliveryRequest from a marked contract is refused at readiness with change.schema.invalid naming the field.", "The lint runtime gains one optional creation-record input, composed at the command edge from the contract events the tool already folds.", "The creation marker lands as a new key on the closed contract.written payload key set in packages/core/src/contracts/capsule.ts, which the surface map classifies as a data surface because the capsule event payload is the event schema; this change is therefore classified data, and the PM confirms the flag and publishes the owner gate.", "The creation rule is the declared compatibility boundary: a fixture or adopter that composes a contract without changeType and deliveryRequest is invalidated by design, so a composed-write fixture declares both instead of relying on the earlier shape; this is the boundary, not a defect."], status: "accepted"}
+  - {id: "DEC-04", question: "When the provider-asserted PR title diverges from deliveryRequest.title, and when the contract record cannot be read, does the merge refuse or correct the record?", choice: "Refuse with merge.landing-metadata-divergent and the closed reason title-mismatch after the landing subject's own whitespace normalization; refuse a present but unreadable, unparseable or over-cap record with merge.delivery-metadata-unreadable and read-failed, unparseable or over-cap; treat an absent record as today's compatibility path; rewrite no PR record in any case.",
+   why: "Auto-correcting the provider's title would make the review surface disagree with the landed text, and guessing at an unreadable record would land on text nobody declared, so the operator corrects the PR title from the contract or revises the contract, and a missing record is indistinguishable from a pre-change contract.", consequences: ["The derivation order is squash, else deliveryRequest, else today's provider-asserted subject and fixed message, and the last step is the declared compatibility path.", "A declared squash.commitTitle is transmitted byte-identically and is never rewritten: a value the landing header evaluator would normalize, rather than pass unchanged, refuses merge.landing-subject-unusable with residual-non-conforming (AC-09, PROOF-09), so the landed subject is always the declared text.", "A present record that is unreadable, unparseable or over the 256 KiB cap refuses before any landing call with zero landing calls and no transaction record, and both new identities are registered in the machine and documented tables (AC-10, PROOF-10).", "A human-edited PR title blocks the landing until the contract or the title is corrected; OQ-02 records the default."], status: "accepted"}
+  - {id: "DEC-05", question: "Which bounds and which credential rule apply to the three values?", choice: "The title bound is 100 UTF-16 code units, the same bound the landing header contract uses; the description and the message are each at most 16 384 UTF-16 code units and non-empty; the credential rule reuses the delivered scanner over every persisted string.",
+   why: "One title bound keeps a conforming deliveryRequest usable as a landing subject, a bounded markdown body stays far inside the 256 KiB file cap, and reusing the delivered scanner avoids a second pattern set.", consequences: ["The bounds are declared constants in the contracts tier and applied by lint change, so one home counts code units; an over-bound or empty value is change.schema.invalid at its field.", "A matched credential is change.secret.detected with the value never echoed, and no new secret pattern list is declared."], status: "accepted"}
+  - {id: "DEC-06", question: "Where does the pull-request path read the title and the description from?", choice: "jaiship contract show <ref> --json is the one read, both its full and its truncated arm carry the three keys, and the pr-manager and pm definitions use those values verbatim with no independent generation.",
+   why: "One typed read keeps a single source for the sentence that the provider record and the landing must share, and it is the surface the pull-request path can already reach without a tracker or diff read.", consequences: ["The PR body is the contract's description verbatim; the branch diff no longer authors it, so a reviewer reads the declared intent and the diff side by side.", ".ai/agent/pr-instructions.md gains the update-title-and-body operation it does not carry today, and the lifecycle guide's pr_creation section names the same read.", "No CLI primitive creates or updates a pull request, so the create and update are the definition's acts and the evidence is this change's own provider record (AC-07, PROOF-07)."], status: "accepted"}
+  - {id: "DEC-07", question: "How does the plan name the definitions author when the closed executor enum carries only coder, doc-syncer and acceptance-author?", choice: "The definitions phase names @toolsmith in its title and goal and carries only the mechanical coder steps (plugin regeneration, inventory row); the boundary is stated in a declared note, and the enum is unchanged.",
+   why: "Widening CONTRACT_EXECUTORS is a schema, data and specification change with its own tests, and the definitions phase still needs a plan entry, so naming the author in the phase and keeping the coder's steps mechanical delivers the same boundary without inventing an enum value.", consequences: ["The coder never authors a prompt or a guide in that phase, and the regenerated plugin is read as the mechanical result of the authored source.", "A future ticket may add a definitions-author executor value through the normal schema path."], status: "accepted"}
+  - {id: "DEC-08", question: "How is this change sequenced against the open #493, which touches the landing path this change rewrites?", choice: "This change delivers first and owns merge-transaction.ts for its lane; #493 rebases onto it or sequences after it, and the PM owns the coordination and tells the #493 owner.",
+   why: "Both changes edit the landing path, and one of them has to hold the file first; this change is ready and its landing metadata is the contract surface #493 will read, so it lands first and absorbs nothing from #493.", consequences: ["No #493 behaviour is declared here, and no merge re-land or convergence change lands in this lane.", "A concurrent delivery of #493 is a coordination stop for the PM, not a merge conflict discovered at review."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Does changeType also drive the tracker label taxonomy in this change, as the ticket's where-applicable clause allows?",
+   default: "No label is written; the contract declares the type once, and a changeType-to-label mapping lands only when a ticket asks for it and a repository declares its label set."}
+  - {id: "OQ-02", question: "When a human edits the PR title or body away from the contract after review, is the contract revised or the PR rewritten?",
+   default: "The contract is authoritative: the pull-request path rewrites the title and body from jaiship contract show on its next run, and a deliberate wording change is made through contract revise first."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The three header keys are additive, canonically emitted and schema-closed, the schema carries the two dependencies, and both stored examples and every negative fixture keep their declared verdict (TC-02 and TC-03 run beside TC-01).", observable: "The exit status and the case counts of the schema suite, plus the byte comparison between the stored contract and its re-emission.", predicate: "The run exits 0, every selected case passes, the re-emitted bytes equal the stored bytes, and every negative fixture is refused at its declared field.", method: "test", notProven: "It proves the authoring and storage path only; it proves nothing about a reader consuming the values, which AC-03, AC-04 and AC-05 do.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "Each AC-02 row raises its declared code at its declared field, and a contract created before this change lints clean.", observable: "The verdict and the first failure code of a jaiship lint change run over each AC-02 row's stored contract.", predicate: "Every refused row reports exactly the declared code at the declared field, and the pre-change row reports verdict pass.", method: "test", notProven: "It proves the readiness rules over the seven rows shown; it proves nothing about a contract shape no row carries.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "Both arms of the contract read carry the three keys, and the definitions name that read as their only source of the PR title and body (TC-09 with TC-10).", observable: "The JSON envelopes of contract show under and over the machine bound, and the definition surface scan of the two definitions.", predicate: "Both envelopes carry changeType, deliveryRequest and squash, and the scan finds the contract read named and no diff-derived title instruction.", method: "test", notProven: "It proves the read and the definition text; it does not prove that a provider record was created with those values, which AC-07's manual observation of this change's own pull request does.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The landing input carries the contract's squash title and message, or the delivery-request values when squash is absent.", observable: "The landing input the fixture provider records for one landing of a contract that declares squash and one that does not.", predicate: "commit_title equals squash.commitTitle and commit_message equals squash.commitMessage in the first case, and the delivery-request title and description in the second.", method: "test", notProven: "It proves the primitive's crafted input through the fixture provider; it proves nothing about a live provider's rendering of that input.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A divergent provider-asserted title refuses before any landing call with the named code and reason.", observable: "The refusal envelope, the count of landing calls and the absence of a transaction record for one divergent landing attempt.", predicate: "The merge refuses merge.landing-metadata-divergent with reason title-mismatch, zero landing calls are recorded and no transaction record and no PR-record write is produced.", method: "test", notProven: "It proves the refusal path of the primitive; it proves nothing about an operator's later correction of the provider record.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "A contract created before this change, and a change with no contract file at the head, keep today's landing and lint clean with no hand-written event.", observable: "The landing input of one merge over a pre-change contract and one over a change with no contract file, plus their lint verdicts and the event lines the runs append.", predicate: "commit_title equals the provider-asserted subject, commit_message equals the fixed message, both lint verdicts are pass, and every appended line is a tool-written event.", method: "test", notProven: "It proves the two compatibility arms; it proves nothing about a contract created before this change that later adopts the keys voluntarily.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The change's own pull request carries the declared title and body, because the definitions read the contract and generate no sentence of their own.", observable: "The provider record of this change's own pull request, read with gh pr view, compared field by field with jaiship contract show GH-496 --json.", predicate: "The provider title equals deliveryRequest.title byte-identically and the provider body equals deliveryRequest.description byte-identically.", method: "manual", notProven: "No CLI primitive creates or updates a pull request, so this is one live observation of one provider record that no test can re-run; it proves nothing about another repository's platform or about a later hand edit.", expectedOnBase: "unknown", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "This change's own contract declares the three keys with valid values, so the pull-request path has a declared sentence to read.", observable: "This change's stored contract after the adoption phase, read through jaiship contract show GH-496 --json and the stored file.", predicate: "changeType is feat, deliveryRequest.title is a conventional feat(GH-496) header of at most 100 UTF-16 code units, deliveryRequest.description is non-empty, and squash declares a commitTitle and a commitMessage.", method: "manual", notProven: "It proves the stored values, not that the landing uses them: this lane stops at pull-request open, so the change's own landing is unobservable and the landing half rests on PROOF-04's fixture-provider tests.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "A declared squash.commitTitle that cannot pass the landing header contract refuses merge.landing-subject-unusable before any landing call.", observable: "The refusal envelope, the landing call count and the transaction-record count of one landing whose contract declares an unusable squash.commitTitle.", predicate: "The merge refuses merge.landing-subject-unusable with one of its three closed reasons, with zero landing calls and no transaction record.", method: "test", notProven: "It proves the validation of a declared title through the landing header contract; it proves nothing about the provider's accepted subject length beyond the declared bound.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "A contract record that is present and unreadable, unparseable or over the cap refuses merge.delivery-metadata-unreadable before any landing call, with the closed reason.", observable: "The refusal envelope, the landing call count and the transaction-record count of three landing attempts over an unreadable, an unparseable and an over-cap record.", predicate: "Each attempt refuses merge.delivery-metadata-unreadable with read-failed, unparseable or over-cap respectively, with zero landing calls and no transaction record.", method: "test", notProven: "It proves the three refusal reasons over fixture records; it proves nothing about a git transport failure that presents as a different code.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "A creation write refuses a contract without changeType or deliveryRequest, and a successful creation records deliveryMetadata: declared in its contract.written payload (TC-04 observes the marker).", observable: "The refusal envelope of each incomplete creation form, and the creation event's payload in the change's events.jsonl.", predicate: "Each incomplete form is refused with change.schema.invalid naming the missing field and writes no file, and the successful creation's payload carries deliveryMetadata: declared among its closed key set.", method: "test", notProven: "It proves the creation edge only; it proves nothing about a classify or revise write, which never adds the marker.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/contract-delivery-metadata.test.ts", case: "the three keys round-trip through contract set and contract show and the stored file re-emits byte-identically"}
+    - {id: "TC-02", path: "tests/checks/contract-schema-examples.test.ts", case: "the two stored examples validate and every negative fixture is refused at its declared field"}
+    - {id: "TC-03", path: "tests/behaviour/contract-schema.test.ts", case: "a contract with none of the three keys parses, the dependency pairs are refused, and squash without deliveryRequest is refused"}
+    - {id: "TC-04", path: "tests/behaviour/contract-write-events.test.ts", case: "the creation write records deliveryMetadata: declared in its contract.written payload beside the closed key set"}
+    - {id: "TC-05", path: "tests/behaviour/contract-delivery-metadata-lint.test.ts", case: "each readiness row raises its declared code and the pre-change contract passes"}
+    - {id: "TC-06", path: "tests/behaviour/merge-landing-metadata.test.ts", case: "the landing input carries the squash values, or the delivery-request values when squash is absent"}
+    - {id: "TC-07", path: "tests/behaviour/merge-delivery-metadata-divergent.test.ts", case: "a title that differs after whitespace normalization refuses with reason title-mismatch and zero landing calls"}
+    - {id: "TC-08", path: "tests/behaviour/merge-landing-metadata-compat.test.ts", case: "a contract with none of the three keys, and a change with no contract file, land the provider-asserted subject and the fixed message with no hand-written event"}
+    - {id: "TC-09", path: "tests/behaviour/contract-show-delivery.test.ts", case: "both arms of contract show carry changeType, deliveryRequest and squash"}
+    - {id: "TC-10", path: "tests/checks/definition-surface.test.ts", case: "the pr-manager and pm definitions name the contract read and generate no independent title"}
+    - {id: "TC-11", path: "tests/behaviour/merge-landing-metadata.test.ts", case: "an unusable squash.commitTitle refuses merge.landing-subject-unusable with zero landing calls"}
+    - {id: "TC-12", path: "tests/behaviour/merge-delivery-metadata-unreadable.test.ts", case: "an unreadable, unparseable or over-cap contract record refuses merge.delivery-metadata-unreadable with its closed reason"}
+    - {id: "TC-13", path: "tests/behaviour/contract-cli-set.test.ts", case: "a creation without changeType or deliveryRequest is refused at the named field and writes nothing"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the delivery metadata in the contract"
+      goal: "The three keys are optional typed header keys with declared bounds, dependencies and emission positions, the schema keeps every object closed, and a creation write requires changeType and deliveryRequest and records the declaration in its closed payload."
+      criteria: ["AC-01", "AC-11"]
+      paths:
+        - "packages/core/src/contracts/contract.ts"
+        - "packages/core/src/contracts/capsule.ts"
+        - "packages/core/src/contracts/change.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/contract-document.ts"
+        - "packages/core/src/domain/contract-write.ts"
+        - "schemas/contract.schema.json"
+        - {path: "tests/behaviour/contract-delivery-metadata.test.ts", edit: "add"}
+        - "tests/behaviour/contract-schema.test.ts"
+        - "tests/behaviour/contract-write-events.test.ts"
+        - "tests/behaviour/contract-cli-set.test.ts"
+        - "tests/behaviour/contract-events.test.ts"
+        - "tests/checks/contract-schema-examples.test.ts"
+        - "tests/checks/contract-light-card.test.ts"
+        - "tests/fixtures/contract/events/payload-keys.json"
+        - {path: "tests/fixtures/contract/negative/delivery-metadata-squash-without-request.json", edit: "add"}
+        - {path: "tests/fixtures/contract/negative/delivery-metadata-request-without-type.json", edit: "add"}
+        - {path: "tests/fixtures/contract/negative/delivery-metadata-request-incomplete.json", edit: "add"}
+        - "tests/fixtures/contract/write/harness.ts"
+        - "tests/fixtures/contract/lint/harness.ts"
+        - "tests/behaviour/contract-cli-revise.test.ts"
+        - "tests/fixtures/contract/negative/closed-enumeration.json"
+        - "scripts/checks/contract-schema-examples.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add changeType, deliveryRequest {title, description} and squash {commitTitle, commitMessage} as optional header keys with their types, the COMMIT_TYPES reuse, the closed nested objects, the schema's dependentRequired pair (deliveryRequest requires changeType, squash requires deliveryRequest) and the parser's own enforcement of the same pair at write and read, the declared emission position after kind, and the 100 and 16 384 code-unit bounds as declared constants the lint applies."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-schema"}]
+        - id: "PH-01-S02"
+          action: "Refuse a creation set that omits changeType or deliveryRequest with change.schema.invalid naming the field, take squash as optional, record deliveryMetadata: declared in the creation contract.written payload, and add that key to both copies of the closed payload key set, the events fixture and the two pinning suites; keep add, revise and classify permissive for a contract created before this change."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-write"}]
+        - id: "PH-01-S03"
+          action: "Add one negative fixture for squash without deliveryRequest, one for deliveryRequest without changeType, and one for a deliveryRequest that omits description, each naming its expected field."
+          verify: [{cite: "cmd-schema"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-schema"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-08"
+      title: "Adopt the delivery metadata on this change's own contract"
+      goal: "GH-496's own contract declares changeType feat, a deliveryRequest carrying this change's PR title and a description drafted from the goal, and a squash carrying the landing title and message, so the change's own PR title and body are these values and its landing text is the declared squash pair; the landing half is proven by the fixture-provider suites and this lane stops at PR-open."
+      criteria: ["AC-08"]
+      paths:
+        - {path: "packages/core/src/contracts/contract.ts", access: "read"}
+        - {path: "schemas/contract.schema.json", access: "read"}
+      steps:
+        - id: "PH-08-S01"
+          action: "Write the three keys on this change's own contract through contract set --role contract-author with changeType feat, deliveryRequest title feat(GH-496): carry the delivery metadata in the change contract and a description drafted from the goal statement (the three sources problem, the one read, the three refusals), and squash carrying that title and the same message; name the new revision in the handover. The phase's artifact is this contract, so the plan declares no repository write path for it."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-schema"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-schema"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The contract revision that carries the three declared values"]
+    - id: "PH-02"
+      title: "Enforce the delivery metadata in lint change"
+      goal: "Readiness requires changeType and deliveryRequest only for a contract whose creation record declares them, and validates every stored value: the type-to-prefix agreement, the bounds, a non-empty description and the delivered secret rule."
+      criteria: ["AC-02"]
+      paths:
+        - "packages/core/src/contracts/contract.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/contract-delivery-metadata-lint.test.ts", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Read the change's creation record through one optional runtime input composed from the contract events the tool already folds, and require changeType and deliveryRequest only where it reads declared, taking squash as optional."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lint"}]
+        - id: "PH-02-S02"
+          action: "Raise change.schema.invalid at the named field for a changeType and title-prefix disagreement and for an over-bound or empty value, leaving the credential rule to the delivered string walk and the dependency pair to the parser."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lint"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lint"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Land the squash metadata through the merge"
+      goal: "The merge reads the change's contract at the asserted head, lands the declared squash title and message with the declared derivation, and refuses a divergent provider-asserted title, an unusable declared title and an unreadable record before any landing call."
+      criteria: ["AC-04", "AC-05", "AC-06", "AC-09", "AC-10"]
+      paths:
+        - "packages/core/src/contracts/merge.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: "packages/core/src/domain/merge-contract-metadata.ts", edit: "add"}
+        - "packages/core/src/domain/merge-transaction.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/adapters/src/git/merge.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/merge-landing-metadata.test.ts"
+        - {path: "tests/behaviour/merge-delivery-metadata-divergent.test.ts", edit: "add"}
+        - {path: "tests/behaviour/merge-delivery-metadata-unreadable.test.ts", edit: "add"}
+        - {path: "tests/behaviour/merge-landing-metadata-compat.test.ts", edit: "add"}
+        - "tests/structure/error-table.test.ts"
+        - "tests/structure/merge-classification-conformance.test.ts"
+        - "tests/structure/merge-refusal-rows.test.ts"
+        - "tests/structure/defect-f1-merge-refusal-containment.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "doc/spec/features/feature-result-contract.md"
+        - "packages/core/src/domain/merge-landing-subject.ts"
+        - "scripts/checks/error-table-sync.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/supervision-error-socialization.test.ts"
+        - "tests/structure/ceremony-contract.test.ts"
+        - "tests/behaviour/ceremony-nonregression.test.ts"
+        - "tests/structure/dispatch-attempts-taxonomy.test.ts"
+        - "tests/structure/verify-gates-suite-map-contract.test.ts"
+        - "tests/fixtures/merge/harness.ts"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-supervise.md"
+        - {path: "tests/acceptance/contract-delivery-metadata.acceptance.test.ts", edit: "add"}
+        - "tests/behaviour/merge-production-composition.test.ts"
+        - "tests/checks/seat-binding-vocabulary.test.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/structure/contract-production-composition.test.ts"
+        - "tests/structure/event-taxonomy-single-source.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Add the contract read at the asserted head over the delivered bounded git seam — one ls-tree over doc/changes, one cat-file blob of the chg-<ref>-contract.yaml path, a byte cap that refuses rather than truncates — surface it as one optional merge port beside the delivered change-record port, and map an absent record to the compatibility path while an unreadable, unparseable or over-cap record refuses merge.delivery-metadata-unreadable with read-failed, unparseable or over-cap."
+          verify: [{cite: "cmd-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Derive the landing title and message from squash, else from deliveryRequest, else from today's provider-asserted subject and fixed message; validate a declared squash.commitTitle through the landing header contract so an unusable one refuses merge.landing-subject-unusable; and refuse a divergent provider-asserted title with merge.landing-metadata-divergent and the reason title-mismatch, each before any landing call and rewriting no PR record."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-merge"}]
+        - id: "PH-03-S03"
+          action: "Register both new identities in the machine table and the documented table, declare the closed title-mismatch reason list beside the landing-subject reasons in the contracts tier, move the reason lists both merge records need, and move every pinned merge code set and barrel the conformance suites assert."
+          verify: [{gate: "ts-invariants"}, {cite: "cmd-merge"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-merge"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Expose the delivery metadata in the contract read"
+      goal: "The contract read carries the three values under both bounds, so the pull-request path has one typed source to read."
+      criteria: ["AC-03"]
+      paths:
+        - "packages/cli/src/commands/contract.ts"
+        - {path: "tests/behaviour/contract-show-delivery.test.ts", edit: "add"}
+        - "tests/checks/contract-bounds.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Carry changeType, deliveryRequest and squash in the full arm and beside the counts in the truncated arm of contract show, so the three values survive the machine bound."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-show"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-show"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: true
+        nextInputs: ["The two arms of the contract read"]
+    - id: "PH-05"
+      title: "Write the pull-request definitions through the toolsmith"
+      goal: "The pr-manager definition and the PM pull-request step take the title and body from the contract read with no independent generation, the PR instructions name the update operation, the lifecycle guide states the same read, and the plugin is regenerated from the authored source."
+      criteria: ["AC-03", "AC-07"]
+      paths:
+        - ".opencode/agents/pr-manager.md"
+        - ".opencode/agents/pm.md"
+        - ".ai/agent/pr-instructions.md"
+        - "doc/guides/change-lifecycle.md"
+        - ".opencode/README.md"
+        - ".ados-claude/agents/pr-manager.md"
+        - ".ados-claude/agents/pm.md"
+        - "tests/fixtures/prompt-inventory/lifecycle.json"
+        - "tests/checks/definition-surface.test.ts"
+        - {path: "tests/checks/contract-plugin-current.test.ts", access: "read"}
+        - {path: "tests/checks/contract-prompt-inventory.test.ts", access: "read"}
+      steps:
+        - id: "PH-05-S01"
+          action: "Dispatch the definitions author @toolsmith to author the pr-manager definition, the PM pull-request step, the PR instructions update operation and the lifecycle guide's pr_creation section so the title and body come from jaiship contract show <ref> --json verbatim with no independent generation."
+          verify: [{cite: "cmd-definitions"}]
+        - id: "PH-05-S02"
+          action: "Regenerate the Claude Code plugin from the authored definitions and never hand-edit the generated tree."
+          verify: [{cite: "cmd-definitions"}]
+        - id: "PH-05-S03"
+          action: "Update the agent inventory row, the prompt-inventory fixture and the definition-surface assertion that pins the contract read as the definitions' only source of the PR title and body."
+          verify: [{cite: "cmd-definitions"}]
+      verify: [{cite: "cmd-definitions"}, {gate: "verify-claude-build"}]
+      dependsOn: ["PH-04", "PH-08"]
+      handover:
+        required: true
+        nextInputs: ["The authored definitions and the regenerated plugin"]
+    - id: "PH-06"
+      title: "Reconcile the current-truth specification"
+      goal: "The contract page, the merge page, the agent page, the command reference, the artifact-model page, the quality-gates page, the capsule page, the write-transaction page and the adapter-ports page state the keys, the adoption rule, the bounds, the derivation and the refusals this change delivers."
+      criteria: ["AC-01", "AC-02", "AC-04", "AC-05", "AC-06", "AC-09", "AC-10"]
+      paths:
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-merge-verify-deploy.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-change-write-transaction.md"
+        - "doc/spec/features/feature-adapter-ports.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
+        - "doc/planning/concepts/structured-change-artifacts/03-schemas.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+        - "doc/overview/glossary.md"
+        - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - ".ai/memory/agents/pm/README.md"
+      steps:
+        - id: "PH-06-S01"
+          action: "State the three header keys, the creation rule, the adoption rule for a contract created before this change, the dependency pair, the bounds and the type-to-prefix agreement on the contract page and the artifact-model page."
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-06-S02"
+          action: "State the derivation order, the divergence refusal, the unusable declared title, the unreadable-record refusal and the compatibility path on the merge page, the agent page and the contract reference page, and keep each page's distribution marker."
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-06-S03"
+          action: "State the pull-request description and title read on the quality-gates-and-PR page, the added payload key on the capsule and write-transaction pages, and the merge's evaluation of the provider-asserted title beside the declared values on the adapter-ports page."
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-06-S04"
+          action: "Reconcile the three stale pages the reconciliation found (the m1 merge reference, the glossary entry, the merge test spec) to the declared derivation order, both new refusals and the compatibility path, and move the two doc-conformance count pins to 206 / 205 / 79."
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "doc-distribution-guard"}]
+      dependsOn: ["PH-01", "PH-03", "PH-04", "PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+    - id: "PH-07"
+      title: "Ship the release changeset"
+      goal: "One minor changeset carries the additive header keys and the two new merge identities across the five fixed packages, so the release states what this change delivers; this lane stops at pull-request open, so the change's own landing is delivered by the primitive the fixture-provider suites prove, not observed here."
+      criteria: ["AC-03", "AC-04"]
+      paths:
+        - {path: ".changeset/gh-496-contract-delivery-metadata-minor.md", edit: "add"}
+      steps:
+        - id: "PH-07-S01"
+          action: "Write the changeset naming the five fixed packages at minor with the additive header keys, the creation rule and the two new merge identities."
+          verify: [{cite: "cmd-changeset"}]
+      verify: [{cite: "cmd-changeset"}]
+      dependsOn: ["PH-01", "PH-03", "PH-04", "PH-05", "PH-06", "PH-08"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-schema", spec: {argv: ["bun", "test", "tests/behaviour/contract-schema.test.ts", "tests/checks/contract-schema-examples.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-write", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-events.test.ts", "tests/behaviour/contract-cli-set.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-lint", spec: {argv: ["bun", "test", "tests/behaviour/lint-change.test.ts", "tests/behaviour/lint-change-secrets.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-merge", spec: {argv: ["bun", "test", "tests/behaviour/merge-landing-metadata.test.ts", "tests/behaviour/merge-landing-subject.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-show", spec: {argv: ["bun", "test", "tests/behaviour/contract-show-bounded-render.test.ts", "tests/behaviour/contract-cli-show.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-definitions", spec: {argv: ["bun", "test", "tests/checks/definition-surface.test.ts", "tests/checks/contract-plugin-current.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "thin-coverage", "irreversible", "protected-path", "first-of-a-kind", "data"]
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "The surface map protects .opencode/agents/**, so PH-05's diff raises change.map.protected until protected-path is active with the owner's sign-off.", mitigation: "The PM classifies protected-path before delivery reaches PH-05 and records the owner's answer with blockers answer, and the plan declares the definitions' exact paths."}
+    - {id: "RSK-02", statement: "A contract that never adopts the three keys keeps the derived defaults forever, and a reader that assumes them would misread the compatibility path.", mitigation: "The adoption note states the derivation and the creation rule, AC-06 proves the compatibility path, and PH-06 states it on the two specification pages."}
+    - {id: "RSK-03", statement: "The divergence refusal turns a human-edited PR title into a blocked landing.", mitigation: "DEC-04 and OQ-02 name the two corrections (rewrite the title from the contract or revise the contract first), and the refusal names its reason and echoes no title bytes."}
+    - {id: "RSK-04", statement: "Two new merge identities, merge.landing-metadata-divergent and merge.delivery-metadata-unreadable, touch pinned code sets in the error table, the merge classification conformance and the cross-repository contract, and a missed pin is a red gate.", mitigation: "PH-03 declares those suites and runs the ts-invariants gate beside its own merge suite."}
+notes:
+  - {name: "adoption-rule", readBy: ["contract-author", "pm", "readiness-reviewer"], text: "A contract created through contract set after this change declares changeType and deliveryRequest, and its creation contract.written payload reads deliveryMetadata: declared; lint change requires those two only for such a contract, and squash stays optional. A contract created before this change carries no such creation record, stays valid, and takes the declared derived defaults: deliveryRequest.title becomes commitTitle, deliveryRequest.description becomes commitMessage, and a contract that declares neither keeps today's provider-asserted subject and fixed message. The dependency pair holds whenever any key is stored (deliveryRequest needs changeType, squash needs deliveryRequest), a revise may add the keys voluntarily, and it may never drop changeType or deliveryRequest."}
+  - {name: "definitions-dispatch", readBy: ["pm", "coder"], text: "The definitions phase PH-05 is dispatched to the definitions author @toolsmith by the PM before the coder runs that phase. The coder's steps there are the Claude plugin regeneration and the inventory row only; no coder step authors a prompt or a guide. Read the regenerated plugin under .ados-claude/ as the mechanical result of the authored source under .opencode/, and never hand-edit the generated tree."}
+  - {name: "preflight-commands", readBy: ["pm", "coder", "reviewer"], text: "preflight-commands: a phase's verify command names a suite that exists and passes on the base; a proof test this change authors is run by the coder inside its phase as step evidence and joins the full gate battery at the gates state, never a preflight command."}

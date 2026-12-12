@@ -245,6 +245,7 @@ describe("TC-GH415-DOC-003 install and install status help state the step and th
       "--json",
       "--verbose",
       "--pretty",
+      "--no-service",
     ]);
   });
 

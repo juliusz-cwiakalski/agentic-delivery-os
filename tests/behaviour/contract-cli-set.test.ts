@@ -21,6 +21,10 @@ const documentForm = (criteriaRows: readonly string[], stepRows: readonly string
   [
     'title: "the drop-then-add probe"',
     'kind: "feature"',
+    'changeType: "feat"',
+    "deliveryRequest:",
+    '  title: "feat(GH-901): the probe change"',
+    '  description: "The probe change lands with one declared delivery request."',
     'goal: {statement: "the probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
     "criteria:",
     ...criteriaRows.map((row) => `  - ${row}`),
@@ -113,6 +117,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the allocated set"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the allocated set"',
+        '  description: "The allocated set lands with one declared delivery request."',
         'goal: {statement: "the allocated set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {alias: "c1", type: "example", statement: "the criterion the phase cites"}',
@@ -165,6 +173,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the reordered set"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the reordered set"',
+        '  description: "The reordered set lands with one declared delivery request."',
         'goal: {statement: "the reordered set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {type: "example", statement: "the new criterion placed first"}',
@@ -276,6 +288,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the duplicate set"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the duplicate set"',
+        '  description: "The duplicate set lands with one declared delivery request."',
         'goal: {statement: "the duplicate set", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {id: "AC-01", type: "example", statement: "one"}',
@@ -334,6 +350,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the drop"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the drop"',
+        '  description: "The drop lands with one declared delivery request."',
         'goal: {statement: "the drop", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
@@ -543,6 +563,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         'title: "the offline milestone"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the offline milestone"',
+        '  description: "The offline milestone lands with one declared delivery request."',
         'milestone: "M4: test milestone"',
         'goal: {statement: "the offline milestone", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
@@ -575,6 +599,10 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         [
           'title: "the none milestone"',
           'kind: "feature"',
+          'changeType: "feat"',
+          "deliveryRequest:",
+          '  title: "feat(GH-901): the none milestone"',
+          '  description: "The none milestone lands with one declared delivery request."',
           'milestone: "none"',
           'goal: {statement: "the none milestone", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
           "criteria:",
@@ -944,6 +972,100 @@ describe("TC-CLI-001 the identifier history is every stored identifier and one i
     expect(storedContract(target).work.phases[0]?.steps.map((step) => step.id)).toEqual([
       "PH-01-S01",
     ]);
+  });
+});
+
+describe("TC-CLI-001d a creation set declares the delivery metadata and records the marker (GH-496, AC-11)", () => {
+  const creationForm = (header: readonly string[]): string =>
+    [
+      'title: "the creation probe"',
+      'kind: "feature"',
+      ...header,
+      'goal: {statement: "the creation probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
+      "criteria:",
+      '  - {type: "example", statement: "the criterion"}',
+      "facts: []",
+      "decisions: {taken: [], openQuestions: []}",
+      "proofs: {obligations: [], tests: []}",
+      "work:",
+      "  phases:",
+      '    - {title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+      '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+      "       handover: {required: false, nextInputs: []}}",
+      "",
+    ].join("\n");
+
+  test("a creation without changeType is refused naming the field and lands nothing", async () => {
+    const target = createHarness();
+    try {
+      const form = writeForm(
+        target,
+        "creation-no-type.yaml",
+        creationForm([
+          "deliveryRequest:",
+          '  title: "feat(GH-901): the creation probe"',
+          '  description: "The creation probe lands."',
+        ]),
+      );
+      const refused = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "contract-author",
+      });
+      const error = refused.error as { readonly code?: unknown; readonly summary?: unknown };
+      expect(error.code).toBe("change.schema.invalid");
+      expect(String(error.summary)).toContain("changeType");
+      expect(target.readContractFile()).toBeUndefined();
+      expect(target.commits).toHaveLength(0);
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("a creation without deliveryRequest is refused naming the field and lands nothing", async () => {
+    const target = createHarness();
+    try {
+      const form = writeForm(
+        target,
+        "creation-no-request.yaml",
+        creationForm(['changeType: "feat"']),
+      );
+      const refused = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "contract-author",
+      });
+      const error = refused.error as { readonly code?: unknown; readonly summary?: unknown };
+      expect(error.code).toBe("change.schema.invalid");
+      expect(String(error.summary)).toContain("deliveryRequest");
+      expect(target.readContractFile()).toBeUndefined();
+      expect(target.commits).toHaveLength(0);
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("a creation with both records deliveryMetadata: declared on its contract.written", async () => {
+    const target = createHarness();
+    try {
+      const form = writeForm(
+        target,
+        "creation-with-metadata.yaml",
+        creationForm([
+          'changeType: "feat"',
+          "deliveryRequest:",
+          '  title: "feat(GH-901): the creation probe"',
+          '  description: "The creation probe lands."',
+        ]),
+      );
+      const written = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "contract-author",
+      });
+      expect(written.arm).toBe("contract");
+      const event = target.events().find((entry) => entry.kind === "contract.written");
+      expect(event?.payload.deliveryMetadata).toBe("declared");
+    } finally {
+      target.dispose();
+    }
   });
 });
 

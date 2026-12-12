@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-495"]
   related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
@@ -210,10 +210,33 @@ The operation ends one session, and it is bounded and exact:
   is the declared `coordinator.kill-grace` (default 20 000 ms), reused rather than
   duplicated; the grace wait is the composition's injected delay with reason
   `terminate-grace`.
-- **Exact-identity match.** An escaped runtime is signalled only when it matches
-  this lane's session id or its deterministic `ticket-<REF>` title, and the
-  result's `reaped` reports that match rather than an OS reap act. The operation
-  never signals by a broad pattern and never signals an unrelated process.
+- **Exact-identity match, never a server.** A runtime is signalled only when it
+  matches this lane's session id or its deterministic `ticket-<REF>` title, and
+  the result's `reaped` reports that match rather than an OS reap act. The
+  operation never signals by a broad pattern and never signals an unrelated
+  process. A process whose argv declares the managed-service surface (`service`
+  with `start|restart|status|stop`) or the `api` server subcommand is never a
+  target; `--standalone`, `run`, `--server <url>`, `session`, `--format`,
+  `--session`, and the `ticket-<REF>` title are session/client surfaces and
+  remain targets.
+- **Group signal decided by the group's contents.** The listing reports each
+  entry's process group, and the signal is decided by what the group holds, not by
+  the mode: a target whose group holds no server-shaped process is group-signalled
+  (the group it leads, with the direct-pid fallback); a target whose group holds a
+  server-shaped process is not group-signalled — the exact target pid and each
+  non-server group member are signalled individually, so a shared server inside
+  the client's own detached group survives. The declared `managed-background-service`
+  and `running-server-client` modes signal only the exact client pid, and a stop
+  whose only remaining identity is server-shaped refuses rather than widening.
+- **Closed stop answers.** The seam separates a stop that ran (`preserved`,
+  `session-state-not-preserved`), an absent session (nothing matched and nothing
+  reaped — the session already ended), and an unconfirmed stop (a target set that
+  existed but accepted no signal, a failed listing, or a harness without the
+  capability). An exact-identity match that is itself server-shaped reports
+  `reaped: true` with no signal — it is evidence the session is gone, not an
+  absent-session answer — so it is an unconfirmed stop. An absent session is never
+  collapsed into an unconfirmed stop: the park seam parks it as
+  `session-state-not-preserved`, while an unconfirmed stop parks nothing.
 - **Idempotent.** Terminating an unknown session is success with
   `terminated: true` and no signal, and a repeated terminate appends no signal and
   replays the facts the first call observed. A terminate result adds no error
@@ -223,11 +246,14 @@ The operation ends one session, and it is bounded and exact:
   records the stall and resolves truth without synthesizing one.
 
 The shipped opencode adapter supports `terminate` over an injected process-tree
-seam. The composition supplies that seam — a host process listing plus a tree
-signal — so the adapter carries no ambient process access: it matches the listing
-by exact identity (this lane's session id or its `ticket-<REF>` title), sends TERM
-to each matched runtime's own tree, waits the configured grace through the injected
-wait, and sends KILL only to a target that is still listed. Every reported boolean
+seam. The composition supplies that seam — a host process listing that reports
+each entry's group, plus the exact-pid and group signal primitives — so the
+adapter carries no ambient process access: it matches the listing by exact
+identity (this lane's session id or its `ticket-<REF>` title), excludes any
+server-shaped process, signals the group the target leads only when that group
+holds no server-shaped process (and otherwise the exact target pid and its
+non-server members), waits the configured grace through the injected wait, and
+sends KILL only to a target that is still listed. Every reported boolean
 is an observed fact — `terminated` when a terminal signal was issued, `escalated`
 when the kill ran, and `reaped` when this lane's exact identity matched a runtime
 in the table — so `reaped` reports the match, not an OS reap act, and an adapter

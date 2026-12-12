@@ -327,6 +327,10 @@ module.exports = {
           // local-I/O edge (unix/stdio transports, detached supervisor, event
           // log tail, clock). Exact path only.
           "^packages/adapters/src/daemon/",
+          // GH-489: the adapters service subpath is the declared local-I/O edge
+          // for the resident state service (positioned append and flush, atomic
+          // snapshot, single-instance lock, local-only unix socket). Exact path.
+          "^packages/adapters/src/service/",
           // GH-231: the mcp serve composition root is the one Node stdio edge
           // and the single startup configuration-environment read. Exact path
           // only; every other mcp module stays runtime-neutral.

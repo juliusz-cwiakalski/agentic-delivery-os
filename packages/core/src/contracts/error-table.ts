@@ -536,6 +536,28 @@ export const ERROR_TABLE = [
     summary: "The requested state level has no implementation.",
   },
   {
+    code: "state.service.unavailable",
+    domainKind: "state",
+    category: "platform",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Restore the resident state service (its lock is live but its socket is unreachable) and retry; the gating write was refused rather than written by a second writer.",
+    projectionClass: "platform-provider",
+    summary: "The state service lock is live but its local socket is unreachable.",
+  },
+  {
+    code: "state.service.at-seq",
+    domainKind: "state",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Re-read at the shard's current sequence or accept a fresh pinned sequence; a read older than the retained base is refused, never answered with a newer snapshot.",
+    projectionClass: "user-validation",
+    summary: "A state-service read was pinned to a sequence the shard does not retain.",
+  },
+  {
     code: "lint.notes.malformed",
     domainKind: "lint",
     category: "user",
@@ -1067,6 +1089,29 @@ export const ERROR_TABLE = [
       "Shorten the delivery request's title or its scope so the landing subject fits the 100-character Conventional Commits header, then re-run; nothing landed.",
     projectionClass: "user-validation",
     summary: "The landing subject cannot be reduced to a conforming commit header.",
+  },
+  {
+    code: "merge.landing-metadata-divergent",
+    domainKind: "merge",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Correct the request title to the contract's `deliveryRequest.title` after whitespace normalization, or revise the contract, then re-run; nothing landed and no request record was rewritten.",
+    projectionClass: "user-validation",
+    summary:
+      "The provider-asserted request title differs from the contract's delivery request title.",
+  },
+  {
+    code: "merge.delivery-metadata-unreadable",
+    domainKind: "merge",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Repair the change contract at the request head so it is readable, parses as a contract and stays under the 256 KiB cap, then re-run; nothing landed.",
+    projectionClass: "user-validation",
+    summary: "The change contract at the request head could not be read.",
   },
   {
     code: "verify.deploy.trace-missing",

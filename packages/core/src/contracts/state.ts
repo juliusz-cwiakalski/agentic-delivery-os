@@ -80,7 +80,7 @@ export type StateSafeLocation = {
   readonly bound?: number;
 };
 
-/** The nine dedicated state failure codes (GH-174 §8.3; GH-222 DEC-5). */
+/** The eleven dedicated state failure codes (GH-174 §8.3; GH-222 DEC-5; GH-489). */
 export type StateFailureCode =
   | "state.store.torn"
   | "state.schema.mismatch"
@@ -90,7 +90,10 @@ export type StateFailureCode =
   | "state.write.failed"
   | "state.level.unsupported"
   | "state.storage.exhausted"
-  | "state.store.unknown";
+  | "state.store.unknown"
+  // GH-489: the service-backed port's two classified refusals.
+  | "state.service.unavailable"
+  | "state.service.at-seq";
 
 /**
  * The additive salvage record kind (GH-222 EVT-1, DM-1). Additive inside

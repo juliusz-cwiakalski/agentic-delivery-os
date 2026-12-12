@@ -39,6 +39,21 @@ import {
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
 import {
+  createNodeServiceEdge,
+  createNodeServiceClientTransport,
+  createNodeServiceTransport,
+} from "@delivery-os/adapters/service";
+import {
+  STATE_SERVICE_AUDIT_PREFIX,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_MIGRATION_PREFIX,
+  STATE_SERVICE_SNAPSHOT_PREFIX,
+  STATE_SERVICE_SOCKET_NAME,
+  STATE_SERVICE_TELEMETRY_PREFIX,
+} from "@delivery-os/core/contracts";
+import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import { createStateServiceRuntime } from "./service-main.js";
+import {
   acquireFileConfig,
   changeLockFilePath,
   createChangeLockPort,
@@ -187,8 +202,11 @@ import {
   computeSpendReport,
   corroborateDelivery,
   createDispatchLogSink,
+  createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
   type DaemonComposition,
   type DeliveredChangeFact,
   type DispatchArtifactFacts,
@@ -246,10 +264,12 @@ import {
   type LoopLogSink,
   type LoopSessionFacts,
   latestDispatchLaneFor,
+  latestDispatchLaneWorktreeFor,
   legacyStoreWarning,
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
   maintainHostIndex,
@@ -305,9 +325,11 @@ import {
   readDispatchHandover,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   renderLogLine,
   renewDispatchLease,
@@ -350,6 +372,7 @@ import {
   spawnTitleFor,
   stateScopeEnvironmentName,
   stateScopeRoots,
+  stateServiceLockLive,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -452,9 +475,12 @@ import {
   type InstallRuntime,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
+  MERGE_CONTRACT_RECORD_MAX_BYTES,
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
+  MERGE_MERGED_READ_FALLBACK_LIMIT,
+  mergeLandingStatusClass,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
   type OwnerHoldFact,
@@ -493,6 +519,8 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateServiceClientTransportPort,
+  type StateStoreIdentity,
   type StateStorePort,
   type SupervisorPort,
   TELEMETRY_RUN_ID_UNAVAILABLE,
@@ -530,6 +558,8 @@ import {
   readCoordinatorRecords,
   readEconomicsRecords,
   readLoopRecords,
+  readMergeGateVerifications,
+  readMergeTransactions,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
@@ -662,6 +692,10 @@ export const MERGE_COMPOSITION_EMITTABLE_CODES = [
   // GH-445 adds the landing-subject refusal: the subject cannot be reduced to a
   // conforming commit header, so nothing lands.
   "merge.landing-subject-unusable",
+  // GH-496 adds the two delivery-metadata refusals: a divergent provider title
+  // and a present-but-unreadable contract record, each refusing before landing.
+  "merge.landing-metadata-divergent",
+  "merge.delivery-metadata-unreadable",
 ] as const;
 
 /**
@@ -775,6 +809,83 @@ const productionStateOptions = (
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
+
+/**
+ * Compose the invoking store's service/fallback decision (GH-489 API-6;
+ * AC-06, AC-14). The offline builder is injected, so the same decision can be
+ * proven without composing the whole program.
+ */
+export type ProductionStateStoreFacts = {
+  readonly identity: StateStoreIdentity;
+  readonly hostRoot: string;
+  readonly noService: boolean;
+  readonly processId: number;
+  readonly processStartMs: number;
+  readonly buildId: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
+  readonly offline: () => StateStorePort;
+};
+
+export type ProductionStateStoreComposition = {
+  readonly store: StateStorePort;
+  readonly decision: ReturnType<typeof decideStateServiceComposition>;
+};
+
+export const composeProductionStateStore = (
+  facts: ProductionStateStoreFacts,
+): ProductionStateStoreComposition => {
+  const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
+  const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+  const serviceLockLive =
+    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceClientIdentity = {
+    pid: facts.processId,
+    processStartMs: facts.processStartMs,
+    buildId: facts.buildId,
+  };
+  const serviceTransport =
+    serviceLockLive && !facts.noService
+      ? (() => {
+          try {
+            return (
+              facts.serviceClientTransport?.() ??
+              createNodeServiceClientTransport({
+                root: facts.hostRoot,
+                socketPath: serviceSocketPath,
+                environment: facts.environment,
+              })
+            );
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
+  const probe =
+    serviceTransport === undefined
+      ? undefined
+      : createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        }).probe();
+  const decision = decideStateServiceComposition({
+    noService: facts.noService,
+    lockLive: serviceLockLive,
+    reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
+  });
+  const store: StateStorePort =
+    decision.kind === "service" && serviceTransport !== undefined
+      ? createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        })
+      : decision.kind === "unavailable"
+        ? createUnavailableStateStore(facts.identity)
+        : facts.offline();
+  return { store, decision };
+};
 
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u, "");
 
@@ -998,6 +1109,25 @@ const DISPATCH_PRINCIPAL = LOCAL_CALLER_PRINCIPAL.kind;
 type ProductionProcessEntry = {
   readonly pid: number;
   readonly argv: readonly string[];
+  /** The process group the entry belongs to; absent when `/proc` cannot answer. */
+  readonly pgid?: number;
+};
+
+/** Field 5 of `/proc/<pid>/stat` (1 pid, 2 comm, 3 state, 4 ppid, 5 pgrp). */
+const readProcessGroupId = (processId: number): number | undefined => {
+  try {
+    const text = readFileSync(`/proc/${processId}/stat`, "utf8");
+    const closing = text.lastIndexOf(")");
+    if (closing < 0) return undefined;
+    const fields = text
+      .slice(closing + 2)
+      .trim()
+      .split(/\s+/u);
+    const pgid = Number(fields[2]);
+    return Number.isInteger(pgid) && pgid > 0 ? pgid : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -1005,7 +1135,7 @@ type ProductionProcessEntry = {
  * DC-3): `/proc` command lines on Linux, nothing elsewhere. It starts no
  * process, runs no shell, and matches no name pattern — the adapter compares
  * this lane's session id or its deterministic `ticket-<REF>` title against the
- * argv elements.
+ * argv elements. GH-495 DEC-04: each row also reports its process group.
  */
 const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
   if (process.platform !== "linux") return [];
@@ -1023,7 +1153,9 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
       const argv = readFileSync(`/proc/${entry}/cmdline`, "utf8")
         .split("\u0000")
         .filter((value) => value.length > 0);
-      if (argv.length > 0) table.push({ pid, argv });
+      if (argv.length === 0) continue;
+      const pgid = readProcessGroupId(pid);
+      table.push(pgid === undefined ? { pid, argv } : { pid, argv, pgid });
     } catch {
       // The process exited between the listing and the read; never fabricated.
     }
@@ -1033,18 +1165,30 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
 
 /**
  * The production terminate seam the opencode adapter receives (GH-347 AC-F5-5,
- * TDR-0051 DC-2/DC-3). The tree signal reaches the group the runtime leads and
- * falls back to the matched process only; it never widens the target.
+ * TDR-0051 DC-2/DC-3; GH-495 DEC-04). The process table reports each row's
+ * group id, and the seam exposes the exact-pid and group primitives the park
+ * stop uses to decide by the group's contents: a target whose group holds no
+ * server-shaped process gets the group signal it leads with the direct-pid
+ * fallback; a group that holds one is narrowed to the exact target pid and its
+ * non-server members, so the shared server survives; a declared shared mode
+ * signals only the exact client pid. It never widens the target.
  */
 const productionTerminateTree = {
   list: readProductionProcessTable,
+  // The delivered tree signal: the group the runtime leads, then the runtime.
   signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
-    // The delivered process port is the composition's one signalling seam; a
-    // negative pid addresses the group the runtime leads, and the direct pid is
-    // the fallback when it leads no group.
     const signals = createNodeProcessPort();
-    if (signals.signal(-pid, signal).ok) return true;
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
+  },
+  /** The exact-pid primitive: one target, never its group. */
+  signalPid: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
     return signals.signal(pid, signal).ok;
+  },
+  /** The group primitive: the group the pid leads, with the direct-pid fallback. */
+  signalGroup: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
   },
 };
 
@@ -1242,6 +1386,13 @@ export type ProductionCompositionFacts = {
    */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /**
+   * The injected synchronous client transport for the resident state service
+   * (GH-489 API-6). Production builds the local socket bridge; a composition
+   * proof injects an in-process transport so the service/fallback decision is
+   * observable without spawning a service or a child process.
+   */
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
+  /**
    * The injected advisory owner-liveness probe (GH-354 API-10, DM-4).
    *
    * Production reads the host process table; the offline battery injects a
@@ -1387,6 +1538,87 @@ const withWarning = (result: unknown, warning: string): unknown => {
     ? result.warnings.filter((entry): entry is string => typeof entry === "string")
     : [];
   return { ...result, warnings: [...existing, warning] };
+};
+
+/**
+ * Mark the invoking store as written on its first write operation, so the
+ * offline fallback warning is attached only to a command that falls back to the
+ * file path for a state WRITE (TDR-0090 D6: a read falls back with no warning,
+ * a write prints one line). A read, a fence status, an integrity read, or a
+ * command that never touches the store prints nothing.
+ */
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
+  identity: store.identity,
+  read: (request) => store.read(request),
+  readRecords: (prefix) => store.readRecords(prefix),
+  append: (handle, request) => {
+    mark();
+    return store.append(handle, request);
+  },
+  ...(store.appendBatch === undefined
+    ? {}
+    : {
+        appendBatch: (
+          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+        ) => {
+          mark();
+          return store.appendBatch?.(handle, requests) as ReturnType<
+            NonNullable<StateStorePort["appendBatch"]>
+          >;
+        },
+      }),
+  replaceDocument: (handle, request) => {
+    mark();
+    return store.replaceDocument(handle, request);
+  },
+  acquireFence: (token) => {
+    mark();
+    return store.acquireFence(token);
+  },
+  releaseFence: (handle) => {
+    mark();
+    return store.releaseFence(handle);
+  },
+  fenceStatus: () => store.fenceStatus(),
+  recoverFence: (token) => {
+    mark();
+    return store.recoverFence(token);
+  },
+  checkIntegrity: () => store.checkIntegrity(),
+  repairTornTail: () => {
+    mark();
+    return store.repairTornTail();
+  },
+  salvage: (handle) => {
+    mark();
+    return store.salvage(handle);
+  },
+  readStoreArtifact: (request) => store.readStoreArtifact(request),
+  ensureStoreArtifact: (request) => {
+    mark();
+    return store.ensureStoreArtifact(request);
+  },
+});
+
+/** Append one lazy warning to a handler outcome when the predicate became true. */
+const withLazyWarning = (
+  program: CommandProgram,
+  used: () => boolean,
+  warning: string,
+): CommandProgram => {
+  const commands: Record<string, CommandDefinition> = {};
+  for (const [name, definition] of Object.entries(program.commands)) {
+    commands[name] = {
+      ...definition,
+      handler: (invocation) => {
+        const outcome = definition.handler(invocation);
+        const merged = (value: unknown): unknown => (used() ? withWarning(value, warning) : value);
+        return outcome instanceof Promise ? outcome.then(merged) : merged(outcome);
+      },
+    };
+  }
+  return { commands };
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -3074,21 +3306,47 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // Best effort: an unwritable artifact changes no exit code or payload.
       }
     };
-    const openedStore = createStateStore(
-      {
-        level: "local",
-        workspaceId,
-        fenceNamespace: "cli",
-        schemaVersion: STATE_SCHEMA_VERSION,
-        stateDirectory,
-      },
-      productionStateOptions(createNodeStateEdge(), {
-        indexed: indexedInvokingCommand(invocation?.command),
-        ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
-        telemetry: telemetrySink,
-      }),
-    );
-    const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
+    // GH-489 API-6: the invoking store is service-backed when a live service is
+    // reachable on this shard, the O(1) file path with one warning when no
+    // service is live, `--no-service` forces the file path, and a live lock
+    // whose socket is unreachable is a declared `state.service.unavailable`
+    // refusal that never falls back to a second writer on the same root.
+    const storeIdentity: StateStoreIdentity = {
+      level: "local",
+      workspaceId,
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    };
+    const serviceComposition = composeProductionStateStore({
+      identity: storeIdentity,
+      hostRoot,
+      noService: invocation?.noService === true,
+      processId: facts.processId ?? process.pid,
+      processStartMs: nowMs(),
+      buildId: buildTokenOf(injectedBuildIdentity()),
+      environment: facts.environment,
+      ...(facts.serviceClientTransport === undefined
+        ? {}
+        : { serviceClientTransport: facts.serviceClientTransport }),
+      offline: () =>
+        createStateStore(
+          storeIdentity,
+          productionStateOptions(createNodeStateEdge(), {
+            indexed: indexedInvokingCommand(invocation?.command),
+            ...(invocation?.fenceWaitMs === undefined
+              ? {}
+              : { fenceWaitMs: invocation.fenceWaitMs }),
+            telemetry: telemetrySink,
+          }),
+        ),
+    });
+    const serviceDecision = serviceComposition.decision;
+    const openedStore = serviceComposition.store;
+    let stateStoreUsed = false;
+    const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
+      stateStoreUsed = true;
+    });
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.
@@ -3601,6 +3859,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // are committed reads, so a working-tree edit changes no verdict.
         const surfaceMap = await readLintSurfaceMap(mergeBase);
         const signedFlags = signedFlagsOf(changeRef);
+        const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
         // N-2: the provenance trailer is the contract file's own writing commit,
         // resolved from the stored file's repository-relative path.
         const locatedContract = contractStore.resolve(changeRef);
@@ -3625,6 +3884,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           diff,
           surfaceMap,
           signedFlags,
+          deliveryMetadataDeclared,
           secretScan: (value: string) =>
             CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
           shippedGeneratedBy: [
@@ -4565,14 +4825,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     const mergeMergedRequest = async (workItemRef: string) => {
-      // The delivered read, used verbatim: its own work-item-ref filter and its
-      // own deterministic selection; this composition supplies no filter of its
-      // own and no suppression option for the read's own review-thread query
-      // (NG-8). Its ONE additive member — the matched request identities — is
-      // carried through untouched.
+      // GH-493 API-04: resolve the delivery request identity by ladder — the
+      // newest transaction's recorded deliveryRequest, then the newest
+      // verification citation identity — and read it by number. A by-number
+      // read establishes merged truth only when the request reads merged; a
+      // genuine by-number fault names its own operation on the read result.
+      const identities: string[] = [];
+      const transactions = readMergeTransactions(store, workItemRef);
+      if (transactions.ok) {
+        const recorded = transactions.records.at(-1)?.deliveryRequest;
+        if (recorded !== undefined && recorded.length > 0) identities.push(recorded);
+      }
+      const verifications = readMergeGateVerifications(store, workItemRef);
+      if (verifications.ok) {
+        const gates = verifications.records.at(-1)?.gates ?? [];
+        for (const gate of gates) {
+          const cited = gate.citation.identity.deliveryRequest;
+          if (cited !== undefined && cited.length > 0) {
+            identities.push(cited);
+            break;
+          }
+        }
+      }
+      for (const identity of new Set(identities)) {
+        if (!/^\d+$/u.test(identity)) continue;
+        const read = await client.readDeliveryRequest(Number(identity));
+        if (!read.ok) {
+          return {
+            observation: "invalid" as const,
+            detail: mergeReadCodeOf(read),
+            operation: "github-delivery-request-detail" as const,
+          };
+        }
+        if (read.value.reviewState !== "merged") continue;
+        return {
+          observation: "observed" as const,
+          request: read.value,
+          matchedIdentities: [read.value.identity.entityId],
+        };
+      }
+      // The delivered merged read, used verbatim at the declared fallback page
+      // limit: its own work-item-ref filter and its own deterministic
+      // selection; this composition supplies no filter of its own and no
+      // suppression option for the read's own review-thread query (NG-8). Its
+      // ONE additive member — the matched request identities — is carried
+      // through untouched.
       const merged = await client.findMergedDeliveryRequest({
         workItemRef,
-        limit: TRUTH_PROVIDER_LIMIT,
+        limit: MERGE_MERGED_READ_FALLBACK_LIMIT,
       });
       if (merged.observation === "observed") {
         return {
@@ -4636,6 +4936,36 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ok: true,
         path: read.path,
         ...(typeof declaration === "string" ? { declaration } : {}),
+      };
+    };
+
+    const mergeContractAtHead = async (
+      headSha: string,
+      workItemRef: string,
+    ): Promise<MergeContractMetadataRead> => {
+      const read = await mergeGit.readContractRecord({
+        headSha,
+        workItemRef,
+        maxBytes: MERGE_CONTRACT_RECORD_MAX_BYTES,
+      });
+      if (!read.ok) {
+        return read.reason === "record-missing"
+          ? { kind: "absent" }
+          : { kind: "unreadable", reason: read.reason };
+      }
+      const parsed = parseContractDocument(read.text, { parse: contractYamlParse });
+      if (!parsed.ok) return { kind: "unreadable", reason: "unparseable" };
+      return {
+        kind: "declared",
+        contract: {
+          ...(parsed.document.changeType === undefined
+            ? {}
+            : { changeType: parsed.document.changeType }),
+          ...(parsed.document.deliveryRequest === undefined
+            ? {}
+            : { deliveryRequest: parsed.document.deliveryRequest }),
+          ...(parsed.document.squash === undefined ? {} : { squash: parsed.document.squash }),
+        },
       };
     };
 
@@ -4716,10 +5046,41 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { mergeCommitSha: landed.value.mergeCommitSha }),
         };
       }
-      if (landed.code === "provider.payload.invalid" && landed.httpStatus === undefined) {
+      const credential = mergeCredentialFacts(landed);
+      if (landed.code === "config.credential.missing") {
+        return {
+          ok: false as const,
+          code: "config.credential.missing",
+          ...(credential === undefined ? {} : { credential }),
+        };
+      }
+      if (landed.code === "provider.payload.invalid") {
+        const status = landed.httpStatus;
+        if (status === 401 || status === 403) {
+          return {
+            ok: false as const,
+            code: "provider.auth.rejected",
+            ...(credential === undefined ? {} : { credential }),
+          };
+        }
+        if (mergeLandingStatusClass(status) === "definite") {
+          // A parsed 4xx is a definite provider refusal: the status-classed
+          // answer the merge transaction classifies through its one bounded
+          // post-refusal re-read. The port identity stays the delivered
+          // provider-outage default; the definite status is what the
+          // transaction reads.
+          return {
+            ok: false as const,
+            code: "provider.outage",
+            httpStatus: status,
+            ...(credential === undefined ? {} : { credential }),
+          };
+        }
+        // No status, a 2xx without merged truth, or a 5xx is an indeterminate
+        // landing: the write may have fired, so the transaction records the
+        // attempt as landing-unverified rather than asserting a refusal.
         return { ok: true as const, requestState: "unknown" };
       }
-      const credential = mergeCredentialFacts(landed);
       return {
         ok: false as const,
         code: mergeReadCodeOf(landed),
@@ -4799,9 +5160,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readOpenRequests: mergeOpenRequests,
         readMergedRequest: mergeMergedRequest,
         readChangeRecordAtHead: (headSha: string) => mergeRecordAtHead(headSha, changeRef),
+        readContractAtHead: (headSha: string) => mergeContractAtHead(headSha, changeRef),
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
       }),
+      // GH-495 DEC-06: one typed queue act after a `merged` outcome releases the
+      // landed ref's standing `peak-window` park only; an `owner-hold` or
+      // `liveness-stall` park is left byte-unchanged and a refused write lands
+      // nothing, so the report is never rewritten.
+      releasePeakParks: (changeRef: string) =>
+        releaseLandedPeakParks(store, {
+          ref: changeRef,
+          nowIso: nowIso(),
+          fenceToken: newFenceToken(),
+        }).ok,
     };
 
     const closeoutBase = createCloseoutComposition({
@@ -5036,7 +5408,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               terminateWait: (ms) => dispatchDelay(ms, "terminate-grace"),
               // GH-347 AC-F5-5, TDR-0051 DC-2/DC-3: the process-tree seam is
               // bound HERE, at the composition edge, so the adapter carries no
-              // ambient process access.
+              // ambient process access. GH-495 DEC-04: the seam reports each
+              // row's group and exposes the exact-pid and group primitives.
               terminateTree: productionTerminateTree,
               telemetrySinkFor: ({ workItemRef }) => {
                 const resolution = resolveProductionHarnessSettings();
@@ -6029,148 +6402,137 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       activeLaneEnvironment = undefined;
       if (input.disableWorktrees) return { ok: true, mode: "in-checkout" };
       const lanes = readDispatchLanes(store);
-      if (lanes.ok) {
-        const latest = latestDispatchLaneFor(lanes.records, input.ref);
-        if (latest !== undefined) {
-          // The reuse verification (review F-1, Decision 1): the recorded
-          // worktree is THE lane's worktree — observed, never assumed.
-          // Accepted states: DETACHED at the recorded base (the provisioned
-          // state) or a delivery-convention branch `<type>/<REF>/...` (the
-          // lane's own lifecycle moved the worktree onto its delivery
-          // branch). A genuinely foreign branch refuses.
-          if (latest.worktreePath !== undefined && existsSync(latest.worktreePath)) {
-            const laneGit = createGitBranchSeam({
-              cwd: latest.worktreePath,
-              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
-            });
-            const headCheckout = await laneGit.readCheckout({
-              deliveryBranch: "",
-              baseRef: input.baseRef,
-            });
-            const baseHead = await laneGit.readBranch({ branch: input.baseRef });
-            const detachedAtBase =
-              headCheckout.state === "unrelated" &&
-              headCheckout.branch === undefined &&
-              baseHead !== undefined &&
-              headCheckout.head === baseHead.head;
-            const onConventionBranch =
-              headCheckout.branch !== undefined &&
-              headCheckout.branch !== "HEAD" &&
-              new RegExp(`^[a-z]+/${input.ref}/`, "u").test(headCheckout.branch);
-            if (!detachedAtBase && !onConventionBranch) {
-              return {
-                ok: false,
-                code: "lane-worktree-branch-mismatch",
-                detail:
-                  `the lane worktree ${latest.worktreePath} recorded for ${input.ref} is in state ` +
-                  `${headCheckout.state}${headCheckout.branch === undefined ? "" : ` (${headCheckout.branch})`}, ` +
-                  `neither detached at ${input.baseRef} nor on a ${input.ref} delivery branch; ` +
-                  "resume never moves or re-provisions a worktree",
-              };
-            }
-            // The REUSED lane's session environment (review F-5): the same
-            // derived PATH/TMPDIR the fresh provision binds, so a resumed lane
-            // spawns in its worktree with the worktree's binaries leading.
-            // Review F-30: the reused arm CREATES the TMPDIR anchor it binds —
-            // a resume after a refused closeout must not spawn with a missing
-            // TMPDIR.
-            const reusedEnvironment = deriveLaneWorktreeEnvironment({
-              worktreePath: latest.worktreePath,
-            });
-            try {
-              mkdirSync(reusedEnvironment.gateTemporaryDirectory, { recursive: true });
-            } catch {
-              return {
-                ok: false,
-                code: "worktree-provision-refused",
-                detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
-              };
-            }
-            activeLaneEnvironment = reusedEnvironment;
-            return {
-              ok: true,
-              mode: "worktree",
-              worktreePath: latest.worktreePath,
-            };
-          }
-          // An ACTIVE lane whose recorded worktree is missing (GH-426 DEC-10,
-          // F-2 "The lane after a not-observed answer"): ONE recovery arm, not a
-          // command. One gated run-state read decides it: when the recorded
-          // session's run is NOT in flight the worktree is re-created at the
-          // recorded path from the lane's recorded base and the resume proceeds
-          // as delivered; while the run IS in flight, or its state cannot be
-          // observed, the delivered refusal stands — a resume would attach a
-          // second client to a working session. Provisioning never appends a
-          // lane record: the acquisition record stands and only the run path
-          // writes `dispatch.lane`.
-          if (latest.worktreePath !== undefined && latest.state === "active") {
-            const runRead = facts.runObservationRead ?? facts.operatorTranscript;
-            const capability =
-              (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
-                latest.harnessKind,
-              ) ?? runRead !== undefined;
-            if (capability && runRead !== undefined && latest.sessionId.length > 0) {
-              let observation: ReturnType<typeof runObservationOf> = { readable: false };
-              try {
-                observation = runObservationOf(
-                  await runRead({
-                    harnessKind: latest.harnessKind,
-                    sessionId: latest.sessionId,
-                    ref: input.ref,
-                  }),
-                );
-              } catch {
-                observation = { readable: false };
-              }
-              // A run in flight, an unobservable source, and a row without the
-              // run columns all keep the delivered refusal.
-              if (observation.readable && !isRunInFlight(observation.run)) {
-                const recovered = await gitBranches.addWorktree({
-                  path: latest.worktreePath,
-                  baseRef: latest.baseRef ?? input.baseRef,
-                });
-                if (recovered.ok) {
-                  const recoveredEnvironment = deriveLaneWorktreeEnvironment({
-                    worktreePath: latest.worktreePath,
-                  });
-                  try {
-                    mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
-                  } catch {
-                    return {
-                      ok: false,
-                      code: "worktree-provision-refused",
-                      detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
-                    };
-                  }
-                  activeLaneEnvironment = recoveredEnvironment;
-                  return {
-                    ok: true,
-                    mode: "worktree",
-                    worktreePath: latest.worktreePath,
-                  };
-                }
-                return { ok: false, code: recovered.code, detail: recovered.detail };
-              }
-            }
-            return {
-              ok: false,
-              code: "lane-worktree-missing",
-              detail:
-                `the lane worktree ${latest.worktreePath} recorded for ${input.ref} is missing ` +
-                `while the lane is active and its session's run is in flight or unobservable; ` +
-                "restore it or close the lane out — resume never re-provisions",
-            };
-          }
-          // DEC-8: a record with no worktree context (pre-change) resumes
-          // exactly as today in the invoking checkout and never provisions
-          // retroactively — active or terminal.
-          if (latest.worktreePath === undefined) {
-            return { ok: true, mode: "in-checkout" };
-          }
-          // TERMINAL with context and the worktree already gone (closeout
-          // removed it, review F-4b): the fresh provision below serves the
-          // ref's NEW lane.
+      const latest = lanes.ok ? latestDispatchLaneFor(lanes.records, input.ref) : undefined;
+      // GH-495 API-02: the newest lane-worktree record for this ref is the
+      // second reuse source. The newest lane record's own path still wins
+      // whenever it carries one (RSK-05), so a second fact never drifts.
+      const worktreeRecords = readDispatchLaneWorktrees(store);
+      const latestWorktree = worktreeRecords.ok
+        ? latestDispatchLaneWorktreeFor(worktreeRecords.records, input.ref)
+        : undefined;
+      const recordedPath = latest?.worktreePath ?? latestWorktree?.worktreePath;
+      // DEC-8: a lane record with no worktree context (pre-change, or the
+      // disable-worktrees exception) resumes exactly as today in the invoking
+      // checkout and never provisions retroactively — active or terminal —
+      // unless a recorded lane-worktree fact names the path.
+      if (
+        latest !== undefined &&
+        latest.worktreePath === undefined &&
+        latestWorktree === undefined
+      ) {
+        return { ok: true, mode: "in-checkout" };
+      }
+      // The reuse verification (review F-1, Decision 1): the recorded worktree
+      // is THE lane's worktree — observed, never assumed. Accepted states:
+      // DETACHED at the base tip (the provisioned state) or a delivery-convention
+      // branch `<type>/<REF>/...` (the lane's own lifecycle moved the worktree
+      // onto its delivery branch). A genuinely foreign branch refuses.
+      if (recordedPath !== undefined && existsSync(recordedPath)) {
+        const laneGit = createGitBranchSeam({
+          cwd: recordedPath,
+          ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+        });
+        const headCheckout = await laneGit.readCheckout({
+          deliveryBranch: "",
+          baseRef: input.baseRef,
+        });
+        const baseHead = await laneGit.readBranch({ branch: input.baseRef });
+        const detachedAtBase =
+          headCheckout.state === "unrelated" &&
+          headCheckout.branch === undefined &&
+          baseHead !== undefined &&
+          headCheckout.head === baseHead.head;
+        const onConventionBranch =
+          headCheckout.branch !== undefined &&
+          headCheckout.branch !== "HEAD" &&
+          new RegExp(`^[a-z]+/${input.ref}/`, "u").test(headCheckout.branch);
+        if (!detachedAtBase && !onConventionBranch) {
+          return {
+            ok: false,
+            code: "lane-worktree-branch-mismatch",
+            detail:
+              `the lane worktree ${recordedPath} recorded for ${input.ref} is in state ` +
+              `${headCheckout.state}${headCheckout.branch === undefined ? "" : ` (${headCheckout.branch})`}, ` +
+              `neither detached at ${input.baseRef} nor on a ${input.ref} delivery branch; ` +
+              "resume never moves or re-provisions a worktree",
+          };
         }
+        // The REUSED lane's session environment (review F-5): the same derived
+        // PATH/TMPDIR the fresh provision binds, so a resumed lane spawns in its
+        // worktree with the worktree's binaries leading. Review F-30: the reused
+        // arm CREATES the TMPDIR anchor it binds.
+        const reusedEnvironment = deriveLaneWorktreeEnvironment({ worktreePath: recordedPath });
+        try {
+          mkdirSync(reusedEnvironment.gateTemporaryDirectory, { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
+          };
+        }
+        activeLaneEnvironment = reusedEnvironment;
+        return { ok: true, mode: "worktree", worktreePath: recordedPath };
+      }
+      // The recorded worktree is MISSING. An ACTIVE lane keeps the delivered
+      // recovery arm (GH-426 DEC-10, F-2): one gated run-state read decides
+      // whether the worktree is re-created at the recorded path; while the run
+      // is in flight, or its state cannot be observed, the delivered refusal
+      // stands. A missing record whose lane is absent or terminal is re-created
+      // at the recorded path by the fresh provision below.
+      if (recordedPath !== undefined && latest !== undefined && latest.state === "active") {
+        const runRead = facts.runObservationRead ?? facts.operatorTranscript;
+        const capability =
+          (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
+            latest.harnessKind,
+          ) ?? runRead !== undefined;
+        if (capability && runRead !== undefined && latest.sessionId.length > 0) {
+          let observation: ReturnType<typeof runObservationOf> = { readable: false };
+          try {
+            observation = runObservationOf(
+              await runRead({
+                harnessKind: latest.harnessKind,
+                sessionId: latest.sessionId,
+                ref: input.ref,
+              }),
+            );
+          } catch {
+            observation = { readable: false };
+          }
+          // A run in flight, an unobservable source, and a row without the run
+          // columns all keep the delivered refusal.
+          if (observation.readable && !isRunInFlight(observation.run)) {
+            const recovered = await gitBranches.addWorktree({
+              path: recordedPath,
+              baseRef: latest.baseRef ?? input.baseRef,
+            });
+            if (recovered.ok) {
+              const recoveredEnvironment = deriveLaneWorktreeEnvironment({
+                worktreePath: recordedPath,
+              });
+              try {
+                mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
+              } catch {
+                return {
+                  ok: false,
+                  code: "worktree-provision-refused",
+                  detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
+                };
+              }
+              activeLaneEnvironment = recoveredEnvironment;
+              return { ok: true, mode: "worktree", worktreePath: recordedPath };
+            }
+            return { ok: false, code: recovered.code, detail: recovered.detail };
+          }
+        }
+        return {
+          ok: false,
+          code: "lane-worktree-missing",
+          detail:
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing ` +
+            `while the lane is active and its session's run is in flight or unobservable; ` +
+            "restore it or close the lane out — resume never re-provisions",
+        };
       }
       let physicalCheckoutRoot: string;
       try {
@@ -6189,38 +6551,90 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
         ref: input.ref,
       });
-      const laneEnvironment = deriveLaneWorktreeEnvironment({
-        worktreePath: placement.worktreePath,
-      });
-      // The composer's ONE injected seam instance (the same child runner every
-      // other git seam in this composition uses): provisioning never spawns a
-      // second, un-injected runner, so a composition that injects a runner
-      // stays hermetic end to end. The worktree is created DETACHED at the
-      // base tip (Decision 1): no lane branch exists, so a post-creation
-      // failure rolls the worktree back with removeWorktree and nothing else
-      // (F-4a).
-      const created = await gitBranches.addWorktree({
-        path: placement.worktreePath,
-        baseRef: input.baseRef,
-      });
-      if (!created.ok) {
-        return { ok: false, code: created.code, detail: created.detail };
+      // GH-495 API-02: the fresh provision re-creates at the recorded path when
+      // one is missing, otherwise at the ref's placement path.
+      const targetPath = recordedPath ?? placement.worktreePath;
+      const laneEnvironment = deriveLaneWorktreeEnvironment({ worktreePath: targetPath });
+      /**
+       * GH-495 API-02, AC-02: ADOPT a registered, clean worktree of this
+       * repository that already sits at the placement path and that no lane or
+       * worktree record names, when it is DETACHED at the base tip. Adoption is
+       * ownership-tracked: the adopted worktree is never passed to the
+       * create-path rollback, so a later install/build failure leaves it
+       * registered, byte-identical, unreset and unremoved (NG-06). A dirty,
+       * foreign-branch or non-registered path is not adopted and is refused by
+       * the create path with the delivered `worktree-add-refused` naming it.
+       */
+      let adopted = false;
+      if (recordedPath === undefined) {
+        const namedByAnyRecord =
+          (worktreeRecords.ok
+            ? worktreeRecords.records.some(
+                (record) => record.worktreePath === placement.worktreePath,
+              )
+            : false) ||
+          (lanes.ok
+            ? lanes.records.some((record) => record.worktreePath === placement.worktreePath)
+            : false);
+        if (!namedByAnyRecord) {
+          const registeredWorktrees = await gitBranches.listWorktrees();
+          const registered = registeredWorktrees.some(
+            (fact) => fact.path === placement.worktreePath,
+          );
+          if (registered && existsSync(placement.worktreePath)) {
+            const registeredGit = createGitBranchSeam({
+              cwd: placement.worktreePath,
+              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+            });
+            const head = await registeredGit.readCheckout({
+              deliveryBranch: "",
+              baseRef: input.baseRef,
+            });
+            const baseHead = await registeredGit.readBranch({ branch: input.baseRef });
+            const detachedAtBase =
+              head.state === "unrelated" &&
+              head.branch === undefined &&
+              baseHead !== undefined &&
+              head.head === baseHead.head;
+            const clean = await gitBranches.isWorktreeClean({ path: placement.worktreePath });
+            if (detachedAtBase && clean) adopted = true;
+          }
+        }
+      }
+      if (!adopted) {
+        // The composer's ONE injected seam instance (the same child runner
+        // every other git seam in this composition uses): provisioning never
+        // spawns a second, un-injected runner. The worktree is created DETACHED
+        // at the base tip (Decision 1): no lane branch exists, so a
+        // post-creation failure rolls the worktree back with removeWorktree and
+        // nothing else (F-4a).
+        const created = await gitBranches.addWorktree({
+          path: targetPath,
+          baseRef: input.baseRef,
+        });
+        if (!created.ok) {
+          return { ok: false, code: created.code, detail: created.detail };
+        }
       }
       const rollback = async (
         code: string,
         detail: string,
       ): Promise<DispatchWorktreeProvisioning> => {
+        // GH-495 NG-06: an ADOPTED worktree is ownership-tracked. It is NEVER
+        // passed to the create-path rollback, so a failed install or build
+        // leaves it registered, byte-identical, unreset and unremoved.
+        if (adopted) return { ok: false, code, detail };
         // F-4a: the worktree this attempt created is removed before the
-        // refusal — no orphaned worktree, no wedged ref (no lane branch
-        // exists per Decision 1). A refused removal is disclosed, never
-        // hidden: the operator learns the exact path that needs cleanup.
-        const removed = await gitBranches.removeWorktree({ path: placement.worktreePath });
+        // refusal — no orphaned worktree, no wedged ref (no lane branch exists
+        // per Decision 1). A refused removal is disclosed, never hidden: the
+        // operator learns the exact path that needs cleanup.
+        const removed = await gitBranches.removeWorktree({ path: targetPath });
         return {
           ok: false,
           code,
           detail: removed.ok
             ? detail
-            : `${detail}; the created worktree ${placement.worktreePath} could not be rolled back (${removed.detail})`,
+            : `${detail}; the created worktree ${targetPath} could not be rolled back (${removed.detail})`,
         };
       };
       const parentPath = environment.PATH ?? "";
@@ -6296,10 +6710,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return {
         ok: true,
         mode: "worktree",
-        worktreePath: placement.worktreePath,
-        // GH-472 AC-05: this attempt created the worktree, so a later failure
-        // in this run may reclaim exactly this path.
-        created: true,
+        worktreePath: targetPath,
+        // GH-472 AC-05: a worktree this attempt created (never an adopted one)
+        // may be reclaimed by a later failure in this run.
+        created: !adopted,
       };
     };
 
@@ -6576,8 +6990,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return { confirmed: false } as const;
           }
           const terminated = await terminate({ handle, graceMs });
-          if (!terminated.ok || !terminated.value.terminated) {
+          if (!terminated.ok) {
+            // The facts never arrived: not a stop, so never an episode.
             return { confirmed: false } as const;
+          }
+          if (!terminated.value.terminated) {
+            // GH-495 DEC-05: `reaped` reports an exact-identity target MATCHED
+            // in this lane's table. Nothing matched and nothing was reaped is
+            // an absent session — it already ended — so the window still parks
+            // it. Targets that existed but accepted no signal are the
+            // accepted-by-none shape and keep the delivered refusal, which
+            // parks nothing.
+            return terminated.value.reaped
+              ? ({ confirmed: false } as const)
+              : ({ absent: true } as const);
           }
           // F-8: a session that survived the grace and was KILLed is not
           // preserved; a TERM-only stop is.
@@ -9126,6 +9552,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return signed;
     };
     /**
+     * Whether the change's creation record declares the delivery metadata
+     * (GH-496): the creation `contract.written` payload reads
+     * `deliveryMetadata: declared`. A change created before the marker carries
+     * none and is never forced to adopt.
+     */
+    const deliveryMetadataDeclaredOf = (ref: string): boolean => {
+      const events = readChangeEvents(ref);
+      if (!events.ok) return false;
+      const capsuleEvents = events.events;
+      return capsuleEvents.some(
+        (event) =>
+          event.kind === "contract.written" && event.payload.deliveryMetadata === "declared",
+      );
+    };
+    /**
      * The history source (DEC-04): the repository's own delivered change
      * contracts, read from their change folders, never from git log. Bounded, and
      * the change being read is excluded because it is not delivered.
@@ -10483,6 +10924,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       obligation: obligationRuntime,
       state: {
         store,
+        // GH-489 PH-02: the resident state-service command family. The lock and
+        // socket live in the verified host root; the snapshot, telemetry and
+        // audit artifacts and the ledger live in the project state root.
+        service: createStateServiceRuntime({
+          buildId: buildTokenOf(injectedBuildIdentity()),
+          primaryRoot: stateDirectory,
+          workspaceId,
+          hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
+          snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+          ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+          migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+          telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          edge: createNodeServiceEdge(),
+          transport: createNodeServiceTransport({
+            root: hostRoot,
+            socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          }),
+          store,
+          unit: `${brand.binaryName}-state.service`,
+          newToken: () => globalThis.crypto.randomUUID(),
+        }),
         repairedBy: "pm",
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.
         newFenceToken,
@@ -11272,7 +11737,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       scope.value.outcome === "unbound"
         ? [UNBOUND_SCOPE_WARNING, ...maintenanceWarnings, ...compositionNotices]
         : [...maintenanceWarnings, ...compositionNotices];
-    return warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    const withWarnings =
+      warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    return serviceDecision.kind === "file"
+      ? withLazyWarning(withWarnings, () => stateStoreUsed, serviceDecision.warning)
+      : withWarnings;
   };
 };
 

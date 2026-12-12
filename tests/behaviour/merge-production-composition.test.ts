@@ -14,15 +14,27 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitMergeSeam } from "@delivery-os/adapters/git";
+import { emitContractDocument, parseContractValue } from "@delivery-os/core";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
+  queueParkRecordKey,
+  readQueueParks,
+  releaseLandedPeakParks,
+  standingPeakPark,
+} from "../../packages/core/src/app/index";
+import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_TRANSACTION_SCHEMA,
+  QUEUE_PARK_RECORD_KIND,
+  type QueueParkRecord,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
 import {
   appendMergeGateVerification,
+  appendMergeTransaction,
   readMergeGateVerifications,
   readMergeTransactions,
   readMergeWaivers,
@@ -1370,6 +1382,655 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
       expect(checkedOut).toBe(false);
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * GH-496 (RFIND-22) — the production `mergeContractAtHead` classification over
+ * the real bounded git seam. Each case plants the contract at the request's own
+ * asserted head and asserts the port's classification (readable/absent and the
+ * three unreadable reasons), never the refusal rendering.
+ */
+describe("GH-496 the production contract read classifies every record arm", () => {
+  const CONTRACT_DIR = "doc/changes/2026-11/2026-11-18--GH-293--delivery-metadata";
+  const CONTRACT_FILE = `${CONTRACT_DIR}/chg-GH-293-contract.yaml`;
+  const REQUEST_TITLE = "feat(GH-293): the declared request title";
+  const SQUASH_TITLE = "feat(GH-293): the declared landing title";
+  const SQUASH_MESSAGE = "The declared landing message.";
+
+  const contractText = (): string => {
+    const value = {
+      schemaVersion: "change.contract.v1",
+      changeRef: MERGE_PROD_REF,
+      revision: 1,
+      generatedBy: "contract set@0.1.0",
+      title: "the delivery metadata probe",
+      kind: "feature",
+      changeType: "feat",
+      deliveryRequest: {
+        title: REQUEST_TITLE,
+        description: "The declared request description.",
+      },
+      squash: { commitTitle: SQUASH_TITLE, commitMessage: SQUASH_MESSAGE },
+      goal: {
+        statement: "the delivery metadata probe",
+        docs: "none",
+        scope: { in: ["the probe"], interfaces: [] },
+        nonGoals: [],
+      },
+      criteria: [{ id: "AC-01", type: "example", statement: "the probe passes" }],
+      facts: [],
+      decisions: { taken: [], openQuestions: [] },
+      proofs: { obligations: [], tests: [] },
+      work: {
+        phases: [
+          {
+            id: "PH-01",
+            title: "Write the probe contract",
+            goal: "the probe lands",
+            criteria: ["AC-01"],
+            paths: ["doc/changes"],
+            steps: [],
+            verify: [],
+            dependsOn: [],
+            handover: { required: false, nextInputs: [] },
+          },
+        ],
+      },
+      flags: { active: [], removed: [], risks: [] },
+    };
+    const parsed = parseContractValue(value);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+    return emitContractDocument(parsed.document);
+  };
+
+  const pullOf = (headSha: string, title: string): Record<string, unknown> => ({
+    number: 301,
+    state: "open",
+    title,
+    head: { ref: MERGE_PROD_BRANCH, sha: headSha },
+    base: { ref: "main-tools" },
+    commits: 1,
+    changed_files: 1,
+    mergeable: true,
+    mergeable_state: "clean",
+  });
+
+  const replyWith =
+    (headSha: string, title: string): MergeProviderReply =>
+    (url) => {
+      if (url.endsWith("/merge")) {
+        return {
+          status: 200,
+          body: { merged: true, sha: "6666666666666666666666666666666666666666" },
+        };
+      }
+      if (/\/pulls\/\d+$/u.test(url)) return { status: 200, body: pullOf(headSha, title) };
+      if (url.includes("/pulls?")) return { status: 200, body: [pullOf(headSha, title)] };
+      if (url.includes("/issues/")) {
+        return {
+          status: 200,
+          body: {
+            number: 293,
+            title: "Engine-first operations",
+            state: "open",
+            labels: [],
+            updated_at: "2026-11-18T09:59:00Z",
+          },
+        };
+      }
+      if (url.includes("/check-runs")) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7001, name: "CI / test", status: "completed", conclusion: "success" },
+              { id: 7002, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
+      if (url.includes("/graphql")) return { status: 200, body: { data: {} } };
+      return { status: 404, body: {} };
+    };
+
+  const plantCiWorkflow = (checkout: string): void => {
+    mkdirSync(join(checkout, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(checkout, ".github", "workflows", "ci.yml"),
+      "jobs:\n  'CI / test':\n    steps: [echo]\n  'CI / lint':\n    steps: [echo]\n",
+    );
+  };
+
+  // A CI runner carries no git identity and may carry no user/system config;
+  // every write in this block supplies one explicitly and isolates config.
+  const GIT_ENV = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "GH-496 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-496 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  };
+  const gitFixture = (checkout: string, args: readonly string[]): string =>
+    execFileSync("git", [...args], { cwd: checkout, encoding: "utf8", env: GIT_ENV }).trim();
+
+  const plantContract = (
+    checkout: string,
+    kind: "readable" | "unparseable" | "over-cap" | "read-failed",
+  ): string => {
+    const fullPath = join(checkout, CONTRACT_FILE);
+    mkdirSync(join(checkout, CONTRACT_DIR), { recursive: true });
+    if (kind === "readable") {
+      writeFileSync(fullPath, contractText(), "utf8");
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else if (kind === "unparseable") {
+      writeFileSync(
+        fullPath,
+        'schemaVersion: "change.contract.v1"\nchangeRef: [unclosed\n',
+        "utf8",
+      );
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else if (kind === "over-cap") {
+      writeFileSync(fullPath, "x".repeat(262_145), "utf8");
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else {
+      const head = gitFixture(checkout, ["rev-parse", "HEAD"]);
+      gitFixture(checkout, [
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${head},${CONTRACT_FILE}`,
+      ]);
+    }
+    gitFixture(checkout, ["commit", "-m", `fixture contract (${kind})`]);
+    return gitFixture(checkout, ["rev-parse", "HEAD"]);
+  };
+
+  const probe = async (
+    kind: "readable" | "absent" | "unparseable" | "over-cap" | "read-failed",
+  ) => {
+    const harness = createMergeProductionHarness({ label: `gh496-contract-${kind}` });
+    plantCiWorkflow(harness.checkout);
+    const headSha = kind === "absent" ? harness.headSha : plantContract(harness.checkout, kind);
+    harness.setReply(replyWith(headSha, REQUEST_TITLE));
+    const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+    expect(dry.exitCode, dry.stderr).toBe(0);
+    const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+    const landing = harness.transportRequests.find(
+      (request) => request.method === "PUT" && request.url.endsWith("/pulls/301/merge"),
+    );
+    const body =
+      landing === undefined
+        ? undefined
+        : (JSON.parse(landing.body ?? "{}") as Record<string, unknown>);
+    return { harness, run, body };
+  };
+
+  test("a present readable contract classifies as declared and lands its squash pair", async () => {
+    const { harness, run, body } = await probe("readable");
+    try {
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(body?.commit_title).toBe(SQUASH_TITLE);
+      expect(body?.commit_message).toBe(SQUASH_MESSAGE);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an absent contract classifies as the compatibility path", async () => {
+    const { harness, run, body } = await probe("absent");
+    try {
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(body?.commit_title).toBe(REQUEST_TITLE);
+      expect(body?.commit_message).toBe("Landed by the delivery lifecycle merge primitive.");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an unparseable contract classifies as unparseable", async () => {
+    const { harness, run } = await probe("unparseable");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=unparseable");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an over-cap contract classifies as over-cap", async () => {
+    const { harness, run } = await probe("over-cap");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=over-cap");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an unreadable record classifies as read-failed", async () => {
+    const { harness, run } = await probe("read-failed");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=read-failed");
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 AC-06 — landing releases the ref's standing peak-window park        */
+/* ------------------------------------------------------------------------- */
+
+const seedPark = (store: StateStorePort, record: QueueParkRecord, token: string): void => {
+  const acquired = store.acquireFence(token);
+  if (!acquired.ok) throw new Error(`park seed fence refused: ${acquired.error.code}`);
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_PARK_RECORD_KIND,
+      recordKey: queueParkRecordKey(record.ref),
+      payload: record as never,
+    });
+    if (!appended.ok) throw new Error(`park seed append refused: ${appended.error.code}`);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+const STANDBY_PARK_REF = "GH-499";
+const PARK_UNTIL = "2026-11-18T10:00:00.000Z";
+
+const peakPark = (ref: string): QueueParkRecord =>
+  createParkRecord({
+    ref,
+    cause: "peak-window",
+    condition: { type: "provider-window", expiresAt: PARK_UNTIL },
+    recheckMs: 60_000,
+    evaluatedAt: "2026-11-18T06:30:00.000Z",
+    recordedAt: "2026-11-18T06:30:00.000Z",
+    providerProfile: "delivery",
+    until: PARK_UNTIL,
+    graceDeadline: "2026-11-18T06:30:20.000Z",
+    windowEnd: PARK_UNTIL,
+    stoppedAt: "2026-11-18T06:30:20.000Z",
+    preservation: "preserved",
+    episodeId: `episode-${ref}`,
+  });
+
+const ownerHoldPark = (ref: string): QueueParkRecord =>
+  createParkRecord({
+    ref,
+    cause: "owner-hold",
+    condition: { type: "preemption" },
+    recheckMs: 60_000,
+    evaluatedAt: "2026-11-18T06:00:00.000Z",
+    recordedAt: "2026-11-18T06:00:00.000Z",
+  });
+
+const parksOf = (store: StateStorePort, ref: string): readonly QueueParkRecord[] => {
+  const read = readQueueParks(store);
+  if (!read.ok) throw new Error(`park read refused: ${read.code}`);
+  return read.records.filter((park) => park.ref === ref);
+};
+
+describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park", () => {
+  test("the merged path releases only the landed ref's peak-window park and admits a later resume", async () => {
+    const harness = createVerifyGatesProductionHarness({ label: "gh495-landed-park-release" });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-peak-seed");
+      seedPark(harness.store, ownerHoldPark(STANDBY_PARK_REF), "fixture-hold-seed");
+      const holdBytes = JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF));
+      expect(
+        standingPeakPark(readQueueParks(harness.store).records, VG_PROD_REF),
+        "the seeded park refuses an admission before the landing",
+      ).toBeDefined();
+
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      expect(envelopeOf(merge).data?.result).toBe("merged");
+
+      // One released transition for the landed ref, keeping the episode fields.
+      const landed = parksOf(harness.store, VG_PROD_REF);
+      expect(landed.map((park) => park.recoveryState)).toEqual(["parked", "released"]);
+      const released = landed.at(-1);
+      expect(released?.episodeId).toBe(`episode-${VG_PROD_REF}`);
+      expect(released?.until).toBe(PARK_UNTIL);
+      // The delivered admission read no longer sees a standing park, and the
+      // released record evaluates as no park.
+      const read = readQueueParks(harness.store);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(standingPeakPark(read.records, VG_PROD_REF)).toBeUndefined();
+      expect(released).toBeDefined();
+      if (released === undefined) return;
+      expect(evaluateParkRecord(released, Date.parse("2026-11-18T07:00:00.000Z")).state).toBe(
+        "none",
+      );
+      // The separate ref's operator hold is byte-unchanged.
+      expect(JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF))).toBe(holdBytes);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the act releases once, is a no-op on a second call, and never releases another cause", async () => {
+    const harness = createVerifyGatesProductionHarness({ label: "gh495-park-act" });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-act-peak");
+      seedPark(harness.store, ownerHoldPark(STANDBY_PARK_REF), "fixture-act-hold");
+      const holdBytes = JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF));
+      const first = releaseLandedPeakParks(harness.store, {
+        ref: VG_PROD_REF,
+        nowIso: "2026-11-18T07:00:00.000Z",
+        fenceToken: "fixture-release-1",
+      });
+      expect(first).toEqual({ ok: true, released: 1 });
+      const second = releaseLandedPeakParks(harness.store, {
+        ref: VG_PROD_REF,
+        nowIso: "2026-11-18T07:00:01.000Z",
+        fenceToken: "fixture-release-2",
+      });
+      expect(second).toEqual({ ok: true, released: 0 });
+      // The operator hold of another ref is never released here.
+      const hold = releaseLandedPeakParks(harness.store, {
+        ref: STANDBY_PARK_REF,
+        nowIso: "2026-11-18T07:00:02.000Z",
+        fenceToken: "fixture-release-3",
+      });
+      expect(hold).toEqual({ ok: true, released: 0 });
+      expect(JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF))).toBe(holdBytes);
+      expect(parksOf(harness.store, VG_PROD_REF).map((park) => park.recoveryState)).toEqual([
+        "parked",
+        "released",
+      ]);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the dry-run, refused and no-park paths append nothing", async () => {
+    const dry = createVerifyGatesProductionHarness({ label: "gh495-park-dry" });
+    try {
+      seedPark(dry.store, peakPark(VG_PROD_REF), "fixture-dry-seed");
+      const before = JSON.stringify(parksOf(dry.store, VG_PROD_REF));
+      const run = await dry.run(["--json", "merge", VG_PROD_REF, "--dry-run"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(JSON.stringify(parksOf(dry.store, VG_PROD_REF))).toBe(before);
+    } finally {
+      dry.dispose();
+    }
+
+    const refused = createVerifyGatesProductionHarness({ label: "gh495-park-refused" });
+    try {
+      seedPark(refused.store, peakPark(VG_PROD_REF), "fixture-refused-seed");
+      const before = JSON.stringify(parksOf(refused.store, VG_PROD_REF));
+      const run = await refused.run(["--json", "merge", VG_PROD_REF]);
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run).error?.code).toBe("merge.state-unverified");
+      expect(JSON.stringify(parksOf(refused.store, VG_PROD_REF))).toBe(before);
+    } finally {
+      refused.dispose();
+    }
+
+    const none = createVerifyGatesProductionHarness({ label: "gh495-park-none" });
+    try {
+      const verify = await none.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      const run = await none.run(["--json", "merge", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(envelopeOf(run).data?.result).toBe("merged");
+      expect(parksOf(none.store, VG_PROD_REF)).toEqual([]);
+    } finally {
+      none.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 RFIND-17 — a failed park release is disclosed, never a failed merge */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-495 RFIND-17 a failed landed-ref park release is disclosed and never fails the merge", () => {
+  test("the merge reports merged, the park stands, and the bounded warning is emitted", async () => {
+    let refuseParkAppends = false;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh495-park-release-failed",
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle, request) => {
+            if (refuseParkAppends && request.kind === QUEUE_PARK_RECORD_KIND) {
+              return {
+                ok: false as const,
+                error: {
+                  code: "state.write.failed",
+                  location: { path: inner.identity.stateDirectory },
+                },
+              };
+            }
+            return inner.append(handle, request);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-failed-release-seed");
+      const before = JSON.stringify(parksOf(harness.store, VG_PROD_REF));
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      // Arm the refusal for the release append only.
+      refuseParkAppends = true;
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      // The landing itself succeeds; the release failure never rewrites it.
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      expect(envelopeOf(merge).data?.result).toBe("merged");
+      // The park stands byte-unchanged, and the failure is disclosed on stderr.
+      expect(JSON.stringify(parksOf(harness.store, VG_PROD_REF))).toBe(before);
+      expect(merge.stderr).toContain("merge.park-release-failed");
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+describe("TC-07 the convergence replay reads by delivery-request identity", () => {
+  const mergedBody = (harness: MergeProductionHarness): Record<string, unknown> => ({
+    number: 301,
+    state: "closed",
+    merged_at: "2026-11-18T09:30:00Z",
+    merged: true,
+    head: { ref: MERGE_PROD_BRANCH, sha: harness.headSha },
+    base: { ref: "main-tools" },
+    merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  });
+
+  const seedTransaction = (harness: MergeProductionHarness, deliveryRequest?: string): void => {
+    const appended = appendMergeTransaction(harness.store, {
+      record: {
+        schema: MERGE_TRANSACTION_SCHEMA,
+        changeRef: MERGE_PROD_REF,
+        result: "landing-unverified",
+        ...(deliveryRequest === undefined ? {} : { deliveryRequest }),
+        replayed: false,
+        landing: { shaOnBase: "unknown", requestState: "unknown" },
+        refresh: { attempts: 0, outcome: "not-attempted" },
+        waiverRefs: [],
+        postLanding: [],
+        recordedAt: "2026-11-18T09:00:00.000Z",
+      },
+      fenceToken: "fixture-replay-identity-seed",
+    });
+    if (!appended.ok) throw new Error(`transaction seed failed: ${appended.error.code}`);
+  };
+
+  test("a recorded deliveryRequest reads the request by number and never issues the open-list merged-truth read", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-by-number" });
+    try {
+      seedTransaction(harness, "301");
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (/\/pulls\/301$/u.test(url)) return { status: 200, body: mergedBody(harness) };
+        // The closed merged list must never be the merged-truth precondition.
+        if (url.includes("state=closed")) return { status: 500, body: {} };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(envelopeOf(run).data?.result).toBe("merged");
+      expect(harness.transportCalls.some((url) => url.includes("state=closed"))).toBe(false);
+      expect(harness.transportCalls.some((url) => /\/merge$/u.test(url))).toBe(false);
+      expect(harness.transportCalls.some((url) => /\/pulls\/301$/u.test(url))).toBe(true);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("the fallback delivered merged read uses the declared 20-entry page limit", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-fallback-limit" });
+    try {
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (url.includes("state=closed")) return { status: 200, body: [] };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(exitOf("merge.request-unresolved"));
+      const closed = harness.transportCalls.filter((url) => url.includes("state=closed"));
+      expect(closed).toHaveLength(1);
+      expect(closed[0]).toContain("per_page=20");
+      expect(closed[0]).not.toContain("per_page=100");
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("a genuine by-number fault reports provider.outage naming operation=github-delivery-request-detail", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-by-number-fault" });
+    try {
+      seedTransaction(harness, "301");
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (/\/pulls\/301$/u.test(url)) return { status: 500, body: {} };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(exitOf("provider.outage"));
+      expect(envelopeOf(run).error?.code).toBe("provider.outage");
+      expect(String(envelopeOf(run).error?.summary)).toContain(
+        "operation=github-delivery-request-detail",
+      );
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-493 RFIND-05 — a definite 4xx landing stays definite through the seam    */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-493 RFIND-05 a definite 4xx landing through the shipped mergeLanding seam", () => {
+  test("a 409 on PUT /pulls/<n>/merge refuses merge.sync-required behind-unconfirmed, appends no transaction, and issues exactly one landing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-definite-4xx" });
+    try {
+      // Seed the freshness precondition with the dry run (which lands nothing),
+      // then make the provider answer a definite 4xx on the landing call. The 409
+      // body is a non-"already merged" message, so the adapter carries the status
+      // to the production seam instead of taking the already-merged read-back.
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      const landingsBefore = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      ).length;
+      expect(landingsBefore).toBe(0);
+      harness.setReply((url) =>
+        url.endsWith("/merge")
+          ? { status: 409, body: { message: "Head branch is not up to date" } }
+          : harness.defaultReply(url),
+      );
+
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      const error = envelopeOf(run).error ?? {};
+      expect(error.code).toBe("merge.sync-required");
+      const summary = String(error.summary ?? "");
+      expect(summary).toContain("evidence=behind-unconfirmed");
+      // A definite refusal is never the indeterminate GH-493 terminal state and
+      // never the declared provider outage identity: dropping httpStatus at the
+      // seam would make this a landing-unverified, which these assertions catch.
+      expect(error.code).not.toBe("merge.landing-unverified");
+      expect(error.code).not.toBe("provider.outage");
+
+      // Exactly one landing reached the transport, at the verified head, and no
+      // transaction was appended for the definite refusal.
+      const landings = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      );
+      expect(landings).toHaveLength(1);
+      expect(landings[0]?.body ?? "").toContain(harness.headSha);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("a control: a 2xx landing without merged truth records exactly one landing-unverified transaction", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-indeterminate-2xx" });
+    try {
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      // A 2xx that does not assert merged truth is the indeterminate landing: the
+      // write may have fired, so exactly one landing-unverified record is
+      // appended and the run refuses merge.landing-unverified.
+      harness.setReply((url) =>
+        url.endsWith("/merge")
+          ? { status: 200, body: { merged: false } }
+          : harness.defaultReply(url),
+      );
+
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(2);
+      const error = envelopeOf(run).error ?? {};
+      expect(error.code).toBe("merge.landing-unverified");
+
+      const landings = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      );
+      expect(landings).toHaveLength(1);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok).toBe(true);
+      if (!transactions.ok) return;
+      expect(transactions.records).toHaveLength(1);
+      expect(transactions.records[0]?.result).toBe("landing-unverified");
+      expect(transactions.records[0]?.deliveryRequest).toBe("301");
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
     }
   });
 });

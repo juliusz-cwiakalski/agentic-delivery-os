@@ -573,7 +573,14 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
       "--path",
       "packages/core/src/state/projection.ts",
     ]);
-    expect({ exit: outcome.exitCode, stderr: outcome.stderr }).toEqual({ exit: 0, stderr: "" });
+    // The landing commits a `commit.telemetry` change-shard record through the
+    // invoking state store, so this command performs a genuine state WRITE. With
+    // no live service the write falls back to the O(1) file path and prints
+    // exactly one warning line (TDR-0090 D6); a read stays silent.
+    expect({ exit: outcome.exitCode, stderr: outcome.stderr }).toEqual({
+      exit: 0,
+      stderr: "no resident state service is live: using the offline O(1) file path\n",
+    });
     const processFinding = dataOf(outcome).processFinding as
       | { category?: string; flag?: string; command?: string }
       | undefined;

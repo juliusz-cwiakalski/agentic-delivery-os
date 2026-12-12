@@ -188,6 +188,10 @@ export const RESERVED_TWO_SEGMENT_CODES = new Set([
   // GH-445 adds the landing-subject refusal identity; it is a kind-first
   // two-segment code, so it joins the exact allowlist with no wildcard.
   "merge.landing-subject-unusable",
+  // GH-496 adds the delivery-metadata refusal identities; both are kind-first
+  // two-segment codes, so the exact allowlist grows by two with no wildcard.
+  "merge.landing-metadata-divergent",
+  "merge.delivery-metadata-unreadable",
   // GH-236 pins the spend read-side identity exactly; it is a two-segment code.
   "spend.telemetry-absent",
   // GH-237 pins the four two-segment queue identities exactly.
@@ -302,6 +306,10 @@ const RESERVED_RECORD_KIND_LITERALS = new Set([
   // schema identifiers, not failure identities.
   "install.migration.plan.v1",
   "install.migration.manifest.v1",
+  // GH-489: the state service protocol version is a wire schema identifier
+  // (`state.protocol.v<N>`), not a failure identity; it takes the same
+  // reserved-schema-name path as the record-kind and payload identifiers above.
+  "state.protocol.v1",
 ]);
 const CODE_FORMAT = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){2,}$/;
 const TABLE_ANNOUNCEMENT_VOCABULARY = "packages/core/src/contracts/provider.ts";

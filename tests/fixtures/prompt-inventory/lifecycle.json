@@ -16,6 +16,8 @@
         "sync <workItemRef>",
         "contract set",
         "contract classify",
+        "jaiship contract show",
+        "deliveryRequest",
         "lint change",
         "preflight <workItemRef>",
         "contract projection",

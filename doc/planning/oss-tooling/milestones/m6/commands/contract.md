@@ -74,9 +74,34 @@ verb reads stdin and none prompts. The global `--json`, `--verbose` and
   owner's answer to a gate, recorded by
   `blockers answer <ref> <item-ref> --flag <flag>`.
 - `contract show` renders the seven sections; `--since-revision` adds the
-  sections written and the classifications recorded after that revision.
+  sections written and the classifications recorded after that revision. Its
+  machine envelope carries `changeType`, `deliveryRequest` and `squash` in both
+  the full arm and the truncated arm, each absent when the contract declares
+  none.
 - `contract ids` prints every identifier with its kind, status, home and
   revision. Neither reader writes a byte.
+
+## Delivery metadata
+
+The optional delivery-facing header keys are emitted after `kind`:
+
+- `changeType` is one of the eleven conventional commit types (`feat`, `fix`,
+  `docs`, `chore`, `test`, `refactor`, `perf`, `build`, `ci`, `style`,
+  `revert`).
+- `deliveryRequest { title, description }` is the pull-request title and body.
+  `title` is one line of at most 100 UTF-16 code units; `description` is
+  non-empty and at most 16 384.
+- `squash { commitTitle, commitMessage }` is the landing title and message.
+  `commitTitle` is one line of at most 100 UTF-16 code units; `commitMessage` is
+  non-empty and at most 16 384.
+
+`deliveryRequest` requires `changeType`, and `squash` requires `deliveryRequest`;
+both dependencies bind in the schema and in the parser. When `changeType` and
+`deliveryRequest` are both stored, `deliveryRequest.title` must parse as a
+conventional header whose type equals `changeType`. A creation `contract set`
+declares `changeType` and `deliveryRequest` and records
+`deliveryMetadata: declared`; `add`, `revise` and `classify` never force
+adoption, and a contract created before this change takes the derived defaults.
 
 Only the contract author writes `proofs`. Any other role is refused
 `change.role.forbidden` with a deterministic mechanical `RFIND-` in the command

@@ -32,6 +32,9 @@ import {
   DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_KIND,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  DISPATCH_LANE_WORKTREE_KEY_PREFIX,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_RECORD_KIND,
   DISPATCH_MAX_ATTEMPT_RECORDS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_NOTE_CHARS,
@@ -41,14 +44,14 @@ import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
-  HARNESS_RUN_OUTCOMES,
-  type DispatchObservedRun,
   type DispatchDivergenceRecord,
   type DispatchHandoverRecord,
   type DispatchLanePushRecord,
   type DispatchLaneRecord,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchLaneWorktreeRecord,
+  type DispatchObservedRun,
   type DispatchSeatBindingEntry,
   type DispatchSeatBindingPayload,
   type DispatchSeatBindingSessionCap,
@@ -58,7 +61,9 @@ import {
   dispatchLanePushRecordKey,
   dispatchLaneRecordKey,
   dispatchLaneSyncRecordKey,
+  dispatchLaneWorktreeRecordKey,
   HARNESS_KINDS,
+  HARNESS_RUN_OUTCOMES,
   SEAT_BINDING_MAX_PAYLOAD_BYTES,
   SEAT_BINDING_MAX_RECORD_ENTRIES,
   SEAT_BINDING_SESSION_GROUP_CAP,
@@ -832,6 +837,103 @@ export const appendDispatchLaneSync = (
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
   return appendLedger(store, fenceToken, DISPATCH_LANE_SYNC_RECORD_KIND, recordKey, record, false);
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 — the append-only lane-worktree record (API-01, AC-01..AC-03).      */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * An absolute machine path with no NUL. The guard refuses a relative path so
+ * the durable provisioning fact can never name an ambiguous location.
+ */
+const isAbsoluteWorktreePath = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.startsWith("/") && !value.includes("\0");
+
+/**
+ * The closed lane-worktree record guard (API-01): the declared member values,
+ * a non-empty ref/repository/attempt identity, known owner facts, a known
+ * harness kind, an absolute worktree path, an optional single-line base ref and
+ * provider profile, and the recorded instant. It carries identifiers and a path
+ * only; no prompt, transcript, diff, or credential can pass.
+ */
+export const isDispatchLaneWorktreeRecord = (
+  value: unknown,
+): value is DispatchLaneWorktreeRecord => {
+  if (!isRecord(value)) return false;
+  if (value.schema !== DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA) return false;
+  if (typeof value.ref !== "string" || value.ref.length === 0) return false;
+  if (typeof value.repository !== "string" || value.repository.length === 0) return false;
+  if (typeof value.attemptId !== "string" || value.attemptId.length === 0) return false;
+  if (!isLaneOwner(value.owner)) return false;
+  if (!(HARNESS_KINDS as readonly string[]).includes(value.harnessKind as string)) return false;
+  if (!isAbsoluteWorktreePath(value.worktreePath)) return false;
+  if (
+    value.baseRef !== undefined &&
+    (typeof value.baseRef !== "string" ||
+      value.baseRef.length === 0 ||
+      /[\r\n]/u.test(value.baseRef))
+  ) {
+    return false;
+  }
+  if (
+    value.providerProfile !== undefined &&
+    (typeof value.providerProfile !== "string" || value.providerProfile.length === 0)
+  ) {
+    return false;
+  }
+  if (!isInstant(value.recordedAt)) return false;
+  return true;
+};
+
+/** Read every lane-worktree record in append order, bounded and verified. */
+export const readDispatchLaneWorktrees = (
+  store: StateStorePort,
+  options: { readonly max?: number } = {},
+): DispatchLedgerRead<DispatchLaneWorktreeRecord> =>
+  readLedger(store, {
+    kind: DISPATCH_LANE_WORKTREE_RECORD_KIND,
+    schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+    keyPrefix: DISPATCH_LANE_WORKTREE_KEY_PREFIX,
+    isRecord: isDispatchLaneWorktreeRecord,
+    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+  });
+
+/**
+ * Append exactly one lane-worktree record under the store fence: append-only
+ * and newest-per-ref (one record per successful provisioning; nothing is
+ * rewritten). A malformed record is refused rather than written, so a second
+ * provisioning append can never hit `state.write.failed`.
+ */
+export const appendDispatchLaneWorktree = (
+  store: StateStorePort,
+  fenceToken: string,
+  record: DispatchLaneWorktreeRecord,
+): DispatchAppendResult<DispatchLaneWorktreeRecord> => {
+  const recordKey = dispatchLaneWorktreeRecordKey(record.ref);
+  if (!isDispatchLaneWorktreeRecord(record)) {
+    return { ok: false, code: "state.write.failed", path: recordKey };
+  }
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_LANE_WORKTREE_RECORD_KIND,
+    recordKey,
+    record,
+    false,
+  );
+};
+
+/** The newest lane-worktree record for the ref, or `undefined` when none exists. */
+export const latestDispatchLaneWorktreeFor = (
+  records: readonly DispatchLaneWorktreeRecord[],
+  ref: string,
+): DispatchLaneWorktreeRecord | undefined => {
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record !== undefined && record.ref === ref) return record;
+  }
+  return undefined;
 };
 
 /* ------------------------------------------------------------------------- */

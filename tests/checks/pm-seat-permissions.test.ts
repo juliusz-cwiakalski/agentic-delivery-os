@@ -83,6 +83,29 @@ const BRANCH_STATE_READS = [
   "git switch *",
 ] as const;
 
+/** Read-only git inspection commands allowed on the PM seat. */
+const READ_ONLY_GIT_INSPECTION = [
+  "git log*",
+  "git diff*",
+  "git show*",
+  "git rev-parse*",
+  "git rev-list*",
+  "git ls-files*",
+  "git worktree list*",
+  "git branch",
+  "git branch --show-current*",
+  "git branch -a*",
+  "git branch --all*",
+  "git branch -r*",
+  "git branch --remotes*",
+  "git branch -v*",
+  "git branch --verbose*",
+  "git branch --contains*",
+  "git branch --merged*",
+  "git branch --no-merged*",
+  "git merge-base*",
+] as const;
+
 const splitFrontmatter = (
   text: string,
 ): { readonly frontmatter: string; readonly body: string } => {
@@ -293,6 +316,37 @@ describe("GH-481 AC-01/AC-02 the PM seat allows the lifecycle and refuses the au
     }
   });
 
+  test("read-only git inspection is allowed, git merge-base follows git merge deny, and sleep is denied", () => {
+    const declared = declaredRules();
+    for (const resource of READ_ONLY_GIT_INSPECTION) {
+      expect(
+        declared.some(
+          (entry) =>
+            entry.action === "shell" && entry.resource === resource && entry.effect === "allow",
+        ),
+        resource,
+      ).toBe(true);
+    }
+    const mergeDenyIndex = declared.findIndex(
+      (entry) =>
+        entry.action === "shell" && entry.resource === "git merge*" && entry.effect === "deny",
+    );
+    const mergeBaseAllowIndex = declared.findIndex(
+      (entry) =>
+        entry.action === "shell" &&
+        entry.resource === "git merge-base*" &&
+        entry.effect === "allow",
+    );
+    expect(mergeDenyIndex).toBeGreaterThanOrEqual(0);
+    expect(mergeBaseAllowIndex).toBeGreaterThan(mergeDenyIndex);
+    expect(
+      declared.some(
+        (entry) =>
+          entry.action === "shell" && entry.resource === "sleep*" && entry.effect === "deny",
+      ),
+    ).toBe(true);
+  });
+
   test("the seat is not denied every shell command", () => {
     const declared = declaredRules();
     expect(declared.some((entry) => entry.action === "shell" && entry.effect === "deny")).toBe(
@@ -422,6 +476,8 @@ describe("GH-481 AC-07 the current truth states the authority and the non-contai
       expect(text.toLowerCase(), name).toContain("role boundary");
     }
     expect(spec).toContain("jaiship merge*");
+    expect(spec).toContain("git merge-base");
+    expect(spec).toContain("sleep*");
     expect(spec).toContain("not a sandbox");
     expect(inventory).toContain("shell policy");
     expect(guide).toContain("not a sandbox");

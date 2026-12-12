@@ -83,6 +83,13 @@ export {
   type SupervisorResult,
   uninstallSupervisor,
 } from "./daemon-supervisor.js";
+// GH-489: the pure state-service supervisor unit renderer (KillMode=process, no
+// PartOf). It imports no state module.
+export {
+  renderStateServiceUnit,
+  type StateServiceUnitInput,
+  stateServiceUnitName,
+} from "./state-service-supervisor.js";
 export {
   boundLastMessage,
   type DispatchAdmission,
@@ -160,15 +167,18 @@ export {
   appendDispatchLane,
   appendDispatchLanePush,
   appendDispatchLaneSync,
+  appendDispatchLaneWorktree,
   appendDispatchSeatBinding,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
   isDispatchLaneRecord,
   isDispatchLaneSyncRecord,
+  isDispatchLaneWorktreeRecord,
   isDispatchSeatBindingPayload,
   isEvidenceClass,
   latestDispatchLaneFor,
+  latestDispatchLaneWorktreeFor,
   latestDispatchSeatBindingFor,
   readDispatchAttempts,
   readDispatchDivergences,
@@ -176,6 +186,7 @@ export {
   readDispatchLanePushes,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
   readDispatchSeatBindings,
   resolveDispatchDivergence,
   writeDispatchAuthority,
@@ -390,6 +401,7 @@ export {
   readQueueRemovals,
   reconcileQueueEntries,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   removeQueueDependency,
   removeQueueEntry,

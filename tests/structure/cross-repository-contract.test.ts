@@ -560,6 +560,10 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-445 adds the landing-subject refusal row; the pre-change snapshot
       // is never edited for an additive row.
       "merge.landing-subject-unusable",
+      // GH-496 adds the two delivery-metadata refusal rows; the pre-change
+      // snapshot is never edited for an additive row.
+      "merge.landing-metadata-divergent",
+      "merge.delivery-metadata-unreadable",
       // GH-434 appends the nine typed working-state rows under one new kind.
       "change.decision.unknown",
       "change.file.diverges",
@@ -593,6 +597,10 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-436 appends the caller-supplied-time refusal row (AC-26); the
       // pre-change snapshot is never edited for an additive row.
       "change.event.time.forbidden",
+      // GH-489 appends the two state-service refusal rows; the pre-change
+      // snapshot is never edited for an additive row.
+      "state.service.unavailable",
+      "state.service.at-seq",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

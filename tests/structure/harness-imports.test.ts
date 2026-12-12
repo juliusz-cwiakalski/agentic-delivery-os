@@ -43,6 +43,8 @@ const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/host/index.ts",
   "packages/adapters/src/session/commit-one-shot.ts",
   "packages/adapters/src/session/index.ts",
+  // GH-489: the synchronous local client bridge to the resident state service.
+  "packages/adapters/src/service/transport.ts",
   "packages/core/src/state/driver/runtime-edge.ts",
   "packages/testkit/src/commit/git-repo.ts",
 ] as const;

@@ -1,8 +1,10 @@
 /**
  * TC-PEAK-005 / TC-PEAK-019 — production-composition arms for the watch
- * precondition (a harness without terminate composes no watch) and an
- * unconfirmed stop (no park is written) through the real
- * `createProductionComposer` (GH-413 F-6, AC-F2-2, AC-F6-4, AC-F9-2).
+ * precondition (a harness without terminate composes no watch) and the
+ * absent-session park (a session already gone parks with
+ * `session-state-not-preserved` and is never a failed attempt) through the real
+ * `createProductionComposer` (GH-413 F-6, AC-F2-2, AC-F6-4, AC-F9-2; GH-495
+ * AC-05, DEC-05).
  */
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -42,11 +44,38 @@ const peakWindowConfig = (extra: string): string =>
       `lane:\n  liveness-interval: 100\n  restart-budget: 3\n  disable-worktrees: true\n${extra}`,
     );
 
+/**
+ * GH-495 AC-05: the absent-session window ends one second after the fixture's
+ * fixed instant with a five-second post-window buffer, so the park's resume
+ * needs a handful of cadence waits (the virtual clock steps past the effective
+ * end) instead of the delivered 60 s buffer's many waits. The window is open at
+ * the observation instant, and the grace fits the derived maximum.
+ */
+const absentSessionConfig = (): string =>
+  `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}`
+    .replace(
+      `      base:
+        tier: build`,
+      `      base:
+        tier: build
+        peakWindows:
+          graceSeconds: 5
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36001, multiplier: 2, bufferBeforeSeconds: 5, bufferAfterSeconds: 5 }`,
+    )
+    .concat("lane:\n  liveness-interval: 1000\n  restart-budget: 3\n  disable-worktrees: true\n");
+
 const withComposition = async (
   label: string,
   config: string,
   body: (harness: ReturnType<typeof createProductionQueueHarness>) => Promise<void>,
-  clock?: { readonly nowMs: () => number; readonly nowIso: () => string },
+  seams?: {
+    readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
+    readonly runCadenceWait?: (cadenceMs: number) => {
+      readonly promise: Promise<void>;
+      readonly cancel: () => void;
+    };
+  },
 ) => {
   const root = makeHarnessHome(label);
   const checkout = makeCheckout(root, "checkout", ORIGIN);
@@ -58,7 +87,7 @@ const withComposition = async (
     label,
     workingDirectory: checkout.directory,
     originUrl: ORIGIN,
-    ...(clock === undefined ? {} : { clock }),
+    ...(seams === undefined ? {} : seams),
   });
   try {
     await body(harness);
@@ -94,18 +123,59 @@ describe("TC-PEAK-005 a terminate-less harness composes no watch and reads itera
   });
 });
 
-describe("TC-PEAK-019 an unconfirmed terminate writes no park in production", () => {
-  test("an opencode session with no matching live identity appends no park", async () => {
-    await withComposition("gh413-prod-unconfirmed", peakWindowConfig(""), async (harness) => {
-      // The window is open (06:00-10:00 UTC) and the harness claims opencode,
-      // but the terminate seam has no live exact identity for the scripted
-      // session, so the stop is unconfirmed and no park is written.
-      expect((await harness.run(["queue", "add", "GH-413", "--json"])).exitCode).toBe(0);
-      await harness.run(["dispatch", "GH-413", "--json"]);
-      const parks = readQueueParks(harness.store);
-      expect(parks.ok).toBe(true);
-      if (!parks.ok) return;
-      expect(parks.records).toHaveLength(0);
-    });
-  });
+describe("TC-PEAK-019 an absent session parks in production and is not a failed attempt", () => {
+  test("an opencode session with no matching live identity appends one not-preserved park", async () => {
+    // GH-495 AC-05: the fixture's run and the composition read one moving clock,
+    // and the cadence wait advances it, so the park's resume reaches the
+    // window end deterministically instead of holding the real timer.
+    const startMs = Date.parse("2026-11-08T10:00:00.000Z");
+    let nowMs = startMs;
+    const seams = {
+      clock: { nowMs: () => nowMs, nowIso: () => new Date(nowMs).toISOString() },
+      runCadenceWait: (cadenceMs: number) => {
+        nowMs += cadenceMs;
+        return { promise: Promise.resolve(), cancel: () => {} };
+      },
+    };
+    await withComposition(
+      "gh413-prod-absent",
+      absentSessionConfig(),
+      async (harness) => {
+        // The window is open (its end is one second past the fixture instant)
+        // and the harness claims opencode, but the terminate seam has no live
+        // exact identity for the scripted session: the session is already
+        // gone, so the window's park is the lane's truth and the collection
+        // failure is not the run's classification.
+        expect((await harness.run(["queue", "add", "GH-413", "--json"])).exitCode).toBe(0);
+        const run = await harness.run(["dispatch", "GH-413", "--json"]);
+        const parks = readQueueParks(harness.store);
+        expect(parks.ok).toBe(true);
+        if (!parks.ok) return;
+        const peakParks = parks.records.filter((park) => park.cause === "peak-window");
+        const parked = peakParks.filter((park) => park.recoveryState === "parked");
+        expect(parked).toHaveLength(1);
+        expect(parked[0]?.preservation).toBe("session-state-not-preserved");
+        expect(parked[0]?.episodeId ?? "").not.toBe("");
+        // No failed attempt names the stop: the refusal arm is the
+        // accepted-by-none shape, which the golden-harness seam covers.
+        const data = run.envelope?.data as
+          | {
+              readonly result?: string;
+              readonly error?: { readonly code?: string };
+              readonly lastMessage?: string;
+              readonly episode?: { readonly preservation?: string };
+            }
+          | undefined;
+        // The delivered episode carries the absent-session classification and
+        // the run is not a failed attempt and names no refused stop.
+        expect(data?.episode?.preservation).toBe("session-state-not-preserved");
+        expect(data?.error?.code ?? "").not.toBe("dispatch.state-unverified");
+        expect(data?.result ?? "").not.toBe("state-unverified");
+        expect(data?.result ?? "").not.toBe("failed");
+        expect(data?.lastMessage ?? "").not.toContain("could not be issued");
+        expect(run.exitCode).not.toBe(2);
+      },
+      seams,
+    );
+  }, 30_000);
 });

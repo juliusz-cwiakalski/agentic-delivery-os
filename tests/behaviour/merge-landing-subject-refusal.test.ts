@@ -385,7 +385,13 @@ describe("TC-REFUSE-001 the command surface still declares no landing-subject in
       const declared = [
         ...new Set([...definition.flags, ...(definition.requiresValue ?? [])]),
       ].sort();
-      expect(declared).toEqual(["--dry-run", "--waive", "--waive-reason", "--waived-by"]);
+      expect(declared).toEqual([
+        "--dry-run",
+        "--reland",
+        "--waive",
+        "--waive-reason",
+        "--waived-by",
+      ]);
     } finally {
       harness.cleanup();
     }

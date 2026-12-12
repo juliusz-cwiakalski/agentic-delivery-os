@@ -1,0 +1,10 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-493"
+revision: 4
+generatedBy: "decisions add@0.1.0"
+receipt:
+  key: "idem-3d1bed59b3895c31ea31148e8a64d67c"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions: []

@@ -1,0 +1,680 @@
+change_id: GH-495
+title: "Dispatch/resume lifecycle: failed spawns poison worktrees, a dead CLI loses the lane record, and a park-edge server death fails parallel lanes"
+branch: fix/GH-495/dispatch-resume-lifecycle
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: "2026-12-11T21:08:39.896Z" }
+  specification: { started: null, completed: "2026-12-11T22:27:40.064Z" }
+  test_planning: { started: null, completed: "2026-12-11T22:27:40.064Z" }
+  delivery_planning: { started: null, completed: "2026-12-11T22:27:40.064Z" }
+  dor_check: { started: null, completed: "2026-12-11T23:05:19.871Z" }
+  delivery: { started: null, completed: "2026-12-12T10:00:42.233Z" }
+  system_spec_update: { started: null, completed: "2026-12-12T10:00:42.233Z" }
+  review_fix: { started: null, completed: "2026-12-12T10:12:11.532Z" }
+  quality_gates: { started: null, completed: "2026-12-12T11:22:30.000Z" }
+  dod_check: { started: null, completed: "2026-12-12T11:48:22.000Z" }
+  pr_creation: { started: null, completed: "2026-12-12T11:46:27.000Z" }
+notes:
+  - text: >-
+      State detection at session start. The GH-495 worktree was a clean
+      detached HEAD at 9b90f3484, equal to the current main-tools
+      tip named by the dispatch brief (the ticket brief cites 296b326, which is
+      the parent commit of the docs-only GH-488 TDR commit now at the tip; no
+      GH-488 work is absorbed). No fix/GH-495 branch, no change folder and no
+      capsule existed. This is a fresh lifecycle start, not a resumed lane.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Milestone is attached. GitHub issue GH-495 carries the existing milestone
+      "M6: Efficient change delivery". Recorded verbatim; no milestone is
+      created, renamed or invented.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Change branch fix/GH-495/dispatch-resume-lifecycle was created from
+      main-tools at 9b90f3484992705b9836ece7837879bca6233449 and checked out.
+      The branch name is declared in this file's branch key and equals the
+      delivery-request source ref a later request will carry.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Scope, from the ticket. Four acceptance outcomes: (1) a failed spawn
+      rolls back its just-created worktree or the next attempt reuses a
+      detached-at-base clean worktree, so a retry loop is never poisoned by its
+      own first attempt; (2) the lane identity and worktree path are recorded
+      atomically before or with provisioning, so a resume after a dead dispatch
+      CLI recovers the lane and worktree from durable state alone; (3) one
+      lane's peak park or session stop cannot terminate another lane's session,
+      the parked lane's outcome is a clean park rather than `failed vacuous`,
+      other lanes continue, and the shared harness server death at the park edge
+      is investigated and sessions are isolated or restored; (4) landing a merge
+      clears any standing park record for the landed ref. Tests cover the
+      busy-fence spawn retry, dead-CLI resume, two-lane park isolation and
+      landed-ref park clear, while every existing dispatch invariant holds
+      (lease-first, no blind retries, no force path).
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Clarify-scope cross-check against the tree at 9b90f3484. Provisioning runs
+      after the lease claim and before any spawn
+      (packages/core/src/app/dispatch.ts, the provisionWorktree port); it
+      creates a DETACHED worktree and, on a post-creation failure, already rolls
+      that worktree back. The reuse decision reads only the newest
+      `dispatch.lane` record and a record is appended only after the session is
+      acquired, so a CLI that dies between worktree creation and acquisition
+      leaves a worktree no record names; the next attempt re-adds at the same
+      path and refuses (`worktree-add-refused`). The lane record requires a
+      non-empty `sessionId`, which is why provisioning cannot record one today.
+      tests/behaviour/dispatch-resume-recovery.test.ts asserts that provisioning
+      appends no lane record; that assertion states the defect and must change.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Park-edge isolation cross-check. Each lane's session is spawned detached
+      into its own process group (packages/adapters/src/host/index.ts
+      createHostSpawnStarter), and terminate signals the group the runtime leads
+      with a direct-pid fallback (packages/cli/src/production.ts
+      productionTerminateTree). The opencode terminate resolves exact identities
+      by session id or the deterministic `ticket-<REF>` title
+      (packages/adapters/src/harness/opencode.ts exactIdentityTargets). The
+      ticket's park-edge server death and the `failed vacuous` classification
+      need reproduction against the composed runtime; the fix must not widen a
+      signal target, must not terminate a sibling session, and must land a
+      parked outcome for the lane that was stopped.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Landed-ref park clear cross-check. `runMergeTransaction` performs the
+      landing through its injected ports and does not touch queue park records;
+      the park records are read and closed through the queue family
+      (readQueueParks, recoverQueueParks; packages/core/src/app/queue.ts and
+      dispatch-peak-pause.ts). A standing un-expired peak park for a landed ref
+      refuses a later resume with `dispatch.resume-parked`, so the merge path
+      needs one park-clearing act for the landed ref.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Out of scope and not absorbed: any authority, permission, merge-policy or
+      decision-policy change; hand-edited events; #486 (state hot path), #488
+      (service TDR), #493 (merge re-land), #496/#497 (contract metadata/prep
+      wave); the resident state-service program itself; and every cloud or
+      private-part surface.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Doc-risk inventory for the system_spec_update deliver step, resolved by
+      @doc-syncer: doc/spec/features/feature-dispatch-engine.md (provisioning
+      record order, lane record state, resume reuse, park clear),
+      doc/spec/features/feature-peak-pausing.md (park-edge session isolation and
+      the clean-park outcome), doc/spec/features/feature-merge-verify-deploy.md
+      (landing clears the standing park),
+      doc/spec/features/feature-scheduling-engine.md (park record clear), and
+      doc/spec/features/feature-harness-adapters.md (terminate targeting and
+      session restore) if their stated behavior changes.
+    type: risk
+    date: "2026-12-11"
+  - text: >-
+      Contract state complete at revision 9 (authored by @contract-author, then
+      two PM-requested corrections). `jaiship lint change GH-495` pass (reached
+      measures, 0 findings, 24 warnings: the ci-mirror hints on `bun test`
+      vectors, the pre-delivery paths disclosure and measure guides);
+      `jaiship preflight GH-495` exit 0 (7 checks, 22 citations, 33 command
+      vectors, 8 obligations, typed-block skipped because the ticket carries no
+      typed block); `jaiship plan validate GH-495` valid, tier full. Shape
+      phased (5 phases). The fold advanced intake -> contract -> preflight ->
+      pre_code_read.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Flags confirmed by the PM through `contract classify GH-495 --confirm
+      contract,thin-coverage,first-of-a-kind,irreversible --role pm` (revision 7,
+      commit 64c46b2ac). `contract` maps packages/core/src/contracts/**,
+      `first-of-a-kind` maps packages/adapters/src/**, `thin-coverage` maps
+      packages/**/src/**, and `irreversible` maps the added
+      `.changeset/gh-495-dispatch-resume-lifecycle-minor.md` under
+      `.changeset/**`. The history/coverage proposals `security`, `data`,
+      `protected-path` are not mapped paths of this diff and stay unconfirmed;
+      no `.jaiship/config.yaml` or `.opencode/**` protected surface is touched,
+      so no owner gate opens. `irreversible` is a classification, not an owner
+      signature.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Contract corrections requested by the PM before the pre-code read. (1)
+      PH-04 declared `packages/cli/src/edge.ts` as a write path, but the merge
+      runtime is built in `packages/cli/src/production.ts` and the edge only
+      passes `options.merge` through; `edge.ts` would have been an unmodified
+      declared path (`change.paths.unmodified`) at the final lint. Revised to
+      drop edge.ts and compose the release act in production.ts. (2) The
+      worktree-record scope said "one record per ref" while the family is
+      append-per-provisioning-success with the newest read; reworded to one
+      append-only family keyed per ref, one immutable record per successful
+      provisioning. No criterion, fact, decision or proof was changed.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Housekeeping disclosure for the reviewer. A read-only `jaiship lint change
+      GH-473` appended one `gate.outcome` event into the GH-473 capsule (a
+      command must never write another change's capsule). The line was swept
+      into the first contract commit bb76e3574 and is removed by commit
+      ed3cdf4af (`chore(GH-495): restore the GH-473 capsule a lint read
+      appended`), so the branch diff against main-tools touches only this
+      change's folder. No event of this change was hand-edited.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      DoR round 1 verdict: NOT_READY (reader pre-code-reader, round 1, verdict
+      fail; Pause Required: no). Record:
+      readiness-review/readiness-iter-1.md. Facets: plan_coverage,
+      cross_artifact_consistency and plan_code_area_coverage FAIL; the other
+      seven PASS. Material findings (5): RFIND-01 the plan omits the exact-surface
+      census files the new record kind and exports change
+      (tests/fixtures/ports/v1-contract-inventory.json,
+      tests/structure/content-inventory.test.ts,
+      tests/fixtures/events/state-additivity-baseline.json, and the two
+      structure suites that compare them); RFIND-02 the phase verify commands run
+      the delivered peer suites, not the declared new TC-04/05/06 files, and no
+      command runs the contract-invariance pin, so four criteria are ungated;
+      RFIND-03 the adoption arm is not separated from the create-path rollback,
+      so a provisioning-step failure after adoption could remove a worktree this
+      change did not create; RFIND-04 the "server surface" predicate is undefined
+      (--standalone is the session's own surface; --server/api is also a client
+      surface), so the exclusion can miss the server or suppress the lane's own
+      stop; RFIND-05 the merge release act's cause scope contradicts itself and
+      could release an owner-hold or liveness-stall park. Useful findings:
+      RFIND-06 (the park-edge investigation is not a recorded fact/decision),
+      RFIND-07 (DEC-07/OQ-01 stale against the confirmed irreversible flag),
+      RFIND-08 (API-01 says immutable while the append is append-per-provisioning),
+      RFIND-09 (test-spec coverage pages omitted), RFIND-10 (the delivered
+      dispatch-stop-* and worktree-seam-house-style suites are not gated).
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Remediation plan for DoR round 1. Reopened `contract` with
+      `jaiship workflow reopen GH-495 contract --reason RFIND-01`; a second
+      pre-code round is earned (5 material findings, ceiling 3). @contract-author
+      revises the contract to absorb RFIND-01..10, then lint/preflight/plan
+      validate re-run and a targeted re-review of the changed sections runs. PM
+      decision on RFIND-02: the ticket's new cases move into existing suites that
+      a declared command already runs
+      (dispatch-peak-isolation.test.ts -> TC-04,
+      dispatch-peak-watch.test.ts -> TC-05,
+      merge-production-composition.test.ts -> TC-06),
+      and `dispatch-contract-invariance.test.ts` becomes a declared command,
+      because the preflight executes every declared command on the base and a
+      command naming a not-yet-created file would fail the preflight. Gating is
+      satisfied by the declared command running the file that carries the case;
+      each case is still red on the base when the coder writes it before the fix.
+      Retro: the contract author's note predicted that new test files cannot be
+      declared commands on the base, but the plan still put every new proof in a
+      new file, so its own gating note and its proofs disagreed.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      DoR round 1 remediation landed at contract revision 27. All ten findings
+      resolved through `review finding resolve` by the contract author: the
+      census files are declared and regenerated in PH-01-S04; the new cases live
+      in existing gated suites; the adoption arm never runs the create-path
+      rollback (with a failed-step-after-adoption case); the server predicate is
+      explicit and the group decision is by the group's contents in every mode.
+      The merge release is `peak-window` only and leaves owner-hold/liveness-stall
+      byte-unchanged; DEC-08 records the park-edge investigation; DEC-07/OQ-01 are
+      aligned to the confirmed flags; the worktree record is append-only
+      (`immutable: false`); the two test-spec pages and the delivered
+      dispatch-stop/worktree-seam suites are gated. One further PM correction:
+      VFACT-24 records that only `per-invocation-private-server` is composed, so
+      the group rule cannot rely on unreachable modes; a group that contains a
+      server-shaped process is narrowed to the exact pid and its non-server
+      members, so a default-mode shared server survives. 14 declared commands,
+      all existing and green on the base (48 vectors ran). lint pass, preflight
+      pass, plan validate valid.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      DoR round 2 verdict: READY (reader pre-code-reader, round 2, verdict
+      pass; no material finding stands). Record:
+      readiness-review/readiness-iter-2.md. All ten round-1 findings are closed
+      by this verdict. Three useful round-2 findings: RFIND-11 (PROOF-07/TC-07
+      red-on-base metadata mismatch), RFIND-12 (TC-06 seeds a peak-window and an
+      owner-hold/liveness-stall park on one ref, which `readQueueParks` refuses
+      as two active parks; the owner-hold case needs its own ref/scenario) and
+      RFIND-13 (PH-02 changes the adapter terminate seam but does not run the
+      delivered `harness-opencode-resume-stream` exact-identity suite). Round 3
+      is not allowed (the round carried no material finding). The PM has the
+      contract author correct the three useful findings before the fold advances
+      to delivery.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      PH-01 landed (record the lane worktree durably and reuse or adopt it).
+      Red captured against the base source with the new contract/ledger family
+      present and the engine/production wiring reverted: TC-01 and TC-07
+      (dispatch-worktree-lifecycle) failed because no `dispatch.lane-worktree`
+      record was appended before the spawn; TC-02
+      (dispatch-production-worktree) failed because the production composition
+      did not adopt or reuse the unrecorded/recorded worktree and refused with
+      `worktree-add-refused`; TC-03 (dispatch-resume-recovery) failed with
+      `dispatch.session.spawn-failed` because the recorded path was not read.
+      Five failing cases, 35 passing. After the change the phase verify is
+      green: `pnpm typecheck` exit 0; the three behaviour suites 63 pass / 0
+      fail; the census command 54 pass / 0 fail; dispatch-contract-invariance
+      23 pass / 0 fail. Phase commit 903499487c0ba53ee14d7afceb2aa7c9ea945b2e;
+      the steps are b7fdeb8f6 (S01), 5606500f3 (S02), 32611cec9 (S04) and
+      df6d9bb32 (S03).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Tool defect encountered in PH-01 (recorded, not absorbed). `jaiship commit
+      GH-495 --from-phase PH-01` refuses `commit.commitlint-failed`: the derived
+      subject `chore(GH-495): Record the lane worktree durably and reuse or
+      adopt it` is sentence-case, which `@commitlint/config-conventional`'s
+      `subject-case` forbids, while `phaseTitleViolation` in
+      `packages/core/src/domain/lint-change.ts` requires a capitalized first
+      word and `derivePhaseCommitMessage` copies the title verbatim. This is the
+      same contradiction GH-473 recorded; the fix is outside this change's
+      declared paths. The phase landed through the primitive's template form
+      `jaiship commit GH-495 --phase delivery` (no hand-composed message, no raw
+      git, no lifecycle completion), and the commit swept the phase's artifacts.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-02 landed (keep the park-edge stop inside its own lane). Red captured
+      before the production/adapter change: the new TC-PEAK-022b case failed with
+      the delivered group signal reaching the shared server (signalled set
+      {900, 901, 950} instead of {900, 901}), and the server-shaped-only case
+      selected the server as a target and reported `terminated: true`. After the
+      change the adapter excludes every server-shaped argv (`service` with
+      `start|restart|status|stop`, or the `api` subcommand) from the
+      exact-identity targets, reports each target's process group and whether
+      that group holds a server, and decides the signal by the group's contents:
+      a clean group gets the group signal it leads with the direct-pid fallback;
+      a group that holds a server gets the exact target pid and its non-server
+      members; a declared `managed-background-service` / `running-server-client`
+      mode signals only the exact client pid. The production process table reads
+      the group id from `/proc/<pid>/stat` field 5 and exposes exact-pid and
+      group signalling primitives. Phase verify is green: `pnpm typecheck` exit
+      0; dispatch-peak-isolation 5 pass / 0 fail; dispatch-peak-standing-park
+      plus worktree-seam-house-style 9 pass / 0 fail; the six dispatch-stop
+      suites 25 pass / 0 fail; harness-opencode-resume-stream 15 pass / 0 fail.
+      Also green: the census command 54 pass / 0 fail, dispatch-contract-
+      invariance 23 pass / 0 fail, and no-shell-dispatch 14 pass / 0 fail. Steps
+      landed as 02a8a007d (S01) and 749444196 (S02); the phase commit is derived
+      by `jaiship commit GH-495 --from-phase PH-02` and its hash is recorded in
+      the follow-up note appended after it.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-02 phase commit e92286daeb42616a0460e33bb4f882a14ce06fe2, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-02` refused
+      `commit.commitlint-failed`: the derived subject `chore(GH-495): Keep the
+      park-edge stop inside its own lane` is sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids, while the
+      phase-title rule requires a capitalized first word — the same
+      contradiction PH-01 and GH-473 recorded. The phase landed through
+      `jaiship commit GH-495 --phase delivery` (no hand-composed message, no raw
+      git, no lifecycle completion), and that commit carried the PH-02 evidence
+      note.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-02 deviation (recorded, accepted). The contract says the group-contents
+      signal decision lives in `packages/cli/src/production.ts`; the coder put
+      the decision in `packages/adapters/src/harness/opencode.ts`'s terminate
+      seam instead, because production's executable-export surface is pinned by
+      `tests/structure/content-inventory.test.ts` and a new exported factory
+      there would fail the `census` gate and require a path outside PH-02's
+      declared scope. `production.ts` still supplies the process table with
+      `pgid` and the `signalPid`/`signalGroup` primitives, and the adapter
+      consumes the group facts (`groupHoldsServer`, `groupPeers`); the
+      observable AC-04 is unchanged, the server is never signalled, a clean
+      group still gets the group signal, and the server-only identity refuses.
+      The phase verify is green (typecheck; peak-isolation 5; standing-park 5;
+      worktree-seam 4; dispatch-stop 25; harness-resume-stream 15).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 landed through S01 (commit aec1d7aa4), S02 (commit 4af28dd02) and S03
+      (commit e4c1481041e913d16429635a376c67629afeb119), each a `jaiship step
+      done` commit. The stop seam now answers a closed absent-session value:
+      `packages/core/src/app/dispatch-peak-pause.ts` declares
+      `DispatchPeakStopAnswer` and parks an absent session with
+      `session-state-not-preserved` under the delivered episode, while an
+      accepted-by-none stop stays `{ confirmed: false }` and appends nothing;
+      `packages/core/src/app/dispatch.ts` carries that answer on
+      `DispatchPeakWatchPorts.stop`; and `packages/cli/src/production.ts`
+      derives it from the terminate facts already returned (nothing matched and
+      nothing reaped is absent; targets reaped with no accepted signal keep the
+      delivered refusal).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 red on the base, captured before S01 with the golden peak scenario
+      (a failing first collection and no matched or reaped target): exit 2,
+      `result: state-unverified`, error `dispatch.state-unverified`, one stop
+      call, zero parks. After S01 the same shape parks once with
+      `session-state-not-preserved`, exactly one episode's stop/parked/park-edge
+      frames and no `resumed`, and the run is not a failed attempt. S02's three
+      cases hold: an absent session parks, a confirmed stop still parks
+      `preserved` with the delivered classification, and an accepted-by-none
+      stop appends no park and keeps `dispatch.state-unverified` (that no-park
+      property stays at the golden-harness seam).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 verify, all exit 0: `pnpm typecheck`; `dispatch-peak-watch` 8 pass /
+      0 fail; `dispatch-peak-production` 2 pass / 0 fail;
+      `dispatch-peak-standing-park` 5 pass / 0 fail; `dispatch-peak-isolation`
+      5 pass / 0 fail. TC-PEAK-019 (production) was the delivered zero-park case
+      and now states the absent-session classification: one `peak-window` park
+      with `preservation: session-state-not-preserved`, the episode fact carrying
+      the same value, and the run not `state-unverified`/`failed`. The
+      production fixture gained the two seams `createProductionComposer` already
+      accepts (`clock`, and a `runCadenceWait` that advances it), so the resume
+      half reaches the effective window end with no real timer; the case's
+      window ends one second past the fixture instant with a five-second buffer
+      so the declared grace fits the derived maximum. This landed after the PM's
+      contract revision 34 added both production paths and PH-03-S03.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 landing friction (recorded, environmental). The shared project state
+      store was contended by the parallel dispatch lanes' lease renewals, each
+      holding `fence.default.lock` while it verifies the multi-megabyte ledger,
+      so `step done` refused `commit.atomic-abort` / `state.lock.busy` many
+      times; every refusal rolled back to the baseline HEAD and left the working
+      tree intact, and S01 landed on the ninth attempt. S02 then refused
+      `change.command.not-allowed` (finding RFIND-28) nine times because the
+      cited `production-worktree` suite timed out its five-second real-git cases
+      under a host load average of 13 to 48; run at load 5 the same suite is 26
+      pass / 0 fail, so the refusal is host load, not a phase defect. S02 and S03
+      landed in quiet windows (load below 7, free fence pre-checked).
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-03 phase commit 405169b2734c02b756b853cc207685d6728002d2, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-03` refused
+      `commit.commitlint-failed`: the derived subject `chore(GH-495): Classify a
+      dead-session park as a clean park; AC-05: ...` is sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids, while the
+      phase-title rule requires a capitalized first word — the same
+      contradiction PH-01, PH-02 and GH-473 recorded. The phase landed through
+      `jaiship commit GH-495 --phase delivery` (messageSource `template`,
+      `atomic: true`, only this pm-notes file staged, the ledger transition
+      `delivery/noOp: true`), after one `commit.atomic-abort` /
+      `state.lock.busy` refusal that rolled back cleanly. This note is left for
+      the next phase commit to carry, as PH-01's and PH-02's follow-up notes
+      were.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-04 landed through S01 (commit 107070e963b3ad675a03a736a56db5a13d50bc64),
+      S02 (commit 30f871ff7930e6fd569c6c0666a0c4c58ad3e231) and S03 (commit
+      475cf555b8e0bfd260ebb61498322a413c3bea86). `releaseLandedPeakParks` in
+      `packages/core/src/app/queue.ts` reads the ref's occupying parks through
+      the delivered `activeParkRecords`, keeps only `cause === "peak-window"`,
+      re-resolves under one fence, appends `releasedParkRecord` for each
+      occupying park through the verified append helper and returns how many it
+      released; an `owner-hold` or `liveness-stall` park is never released, an
+      unoccupied ref appends nothing and a second call is a no-op. It is
+      exported from `packages/core/src/app/index.ts` and
+      `packages/core/src/index.ts`, with the `core/src/app/queue.ts` executable
+      allowance row added in S03. `MergeCommandRuntime` gained the optional
+      `releasePeakParks` act, called only in the `merged` branch (the fresh and
+      replay-merged paths converge there), and the production merge runtime
+      composes it over the store with one fence token; the merge transaction and
+      its ports are untouched.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-04 red on the base: with the release call temporarily disabled, the
+      merged-path case failed exactly on the missing transition (expected
+      `["parked","released"]`, received `["parked"]`); restored immediately.
+      Green after: the merged landing releases only the landed ref's park (the
+      released record keeps the episode fields, `standingPeakPark` returns
+      undefined so a later admission is not refused `dispatch.resume-parked`, and
+      `evaluateParkRecord` answers `none`), the act releases once, is a no-op on
+      a second call and never releases another cause, and the dry-run, refused
+      and no-park paths append nothing. Verify, all exit 0: `pnpm typecheck`;
+      `merge-production-composition` 30 pass / 0 fail; `merge-landing` 17 pass /
+      0 fail; the four-suite `census` and `content-inventory` 12 pass / 0 fail.
+      `jaiship preflight GH-495` is green (4m22s, every cited command exit 0).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-04 attribution retro (recorded). The contract author's `contract
+      revise` commit 210600fde (revision 35) swept the six uncommitted PH-04
+      files — `queue.ts`, `app/index.ts`, `core/index.ts`, `merge.ts`,
+      `production.ts` and `merge-production-composition.test.ts` — into a
+      `docs(GH-495): contract revise` commit, and the PH-03 follow-up pm-notes
+      note rode it too. The step landings are therefore event-only plus the S03
+      allowance row (which S01's commit carried), and the phase commit carries
+      this note. The `releaseLandedPeakParks` allowance row was the revision-35
+      carrier gap: `census` refused `change.command.not-allowed` (RFIND-27) with
+      `core/src/app/queue.ts: undeclared executable export releaseLandedPeakParks`
+      until the row existed. `jaiship lint change GH-495` still names
+      `work.phases[4].paths[0]` unchanged, which is PH-05's spec pages, pending
+      `@doc-syncer`; the admission preflight is green. S03 needed one quiet-window
+      attempt after eight `state.lock.busy` rollbacks from the parallel lanes'
+      lease renewals; no attempt lost work.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-04 phase commit d8b3ad5e684b6bc3c281ff581906b081c7572092, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-04` refused
+      `commit.commitlint-failed` on the derived subject `chore(GH-495): Release
+      a landed ref's standing park; AC-06: ...`: sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids while the
+      phase-title rule requires a capitalized first word (the same contradiction
+      PH-01, PH-02, PH-03 and GH-473 recorded). The phase landed through
+      `jaiship commit GH-495 --phase delivery` on the first attempt
+      (`messageSource: template`, `atomic: true`, only the pm-notes file staged,
+      the ledger transition `delivery/noOp: true`). This note is left for the
+      PH-05 phase commit to carry.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      PH-05 reconciled the seven declared pages through `@doc-syncer` and landed
+      as step commit 7a3af4a1d1ad95502030273a2968e7474efa26d5 (`step done
+      -S01`, role doc-syncer). `feature-dispatch-engine.md` states the durable
+      `dispatch.lane-worktree` record written after provisioning and before the
+      first session, the reuse precedence (newest lane record's path, else the
+      newest worktree record's path) and the adoption arm with its
+      ownership-tracked rollback exemption; `feature-peak-pausing.md` states the
+      lane-scoped, group-content-conservative park-edge stop with the server
+      exclusion and the absent-session park; `feature-merge-verify-deploy.md` and
+      `feature-scheduling-engine.md` state the landed-ref peak-window release and
+      that a peak-window park no longer necessarily stands to its expiry;
+      `feature-harness-adapters.md` states the target rule and the closed stop
+      answers; and the two quality test-specs record the new park-edge isolation,
+      dead-session park and landed-ref release rows.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-05 replaced the contradiction on `test-spec-dispatch-engine.md`: the
+      delivered sentence "an opencode session with no matching live terminate
+      identity appends no park" is now "an opencode session whose live terminate
+      identity is already gone parks with `session-state-not-preserved` (one
+      `peak-window` park, no failed attempt naming the stop)" (GH-495 AC-05,
+      TC-PEAK-019). Doc gates, both green before landing and re-run inside the
+      step preflight: `bun test tests/checks/doc-conformance.test.ts` 76 pass /
+      0 fail; `bash scripts/.tests/test-doc-distribution.sh` reports no drift
+      over 96 in-scope docs with the 7 `.md` and 4 `.yaml` marker self-tests
+      passing. The step commit also carried the PH-04 follow-up pm-notes note
+      (the step commit stages the whole dirty tree), so the PH-04 phase-commit
+      hash is recorded there rather than in the PH-04 phase commit itself.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-05 phase commit 22fe14b2e5992ba1eb2646339de0d17ab15f51f6, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-05` refused
+      `commit.commitlint-failed` on the derived subject `chore(GH-495):
+      Reconcile the five current-truth pages; AC-08: ...`: sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids while the
+      phase-title rule requires a capitalized first word (the same contradiction
+      PH-01, PH-02, PH-03, PH-04 and GH-473 recorded). The phase landed through
+      `jaiship commit GH-495 --phase delivery` on the first attempt
+      (`messageSource: template`, `atomic: true`, only the pm-notes file staged,
+      the ledger transition `delivery/noOp: true`). This note is left for the
+      next commit (review remediation or PH-06) to carry. All five plan phases
+      have now landed; the fold was not advanced beyond the step landings.
+    type: retro
+    date: "2026-12-12"
+  - text: >-
+      Review round 1 FAIL (reader reviewer, round 1, verdict fail; round 2
+      earned by a material finding). One material finding: RFIND-14 — a park-edge
+      stop whose only remaining exact-identity match is server-shaped parks
+      `session-state-not-preserved` instead of refusing, because
+      `exactIdentityTargets` filters the server-shaped match before
+      `reaped = targets.length > 0`, so the composed seam reads
+      `!terminated && !reaped` as absent. It contradicts AC-04/DEC-04 ("a
+      server-shaped-only identity refuses") and the `reaped` meaning ("an
+      exact-identity target was MATCHED"). Two useful findings: RFIND-15 — the
+      `appendDispatchLaneWorktree` result is discarded, so a refused append is
+      silent (the busy-fence interleaving can re-open the poison window without
+      evidence); RFIND-17 — `merge.ts` ignores `releasePeakParks`'s boolean, so a
+      failed release leaves the peak park standing with no evidence. RFIND-16 was
+      withdrawn as a duplicate of 15. The reviewer verified the rest: all named
+      suites green, typecheck clean, range lint PASS (91 commits), lease-first /
+      no blind retry / no force / one typed write, AC-01/02/03/05/06 sound, the
+      PH-02 seam split and clock injection sound, no authority/permission/policy
+      or event changes. PM decision: fix all three, not accept; reopen delivery
+      with `jaiship workflow reopen GH-495 delivery --reason RFIND-14`, coder
+      remediation, doc-syncer re-run if the docs change, then reviewer round 2.
+    type: decision
+    date: "2026-12-12"
+  - text: >-
+      Review round 1 remediation (RFIND-14, RFIND-15, RFIND-17; fold reopened to
+      delivery at e32a5bb76). The code and tests landed in c82c13560, the
+      RFIND-14 resolution commit, which the primitive's whole-tree staging also
+      carried the other two findings' changes in; the three typed resolutions are
+      c82c13560 (RFIND-14, --step PH-02-S01), 4bfed4d16 (RFIND-15, --step
+      PH-01-S02) and b17b5b09e (RFIND-17, --step PH-04-S02). No new phase was
+      opened; all five plan phases remain landed.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-14 (material): `exactIdentityTargets` in
+      `packages/adapters/src/harness/opencode.ts` now returns `{ targets,
+      matched }`, where `matched` counts every process carrying the lane's
+      session id or title INCLUDING a server-shaped one, while the target set
+      still excludes every server-shaped process. `terminate` reports
+      `reaped: matched`, so a server-only match answers `{ terminated: false,
+      escalated: false, reaped: true }`, production composes the unconfirmed
+      answer, and the park edge parks nothing. The `HarnessTerminateResult.reaped`
+      comment already stated the matched semantics, so no contract edit was
+      needed. New case TC-PEAK-022c in `dispatch-peak-isolation.test.ts` seeds
+      only `opencode api --session session-1 --title ticket-GH-239`, asserts
+      `reaped: true`, zero signals, the server alive, and no `peak-window` park.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-15 (useful): `appendDispatchLaneWorktree`'s result is captured in
+      `dispatch.ts` (`laneWorktreeAppendFailed`) and disclosed as the bounded
+      evidence ref `lane-worktree:append-failed`, beside the delivered
+      `lane:append-failed`, in the attempt's reserved disclosure block; a refused
+      append never aborts a valid dispatch the adoption arm can recover. The
+      evidence-ref member is an open bounded string, so no closed vocabulary and
+      no invariance pin changed. New case in `dispatch-worktree-lifecycle.test.ts`
+      refuses only `dispatch.lane-worktree` appends: the dispatch completes, the
+      session spawns in the provisioned worktree, zero worktree records exist,
+      and the attempt carries the ref.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-17 (useful): the merge command reads `releasePeakParks`'s boolean and,
+      on failure, still returns the landed report plus the bounded warning
+      `merge.park-release-failed: the landed ref's peak-window park release did
+      not land; the park stands`, emitted through the delivered envelope warning
+      channel (stderr, redacted). The report is never rewritten and the merge is
+      never failed by the release. New case in
+      `merge-production-composition.test.ts` refuses only the release append:
+      merge exit 0, `result: merged`, the seeded park byte-unchanged, and the
+      warning on stderr.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Remediation verify, all exit 0: `pnpm typecheck`;
+      `dispatch-peak-isolation` 6 pass / 0 fail; `dispatch-peak-standing-park`
+      5 / 0; `worktree-seam-house-style` 4 / 0; the six `dispatch-stop` suites
+      25 / 0; `harness-opencode-resume-stream` 15 / 0;
+      `dispatch-worktree-lifecycle` 10 / 0; `dispatch-contract-invariance` 23 / 0;
+      `dispatch-resume-recovery` 5 / 0; `merge-production-composition` 31 / 0;
+      `merge-landing` 17 / 0. `jaiship review finding list GH-495` now reports
+      RFIND-14, RFIND-15 and RFIND-17 resolved (the settled state follows the
+      next review round's verdict).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Review remediation docs reconciled (narrow doc-syncer pass). The six pages
+      state the two new disclosures and the corrected semantics:
+      `feature-dispatch-engine.md` names `lane-worktree:append-failed` in the
+      reserved evidence block and corrects the count to six disclosures / ten of
+      sixteen; `feature-merge-verify-deploy.md` states the bounded
+      `merge.park-release-failed: ...` warning with the merge still `merged` and
+      the park standing; `feature-peak-pausing.md` and
+      `feature-harness-adapters.md` state the server-only exact-identity match
+      reports `reaped: true` with no signal and is the unconfirmed stop, not an
+      absent session; the two quality test-specs gain TC-PEAK-022c, the worktree
+      append-refusal disclosure and the landed-ref release-failure row.
+      `doc-conformance` 76/0; `test-doc-distribution.sh` no drift, 96 in-scope
+      docs.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Review round 2 PASS (reader reviewer, round 2; verdict recorded
+      f5faa56ae). RFIND-14, RFIND-15 and RFIND-17 are closed; no new finding was
+      raised; definition of done met. The reviewer re-attacked the changed
+      surfaces: `dispatch-parity-stall-loop` 32/0 on the `reaped` change, the
+      exact-identity/group decision unchanged and green, the merge warning on
+      stderr with clean JSON stdout, the docs/test-spec rows current, and the
+      full gate set green (typecheck; 47/0, 41/0, 25/0, 36/0, 153/0, parity 32/0);
+      range lint PASS (103 commits). Observations, not findings: the reserved
+      block's pre-existing `seat-binding:append-failed` means the true max is
+      eleven, not ten (GH-422, doc-only, harmless); the remediation code landed
+      in c82c13560 via whole-tree staging (documented); the stale GH-495
+      dispatch lane (PID 32301) holds the shared cli fence and caused the
+      transient `state.lock.busy` (environment, not a change defect). Record:
+      code-review/review-iter-2.md.
+    type: decision
+    date: "2026-12-12"
+  - text: >-
+      Gates state. The first aggregate `pnpm check` (head 27dfc2b8) failed on
+      four genuine assertions, all from two PM-notes content defects: the
+      absolute worktree path at note line 8 tripped the privacy-literal scan
+      (TC-PRIVACY-020, cascading to two TC-WIRE-002 cases) and the missing
+      required `phases` key tripped TC-LINT-007. The PM replaced the absolute
+      path with a relative description and added the eleven canonical phase
+      entries (all null, matching the delivered corpus shape); the fast confirm
+      was 70/0. The full aggregate re-run (head 780c9989) is green: 15485 pass /
+      0 fail / 4 pre-existing skip across 1851 files, battery 1658 s, wall
+      28m30s. Range lint gate on 780c9989: PASS, 108 commits in range, 0
+      offending, mode none, commitlint node_modules/.bin/commitlint
+      (repository-local), merge-base 9b90f3484, head 780c9989. Doc distribution:
+      no drift, 96 in-scope docs. No timeout was reported as a pass.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PR-open and DoD. The base advanced during delivery (GH-474/GH-486/GH-489
+      landed on main-tools); the sync merged c3d658ed7 as 1fc0a38ea (clean, no
+      conflict), the local dist was rebuilt for the new
+      `@delivery-os/adapters/service` subpath, the 11 key suites passed 148/0 on
+      the merged head, and the range lint passed on 1fc0a38ea (110 commits, 0
+      offending). PR #502 is open:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/502
+      (base main-tools, head 1fc0a38ea48559e12155fd33e88b8c9249e78d5e,
+      mergeable MERGEABLE, createdAt 2026-12-12T11:46:27Z). `jaiship brief change
+      GH-495` reports no open items, all findings closed (definition of done
+      met), plan valid, and the flags contract/thin-coverage/first-of-a-kind met
+      with `irreversible` carrying an advisory sign-off gap (no protected surface;
+      the verify-gates owner gate is absent). The pm-notes phases are completed
+      from the ledger so lifecycle-finalization reads 11/11. The first
+      `verify gates` read was ci-pending and saw the all-null phases; after this
+      commit and push, one lifecycle CI read on the new head is the final
+      evidence. The CEO verifies and merges; this delivery stops at PR-open.
+    type: info
+    date: "2026-12-12"

@@ -86,7 +86,10 @@ const main = (): number => {
   };
   walk(schema, "$");
 
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  // GH-496 (RFIND-29): the delivery bounds are declared in UTF-16 code units,
+  // the unit the parser counts, so the schema's character-class bounds are
+  // evaluated per code unit exactly as the test and the parser do.
+  const ajv = new Ajv2020({ allErrors: true, strict: false, unicodeRegExp: false });
   const validate = ajv.compile(schema) as ValidateFunction;
 
   let validCount = 0;

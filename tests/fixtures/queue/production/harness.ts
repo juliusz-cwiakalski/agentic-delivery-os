@@ -271,6 +271,20 @@ export type ProductionQueueHarnessOptions = {
     ms: number,
     reason: "claim-fence" | "tracker-ladder" | "terminate-grace",
   ) => Promise<void>;
+  /**
+   * GH-495 AC-05: the one moving clock the composition and every run read, so a
+   * peak-park resume reaches its window end deterministically. Absent keeps the
+   * delivered fixed instant `2026-11-08T10:00:00.000Z`.
+   */
+  readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
+  /**
+   * GH-495 AC-05: the injected cadence wait. A fixture advances the same clock
+   * by the waited amount, so the resume half never holds the real timer.
+   */
+  readonly runCadenceWait?: (cadenceMs: number) => {
+    readonly promise: Promise<void>;
+    readonly cancel: () => void;
+  };
 };
 
 const resolvingCredentials: CredentialPort = {
@@ -316,6 +330,14 @@ export const createProductionQueueHarness = (
     gitCalls.push({ file, args });
     return { stdout: "", stderr: "git is not available in this suite", status: 1, timedOut: false };
   };
+  /**
+   * GH-495 AC-05: the one clock the composition and every run read, so an
+   * injected moving clock advances both. Absent keeps the delivered instant.
+   */
+  const clock = options.clock ?? {
+    nowMs: () => Date.parse("2026-11-08T10:00:00.000Z"),
+    nowIso: () => "2026-11-08T10:00:00.000Z",
+  };
   const program = createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     environment: {
@@ -331,10 +353,8 @@ export const createProductionQueueHarness = (
       ...(options.originUrl === undefined ? {} : { originUrl: options.originUrl }),
     },
     dispatchDelay: options.dispatchDelay ?? (async () => {}),
-    clock: options.clock ?? {
-      nowMs: () => Date.parse("2026-11-08T10:00:00.000Z"),
-      nowIso: () => "2026-11-08T10:00:00.000Z",
-    },
+    clock,
+    ...(options.runCadenceWait === undefined ? {} : { runCadenceWait: options.runCadenceWait }),
     harnessSpawnRunner: spawnRunner,
     harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
     credentials: resolvingCredentials,
@@ -381,7 +401,7 @@ export const createProductionQueueHarness = (
     runOrdinal += 1;
     const exitCode = await runCli(argv, streams, {
       brand,
-      clock: { now: () => Date.parse("2026-11-08T10:00:00.000Z") },
+      clock: { now: () => clock.nowMs() },
       newRunId: () => `run-gh273-${String(runOrdinal)}`,
       secrets: [],
       program,

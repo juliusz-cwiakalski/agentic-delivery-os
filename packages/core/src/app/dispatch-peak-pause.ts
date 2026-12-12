@@ -46,9 +46,30 @@ export const standingPeakPark = (
 export type DispatchPeakObservation =
   | { readonly outcome: "none" }
   | { readonly outcome: "already-parked" }
+  /**
+   * A stop that did not happen — an accepted-by-none stop, a failed signal, or
+   * an absent terminate capability. It is not an episode, so it parks nothing.
+   */
   | { readonly outcome: "unconfirmed" }
   | { readonly outcome: "parked"; readonly park: QueueParkRecord }
   | { readonly outcome: "refused"; readonly code: string };
+
+/**
+ * The closed stop answer the park seam consumes (GH-495 DEC-05).
+ *
+ * It separates a session that was already gone from a stop that did not
+ * happen: `session-state-not-preserved` and `preserved` are stops that ran, an
+ * absent session is nothing to signal (the session already ended, and its
+ * collection already failed), and `confirmed: false` is a stop that was not
+ * issued — a target set that existed but accepted no signal, a failed
+ * collection of the targets, or a harness without the capability. An absent
+ * session is never collapsed into `confirmed: false`: it parks the lane, while
+ * an unconfirmed stop parks nothing.
+ */
+export type DispatchPeakStopAnswer =
+  | QueueParkPreservation
+  | { readonly confirmed: false }
+  | { readonly absent: true };
 
 /**
  * Observe one lane at one instant (F-1, F-3, AC-F1-1, AC-F3-1, AC-F3-3):
@@ -58,6 +79,10 @@ export type DispatchPeakObservation =
  * - a stop carries the composed grace (the smallest of the remaining profile
  *   grace, the delivered kill grace, and the time to the effective window end)
  *   to the one delivered terminate seam;
+ * - a stop answer that reports an absent session is the window's park — the
+ *   session was already gone, so the episode is recorded with
+ *   `session-state-not-preserved` and no failed attempt — while an unconfirmed
+ *   stop parks nothing and keeps observing;
  * - `runPeakWatch` appends the complete watcher-shaped park frame so the
  *   delivered projection emits exactly one `stop`, one `parked`, and one
  *   `park-edge`.
@@ -79,7 +104,7 @@ export const observeDispatchPeak = async (input: {
     readonly handle?: HarnessSessionHandle;
     readonly sessionId?: string;
     readonly graceMs: number;
-  }) => Promise<QueueParkPreservation | { readonly confirmed: false }>;
+  }) => Promise<DispatchPeakStopAnswer>;
   readonly appendPark: (record: QueueParkRecord) => boolean;
 }): Promise<DispatchPeakObservation> => {
   if (standingPeakPark(input.parks(), input.ref) !== undefined) {
@@ -106,9 +131,9 @@ export const observeDispatchPeak = async (input: {
     0,
     Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs),
   );
-  let preservation: QueueParkPreservation | { readonly confirmed: false };
+  let answer: DispatchPeakStopAnswer;
   try {
-    preservation = await input.stop({
+    answer = await input.stop({
       ...(input.handle === undefined ? {} : { handle: input.handle }),
       ...(decision.sessionId === undefined ? {} : { sessionId: decision.sessionId }),
       graceMs,
@@ -116,7 +141,18 @@ export const observeDispatchPeak = async (input: {
   } catch {
     return { outcome: "refused", code: "dispatch.state-unverified" };
   }
-  if (typeof preservation !== "string") {
+  // DEC-05: an absent session is the window's own park. The session was already
+  // gone when its window opened, so nothing was signalled and its collection
+  // failure is never the run's classification; the closed preservation value is
+  // `session-state-not-preserved`, which the delivered resume routing sends to
+  // the interrupted-lane recovery.
+  const preservation: QueueParkPreservation | undefined =
+    typeof answer === "string"
+      ? answer
+      : "absent" in answer && answer.absent === true
+        ? "session-state-not-preserved"
+        : undefined;
+  if (preservation === undefined) {
     // No confirmed terminate: never append a park for a stop that did not
     // happen. The watcher keeps observing and renewing so the next
     // observation retries under the occupancy rule.

@@ -156,6 +156,16 @@ export type { SpendCommandRuntime } from "./spend.js";
 export { createSpendCommandDefinition } from "./spend.js";
 export type { StateCommandRuntime } from "./state.js";
 export { createStateCommandDefinition } from "./state.js";
+export {
+  renderStateServiceHuman,
+  runStateServiceCommand,
+  type StateServiceCommandRuntime,
+  type StateServiceMigrateData,
+  type StateServiceStartData,
+  type StateServiceStatsData,
+  type StateServiceStatusData,
+  type StateServiceStopData,
+} from "./state-service.js";
 export type { StatusCommandRuntime } from "./status.js";
 export { createStatusCommandDefinition } from "./status.js";
 export { createSyncCommandDefinition, type SyncCommandRuntime } from "./sync.js";

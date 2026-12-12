@@ -181,7 +181,9 @@ describe("TC-LAND-004 already-merged is success only after merged-truth read-bac
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("provider.payload.invalid");
-    expect(result.httpStatus).toBe(405);
+    // A landed-but-unverified attempt must not be read as a definite refusal, so no status is carried.
+    expect(result.httpStatus).toBeUndefined();
+    expect(result.detail).toBe("GitHub landing read-back did not observe merged truth");
     expect(Object.hasOwn(result, "value")).toBe(false);
     expect(mergeRequests(transport)).toBe(1);
     expect(transport.requests).toHaveLength(2);
@@ -195,7 +197,9 @@ describe("TC-LAND-005 a refusal alone is never success", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("provider.payload.invalid");
-    expect(result.httpStatus).toBe(409);
+    // A landed-but-unverified attempt must not be read as a definite refusal, so no status is carried.
+    expect(result.httpStatus).toBeUndefined();
+    expect(result.detail).toBe("GitHub landing read-back did not observe merged truth");
     expect(mergeRequests(transport)).toBe(1);
   });
 });

@@ -9,6 +9,7 @@
  * delivery-bound (GAP-15).
  */
 import type { OwnerGateClass, OwnerGateSlaComparator } from "./owner-gate-sla.js";
+import type { MergeLandingStatusClass } from "./ports.js";
 import type { VerifyGateCitation, VerifyGateVerdict } from "./verify-gates.js";
 
 /** The five reserved built-in gate ids in shipped order (DEC-2, DEC-9). */
@@ -285,6 +286,12 @@ export type MergeTransactionRecord = {
   readonly changeRef: string;
   readonly result: MergeTransactionResult;
   readonly squashSha?: string;
+  /**
+   * The landed delivery request's provider entity id (GH-493 API-02). Optional
+   * and additive: it is written by every merged, landing-unverified and
+   * convergence-replay landing attempt, and a record without it stays valid.
+   */
+  readonly deliveryRequest?: string;
   readonly replayed: boolean;
   readonly landing: MergeLandingEvidence;
   readonly refresh: MergeRefreshEvidence;
@@ -417,6 +424,18 @@ export const MERGE_MAX_REF_CHARS = 120 as const;
 /** Gate-set identity id list cap. */
 export const MERGE_MAX_GATE_SET_IDS = 64 as const;
 
+/** The bounded merged-request fallback page limit (GH-493 API-04). */
+export const MERGE_MERGED_READ_FALLBACK_LIMIT = 20 as const;
+
+/**
+ * Classify a parsed landing HTTP status into the definite/indeterminate
+ * vocabulary (GH-493 API-03). The rule is status-class based: a 4xx response is
+ * a definite provider refusal (401/403 keep their separate credential identity
+ * at the seam); every other class is an indeterminate landing.
+ */
+export const mergeLandingStatusClass = (status: number | undefined): MergeLandingStatusClass =>
+  status !== undefined && status >= 400 && status < 500 ? "definite" : "indeterminate";
+
 /** The declared `merge.gate.<gate-id>.failed` family prefix (DEC-7, NFR-8). */
 export const MERGE_GATE_ERROR_PREFIX = "merge.gate." as const;
 /** The declared `merge.gate.<gate-id>.failed` family suffix. */
@@ -521,6 +540,10 @@ export type MergeRequestRefusalReason = (typeof MERGE_REQUEST_REFUSAL_REASONS)[n
  * the normalized result still violates a rule the normalization does not repair
  * (a single trailing full stop, an emptied description). No title bytes and no
  * title-derived count ride with it.
+ *
+ * GH-496: a declared `squash.commitTitle` or `deliveryRequest.title` must read
+ * `unchanged` through the landing header evaluator, or the merge refuses this
+ * identity with `residual-non-conforming`; a declared value is never normalized.
  */
 export const MERGE_LANDING_SUBJECT_REFUSAL_REASONS = [
   "prefix-over-budget",
@@ -529,6 +552,33 @@ export const MERGE_LANDING_SUBJECT_REFUSAL_REASONS = [
 ] as const;
 export type MergeLandingSubjectRefusalReason =
   (typeof MERGE_LANDING_SUBJECT_REFUSAL_REASONS)[number];
+
+/**
+ * The one closed reason of the `merge.landing-metadata-divergent` refusal
+ * (GH-496, DEC-04): the provider-asserted request title differs from the
+ * contract's `deliveryRequest.title` after the landing subject's own whitespace
+ * normalization. The request record is never rewritten to repair it.
+ */
+export const MERGE_LANDING_METADATA_DIVERGENT_REASONS = ["title-mismatch"] as const;
+export type MergeLandingMetadataDivergentReason =
+  (typeof MERGE_LANDING_METADATA_DIVERGENT_REASONS)[number];
+
+/**
+ * The three closed reasons of the `merge.delivery-metadata-unreadable` refusal
+ * (GH-496, DEC-04): a present contract record whose bytes could not be read,
+ * could not be parsed as the contract, or exceed the contract's byte cap. An
+ * absent record is the compatibility path, never this refusal.
+ */
+export const MERGE_DELIVERY_METADATA_UNREADABLE_REASONS = [
+  "read-failed",
+  "unparseable",
+  "over-cap",
+] as const;
+export type MergeDeliveryMetadataUnreadableReason =
+  (typeof MERGE_DELIVERY_METADATA_UNREADABLE_REASONS)[number];
+
+/** The contract-record byte cap the merge's bounded read honours (GH-496): 256 KiB. */
+export const MERGE_CONTRACT_RECORD_MAX_BYTES = 262_144 as const;
 
 /** The one declared resolution source (F-1 step 5). */
 export const MERGE_RESOLUTION_SOURCES = ["declared-at-head"] as const;

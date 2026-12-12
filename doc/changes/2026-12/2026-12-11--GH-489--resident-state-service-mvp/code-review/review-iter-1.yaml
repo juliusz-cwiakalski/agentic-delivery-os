@@ -1,0 +1,129 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-489
+branch: feat/GH-489/resident-state-service-mvp
+status: FAIL
+summary: >-
+  The resident state service MVP is broadly implemented and its 16 behaviour
+  suites and the error-table checks pass, but the production start path is not
+  exercised by any test and is wrong in two material ways. First,
+  runForeground always runs migrateShard and then loadStateServiceShard, so the
+  in-memory shard is built from a snapshot whose synthetic __snapshot seed
+  records drop the original record kinds and history; readRecords, the
+  workflow/queue/lease/park folds, status.records and cross-restart replay are
+  all wrong once any history exists (AC-12/AC-14/AC-15). Second, migrateShard
+  fully re-verifies the whole ledger on every start, so restart is O(history)
+  and not bounded by the snapshot (AC-04). Three useful observations cover the
+  in-memory-edge measurement over-claim, the unwired service fold surface, and
+  partial gating-write audit. The out-of-scope disclosures (six-field WAL and
+  sidecar migration as TDR-0090 DEC-08/DEC-09 errata) are correctly recorded
+  and no out-of-scope ticket or authority/decision-policy change was absorbed.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 3
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: RFIND-26
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/state/service/wal.ts:325
+    message: >-
+      runForeground always migrate-writes a snapshot then loadStateServiceShard
+      reads only synthetic __snapshot seeds (one per key, original kinds lost);
+      readRecords returns __snapshot records, the four folds omit all
+      pre-snapshot history, status.records is wrong, and a replay of a
+      pre-snapshot append lands a duplicate. Reproduced: queue fold returns
+      refs:[] and readRecords returns kind __snapshot after a snapshot reload;
+      queue.ts then reads them as torn. AC-12/AC-14/AC-15 fail in production
+      while TC-12/TC-14/TC-15 build engines from real records and pass.
+    suggestion: >-
+      Preserve enough to reconstruct folds/records at restart (seed with the
+      real record kinds and history, or store fold state / records in the
+      snapshot), or load the full ledger into the in-memory shard at start and
+      use the snapshot only to bound the suffix read; add a test that drives the
+      composed runForeground/loadStateServiceShard path and asserts
+      readRecords, folds, status.records and cross-restart replay.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-27
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/service-main.ts:270
+    message: >-
+      migrateShard runs on every start and unconditionally reads and fully
+      verifies the whole ledger (loadVerifiedStateServiceEngine) before the
+      snapshot-freshness check, so restart cost is O(history): measured ~0.75s
+      at 50k records and ~3.2s at 200k versus AC-04's <1s bounded by snapshot.
+      TC-04 measures only loadStateServiceShard, never the composed start.
+    suggestion: >-
+      Gate the full verify on snapshot absence/staleness (e.g. compare ledger
+      byte size to snapshot.byteOffset) and let loadStateServiceShard verify
+      only the suffix; add a test through the composed start that meets the
+      AC-04 bound on a large ledger.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-28
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-service-write-ack.test.ts:29
+    message: >-
+      TC-01/TC-03 run on the single-threaded in-memory edge (sync is a counter,
+      now() a monotone counter), so they measure neither a real fsync nor real
+      multi-process concurrency; measurements.md/nonfunctional.md present the
+      2.396ms ack p99 "with one fsync per batch" and "twenty concurrent clients"
+      as reference-host disk measurements the tests do not perform.
+    suggestion: >-
+      Measure through the real NodeServiceEdge fsync path and with real
+      concurrent socket clients (or state the recorded numbers are in-memory
+      routing latency, not disk measurements) before claiming AC-03 on the
+      reference host.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-29
+    severity: medium
+    confidence: high
+    category: coverage
+    location: packages/core/src/state/service/client.ts:286
+    message: >-
+      client.foldAt is wired into no production CLI/MCP consumer; queue.ts and
+      the other read paths still fold locally from store.readRecords, and no
+      test drives the composed runForeground start. AC-15's "the client asks
+      the service for each fold instead of folding it" is proven only at the
+      client/engine unit level.
+    suggestion: >-
+      Route the workflow/queue/lease/park read paths through the service fold
+      surface when the store is service-backed, and prove it with a composed
+      test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-30
+    severity: medium
+    confidence: medium
+    category: security
+    location: packages/core/src/state/service/server.ts:320
+    message: >-
+      The gating-write identity audit records only append/appendBatch and
+      replaceDocument; salvage, repairTornTail and ensureStoreArtifact mutate
+      durable state with no identity record, so AC-13 is only partially covered
+      (TC-13 checks an append only).
+    suggestion: >-
+      Emit one identity record for every durable-mutating admin operation, or
+      record in the contract that only the append/replace paths are gating
+      writes.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-12T00:00:00Z
+next_step: RETURN_TO_DELIVERY

@@ -229,6 +229,11 @@
       "reason": "Pins the delivered persisted name(s) projectKey, repoKey through repos-list-contract.test.ts (zero-rename fence; persisted-name-pin)."
     },
     {
+      "path": "tests/behaviour/state-service-routing.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered root-resolution name projectRoot through state-service-routing.test.ts when it builds the service backend for the resolved shard (zero-rename fence; persisted-name-pin)."
+    },
+    {
       "path": "tests/behaviour/verify-gates-members-bounds.test.ts",
       "category": "persisted-name-pin",
       "reason": "Pins the delivered persisted name(s) repoKey through verify-gates-members-bounds.test.ts (zero-rename fence; persisted-name-pin)."

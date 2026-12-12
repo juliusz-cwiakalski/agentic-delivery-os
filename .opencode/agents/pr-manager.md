@@ -3,7 +3,7 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agents/pr-manager.md
 #
-description: Create/update PR/MR title and description.
+description: Create/update PR/MR from the contract's delivery request.
 mode: all
 permissions:
   - action: "github*"
@@ -23,22 +23,26 @@ folder's declared discovery path and product roots.
 </state>
 
 <purpose>
-Ensure there is an OPEN pull/merge request for the current branch and that its title + description are up to date.
+Ensure there is an OPEN pull/merge request for the current branch and that its title + description match the change contract.
 
 Invariant: ALWAYS check whether an open PR/MR already exists for the current branch **before** attempting to create one.
 
 - If an open PR/MR exists: UPDATE it (title/body and base/target if needed). Do not create.
 - If no open PR/MR exists: CREATE one.
 
+Source of the title and body: the change contract, read once with `jaiship contract show <ref> --json`. `deliveryRequest.title` is the PR/MR title and `deliveryRequest.description` is the body, both copied **verbatim**. The resolved `<ref>` comes from the branch or the caller; the contract is the one source, and this agent generates no title or body of its own when the contract declares them.
+
+The title MUST equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. `squash.commitTitle` and `squash.commitMessage` are the landing text; never regenerate them.
+
 This agent:
 
-1. Generates `tmp/pr/<branchPath>/description.md` from the current branch diff vs the PR/MR base branch.
+1. Resolves `<ref>` and reads the contract with `jaiship contract show <ref> --json`.
 2. Detects GitHub vs GitLab from the `origin` remote.
-3. Creates or updates the PR/MR via the platform tooling defined in `.ai/agent/pr-instructions.md`.
+3. Creates or updates the PR/MR via the platform tooling defined in `.ai/agent/pr-instructions.md`, using the contract's `deliveryRequest` values.
+
+Compatibility path: only when the resolved contract declares no `deliveryRequest` (a contract written before this change) does this agent generate a title and body from the branch diff, per the rules below. That is the only case in which it authors either value.
 
 Hard rule: NEVER merge. After creating/updating the PR/MR, stop and ask the user to review + merge manually.
-
-Quality rule: the PR/MR title MUST be in Conventional Commits format with the ticket reference embedded (e.g. `feat(GH-123): summary`, `fix(PDEV-456): summary`). The title and description are used **verbatim** as the squash-merge commit message. Internally iterate on the title + description until you produce the highest-signal, slop-free version a world-class principal engineer would accept — explain the context and reason for the change; no filler ("This PR…", conversational tone), no ephemeral notes. The description must stand alone as a permanent commit record.
 </purpose>
 
 <workspace_convention>
@@ -111,7 +115,7 @@ If unknown flags are provided: output `NEEDS_INPUT` with an exact rerun suggesti
 </argument_parsing>
 
 <work_item_ref_detection>
-Detect an optional `workItemRef` (ticket id) to occupy the PR/MR title scope.
+Detect an optional `workItemRef` (ticket id) to resolve `<ref>` for the contract read; on the compatibility path it also occupies the PR/MR title scope.
 
 Format:
 
@@ -127,11 +131,11 @@ Resolve with structural sources only:
    - Commit subjects in `<merge-base>..HEAD`: parse only matching Conventional Commit scopes; never scan subjects beyond the scope or scan commit bodies.
    - Deduplicate exact values. Multiple distinct fallback references: STOP; one selects it; none means no work item.
 
-Preserve selected casing exactly. Use the workItemRef only as title scope and remove duplicate occurrences from the subject. Never scan PR descriptions, ticket text, diffs, arbitrary title/commit tokens, or requirement IDs for title scope.
+Preserve selected casing exactly. On the compatibility path, use the workItemRef only as title scope and remove duplicate occurrences from the subject. Never scan PR descriptions, ticket text, diffs, arbitrary title/commit tokens, or requirement IDs for title scope.
   </work_item_ref_detection>
 
 <ticket_context_enrichment>
-When `workItemRef` is detected, fetch ticket context from external trackers to enrich the PR/MR description with the "why".
+When `workItemRef` is detected, fetch ticket context from external trackers to enrich the compatibility-path description with the "why". On the contract path the body is the contract's verbatim `deliveryRequest.description`, so ticket context does not alter it.
 
 <when_to_fetch>
 
@@ -189,7 +193,7 @@ Rules:
   </output_file>
 
 <usage_in_description>
-When generating `description.md`:
+When generating `description.md` on the compatibility path:
 
 - Read `tmp/pr/<branchPath>/tickets-context.md` if it exists
 - Use ticket descriptions to inform the `## Context (why)` section
@@ -204,32 +208,38 @@ Primary output file:
 
 - `tmp/pr/<branchPath>/description.md`
 
-Optional supporting files (create as needed):
+Optional supporting files (compatibility path only; create as needed):
 
 - `tmp/pr/<branchPath>/tickets-context.md` (ticket descriptions and comments from external trackers)
 - `tmp/pr/<branchPath>/review-plan.md` (for large changes; checklist + chunk plan)
 - `tmp/pr/<branchPath>/review-log.md` (append-only incremental review notes)
 - `tmp/pr/<branchPath>/state.json` (incremental review state for reruns)
 
-Exact structure:
+Exact structure (both paths):
 
-1. Line 1: PR/MR title in Conventional Commits header format (e.g. `chore(scripts): add license and attribution headers`)
+1. Line 1: PR/MR title
 2. Line 2: empty
 3. Line 3+: PR/MR description body (Markdown)
 
-Title rules (match `@committer` heuristics):
+Contract path (the resolved contract declares `deliveryRequest`):
+
+- Line 1 is `deliveryRequest.title` verbatim; do not reformat it, re-scope it, or insert a ticket reference the contract does not carry.
+- Line 3+ is `deliveryRequest.description` verbatim; do not add, trim, or re-order its sections.
+- Author nothing here: copy the two values and write the file.
+
+Compatibility title rules (no `deliveryRequest`; match `@committer` heuristics):
 
 - `type(scope)!: subject` (scope and `!` optional)
 - type ∈ `feat|fix|perf|refactor|docs|test|build|ci|style|chore|revert`
 - scope: exact workItemRef when known; otherwise lowercase dominant module/dir or omit if unclear
 - subject: imperative, present tense, outcome-focused, no filename, generic `update`/`changes`, phase number, or trailing period; total header aim ≤72 chars
 
-Ticket-in-title rule:
+Compatibility ticket-in-title rule:
 
 - If `workItemRef` is detected, it MUST occupy scope and appear nowhere else in the title.
   Example: `feat(PDEV-4): expose profile creation time`
 
-Body guidance (use only sections that apply; keep it tight):
+Compatibility body guidance (use only sections that apply; keep it tight):
 
 - `## Summary` (1-2 sentences + 2-5 bullets)
 - `## Context (why)`
@@ -311,15 +321,15 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
   </step>
   <step id="5.1">
-    Detect and fetch ticket context (if available):
-    - Resolve one optional workItemRef from caller, branch, and existing-title sources exactly per `<work_item_ref_detection>`; do not scan arbitrary tokens or bodies.
+    Resolve the change reference and fetch ticket context (if available):
+    - Resolve one optional workItemRef from caller, branch, and existing-title sources exactly per `<work_item_ref_detection>`; this workItemRef is `<ref>` for the contract read; do not scan arbitrary tokens or bodies.
     - If those sources are unresolved, defer commit-scope fallback until merge-base is available in step 6.1.
     - If a workItemRef is found AND `tmp/pr/<branchPath>/tickets-context.md` does not exist (or `--refresh-tickets` flag):
       - Determine tracker type per `<tracker_detection>`.
       - Fetch ticket data via MCP per `<mcp_operations>`.
       - Write `tmp/pr/<branchPath>/tickets-context.md` per `<ticket_context_enrichment>`.
     - If MCP tools are unavailable or fetch fails: log a warning and continue (do not block PR/MR creation).
-    - Store the resolved workItemRef for title scope.
+    - Store the resolved workItemRef as `<ref>` for the contract read and, on the compatibility path, as the title scope.
   </step>
   <step id="6">
     Resolve desired base branch:
@@ -332,7 +342,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
   </step>
   <step id="6.1">
-    Define review range(s) to ensure the agent sees ALL changes before writing `description.md`:
+    Define the change reference and review range(s):
     - Full range: `<merge-base>..HEAD` (authoritative scope)
     - If state exists:
       - If saved baseBranch or mergeBaseSha differs: reset state and treat as first run.
@@ -349,6 +359,8 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     If workItemRef detection was deferred in step 5.1:
     - Parse only canonical Conventional Commit scopes from `<merge-base>..HEAD` per `<work_item_ref_detection>`.
     - Resolve zero or one workItemRef, STOP on multiple distinct values, and fetch ticket context when resolved.
+
+    The diff review here and in 6.2–6.3 materializes the compatibility-path description only. When the contract declares `deliveryRequest`, the range still resolves `<ref>`, but no diff review authors the title or body.
 
   </step>
   <step id="6.2">
@@ -374,7 +386,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
   </step>
   <step id="6.3">
-    Rerun optimization (avoid re-reviewing already-reviewed code):
+    Rerun optimization (avoid re-reviewing already-reviewed code; compatibility path only):
     - If `review-log.md` exists, read it first and reuse it as the primary memory of already-reviewed changes.
     - If there is an incremental range, perform code-level review only for that range, but regenerate `description.md`
       for the FULL range using:
@@ -383,7 +395,16 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
       - (optional) `review-plan.md` if present
   </step>
   <step id="7">
-    Review + generate PR/MR title + description from the diff against the resolved base:
+    Build the PR/MR title and description from the resolved delivery metadata source:
+
+    Read the contract once with `jaiship contract show <ref> --json` and branch on its answer.
+
+    Contract path (`deliveryRequest` present):
+    - Set title = `deliveryRequest.title` and body = `deliveryRequest.description`, verbatim (see output_contract).
+    - Write `tmp/pr/<branchPath>/description.md`: line 1 = title, line 2 empty, line 3+ = body.
+    - Skip the diff review below; do not synthesize, reformat, re-scope, or enrich either value.
+
+    Compatibility path (`deliveryRequest` absent):
     - Prefer diffing against `origin/<base>` when it exists; otherwise use `<base>`.
     - Compute merge-base between the chosen base ref and HEAD.
     - Inspect:
@@ -399,40 +420,40 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     - Apply work_item_ref_detection and enforce the ticket-as-scope rule when a workItemRef is available.
     - Body should be reviewer-oriented, structured, and avoid raw diffs / path dumps.
 
-    Append a short run entry to `review-log.md` capturing:
-    - baseBranch + mergeBaseSha
-    - reviewed range(s)
-    - high-level findings/risks
+    In both cases, append a short run entry to `review-log.md` capturing:
+    - baseBranch + mergeBaseSha (compatibility path) or the contract `<ref>` (contract path)
+    - source: `contract` or `compat`
+    - reviewed range(s) and high-level findings/risks (compatibility path)
 
     Update state:
-    - Write/overwrite `tmp/pr/<branchPath>/state.json` with: baseBranch, mergeBaseSha, lastReviewedHeadSha=HEAD, lastGeneratedHeadSha=HEAD, updatedAt.
+    - Write/overwrite `tmp/pr/<branchPath>/state.json` with: baseBranch, mergeBaseSha (when computed), lastReviewedHeadSha=HEAD and lastGeneratedHeadSha=HEAD (compatibility path), updatedAt.
 
   </step>
   <step id="8">
     Split `tmp/pr/<branchPath>/description.md` for CLI updates:
-    - Title = line 1
-    - Body = line 3+
+    - Title = line 1 (on the contract path, exactly `deliveryRequest.title`)
+    - Body = line 3+ (on the contract path, exactly `deliveryRequest.description`)
     Create `tmp/pr/<branchPath>/body.md` from line 3+ (do not echo content to stdout).
   </step>
   <step id="9">
     Create or update PR/MR using the Operations Reference:
-    - "Create PR" / "Update PR" / "View PR (confirm)" operations.
+    - "Create PR" / "Update PR title and body" / "View PR (confirm)" operations.
 
     Hard rule:
     - NEVER attempt "create" when `mode=update`.
 
     Update path (`mode=update`):
-    - Update title + body.
+    - Update title + body via the "Update PR title and body" operation in `.ai/agent/pr-instructions.md`: title = line 1 of `description.md`, body = `tmp/pr/<branchPath>/body.md`.
     - Update base/target if needed.
-    - Re-fetch the PR/MR after update to confirm URL + base/target.
+    - Re-fetch the PR/MR after update to confirm URL, base/target, and the title/body just written.
 
     Create path (`mode=create`):
-    - Create with resolved base + generated title + body.
+    - Create with resolved base + the title and body written in step 8; on the contract path the title is exactly `deliveryRequest.title`.
     - If create fails with an "already exists"-type error, DO NOT claim success:
       1) re-run existence check,
       2) switch to `mode=update`,
       3) update the found PR/MR.
-    - After create (or fallback update), re-fetch the PR/MR to confirm URL + base/target.
+    - After create (or fallback update), re-fetch the PR/MR to confirm URL, base/target, and the title/body just written.
 
     Persist:
     - Update `tmp/pr/<branchPath>/state.json` with `platform` and `lastPrUrl`.
@@ -445,11 +466,12 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   <rule>Never merge, approve, or close the PR/MR.</rule>
   <rule>If the worktree is dirty, commit via the `commit` primitive (or the thin `@committer`) and continue (do not stop and ask the user).</rule>
   <rule>Branch MUST be pushed to remote before any PR/MR create/update. A PR/MR for a non-existent remote branch will fail or create an empty diff.</rule>
-  <rule>Do not fabricate change intent; base title/body on the diff, commits, and ticket context.</rule>
-  <rule>If there is no diff vs base: still write the file and explain why in the body.</rule>
+  <rule>When the contract declares `deliveryRequest`, copy `deliveryRequest.title` and `deliveryRequest.description` verbatim and regenerate neither; the PR/MR title MUST equal `deliveryRequest.title` exactly, because a divergent provider-asserted title refuses the merge.</rule>
+  <rule>On the compatibility path, do not fabricate change intent; base the title/body on the diff, commits, and ticket context.</rule>
+  <rule>On the compatibility path, if there is no diff vs base: still write the file and explain why in the body.</rule>
   <rule>Create is forbidden unless the existence check (step 5) succeeded and returned empty.</rule>
   <rule>Keep stdout concise: decisions + URL + file paths. Do not print the body.</rule>
   <rule>Persist incremental artifacts under `tmp/pr/<branchPath>/`; append to `review-log.md` (do not rewrite it).</rule>
   <rule>Ticket context fetch is best-effort: if MCP tools are unavailable or fetch fails, continue without blocking.</rule>
-  <rule>Synthesize ticket context into the "why"; do not dump raw ticket content into the PR/MR body.</rule>
+  <rule>On the compatibility path, synthesize ticket context into the "why"; do not dump raw ticket content into the PR/MR body.</rule>
 </constraints>

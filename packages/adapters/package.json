@@ -75,6 +75,10 @@
       "types": "./dist/daemon/index.d.ts",
       "default": "./dist/daemon/index.js"
     },
+    "./service": {
+      "types": "./dist/service/index.d.ts",
+      "default": "./dist/service/index.js"
+    },
     "./time-zone": {
       "types": "./dist/time-zone/index.d.ts",
       "default": "./dist/time-zone/index.js"
@@ -92,7 +96,8 @@
     "#credentials/*": "./src/credentials/*.ts",
     "#provider-quota/*": "./src/provider-quota/*.ts",
     "#inference/*": "./src/inference/*.ts",
-    "#daemon/*": "./src/daemon/*.ts"
+    "#daemon/*": "./src/daemon/*.ts",
+    "#service/*": "./src/service/*.ts"
   },
   "workspaceImports": {
     "@delivery-os/core": [

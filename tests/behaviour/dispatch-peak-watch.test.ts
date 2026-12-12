@@ -2,9 +2,13 @@
  * TC-PEAK-002 / TC-PEAK-004 / TC-PEAK-005 — the dispatch-owned watch parks a
  * mid-iteration window, does not exempt a chain-first-no-window nomination, and
  * never stops a lane whose nominated profile declares no window (GH-413 F-1,
- * F-2, AC-F1-2, AC-F2-1, AC-F2-2).
+ * F-2, AC-F1-2, AC-F2-1, AC-F2-2); and AC-05 — a session already gone when its
+ * window opens parks instead of failing, while an accepted-by-none stop keeps
+ * the delivered refusal and appends nothing (GH-495 DEC-05).
  */
 import { describe, expect, test } from "bun:test";
+import type { QueueParkRecord, StateRecord } from "../../packages/core/src/contracts/index";
+import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import {
   createCommandScenario,
   createPeakFixture,
@@ -150,6 +154,130 @@ describe("TC-PEAK-001 an unconfirmed stop never writes a park", () => {
     try {
       const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
       expect(run.exit).toBe(0);
+      expect(peak.stopCalls.length).toBeGreaterThanOrEqual(1);
+      expect(peak.parks.filter((park) => park.cause === "peak-window")).toHaveLength(0);
+    } finally {
+      scenario.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 AC-05 — a session already gone when its window opens parks cleanly  */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The delivered projection over the park records the watch wrote: exactly the
+ * frames one episode emits, without a second write or a fabricated instant.
+ */
+const parkFrames = (parks: readonly QueueParkRecord[]) => {
+  const projector = createEventProjector();
+  // The first observation baselines; the records are then a delta.
+  projector.project([]);
+  const records: readonly StateRecord[] = parks.map((park, index) => ({
+    schemaVersion: "delivery.state.record.v1",
+    kind: "queue.park",
+    key: `queue.parks:${String(park.ref)}:peak-${index + 1}`,
+    sequence: index + 1,
+    checksum: "",
+    payload: park as unknown as StateRecord["payload"],
+  }));
+  return projector.project(records);
+};
+
+describe("AC-05 an absent session is the park the window caused, not a failed attempt", () => {
+  test("one not-preserved episode lands with no failed attempt", async () => {
+    const { peak, scenario } = createPeakScenario({
+      label: "gh495-absent-session",
+      startMs: atUtcHour(6, 30),
+      rules: { ...RULES_BY_PROFILE },
+      nomination: "delivery",
+      // Nothing matched and nothing was reaped, and the collection failed.
+      stopAbsent: true,
+      collectFailsOnce: true,
+      // The interrupted-lane recovery the not-preserved episode routes to is
+      // admitted under the delivered restart budget.
+      restartBudget: 3,
+    });
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      // The collection failure is not the run's classification.
+      expect(run.envelope?.data?.result).not.toBe("failed");
+      expect(run.envelope?.data?.result).not.toBe("state-unverified");
+      expect(run.envelope?.data?.error).toBeUndefined();
+      expect(peak.stopCalls).toHaveLength(1);
+      const parked = peak.parks.filter((park) => park.recoveryState === "parked");
+      expect(parked).toHaveLength(1);
+      expect(parked[0]?.cause).toBe("peak-window");
+      expect(parked[0]?.preservation).toBe("session-state-not-preserved");
+      expect(parked[0]?.episodeId ?? "").not.toBe("");
+      expect(run.envelope?.data?.episode?.preservation).toBe("session-state-not-preserved");
+      // Exactly one episode: its stop, parked and park-edge frames, no resume.
+      const kinds = parkFrames(peak.parks).map((frame) => `${frame.topic}/${frame.kind}`);
+      expect(kinds.filter((kind) => kind === "dispatch.attempt/stop")).toHaveLength(1);
+      expect(kinds.filter((kind) => kind === "dispatch.attempt/parked")).toHaveLength(1);
+      expect(kinds.filter((kind) => kind === "queue.graph/park-edge")).toHaveLength(1);
+      // A not-preserved episode routes to the interrupted-lane recovery and
+      // never fabricates a resume.
+      expect(kinds.filter((kind) => kind === "dispatch.attempt/resumed")).toHaveLength(0);
+    } finally {
+      scenario.dispose();
+    }
+  });
+});
+
+describe("AC-05 a confirmed stop still parks with preserved and keeps the delivered result", () => {
+  test("the park carries preserved and the run classifies like the no-watch control", async () => {
+    const { peak, scenario } = createPeakScenario({
+      label: "gh495-confirmed-stop",
+      startMs: atUtcHour(6, 30),
+      rules: { ...RULES_BY_PROFILE },
+      nomination: "delivery",
+    });
+    const control = createCommandScenario({
+      label: "gh495-confirmed-stop-control",
+      evidence: COMPLETED_EVIDENCE,
+      reads: readsFrom(),
+      nowIso: () => new Date(atUtcHour(11)).toISOString(),
+      livenessIntervalMs: 30_000,
+      leaseTtlMs: 90_000,
+      collectAfterPolls: 2,
+      nominate: () => ({ ok: true, profile: "delivery" }),
+    });
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      const baseline = await control.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(baseline.exit);
+      expect(run.envelope?.data?.result).toBe(baseline.envelope?.data?.result);
+      const parked = peak.parks.filter((park) => park.recoveryState === "parked");
+      expect(parked).toHaveLength(1);
+      expect(parked[0]?.preservation).toBe("preserved");
+      expect(peak.parks.filter((park) => park.recoveryState === "recovered")).toHaveLength(1);
+      expect(peak.resumed()).toBe(1);
+    } finally {
+      scenario.dispose();
+      control.dispose();
+    }
+  });
+});
+
+describe("AC-05 an accepted-by-none stop appends no park and keeps its refusal", () => {
+  test("targets reaped but no signal accepted stays the delivered failure", async () => {
+    const { peak, scenario } = createPeakScenario({
+      label: "gh495-accepted-by-none",
+      startMs: atUtcHour(6, 30),
+      rules: { ...RULES_BY_PROFILE },
+      nomination: "delivery",
+      // The stop found its targets and they accepted no signal: not absent.
+      stopUnconfirmed: true,
+      collectFailsOnce: true,
+    });
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(2);
+      expect(run.envelope?.data?.result).toBe("state-unverified");
+      expect(run.envelope?.data?.error?.code).toBe("dispatch.state-unverified");
       expect(peak.stopCalls.length).toBeGreaterThanOrEqual(1);
       expect(peak.parks.filter((park) => park.cause === "peak-window")).toHaveLength(0);
     } finally {

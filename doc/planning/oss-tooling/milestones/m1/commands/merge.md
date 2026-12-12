@@ -6,7 +6,11 @@ report, and the declared emittable failure set are delivered by M2-S16
 and the not-green required-job attribution are delivered by M4-S11 (GH-349);
 the change-branch resolution, the merged-request convergence read, the refusal
 diagnostics contract, and the single-request mergeability source are delivered
-by GH-366. Implemented contract; scenarios SC-M1-01..04.
+by GH-366; the contract-derived landing title and message and their refusals are
+delivered by GH-496; GH-493 delivers the definite-versus-indeterminate landing
+classification, the `--reland` operation, the transaction `deliveryRequest`
+identity, and the identity-ladder replay with the declared 20-entry fallback.
+Implemented contract; scenarios SC-M1-01..04.
 
 ## NAME
 
@@ -15,7 +19,7 @@ by GH-366. Implemented contract; scenarios SC-M1-01..04.
 ## SYNOPSIS
 
 ```
-<binary> merge <ref> [--dry-run] [--waive <gate-id> --waived-by <principal>] [--waive-reason <text>]
+<binary> merge <ref> [--dry-run] [--reland] [--waive <gate-id> --waived-by <principal>] [--waive-reason <text>]
 <binary> merge --help
 <binary> merge --version
 ```
@@ -34,31 +38,43 @@ source is `declared-at-head`, and no accepted candidate refuses
 `record-invalid`, `record-unreadable`) naming each read candidate's cause and
 attempted tree path. Duplicate matching delivery requests — open or merged —
 are never ranked: `merge.transaction-aborted` names each duplicate identity.
-Where the open page offers nothing to resolve, one convergence attempt reads
-the delivered merged-request read verbatim and decides from its additive
+Where the open page offers nothing to resolve, one convergence attempt resolves
+the delivery request identity by ladder — the newest recorded `merge.transaction`
+`deliveryRequest`, then the newest gate-verification citation identity
+`deliveryRequest` — and reads that request by number; a by-number read
+establishes merged truth only when the request reads merged, and a genuine
+by-number fault is the distinct declared provider outcome naming
+`operation=github-delivery-request-detail`. With no resolved identity, or with
+neither identity reading merged, the attempt reads the delivered merged-request
+read at the declared 20-entry fallback page limit and decides from its additive
 matched-request-identities member: exactly one identity replays at exit 0
 (`replayed=true`, zero record reads and zero record-read git invocations, lands
 nothing), the empty set refuses `merge.request-unresolved` with
-`no-open-request` as a decidable zero, and a faulted read is the distinct
-declared provider outcome naming `operation=github-delivery-request-list` —
-never folded into zero. The matched request's asserted full-SHA head IS the
-resolved head.
+`no-open-request` as a decidable zero, and a faulted fallback read is the
+distinct declared provider outcome naming `operation=github-delivery-request-list`
+— never folded into zero. The open list is never a precondition for merged
+truth: the by-number read is the first merged-truth read and the delivered
+merged read is only the declared fallback. The matched request's asserted
+full-SHA head IS the resolved head.
 
-The read budget per path peaks at three delivery-request provider requests:
-one for every refusal decided before the merge decision (the open list), two
-for an open-page-only run reaching the merge decision (the list plus the
-single-request mergeability read), an empty convergence attempt, and a faulted
-merged read, three for a match-bearing attempt (the read's own review-thread
-query counted and never suppressible — no option suppresses it), plus at most
-three bounded local record reads, one work-item read, one CI-workflow read, one
-check-run page on the resolved head, one verification read, and at most one
-post-refusal and one unknown-recovery re-read; no fetch, no pagination, no
-retry.
+The read budget per path peaks at five delivery-request provider requests: the
+one open list; up to two by-number detail reads (the newest transaction identity
+and the newest verification citation identity); and the fallback merged read —
+its closed list at the 20-entry limit plus its own review-thread query, counted
+and never suppressible. A refusal decided before the merge decision spends the
+open list alone, and a run reaching the merge decision also spends the
+single-request mergeability read. The path also spends at most three bounded
+local record reads, one work-item read, one CI-workflow read, one check-run page
+on the resolved head, one verification read, and at most one post-refusal and
+one unknown-recovery re-read; no fetch, no pagination, no retry.
 
 Then the freshness envelope: the newest recorded verification is readable, its
 age is below the declared bound (default 1800 seconds, comparator `>=`, so
-at-bound is stale), its head SHA equals the resolved head, and its gate-set
-identity equals the effective one. One bounded post-verification probe re-reads
+at-bound is stale), its head SHA equals the resolved request's asserted head
+(the single-target `verify gates` record binds its `headSha` to that asserted
+full-hex source head when the resolved detail carries one, and to the local
+checkout head otherwise), and its gate-set identity equals the effective one. One
+bounded post-verification probe re-reads
 the work item, one CI-workflow read, one check-run page on the resolved head,
 and the delivered single-request mergeability read — the landing decision reads
 mergeability from that single request, never the list; an unknown-recovery
@@ -68,27 +84,55 @@ With fresh evidence the transaction authorizes any declared waiver, applies
 the declared-gate verdicts plus the probe, resolves the request's mergeability
 into one declared outcome, and lands through exactly one guarded call to the
 closed `merge-delivery-request` adapter operation at the head the envelope
-verified. The squash subject is the request's provider-asserted title verbatim,
-or `merge(<ref>): squash <sourceRef>` when the provider asserts none; the
-message is the fixed trailer `Landed by the delivery lifecycle merge primitive.`
-The outcome is recorded with the provider-asserted merge commit as its landing
-identity.
+verified. The landing title and message are derived once per invocation from
+the change contract read at the request's asserted head, before any landing
+call. The order is declared: a declared `squash` pair supplies
+`squash.commitTitle` and `squash.commitMessage`; otherwise a declared
+`deliveryRequest` supplies `deliveryRequest.title` and
+`deliveryRequest.description`; otherwise the compatibility path applies — the
+request's provider-asserted title verbatim (or `merge(<ref>): squash
+<sourceRef>` when the provider asserts none) and the fixed trailer `Landed by
+the delivery lifecycle merge primitive.` An absent contract record is the
+compatibility path. A present record that cannot be read, does not parse, or
+exceeds the 256 KiB cap refuses `merge.delivery-metadata-unreadable` with
+`read-failed`, `unparseable`, or `over-cap`; a provider-asserted title that
+differs from a declared `deliveryRequest.title` after whitespace normalization
+refuses `merge.landing-metadata-divergent` with `title-mismatch`; and a declared
+`squash.commitTitle` that cannot be reduced to a conforming header refuses
+`merge.landing-subject-unusable` with one of its three closed reasons. Each
+refusal precedes the landing call and issues no landing call. The outcome is
+recorded with the provider-asserted merge commit as its landing identity and the
+landing attempt's optional additive `deliveryRequest` provider entity id,
+written by every merged, landing-unverified and convergence-replay record; a
+record without it stays valid.
 
-A recorded landing replays `result=merged` at exit 0 with the same identity, no
-landing call, and no duplicate record. A clean pre-mutation abort never mutates
+A recorded `merged` transaction replays `result=merged` at exit 0 with the same
+identity, no landing call, and no duplicate record. A recorded
+`landing-unverified` is terminal until provider truth: a run without `--reland`
+refuses without a landing call, the convergence replay reports `merged` with no
+second landing once the provider asserts merged, and `merge <ref> --reland`
+proceeds past the record exactly once through the unchanged freshness envelope,
+probe and gate evaluation, landing at most once; `--reland` with no recorded
+transaction refuses `merge.transaction-aborted` with detail
+`no-landing-unverified` and performs no landing or mutation. A clean
+pre-mutation abort never mutates
 and reports non-retryable `merge.transaction-aborted`, whose remediation names
 the aborted pre-mutation condition and promises no convergence; a fired landing
 whose provider truth was not observed refuses `merge.landing-unverified` with
-consequence `unknown` and is never re-landed by a re-run.
+consequence `unknown`.
 
 The refusal decision is total over the observed mergeability plus absence. A
 conflicting request refuses `merge.sync-required` with reason `dirty` and issues
 no landing call. A `not-mergeable` request is offered to the provider once, and
-its refusal is classified by one bounded re-read: a checks posture over the
-effective gate set's declared `required-ci-job` entries yields
+a parsed 4xx refusal is classified by one bounded re-read: a checks posture over
+the effective gate set's declared `required-ci-job` entries yields
 the effective required-job row, and any other reading — including one whose only
 non-green job the gate set does not declare — yields `merge.sync-required`
-with reason `behind-unconfirmed`. An unknown or absent mergeability gets exactly
+with reason `behind-unconfirmed`; a definite 4xx refusal appends no transaction;
+a 401 or 403 keeps `provider.auth.rejected`. Every indeterminate landing — no
+status, a timeout, a 5xx, an unparsable body, a 2xx without merged truth, or a
+failed already-merged read-back — records exactly one `landing-unverified`
+transaction. An unknown or absent mergeability gets exactly
 one exact-head re-read; a still-unknown answer refuses
 `merge.mergeability-unknown`. No path performs an internal rebase or mutates the
 verified head; `merge.rebase-conflict` stays declared and is reachable from no
@@ -140,6 +184,7 @@ never the abort row and never a raw port code.
 |---|---|
 | `<ref>` | Change reference in the declared work-item-ref grammar (`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`, the shared `QUEUE_REF_PATTERN`). A shape outside it refuses `input.value.rejected` at exit 1 before any read, and a digit-bearing prefix (`ABC2-12`) resolves to its work item. |
 | `--dry-run` | Evaluate the merge-applicable gate set, append one gate-verification record, and print the verdict: no waiver record, no transaction record, no git mutation, and never `result=merged` or `squash=`. A failing gate refuses `merge.gate.<gate-id>.failed` at exit 1. |
+| `--reland` | Proceed past a recorded `landing-unverified` exactly once: run the unchanged freshness envelope, probe and gate evaluation and land at most once. A recorded `merged` transaction replays with no landing; a recorded `landing-unverified` proceeds; with no recorded transaction it refuses `merge.transaction-aborted` with detail `no-landing-unverified` and performs no landing or mutation. |
 | `--waive <gate-id>` | Declare one override naming the gate. Paired with `--waived-by`: one flag without the other, or an empty value, refuses `input.value.rejected` at exit 1 before any read. |
 | `--waived-by <principal>` | The declared authorizer. A never-merge gate authorizes only the provider-resolved owner principal; an unresolvable principal never authorizes. |
 | `--waive-reason <text>` | Optional rationale, truncated to 280 characters. |
@@ -188,7 +233,7 @@ envelope itself is `schemaVersion` `delivery.result.v1`, `runId`, `exitCode`,
 | Code | Meaning |
 |---|---|
 | `0` | The provider-asserted landing was recorded, a recorded landing replayed, or the dry-run verdict was produced |
-| `1` | Refused: a named gate, freshness, waiver, owner-gate, sync-required (dirty or behind-unconfirmed), a clean pre-mutation abort, a grammar or configuration refusal, an absent request or work item, or a rejected credential |
+| `1` | Refused: a named gate, freshness, waiver, owner-gate, sync-required (dirty or behind-unconfirmed), a clean pre-mutation abort (including `--reland` with no recorded landing-unverified), a grammar or configuration refusal, an absent request or work item, or a rejected credential |
 | `2` | A platform or state failure: non-consumable gate-verification state, an unverified landing, an undecided mergeability, or an unreachable provider |
 
 ## EXAMPLES
@@ -288,6 +333,9 @@ carries the resolved row's `code`, `category`, `retryable`, `consequence`, and
 | `merge.branch-unresolved` | user | no | not_landed | user-validation | 1 |
 | `merge.request-unresolved` | user | no | not_landed | user-validation | 1 |
 | `merge.work-item-unresolved` | user | no | not_landed | user-validation | 1 |
+| `merge.landing-subject-unusable` | user | no | not_landed | user-validation | 1 |
+| `merge.landing-metadata-divergent` | user | no | not_landed | user-validation | 1 |
+| `merge.delivery-metadata-unreadable` | user | no | not_landed | user-validation | 1 |
 | `merge.state-unverified` | platform | no | not_landed | platform-provider | 2 |
 | `merge.landing-unverified` | platform | no | unknown | platform-provider | 2 |
 | `merge.mergeability-unknown` | platform | yes | not_landed | platform-provider | 2 |
@@ -315,11 +363,22 @@ resolved and carries one closed reason (`no-open-request`,
 observed open and candidate counts. `merge.work-item-unresolved` reports the
 tracker work item that could not be resolved, naming the work item and the read
 operation that failed. All three refuse at exit 1.
-`merge.transaction-aborted` is non-retryable and reaches exactly three
-act-requiring causes — a waiver-append failure, a declared landing gap, and
-duplicate matching delivery requests (open or merged, named by each duplicate
-identity) — and its remediation names the aborted pre-mutation condition and
-promises no convergence; a refused landing never reaches it, and a
+`merge.landing-subject-unusable` reports a landing subject — a declared
+`squash.commitTitle` or the compatibility path's provider-asserted title — that
+cannot be reduced to a conforming header and carries one closed reason
+(`prefix-over-budget`, `description-unfittable`, `residual-non-conforming`).
+`merge.landing-metadata-divergent` reports a provider-asserted title that
+differs from the contract's declared `deliveryRequest.title` after whitespace
+normalization and carries the closed reason `title-mismatch`.
+`merge.delivery-metadata-unreadable` reports a present contract record that
+cannot be read, does not parse as a contract, or exceeds the cap and carries one
+closed reason (`read-failed`, `unparseable`, `over-cap`).
+`merge.transaction-aborted` is non-retryable and reaches exactly its
+act-requiring causes — a waiver-append failure, a declared landing gap, a
+duplicate matching delivery request (open or merged, named by each duplicate
+identity), and `--reland` with no recorded transaction (detail
+`no-landing-unverified`) — and its remediation names the aborted pre-mutation
+condition and promises no convergence; a refused landing never reaches it, and a
 non-resolving request, work item, or branch never reaches it.
 
 The composition's emittable set is published as
@@ -363,9 +422,10 @@ item that does not resolve never aborts: a non-resolving open request refuses
 refuses `merge.work-item-unresolved` at exit 1; a change branch that does not
 resolve from the change record at the request head refuses
 `merge.branch-unresolved` at exit 1 with one of its six closed reasons.
-`merge.transaction-aborted` is reserved for its three act-requiring causes —
-the waiver-append failure, the declared landing gap, and duplicate matching
-delivery requests — and no reference-resolution outcome reaches it.
+`merge.transaction-aborted` is reserved for its act-requiring causes —
+the waiver-append failure, the declared landing gap, a duplicate matching
+delivery request (open or merged), and `--reland` with no recorded transaction
+(detail `no-landing-unverified`) — and no reference-resolution outcome reaches it.
 
 ## SEE ALSO
 

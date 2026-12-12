@@ -51,7 +51,7 @@ Given `workItemRef`:
 2. Gather the planning context (the `<change_planning_summary>` of `/plan-change`) from the conversation
 3. Locate the change folder per <discovery_rules>; fail when it or its pm-notes file is absent
 4. Confirm the PM's branch is checked out; the PM owns branch selection and creation, and this command never checks out or creates one
-5. You run as `@contract-author`: perform the authoring directly through the `contract` family using that definition's write path, sections, milestone rule, finding disposition and process, and never open a second `@contract-author`
+5. You run as `@contract-author`: perform the authoring directly through the `contract` family using that definition's reading rules, write path, sections, milestone rule, finding disposition, first-round-ready checks and process, and never open a second `@contract-author`
 6. Report the `jaiship lint change` and `jaiship preflight` verdicts the authoring run produced; do not re-run either after the contract is written
 7. Run no separate commit for the contract: each `jaiship contract` write landed its own commit through the write transaction
 8. Report: contract path, revision, lint verdict, preflight verdict; next step: `/check-readiness <workItemRef>`

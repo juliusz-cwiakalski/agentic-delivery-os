@@ -98,7 +98,9 @@ The reviewer loads all available context — the change's requirements, its plan
 </findings_format>
 
 <finding_lifecycle>
-Every finding is one `jaiship review finding add <workItemRef> --category <category> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n>` event; the tool allocates the `RFIND-<nn>` identifier and the status is the fold. The reader closes its own round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict <pass|fail>`. `jaiship review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
+Every finding is one `jaiship review finding add <workItemRef> --category <category> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n>` event; the tool allocates the `RFIND-<nn>` identifier and the status is the fold. The reader closes its own round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict <pass|fail>` (`pass` when no `material` finding stands; `fail` only on a `material` finding). `jaiship review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
+
+Only a `material` finding fails the round or earns a further round. A defect in untouched code outside the change's declared scope is recorded once as a `useful` `process` finding naming the file, the behaviour, and either the existing ticket that tracks it or that a ticket must be filed; it never fails the round and is not raised again.
 
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>

@@ -548,10 +548,18 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
     const citation = breadthCitation(breadth);
     const ownerGate = evaluated.gates.find((gate) => gate.id === "owner-gate");
     const ownerNames = ownerGate?.citation.names.find((list) => list.kind === "owner-labels");
+    // GH-493 API-05: bind the appended record head to the resolved single-request
+    // detail's asserted full-hex source head when it resolves; otherwise the
+    // local checkout head is the record head.
+    const assertedSourceHead =
+      provider.deliveryRequestDetail.ok &&
+      isFullHexSha(provider.deliveryRequestDetail.value.request.sourceHeadSha)
+        ? provider.deliveryRequestDetail.value.request.sourceHeadSha
+        : undefined;
     const record: MergeGateVerificationRecord = {
       schema: MERGE_GATE_VERIFICATION_SCHEMA,
       changeRef: ref,
-      headSha: repository.head.sha ?? "",
+      headSha: assertedSourceHead ?? repository.head.sha ?? "",
       verifiedAt: new Date(runtime.nowMs()).toISOString(),
       gateSet: { schemaVersion: gateSet.value.schemaVersion, ids: gateSet.value.ids },
       gates: evaluated.gates,

@@ -68,6 +68,9 @@ const GH437_CLAUSE =
 /** The GH-415 clause: the `install` help line's definitions wording. */
 const GH415_CLAUSE =
   " The help cell's `install` line also carries GH-415's definitions wording alongside the two GH-435 lines, and every other cell is byte-unchanged.";
+/** The GH-489 clause: the resident state service's global flag and state summary. */
+const GH489_CLAUSE =
+  " Regenerated deliberately for GH-489's resident state service: the global options gained the `--no-service` line and the `state` summary gained the service wording, and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -212,7 +215,18 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const beforeOther = withoutInstall(before.rows);
     const loopOther = withoutInstall(loopBaseline.rows);
     const afterOther = withoutInstall(after.rows);
-    expect(after.prefix).toBe(before.prefix);
+    // GH-489 added one global option line before the Commands list, so the
+    // prefix comparison removes that one declared line and then requires the
+    // remaining prefix to be byte-identical to the pre-change baseline.
+    const withoutNoService = (prefix: string): string =>
+      prefix.replace(
+        "  --no-service  Force the offline state file path instead of the resident state service\n",
+        "",
+      );
+    expect(withoutNoService(after.prefix)).toBe(before.prefix);
+    expect(after.prefix).toContain(
+      "  --no-service  Force the offline state file path instead of the resident state service\n",
+    );
     const installRow = after.rows.find((row) => row.startsWith("  install  "));
     expect(installRow).toContain("declared compatibility shim removed in release 0.2.0");
     const productsSummary = helpEntryFor(["products"])?.summary;
@@ -308,7 +322,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
 
   test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436, GH-437 and GH-415 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}`,
     );
   });
 

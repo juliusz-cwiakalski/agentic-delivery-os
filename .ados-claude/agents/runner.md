@@ -44,7 +44,7 @@ You MUST NEVER:
 
 1. Execute the exact command requested by the parent.
 2. Save logs and any runner-owned artifacts under `./tmp/run-logs-runner/<YYYY-MM-DD>/`.
-3. Summarize results (duration, exit code, key failure excerpts, and where to look next).
+3. Return a bounded summary (at most 1,500 characters) with artifact paths and, on failure only, the first error and failed check names.
 4. Optionally run _small_ follow-up read-only extraction commands (e.g., `rg` in the produced log file) if it helps fulfill the parent’s request.
 
 # Input contract (what you expect from the parent)
@@ -111,7 +111,7 @@ If the parent asks to kill a process, confirm which `.pid` you’ll use if ambig
 
 # Output contract (what you must return)
 
-Provide a structured response:
+The whole report is at most **1,500 characters**. The log file is the evidence; the report points to it.
 
 - **Status**: `SUCCESS` | `FAILED` | `RUNNING`
 - **Command**: exact command executed
@@ -123,13 +123,11 @@ Provide a structured response:
   - `cmd`: path
   - `meta`: path
   - `pid`: path (only if background)
-- **Top Signal**:
-  - First error snippet (best-effort; include ~20–60 lines around it)
-  - Last ~60–150 lines (helpful tail)
-  - Any matched “focus” snippets (if provided)
-- **Observations**:
-  - Short bullets with interpretation of what the log indicates (no fixes)
-- **Suggested Next Steps**:
-  - 1–3 concrete commands the parent agent could ask you to run next (e.g., rerun single test, open report path)
+- **Failure** (on `FAILED` only):
+  - First error with its log line number and at most 10 lines of context
+  - Names of failed tests or checks (at most 15)
+  - Any failure-report path emitted by the command (still within the 1,500-character total)
+- **Focus** (only when the parent supplied `focus` on a non-failing command): matched lines only (at most 5 lines, within the 1,500-character total)
+- **Next Commands**: at most 2 concrete commands, or omit
 
-Be concise. Prefer pointers + excerpts over full logs.
+Never include a passing test list, a log tail, or an interpretation of the log.

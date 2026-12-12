@@ -117,6 +117,7 @@ describe("ADR-verbatim scope and allowlist assertions", () => {
       "^packages/adapters/src/inference/",
       "^packages/testkit/src/commit/",
       "^packages/adapters/src/daemon/",
+      "^packages/adapters/src/service/",
       "^packages/mcp/src/serve\\.ts$",
       "^packages/cli/",
       "^packages/opencode/",
