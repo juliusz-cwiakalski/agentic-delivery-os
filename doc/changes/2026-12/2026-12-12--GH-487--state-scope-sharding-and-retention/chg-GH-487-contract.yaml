@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 44
+revision: 45
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -220,6 +220,17 @@ proofs:
     - {id: "TC-21", path: "tests/behaviour/state-shard-closeout-reopen.test.ts", case: "closeout closes, reopen un-closes and a second closeout seals again"}
     - {id: "TC-22", path: "tests/behaviour/state-split-dual-run.test.ts", case: "the dual-run gate requires zero divergence before cutover"}
     - {id: "TC-23", path: "tests/behaviour/state-service-pre-shard-client.test.ts", case: "a selector-less change-scoped append is refused, not landed in the group store"}
+    - {id: "TC-24", path: "tests/structure/state-shard-routing.test.ts", case: "two canonical refs and the group store each receive only their own records with contiguous per-shard sequences"}
+    - {id: "TC-25", path: "tests/structure/state-shard-routing.test.ts", case: "a missing, unrouted, non-canonical, separator-bearing or traversal key is refused with no record and no directory"}
+    - {id: "TC-26", path: "tests/structure/state-shard-routing.test.ts", case: "each document family lands in its shard and an unknown name is refused with no record or file"}
+    - {id: "TC-27", path: "tests/structure/state-shard-routing.test.ts", case: "a shard directory is 0700 and its files 0600, and a widened mode refuses state.permission.denied not_landed"}
+    - {id: "TC-28", path: "tests/behaviour/state-service-pre-shard-client.test.ts", case: "a pre-shard service gets no selector and an upgraded service refuses a selector-less change-scoped append while a group-scoped append lands"}
+    - {id: "TC-29", path: "tests/behaviour/state-shard-seal-boundary.test.ts", case: "a crossing append or batch seals first, an exact-bound line lands alone, a larger line is refused and the next base is derived"}
+    - {id: "TC-30", path: "tests/behaviour/state-shard-seal-boundary.test.ts", case: "a tampered segment byte or manifest digest is refused with a state.store.torn-class identity and nothing is repaired"}
+    - {id: "TC-31", path: "tests/behaviour/state-split-continuity.test.ts", case: "a torn or checksum-mismatched source refuses the split with its position and mutates nothing"}
+    - {id: "TC-32", path: "tests/behaviour/state-split-continuity.test.ts", case: "the split preserves the record multiset, document attribution, contiguity, audit chain and source bytes, and a second run is already-split"}
+    - {id: "TC-33", path: "tests/behaviour/state-split-continuity.test.ts", case: "a split interrupted after the change shard resumes without rewriting it, duplicating a record or changing the source"}
+    - {id: "TC-34", path: "tests/behaviour/state-shard-seal-boundary.test.ts", case: "closeout closes and seals, reopen un-closes at the next base, a second closeout seals again and the verify selector verifies only the selected shards"}
 work:
   phases:
     - id: "PH-01"
