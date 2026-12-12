@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 25
-generatedBy: "contract set@0.1.0"
+revision: 26
+generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -218,6 +218,7 @@ work:
       criteria: ["AC-01", "AC-02", "AC-08"]
       paths:
         - "packages/core/src/state/index.ts"
+        - "packages/core/src/state/coordinator.ts"
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/production.ts"
@@ -229,7 +230,7 @@ work:
         - "tests/behaviour/coordinator-claim-stale-fence.test.ts"
         - "tests/behaviour/coordinator-escalation-failed.test.ts"
         - {path: "tests/behaviour/state-concurrency.test.ts", access: "read"}
-        - {path: "tests/behaviour/coordinator-state-fence-recovery.test.ts", access: "read"}
+        - "tests/behaviour/coordinator-state-fence-recovery.test.ts"
         - {path: "tests/behaviour/state-fence-wait.test.ts", access: "read"}
         - {path: "tests/fixtures/state/harness.ts", access: "read"}
       steps:
@@ -241,10 +242,11 @@ work:
             - {path: "tests/behaviour/coordinator-state-fence-recovery.test.ts", access: "read"}
           verify: [{cite: "fence-char"}, {cite: "fence-core"}]
         - id: "PH-01-S01"
-          action: "Add one guarded stale-fence recovery attempt to the acquireFence loop: re-read lockState immediately before removal and remove only when the fence is still held and still stale (the same guarded predicate recoverFence applies), exactly once, then fall through to the create attempt so a --no-wait call performs one recovery and one acquire attempt; a fence younger than staleFenceMs is never removed."
+          action: "Add one guarded stale-fence recovery attempt to the acquireFence loop: re-read lockState immediately before removal and remove only when the fence is still held and still stale (the same guarded predicate recoverFence applies), exactly once, then fall through to the create attempt so a --no-wait call performs one recovery and one acquire attempt; a fence younger than staleFenceMs is never removed. Confirm appendCoordinatorPayload can now be a single acquireFence call because the port recovers internally: replace its fenceStatus/recoverFence retry branch with one acquireFence call and keep a busy result mapped to state.lock.busy."
           paths:
             - "packages/core/src/state/index.ts"
-          verify: [{cite: "fence-core"}]
+            - "packages/core/src/state/coordinator.ts"
+          verify: [{cite: "fence-wait"}, {cite: "typecheck"}]
         - id: "PH-01-S02"
           action: "Add state fence status and state fence recover to the state command, pass the invoking store and a fresh token, update the help entry and the M6 state reference page."
           paths:
@@ -254,7 +256,7 @@ work:
             - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
           verify: [{cite: "help"}]
         - id: "PH-01-S03"
-          action: "Prove acquire-time recovery, the removal-time re-check, the never-steal-a-live-fence rule, both CLI verbs and the rehearsal, and reconcile the existing suites the change invalidates: state-fence.test.ts no longer expects a stale fence to refuse, and the coordinator claim and escalation suites expect their recovery through acquireFence rather than an explicit recoverFence call."
+          action: "Prove acquire-time recovery, the removal-time re-check, the never-steal-a-live-fence rule, both CLI verbs and the rehearsal, and reconcile the existing suites the change invalidates: state-fence.test.ts no longer expects a stale fence to refuse, and the coordinator claim, escalation and recovery suites expect recovery through the single acquireFence rather than an explicit recoverFence call. coordinator-state-fence-recovery.test.ts now records recoverFence 0 and acquireFence 1 on the stale path, and its still-busy case records acquireFence 1, recoverFence 0 and append 0 while still mapping to state.lock.busy."
           paths:
             - "tests/behaviour/state-fence-acquire-recovery.test.ts"
             - "tests/behaviour/state-fence-cli.test.ts"
@@ -262,8 +264,9 @@ work:
             - "tests/behaviour/state-fence.test.ts"
             - "tests/behaviour/coordinator-claim-stale-fence.test.ts"
             - "tests/behaviour/coordinator-escalation-failed.test.ts"
-          verify: [{cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
-      verify: [{cite: "fence-char"}, {cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
+            - "tests/behaviour/coordinator-state-fence-recovery.test.ts"
+          verify: [{cite: "fence-core"}, {cite: "fence-core-all"}, {cite: "fence-wait"}, {cite: "help"}]
+      verify: [{cite: "fence-char"}, {cite: "fence-core"}, {cite: "fence-core-all"}, {cite: "fence-wait"}, {cite: "help"}]
       dependsOn: ["PH-05"]
       handover:
         required: false
