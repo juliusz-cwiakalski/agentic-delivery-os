@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
-revision: 2
+revision: 3
 generatedBy: "contract set@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
@@ -125,11 +125,11 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
-        - "tests/behaviour/queue-plan-overlap.test.ts"
-        - "tests/behaviour/delivery-order.test.ts"
-        - "tests/behaviour/delivery-order-declaration.test.ts"
-        - "tests/behaviour/delivery-order-lane-cap.test.ts"
-        - "tests/behaviour/delivery-order-admission-agreement.test.ts"
+        - {path: "tests/behaviour/queue-plan-overlap.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-declaration.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-lane-cap.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-admission-agreement.test.ts", edit: "add"}
         - {path: "packages/core/src/app/queue.ts", access: "read"}
         - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
@@ -165,11 +165,11 @@ work:
         - id: "PH-01-S05"
           action: "Author the five proof suites and prove the read, the order, the declaration states, the cap and the agreement with the delivered admission over synthetic contracts."
           paths:
-            - "tests/behaviour/queue-plan-overlap.test.ts"
-            - "tests/behaviour/delivery-order.test.ts"
-            - "tests/behaviour/delivery-order-declaration.test.ts"
-            - "tests/behaviour/delivery-order-lane-cap.test.ts"
-            - "tests/behaviour/delivery-order-admission-agreement.test.ts"
+            - {path: "tests/behaviour/queue-plan-overlap.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-declaration.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-lane-cap.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-admission-agreement.test.ts", edit: "add"}
           verify: [{cite: "overlap"}, {cite: "queue-cli"}]
       verify: [{cite: "overlap"}, {cite: "queue-cli"}, {cite: "typecheck"}]
       dependsOn: []
@@ -190,7 +190,7 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
-        - "tests/behaviour/dispatch-wave-prep.test.ts"
+        - {path: "tests/behaviour/dispatch-wave-prep.test.ts", edit: "add"}
         - {path: "tests/behaviour/dispatch-attempts-ref.test.ts", access: "read"}
         - {path: "tests/behaviour/dispatch-bounds.test.ts", access: "read"}
       steps:
@@ -218,7 +218,7 @@ work:
         - id: "PH-02-S04"
           action: "Author and green the prep-wave proof suite: prompt sections, the cap split with the held refs, the refusals before any session, and the recording run port."
           paths:
-            - "tests/behaviour/dispatch-wave-prep.test.ts"
+            - {path: "tests/behaviour/dispatch-wave-prep.test.ts", edit: "add"}
           verify: [{cite: "dispatch-grammar"}, {cite: "prompt"}]
       verify: [{cite: "dispatch-grammar"}, {cite: "prompt"}, {cite: "help"}]
       dependsOn: ["PH-01"]
@@ -230,18 +230,18 @@ work:
       goal: "The specification and command pages state the delivered behavior, and the release records the change."
       criteria: ["AC-07"]
       paths:
-        - "doc/spec/features/feature-delivery-order.md"
+        - {path: "doc/spec/features/feature-delivery-order.md", edit: "add"}
         - "doc/spec/features/feature-queue-ready.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
         - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
-        - ".changeset/gh-497-delivery-order-minor.md"
-        - "tests/behaviour/delivery-order-spec-current-truth.test.ts"
+        - {path: ".changeset/gh-497-delivery-order-minor.md", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Author the delivery-order specification page: the declared-scope source, the pairwise engine and admission agreement, the declaration states and the advisory rule, the deterministic order and wave packing, and the cap."
           paths:
-            - "doc/spec/features/feature-delivery-order.md"
+            - {path: "doc/spec/features/feature-delivery-order.md", edit: "add"}
           verify: [{cite: "queue-page"}]
         - id: "PH-03-S02"
           action: "Reconcile the queue and dispatch command pages and the queue-ready and dispatch-engine specification pages to the delivered flags, verbs, payloads and refusals."
@@ -254,8 +254,8 @@ work:
         - id: "PH-03-S03"
           action: "Add the changeset and make the current-truth proof suite green over the delivered pages, the help entries and the changeset."
           paths:
-            - ".changeset/gh-497-delivery-order-minor.md"
-            - "tests/behaviour/delivery-order-spec-current-truth.test.ts"
+            - {path: ".changeset/gh-497-delivery-order-minor.md", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", edit: "add"}
           verify: [{cite: "queue-page"}, {cite: "help"}]
       verify: [{cite: "queue-page"}, {cite: "help"}]
       dependsOn: ["PH-01", "PH-02"]
