@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 38
+revision: 39
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -299,8 +299,8 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Bound and archive each shard with a verifiable segment and widen verify and restore"
-      goal: "A shard seals at 16,777,216 bytes at the append boundary or at its closeout into an immutable archive segment with a delivery.state.archive.v1 manifest, the verify origin becomes a base derived from the sealed segment names with base 1 as the delivered default, state verify covers the active and sealed segments and the group store's audit chain, and a documented restore builds and verifies a temporary shard without rewriting a live one."
-      criteria: ["AC-03", "AC-04", "AC-05", "AC-11"]
+      goal: "A shard seals before a crossing append or batch at 16,777,216 bytes, never mid-record, lands an exact-bound line alone and refuses a larger line state.write.failed not_landed, or seals at a terminal closeout into an immutable archive segment with a delivery.state.archive.v1 manifest; the verify origin becomes a base derived from the sealed segment names with base 1 as the delivered default; state verify gains the selector --shard <canonicalRef|group|all> and covers the selected shards' active and sealed segments and the group store's audit chain; a reopen un-closes a closed shard and a second closeout seals again; and a documented restore builds and verifies a temporary shard without rewriting a live one."
+      criteria: ["AC-03", "AC-04", "AC-05", "AC-11", "AC-18", "AC-20", "AC-21"]
       paths:
         - "packages/core/src/state/ledger.ts"
         - "packages/core/src/state/index.ts"
@@ -325,6 +325,9 @@ work:
         - {path: "tests/behaviour/state-shard-restore.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-closeout-seal.test.ts", edit: "add"}
         - {path: "doc/changes/2026-12/2026-12-12--GH-487--state-scope-sharding-and-retention/restore.md", edit: "add"}
+        - {path: "tests/behaviour/state-shard-verify-selector.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-shard-seal-boundary.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-shard-closeout-reopen.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Add the seal at the append boundary against the frame's encoded size and at the terminal closeout outcome, the atomic rename into archive/<fromSeq>-<toSeq>.jsonl, the manifest and the closed-shard index deletion"
@@ -339,7 +342,16 @@ work:
           action: "Add the restore that builds a temporary shard from the sealed segments in sequence order, verifies it and opens it, and write the documented restore note under the change folder"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S05"
-          action: "Prove the bound and the manifest, the archive-covering verify, the base rule and the restore in tests/behaviour/state-shard-seal.test.ts, tests/behaviour/state-shard-verify-archive.test.ts, tests/behaviour/state-shard-verify-base.test.ts, tests/behaviour/state-shard-restore.test.ts and tests/behaviour/state-shard-closeout-seal.test.ts"
+          action: "Prove the bound and the manifest, the archive-covering verify, the base rule and the restore in tests/behaviour/state-shard-seal.test.ts, tests/behaviour/state-shard-verify-archive.test.ts, tests/behaviour/state-shard-verify-base.test.ts, tests/behaviour/state-shard-restore.test.ts and tests/behaviour/state-shard-closeout-seal.test.ts, tests/behaviour/state-shard-verify-selector.test.ts, tests/behaviour/state-shard-seal-boundary.test.ts and tests/behaviour/state-shard-closeout-reopen.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S06"
+          action: "Add the state verify selector --shard <canonicalRef|group|all> with all as the default, a canonical ref covering one change shard including a closed or archived one, and a refusal for a path, glob, lowercase or leading-zero ref or any other value before any read; prove it in tests/behaviour/state-shard-verify-selector.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S07"
+          action: "Add the seal-versus-frame rule at the append boundary: a crossing append or batch seals first and is written whole, an encoded line of exactly 16,777,216 bytes lands as an empty segment's only frame, and a larger line refuses state.write.failed with the target path and encoded size not_landed; prove the boundary in tests/behaviour/state-shard-seal-boundary.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S08"
+          action: "Add the closed test (all seven closeout operation ids terminal and the highest closeout.operation sequence above the highest reopen phase.transition sequence) and the reopen and second-closeout behaviour, and report closure from the fold in state verify; prove it in tests/behaviour/state-shard-closeout-reopen.test.ts"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-state-ledger"}, {cite: "cmd-state-contract"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
