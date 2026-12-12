@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-478"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-4360ee5640a51e2fc7a93e421b3be0fe"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "The change carries irreversible because it adds one .changeset release note (.changeset/** is an irreversible surface in the merge-base surface map); the owner's answer is the signature that releases the merge."
+    owner: "owner"
+    askedAt: "2026-12-12T14:38:58.717Z"
+decisions: []

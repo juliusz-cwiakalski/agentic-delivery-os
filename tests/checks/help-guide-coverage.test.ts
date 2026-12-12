@@ -3,7 +3,46 @@
  * prompt-required command.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { allHelpEntries, type HelpEntry } from "../../packages/cli/src/help";
 import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
+
+const M1_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m1/commands";
+const M6_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
+
+/** The six declared target rows (GH-478), on five families. */
+const TARGETS = [
+  { family: "brief", phrase: "brief change", requires: [] },
+  { family: "step", phrase: "step handover", requires: ["--phase", "--handover"] },
+  { family: "lint", phrase: "lint change", requires: ["--open-items", "--pm-notes"] },
+  { family: "lint", phrase: "--open-items", requires: [] },
+  { family: "spend", phrase: "spend change", requires: ["--by"] },
+  { family: "state", phrase: "state migrate", requires: ["--dry-run", "--from-file"] },
+];
+
+const familyEntry = (family: string): HelpEntry => {
+  const entry = allHelpEntries().find(
+    (candidate) => candidate.path.length === 1 && candidate.path[0] === family,
+  );
+  if (entry === undefined) throw new Error(`missing exact family help entry: ${family}`);
+  return entry;
+};
+
+const joinedHelpText = (entry: HelpEntry): string =>
+  [
+    ...entry.usage,
+    ...entry.options.map(([flag, description]) => `${flag} ${description}`),
+    ...entry.examples,
+  ].join("\n");
+
+const optionTokens = (entry: HelpEntry): readonly string[] =>
+  entry.options.map(([flag]) => flag.trim().split(/\s+/)[0] ?? "");
+
+const familyPage = (family: string): string =>
+  family === "step" || family === "state"
+    ? `${M6_PAGE_ROOT}/${family}.md`
+    : `${M1_PAGE_ROOT}/${family}.md`;
 
 describe("TC-HELP-001 help and guide coverage", () => {
   test("every prompt-required command has --help and a reconciled reference page", () => {
@@ -60,5 +99,48 @@ describe("TC-ACTION-036 the retro family's M2 page row", () => {
     expect(page).toContain("retro action list");
     expect(page).toContain("--help");
     expect(page).toContain("--version");
+  });
+});
+
+describe("GH-478 TC-HELP-003 the declared target inventory", () => {
+  test("the fixture declares exactly the six targets on five families", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { targets: unknown };
+    expect(inventory.targets).toEqual(TARGETS);
+    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(5);
+  });
+
+  test("the default run over the delivered tree reports no failures", () => {
+    expect(runHelpGuideCoverage()).toEqual([]);
+  });
+
+  test("each target phrase appears in its exact family entry and its page", () => {
+    for (const target of TARGETS) {
+      const entry = familyEntry(target.family);
+      expect(joinedHelpText(entry)).toContain(target.phrase);
+      expect(optionTokens(entry)).toEqual(expect.arrayContaining([...target.requires]));
+      expect(readFileSync(join(process.cwd(), familyPage(target.family)), "utf8")).toContain(
+        target.phrase,
+      );
+    }
+  });
+
+  test("the spend row's --by token is a declared option", () => {
+    // A supplied spend entry without --by is the HELP-002 mutant; here the
+    // delivered entry must carry it.
+    expect(optionTokens(familyEntry("spend"))).toContain("--by");
+    expect(joinedHelpText(familyEntry("spend"))).toContain("spend change");
+  });
+
+  test("the state row's phrase is present while its declared options close the base gap", () => {
+    const state = familyEntry("state");
+    // The `state migrate` phrase already appears in the family usage on base;
+    // the base-red gap is that neither option below was declared.
+    expect(state.usage.join("\n")).toContain("state migrate");
+    expect(optionTokens(state)).toEqual(expect.arrayContaining(["--dry-run", "--from-file"]));
+    expect(readFileSync(join(process.cwd(), familyPage("state")), "utf8")).toContain(
+      "state migrate",
+    );
   });
 });

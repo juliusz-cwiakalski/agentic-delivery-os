@@ -14,6 +14,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -236,6 +237,7 @@ import {
   readQueueParkPass,
   readQueueParks,
   reconcileQueueEntries,
+  reconcileQueueLeases,
   recoverQueueParks,
   releaseQueueLease,
   removeQueueDependency,
@@ -268,11 +270,13 @@ import {
   type TelemetryClaimedIdentity,
   type TelemetryFrameContext,
   type TelemetrySessionTotalsReader,
+  type QueueLiveDeclaredScope,
   tallyFrame,
   tallyIngestDegradation,
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesOpenPrPage,
+  type DispatchRunResult,
   type VerifyGatesReadResult,
   type VerifyGatesRepositoryFacts,
   type VerifyGatesWorkflowFacts,
@@ -290,6 +294,7 @@ import type {
   ClonesListData,
   CredentialFailureProjection,
   CredentialFailureReason,
+  PlanScope,
   ProviderZoneFacts,
 } from "@delivery-os/core/contracts";
 import {
@@ -1061,6 +1066,96 @@ const readPlanContext = (
   return parsed.ok
     ? { planPresent: true, phases: planPhasesOf(parsed.facts.values), origin }
     : { planPresent: true, phases: [], origin };
+};
+
+/** The typed union of one parsed plan's per-phase scopes, bucket by bucket. */
+const declaredScopeOfPlanValues = (planDocument: Record<string, unknown>): PlanScope => {
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  const folders = new Set<string>();
+  const phases = planDocument.phases;
+  if (Array.isArray(phases)) {
+    for (const phase of phases) {
+      if (typeof phase !== "object" || phase === null || Array.isArray(phase)) continue;
+      const scope = (phase as Record<string, unknown>).scope;
+      if (typeof scope !== "object" || scope === null || Array.isArray(scope)) continue;
+      const record = scope as Record<string, unknown>;
+      for (const [key, into] of [
+        ["files", files],
+        ["packages", packages],
+        ["folders", folders],
+      ] as const) {
+        const declared = record[key];
+        if (!Array.isArray(declared)) continue;
+        for (const value of declared) if (typeof value === "string") into.add(value);
+      }
+    }
+  }
+  return {
+    ...(files.size === 0 ? {} : { files: [...files].sort() }),
+    ...(packages.size === 0 ? {} : { packages: [...packages].sort() }),
+    ...(folders.size === 0 ? {} : { folders: [...folders].sort() }),
+  };
+};
+
+/**
+ * The declared-scope read for one ref's change artifacts under a root (GH-472
+ * AC-03, DEC-05; RFIND-20/RFIND-22): the contract projection when the change
+ * folder holds a contract, else the delivered plan artifact, returned as the
+ * TYPED scope across the ref's phases so a declared folder or glob still covers
+ * a file inside it. `unreadable` marks a source root that is absent on disk, or
+ * an artifact that exists but cannot be served or parsed — the admission treats
+ * such a live lane as potentially overlapping and fails closed. A readable root
+ * with no contract and no plan file at all is a still-pre-contract prep lane
+ * and declares no paths.
+ */
+export type DeclaredScopeRead =
+  | { readonly status: "resolved"; readonly scope: PlanScope }
+  | { readonly status: "unreadable" };
+
+export const readDeclaredScopePaths = (
+  options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
+  changeRef: string,
+): DeclaredScopeRead => {
+  // A source root that is absent on disk cannot be read as "prep": a recorded
+  // lane worktree whose checkout is gone must fail closed (RFIND-22).
+  if (!options.fs.exists(options.changesDirectory)) return { status: "unreadable" };
+  const read = resolvePlanRead(options, changeRef);
+  if (!read.ok) {
+    return read.reason === "absent" ? { status: "resolved", scope: {} } : { status: "unreadable" };
+  }
+  if (read.artifact.kind !== "yaml") return { status: "unreadable" };
+  const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
+  if (!parsed.ok) return { status: "unreadable" };
+  return { status: "resolved", scope: declaredScopeOfPlanValues(parsed.facts.values) };
+};
+
+/**
+ * Resolve one live lane's declared scope before the fence (GH-472 AC-03;
+ * RFIND-22). A live lane with no `dispatch.lane` record yet (a lease held only
+ * through provisioning) or whose recorded worktree is absent on disk is
+ * `unreadable`: the reader fails closed rather than reading the requesting
+ * checkout as if it were the live lane. An in-checkout lane (a record with no
+ * worktree) reads the invoking checkout; a readable source with no contract and
+ * no plan is a still-pre-contract prep lane and resolves empty.
+ */
+export const readLiveDeclaredScope = (input: {
+  readonly ref: string;
+  readonly lane: { readonly worktreePath?: string } | undefined;
+  /** The invoking checkout: the source root for an in-checkout lane. */
+  readonly checkoutRoot: string;
+  readonly fs: PmNotesFileSystemFacts;
+}): QueueLiveDeclaredScope => {
+  const { ref, lane, checkoutRoot, fs } = input;
+  if (lane === undefined) return { ref, status: "unreadable" };
+  const sourceRoot = lane.worktreePath ?? checkoutRoot;
+  if (sourceRoot.length === 0 || !fs.exists(sourceRoot)) {
+    return { ref, status: "unreadable" };
+  }
+  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);
+  return read.status === "resolved"
+    ? { ref, status: "resolved", scope: read.scope }
+    : { ref, status: "unreadable" };
 };
 
 const currentPhaseOf = (store: StateStorePort, changeRef: string): string | undefined => {
@@ -8244,6 +8339,17 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         degraded: resolveDegraded(composition.degraded),
       };
     },
+    // GH-472 AC-06: the orphan-lease sweep is a lease-ledger operation over the
+    // same store and fence factory; it reads no tracker, plan, or configuration.
+    reconcileLeases: () => {
+      const swept = reconcileQueueLeases(composition.store, {
+        nowMs: composition.nowMs(),
+        nowIso: composition.nowIso(),
+        fenceToken: composition.newFenceToken(),
+      });
+      if (!swept.ok) return mapQueueFailure(swept);
+      return { ok: true, ...swept.value };
+    },
     ...(composition.readyRuntime === undefined
       ? {}
       : { readyDefinition: createQueueReadyCommandDefinition(composition.readyRuntime) }),
@@ -8501,6 +8607,17 @@ export type DispatchComposition = {
   readonly provisionWorktree?: (
     ref: string,
   ) => DispatchWorktreeProvisioning | Promise<DispatchWorktreeProvisioning>;
+  /**
+   * The dirty-refusing worktree removal (GH-472 AC-05, DEC-06): production
+   * binds the git adapter's own seam. Applied after a failure whose provisioning
+   * fact says this attempt CREATED the worktree; a reused worktree is never a
+   * candidate and a refusal is disclosed, never forced.
+   */
+  readonly removeWorktree?: (input: {
+    readonly path: string;
+  }) => Promise<
+    { readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
   readonly phaseLedger: (ref: string) => DispatchPhaseLedger;
   /**
    * The one injected delay fact (GH-347 AC-F9-2): the composition owns the
@@ -8876,6 +8993,43 @@ export const createDispatchOperatorRuntime = (
  * Build the dispatch command runtime. An unknown or uncomposed harness is a
  * classified refusal, never a crash; the production default class is `pilot`.
  */
+/**
+ * Reclaiming a failed dispatch's fresh worktree (GH-472 AC-05, PROOF-05).
+ *
+ * A run that created a lane worktree and then failed leaves that fresh path
+ * behind; the composition removes only what this attempt created, through the
+ * dirty-refusing seam, and discloses either the removal or the refusal in the
+ * error summary. A reused worktree (`created: false`), a run that provisioned
+ * nothing, and a successful run are returned untouched.
+ */
+const reclaimFailedWorktree = async (
+  result: DispatchRunResult,
+  composition: DispatchComposition,
+): Promise<DispatchRunResult> => {
+  if (result.ok) return result;
+  const provisioning = result.error.provisioning;
+  if (provisioning === undefined || provisioning.created !== true) return result;
+  const remove = composition.removeWorktree;
+  if (remove === undefined) return result;
+  const removal = await remove({ path: provisioning.path });
+  if (removal.ok) {
+    // The seam is the authority; confirming its post-condition best-effort keeps
+    // a seam that reported success without a leftover directory honest. A
+    // refusal above never reaches here, so a dirty worktree is never forced.
+    try {
+      rmSync(provisioning.path, { recursive: true, force: true });
+    } catch {
+      // Best effort: a leftover never changes the failure verdict.
+    }
+  }
+  const disclosure = removal.ok
+    ? `the lane worktree ${provisioning.path} this attempt created was removed after the failure`
+    : `the lane worktree ${provisioning.path} this attempt created was retained: the removal refused (${removal.code}: ${removal.detail})`;
+  const summary =
+    result.error.summary === undefined ? disclosure : `${result.error.summary}; ${disclosure}`;
+  return { ...result, error: { ...result.error, summary } };
+};
+
 export const createDispatchCommandRuntime = (
   composition: DispatchComposition,
 ): DispatchCommandRuntime => ({
@@ -8944,7 +9098,7 @@ export const createDispatchCommandRuntime = (
       const provisionWorktree = composition.provisionWorktree;
       const harnessAgent = composition.harnessAgent?.(input.ref);
       const harnessBinding = composition.harnessBinding?.(input.ref);
-      return runDispatch({
+      const result = await runDispatch({
         store: composition.store,
         fenceToken: composition.fenceToken,
         harness,
@@ -9057,6 +9211,7 @@ export const createDispatchCommandRuntime = (
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
       });
+      return reclaimFailedWorktree(result, composition);
     },
   },
   ...(composition.gate === undefined

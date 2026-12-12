@@ -202,8 +202,8 @@ describe("TC-STATE-014 stale-handle rejection and explicit recovery", () => {
 
       const other = openStore(identity, { edge: createTestEdge({ clock }), staleFenceMs: 500 });
       expect(other.store.fenceStatus()).toMatchObject({ held: true, stale: true });
-      expect(other.store.acquireFence("writer-b").ok).toBe(false);
 
+      // Explicit recovery stays reported and invalidates the dead writer's handle.
       const recovered = other.store.recoverFence("writer-b");
       expect(recovered.ok).toBe(true);
       if (recovered.ok) {
@@ -218,6 +218,11 @@ describe("TC-STATE-014 stale-handle rejection and explicit recovery", () => {
       expect(staleWrite.ok).toBe(false);
       if (!staleWrite.ok) expect(staleWrite.error.code).toBe(LOCK_BUSY);
       expect(other.store.read({ requiredKeys: [] }).ok).toBe(true);
+
+      // The recovered fence is free: the next acquire lands under its own token.
+      const acquiredAgain = other.store.acquireFence("writer-b");
+      expect(acquiredAgain.ok).toBe(true);
+      if (acquiredAgain.ok) other.store.releaseFence(acquiredAgain.value.handle);
     } finally {
       removeRoot(root);
     }
@@ -234,7 +239,7 @@ describe("TC-STATE-014 stale-handle rejection and explicit recovery", () => {
 });
 
 describe("TC-STATE-015 crash-after-land stale fence", () => {
-  test("the landed record verifies, writes wait for recovery, and recovery is reported", () => {
+  test("the landed record verifies, the next acquire recovers, and its append lands", () => {
     const root = makeTempRoot("fence-crash-after-land");
     try {
       const clock: TestClock = { value: 1_000 };
@@ -261,21 +266,19 @@ describe("TC-STATE-015 crash-after-land stale fence", () => {
       if (read.ok) expect(read.value.values).toEqual({ landed: "planted-payload-crash" });
 
       expect(next.store.fenceStatus()).toMatchObject({ held: true, stale: true });
-      expect(next.store.acquireFence("writer-b").ok).toBe(false);
 
-      const recovered = next.store.recoverFence("writer-b");
+      // AC-01: the acquire itself recovers the holderless stale fence and lands.
+      const recovered = next.store.acquireFence("writer-b");
       expect(recovered.ok).toBe(true);
-      const acquiredAgain = next.store.acquireFence("writer-b");
-      expect(acquiredAgain.ok).toBe(true);
-      if (!acquiredAgain.ok) return;
-      const appended = next.store.append(acquiredAgain.value.handle, {
+      if (!recovered.ok) return;
+      const appended = next.store.append(recovered.value.handle, {
         kind: "park",
         recordKey: "after",
         payload: 2,
       });
       expect(appended.ok).toBe(true);
       if (appended.ok) expect(appended.value.sequence).toBe(2);
-      next.store.releaseFence(acquiredAgain.value.handle);
+      next.store.releaseFence(recovered.value.handle);
 
       expect(ledgerLines(ledgerText(identity))).toHaveLength(2);
     } finally {

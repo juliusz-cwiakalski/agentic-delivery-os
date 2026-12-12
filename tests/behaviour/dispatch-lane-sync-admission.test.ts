@@ -1,15 +1,17 @@
 /**
- * GH-412 TC-SYNCFACT-002/003 — the sync-iteration admission verdict: a consumed
- * iteration in ANY record of a live lane's `dispatch.lane-sync` family refuses
- * the next lane; a family with no consumed iteration admits it; and an
- * unreadable family fails admission closed with the delivered `state.*`
- * identity, admitting nothing.
+ * GH-412 TC-SYNCFACT-002/003, narrowed by GH-472 AC-04 — the sync-iteration
+ * admission verdict: a consumed iteration in the REQUESTING ref's own
+ * `dispatch.lane-sync` family refuses that ref's next reachable claim; another
+ * ref is admitted while that family is spent; a family with no consumed
+ * iteration admits; and an unreadable family fails admission closed with the
+ * delivered `state.*` identity, admitting nothing.
  */
 import { describe, expect, test } from "bun:test";
 import {
   appendDispatchLaneSync,
   claimQueueLease,
   declareQueueEntry,
+  releaseQueueLease,
 } from "../../packages/core/src/app/index";
 import { makeAuditStore } from "../fixtures/state/harness";
 
@@ -42,6 +44,16 @@ const claim = (store: Parameters<typeof claimQueueLease>[0], ref: string, offset
     lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
   });
 
+const release = (store: Parameters<typeof claimQueueLease>[0], ref: string, offsetMs = 0): void => {
+  const released = releaseQueueLease(store, {
+    ref,
+    nowIso: new Date(NOW_MS + offsetMs).toISOString(),
+    nowMs: NOW_MS + offsetMs,
+    fenceToken: `release-${ref}`,
+  });
+  expect(released.ok).toBe(true);
+};
+
 const seedLaneA = (store: Parameters<typeof claimQueueLease>[0]): void => {
   seed(store, "GH-100");
   seed(store, "GH-101");
@@ -71,12 +83,15 @@ const syncRecord = (
   expect(appended.ok).toBe(true);
 };
 
-describe("TC-SYNCFACT-002 a consumed iteration in any record refuses the next lane", () => {
-  test("a synced family refuses queue.sync-budget-exhausted naming the lane", () => {
+describe("TC-SYNCFACT-002 a consumed iteration refuses only the ref that consumed it", () => {
+  test("another ref is admitted while the requesting ref is refused on its next claim", () => {
     const fixture = makeAuditStore("gh412-sync-consumed");
     seedLaneA(fixture.store);
     syncRecord(fixture.store, "synced");
-    const refused = claim(fixture.store, "GH-101", 1_000);
+    // GH-472 AC-04: GH-100's spent iteration is not GH-101's budget.
+    expect(claim(fixture.store, "GH-101", 1_000).ok).toBe(true);
+    release(fixture.store, "GH-100", 2_000);
+    const refused = claim(fixture.store, "GH-100", 3_000);
     expect(refused.ok).toBe(false);
     if (refused.ok || refused.code !== "queue.sync-budget-exhausted") {
       throw new Error("expected queue.sync-budget-exhausted");
@@ -89,7 +104,8 @@ describe("TC-SYNCFACT-002 a consumed iteration in any record refuses the next la
     seedLaneA(fixture.store);
     syncRecord(fixture.store, "synced");
     syncRecord(fixture.store, "up-to-date");
-    const refused = claim(fixture.store, "GH-101", 1_000);
+    release(fixture.store, "GH-100", 1_000);
+    const refused = claim(fixture.store, "GH-100", 2_000);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.sync-budget-exhausted");
   });

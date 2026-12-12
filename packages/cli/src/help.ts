@@ -177,9 +177,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["brief"],
     "Render the owner-facing delivery brief",
-    ["<binary> brief"],
+    ["<binary> brief", "<binary> brief change <ref>"],
     [],
-    ["<binary> brief", "<binary> brief --json"],
+    ["<binary> brief", "<binary> brief --json", "<binary> brief change GH-436"],
     "brief",
   ),
   // GH-436: the brief's change arm is state plus typed open items (DEC-07).
@@ -198,6 +198,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue <list|plan|add|prioritize|dep|claim|release|remove|reconcile> [options]",
       "<binary> queue dep [add|remove] <ref> <on-ref>",
       "<binary> queue list --project <productKey>",
+      "<binary> queue reconcile --leases",
     ],
     [
       ["--next <n>", "Limit the planned next actions"],
@@ -208,6 +209,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--until <iso>", "Provider-window expiry for a park"],
       ["--reason <reason>", "Removal reason: landed | abandoned | superseded | reconciled"],
       ["--ref <ref>", "Reconcile a single entry"],
+      [
+        "--leases",
+        "Reconcile orphan leases: release a no-entry lease that is stale or whose lane is gone",
+      ],
       ["--project <productKey>", "Scope `queue list` to one configured project group"],
       ["--watch", "Watch the queue (requires the resident daemon)"],
     ],
@@ -220,6 +225,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue dep remove GH-243 GH-242",
       "<binary> queue reconcile",
       "<binary> queue reconcile --ref GH-242",
+      "<binary> queue reconcile --leases",
     ],
     "queue",
   ),
@@ -423,8 +429,20 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["lint"],
     "Check pm-notes and plan conformance",
-    ["<binary> lint <ref> [--registry]", "<binary> lint plan <ref>"],
-    [["--registry", "Check the phase-state registry projection"]],
+    [
+      "<binary> lint <ref> [--registry]",
+      "<binary> lint change <ref>",
+      "<binary> lint <ref> --open-items",
+      "<binary> lint plan <ref>",
+    ],
+    [
+      ["--registry", "Check the phase-state registry projection"],
+      [
+        "--open-items",
+        "Check the tool-written open-items store for schema and canonical conformance; it never repairs",
+      ],
+      ["--pm-notes", "Select the pm-notes target (the default when no target flag is given)"],
+    ],
     ["<binary> lint GH-242", "<binary> lint plan GH-242"],
     "lint",
   ),
@@ -665,16 +683,24 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["spend"],
     "Report captured spend and amplification",
-    ["<binary> spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification]"],
+    [
+      "<binary> spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification]",
+      "<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]",
+    ],
     [
       ["--ref <ref>", "Work item ref"],
       ["--phase <phase>", "Lifecycle phase"],
       ["--breakdown <field>", "Lead with one breakdown: ticket, repository, lane, role, model"],
       ["--amplification", "Render the amplification view"],
+      [
+        "--by role|phase|gate",
+        "The spend change breakdown over role, phase and gate; distinct from the family's --breakdown <field>",
+      ],
     ],
     [
       "<binary> spend --ref GH-242",
       "<binary> spend --ref GH-242 --breakdown model --amplification --json",
+      "<binary> spend change --ref GH-242 --by role",
     ],
     "spend",
   ),
@@ -1429,16 +1455,24 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> state migrate <ref> [--dry-run]",
       "<binary> state apply <ref> --from-file <ops.yaml>",
       "<binary> state verify",
+      "<binary> state fence status",
+      "<binary> state fence recover",
     ],
     [
       ["--foreground", "Run the resident state service in the invoking process"],
       ["--file <path>", "The open-items file the lint --open-items target rejects"],
+      [
+        "--dry-run",
+        "Print the mapping and write nothing (state migrate), or report without writing a snapshot (state service migrate)",
+      ],
+      ["--from-file <ops.yaml>", "The ordered operations list (apply only)"],
     ],
     [
       "<binary> state service start --foreground",
       "<binary> state service stats",
       "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       "<binary> state verify --json",
+      "<binary> state fence recover",
     ],
   ),
   // GH-434: the decisions family documents itself in the M6 root.
@@ -1541,11 +1575,14 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [
       "<binary> step done <ref> <PH-nn-Snn> [--role <role>] [--session <id>]",
       "<binary> step reopen <ref> <PH-nn-Snn> --reason <text>",
+      "<binary> step handover <ref> --phase <PH-nn>",
     ],
     [
       ["--role <role>", "The role the landing records: coder, doc-syncer or acceptance-author"],
       ["--session <id>", "The session the landing was observed in"],
       ["--reason <text>", "Why the step is reopened (reopen only)"],
+      ["--phase <PH-nn>", "The phase whose handover the verb drafts (handover only)"],
+      ["--handover <file>", "The confirmed entry the phase's last done lands (done only)"],
     ],
     [
       "<binary> step done GH-436 PH-03-S01",

@@ -169,6 +169,7 @@ import type {
   HarnessBindingResolution,
   HarnessProfileView,
   HarnessSelectionView,
+  QueueDeclaredScope,
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
@@ -193,6 +194,8 @@ import {
   type CoverageFileFact,
   claimDispatchLease,
   classifyHarnessEvidence,
+  isLeaseStale,
+  readActiveLeases,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
@@ -606,6 +609,8 @@ import {
   type ProviderAvailabilityFacts,
   type ProviderComposition,
   type QueueComposition,
+  readDeclaredScopePaths,
+  readLiveDeclaredScope,
   resolveAgentIdentity,
   unknownProviderPeakZone,
 } from "./edge.js";
@@ -6687,6 +6692,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ok: true,
         mode: "worktree",
         worktreePath: targetPath,
+        // GH-472 AC-05: a worktree this attempt created (never an adopted one)
+        // may be reclaimed by a later failure in this run.
+        created: !adopted,
       };
     };
 
@@ -6740,6 +6748,56 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       } finally {
         store.releaseFence(acquired.value.handle);
       }
+    };
+
+    /**
+     * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
+     *
+     * Read BEFORE the claim's fence: the requesting ref's own declared paths in
+     * this checkout, plus every live lane's scope resolved from that lane's
+     * recorded worktree (an in-checkout lane reads this checkout). Only the
+     * resolved paths cross into the fence, where the pure overlap comparison
+     * and the live-lease read decide admission. A live lane whose contract or
+     * plan exists but cannot be served is `unreadable`, and the claim refuses a
+     * delivery claimant rather than admitting it. An unreadable requesting
+     * scope keeps the delivered numeric-cap admission rather than admitting on
+     * a scope nobody could read.
+     */
+    const laneDeclaredScope = (
+      repository: string,
+      requestingRef: string,
+    ): QueueDeclaredScope | undefined => {
+      const activeRead = readActiveLeases(store, nowMs());
+      if (!activeRead.ok) return undefined;
+      const live = activeRead.active.filter(
+        (lease) =>
+          lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+      );
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      if (requested.status === "unreadable") return undefined;
+      const lanes = readDispatchLanes(store);
+      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
+        if (!lanes.ok) return undefined;
+        let found: { readonly worktreePath?: string } | undefined;
+        for (const record of lanes.records) {
+          if (record.ref === ref) found = record;
+        }
+        return found;
+      };
+      return {
+        requestedScope: requested.scope,
+        // A live lane with no record yet (still provisioning) or whose recorded
+        // worktree is gone is unreadable and fails admission closed; an
+        // in-checkout lane reads the invoking checkout (RFIND-22).
+        live: live.map((lease) =>
+          readLiveDeclaredScope({
+            ref: lease.ref,
+            lane: laneOf(lease.ref),
+            checkoutRoot: cwd,
+            fs: notesFs,
+          }),
+        ),
+      };
     };
 
     const dispatchComposition = (
@@ -6810,6 +6868,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-347 F-7, DEC-8: the fresh prompt is the delivery-lifecycle prompt
       // parameterized by the ref and the RESOLVED base branch.
       prompt: (ref) => buildLifecyclePrompt({ ref, baseBranch: dispatchBaseBranch }),
+      // GH-472 AC-05: the git adapter's own dirty-refusing seam is the cleanup
+      // path for a fresh worktree this attempt created and then failed.
+      removeWorktree: (input) => gitBranches.removeWorktree({ path: input.path }),
       // The lifecycle agent identity is `pm` through the existing caller-agent
       // member; the binding is the delivered pure resolution's single seat.
       harnessAgent: () => "pm",
@@ -6861,8 +6922,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref) =>
-        claimDispatchLease(store, {
+      claimLease: (ref) => {
+        const declaredScope = laneDeclaredScope(repository, ref);
+        return claimDispatchLease(store, {
           ref,
           nowIso,
           nowMs,
@@ -6874,7 +6936,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             minPaidBalancePerLane: lane.minPaidBalancePerLane,
             ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
           },
-        }),
+          ...(declaredScope === undefined ? {} : { declaredScope }),
+        });
+      },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
           repository: renewalRepository,
@@ -10866,6 +10930,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           newToken: () => globalThis.crypto.randomUUID(),
         }),
         repairedBy: "pm",
+        // GH-472 AC-02: the operator recovery names the invoked fence attempt.
+        newFenceToken,
         readFile: (path) => {
           try {
             return readFileSync(path, "utf8");

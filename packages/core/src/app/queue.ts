@@ -16,6 +16,9 @@ import {
   type DispatchDelay,
   LOCAL_CALLER_PRINCIPAL,
   type OwnerHoldFact,
+  PLAN_SCHEMA_VERSION,
+  type PlanDocument,
+  type PlanScope,
   QUEUE_DEFAULT_LEASE_TTL_MS,
   QUEUE_DEFAULT_PRIORITY,
   QUEUE_DEPENDENCY_KEY_PREFIX,
@@ -132,8 +135,9 @@ import {
   recoveredRecord,
   releasedParkRecord,
 } from "../domain/queue-park.js";
+import { computePlanOverlap } from "../domain/plan-overlap.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
-import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
+import { readDispatchLanes, readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
 export type {
   QueueGraphEdge,
@@ -2056,6 +2060,115 @@ export type QueueReleaseResult =
   | { readonly ok: true; readonly value: QueueReleaseOutcome }
   | QueueLeaseFailure;
 
+/**
+ * One live lane's declared scope as the composition resolved it BEFORE the
+ * fence (GH-472 AC-03, DEC-05): `unreadable` marks a live lane whose contract or
+ * plan exists but could not be read or did not validate.
+ */
+export type QueueLiveDeclaredScope =
+  | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
+  | { readonly ref: string; readonly status: "unreadable" };
+
+/**
+ * The optional admission-by-declared-paths input (GH-472 AC-03, DEC-04).
+ *
+ * The composition reads every live lane's scope and the requesting ref's own
+ * scope before the fence, then hands the resolved facts to the claim; only this
+ * pure comparison runs inside it. Absent keeps the delivered numeric-cap
+ * admission byte-for-byte. `PlanScope` keeps the typed `files`/`packages`/
+ * `folders` buckets so a declared folder or glob still covers a file inside it
+ * (RFIND-20).
+ */
+export type QueueDeclaredScope = {
+  readonly requestedScope: PlanScope;
+  readonly live: readonly QueueLiveDeclaredScope[];
+};
+
+/** True when a declared scope names no path in any bucket. */
+const scopeIsEmpty = (scope: PlanScope): boolean =>
+  (scope.files ?? []).length === 0 &&
+  (scope.packages ?? []).length === 0 &&
+  (scope.folders ?? []).length === 0;
+
+/** The typed declared scope as the pure overlap engine's one-phase document. */
+const scopePlanOf = (ref: string, scope: PlanScope): PlanDocument => ({
+  schemaVersion: PLAN_SCHEMA_VERSION,
+  workItemRef: ref,
+  tier: { name: "lite" },
+  phases: [{ id: 1, title: ref, kind: "delivery", scope }],
+});
+
+/** The delivered conflict envelope for one live lease (the stable fields). */
+const conflictDetail = (lease: QueueActiveLease, suffix: string): string => {
+  const conflict = leaseConflict(lease);
+  return `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${suffix}`;
+};
+
+/**
+ * The declared-scope admission verdict (GH-472 AC-03, PROOF-03).
+ *
+ * A live `repo-exclusive` lease fills every slot. A live lane whose scope could
+ * not be resolved (no entry) or could not be read fails CLOSED. A live lane
+ * whose declared paths share a path with the request refuses
+ * `queue.lease-conflict` naming every overlapping ref and shared path; an empty
+ * scope on either side contributes nothing. The numeric cap is never consulted
+ * here: disjoint lanes are admitted whatever the cap.
+ */
+const declaredScopeRefusal = (
+  live: readonly QueueActiveLease[],
+  scope: QueueDeclaredScope,
+  ref: string,
+): QueueLeaseFailure | undefined => {
+  for (const lease of live) {
+    if (lease.scope !== "repo-exclusive") continue;
+    return {
+      ok: false,
+      kind: "queue",
+      code: "queue.lease-conflict",
+      conflict: leaseConflict(lease),
+      detail: conflictDetail(lease, "; scope:repo-exclusive"),
+    };
+  }
+  const requested = scope.requestedScope;
+  const requestedEmpty = scopeIsEmpty(requested);
+  const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
+  for (const lease of live) {
+    const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
+    if (entry === undefined || entry.status === "unreadable") {
+      return {
+        ok: false,
+        kind: "queue",
+        code: "queue.lease-conflict",
+        conflict: leaseConflict(lease),
+        detail: conflictDetail(
+          lease,
+          `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
+        ),
+      };
+    }
+    if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
+    const overlap = computePlanOverlap({
+      refA: ref,
+      planA: scopePlanOf(ref, requested),
+      refB: lease.ref,
+      planB: scopePlanOf(lease.ref, entry.scope),
+    });
+    if (overlap.verdict !== "run-in-sequence") continue;
+    overlapping.push({ lease, paths: overlap.overlappingPaths });
+  }
+  if (overlapping.length === 0) return undefined;
+  const first = overlapping[0] as (typeof overlapping)[number];
+  const refs = [...new Set(overlapping.map((entry) => entry.lease.ref))].sort(compareText);
+  const shared = [...new Set(overlapping.flatMap((entry) => entry.paths))].sort(compareText);
+  return {
+    ok: false,
+    kind: "queue",
+    code: "queue.lease-conflict",
+    conflict: leaseConflict(first.lease),
+    detail: conflictDetail(first.lease, `; overlap:${refs.join(",")}; shared:${shared.join(",")}`),
+  };
+};
+
 const entryRepository = (
   fold: QueueGraphFold,
   ref: string,
@@ -2228,6 +2341,12 @@ export const claimQueueLease = (
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
     };
+    /**
+     * The admission-by-declared-paths input (GH-472 AC-03). Supplied only by a
+     * lane composition that resolved every live lane's scope before the fence;
+     * absent keeps the delivered numeric-cap admission unchanged.
+     */
+    readonly declaredScope?: QueueDeclaredScope;
   },
 ): QueueClaimResult => {
   if (request.holder.length === 0) {
@@ -2316,7 +2435,12 @@ export const claimQueueLease = (
       // every slot; the capacity text appears only above cap 1.
       const cap = lane.maxConcurrentLanes;
       const liveCount = liveLaneCount(live, cap);
-      if (liveCount >= cap) {
+      const declaredScope = request.declaredScope;
+      if (declaredScope !== undefined) {
+        // GH-472 AC-03: declared-path overlap decides, independent of the cap.
+        const refusal = declaredScopeRefusal(live, declaredScope, ref);
+        if (refusal !== undefined) return refusal;
+      } else if (liveCount >= cap) {
         const named = newestOtherRefLease(live, ref) ?? live[0];
         if (named !== undefined) {
           const conflict = leaseConflict(named);
@@ -2342,8 +2466,9 @@ export const claimQueueLease = (
           detail: `floor:${String(floor)}; required:${String(budgetRequiredTotal(floor, liveCount))}; balance:${balanceText}`,
         };
       }
-      // Step 4: the lane-sync iteration, through ONE bounded family read
-      // filtered in memory to the repository's live lanes. An unreadable
+      // Step 4: the requesting ref's OWN lane-sync family, through ONE bounded
+      // family read (GH-472 AC-04, PROOF-04): a consumed iteration blocks only
+      // the ref that consumed it, never a different ref's claim. An unreadable
       // family fails admission closed with the delivered `state.*` identity.
       const syncRead = readDispatchLaneSyncs(store);
       if (!syncRead.ok)
@@ -2353,9 +2478,8 @@ export const claimQueueLease = (
           consequence: "not_landed",
           location: { path: store.identity.stateDirectory },
         });
-      const liveRefs = new Set(live.map((lease) => lease.ref));
       const consumed = syncRead.records.find(
-        (record) => liveRefs.has(record.ref) && record.iteration !== undefined,
+        (record) => record.ref === ref && record.iteration !== undefined,
       );
       if (consumed !== undefined) {
         return {
@@ -2768,6 +2892,8 @@ export const claimDispatchLease = async (
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
     };
+    /** GH-472 AC-03: the resolved live scopes, forwarded to the claim. */
+    readonly declaredScope?: QueueDeclaredScope;
   },
 ): Promise<DispatchLeaseClaimOutcome> => {
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
@@ -2784,6 +2910,7 @@ export const claimDispatchLease = async (
       fenceToken: request.fenceToken,
       ...(request.ownerHold === undefined ? {} : { ownerHold: request.ownerHold }),
       ...(request.lane === undefined ? {} : { lane: request.lane }),
+      ...(request.declaredScope === undefined ? {} : { declaredScope: request.declaredScope }),
       noRenewal: true,
     });
     if (attempt.ok)
@@ -2975,6 +3102,115 @@ export const releaseQueueLease = (
       return releaseWrite;
     }
     return { ok: true, value: { result: "parked", lease: record, park: parkRecord } };
+  });
+};
+
+/** One orphan-lease sweep outcome (GH-472 AC-06, PROOF-06). */
+export type QueueLeaseReconcileOutcome = {
+  readonly result: "released" | "noop";
+  readonly checked: number;
+  readonly released: readonly string[];
+  readonly retained: readonly string[];
+};
+
+export type QueueLeaseReconcileResult =
+  | { readonly ok: true; readonly value: QueueLeaseReconcileOutcome }
+  | QueueLeaseFailure;
+
+/** The lane states that mean the lane still runs (its lease must be retained). */
+const LIVE_LANE_STATES = new Set(["active", "paused"]);
+
+/**
+ * The bounded orphan-lease reconcile (GH-472 AC-06, PROOF-06).
+ *
+ * One fence over the lease ledger: a lease is released only when its ref has NO
+ * queue entry AND either its heartbeat is at or beyond its own TTL or no live
+ * `dispatch.lane` record names the ref. A lease whose ref still has an entry is
+ * retained, and so is a fresh lease whose lane is live — a removed entry on a
+ * running lane is never an orphan. Each release appends the delivered `released`
+ * record; a second run finds no candidate and appends nothing. No tracker, plan
+ * or configuration read happens here.
+ */
+export const reconcileQueueLeases = (
+  store: StateStorePort,
+  request: {
+    readonly nowMs: number;
+    readonly nowIso: string;
+    readonly fenceToken: string;
+  },
+): QueueLeaseReconcileResult => {
+  const fold = readQueueFold(store);
+  if (!fold.ok) return fold;
+  return withRemovalFence(store, request.fenceToken, (handle) => {
+    const activeRead = readActiveLeases(store, request.nowMs);
+    if (!activeRead.ok) {
+      return stateFailureOf({
+        ...activeRead,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const lanesRead = readDispatchLanes(store);
+    if (!lanesRead.ok) {
+      return stateFailureOf({
+        ...lanesRead,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const liveLaneRefs = new Set(
+      lanesRead.records
+        .filter((record) => LIVE_LANE_STATES.has(record.state))
+        .map((record) => record.ref),
+    );
+    const released: string[] = [];
+    const retained: string[] = [];
+    const appends: StateAppendRequest[] = [];
+    for (const lease of [...activeRead.active].sort((left, right) =>
+      compareText(left.ref, right.ref),
+    )) {
+      const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
+      const stale = lease.heartbeatAgeMs >= lease.ttlMs;
+      const laneLive = liveLaneRefs.has(lease.ref);
+      if (hasEntry || (laneLive && !stale)) {
+        retained.push(lease.ref);
+        continue;
+      }
+      const record = newLeaseRecord({
+        operation: "released",
+        repository: lease.repository,
+        holder: lease.holder,
+        ref: lease.ref,
+        runner: lease.runner,
+        weightClass: lease.weightClass,
+        ttlMs: lease.ttlMs,
+        nowIso: request.nowIso,
+        acquiredAt: lease.acquiredAt,
+        leaseId: lease.leaseId,
+        scope: lease.scope,
+      });
+      appends.push({
+        kind: QUEUE_LEASE_RECORD_KIND,
+        recordKey: queueLeaseRecordKey(lease.repository),
+        payload: leasePayload(record),
+      });
+      released.push(lease.ref);
+    }
+    if (appends.length > 0) {
+      const appended = appendLeaseRecords(store, handle, appends);
+      if (!appended.ok) return appended;
+    }
+    return {
+      ok: true,
+      value: {
+        result: released.length === 0 ? "noop" : "released",
+        checked: activeRead.active.length,
+        released,
+        retained,
+      },
+    };
   });
 };
 
