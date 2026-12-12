@@ -391,3 +391,58 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     expect(rows.find((row) => row.pid === 901)?.live).toBe(true);
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 RFIND-14 — a server-only match is reaped evidence, never a park      */
+/* ------------------------------------------------------------------------- */
+
+describe("TC-PEAK-022c a server-only exact-identity match refuses instead of parking", () => {
+  test("reaped reports the match, nothing is signalled, and the composed stop parks nothing", async () => {
+    // The lane's session is already gone: the only process carrying its
+    // session id or title is a server-shaped `api` process, which the target
+    // rule never signals. That match is reaped evidence, not an absent session,
+    // so the composed stop must stay unconfirmed and park nothing.
+    const rows: ProcessRow[] = [
+      {
+        pid: 950,
+        argv: ["opencode", "api", "--session", "session-1", "--title", "ticket-GH-239"],
+        pgid: 950,
+        live: true,
+      },
+    ];
+    const signals: SignalRecord[] = [];
+    const tree = createTree(rows, signals);
+    const port = terminator(tree);
+    const handle: HarnessSessionHandle = {
+      harnessKind: "opencode",
+      sessionId: "session-1",
+      treeRoot: "/work/repo",
+      workItemRef: "GH-239",
+    };
+    const terminated = await port.terminate?.({ handle, graceMs: 20_000 });
+    expect(terminated?.ok).toBe(true);
+    if (terminated?.ok === true) {
+      expect(terminated.value).toEqual({ terminated: false, escalated: false, reaped: true });
+    }
+    // No server-shaped pid is ever signalled, and the server survives.
+    expect(signals).toEqual([]);
+    expect(rows[0]?.live).toBe(true);
+
+    // The composed park-edge stop consumes those facts: reaped with nothing
+    // signalled is the unconfirmed answer, so the window parks nothing.
+    const stopCalls: StopCall[] = [];
+    const lane = createLaneScenario({
+      label: "gh495-server-only-match",
+      nomination: "delivery",
+      stop: stopThrough(port, stopCalls),
+    });
+    try {
+      const run = await lane.scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(stopCalls.length).toBeGreaterThanOrEqual(1);
+      expect(lane.peak.parks.filter((park) => park.cause === "peak-window")).toHaveLength(0);
+    } finally {
+      lane.scenario.dispose();
+    }
+  });
+});

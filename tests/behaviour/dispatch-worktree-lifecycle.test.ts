@@ -27,11 +27,15 @@ import {
   isDispatchLaneRecord,
   latestDispatchLaneFor,
   latestDispatchLaneWorktreeFor,
+  readDispatchAttempts,
   readDispatchLanes,
   readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
 import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
-import { DISPATCH_LANE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/dispatch";
+import {
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_RECORD_KIND,
+} from "../../packages/core/src/contracts/dispatch";
 import { deriveLaneWorktreeEnvironment } from "../../packages/core/src/domain/lane-worktree-plan";
 import {
   COMPLETED_EVIDENCE,
@@ -39,6 +43,7 @@ import {
   createScriptedHarness,
 } from "../fixtures/dispatch/harness";
 import { failLaneAppends } from "../fixtures/dispatch/parity/lane";
+import type { StateStorePort } from "../../packages/core/src/contracts/index";
 
 /** A temporary git repository parked on its base branch, clean. */
 const makeBaseRepo = (): {
@@ -606,5 +611,77 @@ describe("TC-WT-006 the lane-record guard validates the worktree context", () =>
     expect(isDispatchLaneRecord(activeRecord)).toBe(true);
     expect(isDispatchLaneRecord({ ...activeRecord, worktreePath: 42 })).toBe(false);
     expect(isDispatchLaneRecord({ ...activeRecord, worktreePath: "" })).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 RFIND-15 — a refused worktree-record append is disclosed, not fatal  */
+/* ------------------------------------------------------------------------- */
+
+/** The store wrapper that refuses only the `dispatch.lane-worktree` append. */
+const failLaneWorktreeAppends = (store: StateStorePort): StateStorePort =>
+  ({
+    ...store,
+    append: (handle, request) => {
+      if (request.kind === DISPATCH_LANE_WORKTREE_RECORD_KIND) {
+        return {
+          ok: false as const,
+          error: { code: "state.write.failed", location: { path: "state/ledger.log" } },
+        };
+      }
+      return store.append(handle, request);
+    },
+  }) as StateStorePort;
+
+describe("GH-495 RFIND-15 a refused worktree-record append is disclosed on the attempt", () => {
+  test("the dispatch still spawns in the provisioned worktree and the attempt carries the ref", async () => {
+    const repo = makeBaseRepo();
+    const state = createDispatchState("wt-record-append-refused");
+    const reuse = makeWorktreeRecordReuser({ repo, state });
+    const scripted = createScriptedHarness({ evidence: COMPLETED_EVIDENCE });
+    const spawnInputs = scripted.spawnInputs;
+    try {
+      const result = await runDispatch({
+        store: failLaneWorktreeAppends(state.store),
+        fenceToken: state.fenceToken,
+        harness: scripted.port,
+        harnessKind: "opencode",
+        descriptor: { kind: "headless", workDirectory: repo.directory, environment: [] },
+        prompt: "deliver",
+        ref: "GH-491",
+        evidenceClass: "pilot",
+        repository: "github.com/owner/repo",
+        handoverState: "dual-run",
+        baseRef: "main-tools",
+        nowIso: () => "2026-11-25T12:00:00.000Z",
+        newAttemptId: () => "attempt-gh491-refused",
+        newDivergenceId: () => "DIV-attempt-gh491-refused",
+        readTruth: async () => completedTruth(),
+        claimLease: () => ({ ok: true, leaseId: "lease-gh491-refused" }),
+        releaseLease: () => true,
+        phaseLedger: { completed: 0, total: 11, variant: "full" },
+        laneOwner: { processId: 1, startedAt: "2026-11-25T12:00:00.000Z" },
+        provisionWorktree: () => reuse("GH-491"),
+      });
+      // The refused record append never aborts a valid dispatch: the run
+      // completes and the session spawns in the provisioned worktree.
+      expect(result.ok).toBe(true);
+      const worktreePath = spawnInputs[spawnInputs.length - 1]?.descriptor.workDirectory;
+      expect(worktreePath).toBeDefined();
+      expect(
+        readDispatchLaneWorktrees(state.store).ok
+          ? readDispatchLaneWorktrees(state.store).records.length
+          : -1,
+      ).toBe(0);
+      // The failure is disclosed as bounded attempt evidence.
+      const attempts = readDispatchAttempts(state.store);
+      expect(attempts.ok).toBe(true);
+      if (!attempts.ok) return;
+      const attempt = attempts.records.at(-1);
+      expect(attempt?.evidenceRefs).toContain("lane-worktree:append-failed");
+    } finally {
+      state.dispose();
+      rmSync(repo.directory, { recursive: true, force: true });
+    }
   });
 });

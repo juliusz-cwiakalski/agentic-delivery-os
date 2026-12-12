@@ -1552,3 +1552,49 @@ describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park"
     }
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 RFIND-17 — a failed park release is disclosed, never a failed merge */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-495 RFIND-17 a failed landed-ref park release is disclosed and never fails the merge", () => {
+  test("the merge reports merged, the park stands, and the bounded warning is emitted", async () => {
+    let refuseParkAppends = false;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh495-park-release-failed",
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle, request) => {
+            if (refuseParkAppends && request.kind === QUEUE_PARK_RECORD_KIND) {
+              return {
+                ok: false as const,
+                error: {
+                  code: "state.write.failed",
+                  location: { path: inner.identity.stateDirectory },
+                },
+              };
+            }
+            return inner.append(handle, request);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-failed-release-seed");
+      const before = JSON.stringify(parksOf(harness.store, VG_PROD_REF));
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      // Arm the refusal for the release append only.
+      refuseParkAppends = true;
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      // The landing itself succeeds; the release failure never rewrites it.
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      expect(envelopeOf(merge).data?.result).toBe("merged");
+      // The park stands byte-unchanged, and the failure is disclosed on stderr.
+      expect(JSON.stringify(parksOf(harness.store, VG_PROD_REF))).toBe(before);
+      expect(merge.stderr).toContain("merge.park-release-failed");
+    } finally {
+      harness.dispose();
+    }
+  });
+});

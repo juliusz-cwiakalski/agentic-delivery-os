@@ -1218,6 +1218,11 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ? undefined
         : provisioned;
     const laneWorktreePath = provisionedWorktree?.worktreePath;
+    // A refused lane-worktree append never aborts a valid dispatch (the adoption
+    // arm reuses the unrecorded worktree on the next attempt), but it is
+    // disclosed on the attempt as bounded evidence instead of being silent
+    // (GH-495 RFIND-15).
+    let laneWorktreeAppendFailed = false;
     // GH-495 F-1, API-01: the durable lane-worktree fact. Appended immediately
     // after a successful `mode: "worktree"` provisioning and before the first
     // spawn, so a spawn-stage failure or a dead CLI never poisons the retry: the
@@ -1227,7 +1232,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     // record; a composition without them keeps the in-checkout shape and writes
     // nothing (the lane record's own rule).
     if (provisionedWorktree !== undefined && ports.laneOwner !== undefined) {
-      appendDispatchLaneWorktree(ports.store, ports.fenceToken, {
+      const worktreeRecord = appendDispatchLaneWorktree(ports.store, ports.fenceToken, {
         schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
         ref: ports.ref,
         repository: ports.repository,
@@ -1239,6 +1244,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
         recordedAt: ports.nowIso(),
       });
+      if (!worktreeRecord.ok) laneWorktreeAppendFailed = true;
     }
     // The worktree-scoped descriptor (GH-404 F-3): a provisioned lane's
     // working directory IS its worktree, for the fresh spawn and every restart
@@ -1480,6 +1486,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       // the lane-append disclosure, so parity evidence is never truncated.
       const attemptEvidenceRefs = [
         ...(laneAppendFailed ? ["lane:append-failed"] : []),
+        ...(laneWorktreeAppendFailed ? ["lane-worktree:append-failed"] : []),
         ...(seatBindingAppendFailed ? ["seat-binding:append-failed"] : []),
         ...(leaseLost ? ["lease:not-owned"] : []),
         ...(leaseRenewalFailure === undefined ? [] : ["lease:renewal-failed"]),

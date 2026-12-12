@@ -256,15 +256,22 @@ type TerminateTarget = {
  * never a server-shaped process (GH-495 DEC-04). Each target reports its
  * process group and whether that group holds a server-shaped process, so the
  * composition can decide the signal by the group's contents.
+ *
+ * `matched` reports whether ANY process carried the identity, including a
+ * server-shaped one: a server-only match is evidence that this lane's session
+ * was reaped or is already gone, while no server-shaped pid is ever a target
+ * (GH-495 RFIND-14).
  */
 const exactIdentityTargets = (input: {
   readonly table: readonly ProcessTableEntry[];
   readonly sessionId: string;
   readonly title: string;
-}): readonly TerminateTarget[] => {
+}): { readonly targets: readonly TerminateTarget[]; readonly matched: boolean } => {
   const identities = [input.sessionId, input.title];
-  return input.table
-    .filter((entry) => entry.argv.some((argument) => identities.includes(argument)))
+  const matches = input.table.filter((entry) =>
+    entry.argv.some((argument) => identities.includes(argument)),
+  );
+  const targets = matches
     .filter((entry) => !isServerShapedArgv(entry.argv))
     .map((entry) => {
       const pgid = entry.pgid;
@@ -278,6 +285,7 @@ const exactIdentityTargets = (input: {
           .map((member) => member.pid),
       };
     });
+  return { targets, matched: matches.length > 0 };
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -867,7 +875,7 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
           return { terminated: false, escalated: false, reaped: false };
         }
         const title = record?.title ?? `ticket-${input.handle.workItemRef}`;
-        const targets = exactIdentityTargets({
+        const { targets, matched } = exactIdentityTargets({
           table: tree.list(),
           sessionId: input.handle.sessionId,
           title,
@@ -906,7 +914,7 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
         return {
           terminated: termSignals > 0,
           escalated,
-          reaped: targets.length > 0,
+          reaped: matched,
         };
       };
       if (record === undefined) {

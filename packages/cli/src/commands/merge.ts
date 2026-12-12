@@ -58,9 +58,22 @@ type MergeFailureEnvelope = {
 type MergeSuccess = {
   readonly ok: true;
   readonly data: MergeReport | MergeDryRunReport;
+  /**
+   * A bounded disclosure that never rewrites the landed report (GH-495
+   * RFIND-17): a failed post-landing park release is reported here.
+   */
+  readonly warnings?: readonly string[];
 };
 
 const GRAMMAR_SUMMARY = "result=refused; condition=merge.grammar";
+
+/**
+ * The bounded disclosure a failed landed-ref `peak-window` park release emits
+ * (GH-495 RFIND-17, DEC-06): the merge still reports merged, the park stands,
+ * and the failure is observable through the envelope's warning channel.
+ */
+const PEAK_PARK_RELEASE_FAILED_WARNING =
+  "merge.park-release-failed: the landed ref's peak-window park release did not land; the park stands";
 
 const grammarFailure = (): MergeFailureEnvelope => ({
   ok: false,
@@ -169,12 +182,17 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
       ports: runtime.createPorts(ref),
     });
     if (outcome.kind === "merged") {
-      // GH-495 DEC-06: landing releases the ref's own peak-window park, so a
-      // later dispatch admission is no longer refused `dispatch.resume-parked`.
-      // The replay-merged path converges here too. A failed release writes
-      // nothing (the park stands) and never rewrites the landed report.
-      runtime.releasePeakParks?.(ref);
-      return { ok: true, data: outcome.report } satisfies MergeSuccess;
+      // GH-495 DEC-06/RFIND-17: landing releases the ref's own peak-window park,
+      // so a later dispatch admission is no longer refused
+      // `dispatch.resume-parked`. The replay-merged path converges here too. A
+      // failed release writes nothing (the park stands), never rewrites the
+      // landed report, and is disclosed through the bounded warning channel.
+      const released = runtime.releasePeakParks?.(ref);
+      return {
+        ok: true,
+        data: outcome.report,
+        ...(released === false ? { warnings: [PEAK_PARK_RELEASE_FAILED_WARNING] } : {}),
+      } satisfies MergeSuccess;
     }
     if (outcome.kind === "dry-run") {
       return { ok: true, data: outcome.report } satisfies MergeSuccess;
