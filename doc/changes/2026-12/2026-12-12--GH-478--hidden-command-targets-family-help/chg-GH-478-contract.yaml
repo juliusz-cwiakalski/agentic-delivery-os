@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
 changeType: "docs"
@@ -39,13 +39,13 @@ goal:
 criteria:
   - id: "AC-01"
     type: "table"
-    statement: "Given one family per row, when its rendered help is read, then the row's target phrase appears in usage, options or examples together with the flags the target requires, and every line the entry already carried is kept."
+    statement: "Given one target row per family, when that family's exact help entry is read, then the row's target phrase and every flag token the row declares appear in the entry's joined usage, options and examples, and every line the entry already carried is kept."
     vectors:
-      - {input: "brief", expected: "usage carries `<binary> brief change <ref>` and an example carries `brief change GH-436`, while the [brief, change] sub-entry keeps its usage and its two examples"}
-      - {input: "step", expected: "usage carries `<binary> step handover <ref> --phase <PH-nn>`, options carry `--phase <PH-nn>` and `--handover <file>`, and the done and reopen lines and their options stay"}
-      - {input: "lint", expected: "usage carries `<binary> lint change <ref>` and `<binary> lint <ref> --open-items`, and options carry `--open-items` and `--pm-notes` beside `--registry`"}
-      - {input: "spend", expected: "usage carries `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`, an example names `spend change`, and the family form with `--breakdown <field>` stays"}
-      - {input: "state", expected: "options carry `--dry-run` and `--from-file <ops.yaml>`, no `--backup` option is declared, and usage keeps service, repair, migrate, apply and verify with `state migrate <ref> [--dry-run]`"}
+      - {input: "brief", expected: "usage carries `<binary> brief change <ref>` and an example carries `brief change GH-436`; the row declares no required flag token because the ref positional sits in the phrase, while the [brief, change] sub-entry keeps its usage and its two examples"}
+      - {input: "step", expected: "usage carries `<binary> step handover <ref> --phase <PH-nn>`, the row's required tokens `--phase` and `--handover` appear among the options (`--phase <PH-nn>`, `--handover <file>`), and the done and reopen lines and their options stay"}
+      - {input: "lint", expected: "usage carries `<binary> lint change <ref>` and `<binary> lint <ref> --open-items`, the `lint change` row's required tokens `--open-items` and `--pm-notes` appear beside `--registry`, and the `lint --open-items` row declares no further token"}
+      - {input: "spend", expected: "usage carries `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`, the row's required token `--by` appears in that usage line, an example names `spend change`, and the family form with `--breakdown <field>` stays"}
+      - {input: "state", expected: "usage keeps service, repair, migrate, apply and verify with `state migrate <ref> [--dry-run]`, the row's required tokens `--dry-run` and `--from-file` appear as options (`--dry-run`, `--from-file <ops.yaml>`), and no `--backup` option is declared"}
   - {id: "AC-02", type: "property", statement: "Given the delivered diff, when the changed source files and the existing family help suite are read, then packages/cli/src/help.ts is the only changed source file, no path under packages/cli/src/commands, packages/cli/src/output or packages/core/src changes, and the existing help surface suite passes."}
   - id: "AC-03"
     type: "table"
@@ -59,8 +59,8 @@ criteria:
   - {id: "AC-04", type: "property", statement: "Given the delivered tree, when the help-coverage check runs with its default help entries, then the fixture declares exactly the six targets on five families, the run reports no failures, and every existing check and failure string still holds."}
   - {id: "AC-05", type: "example", statement: "Given a supplied help-entries value with one declared target phrase stripped from its family, when the check runs, then it reports a failure that names the family and the phrase."}
   - {id: "AC-06", type: "example", statement: "Given a temporary root whose page for one declared target has the phrase removed, when the check runs against that root, then it reports a failure that names the family and the phrase."}
-  - {id: "AC-07", type: "property", statement: "Given the reconciled specification page, when its help-coverage rows are read and the changed specification paths are listed, then the check row and the CI row name the target inventory and the failing condition, no identity count or pinned phrase changes, and no other spec page is modified."}
-  - {id: "AC-08", type: "example", statement: "Given the release note of this change, when its changesets are read, then exactly one new `.changeset/gh-478-*.md` names `@delivery-os/cli` at minor and its prose states the six discoverable targets in current-state wording."}
+  - {id: "AC-07", type: "property", statement: "Given the reconciled specification page, when its help-coverage rows are read and the changed specification paths are listed, then the check row, the component row, the fixture row and the CI row name the target inventory, the fixture's required tokens and the failing condition, the check row names the M1, M2, M4 and M6 page roots, no identity count or pinned phrase changes, and no other spec page is modified."}
+  - {id: "AC-08", type: "example", statement: "Given the release note of this change, when its changeset is read, then exactly one new `.changeset/gh-478-*.md` lists all five packages of `.changeset/config.json`'s fixed group — @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode — at minor and its prose states the six discoverable targets in current-state wording."}
 facts:
   - {id: "VFACT-01", statement: "A family's help renders from five static entry fields, so a target is discoverable exactly when its usage, options or examples name it.",
      check: {kind: "read", target: ["packages/cli/src/help.ts#renderHelp", "packages/cli/src/help.ts#entry", "packages/cli/src/help.ts#allHelpEntries"], observed: "renderHelp prints title, usage, options, examples, exit codes and see-also from the entry; entry appends the four global options to every family; allHelpEntries returns the static table and composes no runtime."}}
