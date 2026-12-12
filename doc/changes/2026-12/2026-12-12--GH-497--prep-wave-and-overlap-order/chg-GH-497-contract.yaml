@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
-revision: 4
-generatedBy: "contract revise@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
 changeType: "feat"
@@ -133,6 +133,9 @@ work:
         - {path: "packages/core/src/app/queue.ts", access: "read"}
         - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/queue-surface.test.ts"
+        - "scripts/checks/forbidden-literals.registry.json"
       steps:
         - id: "PH-01-S01"
           action: "Add the overlap payload constants and types to contracts/queue.ts (schemaVersion delivery.queue-overlap.v1, declaration states, flags, finding codes, order reasons, wave shape, bounded payload) and register them in contracts/index.ts."
@@ -190,6 +193,7 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
+        - "packages/cli/src/output/dispatch-text.ts"
         - {path: "tests/behaviour/dispatch-wave-prep.test.ts", edit: "add"}
         - {path: "tests/behaviour/dispatch-attempts-ref.test.ts", access: "read"}
         - {path: "tests/behaviour/dispatch-bounds.test.ts", access: "read"}
