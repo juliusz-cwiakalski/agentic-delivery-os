@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CLI-ENTRYPOINT
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
 summary: "The executable CLI surface: two declared Bun bins (`delivery-os` and `jaiship`) over one shared launcher composition plus a `main` composition entry, per-bin declared default identities with the identity-derived working-name override channel and its declared prior and pre-freeze inputs, root and per-command `--help` plus `--version` plus the install-path self-description with no state, network, git, or configuration read, the exact prompt-required command composition of forty families ending with `obligation` (including the `dispatch`, `coordinator`, `daemon`, `projects`, `repos`, `events`, `board`, `ceremony`, `steer`, `metrics`, `supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review` families), the one-line `--version` contract carrying a build-time identity and the compiled re-entry path, the composition-edge GitHub transport probe and its one selection value, fail-closed `fallback.internal` containment for an uncomposed invocation, the declared credential references registered for serialization redaction from the injected environment, and the production composition's single repository-facts resolution that supplies the queue repository binding only as a complete key-and-root pair."
 links:
-  related_changes: ["GH-242", "GH-239", "GH-273", "GH-241", "GH-277", "GH-279", "GH-280", "GH-284", "GH-286", "GH-288", "GH-289", "GH-290", "GH-309", "GH-320", "GH-296", "GH-297", "GH-287", "GH-298", "GH-299", "GH-295", "GH-338", "GH-346", "GH-348", "GH-350", "GH-354", "GH-365", "GH-412", "GH-415", "GH-416", "GH-434", "GH-435", "GH-436", "GH-437"]
+  related_changes: ["GH-242", "GH-239", "GH-273", "GH-241", "GH-277", "GH-279", "GH-280", "GH-284", "GH-286", "GH-288", "GH-289", "GH-290", "GH-309", "GH-320", "GH-296", "GH-297", "GH-287", "GH-298", "GH-299", "GH-295", "GH-338", "GH-346", "GH-348", "GH-350", "GH-354", "GH-365", "GH-412", "GH-415", "GH-416", "GH-434", "GH-435", "GH-436", "GH-437", "GH-482"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0019", "TDR-0022", "TDR-0023", "TDR-0024", "TDR-0025", "TDR-0032", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0063", "TDR-0084"]
   contracts:
     - "packages/cli/bin/delivery-os.ts"

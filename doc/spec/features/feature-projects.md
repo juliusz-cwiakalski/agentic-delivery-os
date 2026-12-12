@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FEATURE-PROJECTS
 status: Current
 created: 2026-11-11
-last_updated: 2026-11-25
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
 summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it."
 links:
-  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408"]
+  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408", "GH-482"]
   related_decisions: ["TDR-0022", "ODR-0004", "TDR-0031", "ODR-0006", "ODR-0007"]
 ---
 
