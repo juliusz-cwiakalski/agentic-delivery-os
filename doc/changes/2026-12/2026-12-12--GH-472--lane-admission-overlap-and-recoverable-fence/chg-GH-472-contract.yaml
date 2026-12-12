@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 28
-generatedBy: "contract classify@0.1.0"
+revision: 29
+generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -233,6 +233,7 @@ work:
         - "tests/behaviour/coordinator-state-fence-recovery.test.ts"
         - {path: "tests/behaviour/state-fence-wait.test.ts", access: "read"}
         - {path: "tests/fixtures/state/harness.ts", access: "read"}
+        - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
       steps:
         - id: "PH-01-S04"
           action: "Characterize the current fence and concurrency behavior before any change: run the existing state-fence, state-concurrency and coordinator recovery suites green and record their assertions as the pre-change pin (a stale fence makes acquireFence refuse, recovery is explicit, twenty writers land, one refusal after the bound)."
@@ -290,6 +291,7 @@ work:
         - {path: "packages/core/src/domain/contract-scope.ts", access: "read"}
         - "packages/core/src/index.ts"
         - "packages/core/src/app/index.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-02-S05"
           action: "Characterize the current cap-only admission and any-live-ref sync refusal first: run the lane-cap, lane-sync and admission parity suites green and record the pins (a live other-ref lease refuses; a consumed sync on any live ref refuses)."
@@ -349,6 +351,8 @@ work:
         - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
         - "packages/core/src/index.ts"
         - "packages/core/src/app/index.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/queue-surface.test.ts"
       steps:
         - id: "PH-03-S05"
           action: "Characterize the current dispatch and lease behavior first: run the worktree lifecycle, queue reconcile, queue lease and queue CLI suites green and record the pins (release refuses an unobserved ref; reconcile never touches leases)."
