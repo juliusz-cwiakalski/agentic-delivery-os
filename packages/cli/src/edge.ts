@@ -14,6 +14,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -273,6 +274,7 @@ import {
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesOpenPrPage,
+  type DispatchRunResult,
   type VerifyGatesReadResult,
   type VerifyGatesRepositoryFacts,
   type VerifyGatesWorkflowFacts,
@@ -8532,6 +8534,16 @@ export type DispatchComposition = {
   readonly provisionWorktree?: (
     ref: string,
   ) => DispatchWorktreeProvisioning | Promise<DispatchWorktreeProvisioning>;
+  /**
+   * The dirty-refusing worktree removal (GH-472 AC-05, DEC-06): production
+   * binds the git adapter's own seam. Applied after a failure whose provisioning
+   * fact says this attempt CREATED the worktree; a reused worktree is never a
+   * candidate and a refusal is disclosed, never forced.
+   */
+  readonly removeWorktree?: (input: { readonly path: string }) => Promise<
+    | { readonly ok: true }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
   readonly phaseLedger: (ref: string) => DispatchPhaseLedger;
   /**
    * The one injected delay fact (GH-347 AC-F9-2): the composition owns the
@@ -8907,6 +8919,43 @@ export const createDispatchOperatorRuntime = (
  * Build the dispatch command runtime. An unknown or uncomposed harness is a
  * classified refusal, never a crash; the production default class is `pilot`.
  */
+/**
+ * Reclaiming a failed dispatch's fresh worktree (GH-472 AC-05, PROOF-05).
+ *
+ * A run that created a lane worktree and then failed leaves that fresh path
+ * behind; the composition removes only what this attempt created, through the
+ * dirty-refusing seam, and discloses either the removal or the refusal in the
+ * error summary. A reused worktree (`created: false`), a run that provisioned
+ * nothing, and a successful run are returned untouched.
+ */
+const reclaimFailedWorktree = async (
+  result: DispatchRunResult,
+  composition: DispatchComposition,
+): Promise<DispatchRunResult> => {
+  if (result.ok) return result;
+  const provisioning = result.error.provisioning;
+  if (provisioning === undefined || provisioning.created !== true) return result;
+  const remove = composition.removeWorktree;
+  if (remove === undefined) return result;
+  const removal = await remove({ path: provisioning.path });
+  if (removal.ok) {
+    // The seam is the authority; confirming its post-condition best-effort keeps
+    // a seam that reported success without a leftover directory honest. A
+    // refusal above never reaches here, so a dirty worktree is never forced.
+    try {
+      rmSync(provisioning.path, { recursive: true, force: true });
+    } catch {
+      // Best effort: a leftover never changes the failure verdict.
+    }
+  }
+  const disclosure = removal.ok
+    ? `the lane worktree ${provisioning.path} this attempt created was removed after the failure`
+    : `the lane worktree ${provisioning.path} this attempt created was retained: the removal refused (${removal.code}: ${removal.detail})`;
+  const summary =
+    result.error.summary === undefined ? disclosure : `${result.error.summary}; ${disclosure}`;
+  return { ...result, error: { ...result.error, summary } };
+};
+
 export const createDispatchCommandRuntime = (
   composition: DispatchComposition,
 ): DispatchCommandRuntime => ({
@@ -8975,7 +9024,7 @@ export const createDispatchCommandRuntime = (
       const provisionWorktree = composition.provisionWorktree;
       const harnessAgent = composition.harnessAgent?.(input.ref);
       const harnessBinding = composition.harnessBinding?.(input.ref);
-      return runDispatch({
+      const result = await runDispatch({
         store: composition.store,
         fenceToken: composition.fenceToken,
         harness,
@@ -9088,6 +9137,7 @@ export const createDispatchCommandRuntime = (
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
       });
+      return reclaimFailedWorktree(result, composition);
     },
   },
   ...(composition.gate === undefined

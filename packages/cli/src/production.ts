@@ -6296,6 +6296,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ok: true,
         mode: "worktree",
         worktreePath: placement.worktreePath,
+        // GH-472 AC-05: this attempt created the worktree, so a later failure
+        // in this run may reclaim exactly this path.
+        created: true,
       };
     };
 
@@ -6467,6 +6470,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-347 F-7, DEC-8: the fresh prompt is the delivery-lifecycle prompt
       // parameterized by the ref and the RESOLVED base branch.
       prompt: (ref) => buildLifecyclePrompt({ ref, baseBranch: dispatchBaseBranch }),
+      // GH-472 AC-05: the git adapter's own dirty-refusing seam is the cleanup
+      // path for a fresh worktree this attempt created and then failed.
+      removeWorktree: (input) => gitBranches.removeWorktree({ path: input.path }),
       // The lifecycle agent identity is `pm` through the existing caller-agent
       // member; the binding is the delivered pure resolution's single seat.
       harnessAgent: () => "pm",
