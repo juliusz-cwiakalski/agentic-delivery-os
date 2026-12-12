@@ -154,6 +154,7 @@ import type {
   HarnessBindingResolution,
   HarnessProfileView,
   HarnessSelectionView,
+  QueueDeclaredScope,
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
@@ -178,6 +179,8 @@ import {
   type CoverageFileFact,
   claimDispatchLease,
   classifyHarnessEvidence,
+  isLeaseStale,
+  readActiveLeases,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
@@ -576,6 +579,7 @@ import {
   type ProviderAvailabilityFacts,
   type ProviderComposition,
   type QueueComposition,
+  readDeclaredScopePaths,
   resolveAgentIdentity,
   unknownProviderPeakZone,
 } from "./edge.js";
@@ -6347,6 +6351,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
+    /**
+     * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
+     *
+     * Read BEFORE the claim's fence: the requesting ref's own declared paths in
+     * this checkout, plus every live lane's scope resolved from that lane's
+     * recorded worktree (an in-checkout lane reads this checkout). Only the
+     * resolved paths cross into the fence, where the pure overlap comparison
+     * and the live-lease read decide admission. A live lane whose contract or
+     * plan exists but cannot be served is `unreadable`, and the claim refuses a
+     * delivery claimant rather than admitting it. An unreadable requesting
+     * scope keeps the delivered numeric-cap admission rather than admitting on
+     * a scope nobody could read.
+     */
+    const laneDeclaredScope = (
+      repository: string,
+      requestingRef: string,
+    ): QueueDeclaredScope | undefined => {
+      const activeRead = readActiveLeases(store, nowMs());
+      if (!activeRead.ok) return undefined;
+      const live = activeRead.active.filter(
+        (lease) =>
+          lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+      );
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      if (requested.status === "unreadable") return undefined;
+      const lanes = readDispatchLanes(store);
+      const worktreeOf = (ref: string): string | undefined => {
+        if (!lanes.ok) return undefined;
+        let found: string | undefined;
+        for (const record of lanes.records) {
+          if (record.ref === ref) found = record.worktreePath;
+        }
+        return found;
+      };
+      return {
+        requestedPaths: requested.paths,
+        live: live.map((lease) => {
+          const scope = readDeclaredScopePaths(
+            { changesDirectory: `${worktreeOf(lease.ref) ?? cwd}/doc/changes`, fs: notesFs },
+            lease.ref,
+          );
+          return scope.status === "resolved"
+            ? { ref: lease.ref, status: "resolved" as const, paths: scope.paths }
+            : { ref: lease.ref, status: "unreadable" as const };
+        }),
+      };
+    };
+
     const dispatchComposition = (
       settings: HarnessSettings,
       lane: LaneSettings,
@@ -6466,8 +6518,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref) =>
-        claimDispatchLease(store, {
+      claimLease: (ref) => {
+        const declaredScope = laneDeclaredScope(repository, ref);
+        return claimDispatchLease(store, {
           ref,
           nowIso,
           nowMs,
@@ -6479,7 +6532,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             minPaidBalancePerLane: lane.minPaidBalancePerLane,
             ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
           },
-        }),
+          ...(declaredScope === undefined ? {} : { declaredScope }),
+        });
+      },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
           repository: renewalRepository,

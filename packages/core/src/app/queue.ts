@@ -16,6 +16,8 @@ import {
   type DispatchDelay,
   LOCAL_CALLER_PRINCIPAL,
   type OwnerHoldFact,
+  PLAN_SCHEMA_VERSION,
+  type PlanDocument,
   QUEUE_DEFAULT_LEASE_TTL_MS,
   QUEUE_DEFAULT_PRIORITY,
   QUEUE_DEPENDENCY_KEY_PREFIX,
@@ -131,6 +133,8 @@ import {
   recoveredRecord,
   releasedParkRecord,
 } from "../domain/queue-park.js";
+import { computePlanOverlap } from "../domain/plan-overlap.js";
+import { normalizeRepoPath } from "../domain/plan-paths.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
 import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
@@ -2055,6 +2059,111 @@ export type QueueReleaseResult =
   | { readonly ok: true; readonly value: QueueReleaseOutcome }
   | QueueLeaseFailure;
 
+/**
+ * One live lane's declared scope as the composition resolved it BEFORE the
+ * fence (GH-472 AC-03, DEC-05): `unreadable` marks a live lane whose contract or
+ * plan exists but could not be read or did not validate.
+ */
+export type QueueLiveDeclaredScope =
+  | { readonly ref: string; readonly status: "resolved"; readonly paths: readonly string[] }
+  | { readonly ref: string; readonly status: "unreadable" };
+
+/**
+ * The optional admission-by-declared-paths input (GH-472 AC-03, DEC-04).
+ *
+ * The composition reads every live lane's scope and the requesting ref's own
+ * paths before the fence, then hands the resolved facts to the claim; only this
+ * pure comparison runs inside it. Absent keeps the delivered numeric-cap
+ * admission byte-for-byte.
+ */
+export type QueueDeclaredScope = {
+  readonly requestedPaths: readonly string[];
+  readonly live: readonly QueueLiveDeclaredScope[];
+};
+
+/** The flat declared paths as the pure overlap engine's one-phase document. */
+const scopePlanOf = (ref: string, paths: readonly string[]): PlanDocument => ({
+  schemaVersion: PLAN_SCHEMA_VERSION,
+  workItemRef: ref,
+  tier: { name: "lite" },
+  phases: [{ id: 1, title: ref, kind: "delivery", scope: { files: [...paths] } }],
+});
+
+/** The delivered conflict envelope for one live lease (the stable fields). */
+const conflictDetail = (lease: QueueActiveLease, suffix: string): string => {
+  const conflict = leaseConflict(lease);
+  return `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${suffix}`;
+};
+
+/**
+ * The declared-scope admission verdict (GH-472 AC-03, PROOF-03).
+ *
+ * A live `repo-exclusive` lease fills every slot. A live lane whose scope could
+ * not be resolved (no entry) or could not be read fails CLOSED. A live lane
+ * whose declared paths share a path with the request refuses
+ * `queue.lease-conflict` naming every overlapping ref and shared path; an empty
+ * scope on either side contributes nothing. The numeric cap is never consulted
+ * here: disjoint lanes are admitted whatever the cap.
+ */
+const declaredScopeRefusal = (
+  live: readonly QueueActiveLease[],
+  scope: QueueDeclaredScope,
+  ref: string,
+): QueueLeaseFailure | undefined => {
+  for (const lease of live) {
+    if (lease.scope !== "repo-exclusive") continue;
+    return {
+      ok: false,
+      kind: "queue",
+      code: "queue.lease-conflict",
+      conflict: leaseConflict(lease),
+      detail: conflictDetail(lease, "; scope:repo-exclusive"),
+    };
+  }
+  const requested = [...new Set(scope.requestedPaths.map(normalizeRepoPath))].filter(
+    (path) => path.length > 0,
+  );
+  const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
+  for (const lease of live) {
+    const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
+    if (entry === undefined || entry.status === "unreadable") {
+      return {
+        ok: false,
+        kind: "queue",
+        code: "queue.lease-conflict",
+        conflict: leaseConflict(lease),
+        detail: conflictDetail(
+          lease,
+          `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
+        ),
+      };
+    }
+    if (entry.paths.length === 0 || requested.length === 0) continue;
+    const overlap = computePlanOverlap({
+      refA: ref,
+      planA: scopePlanOf(ref, requested),
+      refB: lease.ref,
+      planB: scopePlanOf(lease.ref, entry.paths),
+    });
+    if (overlap.verdict !== "run-in-sequence") continue;
+    overlapping.push({ lease, paths: overlap.overlappingPaths });
+  }
+  if (overlapping.length === 0) return undefined;
+  const first = overlapping[0] as (typeof overlapping)[number];
+  const refs = [...new Set(overlapping.map((entry) => entry.lease.ref))].sort(compareText);
+  const shared = [...new Set(overlapping.flatMap((entry) => entry.paths))].sort(compareText);
+  return {
+    ok: false,
+    kind: "queue",
+    code: "queue.lease-conflict",
+    conflict: leaseConflict(first.lease),
+    detail: conflictDetail(
+      first.lease,
+      `; overlap:${refs.join(",")}; shared:${shared.join(",")}`,
+    ),
+  };
+};
+
 const entryRepository = (
   fold: QueueGraphFold,
   ref: string,
@@ -2227,6 +2336,12 @@ export const claimQueueLease = (
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
     };
+    /**
+     * The admission-by-declared-paths input (GH-472 AC-03). Supplied only by a
+     * lane composition that resolved every live lane's scope before the fence;
+     * absent keeps the delivered numeric-cap admission unchanged.
+     */
+    readonly declaredScope?: QueueDeclaredScope;
   },
 ): QueueClaimResult => {
   if (request.holder.length === 0) {
@@ -2315,7 +2430,12 @@ export const claimQueueLease = (
       // every slot; the capacity text appears only above cap 1.
       const cap = lane.maxConcurrentLanes;
       const liveCount = liveLaneCount(live, cap);
-      if (liveCount >= cap) {
+      const declaredScope = request.declaredScope;
+      if (declaredScope !== undefined) {
+        // GH-472 AC-03: declared-path overlap decides, independent of the cap.
+        const refusal = declaredScopeRefusal(live, declaredScope, ref);
+        if (refusal !== undefined) return refusal;
+      } else if (liveCount >= cap) {
         const named = newestOtherRefLease(live, ref) ?? live[0];
         if (named !== undefined) {
           const conflict = leaseConflict(named);
@@ -2341,8 +2461,9 @@ export const claimQueueLease = (
           detail: `floor:${String(floor)}; required:${String(budgetRequiredTotal(floor, liveCount))}; balance:${balanceText}`,
         };
       }
-      // Step 4: the lane-sync iteration, through ONE bounded family read
-      // filtered in memory to the repository's live lanes. An unreadable
+      // Step 4: the requesting ref's OWN lane-sync family, through ONE bounded
+      // family read (GH-472 AC-04, PROOF-04): a consumed iteration blocks only
+      // the ref that consumed it, never a different ref's claim. An unreadable
       // family fails admission closed with the delivered `state.*` identity.
       const syncRead = readDispatchLaneSyncs(store);
       if (!syncRead.ok)
@@ -2352,9 +2473,8 @@ export const claimQueueLease = (
           consequence: "not_landed",
           location: { path: store.identity.stateDirectory },
         });
-      const liveRefs = new Set(live.map((lease) => lease.ref));
       const consumed = syncRead.records.find(
-        (record) => liveRefs.has(record.ref) && record.iteration !== undefined,
+        (record) => record.ref === ref && record.iteration !== undefined,
       );
       if (consumed !== undefined) {
         return {
@@ -2767,6 +2887,8 @@ export const claimDispatchLease = async (
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
     };
+    /** GH-472 AC-03: the resolved live scopes, forwarded to the claim. */
+    readonly declaredScope?: QueueDeclaredScope;
   },
 ): Promise<DispatchLeaseClaimOutcome> => {
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
@@ -2783,6 +2905,7 @@ export const claimDispatchLease = async (
       fenceToken: request.fenceToken,
       ...(request.ownerHold === undefined ? {} : { ownerHold: request.ownerHold }),
       ...(request.lane === undefined ? {} : { lane: request.lane }),
+      ...(request.declaredScope === undefined ? {} : { declaredScope: request.declaredScope }),
       noRenewal: true,
     });
     if (attempt.ok)

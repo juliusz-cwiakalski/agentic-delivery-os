@@ -1063,6 +1063,37 @@ const readPlanContext = (
     : { planPresent: true, phases: [], origin };
 };
 
+/**
+ * The declared-scope read for one ref's change artifacts under a root (GH-472
+ * AC-03, DEC-05): the contract projection when the change folder holds a
+ * contract, else the delivered plan artifact. `unreadable` marks an artifact
+ * that exists but cannot be served or parsed — the admission treats such a live
+ * lane as potentially overlapping. A ref with no contract and no plan file at
+ * all is a prep lane and declares no paths.
+ */
+export type DeclaredScopeRead =
+  | { readonly status: "resolved"; readonly paths: readonly string[] }
+  | { readonly status: "unreadable" };
+
+export const readDeclaredScopePaths = (
+  options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
+  changeRef: string,
+): DeclaredScopeRead => {
+  const read = resolvePlanRead(options, changeRef);
+  if (!read.ok) {
+    return read.reason === "absent"
+      ? { status: "resolved", paths: [] }
+      : { status: "unreadable" };
+  }
+  if (read.artifact.kind !== "yaml") return { status: "unreadable" };
+  const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
+  if (!parsed.ok) return { status: "unreadable" };
+  const paths = [
+    ...new Set(planPhasesOf(parsed.facts.values).flatMap((phase) => phase.declaredScopePaths)),
+  ].sort();
+  return { status: "resolved", paths };
+};
+
 const currentPhaseOf = (store: StateStorePort, changeRef: string): string | undefined => {
   const read = readChangeTransitionsTolerant(store, changeRef);
   if (!read.ok) return undefined;

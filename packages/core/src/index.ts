@@ -303,6 +303,8 @@ export {
   type QueueActiveLeaseRead,
   type QueueClaimOutcome,
   type QueueClaimResult,
+  type QueueDeclaredScope,
+  type QueueLiveDeclaredScope,
   type QueueDependencyRemovalOutcome,
   type QueueDependencyRemovalResult,
   type QueueIntentFailure,
