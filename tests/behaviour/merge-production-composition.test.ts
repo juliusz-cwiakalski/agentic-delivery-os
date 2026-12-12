@@ -18,18 +18,18 @@ import { emitContractDocument, parseContractValue } from "@delivery-os/core";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
+  queueParkRecordKey,
+  readQueueParks,
+  releaseLandedPeakParks,
+  standingPeakPark,
+} from "../../packages/core/src/app/index";
+import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import {
-  queueParkRecordKey,
-  readQueueParks,
-  releaseLandedPeakParks,
-  standingPeakPark,
-} from "../../packages/core/src/app/index";
 import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
 import {
   appendMergeGateVerification,
@@ -1501,6 +1501,22 @@ describe("GH-496 the production contract read classifies every record arm", () =
     );
   };
 
+  // A CI runner carries no git identity and may carry no user/system config;
+  // every write in this block supplies one explicitly and isolates config.
+  const GIT_ENV = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "GH-496 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-496 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  };
+  const gitFixture = (checkout: string, args: readonly string[]): string =>
+    execFileSync("git", [...args], { cwd: checkout, encoding: "utf8", env: GIT_ENV }).trim();
+
   const plantContract = (
     checkout: string,
     kind: "readable" | "unparseable" | "over-cap" | "read-failed",
@@ -1509,35 +1525,28 @@ describe("GH-496 the production contract read classifies every record arm", () =
     mkdirSync(join(checkout, CONTRACT_DIR), { recursive: true });
     if (kind === "readable") {
       writeFileSync(fullPath, contractText(), "utf8");
-      execFileSync("git", ["add", "doc/changes"], { cwd: checkout });
+      gitFixture(checkout, ["add", "doc/changes"]);
     } else if (kind === "unparseable") {
       writeFileSync(
         fullPath,
         'schemaVersion: "change.contract.v1"\nchangeRef: [unclosed\n',
         "utf8",
       );
-      execFileSync("git", ["add", "doc/changes"], { cwd: checkout });
+      gitFixture(checkout, ["add", "doc/changes"]);
     } else if (kind === "over-cap") {
       writeFileSync(fullPath, "x".repeat(262_145), "utf8");
-      execFileSync("git", ["add", "doc/changes"], { cwd: checkout });
+      gitFixture(checkout, ["add", "doc/changes"]);
     } else {
-      const head = execFileSync("git", ["rev-parse", "HEAD"], {
-        cwd: checkout,
-        encoding: "utf8",
-      }).trim();
-      execFileSync(
-        "git",
-        ["update-index", "--add", "--cacheinfo", `160000,${head},${CONTRACT_FILE}`],
-        {
-          cwd: checkout,
-        },
-      );
+      const head = gitFixture(checkout, ["rev-parse", "HEAD"]);
+      gitFixture(checkout, [
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${head},${CONTRACT_FILE}`,
+      ]);
     }
-    execFileSync("git", ["commit", "-m", `fixture contract (${kind})`], { cwd: checkout });
-    return execFileSync("git", ["rev-parse", "HEAD"], {
-      cwd: checkout,
-      encoding: "utf8",
-    }).trim();
+    gitFixture(checkout, ["commit", "-m", `fixture contract (${kind})`]);
+    return gitFixture(checkout, ["rev-parse", "HEAD"]);
   };
 
   const probe = async (
