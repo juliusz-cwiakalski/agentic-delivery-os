@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-496"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-04"
@@ -25,3 +25,11 @@ handovers:
         bytes: 191
         runId: "step-write"
         summary: "2 step event(s) recorded in PH-05"
+  - phase: "PH-08"
+    done:
+      - "PH-08-S01: Contract revision 8 (commit c0ea4a45b) declares changeType: feat, the deliveryRequest title and description drafted from the goal, and the squash landing pair, so the change's own PR title and body are these values."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "The contract revision that carries the three declared values"
+    evidence: []
