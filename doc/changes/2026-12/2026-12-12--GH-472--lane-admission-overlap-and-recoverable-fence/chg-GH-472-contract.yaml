@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -90,6 +90,24 @@ facts:
      check: {kind: "read", target: "packages/cli/src/commands/queue.ts#createQueueCommandDefinition", observed: "the queue definition (lines 522-590) accepts reconcile [--ref <ref>]; its flags list and requiresValue list contain no --leases, and the reconcile branch (709-721) calls runtime.reconcile only."}}
   - {id: "VFACT-19", statement: "The host symptom is recorded as observed evidence.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-12--GH-472--lane-admission-overlap-and-recoverable-fence/chg-GH-472-pm-notes.yaml", observed: "the pm-notes record the observed holderless fence (about 20 minutes, roughly 40 refused writes), the orphan leases (queue.entry.unobserved, plan next=0), the failed-dispatch worktree retry and the serialized prep lanes; the shared host queue was observed on 2026-12-12 at entries=39 leases=16 parks=15 degraded=daemon-unreachable with queue plan --next 5 reporting next=0."}}
+  - {id: "VFACT-20", statement: "The delivered state-concurrency suite is the fence rehearsal pattern.",
+     check: {kind: "read", target: "tests/behaviour/state-concurrency.test.ts", observed: "Twenty concurrent child writers open one store and append once each (WORKERS=20 at line 33; the suite is at lines 130-225): every append lands with a unique contiguous sequence and no default-wait refusal; a fence held beyond the bound yields exactly one typed state.lock.busy refusal (lines 227-259)."}}
+  - {id: "VFACT-21", statement: "The existing fence and coordinator suites encode the pre-change acquire and recover behavior.",
+     check: {kind: "read", target: ["tests/behaviour/state-fence.test.ts", "tests/behaviour/coordinator-claim-stale-fence.test.ts", "tests/behaviour/coordinator-escalation-failed.test.ts"], observed: "state-fence.test.ts:205 and :264 expect acquireFence to refuse a held-and-stale fence; coordinator-claim-stale-fence.test.ts:25 and :42 expect the recoverFence count to be 1; coordinator-escalation-failed.test.ts:69 expects the recoverFence count to be at least 1. All three pin the pre-change behavior an acquire-time recovery changes."}}
+  - {id: "VFACT-22", statement: "The admission parity registry and the queue page test encode the old any-other-ref refusal.",
+     check: {kind: "read", target: ["tests/conformance/dispatch/dispatch-parity-admission.test.ts", "tests/fixtures/dispatch/parity/cases.ts", "tests/checks/queue-reference-page.test.ts"], observed: "dispatch-parity-admission.test.ts:79 lists admission-sync-iteration-consumed and the suite asserts TC-ADMIT-002 (a live other-ref lease refuses queue.lease-conflict); tests/fixtures/dispatch/parity/cases.ts carries the admission-other-ref-lease and admission-sync-iteration-consumed rows; queue-reference-page.test.ts:163 asserts the cell 'other ref, any holder'."}}
+  - {id: "VFACT-23", statement: "The lane claim runs its admission and active-lease read inside the state fence.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts", observed: "runClaimFence (lines 2086-2098) acquires the state fence and runs its body inside it; claimQueueLease calls it at line 2287 and readActiveLeases plus every admission step run inside the fenced body (lines 2287-2380)."}}
+  - {id: "VFACT-24", statement: "A lane lease names its repository and ref and carries no declared paths; the lane record carries the worktree path.",
+     check: {kind: "read", target: ["packages/core/src/contracts/queue.ts", "packages/core/src/contracts/dispatch.ts", "packages/cli/src/edge.ts"], observed: "QueueLeaseRecord (queue.ts:57-72) carries scope, repository, holder, ref, runner, weight class and timestamps but no paths; DispatchLaneRecord (dispatch.ts:750-768) carries an optional worktreePath; the contract projection read resolves the invoking checkout's change folder (edge.ts:974-1034), so a sibling lane's unmerged contract lives in its own worktree."}}
+  - {id: "VFACT-25", statement: "A dispatch failure result carries no provisioning fact.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch.ts", observed: "The DispatchRunResult failure arm (lines 646-675) carries kind, code, summary and optional detail fields only; the provisionWorktree result is a local at lines 1197-1210 used for the lane descriptor and is never retained on a failure return."}}
+  - {id: "VFACT-26", statement: "The provisioning result does not distinguish a created worktree from a reused one.",
+     check: {kind: "read", target: "packages/cli/src/production.ts", observed: "provisionLaneWorktree returns {ok:true, mode:'worktree', worktreePath} on both the reuse arm and the fresh arm; neither arm carries a created marker, so only the lane-record branch that chose the arm knows which it was."}}
+  - {id: "VFACT-27", statement: "The dispatch command reference page is the page for failed-dispatch cleanup.",
+     check: {kind: "read", target: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md", observed: "The M1 dispatch page (head: '# dispatch(1)') documents the dispatch lifecycle and worktree behavior; the state and queue pages do not own failed-dispatch worktree cleanup."}}
+  - {id: "VFACT-28", statement: "The queue reference page test asserts the current reconcile synopsis.",
+     check: {kind: "read", target: "tests/checks/queue-reference-page.test.ts", observed: "The queue page test asserts the token 'queue reconcile [--ref <ref>]'; the page has no --leases arm and the test asserts no combined-form refusal."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where does stale-fence recovery run?", choice: "Inside acquireFence itself: exactly one removal when the observed fence is held and stale, then the normal bounded acquire continues; recoverFence and the stale predicate stay unchanged.",
