@@ -76,6 +76,16 @@ adjudication:
       events.jsonl only; no packages/** path and no tests/acceptance path.
       merge-production-composition 36 pass / 0 fail (was 34; +2 new cases). The
       four new suites plus the acceptance file: 16 pass / 0 fail.
+state_observation: >-
+  Concurrent to this round-2 review a delivery-automation pass recorded a
+  `review` phase.transition complete (events seq 86, committed fd980e782) 22 s
+  after `delivery` complete and BEFORE this round-2 verdict, advancing the fold
+  to `state: gates` without a round-2 reviewer verdict. This is the known
+  second-`workflow next` defect already recorded in round 1 (pm-notes) and is not
+  a defect of the reviewed delta: the delta is test-only and RFIND-05's
+  remediation is correct. The round-2 `review verdict 2 pass` was recorded after
+  the early transition and stands as the authoritative verdict; the PM owns the
+  fold. No formal finding raised (external automation, not the change).
 publication:
   state: null
 reviewed_at: 2026-12-12T16:20:00Z
