@@ -1,0 +1,252 @@
+change_id: GH-495
+title: "Dispatch/resume lifecycle: failed spawns poison worktrees, a dead CLI loses the lane record, and a park-edge server death fails parallel lanes"
+branch: fix/GH-495/dispatch-resume-lifecycle
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+notes:
+  - text: >-
+      State detection at session start. The worktree /home/juliusz/git/jaiship/jaiship-GH-495
+      was a clean detached HEAD at 9b90f3484, equal to the current main-tools
+      tip named by the dispatch brief (the ticket brief cites 296b326, which is
+      the parent commit of the docs-only GH-488 TDR commit now at the tip; no
+      GH-488 work is absorbed). No fix/GH-495 branch, no change folder and no
+      capsule existed. This is a fresh lifecycle start, not a resumed lane.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Milestone is attached. GitHub issue GH-495 carries the existing milestone
+      "M6: Efficient change delivery". Recorded verbatim; no milestone is
+      created, renamed or invented.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Change branch fix/GH-495/dispatch-resume-lifecycle was created from
+      main-tools at 9b90f3484992705b9836ece7837879bca6233449 and checked out.
+      The branch name is declared in this file's branch key and equals the
+      delivery-request source ref a later request will carry.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Scope, from the ticket. Four acceptance outcomes: (1) a failed spawn
+      rolls back its just-created worktree or the next attempt reuses a
+      detached-at-base clean worktree, so a retry loop is never poisoned by its
+      own first attempt; (2) the lane identity and worktree path are recorded
+      atomically before or with provisioning, so a resume after a dead dispatch
+      CLI recovers the lane and worktree from durable state alone; (3) one
+      lane's peak park or session stop cannot terminate another lane's session,
+      the parked lane's outcome is a clean park rather than `failed vacuous`,
+      other lanes continue, and the shared harness server death at the park edge
+      is investigated and sessions are isolated or restored; (4) landing a merge
+      clears any standing park record for the landed ref. Tests cover the
+      busy-fence spawn retry, dead-CLI resume, two-lane park isolation and
+      landed-ref park clear, while every existing dispatch invariant holds
+      (lease-first, no blind retries, no force path).
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Clarify-scope cross-check against the tree at 9b90f3484. Provisioning runs
+      after the lease claim and before any spawn
+      (packages/core/src/app/dispatch.ts, the provisionWorktree port); it
+      creates a DETACHED worktree and, on a post-creation failure, already rolls
+      that worktree back. The reuse decision reads only the newest
+      `dispatch.lane` record and a record is appended only after the session is
+      acquired, so a CLI that dies between worktree creation and acquisition
+      leaves a worktree no record names; the next attempt re-adds at the same
+      path and refuses (`worktree-add-refused`). The lane record requires a
+      non-empty `sessionId`, which is why provisioning cannot record one today.
+      tests/behaviour/dispatch-resume-recovery.test.ts asserts that provisioning
+      appends no lane record; that assertion states the defect and must change.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Park-edge isolation cross-check. Each lane's session is spawned detached
+      into its own process group (packages/adapters/src/host/index.ts
+      createHostSpawnStarter), and terminate signals the group the runtime leads
+      with a direct-pid fallback (packages/cli/src/production.ts
+      productionTerminateTree). The opencode terminate resolves exact identities
+      by session id or the deterministic `ticket-<REF>` title
+      (packages/adapters/src/harness/opencode.ts exactIdentityTargets). The
+      ticket's park-edge server death and the `failed vacuous` classification
+      need reproduction against the composed runtime; the fix must not widen a
+      signal target, must not terminate a sibling session, and must land a
+      parked outcome for the lane that was stopped.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Landed-ref park clear cross-check. `runMergeTransaction` performs the
+      landing through its injected ports and does not touch queue park records;
+      the park records are read and closed through the queue family
+      (readQueueParks, recoverQueueParks; packages/core/src/app/queue.ts and
+      dispatch-peak-pause.ts). A standing un-expired peak park for a landed ref
+      refuses a later resume with `dispatch.resume-parked`, so the merge path
+      needs one park-clearing act for the landed ref.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Out of scope and not absorbed: any authority, permission, merge-policy or
+      decision-policy change; hand-edited events; #486 (state hot path), #488
+      (service TDR), #493 (merge re-land), #496/#497 (contract metadata/prep
+      wave); the resident state-service program itself; and every cloud or
+      private-part surface.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Doc-risk inventory for the system_spec_update deliver step, resolved by
+      @doc-syncer: doc/spec/features/feature-dispatch-engine.md (provisioning
+      record order, lane record state, resume reuse, park clear),
+      doc/spec/features/feature-peak-pausing.md (park-edge session isolation and
+      the clean-park outcome), doc/spec/features/feature-merge-verify-deploy.md
+      (landing clears the standing park),
+      doc/spec/features/feature-scheduling-engine.md (park record clear), and
+      doc/spec/features/feature-harness-adapters.md (terminate targeting and
+      session restore) if their stated behavior changes.
+    type: risk
+    date: "2026-12-11"
+  - text: >-
+      Contract state complete at revision 9 (authored by @contract-author, then
+      two PM-requested corrections). `jaiship lint change GH-495` pass (reached
+      measures, 0 findings, 24 warnings: the ci-mirror hints on `bun test`
+      vectors, the pre-delivery paths disclosure and measure guides);
+      `jaiship preflight GH-495` exit 0 (7 checks, 22 citations, 33 command
+      vectors, 8 obligations, typed-block skipped because the ticket carries no
+      typed block); `jaiship plan validate GH-495` valid, tier full. Shape
+      phased (5 phases). The fold advanced intake -> contract -> preflight ->
+      pre_code_read.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Flags confirmed by the PM through `contract classify GH-495 --confirm
+      contract,thin-coverage,first-of-a-kind,irreversible --role pm` (revision 7,
+      commit 64c46b2ac). `contract` maps packages/core/src/contracts/**,
+      `first-of-a-kind` maps packages/adapters/src/**, `thin-coverage` maps
+      packages/**/src/**, and `irreversible` maps the added
+      `.changeset/gh-495-dispatch-resume-lifecycle-minor.md` under
+      `.changeset/**`. The history/coverage proposals `security`, `data`,
+      `protected-path` are not mapped paths of this diff and stay unconfirmed;
+      no `.jaiship/config.yaml` or `.opencode/**` protected surface is touched,
+      so no owner gate opens. `irreversible` is a classification, not an owner
+      signature.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Contract corrections requested by the PM before the pre-code read. (1)
+      PH-04 declared `packages/cli/src/edge.ts` as a write path, but the merge
+      runtime is built in `packages/cli/src/production.ts` and the edge only
+      passes `options.merge` through; `edge.ts` would have been an unmodified
+      declared path (`change.paths.unmodified`) at the final lint. Revised to
+      drop edge.ts and compose the release act in production.ts. (2) The
+      worktree-record scope said "one record per ref" while the family is
+      append-per-provisioning-success with the newest read; reworded to one
+      append-only family keyed per ref, one immutable record per successful
+      provisioning. No criterion, fact, decision or proof was changed.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      Housekeeping disclosure for the reviewer. A read-only `jaiship lint change
+      GH-473` appended one `gate.outcome` event into the GH-473 capsule (a
+      command must never write another change's capsule). The line was swept
+      into the first contract commit bb76e3574 and is removed by commit
+      ed3cdf4af (`chore(GH-495): restore the GH-473 capsule a lint read
+      appended`), so the branch diff against main-tools touches only this
+      change's folder. No event of this change was hand-edited.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      DoR round 1 verdict: NOT_READY (reader pre-code-reader, round 1, verdict
+      fail; Pause Required: no). Record:
+      readiness-review/readiness-iter-1.md. Facets: plan_coverage,
+      cross_artifact_consistency and plan_code_area_coverage FAIL; the other
+      seven PASS. Material findings (5): RFIND-01 the plan omits the exact-surface
+      census files the new record kind and exports change
+      (tests/fixtures/ports/v1-contract-inventory.json,
+      tests/structure/content-inventory.test.ts,
+      tests/fixtures/events/state-additivity-baseline.json, and the two
+      structure suites that compare them); RFIND-02 the phase verify commands run
+      the delivered peer suites, not the declared new TC-04/05/06 files, and no
+      command runs the contract-invariance pin, so four criteria are ungated;
+      RFIND-03 the adoption arm is not separated from the create-path rollback,
+      so a provisioning-step failure after adoption could remove a worktree this
+      change did not create; RFIND-04 the "server surface" predicate is undefined
+      (--standalone is the session's own surface; --server/api is also a client
+      surface), so the exclusion can miss the server or suppress the lane's own
+      stop; RFIND-05 the merge release act's cause scope contradicts itself and
+      could release an owner-hold or liveness-stall park. Useful findings:
+      RFIND-06 (the park-edge investigation is not a recorded fact/decision),
+      RFIND-07 (DEC-07/OQ-01 stale against the confirmed irreversible flag),
+      RFIND-08 (API-01 says immutable while the append is append-per-provisioning),
+      RFIND-09 (test-spec coverage pages omitted), RFIND-10 (the delivered
+      dispatch-stop-* and worktree-seam-house-style suites are not gated).
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      Remediation plan for DoR round 1. Reopened `contract` with
+      `jaiship workflow reopen GH-495 contract --reason RFIND-01`; a second
+      pre-code round is earned (5 material findings, ceiling 3). @contract-author
+      revises the contract to absorb RFIND-01..10, then lint/preflight/plan
+      validate re-run and a targeted re-review of the changed sections runs. PM
+      decision on RFIND-02: the ticket's new cases move into existing suites that
+      a declared command already runs
+      (dispatch-peak-isolation.test.ts -> TC-04,
+      dispatch-peak-watch.test.ts -> TC-05,
+      merge-production-composition.test.ts -> TC-06),
+      and `dispatch-contract-invariance.test.ts` becomes a declared command,
+      because the preflight executes every declared command on the base and a
+      command naming a not-yet-created file would fail the preflight. Gating is
+      satisfied by the declared command running the file that carries the case;
+      each case is still red on the base when the coder writes it before the fix.
+      Retro: the contract author's note predicted that new test files cannot be
+      declared commands on the base, but the plan still put every new proof in a
+      new file, so its own gating note and its proofs disagreed.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      DoR round 1 remediation landed at contract revision 27. All ten findings
+      resolved through `review finding resolve` by the contract author: the
+      census files are declared and regenerated in PH-01-S04; the new cases live
+      in existing gated suites; the adoption arm never runs the create-path
+      rollback (with a failed-step-after-adoption case); the server predicate is
+      explicit and the group decision is by the group's contents in every mode.
+      The merge release is `peak-window` only and leaves owner-hold/liveness-stall
+      byte-unchanged; DEC-08 records the park-edge investigation; DEC-07/OQ-01 are
+      aligned to the confirmed flags; the worktree record is append-only
+      (`immutable: false`); the two test-spec pages and the delivered
+      dispatch-stop/worktree-seam suites are gated. One further PM correction:
+      VFACT-24 records that only `per-invocation-private-server` is composed, so
+      the group rule cannot rely on unreachable modes; a group that contains a
+      server-shaped process is narrowed to the exact pid and its non-server
+      members, so a default-mode shared server survives. 14 declared commands,
+      all existing and green on the base (48 vectors ran). lint pass, preflight
+      pass, plan validate valid.
+    type: info
+    date: "2026-12-11"
+  - text: >-
+      DoR round 2 verdict: READY (reader pre-code-reader, round 2, verdict
+      pass; no material finding stands). Record:
+      readiness-review/readiness-iter-2.md. All ten round-1 findings are closed
+      by this verdict. Three useful round-2 findings: RFIND-11 (PROOF-07/TC-07
+      red-on-base metadata mismatch), RFIND-12 (TC-06 seeds a peak-window and an
+      owner-hold/liveness-stall park on one ref, which `readQueueParks` refuses
+      as two active parks; the owner-hold case needs its own ref/scenario) and
+      RFIND-13 (PH-02 changes the adapter terminate seam but does not run the
+      delivered `harness-opencode-resume-stream` exact-identity suite). Round 3
+      is not allowed (the round carried no material finding). The PM has the
+      contract author correct the three useful findings before the fold advances
+      to delivery.
+    type: decision
+    date: "2026-12-11"
+  - text: >-
+      PH-01 landed (record the lane worktree durably and reuse or adopt it).
+      Red captured against the base source with the new contract/ledger family
+      present and the engine/production wiring reverted: TC-01 and TC-07
+      (dispatch-worktree-lifecycle) failed because no `dispatch.lane-worktree`
+      record was appended before the spawn; TC-02
+      (dispatch-production-worktree) failed because the production composition
+      did not adopt or reuse the unrecorded/recorded worktree and refused with
+      `worktree-add-refused`; TC-03 (dispatch-resume-recovery) failed with
+      `dispatch.session.spawn-failed` because the recorded path was not read.
+      Five failing cases, 35 passing. After the change the phase verify is
+      green: `pnpm typecheck` exit 0; the three behaviour suites 63 pass / 0
+      fail; the census command 54 pass / 0 fail; dispatch-contract-invariance
+      23 pass / 0 fail.
+    type: info
+    date: "2026-12-12"
