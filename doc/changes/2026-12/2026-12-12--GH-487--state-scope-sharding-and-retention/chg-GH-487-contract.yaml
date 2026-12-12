@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 37
-generatedBy: "contract set@0.1.0"
+revision: 38
+generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
 changeType: "feat"
@@ -213,8 +213,8 @@ work:
   phases:
     - id: "PH-01"
       title: "Map every record kind to one shard and compose the shards offline and under the service"
-      goal: "The routing table, the shard layout and the offline composition exist and the service grows a root-to-shard engine map: every delivered kind resolves to exactly one shard, a change-scoped append names its work item and is refused without it, an append and a read touch only their shard, two shards' fences are independent offline, the hello advertises {root, shard, seq} descriptors, per-shard group commit lands one write and one fsync per shard, and a composed reporting read names every shard's atSeq and discloses partiality."
-      criteria: ["AC-01", "AC-09", "AC-10", "AC-12", "AC-13", "AC-14"]
+      goal: "The routing function, the shard layout, the document-family resolution and the offline composition exist and the service grows a root-to-shard engine map: all 62 delivered kinds resolve to exactly one shard (document by its family), a change-scoped append or document names its canonical ref and is refused without one, gh-487, GH-0487 and GH-487 resolve one shard key, an append and a read touch only their shard, two shards' fences are independent offline, the hello advertises {root, shard, seq} descriptors, the server resolves a selector-less request by kind so a pre-shard client's change-scoped write is refused rather than landing in the group store, per-shard group commit lands one write and one fsync per shard, and a composed reporting read names every shard's atSeq and discloses partiality."
+      criteria: ["AC-01", "AC-09", "AC-10", "AC-12", "AC-13", "AC-14", "AC-17", "AC-19", "AC-23"]
       paths:
         - {path: "packages/core/src/contracts/state-shard.ts", edit: "add"}
         - "packages/core/src/contracts/state.ts"
@@ -256,6 +256,14 @@ work:
         - {path: "tests/behaviour/state-service-shard-commit.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-composition.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-service-guarantees.test.ts", edit: "add"}
+        - "packages/core/src/domain/plan-members.ts"
+        - "packages/core/src/app/queue.ts"
+        - "packages/core/src/provider/parks.ts"
+        - "packages/core/src/app/dispatch-ledger.ts"
+        - {path: "packages/core/src/state/shard/documents.ts", edit: "add"}
+        - {path: "tests/structure/state-shard-document-routing.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-shard-canonical-key.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-pre-shard-client.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
           action: "Add the pure kind-to-shard router and the shard key validation: the fourteen change kinds, the forty-six group kinds, the shard-local state.salvage, the work-item requirement and the refusals for a change-scoped append without a ref and for an unrouted kind"
@@ -273,7 +281,16 @@ work:
           action: "Grow the service map to root to shard to engine with lazy load, {root, shard, seq} hello descriptors, the {root, shard} selector behind the descriptor guard, per-shard batching and one fsync per shard per flush, and serve every shard of the composed root"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S06"
-          action: "Prove the routing totality, the frame and chain per shard, cross-shard independence and commit, and the composed read in tests/structure/state-shard-routing.test.ts, tests/behaviour/state-shard-frame.test.ts, tests/behaviour/state-shard-independence.test.ts, tests/behaviour/state-service-shard-commit.test.ts, tests/behaviour/state-shard-composition.test.ts and tests/behaviour/state-shard-service-guarantees.test.ts"
+          action: "Prove the routing totality, the frame and chain per shard, cross-shard independence and commit, and the composed read in tests/structure/state-shard-routing.test.ts, tests/behaviour/state-shard-frame.test.ts, tests/behaviour/state-shard-independence.test.ts, tests/behaviour/state-service-shard-commit.test.ts, tests/behaviour/state-shard-composition.test.ts and tests/behaviour/state-shard-service-guarantees.test.ts and the document, canonical-key and pre-shard-client suites named in PH-01-S07 to PH-01-S09"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S07"
+          action: "Add the document-family resolution and thread it through every replaceDocument caller (state/registry.ts for phase-state.<REF>, app/queue.ts for queue-graph, provider/parks.ts for provider-parks, app/dispatch-ledger.ts for dispatch-authority), the service replaceDocument operation and the CLI composition, refusing an unknown family, and prove all four families plus an unknown name in tests/structure/state-shard-document-routing.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S08"
+          action: "Canonicalize the shard key once at the composition or client edge through canonicalChangeRef, resolve a member ref to its change-ref part, and make the service and the file path validate and refuse a non-canonical key; prove gh-487, GH-0487, GH-487 and GH-487@<cloneKey> resolve one directory in tests/behaviour/state-shard-canonical-key.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S09"
+          action: "Resolve the shard from the request's kind and document family on every service request so an absent selector lands a group-scoped kind in the group store but refuses a change-scoped kind or family for a missing canonical ref, and prove the pre-shard client refusal in tests/behaviour/state-service-pre-shard-client.test.ts"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-state-contract"}, {cite: "cmd-state-ledger"}, {gate: "ts-typecheck"}]
       dependsOn: []
