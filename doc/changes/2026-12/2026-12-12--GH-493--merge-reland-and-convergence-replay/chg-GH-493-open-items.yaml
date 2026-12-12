@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-493"
+revision: 1
+generatedBy: "decisions add@0.1.0"
+receipt:
+  key: "idem-1052e60a9a7971ed7edd9dc3a40308bc"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions:
+  - ref: 1
+    text: "The owner's ticket comment about merge reading the branch configuration instead of the base tree configuration is out of scope for GH-493; propose it to the human as a separate defect and create no ticket autonomously."
+    owner: "pm"
+    due: "PH-04"
+    raisedAt: "2026-12-12T12:48:38.283Z"
