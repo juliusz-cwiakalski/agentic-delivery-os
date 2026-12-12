@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
 revision: 28
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -461,7 +461,7 @@ work:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "fence-core-all", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-state-fence-recovery.test.ts", "tests/behaviour/coordinator-claim-stale-fence.test.ts", "tests/behaviour/coordinator-escalation-failed.test.ts", "tests/behaviour/state-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "thin-coverage"]
+  active: ["data", "thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A live writer that holds the state fence longer than staleFenceMs can be displaced by acquire-time recovery, which is the existing staleness contract rather than a new guarantee.", mitigation: "The append critical section is already O(record) at this base (GH-486), staleFenceMs stays injected, and state fence status and recover surface the observed token so an operator can see the displacement."}
