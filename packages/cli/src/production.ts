@@ -10420,6 +10420,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       state: {
         store,
         repairedBy: "pm",
+        // GH-472 AC-02: the operator recovery names the invoked fence attempt.
+        newFenceToken,
         readFile: (path) => {
           try {
             return readFileSync(path, "utf8");

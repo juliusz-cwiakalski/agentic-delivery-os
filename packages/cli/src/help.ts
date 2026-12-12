@@ -1417,17 +1417,20 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   // GH-434: the typed working-state family documents itself in the M6 root.
   m6PageEntry("state")(
     ["state"],
-    "Repair a tool-written open-items file, convert an earlier change, apply an operations batch, and verify the invoking state store",
+    "Repair a tool-written open-items file, convert an earlier change, apply an operations batch, verify the invoking state store, and read or recover its state fence",
     [
       "<binary> state repair <ref> --file <path>",
       "<binary> state migrate <ref> [--dry-run]",
       "<binary> state apply <ref> --from-file <ops.yaml>",
       "<binary> state verify",
+      "<binary> state fence status",
+      "<binary> state fence recover",
     ],
     [["--file <path>", "The open-items file the lint --open-items target rejects"]],
     [
       "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       "<binary> state verify --json",
+      "<binary> state fence recover",
     ],
   ),
   // GH-434: the decisions family documents itself in the M6 root.

@@ -13,7 +13,9 @@ a backup commit, and refuses to drop content. `state apply <ref> --from-file
 <ops.yaml>` applies an ordered operations list as one transaction, one commit
 and one event per operation. `state verify [--json]` performs the explicit
 whole-ledger verification of the invoking composition's store and refuses a
-torn ledger with the record position, mutating nothing.
+torn ledger with the record position, mutating nothing. `state fence status`
+reads the invoking store's write fence and writes nothing, and `state fence
+recover` clears exactly a stale fence and reports the token it displaced.
 
 ## Help and version
 
@@ -29,12 +31,15 @@ jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
 jaiship state apply <ref> --from-file <ops.yaml>
 jaiship state verify [--json]
+jaiship state fence status
+jaiship state fence recover
 ```
 
 One work-item reference per write verb. `repair` takes one `--file` value,
 `migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
-and no other flag. `verify` takes no reference: it verifies the store the
-invoking composition resolves for the working directory. A missing or malformed
+and no other flag. `verify` and `fence status`/`fence recover` take no
+reference: they act on the store the invoking composition resolves for the
+working directory. A missing or malformed
 reference, a missing required flag, an undeclared flag, or a reference supplied
 to `verify` is the delivered `fallback.invocation` refusal. The global `--json`,
 `--verbose`, `--pretty`, `--wait-ms <n>` and `--no-wait` flags are accepted; the
@@ -123,6 +128,22 @@ whole-ledger verification:
   rebuild; an append reads only a bounded tail and a size-fresh indexed read
   serves without a whole-ledger verification (GH-486).
 
+`state fence status` and `state fence recover` are the operator surface of the
+invoking store's write fence:
+
+- `fence status` reports `held`, `stale` and, when the fence names one, the
+  holder's token. It writes nothing: no ledger record, no index, no fence byte
+  moves.
+- `fence recover` clears a fence that is held and stale, reports the previous
+  token in `staleToken`, and leaves the next acquire free. A live fence — held
+  and inside the staleness window — refuses the delivered `state.lock.busy` and
+  leaves the fence file byte-identical.
+- A ledger writer no longer needs the explicit verb: every acquire re-reads the
+  fence immediately before removing a holderless stale one and recovers it once
+  inside its own bounded wait, so `--no-wait` performs one recovery and one
+  acquire attempt. The verb remains for an operator who finds a fence no
+  command is waiting on.
+
 ## Supersession
 
 `doc/planning/oss-tooling/milestones/m1/commands/state.md` states "the `state`
@@ -140,7 +161,9 @@ the mapping with zero bytes). An apply is success data (the operation count, the
 event count, the commit SHA, the revision and the allocated identifiers). A
 verify is success data (the store path, the record count and the verification
 classes), and a torn ledger is the `state.store.torn` refusal with the record
-position. The `change.*` refusals project as the delivered user-validation class
+position. A fence status is success data (`held`, `stale`, its token); a fence
+recovery is success data (the previous token, the recovering token, the time
+and the path); a live fence is the `state.lock.busy` refusal at exit 2. The `change.*` refusals project as the delivered user-validation class
 at exit 1; the `state.*` refusals project as the platform-provider class at
 exit 2.
 
