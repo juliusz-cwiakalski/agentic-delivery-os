@@ -163,21 +163,25 @@ describe("TC-BIN-033 both default roots present: current wins silently", () => {
       ...seededPrior("seed-0005eeee"),
       [`${CURRENT_ROOT}/host-index.json`]: '{"schemaVersion":"delivery.host-index.v1"}\n',
     };
-    await withTrees(async ({ checkout, home }) => {
-      for (const argv of [["status", "--json"], ["status"]] as const) {
-        const run = await runThroughComposition({
-          bin: "jaiship",
-          argv,
-          checkout: checkout.root,
-          home: home.root,
-        });
-        expect({ argv, exit: run.exitCode }).toEqual({ argv, exit: 0 });
-        expect({ argv, notices: run.notices }).toEqual({ argv, notices: [] });
-        expect(run.stdout).not.toContain("prior-identity-fallback");
-      }
-      // The current root's host index is the one that may be maintained.
-      expect(existsSync(join(home.root, CURRENT_ROOT, "host-index.json"))).toBe(true);
-    }, homeFiles, SHAPES.noConfig);
+    await withTrees(
+      async ({ checkout, home }) => {
+        for (const argv of [["status", "--json"], ["status"]] as const) {
+          const run = await runThroughComposition({
+            bin: "jaiship",
+            argv,
+            checkout: checkout.root,
+            home: home.root,
+          });
+          expect({ argv, exit: run.exitCode }).toEqual({ argv, exit: 0 });
+          expect({ argv, notices: run.notices }).toEqual({ argv, notices: [] });
+          expect(run.stdout).not.toContain("prior-identity-fallback");
+        }
+        // The current root's host index is the one that may be maintained.
+        expect(existsSync(join(home.root, CURRENT_ROOT, "host-index.json"))).toBe(true);
+      },
+      homeFiles,
+      SHAPES.noConfig,
+    );
   });
 });
 

@@ -6,11 +6,7 @@
  * presence-only skip is silent. P8 appends the `override-read` line together
  * with the reason.
  */
-export const GOLDEN_NOTICE_REASONS = [
-  "config-read",
-  "state-read",
-  "override-read",
-] as const;
+export const GOLDEN_NOTICE_REASONS = ["config-read", "state-read", "override-read"] as const;
 export type GoldenNoticeReason = (typeof GOLDEN_NOTICE_REASONS)[number];
 
 const NO_MOVE = "nothing was moved, copied, or deleted";

@@ -21,8 +21,8 @@ Pause Required: no
 
 - `TMPDIR=$PWD/tmp/tmpdir jaiship status --json` on this host: exit 0, stdout is a
   parseable `delivery.result.v1` envelope, and stderr carries exactly one
-  `prior-identity-fallback: state-skipped` line naming `/home/juliusz/.jaiship-state`
-  (current, in effect) and `/home/juliusz/.delivery-os-state` (prior, not used). VFACT-21
+  `prior-identity-fallback: state-skipped` line naming `~/.jaiship-state`
+  (current, in effect) and `~/.delivery-os-state` (prior, not used). VFACT-21
   and VFACT-02 reproduced; the reported defect is real on a healthy current environment.
 - Scratch checkout holding both `.jaiship/config.yaml` (budget 4) and
   `.delivery-os/config.yaml` (budget 5), scratch home holding both default roots:

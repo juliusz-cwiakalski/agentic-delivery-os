@@ -265,8 +265,7 @@ describe("TC-BIN-042 no notice appears when no fallback applies", () => {
 });
 
 describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe", () => {
-  const PATTERN =
-    /^prior-identity-fallback: (config-read|state-read|override-read) /u;
+  const PATTERN = /^prior-identity-fallback: (config-read|state-read|override-read) /u;
 
   /**
    * The 400-character bound applies to the fixed prose: the rendered line with
@@ -436,9 +435,7 @@ describe("TC-BIN-044 the new notice is distinct from both delivered warnings", (
       // new token; the suite asserts the token is not borrowed by them by
       // checking every prior line carries one of the three reasons.
       for (const line of prior) {
-        expect(line).toMatch(
-          /^prior-identity-fallback: (config-read|state-read|override-read) /u,
-        );
+        expect(line).toMatch(/^prior-identity-fallback: (config-read|state-read|override-read) /u);
       }
       const payload = JSON.parse(run.stdout) as { readonly warnings?: readonly string[] };
       for (const warning of payload.warnings ?? []) {
