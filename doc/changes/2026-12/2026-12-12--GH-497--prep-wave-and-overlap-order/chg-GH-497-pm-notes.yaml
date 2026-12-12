@@ -1,0 +1,21 @@
+change_id: GH-497
+title: "Prep wave: contract several tickets in parallel and order delivery by declared-path overlap"
+branch: feat/GH-497/prep-wave-and-overlap-order
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-12. Ticket GH-497 read from GitHub; milestone M6: Efficient change delivery attached; branch feat/GH-497/prep-wave-and-overlap-order created from the main-tools tip 54f0f3835. Prerequisites verified on the tip: GH-472 (lane admission by declared-path overlap, 54f0f3835) and GH-496 (contract delivery metadata, 5ef1c1c66) are both landed, so the planning layer is not reimplementing either primitive. Scope is the ticket's five items: a contract-only prep wave bounded by the lane cap, a read-only overlap matrix over refs with contracts, an overlap-aware order plus suggested concurrency with reasons that agrees with GH-472 admission, queue plan integration, and declared paths staying advisory. No authority, permission, merge-policy or decision-policy change; #472, #493, #495, #496 and #487/#489/#490 are not absorbed."
+    type: info
+    date: "2026-12-12"
