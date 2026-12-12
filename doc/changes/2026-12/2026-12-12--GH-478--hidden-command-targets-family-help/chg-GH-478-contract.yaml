@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
@@ -174,7 +174,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Extend the help-coverage check and prove a removal fails"
-      goal: "The check declares the six targets on five families, requires each phrase in the rendered family help and the resolved page, keeps every existing check and failure string, and fails by family and phrase when either side loses the phrase."
+      goal: "The check declares the six targets on five families with their required tokens, selects the exact family help entry, requires each phrase and token in that entry and the phrase in the resolved page, keeps every existing check and failure string, and fails by family and phrase when either side loses the phrase or a token."
       criteria: ["AC-04", "AC-05", "AC-06"]
       paths:
         - "scripts/checks/help-guide-coverage.ts"
@@ -183,32 +183,32 @@ work:
         - "tests/checks/help-guide-coverage-mutants.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add the additive targets array to the fixture with exactly the six declared rows and extend the check's inventory type; extend runHelpGuideCoverage(root, helpEntries = allHelpEntries()) to require each phrase in the family entry's joined usage, options and examples and in the page pageFor(family) resolves, failing with a failure naming the family and the phrase for an unknown family or either absence, and change no existing check or failure string."
+          action: "Add the additive targets array to the fixture with exactly the six declared rows, each carrying its requires tokens (brief none, step --phase and --handover, lint change --open-items and --pm-notes, lint --open-items none, spend change --by, state migrate --dry-run and --from-file), and extend the check's inventory type; extend runHelpGuideCoverage(root, helpEntries = allHelpEntries()) to select the exact family entry whose path length is one and path[0] is the family, require each row's phrase in that entry's joined usage, options and examples, require every token in the row's requires list there, and require the phrase in the page pageFor(family) resolves, failing with a failure naming the family and the phrase for an unknown family or any absence, and change no existing check or failure string."
           verify: [{cite: "cmd-help-suite"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Declare in the delivered-tree suite that the fixture carries the six targets, that each phrase resolves in its family help and page, and that the default run reports no failures."
+          action: "Declare in the delivered-tree suite that the fixture carries the six targets with their requires tokens, that each row's phrase and required tokens resolve in its exact family help entry and each phrase in its page, and that the default run reports no failures."
           verify: [{cite: "cmd-help-suite"}]
         - id: "PH-03-S03"
-          action: "Add the two mutations: a supplied entries value with one family's phrase stripped, and a temporary root whose target page lost the phrase, each asserting a failure that names the family and the phrase while the existing cases keep their own names."
+          action: "Add the two mutations: a supplied entries value with one family's phrase stripped, and a temporary root whose target page lost the phrase, each asserting a failure that names the family and the phrase while the existing cases keep their own names; build the temporary root from the M1, M2, M4 and M6 page roots and the fixture, so a page-side mutation on a family the M6 root serves fails by family and phrase rather than by a missing reference page."
           verify: [{cite: "cmd-help-suite"}]
       verify: [{cite: "cmd-help-suite"}, {cite: "cmd-help-mutants"}]
       dependsOn: ["PH-01", "PH-02"]
       handover:
         required: true
-        nextInputs: ["The six declared target phrases and the family each names"]
+        nextInputs: ["The six declared target phrases, the family each names and the required tokens each carries"]
     - id: "PH-04"
       title: "Reconcile the specification and ship the release changeset"
-      goal: "The specification's check row and CI row name the target inventory and the failing condition with no identity count moved and no other spec page touched, and one minor changeset for @delivery-os/cli states the six discoverable targets in current-state wording."
+      goal: "The specification's check row, component row, fixture row and CI row name the target inventory, the fixture's required tokens and the failing condition, the check row names the M6 page root, no identity count moves and no other spec page is touched, and one minor changeset for the five fixed-group packages states the six discoverable targets in current-state wording."
       criteria: ["AC-07", "AC-08"]
       paths:
         - "doc/spec/features/feature-agents-and-commands.md"
         - {path: ".changeset/gh-478-hidden-command-targets-help.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "State the target inventory and its failing condition in the help-guide-coverage check row and the CI row of the specification page, keep the page's distribution marker and every identity count, and touch no other spec page."
+          action: "State the target inventory, the fixture's required tokens and the failing condition in the help-guide-coverage check row, the component row, the fixture row and the CI row of the specification page, name the M1, M2, M4 and M6 page roots the check row's page list carries (including the M6 root that serves step and state), keep the page's distribution marker and every identity count, and touch no other spec page."
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-04-S02"
-          action: "Write the release changeset naming @delivery-os/cli at minor with current-state prose that names the six targets and no prior state, and record the fast pre-check's verdict over the branch's changed paths beside the suite's green run."
+          action: "Write the release changeset listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, matching .changeset/config.json's fixed group, with current-state prose that names the six targets and no prior state, and record the fast pre-check's verdict over the branch's changed paths beside the suite's green run."
           verify: [{cite: "cmd-changeset"}, {cite: "cmd-entry-help"}]
       verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
