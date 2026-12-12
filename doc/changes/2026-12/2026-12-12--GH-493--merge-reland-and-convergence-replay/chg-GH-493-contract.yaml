@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -242,7 +242,7 @@ work:
     - id: "PH-03"
       title: "Bind the verification record to the request head and verify the ledger append by its own record"
       goal: "verify gates records the request asserted full-hex source head when the single-request detail resolves and the local checkout head otherwise, and the merge ledger accepts its own landed record by sequence and payload identity without a global record-count comparison."
-      criteria: ["AC-08", "AC-09"]
+      criteria: ["AC-08", "AC-09", "AC-10"]
       paths:
         - "packages/cli/src/commands/verify-gates.ts"
         - "packages/core/src/state/merge.ts"
