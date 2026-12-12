@@ -11,6 +11,7 @@
 import {
   DEFAULT_HARNESS_MODE,
   HARNESS_KINDS,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
   HARNESS_VERSION_PROBE_TIMEOUT_MS,
   type HarnessInstance,
   type HarnessKind,
@@ -88,6 +89,12 @@ export const resolveHarnessInstance = async (input: {
   /** The resolved integration mode; the delivered default when absent. */
   readonly mode?: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /**
+   * The resolved effective version window (GH-480; TDR-0091). The composition
+   * passes it from `resolveHarnessSettings`; absent keeps the shipped minors as
+   * the authored default for fixtures and pre-change callers.
+   */
+  readonly versionWindow?: readonly string[];
 }): Promise<HarnessResult<HarnessInstance>> => {
   const configurationPath = input.configurationPath ?? "harness.kind";
   const registration = input.registrations.find((entry) => entry.kind === input.kind);
@@ -107,7 +114,10 @@ export const resolveHarnessInstance = async (input: {
     });
     evaluation =
       outcome.status === "answered"
-        ? evaluateHarnessVersion(outcome.stdout)
+        ? evaluateHarnessVersion(
+            outcome.stdout,
+            input.versionWindow ?? HARNESS_SUPPORTED_VERSION_WINDOW.minors,
+          )
         : indeterminateHarnessVersion();
   } catch {
     evaluation = indeterminateHarnessVersion();
