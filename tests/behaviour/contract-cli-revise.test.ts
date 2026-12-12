@@ -158,6 +158,10 @@ describe("TC-CLI-003 a revise that appends a step after a dropped one allocates 
       [
         'title: "the revise probe"',
         'kind: "feature"',
+        'changeType: "feat"',
+        "deliveryRequest:",
+        '  title: "feat(GH-901): the revise probe"',
+        '  description: "The revise probe lands with one declared delivery request."',
         'goal: {statement: "the revise probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
         "criteria:",
         '  - {type: "example", statement: "the criterion"}',
@@ -251,6 +255,10 @@ const documentWithSteps = (steps: readonly string[]): string =>
   [
     'title: "the revise probe"',
     'kind: "feature"',
+    'changeType: "feat"',
+    "deliveryRequest:",
+    '  title: "feat(GH-901): the revise probe"',
+    '  description: "The revise probe lands with one declared delivery request."',
     'goal: {statement: "the probe", docs: none, scope: {in: ["the probe"]}, nonGoals: []}',
     "criteria:",
     '  - {type: "example", statement: "the criterion"}',

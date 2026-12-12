@@ -120,6 +120,13 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
     // the other additive sets so the positional comparison stays against the
     // pre-change capture (review F-2).
     const NEW_GH426_CODES = new Set(["dispatch.resume-not-started"]);
+    // GH-496 adds the two delivery-metadata refusal rows; excluded like the
+    // other additive sets so the positional comparison stays against the
+    // pre-change capture.
+    const NEW_GH496_CODES = new Set([
+      "merge.landing-metadata-divergent",
+      "merge.delivery-metadata-unreadable",
+    ]);
     // GH-489 adds the two state-service refusal rows; they are excluded like
     // the other additive sets so the positional comparison stays against the
     // pre-change capture.
@@ -138,6 +145,7 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         !NEW_GH412_CODES.has(entry.code) &&
         !NEW_GH445_CODES.has(entry.code) &&
         !NEW_GH426_CODES.has(entry.code) &&
+        !NEW_GH496_CODES.has(entry.code) &&
         !NEW_GH489_CODES.has(entry.code),
     );
     expect(live).toHaveLength(150);

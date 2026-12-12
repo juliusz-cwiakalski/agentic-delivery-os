@@ -1,0 +1,68 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-496
+branch: feat/GH-496/contract-delivery-metadata
+status: PASS
+summary: >-
+  Every round-1 material finding is resolved and reproduced: the contract's
+  revision 12 declares every delivered path (the recomputed out-of-scope set is
+  empty and lint stops only at the designed unsigned-owner-gate state), `data`
+  is active with its owner question published, the surface-map check and
+  `pnpm format:check` are green, the negative-fixture assertion is real again,
+  both declared landing arms now land byte-identically or refuse
+  `residual-non-conforming`, the production contract read is exercised over the
+  real git seam for all five arms, the schema bounds count code units under the
+  declared compiler, and the truncated `contract show` arm is measured on its
+  own envelope. Two useful findings are new: the specification and the reason
+  vocabulary still describe the pre-fix rule instead of "a declared source must
+  read unchanged or refuse", and the code-unit schema guarantee rests on a
+  compiler option the CI check does not set. No material finding stands.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: fact
+    location: doc/spec/features/feature-merge-verify-deploy.md
+    line: 99
+    message: >-
+      The spec sentence ("a title that cannot be reduced to a conforming header
+      refuses") and the `residual-non-conforming` doc comment in the contracts
+      tier ("the normalized result still violates a rule the normalization does
+      not repair") describe the pre-fix rule. The merge now refuses a declared
+      title the evaluator would repair, and neither artifact states that a
+      declared `squash.commitTitle` or `deliveryRequest.title` must read
+      unchanged or refuse.
+    suggestion: >-
+      Widen the reason's declared meaning and the spec sentence to "a declared
+      source must read unchanged through the landing header evaluator; one it
+      would normalize, fall back from, or refuse refuses
+      `merge.landing-subject-unusable`", and name the delivery-request arm beside
+      the squash arm.
+    suppressed: false
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: code
+    location: scripts/checks/contract-schema-examples.ts
+    line: 89
+    message: >-
+      The schema's code-unit bound holds only when ajv is compiled with
+      `unicodeRegExp: false`; the test sets it and the CI check does not, so a
+      100-emoji title is refused by the schema under the test's compiler and
+      accepted under the check's default, while the parser refuses it under both.
+    suggestion: >-
+      Compile the schema through one shared helper that sets the option, use it in
+      the check as well as the test, and note the requirement beside the schema so
+      an adopting consumer states the same unit.
+    suppressed: false
+reviewed_at: 2026-12-12T11:05:00Z
+next_step: PROCEED

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CHANGE-WRITE-TRANSACTION
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
-summary: "The one ordered write transaction every typed change-folder write runs: resolve, per-change host-local lock with bounded retry, idempotency receipt, committed-blob comparison, expected revision, expected state generation, declared writer role, whole-file validation against the injected register grammar, canonical bytes through a same-directory temporary and rename, the optional state event through the delivered capsule append runtime, stage-only-the-written-file and commit through the delivered commit primitive, and a report carrying the revision and generation; includes the generation token shape, the document-hook seam the typed open-items store and the change contract both supply, the twenty-five `change` refusal codes with their producers, the five-value writer-role enum, and the abort/restore behaviour."
+summary: "The one ordered write transaction every typed change-folder write runs: resolve, per-change host-local lock with bounded retry, idempotency receipt, committed-blob comparison, expected revision, expected state generation, declared writer role, whole-file validation against the injected register grammar, canonical bytes through a same-directory temporary and rename, the optional state event through the delivered capsule append runtime, stage-only-the-written-file and commit through the delivered commit primitive, and a report carrying the revision and generation; includes the generation token shape, the document-hook seam the typed open-items store and the change contract both supply, the twenty-five `change` refusal codes with their producers, the five-value writer-role enum, the creation `deliveryMetadata` payload key on `contract.written`, and the abort/restore behaviour."
 links:
-  related_changes: ["GH-434", "GH-435", "GH-437"]
+  related_changes: ["GH-434", "GH-435", "GH-437", "GH-496"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/change.ts"
@@ -113,7 +113,7 @@ A failure returns the first issue's field and detail as `change.schema.invalid`,
 A write appends exactly one event through the delivered capsule append runtime, with the declared writer identity `contract`:
 
 - **The owner signature** that removes an owner-only flag appends `change.classified` with payload `{ flag, reason, reference?, changeRef? }`.
-- **Every contract write** appends `contract.written` with `{ revision, sections, reason, throughCommand }`; `contract classify` appends `change.classified` for the flags it confirms or removes, and raises no content revision.
+- **Every contract write** appends `contract.written` with `{ revision, sections, reason, throughCommand }` and, on a creation, the optional `deliveryMetadata: "declared"`; `contract classify` appends `change.classified` for the flags it confirms or removes, and raises no content revision.
 
 The delivered capsule contract applies unchanged: an empty capsule is completed by the runtime appending `capsule.opened` first, the change write-transaction lock precedes the per-capsule append lock in the delivered order, and the append is deduplicated by its event key. A torn tail, a damaged capsule, a non-contiguous sequence, a duplicate key or any delivered refusal refuses the whole typed write with the classified capsule code, and the file is restored, so the signature does not land. The append is non-gating for the delivered producer disclosures, which are unchanged; inside the typed write its refusal is the write's refusal.
 

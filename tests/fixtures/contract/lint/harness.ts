@@ -184,6 +184,8 @@ export type HarnessOptions = {
   readonly writingCommit?: { readonly trailer: boolean };
   readonly pathExists?: (path: string) => boolean;
   readonly secretScan?: (value: string) => boolean;
+  /** The creation record the lint reads (GH-496); absent is an older contract. */
+  readonly deliveryMetadataDeclared?: boolean;
   readonly measures?: {
     readonly duplicateLineShareMax?: number;
     readonly wordsPerCriterionMax?: number;
@@ -245,6 +247,9 @@ export const createHarness = (options: HarnessOptions = {}): LintHarness => {
     ...(options.writingCommit === undefined ? {} : { writingCommit: options.writingCommit }),
     mirrors: options.mirrors ?? MIRRORS,
     gateNames: ["pnpm check", "git diff --check"],
+    ...(options.deliveryMetadataDeclared === undefined
+      ? {}
+      : { deliveryMetadataDeclared: options.deliveryMetadataDeclared }),
     ...(options.measures === undefined ? {} : { measures: options.measures }),
   };
 

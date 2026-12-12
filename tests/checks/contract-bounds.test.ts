@@ -13,12 +13,12 @@ import { describe, expect, test } from "bun:test";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { type PreflightReport, parseContractDocument } from "@delivery-os/core";
 import { CONTRACT_MAX_BYTES, type ContractYamlPort } from "@delivery-os/core/contracts";
+import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
   CONTRACT_SHOW_MACHINE_MAX_BYTES,
   CONTRACT_SHOW_MAX_LINES,
   renderContractShowText,
 } from "../../packages/cli/src/output/contract-text";
-import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
   PREFLIGHT_MAX_HUMAN_BYTES,
   PREFLIGHT_MAX_HUMAN_LINES,
@@ -303,6 +303,13 @@ describe("TC-NFR-005b the machine render is bounded and names its truncation (F-
       'generatedBy: "contract set@0.1.0"',
       'title: "the large change"',
       'kind: "feature"',
+      'changeType: "feat"',
+      "deliveryRequest:",
+      '  title: "feat(GH-906): the large change"',
+      '  description: "The large change lands with one declared delivery request."',
+      "squash:",
+      '  commitTitle: "feat(GH-906): the large change"',
+      '  commitMessage: "The large change lands with its declared squash message."',
       "goal:",
       '  statement: "the large change"',
       "  docs: none",
@@ -373,7 +380,22 @@ describe("TC-NFR-005b the machine render is bounded and names its truncation (F-
       CONTRACT_SHOW_MACHINE_MAX_BYTES,
     );
     expect(data.truncated).toMatchObject({ reason: "machine-output-bound", maxBytes: 65_536 });
-    expect(Number((data.truncated as { totalBytes: number }).totalBytes)).toBeGreaterThan(65_536);
+    // The truncated arm is itself measured (RFIND-25): its own envelope is the
+    // reported size and stays inside the bound, and the three delivery values
+    // survive it.
+    const totalBytes = Number((data.truncated as { totalBytes: number }).totalBytes);
+    const innerEnvelope = new TextEncoder().encode(JSON.stringify({ data }, null, 2)).length;
+    expect(totalBytes).toBeLessThanOrEqual(65_536);
+    expect(totalBytes).toBeGreaterThanOrEqual(innerEnvelope);
+    expect(data.changeType).toBe("feat");
+    expect(data.deliveryRequest).toEqual({
+      title: "feat(GH-906): the large change",
+      description: "The large change lands with one declared delivery request.",
+    });
+    expect(data.squash).toEqual({
+      commitTitle: "feat(GH-906): the large change",
+      commitMessage: "The large change lands with its declared squash message.",
+    });
   });
 });
 

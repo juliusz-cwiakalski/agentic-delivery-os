@@ -3,7 +3,7 @@
   "contractWritten": {
     "writer": "contract",
     "required": ["reason", "revision", "sections", "throughCommand"],
-    "optional": ["allocations", "aliases", "storedIds"]
+    "optional": ["allocations", "aliases", "deliveryMetadata", "storedIds"]
   },
   "changeClassified": {
     "writer": "contract",

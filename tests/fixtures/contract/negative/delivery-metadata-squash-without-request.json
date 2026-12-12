@@ -1,0 +1,28 @@
+{
+  "expectField": "",
+  "expectProperty": "squash",
+  "document": {
+    "schemaVersion": "change.contract.v1",
+    "changeRef": "GH-998",
+    "revision": 1,
+    "generatedBy": "contract set@0.1.0",
+    "title": "Squash without a delivery request",
+    "kind": "feature",
+    "squash": {
+      "commitTitle": "feat(GH-998): squash without a request",
+      "commitMessage": "The squash pair requires a delivery request."
+    },
+    "goal": {
+      "statement": "The declared dependency pair is refused.",
+      "docs": "none",
+      "scope": { "in": ["one"], "interfaces": [] },
+      "nonGoals": []
+    },
+    "criteria": [{ "id": "AC-01", "type": "property", "statement": "It is refused." }],
+    "facts": [],
+    "decisions": { "taken": [], "openQuestions": [] },
+    "proofs": { "obligations": [], "tests": [] },
+    "work": { "phases": [] },
+    "flags": { "active": [], "removed": [], "risks": [] }
+  }
+}

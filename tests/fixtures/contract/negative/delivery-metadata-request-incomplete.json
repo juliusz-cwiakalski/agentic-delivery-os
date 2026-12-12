@@ -1,0 +1,28 @@
+{
+  "expectField": "/deliveryRequest",
+  "expectKeyword": "required",
+  "document": {
+    "schemaVersion": "change.contract.v1",
+    "changeRef": "GH-996",
+    "revision": 1,
+    "generatedBy": "contract set@0.1.0",
+    "title": "A delivery request without a description",
+    "kind": "feature",
+    "changeType": "feat",
+    "deliveryRequest": {
+      "title": "feat(GH-996): a request without a description"
+    },
+    "goal": {
+      "statement": "The delivery request closes its required pair.",
+      "docs": "none",
+      "scope": { "in": ["one"], "interfaces": [] },
+      "nonGoals": []
+    },
+    "criteria": [{ "id": "AC-01", "type": "property", "statement": "It is refused." }],
+    "facts": [],
+    "decisions": { "taken": [], "openQuestions": [] },
+    "proofs": { "obligations": [], "tests": [] },
+    "work": { "phases": [] },
+    "flags": { "active": [], "removed": [], "risks": [] }
+  }
+}

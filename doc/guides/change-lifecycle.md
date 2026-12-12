@@ -455,7 +455,7 @@ flowchart TD
 
 - `@pm` runs `sync <workItemRef>` first: one bounded fetch of the base branch, one behind test, and one append-only merge of the fetched base only when the lane is behind and its one merge iteration is unspent. The answer carries `consumed` and `behind` ([sync reference page](../planning/oss-tooling/milestones/m4/commands/sync.md)).
 - When that answer's `consumed` is `true` (the lane's `dispatch.lane-sync` family records a consumed iteration) and no PR/MR exists yet, `@pm` runs the evidence sequence in this order: the post-sync commit-range gate over the current range (`./scripts/lint-commit-range.sh --base <base>`), `push <workItemRef>` of the synced head, and one CI-only `verify gates <workItemRef> --head <sha>` read on the pushed head within `lane.ci-wait`. A `FAIL` or unresolved `ERROR` gate, a refused push, and a red, pending, or unknown CI each stop the phase with no PR/MR. When the answer is `up-to-date` with `consumed: false`, none of the three runs.
-- `@pm` invokes `@pr-manager` to create or update the PR/MR. `@pr-manager` pushes a clean branch before any create or update, and that pre-PR push is unchanged; when a sync ran, it follows the synced-head push, so it is never the first remote write of a synced tail.
+- `@pm` invokes `@pr-manager` to create or update the PR/MR. `@pr-manager` pushes a clean branch before any create or update, and that pre-PR push is unchanged; when a sync ran, it follows the synced-head push, so it is never the first remote write of a synced tail. `@pr-manager` reads the change contract once with `jaiship contract show <ref> --json` and sets the PR/MR title to `deliveryRequest.title` and the body to `deliveryRequest.description`, both verbatim. The title must equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. Only a contract written before this change declares no `deliveryRequest`, and only then is the title and body generated from the branch diff.
 - `@pm` records the PR/MR URL as a pm-notes `notes:` entry, landed by the commit primitive.
 - `@pm` assigns the ticket to a human reviewer in the tracker.
 - `@pm` runs `workflow next <workItemRef>` so the tool records the `pr` completion when its guard passes and lands the completion commit.
@@ -469,6 +469,7 @@ flowchart TD
 **Exit criteria**:
 
 - PR/MR exists and is up to date, and was created only on a head that contains the fetched base.
+- The PR/MR title and body equal the contract's `deliveryRequest.title` and `deliveryRequest.description`; a divergent title is corrected before the merge, never regenerated.
 - The `push <workItemRef>` answer is recorded (`pushed`), or a refusal is reported with its cause.
 - The sync outcome and the CI decision label are named in the final message.
 - Ticket is assigned to a human reviewer.

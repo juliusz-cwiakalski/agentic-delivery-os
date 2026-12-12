@@ -183,6 +183,168 @@ describe("TC-F1-007 an absent title falls back deterministically and is never de
   });
 });
 
+describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", () => {
+  const deliveryRequest = {
+    title: "feat(GH-301): the declared request title",
+    description: "The declared request description.",
+  };
+
+  test("declared squash values are transmitted verbatim", async () => {
+    const harness = createMergeHarness({
+      request: baseRequest({ title: deliveryRequest.title }),
+      contractAtHead: {
+        kind: "declared",
+        contract: {
+          changeType: "feat",
+          deliveryRequest,
+          squash: {
+            commitTitle: "feat(GH-301): the declared landing title",
+            commitMessage: "The declared landing message.",
+          },
+        },
+      },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const run = await harness.run();
+      expect(run.exitCode).toBe(0);
+      expect(harness.landings[0]?.commitTitle).toBe("feat(GH-301): the declared landing title");
+      expect(harness.landings[0]?.commitMessage).toBe("The declared landing message.");
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("the delivery-request values are transmitted when squash is absent", async () => {
+    const harness = createMergeHarness({
+      request: baseRequest({ title: deliveryRequest.title }),
+      contractAtHead: {
+        kind: "declared",
+        contract: { changeType: "feat", deliveryRequest },
+      },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const run = await harness.run();
+      expect(run.exitCode).toBe(0);
+      expect(harness.landings[0]?.commitTitle).toBe(deliveryRequest.title);
+      expect(harness.landings[0]?.commitMessage).toBe(deliveryRequest.description);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("a declared title the evaluator would rewrite refuses instead of landing rewritten bytes", async () => {
+    const cases = [
+      {
+        label: "squash",
+        requestTitle: "feat(GH-301): the request title",
+        contract: {
+          changeType: "feat",
+          deliveryRequest: {
+            title: "feat(GH-301): the request title",
+            description: "The request description.",
+          },
+          // Sentence-case description: the evaluator would lower-case it.
+          squash: {
+            commitTitle: "feat(GH-301): The landing title",
+            commitMessage: "The declared landing message.",
+          },
+        },
+      },
+      {
+        label: "delivery-request",
+        requestTitle: "feat(GH-301): The request title",
+        contract: {
+          changeType: "feat",
+          deliveryRequest: {
+            title: "feat(GH-301): The request title",
+            description: "The request description.",
+          },
+        },
+      },
+    ] as const;
+    for (const entry of cases) {
+      const harness = createMergeHarness({
+        request: baseRequest({ title: entry.requestTitle }),
+        contractAtHead: { kind: "declared", contract: entry.contract },
+      });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const run = await harness.run();
+        expect(run.exitCode, entry.label).toBe(1);
+        const error = run.envelope?.error as Record<string, unknown> | undefined;
+        expect(error?.code, entry.label).toBe("merge.landing-subject-unusable");
+        expect(String(error?.summary), entry.label).toContain(
+          "subject-reason=residual-non-conforming",
+        );
+        expect(harness.landings).toHaveLength(0);
+        expect(harness.transactions()).toHaveLength(0);
+      } finally {
+        harness.cleanup();
+      }
+    }
+  });
+
+  test("an unusable declared squash title refuses merge.landing-subject-unusable with zero landings", async () => {
+    const harness = createMergeHarness({
+      request: baseRequest({ title: deliveryRequest.title }),
+      contractAtHead: {
+        kind: "declared",
+        contract: {
+          changeType: "feat",
+          deliveryRequest,
+          // The prefix alone is 104 code units, so the header cannot fit 100.
+          squash: {
+            commitTitle: `feat(${"s".repeat(96)}): x`,
+            commitMessage: "The declared landing message.",
+          },
+        },
+      },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const run = await harness.run();
+      expect(run.exitCode).toBe(1);
+      const error = run.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("merge.landing-subject-unusable");
+      expect(String(error?.summary)).toContain("subject-reason=prefix-over-budget");
+      expect(harness.landings).toHaveLength(0);
+      expect(harness.transactions()).toHaveLength(0);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("a declared squash title with no contract header refuses as residual-non-conforming", async () => {
+    const harness = createMergeHarness({
+      request: baseRequest({ title: deliveryRequest.title }),
+      contractAtHead: {
+        kind: "declared",
+        contract: {
+          changeType: "feat",
+          deliveryRequest,
+          squash: {
+            commitTitle: "a landing title with no conventional header",
+            commitMessage: "The declared landing message.",
+          },
+        },
+      },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const run = await harness.run();
+      expect(run.exitCode).toBe(1);
+      const error = run.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("merge.landing-subject-unusable");
+      expect(String(error?.summary)).toContain("subject-reason=residual-non-conforming");
+      expect(harness.landings).toHaveLength(0);
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
+
 describe("TC-F1-006/007 the production composition transmits the same crafted bytes", () => {
   const providerMergeSha = "4444444444444444444444444444444444444444";
 

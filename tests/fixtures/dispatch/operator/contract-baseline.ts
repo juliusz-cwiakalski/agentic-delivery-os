@@ -107,7 +107,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 206,
+  errorRowCount: 208,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
