@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract add@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
 changeType: "fix"
@@ -27,7 +27,7 @@ goal:
       - "Reconcile the four current-truth pages, the golden notice fixture and the two doc/identity conformance checks with the three-reason register and the read-only reporting rule."
       - "Ship the lockstep changeset that the release pre-check owes for a packages change."
     interfaces:
-      - {id: "API-01", surface: "PRIOR_IDENTITY_NOTICE_REASONS and PriorIdentityNoticeReason (the exported notice register)", impact: "modified", contract: "Exactly three members: config-read, state-read, override-read. The export name is unchanged and stays re-exported from packages/core/src/index.ts; a consumer can no longer construct a skipped reason, so the union narrows."}
+      - {id: "API-01", surface: "PRIOR_IDENTITY_NOTICE_REASONS and PriorIdentityNoticeReason (the exported notice register)", impact: "modified", contract: "Exactly three members: config-read, state-read, override-read. The export name is unchanged and stays re-exported from the contracts barrel (packages/core/src/contracts/index.ts); a consumer can no longer construct a skipped reason, so the union narrows."}
       - {id: "API-02", surface: "renderPriorIdentityNotice (the notice renderer)", impact: "modified", contract: "Renders exactly the config-read, state-read and override-read lines; the config-skipped and state-skipped branches are removed so no stored reason reaches them. The token, the two named locations and the no-move statement are unchanged."}
       - {id: "API-03", surface: "the composed program's prior-identity notice emission on stderr", impact: "modified", contract: "A current-wins configuration or host-root selection emits no prior-identity-fallback line; a prior read emits exactly one config-read or state-read line through the delivered warning channel. The payload, the exit code and the state root are unchanged, and the alias still declares no prior identity."}
   nonGoals:
