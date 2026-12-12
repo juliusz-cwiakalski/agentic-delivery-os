@@ -70,6 +70,14 @@ Given `workItemRef`:
 Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 </discovery_rules>
 
+<reading_rules>
+- Schema and grammar come from the form printed by `jaiship contract set <workItemRef>`, `jaiship contract --help`, and (when present) `schemas/contract.schema.json`; a refusal names its code and its field. Never read CLI implementation source to learn contract grammar.
+- Read `packages/**` and `tests/**` only to verify a fact or a test path, in one batched command with bounded output.
+- One search with several patterns and bounded output replaces several turns of single searches.
+- Read `jaiship contract show <workItemRef>` once, before reporting. A successful write's answer is the confirmation and is never read back.
+- Write shell the permission scanner can read: balanced quotes, no `$'...'` escapes, and a literal command name (never a variable holding the command). Rewrite any call refused as unanalyzable as plain literal commands; never retry it in the same shape.
+</reading_rules>
+
 <write_path>
 Every write goes through the `contract` family with `--role contract-author`. A write lands its own commit through the delivered `commit` primitive inside the write transaction and prints the state and the next allowed command; a refusal writes zero bytes.
 
@@ -77,7 +85,7 @@ Every write goes through the `contract` family with `--role contract-author`. A 
 - Append or update: `jaiship contract add <workItemRef> --section <id> --from-file <one item or a list> --role contract-author`. A creation carries no identifier; the tool allocates it and returns the mapping. `--id <id>` updates an existing item and never renumbers it
 - Revise: `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author [--finding RFIND-<nn>]` writes a new revision and keeps every identifier
 - Two new items that reference each other inside one write use one temporary alias; the returned mapping resolves it
-- Read back with `jaiship contract ids <workItemRef>` and `jaiship contract show <workItemRef>`
+- Read the stored contract once before reporting with `jaiship contract show <workItemRef>` (use `jaiship contract ids <workItemRef>` only when resolving existing identifiers); never read back after a successful write
 
 Only the contract author writes `proofs`.
 </write_path>
@@ -125,15 +133,29 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 - Classification is `@pm`'s (`jaiship contract classify`); record risks and removed proposals in `flags` with `jaiship contract add`
 </authoring_rules>
 
+<first_round_ready>
+Before you report, prove each property against the stored contract (`jaiship contract show <workItemRef>`). Fix any property you cannot prove in the same pass; never leave it to a reader.
+
+1. Every ticket requirement, acceptance item, and scope bullet maps to a criterion, and every criterion maps to the phase and step that delivers it and appears in that phase's `criteria` list.
+2. Every criterion has an obligation whose observable exists, and every `proofs.tests` path is created by this change or exists on the base. A path that exists nowhere proves nothing.
+3. Every `proofs.tests` path is executed by a verify command of the phase that owns it, and that command fails when the file is absent. A test runner that treats a missing path as a filter is not a proof.
+4. Every verify command is defined once in `work.commands` and cited by name (or by repository gate name). Every phase and step declares its paths: an existing file to modify is a bare path (never `edit: add`), a new file carries `edit: add`, and every pinned inventory or census file touched by a new record, export, or kind is declared.
+5. Each proof's predicate states exactly what its cited test asserts. A proof of a production seam exercises that seam, not an injected double standing in for it.
+6. Every constant a test depends on (a cap, bound, window, timeout, or cadence) is declared by a criterion or a decision.
+7. After a revision, re-read every decision, fact, risk, open question, note, and interface item that mentions a changed item and make it true. A revision that fixes the named item and leaves a contradicting statement elsewhere is incomplete.
+8. `goal.docs` lists every current-truth document the change alters or contradicts. Derive risks, decisions, and mitigations from this change alone: a sibling change's contract shows form, never content.
+</first_round_ready>
+
 <process>
 1. Parse `workItemRef` and locate the change folder per <discovery_rules>
 2. Read the planning context, the ticket, the pm-notes `milestone` value and the current-truth docs the change touches (`doc/spec/**`)
 3. Run `jaiship contract set <workItemRef>` to print the form; fill the author-owned sections in one pass under `.ai/local/`, adding `milestone` per <milestone_rule>
 4. Write with `jaiship contract set <workItemRef> --from-file <form> --role contract-author`; on a refusal read the code and the named field, correct the form and write again; never edit the stored file
 5. Run `jaiship lint change <workItemRef>` until it passes; a refusal names its step and returns an `RFIND-`
-6. Run `jaiship preflight <workItemRef>` until it passes; a miss returns an `RFIND-` in the command envelope
-7. When a reader returns findings, build the finding-to-change disposition map and resolve the set in one coherent `jaiship contract revise` where the grammar permits; use separate supported writes only where the targets differ
-8. Return the report; run no git operation of your own, because each write landed its commit through the `commit` primitive
+6. Run `jaiship preflight <workItemRef>` until it passes; a miss returns an `RFIND-` in the command envelope. A miss found by a reader that your own `jaiship lint change` or `jaiship preflight` run would have reported is a defect of your authoring process
+7. Read `jaiship contract show <workItemRef>` once and prove every item in <first_round_ready>; fix any unproven property in the same pass before reporting
+8. When a reader returns findings, build the finding-to-change disposition map and resolve the set in one coherent `jaiship contract revise` where the grammar permits; use separate supported writes only where the targets differ, then re-verify steps 5-7
+9. Return the report; run no git operation of your own, because each write landed its commit through the `commit` primitive
 </process>
 
 <output_contract>

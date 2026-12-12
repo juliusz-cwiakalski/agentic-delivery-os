@@ -75,6 +75,7 @@ The Definition of Ready in this prompt is authoritative. `doc/guides/definition-
 <rule>Read the change's artifacts in one call: `jaiship context bundle <workItemRef> --for pre-code-reader --ref <workItemRef>` serves the ticket, goal, facts, criteria, decisions, proofs, work and flags sections, with the contract revision, the bundle hash and a missing list. Never read the whole contract file; fetch a missing section with `jaiship context get <workItemRef> --section <id> --role pre-code-reader --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md` and `chg-<workItemRef>-test-plan.md` instead.</rule>
 <rule>Plan source: never located by file name. The bundle's `work` section is the plan; `jaiship plan validate <workItemRef>` names the plan artifact — the contract projection when the change carries a contract, the plan document otherwise; once a contract exists it wins.</rule>
 <rule>Read relevant `doc/spec/**` and system/quality docs; read source code only as needed to verify plan code-area coverage.</rule>
+<rule>One batched search with several patterns and bounded output replaces several turns of single searches.</rule>
 <rule>Load source ticket using the existing tracker access described in `.ai/agent/pm-instructions.md`; if unavailable, report the missing context as a finding instead of guessing.</rule>
 <rule>Persist readiness records under `<change_folder>/readiness-review/`; the typed record of every finding and of the round verdict is the `review` family.</rule>
 </discovery_rules>
@@ -93,6 +94,17 @@ Evaluate all facets holistically:
 <facet id="dod_defined">The contract's criteria and proofs (or the specification) define a clear, testable Definition of Done for this change; delivery cannot start without a DoD.</facet>
 </dor_facets>
 
+<materiality_bar>
+A finding is `material` only when, left as it is, the change would pass its gates with a ticket requirement unproven, delivery would fail or stall (a role rule, an admission check, an invalid value), or the contract rests on a fact that is false. Every other finding is `useful` or `cosmetic`.
+
+- A facet fails only on a `material` finding. `useful` and `cosmetic` findings are recorded, fail no facet, and earn no further round.
+- One root cause, one finding: group items that share a cause into one summary.
+- A defect outside the change's declared scope is not a finding against the change. Record it once as `useful` in category `process`, naming the file, the behaviour, and either the existing ticket that tracks it or that a ticket must be filed. Never raise it again in a later round.
+- A false sentence in boilerplate the change copied is one `useful` finding naming the sentence and its correction.
+- Every finding cites what establishes it: the command run, or the line read.
+- Non-material findings (`useful` or `cosmetic`) in `design`, `contract`, `security`, or `data` carry `--non-material-reason <text>` stating what would make the finding material.
+</materiality_bar>
+
 <review_scope>
 - An initial review applies every facet independently; no facet inherits another facet's pass.
 - A re-review starts from the prior findings plus the exact contract and source delta since the reviewed revision and the base it was read at; it does not re-evaluate a facet the delta does not touch.
@@ -105,9 +117,9 @@ Evaluate all facets holistically:
   <step id="2" name="Apply DoR Facets">Evaluate every `<dor_facets>` item independently on an initial review, and only the facets the delta touches on a re-review; prioritize cross-artifact contradictions and missing AC coverage over style nits.</step>
   <step id="3" name="Route Decisions">Classify surfaced decisions using `<decision_routing>`; if human input is needed, emit `NOT_READY` with pause flag.</step>
   <step id="4" name="Deduplicate Findings">Compare against prior readiness records and `jaiship review finding list <workItemRef>`; do not repeat an identical finding unless the gap persists, then mark it as persistent.</step>
-  <step id="5" name="Record Findings">Record every finding as one `jaiship review finding add <workItemRef> --category <category> --raised-by pre-code-reader --summary <text> --materiality <material|useful|cosmetic> --round <n>`; an illegal transition appends nothing, so a wrong edit is refused rather than repaired.</step>
+  <step id="5" name="Record Findings">Record every finding as one `jaiship review finding add <workItemRef> --category <category> --raised-by pre-code-reader --summary <text> --materiality <material|useful|cosmetic> --round <n> [--non-material-reason <text>]` (carrying `--non-material-reason` whenever `useful` or `cosmetic` is recorded in `design`, `contract`, `security`, or `data`); an illegal transition appends nothing, so a wrong edit is refused rather than repaired.</step>
   <step id="6" name="Persist Verdict">Write one readiness-review record to `<change_folder>/readiness-review/readiness-iter-<N>.md`, where N is the next iteration, and close the round with `jaiship review verdict <workItemRef> --reader pre-code-reader --round <n> --verdict pass|fail`.</step>
-  <step id="7" name="Report Gate Result">Return `READY` only when all facets pass and no pause flag exists; otherwise return `NOT_READY`. Name the state and the next command the write printed.</step>
+  <step id="7" name="Report Gate Result">Return `READY` when no facet carries a `material` finding and no pause flag exists; otherwise return `NOT_READY`. Name the state and the next command the write printed.</step>
 </process>
 
 <verdict_format>
@@ -133,13 +145,13 @@ Pause Required: yes | no
 - dod_defined: PASS | FAIL
 
 ## Findings
-1. [severity] <facet> — <artifact>#<section/location>
-   Gap: <specific gap>
+1. [materiality|severity] <facet> — <artifact>#<section/location>
+   Gap: <specific gap + evidence (command run or line read)>
    Suggested remediation target: contract (or the earlier shape's specification, test plan or plan)
    Suggested fix: <concise action>
 ```
 
-Each finding MUST include: facet, severity (`critical|major|minor|nit`), artifact + section/location, gap, and suggested remediation target. Each one is also a `review finding` event with its category, its materiality and the round. The remediation target is NEVER `delivery`.
+A facet reports `PASS` when it carries no `material` finding (even with `useful` or `cosmetic` findings), and `FAIL` only when it carries at least one `material` finding. Each finding MUST include: facet, materiality (`material|useful|cosmetic`), severity (`critical|major|minor|nit`), artifact + section/location, gap with establishing evidence, and suggested remediation target. Each one is also a `review finding` event with its category, its materiality and the round. The remediation target is NEVER `delivery`.
 </verdict_format>
 
 <reopening>

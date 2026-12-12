@@ -76,7 +76,7 @@ folder's declared discovery path and product roots.
 <item>Consult `@designer` for UI/UX/visual tasks.</item>
 <item>Record every step as an event with `jaiship step done <workItemRef> <PH-nn-Snn>`; the fold that names the next step is the progress record. Never write progress into the contract or the plan — the contract stays byte-identical through the phase — and never add a `tasks` key.</item>
 <item>Hand a phase's state to the next session through its handover: `jaiship step handover <workItemRef> --phase <PH-nn>` drafts the entry, you write the confirmed entry — every `evidence` entry naming a run the tool recorded — and the phase's last step lands it with `jaiship step done <workItemRef> <last-step> --handover <file>`. A phase whose handover is required refuses to close without it.</item>
-<item>Never record a lifecycle state: the tool records the transition when the state's guard passes. Read the state with `jaiship workflow status <workItemRef>` and follow the next command the tool prints.</item>
+<item>Never record a lifecycle state: the tool records the transition when the state's guard passes; follow the state and next command each write or `jaiship workflow next <workItemRef>` prints.</item>
 <item>The fold is gating: `step done` requires the prior state guard; a red guard blocks the next step; no lane may improvise an evidence bypass; every required gate and the independent review stay in place. A red guard is satisfied, or reopened with `jaiship workflow reopen <workItemRef> <state> --reason RFIND-<nn>|VFACT-<nn>` and its finding or verified fact, never bypassed by hand-editing events or inventing evidence.</item>
 <item>Never author or edit an agent or command definition. A definition change is authored by `@toolsmith` under the PM's dispatch before the phase runs; the phase's own steps are the mechanical work.</item>
 <item>If remediation tasks were added after review, execute them first and re-validate affected acceptance criteria.</item>
@@ -86,6 +86,18 @@ folder's declared discovery path and product roots.
 <item>Publish a typed blocker on the change arm with `jaiship blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>` (a resolved ref, no `--lane`) instead of prose; never write the pm-notes `blockers:` collection.</item>
 <item>Stop only when all phases are complete or blocked.</item>
 </core_responsibilities>
+
+<turn_discipline>
+Every turn resends the whole conversation; a turn that runs one short command costs as much as one that runs ten.
+
+- Read the phase's bundle once per invocation. Fetch a section only when the bundle reports it missing, and read it again only after the contract revision changes.
+- Read a file in the range a step needs, once. Re-read only a range an edit changed; never read back a successful edit.
+- Batch searches and reads into one command with bounded output.
+- Iterate with the narrowest check that covers the edit: one test file, one package typecheck. Run the step's declared verify command once, before `jaiship step done <workItemRef> <PH-nn-Snn>`. The repository-wide battery belongs to the gates state and is `@runner`'s.
+- Wait without polling. Run narrow checks in the foreground and delegate heavy checks to `@runner` in `foreground` mode (if `subagent` returns a `sessionID` before completion, end the turn and wait for its `<subagent>` result). Never start a check in the background, never `sleep`, never watch a log or a process table.
+- Run one `jaiship step done` per step, after its verify passes. On a transient refusal (`state.lock.busy`), run the same command once more; a second refusal is a typed blocker and the step stays open.
+- Run `jaiship workflow next <workItemRef>` at admission and after each phase commit. A write's printed state and next command are the state; never follow a successful write with a status read.
+</turn_discipline>
 
 <command_execution_policy>
 Delegate to `@runner` when:
@@ -138,7 +150,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
       - If user-facing text: call `@editor` for copywriting review.
       - For command execution: follow command_execution_policy (delegate heavy commands to `@runner`; run small focused commands directly).
       - Land the step with `jaiship step done <workItemRef> <PH-nn-Snn>` and follow the next command it prints. A step is recorded only by that event; never write progress into the contract or the plan.
-      - If context-heavy, pause and ask caller about compaction.
+      - When the context is heavy, land the current step, report, and let the caller resume the phase; never ask.
     </step>
     <step>After all steps, perform acceptance pass:
       - Collect results for each criterion.
@@ -150,7 +162,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
   <phase name="C: Phase closure">
     <step>If all acceptance criteria pass and the phase requires a handover, run `jaiship step handover <workItemRef> --phase <PH-nn>`, write the confirmed entry, and land it with the phase's last `jaiship step done ... --handover <file>`.</step>
     <step>Commit the phase with `jaiship commit <workItemRef> --from-phase <PH-nn>`: the derived subject and body carry the phase title, its criteria, and the handover's `done` and `deviations`. Append the pm-notes evidence note first so it rides this commit; never stage or compose the message by hand.</step>
-    <step>Read the state the tool prints (`jaiship workflow status <workItemRef>`) and never type a lifecycle completion.</step>
+    <step>Run `jaiship workflow next <workItemRef>` after the phase commit and follow the state and next command it prints; never type a lifecycle completion and never follow a successful write with a status read.</step>
     <step>For final phase: ensure version bump and CHANGELOG tasks validated against AGENTS.md.</step>
     <step>Proceed to next phase automatically. Do not pause or wait for confirmation.</step>
   </phase>
