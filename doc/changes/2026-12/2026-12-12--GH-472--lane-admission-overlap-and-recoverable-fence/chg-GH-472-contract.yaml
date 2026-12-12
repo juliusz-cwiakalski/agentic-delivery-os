@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 22
+revision: 23
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -163,7 +163,7 @@ proofs:
     - {id: "TC-01", path: "tests/behaviour/state-fence-acquire-recovery.test.ts", case: "acquireFence recovers one stale fence at the removal re-check and never steals a live or newly fresh one"}
     - {id: "TC-02", path: "tests/behaviour/state-fence-cli.test.ts", case: "state fence status and recover clear a stale fence and refuse a live one"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "disjoint lanes admit, overlapping and unreadable live scopes refuse with shared paths, prep lanes admit, repo-exclusive still serializes"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", case: "a consumed sync on ref A blocks A's reachable re-claim but not B, and an unreadable family still fails closed"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts", case: "a consumed sync on ref A blocks A's reachable re-claim but not B, and an unreadable family still fails closed"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", case: "a failed post-provision dispatch removes its fresh worktree from the failure fact, keeps a reused or dirty one, and a retry succeeds"}
     - {id: "TC-06", path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", case: "queue reconcile --leases releases a stale no-entry lease, retains a fresh live one, refuses the combined form, and is idempotent"}
     - {id: "TC-07", path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", case: "the four spec pages and the state, queue and dispatch pages state the delivered behavior"}
