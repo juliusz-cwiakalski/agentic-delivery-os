@@ -469,6 +469,7 @@ import {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallRuntime,
+  isDefiniteLandingRefusalStatus,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
   MERGE_GATE_ERROR_PREFIX,
@@ -5019,7 +5020,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(credential === undefined ? {} : { credential }),
           };
         }
-        if (status !== undefined && status >= 400 && status < 500) {
+        if (isDefiniteLandingRefusalStatus(status)) {
           // A parsed 4xx is a definite provider refusal: the status-classed
           // answer the merge transaction classifies through its one bounded
           // post-refusal re-read.

@@ -2482,6 +2482,7 @@ export type {
   WorkItemRelationKind,
   WorkItemStatus,
 } from "./ports.js";
+export { isDefiniteLandingRefusalStatus } from "./ports.js";
 export {
   CALLER_PRINCIPAL_KINDS,
   CALLER_PRINCIPAL_MAX_ID_CHARS,

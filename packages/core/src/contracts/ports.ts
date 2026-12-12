@@ -292,6 +292,17 @@ export type MergeDeliveryRequestOutcome = {
 };
 
 /**
+ * Whether a parsed HTTP status is a definite landing refusal (GH-493 API-03).
+ *
+ * The rule is status-class based: a 4xx response is a definite provider
+ * refusal, 401/403 keep their separate credential identity at the seam, and
+ * every other class — a 2xx without merged truth, a 5xx, or no status at all —
+ * is an indeterminate landing the transaction records as `landing-unverified`.
+ */
+export const isDefiniteLandingRefusalStatus = (status: number | undefined): boolean =>
+  status !== undefined && status >= 400 && status < 500;
+
+/**
  * The observed milestone record state (GH-349 DM-9, API-4).
  *
  * `unknown` is the provider asserting no state: it is never coerced to `open`

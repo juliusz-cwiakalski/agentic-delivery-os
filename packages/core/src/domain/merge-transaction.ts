@@ -18,6 +18,7 @@ import {
   ERROR_TABLE,
   ERROR_TABLE_FAMILIES,
   type ErrorTableEntry,
+  isDefiniteLandingRefusalStatus,
   MERGE_BRANCH_CANDIDATE_MAX,
   MERGE_BRANCH_DECLARATION_MAX_CHARS,
   MERGE_BRANCH_REASON_PRECEDENCE,
@@ -1994,9 +1995,7 @@ export const runMergeTransaction = async (input: {
     readonly code: string;
     readonly httpStatus?: number;
   }): boolean =>
-    landed.httpStatus !== undefined &&
-    landed.httpStatus >= 400 &&
-    landed.httpStatus < 500 &&
+    isDefiniteLandingRefusalStatus(landed.httpStatus) &&
     landed.code !== "provider.auth.rejected" &&
     landed.code !== "config.credential.missing";
 

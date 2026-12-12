@@ -325,11 +325,16 @@ const appendMergeRecord = <T>(
   const after = store.readRecords();
   const released = store.releaseFence(handle);
   if (!after.ok) return after;
+  // GH-493 AC-09: verify the append by its OWN landed record — the appended
+  // sequence plus payload identity — never by a global record count. A foreign
+  // lane's append between the pre-read and the fence advances the count but
+  // cannot make this correct own append report `state.store.torn`; a genuinely
+  // absent own record still refuses.
   const landed = after.value.records.some(
     (record) =>
       record.sequence === appended.value.sequence && request.equals(record.payload, request.record),
   );
-  if (!landed || after.value.records.length !== before.value.records.length + 1) {
+  if (!landed) {
     return {
       ok: false,
       error: {
