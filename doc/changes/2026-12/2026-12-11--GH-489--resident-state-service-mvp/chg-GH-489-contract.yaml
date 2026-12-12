@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 17
+revision: 18
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -203,6 +203,17 @@ work:
         - {path: "tests/behaviour/state-service-socket.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-lane-independence.test.ts", edit: "add"}
         - ".dependency-cruiser.cjs"
+        - "packages/cli/package.json"
+        - "packages/mcp/package.json"
+        - "packages/opencode/package.json"
+        - "packages/testkit/package.json"
+        - "packages/core/src/app/index.ts"
+        - "scripts/checks/workspace-entrypoints.ts"
+        - "tests/structure/queue-additivity.test.ts"
+        - "tests/structure/session-admin-imports.test.ts"
+        - "tests/structure/state-scope.test.ts"
+        - "tests/structure/subpaths.test.ts"
+        - "tests/structure/verify-imports.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add the single-instance lock and the 0600 socket server in the verified 0700 host root"
