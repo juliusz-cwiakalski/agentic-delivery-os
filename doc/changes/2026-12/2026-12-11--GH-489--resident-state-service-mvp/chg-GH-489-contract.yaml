@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 20
-generatedBy: "contract classify@0.1.0"
+revision: 21
+generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
 milestone: "M6: Efficient change delivery"
@@ -344,6 +344,14 @@ work:
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", edit: "add"}
         - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
         - "doc/decisions/00-register.md"
+        - "doc/planning/oss-tooling/milestones/m4/commands/install.md"
+        - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
+        - "scripts/checks/new-code-naming.baseline.json"
+        - "tests/checks/operation-count-pages.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/seat-binding-vocabulary.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
       steps:
         - id: "PH-05-S01"
           action: "Reconcile the state, daemon, nonfunctional and command pages and the lifecycle guide, record the DEC-08/DEC-09 TDR-0090 erratum (WAL and migration amendments) and update the 00-register.md row including the owner-acceptance status when the owner confirms it, and add the current-truth test and the changeset"
