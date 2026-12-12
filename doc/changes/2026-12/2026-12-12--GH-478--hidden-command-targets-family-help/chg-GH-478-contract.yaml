@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
@@ -124,7 +124,7 @@ proofs:
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The check row, the component row, the fixture row and the CI row name the target inventory and the failing condition, the check row names the M6 page root that serves step and state, no identity count or pinned phrase moves, and no other spec page changes.", observable: "The four rows of the specification page, the changed-path list restricted to doc/spec, and the current-truth suite's verdict.", predicate: "All four rows name the six-row inventory with its required tokens and the failure condition, the check row names the M1, M2, M4 and M6 page roots, the changed doc/spec path is the one page, and the suite exits 0.", method: "manual", notProven: "It is a reviewer read of the page text, not a machine pin: no test asserts the row wording, so a later reword could drift the rows without a red gate.", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-08", criterion: "AC-08", establishes: "One new changeset lists all five packages of the fixed group at minor with current-state prose that states the six discoverable targets.", observable: "The one .changeset/gh-478-*.md file, read whole, beside .changeset/config.json's fixed group and the fast pre-check suite's exit status.", predicate: "The file declares @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, matching the fixed group, its prose names the six targets and no prior state, and the pre-check suite exits 0.", method: "manual", notProven: "It is a reviewer read of the release note, and the suite proves only that a changeset exists for the release-affecting paths, not its package set or bumps.", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/checks/help-guide-coverage.test.ts", case: "the six declared targets appear in their family help and their reference page, and the unmodified check returns no failures"}
+    - {id: "TC-01", path: "tests/checks/help-guide-coverage.test.ts", case: "each declared target row's phrase and required flag tokens appear in its exact family help entry and its phrase in the reference page, and the unmodified check returns no failures"}
     - {id: "TC-02", path: "tests/checks/help-guide-coverage-mutants.test.ts", case: "a supplied help-entries value with one target phrase stripped fails naming the family and the phrase"}
     - {id: "TC-03", path: "tests/checks/help-guide-coverage-mutants.test.ts", case: "a temporary root whose target page lost the phrase fails naming the family and the phrase"}
     - {id: "TC-04", path: "tests/checks/doc-conformance.test.ts", case: "the current-truth phrase table passes over the reconciled specification page"}
