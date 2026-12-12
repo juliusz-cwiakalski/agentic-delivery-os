@@ -103,7 +103,8 @@ const negativeFixtureViolations = (
     fixture.expectKeyword !== undefined &&
     fixture.expectKeyword.length > 0 &&
     !errors.some(
-      (error) => error.keyword === fixture.expectKeyword && paths.includes(error.instancePath ?? ""),
+      (error) =>
+        error.keyword === fixture.expectKeyword && paths.includes(error.instancePath ?? ""),
     )
   ) {
     failures.push(`the declared keyword ${fixture.expectKeyword} is not raised at the field`);
