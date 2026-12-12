@@ -90,5 +90,37 @@
     "workflow",
     "review",
     "obligation"
+  ],
+  "targets": [
+    {
+      "family": "brief",
+      "phrase": "brief change",
+      "requires": []
+    },
+    {
+      "family": "step",
+      "phrase": "step handover",
+      "requires": ["--phase", "--handover"]
+    },
+    {
+      "family": "lint",
+      "phrase": "lint change",
+      "requires": ["--open-items", "--pm-notes"]
+    },
+    {
+      "family": "lint",
+      "phrase": "--open-items",
+      "requires": []
+    },
+    {
+      "family": "spend",
+      "phrase": "spend change",
+      "requires": ["--by"]
+    },
+    {
+      "family": "state",
+      "phrase": "state migrate",
+      "requires": ["--dry-run", "--from-file"]
+    }
   ]
 }
