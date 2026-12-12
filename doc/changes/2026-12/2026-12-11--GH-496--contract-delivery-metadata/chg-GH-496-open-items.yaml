@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-496"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d1df5b3994f59fe03c232791b2d9a829"
+  key: "idem-bd6286007dfcf75f48f9589c6314bf79"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,4 +11,8 @@ questions:
     text: "Sign the owner flags this change declares: irreversible (the .changeset/ release note under .changeset/**) and protected-path (.opencode/agents/pr-manager.md and .opencode/agents/pm.md, the product definitions). The PM classified the diff; only your answer can sign an owner flag, and the sign-off gates the merge. Answer with: jaiship blockers answer GH-496 <item-ref> --flag irreversible,protected-path"
     owner: "owner"
     askedAt: "2026-12-11T21:40:39.021Z"
+  - ref: 2
+    text: "Sign the owner flags this change declares: data (the contract.written payload key set in packages/core/src/contracts/capsule.ts is a mapped data surface), irreversible (the .changeset/ release note) and protected-path (.opencode/agents/pr-manager.md and .opencode/agents/pm.md). The add-ons are the pre-code reader (met), acceptance tests authored (tests/acceptance/contract-delivery-metadata.acceptance.test.ts), a recorded concurrency rehearsal, and a rollback plan for the changeset. Answer with: jaiship blockers answer GH-496 2 --flag data,irreversible,protected-path"
+    owner: "owner"
+    askedAt: "2026-12-12T09:55:38.254Z"
 decisions: []
