@@ -465,8 +465,6 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
     if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
     if (positionals[0] === "fence") return fenceHandler(runtime, positionals);
-    return invocationFailure(
-      "state requires: service, repair, migrate, apply, verify, fence",
-    );
+    return invocationFailure("state requires: service, repair, migrate, apply, verify, fence");
   },
 });
