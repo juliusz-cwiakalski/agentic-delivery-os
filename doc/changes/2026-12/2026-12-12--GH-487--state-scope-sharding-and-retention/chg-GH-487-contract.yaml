@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 5
+revision: 6
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -152,7 +152,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Route every record kind to one shard and compose the shards offline and under the service"
+      title: "Map every record kind to one shard and compose the shards offline and under the service"
       goal: "The routing table, the shard layout and the offline composition exist and the service grows a root-to-shard engine map: every delivered kind resolves to exactly one shard, a change-scoped append names its work item and is refused without it, an append and a read touch only their shard, two shards' fences are independent offline, the hello advertises {root, shard, seq} descriptors, per-shard group commit lands one write and one fsync per shard, and a composed reporting read names every shard's atSeq and discloses partiality."
       criteria: ["AC-01", "AC-09", "AC-10", "AC-12", "AC-13", "AC-14"]
       paths:
