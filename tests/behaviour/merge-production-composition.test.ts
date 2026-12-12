@@ -19,8 +19,17 @@ import { projectExitCode } from "../../packages/cli/src/projection";
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  QUEUE_PARK_RECORD_KIND,
+  type QueueParkRecord,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import {
+  queueParkRecordKey,
+  readQueueParks,
+  releaseLandedPeakParks,
+  standingPeakPark,
+} from "../../packages/core/src/app/index";
+import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
 import {
   appendMergeGateVerification,
   readMergeGateVerifications,
@@ -1370,6 +1379,222 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
       expect(checkedOut).toBe(false);
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 AC-06 — landing releases the ref's standing peak-window park        */
+/* ------------------------------------------------------------------------- */
+
+const seedPark = (store: StateStorePort, record: QueueParkRecord, token: string): void => {
+  const acquired = store.acquireFence(token);
+  if (!acquired.ok) throw new Error(`park seed fence refused: ${acquired.error.code}`);
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_PARK_RECORD_KIND,
+      recordKey: queueParkRecordKey(record.ref),
+      payload: record as never,
+    });
+    if (!appended.ok) throw new Error(`park seed append refused: ${appended.error.code}`);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+const STANDBY_PARK_REF = "GH-499";
+const PARK_UNTIL = "2026-11-18T10:00:00.000Z";
+
+const peakPark = (ref: string): QueueParkRecord =>
+  createParkRecord({
+    ref,
+    cause: "peak-window",
+    condition: { type: "provider-window", expiresAt: PARK_UNTIL },
+    recheckMs: 60_000,
+    evaluatedAt: "2026-11-18T06:30:00.000Z",
+    recordedAt: "2026-11-18T06:30:00.000Z",
+    providerProfile: "delivery",
+    until: PARK_UNTIL,
+    graceDeadline: "2026-11-18T06:30:20.000Z",
+    windowEnd: PARK_UNTIL,
+    stoppedAt: "2026-11-18T06:30:20.000Z",
+    preservation: "preserved",
+    episodeId: `episode-${ref}`,
+  });
+
+const ownerHoldPark = (ref: string): QueueParkRecord =>
+  createParkRecord({
+    ref,
+    cause: "owner-hold",
+    condition: { type: "preemption" },
+    recheckMs: 60_000,
+    evaluatedAt: "2026-11-18T06:00:00.000Z",
+    recordedAt: "2026-11-18T06:00:00.000Z",
+  });
+
+const parksOf = (store: StateStorePort, ref: string): readonly QueueParkRecord[] => {
+  const read = readQueueParks(store);
+  if (!read.ok) throw new Error(`park read refused: ${read.code}`);
+  return read.records.filter((park) => park.ref === ref);
+};
+
+describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park", () => {
+  test("the merged path releases only the landed ref's peak-window park and admits a later resume", async () => {
+    const harness = createVerifyGatesProductionHarness({ label: "gh495-landed-park-release" });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-peak-seed");
+      seedPark(harness.store, ownerHoldPark(STANDBY_PARK_REF), "fixture-hold-seed");
+      const holdBytes = JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF));
+      expect(
+        standingPeakPark(readQueueParks(harness.store).records, VG_PROD_REF),
+        "the seeded park refuses an admission before the landing",
+      ).toBeDefined();
+
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      expect(envelopeOf(merge).data?.result).toBe("merged");
+
+      // One released transition for the landed ref, keeping the episode fields.
+      const landed = parksOf(harness.store, VG_PROD_REF);
+      expect(landed.map((park) => park.recoveryState)).toEqual(["parked", "released"]);
+      const released = landed.at(-1);
+      expect(released?.episodeId).toBe(`episode-${VG_PROD_REF}`);
+      expect(released?.until).toBe(PARK_UNTIL);
+      // The delivered admission read no longer sees a standing park, and the
+      // released record evaluates as no park.
+      const read = readQueueParks(harness.store);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(standingPeakPark(read.records, VG_PROD_REF)).toBeUndefined();
+      expect(released).toBeDefined();
+      if (released === undefined) return;
+      expect(evaluateParkRecord(released, Date.parse("2026-11-18T07:00:00.000Z")).state).toBe(
+        "none",
+      );
+      // The separate ref's operator hold is byte-unchanged.
+      expect(JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF))).toBe(holdBytes);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the act releases once, is a no-op on a second call, and never releases another cause", async () => {
+    const harness = createVerifyGatesProductionHarness({ label: "gh495-park-act" });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-act-peak");
+      seedPark(harness.store, ownerHoldPark(STANDBY_PARK_REF), "fixture-act-hold");
+      const holdBytes = JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF));
+      const first = releaseLandedPeakParks(harness.store, {
+        ref: VG_PROD_REF,
+        nowIso: "2026-11-18T07:00:00.000Z",
+        fenceToken: "fixture-release-1",
+      });
+      expect(first).toEqual({ ok: true, released: 1 });
+      const second = releaseLandedPeakParks(harness.store, {
+        ref: VG_PROD_REF,
+        nowIso: "2026-11-18T07:00:01.000Z",
+        fenceToken: "fixture-release-2",
+      });
+      expect(second).toEqual({ ok: true, released: 0 });
+      // The operator hold of another ref is never released here.
+      const hold = releaseLandedPeakParks(harness.store, {
+        ref: STANDBY_PARK_REF,
+        nowIso: "2026-11-18T07:00:02.000Z",
+        fenceToken: "fixture-release-3",
+      });
+      expect(hold).toEqual({ ok: true, released: 0 });
+      expect(JSON.stringify(parksOf(harness.store, STANDBY_PARK_REF))).toBe(holdBytes);
+      expect(parksOf(harness.store, VG_PROD_REF).map((park) => park.recoveryState)).toEqual([
+        "parked",
+        "released",
+      ]);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the dry-run, refused and no-park paths append nothing", async () => {
+    const dry = createVerifyGatesProductionHarness({ label: "gh495-park-dry" });
+    try {
+      seedPark(dry.store, peakPark(VG_PROD_REF), "fixture-dry-seed");
+      const before = JSON.stringify(parksOf(dry.store, VG_PROD_REF));
+      const run = await dry.run(["--json", "merge", VG_PROD_REF, "--dry-run"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(JSON.stringify(parksOf(dry.store, VG_PROD_REF))).toBe(before);
+    } finally {
+      dry.dispose();
+    }
+
+    const refused = createVerifyGatesProductionHarness({ label: "gh495-park-refused" });
+    try {
+      seedPark(refused.store, peakPark(VG_PROD_REF), "fixture-refused-seed");
+      const before = JSON.stringify(parksOf(refused.store, VG_PROD_REF));
+      const run = await refused.run(["--json", "merge", VG_PROD_REF]);
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run).error?.code).toBe("merge.state-unverified");
+      expect(JSON.stringify(parksOf(refused.store, VG_PROD_REF))).toBe(before);
+    } finally {
+      refused.dispose();
+    }
+
+    const none = createVerifyGatesProductionHarness({ label: "gh495-park-none" });
+    try {
+      const verify = await none.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      const run = await none.run(["--json", "merge", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(envelopeOf(run).data?.result).toBe("merged");
+      expect(parksOf(none.store, VG_PROD_REF)).toEqual([]);
+    } finally {
+      none.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 RFIND-17 — a failed park release is disclosed, never a failed merge */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-495 RFIND-17 a failed landed-ref park release is disclosed and never fails the merge", () => {
+  test("the merge reports merged, the park stands, and the bounded warning is emitted", async () => {
+    let refuseParkAppends = false;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh495-park-release-failed",
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle, request) => {
+            if (refuseParkAppends && request.kind === QUEUE_PARK_RECORD_KIND) {
+              return {
+                ok: false as const,
+                error: {
+                  code: "state.write.failed",
+                  location: { path: inner.identity.stateDirectory },
+                },
+              };
+            }
+            return inner.append(handle, request);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      seedPark(harness.store, peakPark(VG_PROD_REF), "fixture-failed-release-seed");
+      const before = JSON.stringify(parksOf(harness.store, VG_PROD_REF));
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      // Arm the refusal for the release append only.
+      refuseParkAppends = true;
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      // The landing itself succeeds; the release failure never rewrites it.
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      expect(envelopeOf(merge).data?.result).toBe("merged");
+      // The park stands byte-unchanged, and the failure is disclosed on stderr.
+      expect(JSON.stringify(parksOf(harness.store, VG_PROD_REF))).toBe(before);
+      expect(merge.stderr).toContain("merge.park-release-failed");
+    } finally {
+      harness.dispose();
     }
   });
 });

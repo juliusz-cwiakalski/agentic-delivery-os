@@ -70,6 +70,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -86,9 +87,12 @@ import { createLaneLogSweep, createProductionComposer } from "../../packages/cli
 import {
   appendDispatchLane,
   latestDispatchLaneFor,
+  latestDispatchLaneWorktreeFor,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
 import { claimQueueLease } from "../../packages/core/src/app/queue";
+import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { DISPATCH_LANE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/dispatch";
 import type {
@@ -647,6 +651,130 @@ describe("F-6 the default-mode worktree lane through the production composition"
       expect(error?.code).not.toBe("dispatch.session.spawn-failed");
       expect(harness.laneWorktreePath("GH-408")).toBe(removedPath);
       expect(existsSync(removedPath)).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 TC-02 (AC-02) — the unrecorded-worktree adoption, refusal and        */
+/* ownership shapes through the REAL production composition.                  */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-495 TC-02 the production composition adopts a pristine unrecorded worktree", () => {
+  const lanePlacementPath = (harness: Harness, ref: string): string =>
+    resolveLaneWorktreePlacement({
+      physicalCheckoutRoot: realpathSync(harness.repo),
+      ref,
+    }).worktreePath;
+
+  test("a registered worktree detached at the base tip and clean is adopted, recorded and reused", async () => {
+    const harness = makeHarness("adopt");
+    try {
+      const ref = "GH-491";
+      const path = lanePlacementPath(harness, ref);
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      expect(harness.git(path, ["status", "--porcelain"])).toBe("");
+      const readmeBefore = readFileSync(join(path, "README.md"));
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).not.toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary ?? "")).not.toContain("worktree-add-refused");
+      // The adopted worktree is RECORDED and the session spawns in it.
+      const worktrees = readDispatchLaneWorktrees(harness.store);
+      const record = worktrees.ok
+        ? latestDispatchLaneWorktreeFor(worktrees.records, ref)
+        : undefined;
+      expect(record?.worktreePath).toBe(path);
+      expect(harness.sessionSpawns.at(-1)?.cwd).toBe(path);
+      // One linked worktree at the path — never a second.
+      const linked = harness
+        .git(harness.repo, ["worktree", "list", "--porcelain"])
+        .split("\n\n")
+        .filter((block) => block.includes(`worktree ${path}`));
+      expect(linked).toHaveLength(1);
+      // The adopted working tree is byte-identical, unreset and unremoved.
+      expect(readFileSync(join(path, "README.md"))).toEqual(readmeBefore);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a dirty unrecorded worktree is refused naming its path and left byte-unchanged", async () => {
+    const harness = makeHarness("adopt-dirty");
+    try {
+      const ref = "GH-492";
+      const path = lanePlacementPath(harness, ref);
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      writeFileSync(join(path, "untracked.txt"), "operator work in progress\n");
+      const before = readFileSync(join(path, "untracked.txt"), "utf8");
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary)).toContain("worktree-add-refused");
+      expect(String(error?.summary)).toContain(path);
+      // The refused worktree is left byte-unchanged and never cleaned.
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(join(path, "untracked.txt"), "utf8")).toBe(before);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a foreign-branch unrecorded worktree is refused naming its path and left untouched", async () => {
+    const harness = makeHarness("adopt-foreign");
+    try {
+      const ref = "GH-494";
+      const path = lanePlacementPath(harness, ref);
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      harness.git(path, ["checkout", "-q", "-b", "some-foreign-branch"]);
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary)).toContain("worktree-add-refused");
+      expect(String(error?.summary)).toContain(path);
+      // The foreign branch is untouched — never checked out or reset.
+      expect(harness.git(path, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("some-foreign-branch");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a failed install or build after adoption leaves the adopted worktree registered and byte-identical", async () => {
+    const harness = makeHarness("adopt-fail");
+    try {
+      const ref = "GH-493";
+      const path = lanePlacementPath(harness, ref);
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
+      const readmeBefore = readFileSync(join(path, "README.md"));
+      // The gate build fails after the worktree is adopted.
+      harness.setProvisionExit((args) => (args.includes("run") ? 1 : undefined));
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary)).toContain("gate build");
+      // NG-06: the adopted worktree is never passed to the create-path
+      // rollback — it stays registered, byte-identical, unreset and unremoved.
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(join(path, "README.md"))).toEqual(readmeBefore);
+      expect(harness.git(path, ["rev-parse", "HEAD"])).toBe(headBefore);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        `worktree ${path}`,
+      );
+      // The refused provisioning appended no worktree record.
+      const worktrees = readDispatchLaneWorktrees(harness.store);
+      expect(
+        worktrees.ok ? worktrees.records.filter((record) => record.ref === ref).length : -1,
+      ).toBe(0);
     } finally {
       harness.dispose();
     }

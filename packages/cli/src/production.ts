@@ -261,6 +261,7 @@ import {
   type LoopLogSink,
   type LoopSessionFacts,
   latestDispatchLaneFor,
+  latestDispatchLaneWorktreeFor,
   legacyStoreWarning,
   logByteLength,
   MAX_CHANGED_LITERALS,
@@ -320,9 +321,11 @@ import {
   readDispatchHandover,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   renderLogLine,
   renewDispatchLease,
@@ -1091,6 +1094,25 @@ const DISPATCH_PRINCIPAL = LOCAL_CALLER_PRINCIPAL.kind;
 type ProductionProcessEntry = {
   readonly pid: number;
   readonly argv: readonly string[];
+  /** The process group the entry belongs to; absent when `/proc` cannot answer. */
+  readonly pgid?: number;
+};
+
+/** Field 5 of `/proc/<pid>/stat` (1 pid, 2 comm, 3 state, 4 ppid, 5 pgrp). */
+const readProcessGroupId = (processId: number): number | undefined => {
+  try {
+    const text = readFileSync(`/proc/${processId}/stat`, "utf8");
+    const closing = text.lastIndexOf(")");
+    if (closing < 0) return undefined;
+    const fields = text
+      .slice(closing + 2)
+      .trim()
+      .split(/\s+/u);
+    const pgid = Number(fields[2]);
+    return Number.isInteger(pgid) && pgid > 0 ? pgid : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -1098,7 +1120,7 @@ type ProductionProcessEntry = {
  * DC-3): `/proc` command lines on Linux, nothing elsewhere. It starts no
  * process, runs no shell, and matches no name pattern — the adapter compares
  * this lane's session id or its deterministic `ticket-<REF>` title against the
- * argv elements.
+ * argv elements. GH-495 DEC-04: each row also reports its process group.
  */
 const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
   if (process.platform !== "linux") return [];
@@ -1116,7 +1138,9 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
       const argv = readFileSync(`/proc/${entry}/cmdline`, "utf8")
         .split("\u0000")
         .filter((value) => value.length > 0);
-      if (argv.length > 0) table.push({ pid, argv });
+      if (argv.length === 0) continue;
+      const pgid = readProcessGroupId(pid);
+      table.push(pgid === undefined ? { pid, argv } : { pid, argv, pgid });
     } catch {
       // The process exited between the listing and the read; never fabricated.
     }
@@ -1126,18 +1150,30 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
 
 /**
  * The production terminate seam the opencode adapter receives (GH-347 AC-F5-5,
- * TDR-0051 DC-2/DC-3). The tree signal reaches the group the runtime leads and
- * falls back to the matched process only; it never widens the target.
+ * TDR-0051 DC-2/DC-3; GH-495 DEC-04). The process table reports each row's
+ * group id, and the seam exposes the exact-pid and group primitives the park
+ * stop uses to decide by the group's contents: a target whose group holds no
+ * server-shaped process gets the group signal it leads with the direct-pid
+ * fallback; a group that holds one is narrowed to the exact target pid and its
+ * non-server members, so the shared server survives; a declared shared mode
+ * signals only the exact client pid. It never widens the target.
  */
 const productionTerminateTree = {
   list: readProductionProcessTable,
+  // The delivered tree signal: the group the runtime leads, then the runtime.
   signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
-    // The delivered process port is the composition's one signalling seam; a
-    // negative pid addresses the group the runtime leads, and the direct pid is
-    // the fallback when it leads no group.
     const signals = createNodeProcessPort();
-    if (signals.signal(-pid, signal).ok) return true;
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
+  },
+  /** The exact-pid primitive: one target, never its group. */
+  signalPid: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
     return signals.signal(pid, signal).ok;
+  },
+  /** The group primitive: the group the pid leads, with the direct-pid fallback. */
+  signalGroup: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
   },
 };
 
@@ -5009,6 +5045,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
       }),
+      // GH-495 DEC-06: one typed queue act after a `merged` outcome releases the
+      // landed ref's standing `peak-window` park only; an `owner-hold` or
+      // `liveness-stall` park is left byte-unchanged and a refused write lands
+      // nothing, so the report is never rewritten.
+      releasePeakParks: (changeRef: string) =>
+        releaseLandedPeakParks(store, {
+          ref: changeRef,
+          nowIso: nowIso(),
+          fenceToken: newFenceToken(),
+        }).ok,
     };
 
     const closeoutBase = createCloseoutComposition({
@@ -5243,7 +5289,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               terminateWait: (ms) => dispatchDelay(ms, "terminate-grace"),
               // GH-347 AC-F5-5, TDR-0051 DC-2/DC-3: the process-tree seam is
               // bound HERE, at the composition edge, so the adapter carries no
-              // ambient process access.
+              // ambient process access. GH-495 DEC-04: the seam reports each
+              // row's group and exposes the exact-pid and group primitives.
               terminateTree: productionTerminateTree,
               telemetrySinkFor: ({ workItemRef }) => {
                 const resolution = resolveProductionHarnessSettings();
@@ -6236,148 +6283,137 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       activeLaneEnvironment = undefined;
       if (input.disableWorktrees) return { ok: true, mode: "in-checkout" };
       const lanes = readDispatchLanes(store);
-      if (lanes.ok) {
-        const latest = latestDispatchLaneFor(lanes.records, input.ref);
-        if (latest !== undefined) {
-          // The reuse verification (review F-1, Decision 1): the recorded
-          // worktree is THE lane's worktree — observed, never assumed.
-          // Accepted states: DETACHED at the recorded base (the provisioned
-          // state) or a delivery-convention branch `<type>/<REF>/...` (the
-          // lane's own lifecycle moved the worktree onto its delivery
-          // branch). A genuinely foreign branch refuses.
-          if (latest.worktreePath !== undefined && existsSync(latest.worktreePath)) {
-            const laneGit = createGitBranchSeam({
-              cwd: latest.worktreePath,
-              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
-            });
-            const headCheckout = await laneGit.readCheckout({
-              deliveryBranch: "",
-              baseRef: input.baseRef,
-            });
-            const baseHead = await laneGit.readBranch({ branch: input.baseRef });
-            const detachedAtBase =
-              headCheckout.state === "unrelated" &&
-              headCheckout.branch === undefined &&
-              baseHead !== undefined &&
-              headCheckout.head === baseHead.head;
-            const onConventionBranch =
-              headCheckout.branch !== undefined &&
-              headCheckout.branch !== "HEAD" &&
-              new RegExp(`^[a-z]+/${input.ref}/`, "u").test(headCheckout.branch);
-            if (!detachedAtBase && !onConventionBranch) {
-              return {
-                ok: false,
-                code: "lane-worktree-branch-mismatch",
-                detail:
-                  `the lane worktree ${latest.worktreePath} recorded for ${input.ref} is in state ` +
-                  `${headCheckout.state}${headCheckout.branch === undefined ? "" : ` (${headCheckout.branch})`}, ` +
-                  `neither detached at ${input.baseRef} nor on a ${input.ref} delivery branch; ` +
-                  "resume never moves or re-provisions a worktree",
-              };
-            }
-            // The REUSED lane's session environment (review F-5): the same
-            // derived PATH/TMPDIR the fresh provision binds, so a resumed lane
-            // spawns in its worktree with the worktree's binaries leading.
-            // Review F-30: the reused arm CREATES the TMPDIR anchor it binds —
-            // a resume after a refused closeout must not spawn with a missing
-            // TMPDIR.
-            const reusedEnvironment = deriveLaneWorktreeEnvironment({
-              worktreePath: latest.worktreePath,
-            });
-            try {
-              mkdirSync(reusedEnvironment.gateTemporaryDirectory, { recursive: true });
-            } catch {
-              return {
-                ok: false,
-                code: "worktree-provision-refused",
-                detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
-              };
-            }
-            activeLaneEnvironment = reusedEnvironment;
-            return {
-              ok: true,
-              mode: "worktree",
-              worktreePath: latest.worktreePath,
-            };
-          }
-          // An ACTIVE lane whose recorded worktree is missing (GH-426 DEC-10,
-          // F-2 "The lane after a not-observed answer"): ONE recovery arm, not a
-          // command. One gated run-state read decides it: when the recorded
-          // session's run is NOT in flight the worktree is re-created at the
-          // recorded path from the lane's recorded base and the resume proceeds
-          // as delivered; while the run IS in flight, or its state cannot be
-          // observed, the delivered refusal stands — a resume would attach a
-          // second client to a working session. Provisioning never appends a
-          // lane record: the acquisition record stands and only the run path
-          // writes `dispatch.lane`.
-          if (latest.worktreePath !== undefined && latest.state === "active") {
-            const runRead = facts.runObservationRead ?? facts.operatorTranscript;
-            const capability =
-              (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
-                latest.harnessKind,
-              ) ?? runRead !== undefined;
-            if (capability && runRead !== undefined && latest.sessionId.length > 0) {
-              let observation: ReturnType<typeof runObservationOf> = { readable: false };
-              try {
-                observation = runObservationOf(
-                  await runRead({
-                    harnessKind: latest.harnessKind,
-                    sessionId: latest.sessionId,
-                    ref: input.ref,
-                  }),
-                );
-              } catch {
-                observation = { readable: false };
-              }
-              // A run in flight, an unobservable source, and a row without the
-              // run columns all keep the delivered refusal.
-              if (observation.readable && !isRunInFlight(observation.run)) {
-                const recovered = await gitBranches.addWorktree({
-                  path: latest.worktreePath,
-                  baseRef: latest.baseRef ?? input.baseRef,
-                });
-                if (recovered.ok) {
-                  const recoveredEnvironment = deriveLaneWorktreeEnvironment({
-                    worktreePath: latest.worktreePath,
-                  });
-                  try {
-                    mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
-                  } catch {
-                    return {
-                      ok: false,
-                      code: "worktree-provision-refused",
-                      detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
-                    };
-                  }
-                  activeLaneEnvironment = recoveredEnvironment;
-                  return {
-                    ok: true,
-                    mode: "worktree",
-                    worktreePath: latest.worktreePath,
-                  };
-                }
-                return { ok: false, code: recovered.code, detail: recovered.detail };
-              }
-            }
-            return {
-              ok: false,
-              code: "lane-worktree-missing",
-              detail:
-                `the lane worktree ${latest.worktreePath} recorded for ${input.ref} is missing ` +
-                `while the lane is active and its session's run is in flight or unobservable; ` +
-                "restore it or close the lane out — resume never re-provisions",
-            };
-          }
-          // DEC-8: a record with no worktree context (pre-change) resumes
-          // exactly as today in the invoking checkout and never provisions
-          // retroactively — active or terminal.
-          if (latest.worktreePath === undefined) {
-            return { ok: true, mode: "in-checkout" };
-          }
-          // TERMINAL with context and the worktree already gone (closeout
-          // removed it, review F-4b): the fresh provision below serves the
-          // ref's NEW lane.
+      const latest = lanes.ok ? latestDispatchLaneFor(lanes.records, input.ref) : undefined;
+      // GH-495 API-02: the newest lane-worktree record for this ref is the
+      // second reuse source. The newest lane record's own path still wins
+      // whenever it carries one (RSK-05), so a second fact never drifts.
+      const worktreeRecords = readDispatchLaneWorktrees(store);
+      const latestWorktree = worktreeRecords.ok
+        ? latestDispatchLaneWorktreeFor(worktreeRecords.records, input.ref)
+        : undefined;
+      const recordedPath = latest?.worktreePath ?? latestWorktree?.worktreePath;
+      // DEC-8: a lane record with no worktree context (pre-change, or the
+      // disable-worktrees exception) resumes exactly as today in the invoking
+      // checkout and never provisions retroactively — active or terminal —
+      // unless a recorded lane-worktree fact names the path.
+      if (
+        latest !== undefined &&
+        latest.worktreePath === undefined &&
+        latestWorktree === undefined
+      ) {
+        return { ok: true, mode: "in-checkout" };
+      }
+      // The reuse verification (review F-1, Decision 1): the recorded worktree
+      // is THE lane's worktree — observed, never assumed. Accepted states:
+      // DETACHED at the base tip (the provisioned state) or a delivery-convention
+      // branch `<type>/<REF>/...` (the lane's own lifecycle moved the worktree
+      // onto its delivery branch). A genuinely foreign branch refuses.
+      if (recordedPath !== undefined && existsSync(recordedPath)) {
+        const laneGit = createGitBranchSeam({
+          cwd: recordedPath,
+          ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+        });
+        const headCheckout = await laneGit.readCheckout({
+          deliveryBranch: "",
+          baseRef: input.baseRef,
+        });
+        const baseHead = await laneGit.readBranch({ branch: input.baseRef });
+        const detachedAtBase =
+          headCheckout.state === "unrelated" &&
+          headCheckout.branch === undefined &&
+          baseHead !== undefined &&
+          headCheckout.head === baseHead.head;
+        const onConventionBranch =
+          headCheckout.branch !== undefined &&
+          headCheckout.branch !== "HEAD" &&
+          new RegExp(`^[a-z]+/${input.ref}/`, "u").test(headCheckout.branch);
+        if (!detachedAtBase && !onConventionBranch) {
+          return {
+            ok: false,
+            code: "lane-worktree-branch-mismatch",
+            detail:
+              `the lane worktree ${recordedPath} recorded for ${input.ref} is in state ` +
+              `${headCheckout.state}${headCheckout.branch === undefined ? "" : ` (${headCheckout.branch})`}, ` +
+              `neither detached at ${input.baseRef} nor on a ${input.ref} delivery branch; ` +
+              "resume never moves or re-provisions a worktree",
+          };
         }
+        // The REUSED lane's session environment (review F-5): the same derived
+        // PATH/TMPDIR the fresh provision binds, so a resumed lane spawns in its
+        // worktree with the worktree's binaries leading. Review F-30: the reused
+        // arm CREATES the TMPDIR anchor it binds.
+        const reusedEnvironment = deriveLaneWorktreeEnvironment({ worktreePath: recordedPath });
+        try {
+          mkdirSync(reusedEnvironment.gateTemporaryDirectory, { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
+          };
+        }
+        activeLaneEnvironment = reusedEnvironment;
+        return { ok: true, mode: "worktree", worktreePath: recordedPath };
+      }
+      // The recorded worktree is MISSING. An ACTIVE lane keeps the delivered
+      // recovery arm (GH-426 DEC-10, F-2): one gated run-state read decides
+      // whether the worktree is re-created at the recorded path; while the run
+      // is in flight, or its state cannot be observed, the delivered refusal
+      // stands. A missing record whose lane is absent or terminal is re-created
+      // at the recorded path by the fresh provision below.
+      if (recordedPath !== undefined && latest !== undefined && latest.state === "active") {
+        const runRead = facts.runObservationRead ?? facts.operatorTranscript;
+        const capability =
+          (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
+            latest.harnessKind,
+          ) ?? runRead !== undefined;
+        if (capability && runRead !== undefined && latest.sessionId.length > 0) {
+          let observation: ReturnType<typeof runObservationOf> = { readable: false };
+          try {
+            observation = runObservationOf(
+              await runRead({
+                harnessKind: latest.harnessKind,
+                sessionId: latest.sessionId,
+                ref: input.ref,
+              }),
+            );
+          } catch {
+            observation = { readable: false };
+          }
+          // A run in flight, an unobservable source, and a row without the run
+          // columns all keep the delivered refusal.
+          if (observation.readable && !isRunInFlight(observation.run)) {
+            const recovered = await gitBranches.addWorktree({
+              path: recordedPath,
+              baseRef: latest.baseRef ?? input.baseRef,
+            });
+            if (recovered.ok) {
+              const recoveredEnvironment = deriveLaneWorktreeEnvironment({
+                worktreePath: recordedPath,
+              });
+              try {
+                mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
+              } catch {
+                return {
+                  ok: false,
+                  code: "worktree-provision-refused",
+                  detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
+                };
+              }
+              activeLaneEnvironment = recoveredEnvironment;
+              return { ok: true, mode: "worktree", worktreePath: recordedPath };
+            }
+            return { ok: false, code: recovered.code, detail: recovered.detail };
+          }
+        }
+        return {
+          ok: false,
+          code: "lane-worktree-missing",
+          detail:
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing ` +
+            `while the lane is active and its session's run is in flight or unobservable; ` +
+            "restore it or close the lane out — resume never re-provisions",
+        };
       }
       let physicalCheckoutRoot: string;
       try {
@@ -6396,38 +6432,90 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
         ref: input.ref,
       });
-      const laneEnvironment = deriveLaneWorktreeEnvironment({
-        worktreePath: placement.worktreePath,
-      });
-      // The composer's ONE injected seam instance (the same child runner every
-      // other git seam in this composition uses): provisioning never spawns a
-      // second, un-injected runner, so a composition that injects a runner
-      // stays hermetic end to end. The worktree is created DETACHED at the
-      // base tip (Decision 1): no lane branch exists, so a post-creation
-      // failure rolls the worktree back with removeWorktree and nothing else
-      // (F-4a).
-      const created = await gitBranches.addWorktree({
-        path: placement.worktreePath,
-        baseRef: input.baseRef,
-      });
-      if (!created.ok) {
-        return { ok: false, code: created.code, detail: created.detail };
+      // GH-495 API-02: the fresh provision re-creates at the recorded path when
+      // one is missing, otherwise at the ref's placement path.
+      const targetPath = recordedPath ?? placement.worktreePath;
+      const laneEnvironment = deriveLaneWorktreeEnvironment({ worktreePath: targetPath });
+      /**
+       * GH-495 API-02, AC-02: ADOPT a registered, clean worktree of this
+       * repository that already sits at the placement path and that no lane or
+       * worktree record names, when it is DETACHED at the base tip. Adoption is
+       * ownership-tracked: the adopted worktree is never passed to the
+       * create-path rollback, so a later install/build failure leaves it
+       * registered, byte-identical, unreset and unremoved (NG-06). A dirty,
+       * foreign-branch or non-registered path is not adopted and is refused by
+       * the create path with the delivered `worktree-add-refused` naming it.
+       */
+      let adopted = false;
+      if (recordedPath === undefined) {
+        const namedByAnyRecord =
+          (worktreeRecords.ok
+            ? worktreeRecords.records.some(
+                (record) => record.worktreePath === placement.worktreePath,
+              )
+            : false) ||
+          (lanes.ok
+            ? lanes.records.some((record) => record.worktreePath === placement.worktreePath)
+            : false);
+        if (!namedByAnyRecord) {
+          const registeredWorktrees = await gitBranches.listWorktrees();
+          const registered = registeredWorktrees.some(
+            (fact) => fact.path === placement.worktreePath,
+          );
+          if (registered && existsSync(placement.worktreePath)) {
+            const registeredGit = createGitBranchSeam({
+              cwd: placement.worktreePath,
+              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+            });
+            const head = await registeredGit.readCheckout({
+              deliveryBranch: "",
+              baseRef: input.baseRef,
+            });
+            const baseHead = await registeredGit.readBranch({ branch: input.baseRef });
+            const detachedAtBase =
+              head.state === "unrelated" &&
+              head.branch === undefined &&
+              baseHead !== undefined &&
+              head.head === baseHead.head;
+            const clean = await gitBranches.isWorktreeClean({ path: placement.worktreePath });
+            if (detachedAtBase && clean) adopted = true;
+          }
+        }
+      }
+      if (!adopted) {
+        // The composer's ONE injected seam instance (the same child runner
+        // every other git seam in this composition uses): provisioning never
+        // spawns a second, un-injected runner. The worktree is created DETACHED
+        // at the base tip (Decision 1): no lane branch exists, so a
+        // post-creation failure rolls the worktree back with removeWorktree and
+        // nothing else (F-4a).
+        const created = await gitBranches.addWorktree({
+          path: targetPath,
+          baseRef: input.baseRef,
+        });
+        if (!created.ok) {
+          return { ok: false, code: created.code, detail: created.detail };
+        }
       }
       const rollback = async (
         code: string,
         detail: string,
       ): Promise<DispatchWorktreeProvisioning> => {
+        // GH-495 NG-06: an ADOPTED worktree is ownership-tracked. It is NEVER
+        // passed to the create-path rollback, so a failed install or build
+        // leaves it registered, byte-identical, unreset and unremoved.
+        if (adopted) return { ok: false, code, detail };
         // F-4a: the worktree this attempt created is removed before the
-        // refusal — no orphaned worktree, no wedged ref (no lane branch
-        // exists per Decision 1). A refused removal is disclosed, never
-        // hidden: the operator learns the exact path that needs cleanup.
-        const removed = await gitBranches.removeWorktree({ path: placement.worktreePath });
+        // refusal — no orphaned worktree, no wedged ref (no lane branch exists
+        // per Decision 1). A refused removal is disclosed, never hidden: the
+        // operator learns the exact path that needs cleanup.
+        const removed = await gitBranches.removeWorktree({ path: targetPath });
         return {
           ok: false,
           code,
           detail: removed.ok
             ? detail
-            : `${detail}; the created worktree ${placement.worktreePath} could not be rolled back (${removed.detail})`,
+            : `${detail}; the created worktree ${targetPath} could not be rolled back (${removed.detail})`,
         };
       };
       const parentPath = environment.PATH ?? "";
@@ -6503,7 +6591,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return {
         ok: true,
         mode: "worktree",
-        worktreePath: placement.worktreePath,
+        worktreePath: targetPath,
       };
     };
 
@@ -6724,8 +6812,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return { confirmed: false } as const;
           }
           const terminated = await terminate({ handle, graceMs });
-          if (!terminated.ok || !terminated.value.terminated) {
+          if (!terminated.ok) {
+            // The facts never arrived: not a stop, so never an episode.
             return { confirmed: false } as const;
+          }
+          if (!terminated.value.terminated) {
+            // GH-495 DEC-05: `reaped` reports an exact-identity target MATCHED
+            // in this lane's table. Nothing matched and nothing was reaped is
+            // an absent session — it already ended — so the window still parks
+            // it. Targets that existed but accepted no signal are the
+            // accepted-by-none shape and keep the delivered refusal, which
+            // parks nothing.
+            return terminated.value.reaped
+              ? ({ confirmed: false } as const)
+              : ({ absent: true } as const);
           }
           // F-8: a session that survived the grace and was KILLed is not
           // preserved; a TERM-only stop is.
