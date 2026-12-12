@@ -1,0 +1,54 @@
+change_id: GH-493
+title: "merge.landing-unverified is terminal: a fixed cause cannot re-land, and the convergence replay reports provider.outage"
+branch: fix/GH-493/merge-reland-convergence-replay
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake evidence (2026-12-12). Base is the current main-tools tip a3f49b6e1 (identical to origin/main-tools), which contains the named 8369446 hot path plus the already-landed #489 and #495 commits; the ticket request named 8369446, and basing on the current tip consumes no unlanded work."
+    type: info
+    date: "2026-12-12"
+  - text: "Reproduced the replay fault root cause: the delivered merged-request read is `GET /repos/{owner}/{repo}/pulls?state=closed&per_page=50&sort=updated&direction=desc`. The `gh api --include` payload measured 1 368 049 bytes against the CLI transport's 1 048 576-byte declared output bound, so `parseIncludedResponse` throws, the transport reports `provider.payload.invalid`, and the convergence attempt refuses `provider.outage` with `evidence=merged-read-fault` on a healthy provider. `gh pr view 498/500` and the REST/GraphQL quotas are healthy; the payload bound is the fault."
+    type: info
+    date: "2026-12-12"
+  - text: "Reproduced the landing-classification root cause: the `gh` CLI transport throws on a non-zero child status without parsing the `--include` status block, so a definite provider refusal (HTTP 405/409, head not up to date) reaches the composition with no HTTP status, is classified indeterminate, and is recorded as `merge.landing-unverified` with `requestState=unknown`. Step 2 of the transaction then treats any recorded transaction on an open request as terminal, so every later run refuses without calling the provider."
+    type: info
+    date: "2026-12-12"
+  - text: "Recorded state evidence: GH-481 `merge.transaction` 49169 `result=landing-unverified` (19:19:41Z, BEHIND refusal) and GH-474 `merge.transaction` 51526 `result=landing-unverified` (13:00:27Z); neither later provider merge appended a converged record, and the convergence replays returned provider.outage."
+    type: info
+    date: "2026-12-12"
+  - text: "Contract written by @contract-author, revision 2 (commits 16dcfcaf6 and 39b878a63). 4 phases (PH-01 classification, PH-02 re-land + replay identity, PH-03 verify-gates head binding + ledger append, PH-04 doc-syncer reconciliation), AC-01..AC-09, VFACT-01..21, PROOF-01..09, TC-01..09, five declared command vectors. `lint change` PASS, `plan validate` PASS (tier=full), `preflight` PASS (7 checks, 0 misses)."
+    type: info
+    date: "2026-12-12"
+  - text: "Flags confirmed at intake from `contract classify --paths`: contract, thin-coverage, first-of-a-kind, data, irreversible. `security` and `protected-path` are not confirmed: no touched path matches the map's security or protected patterns. `data` and `irreversible` are owner flags; the PM seat confirmed them at intake (no owner-answer removal was performed) following the delivered GH-473/GH-474/GH-486 precedent, and the surface-map reason is the state-layer append verification and the changeset. The `data` flag means @acceptance-author writes acceptance criteria and tests before the coder; the contract declares no acceptance-author executor phase, so a contract revision will add the acceptance test path to the phase and the contract-author will add the proof obligations for the acceptance criteria before delivery admission."
+    type: info
+    date: "2026-12-12"
+  - text: "Scope boundary recorded as a decision: the owner's GH-493 comment (merge reads the branch configuration rather than the base tree configuration, seen on GH-437) is out of scope for this change and is proposed to the human as a separate defect; no ticket was created. Decision ref 1 stays open until the change closes."
+    type: decision
+    date: "2026-12-12"
+  - text: "Readiness round 1 (pre-code reader) returned NOT_READY at contract revision 2. Material RFIND-01: the data flag's acceptance-first add-on is unplanned (no acceptance-author phase, no tests/acceptance path, no acceptance criterion or proof). Useful RFIND-02: AC-06 requires the converged replay to append a merged record, while the delivered replay branch returns merged without appending whenever any transaction exists; PH-02-S03 must name the append and preserve the merged-record no-duplicate replay. Useful RFIND-03: the irreversible rollback-plan and sign-off add-ons and the thin-coverage characterization-first add-on are unrecorded. The contract state was reopened with `workflow reopen GH-493 contract --reason RFIND-01` (commit 2e04bb74f); the contract-author revises in one write; readiness round 2 re-reviews only the delta (allowed=yes)."
+    type: info
+    date: "2026-12-12"
+  - text: "Contract revision 5 (commit ae8b03f1e) absorbs RFIND-01 and RFIND-02: the acceptance-first phase is PH-05 (first in the phase array, executor acceptance-author, tests/acceptance/merge-reland.acceptance.test.ts declared, AC-10/PROOF-10/TC-10, PH-01 depends on PH-05) and PH-02-S03 states the converged-append branch. PH-00 was rejected by the plan projection (ordinal 0 collides with PH-01); the projection is out of scope (#496 adjacency) and the re-id to PH-05 made plan validate valid: lint PASS, plan validate valid/tier=full/readyForDevelopment=true, preflight PASS (7 checks, 0 misses)."
+    type: info
+    date: "2026-12-12"
+  - text: "Readiness round 2 returned NOT_READY on a new material RFIND-04: the acceptance-first order was expressed only by PH-05 being first in the work.phases array, while the coder parses phases in id order (.opencode/agents/coder.md line 116), so PH-05 would run last. Round 2 confirmed the RFIND-01/02/03 fixes and closed those findings. Remediation: contract revision renumbers the phases so the acceptance phase is PH-01 and the coder/doc phases follow in id order (GH-410's shape), then round 3 re-verifies the renumber. Round 3 needs the PM ceiling raise (`review rounds allowed --allow --reason`) because the large change's third round otherwise needs the goal or a decision to have changed."
+    type: info
+    date: "2026-12-12"
+  - text: "Readiness round 3 READY on contract revision 6 (commit 31dc06ee2). The renumber makes the acceptance phase PH-01 and the coder/doc phases PH-02..PH-05, so array order and id order agree; RFIND-04 closed by the round-3 verdict; RFIND-01..RFIND-03 closed; definition of done met. Round 3 ran under the recorded PM ceiling raise (review rounds allowed --allow --reason). Verdicts at revision 6: lint PASS, plan validate valid/tier=full/readyForDevelopment=true, preflight pass (7 checks, 0 misses)."
+    type: info
+    date: "2026-12-12"
+  - text: "Flag add-ons recorded for RFIND-03. `irreversible` rollback plan: revert this change's commits in one revert commit; the new transaction field is additive and optional, every existing `delivery.merge.transaction.v1` record stays valid, and no store, ledger, migration or index is rewritten, so a revert restores the previous behaviour with no data repair. `irreversible` sign-off: the PR-open gate is the sign-off; the CEO/owner verifies the PR and merges, and this pm-notes entry plus the PR description record that act; the change stops at PR-open. `thin-coverage` characterization first: the delivered merge suites `tests/behaviour/merge-classification.test.ts`, `merge-convergence.test.ts` and `merge-production-composition.test.ts` are the characterization baseline and are declared command vectors; the new cases extend them. `data` concurrency rehearsal: AC-10/TC-10 drives two interleaved merge-ledger appends and the converged replay."
+    type: info
+    date: "2026-12-12"
