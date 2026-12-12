@@ -496,20 +496,24 @@ No live network, real credentials, or unbounded sleeps in tests; injected clock/
 The resident state service's measurements are the change's own, recorded in
 `doc/changes/2026-12/2026-12-11--GH-489--resident-state-service-mvp/measurements.md`
 and reproduced by the named committed suites; a target is not claimed met when the
-run that proves it did not execute. On the reference host (linux, Bun 1.4.4, an
-isolated state root): read p50 0.001 ms and p99 0.007 ms over 1,000 distinct reads on
-a 50,000-record shard; write-acknowledgement p50 0.507 ms and p99 2.396 ms over
-20,000 records from twenty concurrent clients with one fsync per batch; 20,000
-unique contiguous sequences from twenty clients each appending 1,000 records, with
-zero refusals and no caller-visible `state.lock.busy`; restart replay 11.711 ms from
-a snapshot at sequence 2,000 plus a 500-record tail, with every acknowledged record
-surviving and none duplicated; and a migration of 240 records whose second run wrote
-zero snapshots and whose in-memory values equal the file-path read.
+run that proves it did not execute. The read, write-acknowledgement and twenty-client
+figures are measured against the in-memory shard and the injected edge (a counting
+flush and a deterministic clock), so they measure the service's own cost, not a
+physical disk: read p50 0.001 ms and p99 0.007 ms over 1,000 distinct reads on a
+50,000-record shard; write-acknowledgement p50 0.507 ms and p99 2.396 ms over 20,000
+records from twenty concurrent clients with one flush per batch; 20,000 unique
+contiguous sequences from twenty clients each appending 1,000 records, with zero
+refusals and no caller-visible `state.lock.busy`. The composed-start restart is
+measured over a real ledger: 52.5 ms at 50,000 records (reading 128,920 bytes with no
+whole-ledger read) and 11.711 ms from a snapshot at sequence 2,000 plus a 500-record
+tail, with every acknowledged record surviving and none duplicated; and a migration
+of 240 records whose second run wrote zero snapshots and whose in-memory values equal
+the file-path read.
 
 The socket is `0600` in a verified `0700` root, a path outside the root is refused,
 no network listener exists, and no secret crosses the wire; the identity audit
 appends one record per gating write, and an unidentified gating write is refused.
 Telemetry and audit artifacts are non-gating: a failed append changes no record and
-no exit code. These are reference-environment results, not promises for every
-platform or disk; a slower disk than the recorded distribution reopens the bound
-with its measurement.
+no exit code. A reference-host physical-disk fsync distribution is not measured by
+these suites; a slower disk than the recorded distribution reopens the
+acknowledgement bound with its measurement.
