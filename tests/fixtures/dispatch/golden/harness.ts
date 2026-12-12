@@ -106,6 +106,12 @@ export type CommandScenarioOptions = {
   /** An explicit underlying spawn failure; takes precedence over `spawnFails`. */
   readonly spawnFailure?: HarnessFailure;
   readonly collectFails?: boolean;
+  /**
+   * GH-495 AC-05: only the FIRST collection fails, so a session that is already
+   * gone is classified on its own attempt and the recovered attempt collects
+   * normally.
+   */
+  readonly collectFailsOnce?: boolean;
   readonly claim?: DispatchLeaseClaim;
   readonly reads?: DispatchTruthReads;
   /** A per-call truth-read sequence (the last entry repeats). */
@@ -233,6 +239,23 @@ export const readsFrom = (overrides: Partial<DispatchTruthReads> = {}): Dispatch
 let attemptSequence = 0;
 let divergenceSequence = 0;
 
+/**
+ * GH-495 AC-05: the first collection answers unreadable and every later one
+ * answers the scripted result, so an absent session's attempt is the only one
+ * whose collection failed.
+ */
+const failFirstCollection = (port: HarnessSessionPort): HarnessSessionPort => {
+  let failed = false;
+  return {
+    ...port,
+    collect: async (input) => {
+      if (failed) return port.collect(input);
+      failed = true;
+      return { ok: false, error: { kind: "harness", code: "harness.collect.unreadable" } };
+    },
+  };
+};
+
 export const createCommandScenario = (options: CommandScenarioOptions = {}): CommandScenario => {
   const state = createDispatchState(options.label ?? "command");
   const scripted = createScriptedHarness({
@@ -259,6 +282,9 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
     restarts: [] as { readonly ordinal: number; readonly reason: string }[],
   };
   const nowIso = options.nowIso ?? (() => "2026-11-08T10:00:00.000Z");
+  const harnessPort =
+    options.harnessPort ??
+    (options.collectFailsOnce === true ? failFirstCollection(scripted.port) : scripted.port);
 
   const runtime = createDispatchCommandRuntime({
     store: options.store === undefined ? state.store : options.store(state.store),
@@ -276,11 +302,9 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
       return `DIV-${divergenceSequence}`;
     },
     harnesses: {
-      [options.harnessKind ?? "opencode"]: options.harnessPort ?? scripted.port,
-      opencode:
-        options.harnessKind === undefined ? (options.harnessPort ?? scripted.port) : undefined,
-      "claude-code":
-        options.harnessKind === undefined ? (options.harnessPort ?? scripted.port) : undefined,
+      [options.harnessKind ?? "opencode"]: harnessPort,
+      opencode: options.harnessKind === undefined ? harnessPort : undefined,
+      "claude-code": options.harnessKind === undefined ? harnessPort : undefined,
     },
     defaultHarness: options.harnessKind ?? "opencode",
     descriptor: options.descriptor ?? {
@@ -455,6 +479,12 @@ export type PeakFixtureOptions = {
   readonly killGraceMs?: number;
   readonly preservation?: QueueParkPreservation;
   readonly stopUnconfirmed?: boolean;
+  /**
+   * GH-495 AC-05: the stopped session is already gone — nothing matched and
+   * nothing was reaped — while the collection fails. The closed answer keeps
+   * this apart from an accepted-by-none stop.
+   */
+  readonly stopAbsent?: boolean;
   readonly watchEnabled?: boolean;
   readonly recoverParks?: () =>
     | { readonly ok: true }
@@ -542,6 +572,12 @@ export const createPeakFixture = (options: PeakFixtureOptions): PeakFixture => {
     },
     stop: async ({ handle, graceMs }) => {
       stopCalls.push({ ...(handle === undefined ? {} : { handle }), graceMs });
+      if (options.stopAbsent === true) {
+        // GH-495 AC-05: the session is already gone when its window opens, so
+        // nothing was matched or reaped and its collection already failed.
+        onStop?.();
+        return { absent: true } as const;
+      }
       if (options.stopUnconfirmed === true) return { confirmed: false } as const;
       onStop?.();
       return options.preservation ?? "preserved";
@@ -607,12 +643,18 @@ export type PeakScenarioOptions = {
   readonly nomination: string;
   readonly preservation?: QueueParkPreservation;
   readonly stopUnconfirmed?: boolean;
+  /** GH-495 AC-05: the stopped session is already gone (nothing matched). */
+  readonly stopAbsent?: boolean;
+  /** GH-495 AC-05: only the first session's collection fails. */
+  readonly collectFailsOnce?: boolean;
   readonly watchEnabled?: boolean;
   /** The instant from which a seeded standing park is visible at admission. */
   readonly standingParkVisibleAtMs?: number;
   readonly holdActive?: () => boolean;
   readonly restartCount?: number;
   readonly restartBound?: number;
+  /** The engine's restart budget the interrupted-lane recovery consults. */
+  readonly restartBudget?: number;
   readonly prefillCost?: number | null;
   readonly uniqueProgress?: number | null;
   readonly recoveryAdmission?: "budget-only" | "budget-and-economics";
@@ -633,6 +675,7 @@ export const createPeakScenario = (options: PeakScenarioOptions) => {
     rules: options.rules as Readonly<Record<string, ProviderProfilePeakRules>>,
     ...(options.preservation === undefined ? {} : { preservation: options.preservation }),
     ...(options.stopUnconfirmed === undefined ? {} : { stopUnconfirmed: options.stopUnconfirmed }),
+    ...(options.stopAbsent === undefined ? {} : { stopAbsent: options.stopAbsent }),
     ...(options.watchEnabled === undefined ? {} : { watchEnabled: options.watchEnabled }),
     ...(options.standingParkVisibleAtMs === undefined
       ? {}
@@ -658,6 +701,9 @@ export const createPeakScenario = (options: PeakScenarioOptions) => {
     livenessIntervalMs: options.livenessIntervalMs ?? 30_000,
     leaseTtlMs: options.leaseTtlMs ?? 90_000,
     collectAfterPolls: options.collectAfterPolls ?? 2,
+    ...(options.collectFailsOnce === undefined
+      ? {}
+      : { collectFailsOnce: options.collectFailsOnce }),
     livenessOf: (poll) => ({
       readings: [
         { kind: "session-traffic", status: "sourced", value: poll, observedAt: peak.clock.iso() },
@@ -666,6 +712,7 @@ export const createPeakScenario = (options: PeakScenarioOptions) => {
     }),
     nominate: () => ({ ok: true, profile: options.nomination }),
     ...(options.claim === undefined ? {} : { claim: options.claim }),
+    ...(options.restartBudget === undefined ? {} : { restartBudget: options.restartBudget }),
     ...(options.renewLease === undefined ? {} : { renewLease: options.renewLease }),
     peak: peak.peak,
     waitForCadence: peak.waitForCadence,

@@ -129,14 +129,27 @@ export type OpencodeHarnessOptions = {
    * faithful model so TERM-before-KILL, the declared grace, and "0 unrelated
    * runtimes signalled" are observable without a kernel. Absent means no
    * signalling capability is available, and the adapter reports that honestly.
+   *
+   * GH-495 DEC-04: the listing reports each entry's process group when the host
+   * table exposes it, and the composition binds the exact-pid and group signal
+   * primitives so the park stop is decided by the group's contents.
    */
   readonly terminateTree?: {
     readonly list: () => readonly {
       readonly pid: number;
       readonly argv: readonly string[];
+      /** The process group the entry belongs to; absent when the host cannot read it. */
+      readonly pgid?: number;
     }[];
     /** Signal a matched runtime's own tree (the group it leads), then the runtime. */
     readonly signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL") => boolean;
+    /** Signal only the exact pid (GH-495). Absent falls back to `signalTree`. */
+    readonly signalPid?: (pid: number, signal: "SIGTERM" | "SIGKILL") => boolean;
+    /**
+     * Signal the group the pid leads, with the direct-pid fallback (GH-495).
+     * Absent falls back to `signalTree`.
+     */
+    readonly signalGroup?: (pid: number, signal: "SIGTERM" | "SIGKILL") => boolean;
   };
   /**
    * The evaluated supported-window verdict and the normalized version the
@@ -203,18 +216,76 @@ const DEFAULT_HANDLE_TIMEOUT_MS = 60_000;
 type ProcessTableEntry = {
   readonly pid: number;
   readonly argv: readonly string[];
+  /** The process group the entry belongs to; absent when the host cannot read it. */
+  readonly pgid?: number;
 };
 
-/** The exact-identity reap targets: this lane's session id or its title only. */
+const MANAGED_SERVICE_VERBS: ReadonlySet<string> = new Set(["start", "restart", "status", "stop"]);
+
+/**
+ * True when argv declares the managed-service surface (`service` with
+ * `start|restart|status|stop`) or the `api` server subcommand (GH-495 DEC-04).
+ * `--standalone`, `run`, `--server <url>`, `session`, `--format`, `--session`
+ * and the `ticket-<REF>` title are session/client surfaces and never match.
+ */
+const isServerShapedArgv = (argv: readonly string[]): boolean => {
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "api") return true;
+    if (
+      argument === "service" &&
+      index + 1 < argv.length &&
+      MANAGED_SERVICE_VERBS.has(argv[index + 1] ?? "")
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/** One exact-identity target with the group facts the signal seam decides on. */
+type TerminateTarget = {
+  readonly pid: number;
+  readonly pgid?: number;
+  readonly groupHoldsServer: boolean;
+  readonly groupPeers: readonly number[];
+};
+
+/**
+ * The exact-identity reap targets: this lane's session id or its title only,
+ * never a server-shaped process (GH-495 DEC-04). Each target reports its
+ * process group and whether that group holds a server-shaped process, so the
+ * composition can decide the signal by the group's contents.
+ *
+ * `matched` reports whether ANY process carried the identity, including a
+ * server-shaped one: a server-only match is evidence that this lane's session
+ * was reaped or is already gone, while no server-shaped pid is ever a target
+ * (GH-495 RFIND-14).
+ */
 const exactIdentityTargets = (input: {
   readonly table: readonly ProcessTableEntry[];
   readonly sessionId: string;
   readonly title: string;
-}): readonly number[] => {
+}): { readonly targets: readonly TerminateTarget[]; readonly matched: boolean } => {
   const identities = [input.sessionId, input.title];
-  return input.table
-    .filter((entry) => entry.argv.some((argument) => identities.includes(argument)))
-    .map((entry) => entry.pid);
+  const matches = input.table.filter((entry) =>
+    entry.argv.some((argument) => identities.includes(argument)),
+  );
+  const targets = matches
+    .filter((entry) => !isServerShapedArgv(entry.argv))
+    .map((entry) => {
+      const pgid = entry.pgid;
+      const group = pgid === undefined ? [] : input.table.filter((member) => member.pgid === pgid);
+      return {
+        pid: entry.pid,
+        ...(pgid === undefined ? {} : { pgid }),
+        groupHoldsServer: group.some((member) => isServerShapedArgv(member.argv)),
+        groupPeers: group
+          .filter((member) => member.pid !== entry.pid && !isServerShapedArgv(member.argv))
+          .map((member) => member.pid),
+      };
+    });
+  return { targets, matched: matches.length > 0 };
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -804,23 +875,46 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
           return { terminated: false, escalated: false, reaped: false };
         }
         const title = record?.title ?? `ticket-${input.handle.workItemRef}`;
-        const targets = exactIdentityTargets({
+        const { targets, matched } = exactIdentityTargets({
           table: tree.list(),
           sessionId: input.handle.sessionId,
           title,
         });
-        const termSignals = targets.filter((pid) => tree.signalTree(pid, "SIGTERM")).length;
+        // GH-495 DEC-04: the signal is decided by the group's contents, not the
+        // mode. A group with no server-shaped process gets the delivered group
+        // signal with the direct-pid fallback; a group that holds one is
+        // narrowed to the exact target pid and its non-server members, so the
+        // shared server survives; a declared shared mode signals only the exact
+        // client pid. A delivered double without the primitives keeps the
+        // delivered tree signal.
+        const signalExact = (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean =>
+          tree.signalPid === undefined ? tree.signalTree(pid, signal) : tree.signalPid(pid, signal);
+        const signalGroup = (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean =>
+          tree.signalGroup === undefined
+            ? tree.signalTree(pid, signal)
+            : tree.signalGroup(pid, signal);
+        const terminateMode = options.versionGate?.().mode ?? mode;
+        const signalOne = (target: TerminateTarget, signal: "SIGTERM" | "SIGKILL"): boolean => {
+          if (terminateMode !== DEFAULT_HARNESS_MODE) return signalExact(target.pid, signal);
+          if (!target.groupHoldsServer) return signalGroup(target.pid, signal);
+          let delivered = signalExact(target.pid, signal);
+          for (const peer of target.groupPeers) {
+            delivered = signalExact(peer, signal) || delivered;
+          }
+          return delivered;
+        };
+        const termSignals = targets.filter((target) => signalOne(target, "SIGTERM")).length;
         if (options.terminateWait !== undefined) await options.terminateWait(input.graceMs);
         const live = new Set(tree.list().map((entry) => entry.pid));
-        const survivors = targets.filter((pid) => live.has(pid));
+        const survivors = targets.filter((target) => live.has(target.pid));
         const escalated = survivors.length > 0;
         if (escalated) {
-          for (const pid of survivors) tree.signalTree(pid, "SIGKILL");
+          for (const survivor of survivors) signalOne(survivor, "SIGKILL");
         }
         return {
           terminated: termSignals > 0,
           escalated,
-          reaped: targets.length > 0,
+          reaped: matched,
         };
       };
       if (record === undefined) {

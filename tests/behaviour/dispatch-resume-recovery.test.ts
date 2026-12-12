@@ -10,13 +10,51 @@
  * prove the surrounding provisioning order unedited.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DispatchTranscriptRead } from "../../packages/core/src/contracts/index";
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  appendDispatchLaneWorktree,
+  latestDispatchLaneWorktreeFor,
+  readDispatchLanes,
+  readDispatchLaneWorktrees,
+} from "../../packages/core/src/app/dispatch-ledger";
+import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import type {
+  BrandIdentity,
+  CredentialPort,
+  DispatchTranscriptRead,
+  HarnessSpawnRunner,
+  StateStorePort,
+} from "../../packages/core/src/contracts/index";
+import { DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/index";
 import { isRunInFlight } from "../../packages/core/src/domain/dispatch-resume-observation";
+import {
+  createNodeStateEdge,
+  createStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
 import { DISPATCH_NOW } from "../fixtures/dispatch/harness";
 import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
+import { streamStarterFromRunner } from "../fixtures/harness/stream";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
+import {
+  DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
+  PROVIDER_PROFILES_CONFIG_FILE,
+} from "../fixtures/queue/production/harness";
 
 const REF = "GH-426";
 const T0_MS = Date.parse(DISPATCH_NOW);
@@ -88,6 +126,202 @@ describe("TC-RSTART-007 the recovery arm's decision", () => {
       mkdirSync(missing, { recursive: true });
       writeFileSync(join(missing, ".keep"), "");
       expect(existsSync(missing)).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-495 TC-03 (AC-03) — a dead dispatch CLI's worktree and uncommitted work  */
+/* are recovered from the durable lane-worktree record alone.                  */
+/* ------------------------------------------------------------------------- */
+
+/** A real-git checkout the production composition can provision a worktree in. */
+const makeRealRepoHarness = (label: string) => {
+  const resolved = resolveBrandIdentity({ workingName: "delivery-os" });
+  if (!resolved.ok) throw new Error("brand resolution failed");
+  const brand: BrandIdentity = resolved.value;
+  const root = mkdtempSync(join(tmpdir(), `gh495-${label}-`));
+  const repo = join(root, "repo");
+  mkdirSync(repo, { recursive: true });
+  const git = (cwd: string, args: readonly string[]): string =>
+    execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
+  git(repo, ["init", "-q", "-b", "main-tools"]);
+  git(repo, ["config", "user.email", "gh495@example.invalid"]);
+  git(repo, ["config", "user.name", "GH-495 Fixture"]);
+  git(repo, ["config", "commit.gpgsign", "false"]);
+  writeFileSync(join(repo, "README.md"), "fixture\n");
+  writeFileSync(join(repo, ".gitignore"), ".delivery-os/\n");
+  git(repo, ["add", "README.md", ".gitignore"]);
+  git(repo, ["commit", "-q", "-m", "base"]);
+  git(repo, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+  mkdirSync(join(repo, brand.configDirectoryName), { recursive: true });
+  writeFileSync(
+    join(repo, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+    DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
+  );
+  const home = mkdtempSync(join(root, "home"));
+  const stateDirectory = cloneScopeFor({
+    cwd: repo,
+    hostRoot: join(home, brand.stateDirectoryName),
+    home,
+    brand,
+  }).scope.stateLocation;
+  const sessionSpawns: {
+    readonly file: string;
+    readonly cwd: string;
+    readonly env: Readonly<Record<string, string>>;
+  }[] = [];
+  const spawnRunner: HarnessSpawnRunner = async (file, _args, spawnOptions) => {
+    if (file === "pnpm") {
+      return { stdout: "", stderr: "", status: 0, timedOut: false };
+    }
+    sessionSpawns.push({ file, cwd: spawnOptions.cwd, env: spawnOptions.env });
+    return {
+      stdout: JSON.stringify({
+        session: { id: "session-495" },
+        result: { completion: "complete" },
+      }),
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    };
+  };
+  const credentials: CredentialPort = {
+    resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
+  };
+  const program = createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment: {
+      HOME: home,
+      PATH: process.env.PATH ?? "",
+      HARNESS_MODEL: "synthetic/model-large",
+      HARNESS_SMALL_MODEL: "synthetic/model-small",
+    },
+    cwd: repo,
+    homeDirectory: home,
+    workingName: "delivery-os",
+    processId: process.pid,
+    repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
+    dispatchDelay: async () => {},
+    harnessSpawnRunner: spawnRunner,
+    harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+    credentials,
+    githubTransport: {
+      send: async (request: { readonly url: string }) => {
+        if (request.url.includes("/issues?")) return { status: 200, body: [] };
+        if (request.url.includes("/issues/")) {
+          const number = Number(request.url.match(/issues\/(\d+)/u)?.[1] ?? 0);
+          return {
+            status: 200,
+            body: { number, title: "fixture", state: "open", labels: [] },
+          };
+        }
+        if (request.url.includes("/pulls?")) return { status: 200, body: [] };
+        return { status: 200, body: {} };
+      },
+    },
+  })(brand);
+  const store: StateStorePort = createStateStore(
+    {
+      level: "local",
+      workspaceId: "default",
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    },
+    { driver: "jsonl", edge: createNodeStateEdge() },
+  );
+  let ordinal = 0;
+  const run = async (argv: readonly string[]) => {
+    const out: string[] = [];
+    const streams: CliStreams = {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: () => undefined },
+    };
+    ordinal += 1;
+    const exitCode = await runCli(argv, streams, {
+      brand,
+      clock: { now: () => Date.parse("2026-11-25T12:00:00.000Z") },
+      newRunId: () => `run-gh495-${String(ordinal)}`,
+      secrets: [],
+      program,
+    });
+    const stdout = out.join("").trim();
+    const envelope =
+      stdout.startsWith("{") && stdout.endsWith("}")
+        ? (JSON.parse(stdout) as Record<string, unknown>)
+        : undefined;
+    return { exitCode, envelope };
+  };
+  return {
+    repo,
+    store,
+    run,
+    sessionSpawns,
+    git,
+    dispose: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+describe("GH-495 TC-03 a worktree record recovers a dead CLI's lane and work", () => {
+  test("a fresh dispatch reuses the recorded path with its uncommitted file byte-identical and HEAD unchanged", async () => {
+    const harness = makeRealRepoHarness("resume-record");
+    try {
+      const ref = "GH-495";
+      const path = resolveLaneWorktreePlacement({
+        physicalCheckoutRoot: realpathSync(harness.repo),
+        ref,
+      }).worktreePath;
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
+      writeFileSync(join(path, "wip.txt"), "uncommitted work\n");
+      const wipBefore = readFileSync(join(path, "wip.txt"), "utf8");
+      // The durable record names the worktree; the dead CLI left NO lane record.
+      const appended = appendDispatchLaneWorktree(harness.store, "fence-gh495-tc03", {
+        schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+        ref,
+        repository: "github.com/owner/repo",
+        attemptId: "attempt-gh495-dead",
+        owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
+        harnessKind: "opencode",
+        worktreePath: path,
+        baseRef: "main-tools",
+        recordedAt: "2026-11-25T11:00:00.000Z",
+      });
+      expect(appended.ok).toBe(true);
+      const lanesBefore = readDispatchLanes(harness.store);
+      expect(
+        lanesBefore.ok ? lanesBefore.records.filter((record) => record.ref === ref).length : -1,
+      ).toBe(0);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+      // 0 or 2: the fixture repo may answer `state-unverified`; the WORKTREE and
+      // the preserved work are the proof (as in the delivered F-6 fixtures).
+      expect([0, 2]).toContain(dispatch.exitCode);
+      expect(error?.code).not.toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary ?? "")).not.toContain("worktree-add-refused");
+      // The fresh dispatch spawns in the recorded path.
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+      expect(harness.sessionSpawns[harness.sessionSpawns.length - 1]?.cwd).toBe(path);
+      // The uncommitted file is byte-identical and the HEAD is unchanged.
+      expect(readFileSync(join(path, "wip.txt"), "utf8")).toBe(wipBefore);
+      expect(harness.git(path, ["rev-parse", "HEAD"])).toBe(headBefore);
+      // No second worktree was created.
+      const linked = harness
+        .git(harness.repo, ["worktree", "list", "--porcelain"])
+        .split("\n\n")
+        .filter((block) => block.includes(`worktree ${path}`));
+      expect(linked).toHaveLength(1);
+      // The newest lane-worktree record still names the recorded path.
+      const worktrees = readDispatchLaneWorktrees(harness.store);
+      expect(
+        worktrees.ok
+          ? latestDispatchLaneWorktreeFor(worktrees.records, ref)?.worktreePath
+          : undefined,
+      ).toBe(path);
     } finally {
       harness.dispose();
     }
