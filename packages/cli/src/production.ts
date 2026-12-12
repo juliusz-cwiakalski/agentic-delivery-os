@@ -6381,23 +6381,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
       if (requested.status === "unreadable") return undefined;
       const lanes = readDispatchLanes(store);
-      const worktreeOf = (ref: string): string | undefined => {
+      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
         if (!lanes.ok) return undefined;
-        let found: string | undefined;
+        let found: { readonly worktreePath?: string } | undefined;
         for (const record of lanes.records) {
-          if (record.ref === ref) found = record.worktreePath;
+          if (record.ref === ref) found = record;
         }
         return found;
       };
       return {
         requestedScope: requested.scope,
-        // A live lane's scope is read from its recorded worktree only; a lane
-        // with no recorded worktree (still provisioning) or whose worktree is
-        // gone is unreadable and fails admission closed (RFIND-22).
+        // A live lane with no record yet (still provisioning) or whose recorded
+        // worktree is gone is unreadable and fails admission closed; an
+        // in-checkout lane reads the invoking checkout (RFIND-22).
         live: live.map((lease) =>
           readLiveDeclaredScope({
             ref: lease.ref,
-            worktree: worktreeOf(lease.ref),
+            lane: laneOf(lease.ref),
+            checkoutRoot: cwd,
             fs: notesFs,
           }),
         ),

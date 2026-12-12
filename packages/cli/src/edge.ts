@@ -1134,21 +1134,27 @@ export const readDeclaredScopePaths = (
 
 /**
  * Resolve one live lane's declared scope before the fence (GH-472 AC-03;
- * RFIND-22). A live lane with no recorded worktree, or whose recorded worktree
- * is absent on disk, is `unreadable`: the reader never falls back to the
- * invoking checkout and reports an empty prep scope. A readable worktree with no
- * contract and no plan is a still-pre-contract prep lane and resolves empty.
+ * RFIND-22). A live lane with no `dispatch.lane` record yet (a lease held only
+ * through provisioning) or whose recorded worktree is absent on disk is
+ * `unreadable`: the reader fails closed rather than reading the requesting
+ * checkout as if it were the live lane. An in-checkout lane (a record with no
+ * worktree) reads the invoking checkout; a readable source with no contract and
+ * no plan is a still-pre-contract prep lane and resolves empty.
  */
 export const readLiveDeclaredScope = (input: {
   readonly ref: string;
-  readonly worktree: string | undefined;
+  readonly lane: { readonly worktreePath?: string } | undefined;
+  /** The invoking checkout: the source root for an in-checkout lane. */
+  readonly checkoutRoot: string;
   readonly fs: PmNotesFileSystemFacts;
 }): QueueLiveDeclaredScope => {
-  const { ref, worktree, fs } = input;
-  if (worktree === undefined || worktree.length === 0 || !fs.exists(worktree)) {
+  const { ref, lane, checkoutRoot, fs } = input;
+  if (lane === undefined) return { ref, status: "unreadable" };
+  const sourceRoot = lane.worktreePath ?? checkoutRoot;
+  if (sourceRoot.length === 0 || !fs.exists(sourceRoot)) {
     return { ref, status: "unreadable" };
   }
-  const read = readDeclaredScopePaths({ changesDirectory: `${worktree}/doc/changes`, fs }, ref);
+  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);
   return read.status === "resolved"
     ? { ref, status: "resolved", scope: read.scope }
     : { ref, status: "unreadable" };

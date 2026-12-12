@@ -411,7 +411,8 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
 
       const liveScope = readLiveDeclaredScope({
         ref: "GH-210",
-        worktree: join(root, "gone-worktree"),
+        lane: { worktreePath: join(root, "gone-worktree") },
+        checkoutRoot: root,
         fs: nodePmNotesFileSystemFacts(),
       });
       expect(liveScope.status).toBe("unreadable");
@@ -434,7 +435,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     }
   });
 
-  test("a live lane with no recorded worktree is unreadable and refuses the claim", () => {
+  test("a live lane with no lane record yet is unreadable and refuses the claim", () => {
     const fixture = makeAuditStore("gh472-overlap-no-worktree");
     seed(fixture.store, "GH-212");
     seed(fixture.store, "GH-213");
@@ -442,7 +443,8 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
 
     const liveScope = readLiveDeclaredScope({
       ref: "GH-212",
-      worktree: undefined,
+      lane: undefined,
+      checkoutRoot: process.cwd(),
       fs: nodePmNotesFileSystemFacts(),
     });
     expect(liveScope.status).toBe("unreadable");
@@ -466,7 +468,8 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
       mkdirSync(join(worktree, "doc", "changes"), { recursive: true });
       const liveScope = readLiveDeclaredScope({
         ref: "GH-214",
-        worktree,
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
         fs: nodePmNotesFileSystemFacts(),
       });
       expect(liveScope.status).toBe("resolved");
@@ -486,6 +489,23 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
         },
       });
       expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an in-checkout lane with no contract or plan reads the checkout and is prep-empty", () => {
+    const root = makeTempRoot("gh472-overlap-in-checkout");
+    try {
+      mkdirSync(join(root, "doc", "changes"), { recursive: true });
+      const liveScope = readLiveDeclaredScope({
+        ref: "GH-216",
+        lane: {},
+        checkoutRoot: root,
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(liveScope.status).toBe("resolved");
+      if (liveScope.status === "resolved") expect(liveScope.scope).toEqual({});
     } finally {
       removeRoot(root);
     }
