@@ -287,7 +287,11 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
  */
 const extractFenceWait = (
   argv: readonly string[],
-): { readonly argv: readonly string[]; readonly fenceWaitMs?: number; readonly noService: boolean } => {
+): {
+  readonly argv: readonly string[];
+  readonly fenceWaitMs?: number;
+  readonly noService: boolean;
+} => {
   const remaining: string[] = [];
   let fenceWaitMs: number | undefined;
   let noService = false;

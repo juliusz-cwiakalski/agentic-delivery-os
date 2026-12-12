@@ -82,7 +82,9 @@ describe("TC-03 group-commit acknowledgement", () => {
     expect(verification.status).toBe("verified");
     if (verification.status === "verified") {
       expect(verification.records).toHaveLength(sequences.length);
-      expect(verification.records[verification.records.length - 1]?.sequence).toBe(sequences.length);
+      expect(verification.records[verification.records.length - 1]?.sequence).toBe(
+        sequences.length,
+      );
     }
   });
 });

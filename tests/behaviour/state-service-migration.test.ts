@@ -87,10 +87,7 @@ const stubStore = (identity: StateStoreIdentity): StateStorePort => {
   };
 };
 
-const buildComposition = (
-  root: string,
-  hostRoot: string,
-): StateServiceComposition => {
+const buildComposition = (root: string, hostRoot: string): StateServiceComposition => {
   const edge = createNodeServiceEdge();
   const identity: StateStoreIdentity = {
     level: "local",

@@ -33,7 +33,11 @@ import {
   type StateServiceTelemetrySnapshot,
 } from "#contracts";
 import type { StateServiceEngine } from "./engine.js";
-import { completeStateServiceHello, decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
+import {
+  completeStateServiceHello,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+} from "./protocol.js";
 
 /** One committed batch's observable facts the server folds into telemetry. */
 export type StateServiceCommitOutcome = {
@@ -91,7 +95,10 @@ const refusalFrame = (requestId: number, refusal: StateServiceRefusal): StateSer
   refusal,
 });
 
-const refusalReason = (reason: StateServiceRefusal["reason"], detail: string): StateServiceRefusal => ({
+const refusalReason = (
+  reason: StateServiceRefusal["reason"],
+  detail: string,
+): StateServiceRefusal => ({
   reason,
   detail,
 });
@@ -104,9 +111,7 @@ const asBody = (value: unknown): StateJsonValue => value as StateJsonValue;
  * operations (`fence`, `recoverFence`, `readStoreArtifact`, `checkIntegrity`,
  * `verify`) do not.
  */
-const auditedAdminOperation = (
-  operation: StateServiceOperationRequest["operation"],
-): boolean =>
+const auditedAdminOperation = (operation: StateServiceOperationRequest["operation"]): boolean =>
   operation === "replaceDocument" ||
   operation === "repairTornTail" ||
   operation === "salvage" ||
@@ -229,7 +234,10 @@ export const createStateServiceServer = (
       if (guard !== undefined) return guard;
       const engine = ensureEngine(handlers.primaryRoot);
       if (engine === undefined) {
-        return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+        return refusalFrame(
+          requestId,
+          refusalReason("service-unavailable", "the shard is unavailable"),
+        );
       }
       const started = handlers.now();
       const committed = handlers.commit(handlers.primaryRoot, engine, requests);
@@ -270,7 +278,10 @@ export const createStateServiceServer = (
         case "read": {
           const engine = ensureEngine(handlers.primaryRoot);
           if (engine === undefined) {
-            return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+            return refusalFrame(
+              requestId,
+              refusalReason("service-unavailable", "the shard is unavailable"),
+            );
           }
           const keys =
             frame.read.keys ??
@@ -283,7 +294,10 @@ export const createStateServiceServer = (
         case "readRecords": {
           const engine = ensureEngine(handlers.primaryRoot);
           if (engine === undefined) {
-            return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+            return refusalFrame(
+              requestId,
+              refusalReason("service-unavailable", "the shard is unavailable"),
+            );
           }
           const read = engine.readRecordsAt(frame.readRecords.atSeq, frame.readRecords.keyPrefix);
           return read.ok
@@ -293,7 +307,10 @@ export const createStateServiceServer = (
         case "fold": {
           const engine = ensureEngine(handlers.primaryRoot);
           if (engine === undefined) {
-            return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+            return refusalFrame(
+              requestId,
+              refusalReason("service-unavailable", "the shard is unavailable"),
+            );
           }
           const folded = engine.foldAt(frame.fold.atSeq, frame.fold.fold);
           return folded.ok
@@ -307,7 +324,10 @@ export const createStateServiceServer = (
         case "status": {
           const engine = ensureEngine(handlers.primaryRoot);
           if (engine === undefined) {
-            return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+            return refusalFrame(
+              requestId,
+              refusalReason("service-unavailable", "the shard is unavailable"),
+            );
           }
           const status = handlers.status(handlers.primaryRoot, engine);
           return { frame: "response", requestId, operation: "status", body: asBody(status) };
@@ -357,7 +377,10 @@ export const createStateServiceServer = (
         return helloReply(frame.requestId);
       }
       if (frame.frame !== "request") {
-        return refusalFrame(lastRequestId + 1, refusalReason("frame-malformed", "only requests are accepted"));
+        return refusalFrame(
+          lastRequestId + 1,
+          refusalReason("frame-malformed", "only requests are accepted"),
+        );
       }
       if (!helloDone || client === undefined) {
         return refusalFrame(

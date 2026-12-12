@@ -263,8 +263,7 @@ export const buildServiceBackend = (input: {
         snapshotPath,
         encodeStateServiceSnapshot(engine.snapshot()),
       ),
-    recordTelemetry: (snapshot) =>
-      input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
+    recordTelemetry: (snapshot) => input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
     audit: (entry) => input.edge.appendLine(auditPath, JSON.stringify(entry)),
   });
   return {

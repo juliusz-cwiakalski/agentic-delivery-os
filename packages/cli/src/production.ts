@@ -38,7 +38,11 @@ import {
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
-import { createNodeServiceEdge, createNodeServiceClientTransport, createNodeServiceTransport } from "@delivery-os/adapters/service";
+import {
+  createNodeServiceEdge,
+  createNodeServiceClientTransport,
+  createNodeServiceTransport,
+} from "@delivery-os/adapters/service";
 import {
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
@@ -822,22 +826,23 @@ export const composeProductionStateStore = (
     processStartMs: facts.processStartMs,
     buildId: facts.buildId,
   };
-  const serviceTransport = serviceLockLive && !facts.noService
-    ? (() => {
-        try {
-          return (
-            facts.serviceClientTransport?.() ??
-            createNodeServiceClientTransport({
-              root: facts.hostRoot,
-              socketPath: serviceSocketPath,
-              environment: facts.environment,
-            })
-          );
-        } catch {
-          return undefined;
-        }
-      })()
-    : undefined;
+  const serviceTransport =
+    serviceLockLive && !facts.noService
+      ? (() => {
+          try {
+            return (
+              facts.serviceClientTransport?.() ??
+              createNodeServiceClientTransport({
+                root: facts.hostRoot,
+                socketPath: serviceSocketPath,
+                environment: facts.environment,
+              })
+            );
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
   const probe =
     serviceTransport === undefined
       ? undefined
@@ -1485,20 +1490,16 @@ const withWarning = (result: unknown, warning: string): unknown => {
 };
 
 /**
- * Mark the invoking store as used on its first operation, so the offline
- * fallback warning is attached only to a command that actually reads or writes
- * state (GH-489 AC-06). A command that never touches the store prints nothing.
+ * Mark the invoking store as written on its first write operation, so the
+ * offline fallback warning is attached only to a command that falls back to the
+ * file path for a state WRITE (TDR-0090 D6: a read falls back with no warning,
+ * a write prints one line). A read, a fence status, an integrity read, or a
+ * command that never touches the store prints nothing.
  */
 const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
   identity: store.identity,
-  read: (request) => {
-    mark();
-    return store.read(request);
-  },
-  readRecords: (prefix) => {
-    mark();
-    return store.readRecords(prefix);
-  },
+  read: (request) => store.read(request),
+  readRecords: (prefix) => store.readRecords(prefix),
   append: (handle, request) => {
     mark();
     return store.append(handle, request);
@@ -1506,9 +1507,14 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
   ...(store.appendBatch === undefined
     ? {}
     : {
-        appendBatch: (handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0], requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1]) => {
+        appendBatch: (
+          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+        ) => {
           mark();
-          return store.appendBatch?.(handle, requests) as ReturnType<NonNullable<StateStorePort["appendBatch"]>>;
+          return store.appendBatch?.(handle, requests) as ReturnType<
+            NonNullable<StateStorePort["appendBatch"]>
+          >;
         },
       }),
   replaceDocument: (handle, request) => {
@@ -1523,18 +1529,12 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
     mark();
     return store.releaseFence(handle);
   },
-  fenceStatus: () => {
-    mark();
-    return store.fenceStatus();
-  },
+  fenceStatus: () => store.fenceStatus(),
   recoverFence: (token) => {
     mark();
     return store.recoverFence(token);
   },
-  checkIntegrity: () => {
-    mark();
-    return store.checkIntegrity();
-  },
+  checkIntegrity: () => store.checkIntegrity(),
   repairTornTail: () => {
     mark();
     return store.repairTornTail();
@@ -1543,10 +1543,7 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
     mark();
     return store.salvage(handle);
   },
-  readStoreArtifact: (request) => {
-    mark();
-    return store.readStoreArtifact(request);
-  },
+  readStoreArtifact: (request) => store.readStoreArtifact(request),
   ensureStoreArtifact: (request) => {
     mark();
     return store.ensureStoreArtifact(request);
@@ -3296,12 +3293,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const serviceDecision = serviceComposition.decision;
     const openedStore = serviceComposition.store;
     let stateStoreUsed = false;
-    const store = trackStateStore(
-      facts.stateStoreWrap?.(openedStore) ?? openedStore,
-      () => {
-        stateStoreUsed = true;
-      },
-    );
+    const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
+      stateStoreUsed = true;
+    });
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.

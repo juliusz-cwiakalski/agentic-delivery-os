@@ -68,9 +68,9 @@ describe("TC-14 the live-service client routes every port method", () => {
 
     expect(client.read({ requiredKeys: ["missing-key"] }).ok).toBe(false);
     expect(client.readRecords("shard").ok).toBe(true);
-    expect(client.append(handle, { kind: "park", recordKey: "shard:1", payload: { v: 1 } }).ok).toBe(
-      true,
-    );
+    expect(
+      client.append(handle, { kind: "park", recordKey: "shard:1", payload: { v: 1 } }).ok,
+    ).toBe(true);
     expect(
       client.append(handle, {
         kind: "park",
@@ -103,9 +103,7 @@ describe("TC-14 the live-service client routes every port method", () => {
         guardKinds: [],
       }).ok,
     ).toBe(false);
-    expect(
-      client.replaceDocument(handle, { name: "documents.json", content: {} }).ok,
-    ).toBe(false);
+    expect(client.replaceDocument(handle, { name: "documents.json", content: {} }).ok).toBe(false);
 
     for (const operation of [
       "fence",
@@ -162,7 +160,12 @@ describe("TC-14 the live-service client routes every port method", () => {
       mkdirSync(home, { recursive: true });
       const brand = SYNTHETIC_BRAND;
       // Resolve the roots once with no live lock.
-      const initial = composeServeState({ brand, environment: { HOME: home }, cwd, homeDirectory: home });
+      const initial = composeServeState({
+        brand,
+        environment: { HOME: home },
+        cwd,
+        homeDirectory: home,
+      });
       expect(initial.ok).toBe(true);
       if (!initial.ok) throw new Error("initial composition failed");
       const roots = initial.roots;

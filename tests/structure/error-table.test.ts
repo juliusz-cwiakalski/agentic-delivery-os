@@ -2407,10 +2407,7 @@ describe("TC-EVT-072 the events kind and its three identities", () => {
     const gh426Additive = new Set(["dispatch.resume-not-started"]);
     // GH-489 adds the two state-service refusal rows; they are declared
     // additive and the captured baseline is never edited for them.
-    const gh489Additive = new Set([
-      "state.service.unavailable",
-      "state.service.at-seq",
-    ]);
+    const gh489Additive = new Set(["state.service.unavailable", "state.service.at-seq"]);
     const delivered = entries
       .filter(
         (entry) =>

@@ -63,11 +63,15 @@ type Result<T> = { readonly data: T } | Failure;
 
 /** The injected `state service` runtime the handlers call. */
 export type StateServiceCommandRuntime = {
-  readonly start: (input: { readonly foreground: boolean }) => Promise<Result<StateServiceStartData>>;
+  readonly start: (input: {
+    readonly foreground: boolean;
+  }) => Promise<Result<StateServiceStartData>>;
   readonly stop: () => Promise<Result<StateServiceStopData>>;
   readonly status: () => Promise<Result<StateServiceStatusData>>;
   readonly stats: () => Promise<Result<StateServiceStatsData>>;
-  readonly migrate: (input: { readonly dryRun: boolean }) => Promise<Result<StateServiceMigrateData>>;
+  readonly migrate: (input: {
+    readonly dryRun: boolean;
+  }) => Promise<Result<StateServiceMigrateData>>;
 };
 
 const invocationFailure = (summary: string): Failure => ({

@@ -166,7 +166,13 @@ export const createStateServiceGroupCommitWriter = (
       const outcome = outcomes[index];
       if (outcome === undefined || outcome.replayed) continue;
       records.push(
-        buildRecord(request.kind, request.recordKey, outcome.sequence, request.payload, schemaVersion),
+        buildRecord(
+          request.kind,
+          request.recordKey,
+          outcome.sequence,
+          request.payload,
+          schemaVersion,
+        ),
       );
     }
 
@@ -229,10 +235,7 @@ const parseIndexByPrefix = (value: unknown): Record<string, string[]> | undefine
   return parsed;
 };
 
-const parseSnapshotRecords = (
-  value: unknown,
-  schemaVersion: string,
-): StateRecord[] | undefined => {
+const parseSnapshotRecords = (value: unknown, schemaVersion: string): StateRecord[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const records: StateRecord[] = [];
   for (const [index, entry] of value.entries()) {
@@ -474,8 +477,7 @@ export const loadStateServiceShard = (
     }
     validSuffixText = validSuffixText.slice(0, cut);
   }
-  const suffixLines =
-    validSuffixText.length === 0 ? [] : validSuffixText.slice(0, -1).split("\n");
+  const suffixLines = validSuffixText.length === 0 ? [] : validSuffixText.slice(0, -1).split("\n");
   const suffixRecords: StateRecord[] = [];
   for (const [index, line] of suffixLines.entries()) {
     const position = baseSeq + index + 1;

@@ -33,9 +33,7 @@ export const renderStateServiceUnit = (input: StateServiceUnitInput): string =>
     "[Service]",
     "Type=simple",
     `ExecStart=${input.binary} state service start --foreground`,
-    ...(input.workingDirectory === undefined
-      ? []
-      : [`WorkingDirectory=${input.workingDirectory}`]),
+    ...(input.workingDirectory === undefined ? [] : [`WorkingDirectory=${input.workingDirectory}`]),
     `Environment=${input.environmentName}=${input.stateDirectory}`,
     "Restart=on-failure",
     "KillMode=process",
@@ -46,5 +44,4 @@ export const renderStateServiceUnit = (input: StateServiceUnitInput): string =>
   ].join("\n");
 
 /** The stable, secret-free unit name for one host state root. */
-export const stateServiceUnitName = (binaryName: string): string =>
-  `${binaryName}-state.service`;
+export const stateServiceUnitName = (binaryName: string): string => `${binaryName}-state.service`;

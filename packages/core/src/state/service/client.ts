@@ -111,10 +111,7 @@ const codeOfRefusal = (refusal: StateServiceRefusal): StateFailureCode => {
 const asFailure = (identity: StateStoreIdentity, refusal: StateServiceRefusal): StateFailure =>
   failure(identity, codeOfRefusal(refusal));
 
-const evidenceFor = (
-  identity: StateStoreIdentity,
-  recordCount: number,
-): StateReadEvidence => ({
+const evidenceFor = (identity: StateStoreIdentity, recordCount: number): StateReadEvidence => ({
   storePath: identity.stateDirectory,
   verification: ["framing", "sequence", "checksum"],
   verifiedEmpty: recordCount === 0,
@@ -181,10 +178,7 @@ export const createStateServiceClient = (
     return { helloId, requestId };
   };
 
-  const exchangeOnce = (
-    request: StateServiceOperationRequest,
-    ids: RequestIds,
-  ): Reply => {
+  const exchangeOnce = (request: StateServiceOperationRequest, ids: RequestIds): Reply => {
     const hello: StateServiceHelloFrame = {
       frame: "hello",
       requestId: ids.helloId,
@@ -252,7 +246,8 @@ export const createStateServiceClient = (
   ): StateResult<StateJsonValue> => {
     try {
       const reply = call(request, options);
-      if (reply.frame === "refusal") return { ok: false, error: asFailure(identity, reply.refusal) };
+      if (reply.frame === "refusal")
+        return { ok: false, error: asFailure(identity, reply.refusal) };
       return { ok: true, value: reply.body };
     } catch (error) {
       return { ok: false, error: thrown(error) };
@@ -280,8 +275,7 @@ export const createStateServiceClient = (
     return pinnedSeq;
   };
 
-  const evidence = (seq: number): StateReadEvidence =>
-    evidenceFor(identity, recordCount ?? seq);
+  const evidence = (seq: number): StateReadEvidence => evidenceFor(identity, recordCount ?? seq);
 
   const foldAt = (
     fold: StateServiceFoldKind,
@@ -300,14 +294,20 @@ export const createStateServiceClient = (
     const body = result.value as unknown as StateServiceReadOutcome;
     pinnedSeq = body.seq;
     if (body.missing.length > 0) {
-      return { ok: false, error: failure(identity, "state.keys.missing", { missingKeys: body.missing }) };
+      return {
+        ok: false,
+        error: failure(identity, "state.keys.missing", { missingKeys: body.missing }),
+      };
     }
     return { ok: true, value: { values: body.values, evidence: evidence(body.seq) } };
   };
 
   const readRecords = (
     prefix?: string,
-  ): StateResult<{ readonly records: readonly StateRecord[]; readonly evidence: StateReadEvidence }> => {
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
     const atSeq = ensureSeq();
     const result = query({
       operation: "readRecords",
@@ -332,8 +332,10 @@ export const createStateServiceClient = (
     };
   };
 
-  const append = (_handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome> =>
-    applyOne(request);
+  const append = (
+    _handle: StateFenceHandle,
+    request: StateAppendRequest,
+  ): StateResult<StateAppendOutcome> => applyOne(request);
 
   const appendBatch = (
     _handle: StateFenceHandle,
@@ -341,13 +343,19 @@ export const createStateServiceClient = (
   ): StateResult<readonly StateAppendOutcome[]> => {
     const result = query({ operation: "appendBatch", appendBatch: { requests } }, { retry: true });
     if (!result.ok) return result;
-    const body = result.value as unknown as { readonly outcomes: readonly StateServiceAppendOutcome[] };
+    const body = result.value as unknown as {
+      readonly outcomes: readonly StateServiceAppendOutcome[];
+    };
     const outcomes = body.outcomes ?? [];
     const landed: StateAppendOutcome[] = [];
     for (const outcome of outcomes) {
       pinnedSeq = Math.max(pinnedSeq ?? 0, outcome.sequence);
       recordCount = (recordCount ?? 0) + (outcome.replayed ? 0 : 1);
-      landed.push({ sequence: outcome.sequence, checksum: outcome.checksum, path: identity.stateDirectory });
+      landed.push({
+        sequence: outcome.sequence,
+        checksum: outcome.checksum,
+        path: identity.stateDirectory,
+      });
     }
     return { ok: true, value: landed };
   };
@@ -422,7 +430,8 @@ export const createStateServiceClient = (
       readonly path?: string;
     };
     if (body.status === "torn") {
-      const code = body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
+      const code =
+        body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
       return {
         ok: false,
         error: failure(identity, code, {

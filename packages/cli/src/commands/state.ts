@@ -381,8 +381,6 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
     if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
-    return invocationFailure(
-      "state requires: service, repair, migrate, apply, verify",
-    );
+    return invocationFailure("state requires: service, repair, migrate, apply, verify");
   },
 });

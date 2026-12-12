@@ -36,7 +36,10 @@ import {
   readCheckoutIdentity,
   readRepositoryFacts,
 } from "@delivery-os/adapters/repo";
-import { createNodeServiceClientTransport, createNodeServiceEdge } from "@delivery-os/adapters/service";
+import {
+  createNodeServiceClientTransport,
+  createNodeServiceEdge,
+} from "@delivery-os/adapters/service";
 import {
   createStateServiceClient,
   createUnavailableStateStore,

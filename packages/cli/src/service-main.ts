@@ -140,18 +140,24 @@ const adminOperation = (
     }
     case "recoverFence": {
       const recovered = store.recoverFence(request.fence.token ?? composition.newToken());
-      return recovered.ok ? { ok: true, value: asJson(recovered.value) } : adminFailure(recovered.error.code);
+      return recovered.ok
+        ? { ok: true, value: asJson(recovered.value) }
+        : adminFailure(recovered.error.code);
     }
     case "readStoreArtifact": {
       const artifact = store.readStoreArtifact({ name: request.artifact.name });
-      return artifact.ok ? { ok: true, value: asJson(artifact.value) } : adminFailure(artifact.error.code);
+      return artifact.ok
+        ? { ok: true, value: asJson(artifact.value) }
+        : adminFailure(artifact.error.code);
     }
     case "ensureStoreArtifact": {
       // The wire request carries no create callback; PH-02 serves the read form
       // and a later phase composes the get-or-create. A declared, non-writing
       // outcome is returned rather than a silent local write.
       const artifact = store.readStoreArtifact({ name: request.artifact.name });
-      return artifact.ok ? { ok: true, value: asJson(artifact.value) } : adminFailure(artifact.error.code);
+      return artifact.ok
+        ? { ok: true, value: asJson(artifact.value) }
+        : adminFailure(artifact.error.code);
     }
     case "replaceDocument": {
       const fence = store.acquireFence(composition.newToken());
@@ -161,7 +167,9 @@ const adminOperation = (
           name: request.document.name,
           content: request.document.content,
         });
-        return replaced.ok ? { ok: true, value: asJson(replaced.value) } : adminFailure(replaced.error.code);
+        return replaced.ok
+          ? { ok: true, value: asJson(replaced.value) }
+          : adminFailure(replaced.error.code);
       } finally {
         store.releaseFence(fence.value.handle);
       }
@@ -259,10 +267,7 @@ type MigrationOutcome =
  * resumes on the next call; a snapshot whose (seq, byteLength, lastChecksum)
  * already matches the ledger writes nothing and reports `already-current`.
  */
-const migrateShard = (
-  composition: StateServiceComposition,
-  dryRun: boolean,
-): MigrationOutcome => {
+const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
   const ledgerText = edge.exists(composition.ledgerPath)
     ? (edge.readText(composition.ledgerPath) ?? "")
@@ -327,7 +332,10 @@ const migrateShard = (
 const runForeground = async (
   composition: StateServiceComposition,
 ): Promise<
-  | { readonly ok: true; readonly shards: readonly { readonly root: string; readonly seq: number }[] }
+  | {
+      readonly ok: true;
+      readonly shards: readonly { readonly root: string; readonly seq: number }[];
+    }
   | { readonly ok: false; readonly code: string; readonly summary: string }
 > => {
   const edge = composition.edge;
@@ -491,7 +499,9 @@ export const createStateServiceRuntime = (
         statusFrame !== undefined && statusFrame.frame === "response"
           ? [
               {
-                root: String((statusFrame.body as { root?: unknown }).root ?? composition.primaryRoot),
+                root: String(
+                  (statusFrame.body as { root?: unknown }).root ?? composition.primaryRoot,
+                ),
                 seq: Number((statusFrame.body as { seq?: unknown }).seq ?? 0),
               },
             ]
@@ -529,7 +539,10 @@ export const createStateServiceRuntime = (
         }
       }
       const text = composition.edge.readText(composition.telemetryPath);
-      const lastLine = text?.split("\n").filter((line) => line.length > 0).at(-1);
+      const lastLine = text
+        ?.split("\n")
+        .filter((line) => line.length > 0)
+        .at(-1);
       if (lastLine !== undefined) {
         try {
           const parsed = JSON.parse(lastLine) as Partial<StateServiceTelemetrySnapshot>;

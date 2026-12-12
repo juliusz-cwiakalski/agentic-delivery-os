@@ -61,11 +61,7 @@ const removal = (ref: string, sequence: number): StateRecord =>
     recordedAt: "2026-01-01T00:00:01.000Z",
   });
 
-const lease = (
-  ref: string,
-  operation: "acquired" | "released",
-  sequence: number,
-): StateRecord =>
+const lease = (ref: string, operation: "acquired" | "released", sequence: number): StateRecord =>
   record("queue.lease", `queue.leases:${REPO}#${ref}`, sequence, {
     schema: QUEUE_LEASE_SCHEMA,
     leaseId: `${REPO}#holder@2026-01-01T00:00:00.000Z`,
@@ -163,7 +159,12 @@ describe("TC-15 service folds at the pinned sequence", () => {
     // The full shard: GH-C removed, GH-B lease released, GH-B park withdrawn.
     const queue = engine.foldAt(current, "queue");
     expect(queue.ok).toBe(true);
-    if (queue.ok) expect(queue.value).toEqual({ seq: current, fold: "queue", value: { refs: ["GH-A", "GH-B"] } });
+    if (queue.ok)
+      expect(queue.value).toEqual({
+        seq: current,
+        fold: "queue",
+        value: { refs: ["GH-A", "GH-B"] },
+      });
 
     const leases = engine.foldAt(current, "leases");
     expect(leases.ok).toBe(true);
@@ -209,7 +210,11 @@ describe("TC-15 service folds at the pinned sequence", () => {
   });
 
   test("the client asks the service for each fold and folds none itself", () => {
-    const backend = buildServiceBackend({ edge: createMemoryEdge(), root: ROOT, records: buildShardRecords() });
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: ROOT,
+      records: buildShardRecords(),
+    });
     const operations: string[] = [];
     const transport = createSyncClientTransport(backend.server, {
       onExchange: (bytes) => {

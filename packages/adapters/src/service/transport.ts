@@ -166,9 +166,7 @@ const executableOnPath = (
   return undefined;
 };
 
-const requestRuntime = (
-  environment: Readonly<Record<string, string | undefined>>,
-): string => {
+const requestRuntime = (environment: Readonly<Record<string, string | undefined>>): string => {
   const base = process.execPath.split("/").pop() ?? "";
   if (base === "bun" || base === "node") return process.execPath;
   const found = executableOnPath("bun", environment) ?? executableOnPath("node", environment);

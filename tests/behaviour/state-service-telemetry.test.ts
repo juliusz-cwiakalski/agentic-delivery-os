@@ -53,7 +53,10 @@ describe("TC-11 telemetry", () => {
     expect(stats?.snapshotCadenceFrames).toBe(10_000);
 
     const artifact = edge.text(backend.telemetryPath) ?? "";
-    const lastLine = artifact.split("\n").filter((line) => line.length > 0).at(-1);
+    const lastLine = artifact
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .at(-1);
     expect(lastLine).toBeDefined();
     const recorded = JSON.parse(lastLine ?? "{}") as Record<string, unknown>;
     for (const key of FIVE) {

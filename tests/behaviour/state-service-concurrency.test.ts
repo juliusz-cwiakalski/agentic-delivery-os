@@ -76,7 +76,11 @@ describe("TC-01 twenty concurrent clients", () => {
     // one shard without exposing a fence to a caller.
     for (const client of clients) {
       expect(
-        client.frames().some((frame) => frame.frame === "refusal" && frame.refusal.reason === "service-unavailable"),
+        client
+          .frames()
+          .some(
+            (frame) => frame.frame === "refusal" && frame.refusal.reason === "service-unavailable",
+          ),
       ).toBe(false);
     }
   });

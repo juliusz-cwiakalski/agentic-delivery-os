@@ -11,10 +11,7 @@ import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import { buildRecord, serializeRecord, verifyLedger } from "../../packages/core/src/state/ledger";
-import {
-  createNodeStateEdge,
-  createStateStore,
-} from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 import {
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
@@ -97,8 +94,7 @@ describe("TC-05 ledger audit after service writes", () => {
       const ledgerPath = join(root, "ledger.default.jsonl");
       const first = buildRecord("audit", "audit:1", 1, { ordinal: 1 });
       const second = buildRecord("audit", "audit:2", 2, { ordinal: 2 });
-      const midRecord =
-        serializeRecord(first) + '{"garbage":true}\n' + serializeRecord(second);
+      const midRecord = serializeRecord(first) + '{"garbage":true}\n' + serializeRecord(second);
       edge.writeAt(ledgerPath, 0, encoder.encode(midRecord));
       const before = edge.readText(ledgerPath);
 

@@ -2,10 +2,10 @@
  * TC-06 — the CLI reads and writes with and without the service and never
  * double-writes (GH-489 AC-06, API-6, DEC-04).
  *
- * No live service and `--no-service` use the offline O(1) file path with one
- * warning; a live lock whose socket is unreachable refuses
- * `state.service.unavailable` and lands nothing; a live reachable service routes
- * through the client.
+ * No live service and `--no-service` use the offline O(1) file path: a state
+ * WRITE prints one warning line, a READ is silent (TDR-0090 D6); a live lock
+ * whose socket is unreachable refuses `state.service.unavailable` and lands
+ * nothing; a live reachable service routes through the client.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,10 +14,7 @@ import { composeProductionStateStore } from "../../packages/cli/src/production";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import {
-  createNodeStateEdge,
-  createStateStore,
-} from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 import type {
   StateServiceClientTransportPort,
   StateStoreIdentity,
@@ -62,7 +59,10 @@ const throwingTransport = (): StateServiceClientTransportPort => ({
   },
 });
 
-const withRoots = (label: string, body: (roots: { host: string; cloneRoot: string }) => void): void => {
+const withRoots = (
+  label: string,
+  body: (roots: { host: string; cloneRoot: string }) => void,
+): void => {
   mkdirSync(TMP, { recursive: true });
   const base = mkdtempSync(join(TMP, `gh489-fallback-${label}-`));
   try {
@@ -201,24 +201,35 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
     });
   });
 
-  test("a composed read prints exactly one fallback warning line to stderr", async () => {
+  const fallbackWarningLines = (stderr: string): string[] =>
+    stderr.split("\n").filter((line) => line.includes("no resident state service is live"));
+
+  const composedProgram = async (
+    base: string,
+    command: string,
+  ): Promise<{ program: CommandProgram; brand: typeof SYNTHETIC_BRAND }> => {
+    const cwd = join(base, "checkout");
+    const home = join(base, "home");
+    mkdirSync(join(cwd, ".git"), { recursive: true });
+    mkdirSync(home, { recursive: true });
+    const brand = SYNTHETIC_BRAND;
+    const program = (await createProductionComposer({
+      harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+      environment: { HOME: home, PATH: "/usr/bin:/bin" },
+      cwd,
+      homeDirectory: home,
+      workingName: brand.binaryName,
+      processId: 4242,
+      signalHost: { once: () => undefined, removeListener: () => undefined },
+    })(brand, { command, groupScoped: false })) as CommandProgram;
+    return { program, brand };
+  };
+
+  test("a composed state READ falls back silently, with no warning line", async () => {
     mkdirSync(TMP, { recursive: true });
-    const base = mkdtempSync(join(TMP, "gh489-fallback-cli-"));
+    const base = mkdtempSync(join(TMP, "gh489-fallback-cli-read-"));
     try {
-      const cwd = join(base, "checkout");
-      const home = join(base, "home");
-      mkdirSync(join(cwd, ".git"), { recursive: true });
-      mkdirSync(home, { recursive: true });
-      const brand = SYNTHETIC_BRAND;
-      const program = (await createProductionComposer({
-        harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
-        environment: { HOME: home, PATH: "/usr/bin:/bin" },
-        cwd,
-        homeDirectory: home,
-        workingName: brand.binaryName,
-        processId: 4242,
-        signalHost: { once: () => undefined, removeListener: () => undefined },
-      })(brand, { command: "state", groupScoped: false })) as CommandProgram;
+      const { program, brand } = await composedProgram(base, "state");
       const stdout = bufferSink();
       const stderr = bufferSink();
       const exitCode = await runCli(
@@ -227,16 +238,42 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
         {
           brand,
           clock: { now: () => 1 },
-          newRunId: () => "run-gh489-fallback",
+          newRunId: () => "run-gh489-fallback-read",
           secrets: [],
           program,
         },
       );
       expect(exitCode).toBe(0);
-      const warnings = stderr.value
-        .split("\n")
-        .filter((line) => line.includes("no resident state service is live"));
-      expect(warnings).toHaveLength(1);
+      expect(fallbackWarningLines(stderr.value)).toHaveLength(0);
+      expect(stderr.value).toBe("");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a composed state WRITE fallback prints exactly one warning line to stderr", async () => {
+    mkdirSync(TMP, { recursive: true });
+    const base = mkdtempSync(join(TMP, "gh489-fallback-cli-write-"));
+    try {
+      const { program, brand } = await composedProgram(base, "queue");
+      const stdout = bufferSink();
+      const stderr = bufferSink();
+      const exitCode = await runCli(
+        ["queue", "add", "GH-901", "--json"],
+        { stdout, stderr },
+        {
+          brand,
+          clock: { now: () => 1 },
+          newRunId: () => "run-gh489-fallback-write",
+          secrets: [],
+          program,
+        },
+      );
+      expect(exitCode).toBe(0);
+      expect(fallbackWarningLines(stderr.value)).toHaveLength(1);
+      expect(stderr.value.trim()).toBe(
+        "no resident state service is live: using the offline O(1) file path",
+      );
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

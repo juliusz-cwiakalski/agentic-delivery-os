@@ -190,10 +190,7 @@ export type StateServiceEngine = {
   foldValues(): Readonly<Record<string, StateJsonValue>>;
   indexByPrefix(prefix: string): readonly string[];
   /** Compute one named fold over the records at or before `atSeq` (API-7). */
-  foldAt(
-    atSeq: number,
-    fold: StateServiceFoldKind,
-  ): StateServiceResult<StateServiceFoldOutcome>;
+  foldAt(atSeq: number, fold: StateServiceFoldKind): StateServiceResult<StateServiceFoldOutcome>;
   snapshot(): StateServiceSnapshot;
 };
 
@@ -329,10 +326,7 @@ const foldLeaseRecords = (
 };
 
 /** The park fold: the latest non-withdrawn `queue.park` per ref. */
-const foldParkRecords = (
-  records: readonly StateRecord[],
-  atSeq: number,
-): StateServiceParkFold => {
+const foldParkRecords = (records: readonly StateRecord[], atSeq: number): StateServiceParkFold => {
   const latest = new Map<string, QueueParkRecord>();
   for (const record of recordsUpTo(records, atSeq)) {
     if (record.kind !== QUEUE_PARK_RECORD_KIND) continue;

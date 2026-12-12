@@ -413,18 +413,16 @@ const COMPOSED_PRE_SNAPSHOT: readonly AppendSpec[] = [
   },
 ];
 
-const COMPOSED_TAIL: readonly AppendSpec[] = ["GH-3", "GH-4", "GH-5", "GH-6"].map(
-  (ref) => ({
-    kind: "queue.entry",
-    recordKey: `queue.entries:${ref}`,
-    payload: {
-      schema: "delivery.queue.entry.v1",
-      ref,
-      priority: 100,
-      recordedAt: "2026-01-01T00:00:06Z",
-    },
-  }),
-);
+const COMPOSED_TAIL: readonly AppendSpec[] = ["GH-3", "GH-4", "GH-5", "GH-6"].map((ref) => ({
+  kind: "queue.entry",
+  recordKey: `queue.entries:${ref}`,
+  payload: {
+    schema: "delivery.queue.entry.v1",
+    ref,
+    priority: 100,
+    recordedAt: "2026-01-01T00:00:06Z",
+  },
+}));
 
 const COMPOSED_SEQ = COMPOSED_PRE_SNAPSHOT.length + COMPOSED_TAIL.length;
 
@@ -446,7 +444,10 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
       const writer = createStateServiceGroupCommitWriter(writerEdge, engine);
       const pre = writer.appendBatch({ path: ledgerPath }, COMPOSED_PRE_SNAPSHOT);
       expect(pre.ok).toBe(true);
-      writerEdge.writeSnapshotAtomically(snapshotPath, encodeStateServiceSnapshot(engine.snapshot()));
+      writerEdge.writeSnapshotAtomically(
+        snapshotPath,
+        encodeStateServiceSnapshot(engine.snapshot()),
+      );
       const tail = writer.appendBatch({ path: ledgerPath }, COMPOSED_TAIL);
       expect(tail.ok).toBe(true);
 
@@ -456,7 +457,8 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
       await withTimeout(harness.listening, "composed start listen");
 
       const handler = harness.connectionHandler();
-      if (handler === undefined) throw new Error("the service did not register a connection handler");
+      if (handler === undefined)
+        throw new Error("the service did not register a connection handler");
       const client = openComposedClient(handler);
 
       // readRecords returns the real pre-snapshot kinds, never a synthetic seed.
@@ -468,10 +470,18 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
       expect(records?.length).toBe(COMPOSED_SEQ);
       const kinds = new Set((records ?? []).map((record) => record.kind));
       expect(kinds.has("__snapshot")).toBe(false);
-      for (const kind of ["phase.transition", "queue.entry", "queue.removal", "queue.lease", "queue.park"]) {
+      for (const kind of [
+        "phase.transition",
+        "queue.entry",
+        "queue.removal",
+        "queue.lease",
+        "queue.park",
+      ]) {
         expect(kinds.has(kind)).toBe(true);
       }
-      expect((records ?? []).every((record) => record.schemaVersion === STATE_SCHEMA_VERSION)).toBe(true);
+      expect((records ?? []).every((record) => record.schemaVersion === STATE_SCHEMA_VERSION)).toBe(
+        true,
+      );
 
       // The workflow fold sees the pre-snapshot completion.
       client.request(3, { operation: "fold", fold: { atSeq: COMPOSED_SEQ, fold: "workflow" } });
@@ -568,7 +578,10 @@ describe("TC-04 composed start is snapshot-bounded", () => {
       }
       const written = writer.appendBatch({ path: ledgerPath }, requests);
       if (!written.ok) throw new Error(`large append failed: ${written.detail}`);
-      writerEdge.writeSnapshotAtomically(snapshotPath, encodeStateServiceSnapshot(engine.snapshot()));
+      writerEdge.writeSnapshotAtomically(
+        snapshotPath,
+        encodeStateServiceSnapshot(engine.snapshot()),
+      );
 
       const tailRequests: AppendSpec[] = [];
       for (let ordinal = 1; ordinal <= LARGE_TAIL; ordinal += 1) {
@@ -590,7 +603,8 @@ describe("TC-04 composed start is snapshot-bounded", () => {
       const composedStartMs = performance.now() - startedAt;
 
       const handler = harness.connectionHandler();
-      if (handler === undefined) throw new Error("the service did not register a connection handler");
+      if (handler === undefined)
+        throw new Error("the service did not register a connection handler");
       const client = openComposedClient(handler);
       client.request(2, { operation: "status" });
       const status = replyBody(client, 2) as

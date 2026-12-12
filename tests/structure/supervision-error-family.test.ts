@@ -123,10 +123,7 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
     // GH-489 adds the two state-service refusal rows; they are excluded like
     // the other additive sets so the positional comparison stays against the
     // pre-change capture.
-    const NEW_GH489_CODES = new Set([
-      "state.service.unavailable",
-      "state.service.at-seq",
-    ]);
+    const NEW_GH489_CODES = new Set(["state.service.unavailable", "state.service.at-seq"]);
     const baselineCodes = new Set(baseline.rows.map((row) => row[0]));
     const live = entries.filter(
       (entry) =>
