@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 7
-generatedBy: "contract classify@0.1.0"
+revision: 8
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "A lane is admitted by declared-path overlap rather than by a project-wide repository lease, the lane-sync budget is scoped to the requesting ref, a failed dispatch removes the fresh worktree it created, an orphan lane lease is reconciled, and the state fence recovers a stale holderless lock at acquire time and through a CLI verb while still never stealing a live lock."
+  statement: "A lane is admitted when its declared paths do not overlap a live lane's declared paths rather than by a project-wide repository lease; a claim's declared-scope reads run before the state fence and a live lane with an unreadable scope fails closed; the lane-sync budget is scoped to the requesting ref; acquireFence recovers a held-and-stale fence exactly once and re-checks it at removal so a live fence is never stolen; an operator can read and recover a stale fence through the state family; a failed dispatch removes the fresh worktree it created; and an orphan lease with no queue entry that is stale at its TTL is reconciled."
   docs:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-dispatch-engine.md"
@@ -14,26 +14,28 @@ goal:
     - "doc/spec/features/feature-config-layer.md"
     - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
     - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
   scope:
     in:
-      - "One bounded acquire-time stale-fence recovery inside acquireFence, preserving staleFenceMs and never removing a fence younger than it"
+      - "One bounded acquire-time stale-fence recovery inside acquireFence that re-reads lockState immediately before removal and removes only a fence still held and still stale, preserving staleFenceMs and never removing a fence younger than it"
       - "jaiship state fence status and state fence recover over the invoking store, with the state help entry and reference page updated"
-      - "Declared-path overlap admission in the lane claim: disjoint lanes admit, overlapping lanes refuse queue.lease-conflict naming the shared paths, prep lanes with no declared paths are not blocked, and a live repo-exclusive lease keeps line-A delivery serial"
+      - "Declared-path overlap admission in the lane claim: the composed reader resolves each live lease's (repository, ref) to its lane worktree and reads that ref's contract projection or plan artifact before the fence; disjoint lanes admit, overlapping lanes refuse queue.lease-conflict naming the shared paths, a live lane with an unreadable or invalid scope is treated as potentially overlapping (fail closed), and only a ref with no contract and no plan file at all (a prep lane) reads as empty"
       - "The lane-sync budget scoped to the requesting ref instead of any live ref"
-      - "Best-effort removal of a failed dispatch's freshly created worktree with disclosure, and the bounded orphan-lease reconcile exposed as queue reconcile --leases"
-      - "Tests and the current-truth spec, command-reference and release artifacts for the delivered behavior"
+      - "Best-effort removal of a failed dispatch's freshly created worktree with disclosure from the provisioning fact the failure result carries, and the bounded orphan-lease reconcile exposed as queue reconcile --leases, which releases only a lease with no queue entry that is stale at or beyond its TTL or has no live lane record"
+      - "Truthful lane serialization: two lanes whose declared scopes overlap serialize, a live repo-exclusive operator or daemon lease refuses every lane, and a worktree-scope dispatch lane lease is not repo-exclusive and does not by itself serialize line-A delivery"
+      - "Tests, an acceptance-author red set, characterization pins, a fence concurrency rehearsal and the current-truth spec, command-reference and release artifacts for the delivered behavior"
     interfaces:
-      - {id: "API-1", surface: "StateStorePort.acquireFence", impact: "modified", contract: "makes exactly one stale-fence recovery attempt inside the bounded acquire loop when the observed fence is held and stale; a fence younger than staleFenceMs is never removed, and the delivered wait bound, attempts and state.lock.busy envelope are unchanged"}
+      - {id: "API-1", surface: "StateStorePort.acquireFence", impact: "modified", contract: "makes exactly one stale-fence recovery attempt inside the bounded acquire loop when the observed fence is held and stale, re-reads lockState immediately before removal and removes only when still held and stale (the same guarded predicate recoverFence applies), then falls through to the create attempt so a --no-wait (one attempt) call performs one recovery and one acquire attempt in the same call; a fence younger than staleFenceMs is never removed and the wait bound, attempts and state.lock.busy envelope are unchanged"}
       - {id: "API-2", surface: "jaiship state fence status|recover", impact: "added", contract: "reads the invoking store's fence (held, stale, token) without writing, or clears exactly a stale fence and reports its previous token; a live fence refuses state.lock.busy and is untouched"}
-      - {id: "API-3", surface: "claimQueueLease lane admission", impact: "modified", contract: "accepts an optional declared-scope reader; when supplied, refuses queue.lease-conflict only for an overlapping live lane (or a live repo-exclusive lease) and admits disjoint lanes independent of the numeric cap; without a scope reader the delivered cap admission is unchanged"}
-      - {id: "API-4", surface: "claimDispatchLease", impact: "modified", contract: "passes the composed declared-scope reader through to claimQueueLease; the claim still uses holder dispatch, no-renewal and the lane policy"}
-      - {id: "API-5", surface: "jaiship queue reconcile --leases", impact: "added", contract: "releases each live lease whose ref has no queue entry under one fence, retaining a lease whose ref still has an entry, reporting the released refs and converging to a no-op on a second run"}
-      - {id: "API-6", surface: "DispatchWorktreeProvisioning", impact: "modified", contract: "the worktree success arm carries an additive created fact distinguishing a worktree this attempt created from a reused one; absent reads as not created"}
-      - {id: "API-7", surface: "dispatch failure cleanup", impact: "added", contract: "after runDispatch returns a failure, the CLI composition best-effort removes only a worktree this attempt created fresh, through the dirty-worktree-refusing removeWorktree seam, and appends the removal or refusal to the error summary"}
-      - {id: "API-8", surface: "current-truth state, dispatch, queue and config specifications", impact: "modified", contract: "states acquire-time stale recovery and the fence verbs, declared-path overlap admission with the retained repo-exclusive serialization, the per-ref sync budget, dispatch cleanup and orphan-lease reconcile"}
+      - {id: "API-3", surface: "claimQueueLease lane admission", impact: "modified", contract: "accepts an optional declared-scope input carrying each live lane's resolved paths; when supplied, refuses queue.lease-conflict only for an overlapping live lane (or a live repo-exclusive lease), admits disjoint lanes independent of the numeric cap, treats a live lane whose contract or plan is unreadable or invalid as potentially overlapping (fail closed), and reads only a ref with no contract and no plan file at all as empty; without a scope input the delivered cap admission is unchanged"}
+      - {id: "API-4", surface: "claimDispatchLease and the composed live-scope reader", impact: "modified", contract: "claimDispatchLease passes the composed declared-scope input through to claimQueueLease; before the fence the reader resolves each live lease's (repository, ref) to the lane's recorded worktree and reads that ref's contract projection or plan artifact, then the claim reads the live leases and runs the pure computePlanOverlap comparisons inside the fence; the claim still uses holder dispatch, no-renewal and the lane policy"}
+      - {id: "API-5", surface: "jaiship queue reconcile --leases", impact: "added", contract: "releases each lease that has no queue entry AND is stale at or beyond its TTL or whose ref has no live lane record, under one fence, retaining a lease whose ref still has an entry or whose lane is live and whose lease is not stale; reports the released refs and converges to a no-op on a second run; the combined --ref with --leases form is refused input.value.rejected"}
+      - {id: "API-6", surface: "DispatchWorktreeProvisioning and DispatchRunResult", impact: "modified", contract: "the worktree success arm carries an additive created fact distinguishing a worktree this attempt created from a reused one, absent reads as not created; runDispatch's failure result carries the additive provisioning fact (path and created) when provisioning succeeded before the failure"}
+      - {id: "API-7", surface: "dispatch failure cleanup", impact: "added", contract: "after runDispatch returns a failure, the CLI composition reads the failure result's provisioning fact and best-effort removes only a worktree this attempt created fresh, through the dirty-worktree-refusing removeWorktree seam, and appends the removal or refusal to the error summary"}
+      - {id: "API-8", surface: "current-truth state, dispatch, queue and config specifications and command pages", impact: "modified", contract: "states acquire-time stale recovery with the removal-time re-check and the fence verbs, declared-path overlap admission with the live-scope source and the fail-closed rule, the per-ref sync budget, the dispatch worktree cleanup on the dispatch page, the orphan-lease reconcile bounds and the truthful line-A serialization"}
   nonGoals:
     - {id: "NG-01", statement: "No merge re-land; #493 owns it"}
-    - {id: "NG-02", statement: "No dispatch lifecycle change for a dead CLI with no lane record or a park at the server edge; #495 owns that class"}
+    - {id: "NG-02", statement: "No dispatch lifecycle change for a dead CLI that leaves a running session, or a park at the server edge; #495 owns that class. The orphan-lease sweep releases only a no-entry lease that is stale at its TTL or has no live lane record"}
     - {id: "NG-03", statement: "No contract delivery metadata; #496 owns it"}
     - {id: "NG-04", statement: "No state service, daemon or service TDR; #486/#489 own the state service and packages/core/src/state/service/** is absent from this base"}
     - {id: "NG-05", statement: "No prep-wave dispatcher and no queue plan --overlap ordering command; #497 owns both"}
