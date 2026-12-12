@@ -413,7 +413,12 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     return resolved.value;
   })();
 
-  const runThroughEntrypoint = async (label: string, current: boolean, json: boolean) => {
+  const runThroughEntrypoint = async (
+    label: string,
+    current: boolean,
+    json: boolean,
+    withPrior: boolean = current,
+  ) => {
     const root = makeTempRoot(`gh374-notice-${label}`);
     const checkout = join(root, "checkout");
     const home = join(root, "home");
@@ -423,7 +428,7 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     const directory = current ? brand.configDirectoryName : ".delivery-os";
     mkdirSync(join(checkout, directory), { recursive: true });
     writeFileSync(join(checkout, directory, "config.yaml"), REAL_CONFIG_TEXT);
-    if (current) {
+    if (withPrior) {
       // The control carries BOTH files so the prior is shadowed, not absent.
       mkdirSync(join(checkout, ".delivery-os"), { recursive: true });
       writeFileSync(join(checkout, ".delivery-os/config.yaml"), REAL_CONFIG_TEXT);
@@ -477,11 +482,18 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     expect(human.stderr.split("prior-identity-fallback: config-read")).toHaveLength(2);
   });
 
-  test("the control checkout with the current directory present emits config-skipped", async () => {
-    const control = await runThroughEntrypoint("current", true, true);
-    expect(control.exitCode).toBe(0);
-    expect(control.stderr).toContain("config-skipped");
-    expect(control.stderr).not.toContain("config-read");
+  test("the control checkout with the current directory present emits config-skipped no more: the both-present tree is silent", async () => {
+    const currentOnly = await runThroughEntrypoint("current-only", true, true, false);
+    const bothPresent = await runThroughEntrypoint("current", true, true, true);
+    expect(currentOnly.exitCode).toBe(0);
+    expect(bothPresent.exitCode).toBe(0);
+    expect(currentOnly.stderr).not.toContain("prior-identity-fallback");
+    expect(bothPresent.stderr).not.toContain("prior-identity-fallback");
+    const decisionOf = (stdout: string): unknown =>
+      asRecord(asRecord(JSON.parse(stdout) as Record<string, unknown>).data).decision;
+    expect(JSON.stringify(decisionOf(bothPresent.stdout))).toBe(
+      JSON.stringify(decisionOf(currentOnly.stdout)),
+    );
   });
 });
 
