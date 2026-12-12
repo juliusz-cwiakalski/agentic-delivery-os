@@ -1,0 +1,28 @@
+{
+  "expectField": "",
+  "expectProperty": "deliveryRequest",
+  "document": {
+    "schemaVersion": "change.contract.v1",
+    "changeRef": "GH-997",
+    "revision": 1,
+    "generatedBy": "contract set@0.1.0",
+    "title": "A delivery request without a change type",
+    "kind": "feature",
+    "deliveryRequest": {
+      "title": "feat(GH-997): a request without a type",
+      "description": "The delivery request requires the change type."
+    },
+    "goal": {
+      "statement": "The declared dependency pair is refused.",
+      "docs": "none",
+      "scope": { "in": ["one"], "interfaces": [] },
+      "nonGoals": []
+    },
+    "criteria": [{ "id": "AC-01", "type": "property", "statement": "It is refused." }],
+    "facts": [],
+    "decisions": { "taken": [], "openQuestions": [] },
+    "proofs": { "obligations": [], "tests": [] },
+    "work": { "phases": [] },
+    "flags": { "active": [], "removed": [], "risks": [] }
+  }
+}
