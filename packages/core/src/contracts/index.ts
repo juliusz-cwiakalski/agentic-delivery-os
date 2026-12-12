@@ -1720,6 +1720,9 @@ export {
   HARNESS_VERSION_PROBE_TIMEOUT_MS,
   HARNESS_VERSION_VERDICTS,
   HARNESS_VERSION_WARNINGS,
+  HARNESS_VERSION_WINDOW_MAX_MINORS,
+  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
+  HARNESS_VERSION_WINDOW_ORIGINS,
   HARNESS_VERSION_WINDOW_RULE,
   type HarnessBindingResolutionOutcome,
   type HarnessCapability,
@@ -1782,6 +1785,8 @@ export {
   type HarnessVersionProbeOutcome,
   type HarnessVersionVerdict,
   type HarnessVersionWarning,
+  type HarnessVersionWindow,
+  type HarnessVersionWindowOrigin,
   normalizeStoredHarnessVersion,
 } from "./harness.js";
 // The harness-neutral telemetry vocabulary (GH-233 EVT-1, DM-1): one

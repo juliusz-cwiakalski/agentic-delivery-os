@@ -687,7 +687,10 @@ export type HarnessTerminateResult = {
  * minor line at delivery time plus one previous minor. Applied to the installed
  * `opencode v2.3.2` the value is `2.3` plus `2.2`; the same rule read `2.2` plus
  * `2.1` at intake from `opencode v2.2.5`. Re-evaluate when the harness minor
- * advances. There is no configuration key that widens or narrows it.
+ * advances. This constant stays the authored default: the optional typed
+ * `harness.versionWindow` key replaces the effective window with origin
+ * `configured`, and its absence keeps these minors with origin `shipped`
+ * (GH-480; TDR-0091).
  */
 export const HARNESS_SUPPORTED_VERSION_WINDOW = {
   rule: "current-minor-at-delivery-plus-one-previous-minor",
@@ -697,6 +700,33 @@ export const HARNESS_SUPPORTED_VERSION_WINDOW = {
 /** The window rule in prose, beside its value (DEC-1). */
 export const HARNESS_VERSION_WINDOW_RULE =
   "the current minor line at delivery time plus one previous minor" as const;
+
+/**
+ * The closed origin vocabulary for the effective version window (GH-480;
+ * TDR-0091). `shipped` is the authored default a clone receives; `configured`
+ * is a declared `harness.versionWindow` list.
+ */
+export const HARNESS_VERSION_WINDOW_ORIGINS = ["shipped", "configured"] as const;
+
+export type HarnessVersionWindowOrigin = (typeof HARNESS_VERSION_WINDOW_ORIGINS)[number];
+
+/** The closed grammar one declared window entry must match (TDR-0091 DEC-02). */
+export const HARNESS_VERSION_WINDOW_MINOR_PATTERN = /^[0-9]{1,3}\.[0-9]{1,3}$/;
+
+/** The declared cap on one configured window (TDR-0091 DEC-02). */
+export const HARNESS_VERSION_WINDOW_MAX_MINORS = 16 as const;
+
+/**
+ * The effective version window and the origin it came from (GH-480; TDR-0091).
+ *
+ * Resolved once by the configuration tier: absent, the shipped minors in order
+ * with origin `shipped`; present, the validated declared list with origin
+ * `configured`. The shipped constant is never edited.
+ */
+export type HarnessVersionWindow = {
+  readonly minors: readonly string[];
+  readonly origin: HarnessVersionWindowOrigin;
+};
 
 /** The longest accepted normalized version stamp (TDR-0041's version bound). */
 export const HARNESS_VERSION_MAX_CHARS = 32 as const;
