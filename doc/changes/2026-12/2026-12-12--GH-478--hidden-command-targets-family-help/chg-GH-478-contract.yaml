@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
 changeType: "docs"
@@ -227,7 +227,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Declaring irreversible opens the owner gate for a release note that changes no behaviour.", mitigation: "DEC-01 records why the path source requires it, the changeset is one additive file, and the PM confirms the flag with classify --confirm irreversible --role owner."}
+    - {id: "RSK-02", statement: "The check now imports the CLI help module, so a future runtime dependency inside help.ts would leak into a scripts check.", mitigation: "The module is static data with no runtime composition, the check reads only the entries, and DEC-03 records the boundary."}
+    - {id: "RSK-03", statement: "A phrase can appear in a family for an unrelated reason and satisfy the check without documenting the target.", mitigation: "Each phrase is declared against its own family and its own page, and the two mutations prove removal from either side fails by name."}
+    - {id: "RSK-04", statement: "The specification rows could trip the current-truth phrase table or an identity count.", mitigation: "PH-04 runs the current-truth suite and moves no identity count, and the risk names the two rows it touches."}
+    - {id: "RSK-05", statement: "The M1 pages sit outside the distribution guard, so a marker or wording drift there has no gate.", mitigation: "The pages keep what they carry, add no marker, and their target phrases are gated at PH-03 by the check itself."}
 notes:
   - {name: "classification-correction", readBy: ["pm", "readiness-reviewer"], text: "The classification proposals are nine and only two are carried. The path source decides them: packages/cli/src/help.ts matches packages/**/src/** and the changeset matches .changeset/**, so thin-coverage and irreversible are active. The remaining rows are history-sourced from GH-486, GH-437 and GH-489, which touched the same help file for their own scopes; this change writes no state store, credential, contract schema, protected definition path or adapter surface. The PM confirms the two carried flags with contract classify and corrects every history row with --remove and a reason, so the classification record and this contract agree."}
   - {name: "gate-mechanism", readBy: ["coder", "reviewer"], text: "The check takes an optional help-entries value defaulting to allHelpEntries(), joins each family entry's usage, options and examples, and requires each declared phrase there and in the page pageFor(family) resolves. A target names a family and a phrase, so the failure names both; an unknown family, a missing help phrase and a missing page phrase are three failures of the same shape. Existing checks, their failure strings and the page-root resolution are unchanged, and the check reads no runtime, git, network or state."}
