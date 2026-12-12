@@ -322,3 +322,61 @@ notes:
       worktree-seam 4; dispatch-stop 25; harness-resume-stream 15).
     type: info
     date: "2026-12-12"
+  - text: >-
+      PH-03 landed through S01 (commit aec1d7aa4), S02 (commit 4af28dd02) and S03
+      (commit e4c1481041e913d16429635a376c67629afeb119), each a `jaiship step
+      done` commit. The stop seam now answers a closed absent-session value:
+      `packages/core/src/app/dispatch-peak-pause.ts` declares
+      `DispatchPeakStopAnswer` and parks an absent session with
+      `session-state-not-preserved` under the delivered episode, while an
+      accepted-by-none stop stays `{ confirmed: false }` and appends nothing;
+      `packages/core/src/app/dispatch.ts` carries that answer on
+      `DispatchPeakWatchPorts.stop`; and `packages/cli/src/production.ts`
+      derives it from the terminate facts already returned (nothing matched and
+      nothing reaped is absent; targets reaped with no accepted signal keep the
+      delivered refusal).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 red on the base, captured before S01 with the golden peak scenario
+      (a failing first collection and no matched or reaped target): exit 2,
+      `result: state-unverified`, error `dispatch.state-unverified`, one stop
+      call, zero parks. After S01 the same shape parks once with
+      `session-state-not-preserved`, exactly one episode's stop/parked/park-edge
+      frames and no `resumed`, and the run is not a failed attempt. S02's three
+      cases hold: an absent session parks, a confirmed stop still parks
+      `preserved` with the delivered classification, and an accepted-by-none
+      stop appends no park and keeps `dispatch.state-unverified` (that no-park
+      property stays at the golden-harness seam).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 verify, all exit 0: `pnpm typecheck`; `dispatch-peak-watch` 8 pass /
+      0 fail; `dispatch-peak-production` 2 pass / 0 fail;
+      `dispatch-peak-standing-park` 5 pass / 0 fail; `dispatch-peak-isolation`
+      5 pass / 0 fail. TC-PEAK-019 (production) was the delivered zero-park case
+      and now states the absent-session classification: one `peak-window` park
+      with `preservation: session-state-not-preserved`, the episode fact carrying
+      the same value, and the run not `state-unverified`/`failed`. The
+      production fixture gained the two seams `createProductionComposer` already
+      accepts (`clock`, and a `runCadenceWait` that advances it), so the resume
+      half reaches the effective window end with no real timer; the case's
+      window ends one second past the fixture instant with a five-second buffer
+      so the declared grace fits the derived maximum. This landed after the PM's
+      contract revision 34 added both production paths and PH-03-S03.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-03 landing friction (recorded, environmental). The shared project state
+      store was contended by the parallel dispatch lanes' lease renewals, each
+      holding `fence.default.lock` while it verifies the multi-megabyte ledger,
+      so `step done` refused `commit.atomic-abort` / `state.lock.busy` many
+      times; every refusal rolled back to the baseline HEAD and left the working
+      tree intact, and S01 landed on the ninth attempt. S02 then refused
+      `change.command.not-allowed` (finding RFIND-28) nine times because the
+      cited `production-worktree` suite timed out its five-second real-git cases
+      under a host load average of 13 to 48; run at load 5 the same suite is 26
+      pass / 0 fail, so the refusal is host load, not a phase defect. S02 and S03
+      landed in quiet windows (load below 7, free fence pre-checked).
+    type: retro
+    date: "2026-12-12"
