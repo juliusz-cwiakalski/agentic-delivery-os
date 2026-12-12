@@ -329,11 +329,16 @@ const parsePinnedRecordsRead = (value: unknown): StateServicePinnedRecordsRead |
 
 const parseAppendRequest = (value: unknown): StateAppendRequest | undefined => {
   if (!isRecord(value)) return undefined;
-  const { kind, recordKey, payload } = value;
+  const { kind, recordKey, payload, workItemRef } = value;
   if (!isString(kind) || kind.length === 0) return undefined;
   if (!isString(recordKey) || recordKey.length === 0) return undefined;
   if (!isJsonValue(payload)) return undefined;
-  return { kind, recordKey, payload };
+  return {
+    kind,
+    recordKey,
+    payload,
+    ...(isString(workItemRef) && workItemRef.length > 0 ? { workItemRef } : {}),
+  };
 };
 
 const parseAppendBatch = (value: unknown): StateServiceAppendBatch | undefined => {
@@ -425,60 +430,71 @@ const parseRequestFrame = (
 ): StateServiceRequestFrame | undefined => {
   const { requestId, operation } = value;
   if (!isRequestId(requestId) || !isOperation(operation)) return undefined;
+  if (operation === "hello") return undefined;
+  const shard = value.shard === undefined ? undefined : parseShardTarget(value.shard);
+  if (value.shard !== undefined && shard === undefined) return undefined;
+  const attach = (frame: StateServiceRequestFrame): StateServiceRequestFrame =>
+    shard === undefined ? frame : { ...frame, shard };
   switch (operation) {
-    case "hello":
-      return undefined;
     case "read": {
       const read = parsePinnedRead(value.read);
-      return read === undefined ? undefined : { frame: "request", requestId, operation, read };
+      return read === undefined
+        ? undefined
+        : attach({ frame: "request", requestId, operation, read });
     }
     case "readRecords": {
       const readRecords = parsePinnedRecordsRead(value.readRecords);
       return readRecords === undefined
         ? undefined
-        : { frame: "request", requestId, operation, readRecords };
+        : attach({ frame: "request", requestId, operation, readRecords });
     }
     case "append": {
       const append = parseAppendRequest(value.append);
-      return append === undefined ? undefined : { frame: "request", requestId, operation, append };
+      return append === undefined
+        ? undefined
+        : attach({ frame: "request", requestId, operation, append });
     }
     case "appendBatch": {
       const appendBatch = parseAppendBatch(value.appendBatch);
       return appendBatch === undefined
         ? undefined
-        : { frame: "request", requestId, operation, appendBatch };
+        : attach({ frame: "request", requestId, operation, appendBatch });
     }
     case "fence":
     case "recoverFence": {
       const fence = parseFenceRequest(value.fence);
-      return fence === undefined ? undefined : { frame: "request", requestId, operation, fence };
+      return fence === undefined
+        ? undefined
+        : attach({ frame: "request", requestId, operation, fence });
     }
     case "readStoreArtifact":
     case "ensureStoreArtifact": {
       const artifact = parseArtifactRequest(value.artifact);
       return artifact === undefined
         ? undefined
-        : { frame: "request", requestId, operation, artifact };
+        : attach({ frame: "request", requestId, operation, artifact });
     }
     case "replaceDocument": {
       const document = parseDocumentRequest(value.document);
       return document === undefined
         ? undefined
-        : { frame: "request", requestId, operation, document };
+        : attach({ frame: "request", requestId, operation, document });
     }
     case "checkIntegrity":
     case "repairTornTail":
     case "salvage":
     case "verify": {
-      const shard = parseShardTarget(value.shard);
-      return shard === undefined ? undefined : { frame: "request", requestId, operation, shard };
+      if (shard === undefined) return undefined;
+      return { frame: "request", requestId, operation, shard };
     }
     case "status":
     case "stats":
-      return { frame: "request", requestId, operation };
+      return attach({ frame: "request", requestId, operation });
     case "fold": {
       const fold = parseFoldRequest(value.fold);
-      return fold === undefined ? undefined : { frame: "request", requestId, operation, fold };
+      return fold === undefined
+        ? undefined
+        : attach({ frame: "request", requestId, operation, fold });
     }
     default:
       return undefined;

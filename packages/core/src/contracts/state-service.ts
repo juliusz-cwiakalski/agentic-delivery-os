@@ -191,6 +191,8 @@ export type StateServiceRecordsOutcome = {
 export type StateServiceAppendOutcome = {
   readonly sequence: number;
   readonly checksum: string;
+  /** The shard key the acknowledgement names (GH-487 AC-12). */
+  readonly shard?: string;
   readonly replayed: boolean;
 };
 
@@ -313,6 +315,8 @@ export type StateServiceOperationRequest =
 export type StateServiceRequestFrame = {
   readonly frame: "request";
   readonly requestId: number;
+  /** The shard selector (GH-487); absent means the primary group store. */
+  readonly shard?: StateServiceShardTarget;
 } & StateServiceOperationRequest;
 
 /**

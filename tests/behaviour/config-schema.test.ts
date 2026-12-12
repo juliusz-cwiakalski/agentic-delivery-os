@@ -21,7 +21,7 @@ import {
 } from "../../packages/core/src/index";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { FIXTURE_CATALOG } from "../fixtures/config/catalog";
@@ -407,7 +407,7 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
 describe("TC-MERGE-003 merge config branch origin and classified validation", () => {
   const mergeRuntime = (values: Readonly<Record<string, unknown>>) =>
     createMergeCommandRuntime({
-      store: createStateStore(
+      store: createSingleStateStore(
         {
           level: "local",
           workspaceId: "config-unit",

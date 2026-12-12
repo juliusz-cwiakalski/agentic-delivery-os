@@ -35,9 +35,13 @@ Command: `bun test tests/behaviour/state-shard-history-latency.test.ts`
 - Root: 200,000 historical records — 100,000 group-store `queue.park` records
   and two change shards of 50,000 `phase.transition` records each.
 - A fresh ref (`GH-900`), 30 reads and 30 appends.
-- read p50 = **0.177 ms**, read p99 = **0.607 ms**.
-- append p50 = **0.833 ms**, append p99 = **2.261 ms**.
-- Same operations on an empty root: read p50 = 0.214 ms, append p50 = 0.851 ms.
+- read p50 = **0.158 ms**, read p99 = **0.286 ms**.
+- append p50 = **1.080 ms**, append p99 = **2.226 ms** (one warm-up append, which
+  creates the shard directory and its fence, is excluded as one-time setup).
+- The gate is history independence: p50 and p99 stay within 20x of the same
+  operations on an empty root, and the absolute p50 stays under 5 ms. A host
+  scheduling spike that hits both roots equally does not fail it.
+- Same operations on an empty root: read p50 = 0.149 ms, append p50 = 1.100 ms.
 - The instrumented edge opened **only** `changes/GH-900/ledger.default.jsonl`;
   no historical shard ledger and no group ledger was opened by the fresh read or
   append.

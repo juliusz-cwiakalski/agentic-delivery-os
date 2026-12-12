@@ -34,7 +34,7 @@ import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import {
   appendPhaseTransition,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
 } from "../../packages/core/src/state/index";
 import { cloneScopeFor, stateOverrideVariable } from "../fixtures/projects/state-scope";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
@@ -399,7 +399,7 @@ const seedRegistry = (repo: string, home: string, environment: Environment, ref:
     brand: SYNTHETIC_BRAND,
   });
   mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

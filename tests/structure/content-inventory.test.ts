@@ -3012,7 +3012,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "computeBundleFetchRate",
     "computeBundleFetchRates",
   ],
-  "core/src/state/index.ts": ["createStateStore"],
+  "core/src/state/index.ts": ["createSingleStateStore", "createStateStore"],
   "core/src/contracts/state-shard.ts": [
     "STATE_ALL_SHARDS_KEY",
     "STATE_CHANGE_SHARD_KINDS",

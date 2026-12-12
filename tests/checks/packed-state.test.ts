@@ -43,6 +43,10 @@ for (const driver of STATE_DRIVER_KINDS) {
   if (!acquired.ok) throw new Error("acquire: " + acquired.error.code);
   const appended = store.append(acquired.value.handle, {
     kind: PHASE_TRANSITION_KIND,
+    // GH-487 amendment (the TDR-0004 matrix is amended, never skipped): a
+    // change-scoped append names its canonical work item ref, so the sharded
+    // store writes it to that change's shard instead of refusing it.
+    workItemRef: "GH-179",
     recordKey: "k",
     payload: {
       changeRef: "GH-179",

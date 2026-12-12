@@ -189,9 +189,15 @@ export type ServiceBackend = {
   readonly snapshotPath: string;
   readonly telemetryPath: string;
   readonly auditPath: string;
+  /** The lazily created change-shard engines, keyed by shard key (GH-487). */
+  readonly shardEngines: ReadonlyMap<string, StateServiceEngine>;
+  /** Every change shard loaded on first touch, in load order. */
+  readonly shardLoads: readonly string[];
+  readonly shardLedgerPath: (shard: string) => string;
 };
 
-const artifactBase = (root: string, workspaceId: string): string => encodeURIComponent(workspaceId);
+const artifactBase = (_root: string, workspaceId: string): string =>
+  encodeURIComponent(workspaceId);
 const ledgerPathFor = (root: string, workspaceId: string): string =>
   `${root}/ledger.${artifactBase(root, workspaceId)}.jsonl`;
 const snapshotPathFor = (root: string, workspaceId: string): string =>
@@ -213,6 +219,9 @@ export const buildServiceBackend = (input: {
   readonly engine?: StateServiceEngine;
   readonly records?: readonly StateRecord[];
   readonly buildId?: string;
+  /** Change shards to serve, keyed by canonical ref; loaded on first touch. */
+  readonly shardRecords?: Readonly<Record<string, readonly StateRecord[]>>;
+  readonly onShardLoad?: (shard: string) => void;
 }): ServiceBackend => {
   const workspaceId = input.workspaceId ?? "default";
   const ledgerPath = ledgerPathFor(input.root, workspaceId);
@@ -223,12 +232,43 @@ export const buildServiceBackend = (input: {
     input.engine ??
     createStateServiceEngine(input.records === undefined ? {} : { records: input.records });
   const writer = createStateServiceGroupCommitWriter(input.edge, engine);
+  const shardEngines = new Map<string, StateServiceEngine>();
+  const shardLoads: string[] = [];
+  const shardLedgerPath = (shard: string): string =>
+    ledgerPathFor(`${input.root}/changes/${shard}`, workspaceId);
+  const shardSnapshotPath = (shard: string): string =>
+    snapshotPathFor(`${input.root}/changes/${shard}`, workspaceId);
   const server = createStateServiceServer({
     buildId: input.buildId ?? "test-build",
     primaryRoot: input.root,
     servedRoots: [input.root],
+    servedShards: (root) =>
+      root === input.root ? ["group", ...Object.keys(input.shardRecords ?? {}).sort()] : ["group"],
     now: input.edge.now,
     load: () => ({ ok: true, value: engine }),
+    loadShard: (_root, shard) => {
+      shardLoads.push(shard);
+      input.onShardLoad?.(shard);
+      const shardEngine = createStateServiceEngine({
+        records: input.shardRecords?.[shard] ?? [],
+      });
+      shardEngines.set(shard, shardEngine);
+      return { ok: true, value: shardEngine };
+    },
+    commitShard: (_root, shard, shardEngine, requests) => {
+      const shardWriter = createStateServiceGroupCommitWriter(input.edge, shardEngine);
+      const committed = shardWriter.appendBatch({ path: shardLedgerPath(shard) }, requests);
+      return committed.ok
+        ? {
+            ok: true,
+            value: {
+              outcomes: committed.value.outcomes,
+              records: committed.value.records.length,
+              fsyncLatencyMs: committed.value.fsyncLatencyMs,
+            },
+          }
+        : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+    },
     commit: (_root, _engine, requests) => {
       const committed = writer.appendBatch({ path: ledgerPath }, requests);
       return committed.ok
@@ -263,6 +303,18 @@ export const buildServiceBackend = (input: {
         snapshotPath,
         encodeStateServiceSnapshot(engine.snapshot()),
       ),
+    snapshotShard: (_root, shard, shardEngine) =>
+      input.edge.writeSnapshotAtomically(
+        shardSnapshotPath(shard),
+        encodeStateServiceSnapshot(shardEngine.snapshot()),
+      ),
+    statusShard: (root, _shard, shardEngine) => ({
+      root,
+      seq: shardEngine.currentSeq(),
+      byteOffset: shardEngine.currentByteOffset(),
+      lastChecksum: shardEngine.currentChecksum(),
+      records: shardEngine.recordCount(),
+    }),
     recordTelemetry: (snapshot) => input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
     audit: (entry) => input.edge.appendLine(auditPath, JSON.stringify(entry)),
   });
@@ -275,6 +327,9 @@ export const buildServiceBackend = (input: {
     snapshotPath,
     telemetryPath,
     auditPath,
+    shardEngines,
+    shardLoads,
+    shardLedgerPath,
   };
 };
 

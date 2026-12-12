@@ -34,7 +34,7 @@
  * the network, or writes the live tree.
  *
  * The rehearsal is deliberately two-armed. The deterministic arm opens two
- * `createStateStore` handles over one temporary store root and proves
+ * `createSingleStateStore` handles over one temporary store root and proves
  * single-writer exclusion sequentially: the second handle's `acquireFence`
  * answers `state.lock.busy`, and its append still lands after the first handle
  * releases. The concurrent arm spawns two child `bun` processes that meet at a
@@ -53,7 +53,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { payloadFieldViolations } from "@delivery-os/core";
-import { createStateStore } from "../../packages/core/src/state/index";
+import { createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   CONTRACT_V1,
   createHarness,
@@ -368,8 +368,8 @@ describe("the data rehearsal: two appends preserve the marker and the ledger", (
     const root = mkdtempSync(join(tmpdir(), "gh496-sequential-"));
     try {
       const identity = makeIdentity(root, { workspaceId: WORKSPACE, fenceNamespace: "fence-a" });
-      const storeA = createStateStore(identity, { driver: "jsonl", edge: createTestEdge() });
-      const storeB = createStateStore(identity, { driver: "jsonl", edge: createTestEdge() });
+      const storeA = createSingleStateStore(identity, { driver: "jsonl", edge: createTestEdge() });
+      const storeB = createSingleStateStore(identity, { driver: "jsonl", edge: createTestEdge() });
 
       const acquiredA = storeA.acquireFence("token-a");
       expect(acquiredA.ok).toBe(true);
@@ -451,11 +451,11 @@ describe("the data rehearsal: two appends preserve the marker and the ledger", (
       scriptPath,
       `
 import { existsSync, writeFileSync } from "node:fs";
-import { createNodeStateEdge, createStateStore } from ${JSON.stringify(STATE_MODULE)};
+import { createNodeStateEdge, createSingleStateStore } from ${JSON.stringify(STATE_MODULE)};
 
 const [stateDirectory, workspaceId, token, barrierDirectory, peerList, recordKey] =
   process.argv.slice(2);
-const store = createStateStore(
+const store = createSingleStateStore(
   {
     level: "local",
     workspaceId,
@@ -601,7 +601,7 @@ try {
 
       // The parent reads the one ledger through a fresh handle: both markers
       // are present, the sequences are unique, and the ledger verifies.
-      const reader = createStateStore(
+      const reader = createSingleStateStore(
         makeIdentity(storeDirectory, { workspaceId: WORKSPACE, fenceNamespace: "fence-a" }),
         { driver: "jsonl", edge: createTestEdge() },
       );

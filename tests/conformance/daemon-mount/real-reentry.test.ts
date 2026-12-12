@@ -34,7 +34,7 @@ import { createDaemonMainEntry } from ${JSON.stringify(`${repoRoot}/packages/cli
 import {
   createDaemonLockPort,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
 } from ${JSON.stringify(`${repoRoot}/packages/core/src/state/index.ts`)};
 import { resolveDaemonSettings } from ${JSON.stringify(`${repoRoot}/packages/core/src/config/index.ts`)};
 import { STATE_SCHEMA_VERSION } from ${JSON.stringify(`${repoRoot}/packages/core/src/contracts/index.ts`)};
@@ -51,7 +51,7 @@ writeFileSync(
 );
 const settings = resolveDaemonSettings({}, {}, { stateDirectory });
 if (!settings.ok) process.exit(3);
-const store = createStateStore(
+const store = createSingleStateStore(
   {
     level: "local",
     workspaceId: "default",

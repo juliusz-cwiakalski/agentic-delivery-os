@@ -8,7 +8,7 @@ import { rmSync } from "node:fs";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import {
   createEconomicsResumeStorePort,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords,
 } from "../../packages/core/src/state/index";
 import {
@@ -49,7 +49,7 @@ describe("TC-ECON-051 the budget survives a process boundary and replays identic
 
     const identity = makeIdentity(created.root);
     const freshEdge = createTestEdge();
-    const freshStore = createStateStore(identity, { driver: "jsonl", edge: freshEdge });
+    const freshStore = createSingleStateStore(identity, { driver: "jsonl", edge: freshEdge });
     const read = readEconomicsRecords(freshStore, "GH-235");
     expect(read.ok).toBe(true);
     if (!read.ok) return;
@@ -81,7 +81,7 @@ describe("TC-ECON-051 the budget survives a process boundary and replays identic
     created.supervised.attempt(input());
     created.supervised.attempt(input());
 
-    const freshStore = createStateStore(makeIdentity(created.root), {
+    const freshStore = createSingleStateStore(makeIdentity(created.root), {
       driver: "jsonl",
       edge: createTestEdge(),
     });
@@ -109,7 +109,7 @@ describe("TC-ECON-051 the budget survives a process boundary and replays identic
     created.supervised.attempt(input());
 
     const derive = () => {
-      const store = createStateStore(makeIdentity(created.root), {
+      const store = createSingleStateStore(makeIdentity(created.root), {
         driver: "jsonl",
         edge: createTestEdge(),
       });
@@ -136,7 +136,7 @@ describe("TC-ECON-051 the budget survives a process boundary and replays identic
     created.close();
     runtimes.splice(runtimes.indexOf(created), 1);
     expect(() =>
-      createStateStore(makeIdentity(root), { driver: "jsonl", edge: createTestEdge() }),
+      createSingleStateStore(makeIdentity(root), { driver: "jsonl", edge: createTestEdge() }),
     ).not.toThrow();
   });
 });

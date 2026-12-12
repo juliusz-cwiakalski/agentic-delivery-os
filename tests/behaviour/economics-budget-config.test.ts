@@ -11,7 +11,7 @@ import { resolveConfig, resolveLaneSettings } from "../../packages/core/src/inde
 import { createOneShotResumeComposition } from "../../packages/core/src/domain/index";
 import {
   createEconomicsResumeStorePort,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords,
 } from "../../packages/core/src/state/index";
 import { createTestEdge, makeIdentity } from "../fixtures/state/harness";
@@ -107,7 +107,7 @@ describe("TC-ECON-072 the budget bound is configuration-driven", () => {
 
   test("the bound is read at evaluation time, so a changed resolved bound is observed", () => {
     const root = makeRoot("budget-evaluation-time");
-    const store = createStateStore(makeIdentity(root), {
+    const store = createSingleStateStore(makeIdentity(root), {
       driver: "jsonl",
       edge: createTestEdge(),
     });

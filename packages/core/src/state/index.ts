@@ -635,7 +635,7 @@ const isLockContent = (
  * (level, schema version, existing permissions) and no write; an open failure is
  * reported by every operation of the returned port.
  */
-const createSingleStateStore = (
+export const createSingleStateStore = (
   identity: StateStoreIdentity,
   options: StateStoreOptions,
 ): StateStorePort => {

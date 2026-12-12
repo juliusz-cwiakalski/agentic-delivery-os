@@ -49,6 +49,7 @@ import {
   type StateServiceRefusalFrame,
   type StateServiceRequestFrame,
   type StateServiceResponseFrame,
+  type StateServiceShardTarget,
   type StateServiceStatusSnapshot,
   type StateStoreArtifact,
   type StateStoreArtifactReadRequest,
@@ -56,7 +57,7 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "#contracts";
-import { routeRecord } from "../shard/routing.js";
+import { routeReadPrefix, routeReadKey, routeRecord } from "../shard/routing.js";
 import { decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
 
 /** The classified refusal a live-but-unreachable service returns. */
@@ -182,7 +183,11 @@ export const createStateServiceClient = (
     return { helloId, requestId };
   };
 
-  const exchangeOnce = (request: StateServiceOperationRequest, ids: RequestIds): Reply => {
+  type QueryRequest = StateServiceOperationRequest & {
+    readonly shard?: StateServiceShardTarget;
+  };
+
+  const exchangeOnce = (request: QueryRequest, ids: RequestIds): Reply => {
     const hello: StateServiceHelloFrame = {
       frame: "hello",
       requestId: ids.helloId,
@@ -220,10 +225,7 @@ export const createStateServiceClient = (
     return reply;
   };
 
-  const call = (
-    request: StateServiceOperationRequest,
-    options: { readonly retry?: boolean } = {},
-  ): Reply => {
+  const call = (request: QueryRequest, options: { readonly retry?: boolean } = {}): Reply => {
     const ids = allocate();
     try {
       return exchangeOnce(request, ids);
@@ -248,7 +250,7 @@ export const createStateServiceClient = (
   };
 
   const query = (
-    request: StateServiceOperationRequest,
+    request: QueryRequest,
     options: { readonly retry?: boolean } = {},
   ): StateResult<StateJsonValue> => {
     try {
@@ -261,8 +263,11 @@ export const createStateServiceClient = (
     }
   };
 
-  const status = (): StateServiceStatusSnapshot | undefined => {
-    const result = query({ operation: "status" });
+  const status = (shard?: string): StateServiceStatusSnapshot | undefined => {
+    const result = query({
+      operation: "status",
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return undefined;
     const body = result.value as Partial<StateServiceStatusSnapshot>;
     return {
@@ -284,19 +289,39 @@ export const createStateServiceClient = (
 
   const evidence = (seq: number): StateReadEvidence => evidenceFor(identity, recordCount ?? seq);
 
+  const changeRefForKeys = (keys: readonly string[]): string | undefined => {
+    const refs = new Set(
+      keys
+        .map((key) => routeReadKey(key))
+        .filter((target): target is { kind: "change"; ref: string } => target.kind === "change")
+        .map((target) => target.ref),
+    );
+    return refs.size === 1 ? ([...refs][0] as string) : undefined;
+  };
+
   const foldAt = (
     fold: StateServiceFoldKind,
     atSeq?: number,
   ): StateResult<StateServiceFoldOutcome> => {
-    const pinned = atSeq ?? ensureSeq();
-    const result = query({ operation: "fold", fold: { atSeq: pinned, fold } });
+    const shard = client.changeRef;
+    const pinned = atSeq ?? (shard === undefined ? ensureSeq() : (status(shard)?.seq ?? 0));
+    const result = query({
+      operation: "fold",
+      fold: { atSeq: pinned, fold },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateServiceFoldOutcome };
   };
 
   const read = (request: StateReadRequest): StateResult<StateReadOutcome> => {
-    const atSeq = ensureSeq();
-    const result = query({ operation: "read", read: { atSeq, keys: request.requiredKeys } });
+    const shard = changeRefForKeys(request.requiredKeys);
+    const atSeq = shard === undefined ? ensureSeq() : (status(shard)?.seq ?? 0);
+    const result = query({
+      operation: "read",
+      read: { atSeq, keys: request.requiredKeys },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceReadOutcome;
     pinnedSeq = body.seq;
@@ -315,10 +340,13 @@ export const createStateServiceClient = (
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }> => {
-    const atSeq = ensureSeq();
+    const routed = prefix === undefined ? undefined : routeReadPrefix(prefix);
+    const shard = routed?.kind === "change" ? routed.ref : undefined;
+    const atSeq = shard === undefined ? ensureSeq() : (status(shard)?.seq ?? 0);
     const result = query({
       operation: "readRecords",
       readRecords: { atSeq, ...(prefix === undefined ? {} : { keyPrefix: prefix }) },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
     });
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceRecordsOutcome;

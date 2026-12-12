@@ -39,7 +39,7 @@ import {
 import {
   createDaemonLockPort,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
 } from "../../../packages/core/src/state/index";
 import { SYNTHETIC_BRAND } from "../../golden/helpers";
 import { APPROVED_BASE } from "../projects/state-scope";
@@ -345,7 +345,7 @@ export type MountHarnessOptions = {
   }
   const stateDirectory =
     override === "absolute" ? overrideDirectory : `${home}/${brand.stateDirectoryName}`;
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",
@@ -438,7 +438,7 @@ export const reentryEnvironmentFrom = (
 
 /** A fresh store handle over an existing state directory (a new process). */
 export const openMountStore = (stateDirectory: string): StateStorePort =>
-  createStateStore(
+  createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",
