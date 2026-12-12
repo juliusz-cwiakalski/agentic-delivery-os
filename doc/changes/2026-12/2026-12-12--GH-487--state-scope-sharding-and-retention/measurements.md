@@ -61,7 +61,7 @@ Commands:
   second closeout seals a second segment (8-14) starting at 8.
 - On a representative split source, 7 of 12 records (the queue, audit and
   queue-graph records) stayed in the group store; 5 moved to the change shard
-  (41.7% group share). The group store remains the serialisation point for
+  (58.3% of the source records stayed group-scoped). The group store remains the serialisation point for
   queue, dispatch and audit writes (RSK-03).
 
 ## T-4 The one-time split (AC-06, AC-07, AC-22, PROOF-06/07, TC-06/TC-07)
