@@ -33,6 +33,7 @@ import {
 } from "./contract-document.js";
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
+import { parseLandingHeader } from "./merge-landing-subject.js";
 import { globToRegExp } from "./plan-paths.js";
 import {
   checkSurfaceMap,
@@ -197,6 +198,13 @@ export type LintChangeRuntime = {
   readonly mirrors: readonly { readonly argv: readonly string[]; readonly job: string }[];
   readonly gateNames: readonly string[];
   readonly milestone?: ContractMilestoneExpectation;
+  /**
+   * True when the change's creation record reads `deliveryMetadata: declared`
+   * (GH-496). The command edge composes this from the change's own capsule
+   * events; the pure lint never reads one. Absent is a contract created before
+   * the marker and never forces adoption.
+   */
+  readonly deliveryMetadataDeclared?: boolean;
   /**
    * True when the milestone expectation could not be read (N-14, DEC-21): the
    * parse applies no milestone rule and the report discloses that it did not.
@@ -580,8 +588,7 @@ const readRefusal = (read: LintChangeFileRead): LintChangeOutcome => {
   };
 };
 
-/** Step 1: the byte cap, the pinned parse, the schema and the compact stored form. */
-const parseStep = (
+/** Step 1: the byte cap, the pinned parse, the schema and the compact stored form. */const parseStep = (
   runtime: LintChangeRuntime,
   bytes: string,
 ): { readonly findings: readonly LintChangeFinding[]; readonly document?: ContractDocument } => {
