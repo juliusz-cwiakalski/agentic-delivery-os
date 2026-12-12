@@ -1,0 +1,318 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-472"
+revision: 2
+generatedBy: "contract set@0.1.0"
+title: "Lane admission by declared-path overlap, and a short recoverable state fence"
+kind: "behavior-change"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A lane is admitted by declared-path overlap rather than by a project-wide repository lease, the lane-sync budget is scoped to the requesting ref, a failed dispatch removes the fresh worktree it created, an orphan lane lease is reconciled, and the state fence recovers a stale holderless lock at acquire time and through a CLI verb while still never stealing a live lock."
+  docs:
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-dispatch-engine.md"
+    - "doc/spec/features/feature-queue-ready.md"
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+  scope:
+    in:
+      - "One bounded acquire-time stale-fence recovery inside acquireFence, preserving staleFenceMs and never removing a fence younger than it"
+      - "jaiship state fence status and state fence recover over the invoking store, with the state help entry and reference page updated"
+      - "Declared-path overlap admission in the lane claim: disjoint lanes admit, overlapping lanes refuse queue.lease-conflict naming the shared paths, prep lanes with no declared paths are not blocked, and a live repo-exclusive lease keeps line-A delivery serial"
+      - "The lane-sync budget scoped to the requesting ref instead of any live ref"
+      - "Best-effort removal of a failed dispatch's freshly created worktree with disclosure, and the bounded orphan-lease reconcile exposed as queue reconcile --leases"
+      - "Tests and the current-truth spec, command-reference and release artifacts for the delivered behavior"
+    interfaces:
+      - {id: "API-1", surface: "StateStorePort.acquireFence", impact: "modified", contract: "makes exactly one stale-fence recovery attempt inside the bounded acquire loop when the observed fence is held and stale; a fence younger than staleFenceMs is never removed, and the delivered wait bound, attempts and state.lock.busy envelope are unchanged"}
+      - {id: "API-2", surface: "jaiship state fence status|recover", impact: "added", contract: "reads the invoking store's fence (held, stale, token) without writing, or clears exactly a stale fence and reports its previous token; a live fence refuses state.lock.busy and is untouched"}
+      - {id: "API-3", surface: "claimQueueLease lane admission", impact: "modified", contract: "accepts an optional declared-scope reader; when supplied, refuses queue.lease-conflict only for an overlapping live lane (or a live repo-exclusive lease) and admits disjoint lanes independent of the numeric cap; without a scope reader the delivered cap admission is unchanged"}
+      - {id: "API-4", surface: "claimDispatchLease", impact: "modified", contract: "passes the composed declared-scope reader through to claimQueueLease; the claim still uses holder dispatch, no-renewal and the lane policy"}
+      - {id: "API-5", surface: "jaiship queue reconcile --leases", impact: "added", contract: "releases each live lease whose ref has no queue entry under one fence, retaining a lease whose ref still has an entry, reporting the released refs and converging to a no-op on a second run"}
+      - {id: "API-6", surface: "DispatchWorktreeProvisioning", impact: "modified", contract: "the worktree success arm carries an additive created fact distinguishing a worktree this attempt created from a reused one; absent reads as not created"}
+      - {id: "API-7", surface: "dispatch failure cleanup", impact: "added", contract: "after runDispatch returns a failure, the CLI composition best-effort removes only a worktree this attempt created fresh, through the dirty-worktree-refusing removeWorktree seam, and appends the removal or refusal to the error summary"}
+      - {id: "API-8", surface: "current-truth state, dispatch, queue and config specifications", impact: "modified", contract: "states acquire-time stale recovery and the fence verbs, declared-path overlap admission with the retained repo-exclusive serialization, the per-ref sync budget, dispatch cleanup and orphan-lease reconcile"}
+  nonGoals:
+    - {id: "NG-01", statement: "No merge re-land; #493 owns it"}
+    - {id: "NG-02", statement: "No dispatch lifecycle change for a dead CLI with no lane record or a park at the server edge; #495 owns that class"}
+    - {id: "NG-03", statement: "No contract delivery metadata; #496 owns it"}
+    - {id: "NG-04", statement: "No state service, daemon or service TDR; #486/#489 own the state service and packages/core/src/state/service/** is absent from this base"}
+    - {id: "NG-05", statement: "No prep-wave dispatcher and no queue plan --overlap ordering command; #497 owns both"}
+    - {id: "NG-06", statement: "No authority, permission, merge-policy or decision-policy change"}
+    - {id: "NG-07", statement: "No per-repository shards, workspaceId use, ledger compaction or storage TDR; the scope-and-retention split owns them"}
+    - {id: "NG-08", statement: "No change to the capsule events.jsonl.lock or the per-change lock; OQ-01 records the capsule lock as a follow-up"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a state fence whose recorded acquisition is older than staleFenceMs and whose holder is gone, when any ledger writer calls acquireFence with the default bound or with --no-wait, then acquireFence removes that stale fence exactly once, acquires with its own token, and the caller can append; given a fence younger than staleFenceMs, the same call never removes it, waits to its bound and returns state.lock.busy carrying attempts and bound. No call removes a fence it did not observe as stale."}
+  - {id: "AC-02", type: "example", statement: "Given a stale fence, when `jaiship state fence status` runs then it reports held/stale and writes nothing; when `jaiship state fence recover` runs then it clears exactly that fence, reports the previous token, and a later acquire succeeds; given a live fence, `state fence recover` refuses state.lock.busy and leaves the fence file byte-identical. The state help entry and its reference page list both verbs."}
+  - {id: "AC-03", type: "example", statement: "Given live lane A whose change declares paths P, when lane B claims and its declared scope is disjoint from P, then B is admitted while A remains live; when B's declared scope overlaps P, then B is refused queue.lease-conflict naming A and the shared paths and appends no lease; when B has no declared paths (a prep lane) then B is admitted against an unrelated live lane and two disjoint prep lanes are both admitted; a live repo-exclusive lease still refuses every lane. A claim with no declared-scope reader keeps the delivered numeric-cap admission."}
+  - {id: "AC-04", type: "example", statement: "Given a consumed lane-sync iteration recorded for ref A, when ref B claims and B's own family has no consumed iteration, then B is admitted even while A is live; when A claims again and A's own family carries the consumed iteration, then A is refused queue.sync-budget-exhausted naming A. An unreadable lane-sync family still fails admission closed with its state.* identity."}
+  - {id: "AC-05", type: "example", statement: "Given a dispatch that provisioned a fresh lane worktree and then returned a failure before completion, when the CLI dispatch run returns, then the worktree this attempt created is removed best-effort and the error summary discloses the removal or its refusal; a retry of the same ref then provisions and runs; a reused worktree is never removed by the cleanup; a fresh worktree holding local changes is not deleted and the refusal is disclosed."}
+  - {id: "AC-06", type: "example", statement: "Given a live lease whose ref has no queue entry (removed or closed), when `jaiship queue reconcile --leases` runs, then it appends one released record for that lease, retains a lease whose ref still has an entry, reports the released refs, and a second run is a no-op; after the release no orphan lease remains for that ref."}
+  - {id: "AC-07", type: "example", statement: "Given the delivered behavior, the current-truth specification pages and the state and queue command reference pages state acquire-time stale recovery plus the fence verbs, declared-path overlap admission with the retained repo-exclusive serialization and the retained cap for a claim with no scope reader, the per-requesting-ref sync budget, the failed-dispatch worktree cleanup and the orphan-lease reconcile. No page states that any live lane's consumed sync refuses another ref, or that the numeric lane cap alone serializes disjoint lanes."}
+facts:
+  - {id: "VFACT-01", statement: "acquireFence waits with jitter to a bound and has no stale recovery.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "acquireFence (lines 1259-1315) resolves boundMs = options.fenceWaitMs ?? DEFAULT_FENCE_WAIT_MS (1400) and maxAttempts = DEFAULT_FENCE_ATTEMPTS (40) or a bounded override, sleeps FENCE_RETRY_BASE_MS (25 ms) plus fenceJitter (0-10 ms) through edge.sleep, and returns state.lock.busy with attempts and bound after the bound. On a held lock it never examines staleness and never removes the fence."}}
+  - {id: "VFACT-02", statement: "recoverFence exists but refuses an absent or live fence.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#recoverFence", observed: "recoverFence (lines 1345-1365) calls lockState() and refuses state.lock.busy when !lock.held || !lock.stale; only a held and stale fence is removed, then activeHandles.clear() runs and the report carries staleToken, recoveredAtMs and path."}}
+  - {id: "VFACT-03", statement: "The stale window is 30 seconds and is injected.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#DEFAULT_STALE_FENCE_MS", observed: "DEFAULT_STALE_FENCE_MS = 30_000 at line 301; createStateStore resolves staleFenceMs = options.staleFenceMs ?? DEFAULT_STALE_FENCE_MS at line 577, and lockState marks a fence stale when acquiredAtMs is not finite or edge.now() - acquiredAtMs > staleFenceMs."}}
+  - {id: "VFACT-04", statement: "The coordinator already performs one recovery and one retry.",
+     check: {kind: "read", target: "packages/core/src/state/coordinator.ts#appendCoordinatorPayload", observed: "appendCoordinatorPayload (lines 632-662) acquires once; on state.lock.busy it reads fenceStatus() and, when status.stale, performs exactly one recoverFence and one retry; a still-busy or non-stale fence maps to state.lock.busy."}}
+  - {id: "VFACT-05", statement: "recoverFence is reachable only from supervisor and coordinator loops, not a CLI verb.",
+     check: {kind: "read", target: ["packages/core/src/state/coordinator.ts#appendCoordinatorPayload", "packages/cli/src/commands/coordinator-loop.ts", "packages/core/src/app/loop-supervisor.ts"], observed: "recoverFence is called from coordinator.ts:641, coordinator-loop.ts:428 and :814, and loop-supervisor.ts:442; no state command handler calls it."}}
+  - {id: "VFACT-06", statement: "Typed change writes take the per-change lock and the capsule lock, not the state fence.",
+     check: {kind: "read", target: ["packages/core/src/domain/change-write-transaction.ts#runTypedChangeWrite", "packages/adapters/src/file/capsule.ts#lockPath"], observed: "runTypedChangeWrite (230-435) serializes through acquireChangeLock (change-lock.ts:49) and the per-capsule events.jsonl.lock (capsule.ts:165-235, bounded attempts, no staleness detection); the state fence is not on the typed change-write path. A holderless state fence blocks the ledger writers (queue claim, dispatch claim, daemon, supervisor, coordinator, registry and telemetry), not the typed writes."}}
+  - {id: "VFACT-07", statement: "The state CLI family has no fence verb.",
+     check: {kind: "read", target: "packages/cli/src/commands/state.ts#createStateCommandDefinition", observed: "the state definition (lines 324-369) accepts repair, migrate, apply and verify only; the runtime (43-86) already carries store?: StateStorePort for state verify, so a fence verb needs the store and a fresh token, not a new runtime seam."}}
+  - {id: "VFACT-08", statement: "The state help entry and reference page are the coverage pair.",
+     check: {kind: "read", target: ["packages/cli/src/help.ts", "doc/planning/oss-tooling/milestones/m6/commands/state.md"], observed: "the m6PageEntry(\\\"state\\\") block at help.ts:1418-1432 lists repair/migrate/apply/verify and the page mirrors them; the help-guide-coverage check requires the two surfaces to stay in step."}}
+  - {id: "VFACT-09", statement: "The lane claim refuses on the numeric cap and reads no declared scope.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts#claimQueueLease", observed: "lane mode (lines 2312-2331) computes liveCount = liveLaneCount(live, cap) and refuses queue.lease-conflict when liveCount >= cap, naming the newest other-ref live lease; liveLaneCount (queue-lease.ts:152-153) reads the full cap under a live repo-exclusive lease; no declared scope is read."}}
+  - {id: "VFACT-10", statement: "The lane claim's sync step consults any live ref.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts#claimQueueLease", observed: "step 4 (lines 2344-2366) reads readDispatchLaneSyncs(store), builds liveRefs = new Set(live.map((lease) => lease.ref)), and refuses queue.sync-budget-exhausted when ANY live ref has a record with iteration !== undefined, naming that lane."}}
+  - {id: "VFACT-11", statement: "claimDispatchLease delegates to the lane claim without a scope input.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts#claimDispatchLease", observed: "claimDispatchLease (lines 2755-2804) calls claimQueueLease with holder and runner dispatch, noRenewal true, and the lane policy; it passes no declared-scope input."}}
+  - {id: "VFACT-12", statement: "The production claim passes only the lane policy; the plan runtime is used for members only.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#planMemberReader", observed: "the dispatch composition's claimLease at production.ts:6469-6482 passes only maxConcurrentLanes, minPaidBalancePerLane and paidBalance; the composed plan runtime at :3500 is used for plan members at :4198 and the multi-repository refusal at :6467."}}
+  - {id: "VFACT-13", statement: "The contract work section is already projected to a plan and read as a scope.",
+     check: {kind: "read", target: "packages/core/src/domain/contract-scope.ts#deriveContractPlan", observed: "deriveContractPlan (lines 181-189) projects the contract's work phases onto delivery.plan.v1; the CLI plan read resolves a contract projection or a plan artifact in edge.ts resolvePlanRead (974-1034), and scopePathsOf (928-941) reads files, packages and folders."}}
+  - {id: "VFACT-14", statement: "Pairwise overlap is already pure and surfaced.",
+     check: {kind: "read", target: "packages/core/src/domain/plan-overlap.ts#computePlanOverlap", observed: "computePlanOverlap (lines 161-213) returns verdict parallel with zero overlappingPaths, or run-in-sequence with sorted overlappingPaths capped at PLAN_MAX_OVERLAPPING_PATHS, totalOverlappingPaths, ordering and reason; plan overlap surfaces it at commands/plan.ts:119."}}
+  - {id: "VFACT-15", statement: "A post-provision dispatch failure releases only the lease.",
+     check: {kind: "read", target: "packages/core/src/app/dispatch.ts#runDispatch", observed: "runDispatch claims the lease, provisions after it (lines 1197-1220), and its finally at :2885-2890 releases only the lease. provisionLaneWorktree rolls back a failure inside provisioning (production.ts:6204-6220), but a failure after provisioning leaves the created worktree."}}
+  - {id: "VFACT-16", statement: "The git adapter already refuses to remove a dirty worktree.",
+     check: {kind: "read", target: "packages/adapters/src/git/index.ts#removeWorktree", observed: "removeWorktree (lines 598-630) re-observes the worktree list, refuses a moved expected head, and refuses when git -C <path> status --porcelain is non-empty; it never force-removes local changes."}}
+  - {id: "VFACT-17", statement: "An unobserved ref cannot be released and entry reconcile never touches leases.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts#releaseQueueLease", observed: "releaseQueueLease (lines 2811-2924) resolves the ref through entryRepository (2058-2078) and a ref with no entry refuses queue.entry.unobserved; reconcileQueueEntries (1824-1963) removes entries but never touches leases, and foldActiveLeases (queue-lease.ts:75-124) keeps a lease active until TTL."}}
+  - {id: "VFACT-18", statement: "The queue reconcile grammar has no lease arm.",
+     check: {kind: "read", target: "packages/cli/src/commands/queue.ts#createQueueCommandDefinition", observed: "the queue definition (lines 522-590) accepts reconcile [--ref <ref>]; its flags list and requiresValue list contain no --leases, and the reconcile branch (709-721) calls runtime.reconcile only."}}
+  - {id: "VFACT-19", statement: "The host symptom is recorded as observed evidence.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-12--GH-472--lane-admission-overlap-and-recoverable-fence/chg-GH-472-pm-notes.yaml", observed: "the pm-notes record the observed holderless fence (about 20 minutes, roughly 40 refused writes), the orphan leases (queue.entry.unobserved, plan next=0), the failed-dispatch worktree retry and the serialized prep lanes; the shared host queue was observed on 2026-12-12 at entries=39 leases=16 parks=15 degraded=daemon-unreachable with queue plan --next 5 reporting next=0."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where does stale-fence recovery run?", choice: "Inside acquireFence itself: exactly one removal when the observed fence is held and stale, then the normal bounded acquire continues; recoverFence and the stale predicate stay unchanged.",
+   why: "Every ledger writer acquires through the port, so an acquire-time recovery protects a writer that never runs a supervisor loop or a CLI verb; a CLI-only verb leaves the mechanical path blocked.", consequences: ["A fence younger than staleFenceMs is never removed, preserving the never-steal-a-live-lock rule", "A live writer that holds a fence longer than 30 s can be displaced, which is the existing staleness contract, not a new one"], status: "accepted"}
+  - {id: "DEC-02", question: "Is a CLI recovery surface still needed?", choice: "Yes: state fence status reports held/stale/token without writing, and state fence recover clears exactly a stale fence and reports the previous token; a live fence refuses state.lock.busy.",
+   why: "The operational cleanup and an operator diagnosing a wedged host need a read and an explicit act that do not depend on a supervisor process or a raw file deletion.", consequences: ["The state help entry and the M6 state reference page gain both verbs", "Recovery never clears a live fence and never repairs the ledger"], status: "accepted"}
+  - {id: "DEC-03", question: "What identity does an overlap refusal carry?", choice: "Reuse queue.lease-conflict with an additive bounded detail naming the overlapping ref and the shared paths; add no error code and no contracts change.",
+   why: "The refusal is the same admission class as the delivered exclusivity refusal, so the exit, category and remediation stay stable and the contract error table is untouched.", consequences: ["Consumers matching the code see the same identity; the overlap facts live in the bounded detail", "The shared path list is capped by PLAN_MAX_OVERLAPPING_PATHS"], status: "accepted"}
+  - {id: "DEC-04", question: "Which lanes compete for declared scope?", choice: "The live lane leases. A queue entry is a candidate, not a lane; it is evaluated when it claims, and a live repo-exclusive lease still refuses every lane.",
+   why: "A lease is the only durable record of an admitted lane; consulting stale queue entries would let the orphan queue block new work, which is the defect being removed.", consequences: ["Two claims are serialized by the one state fence, so the second observes the first's lease", "A queued candidate that has not claimed does not block; the orphan reconcile keeps entries truthful"], status: "accepted"}
+  - {id: "DEC-05", question: "What happens to the numeric lane cap under overlap admission?", choice: "With a scope reader supplied, the numeric cap no longer refuses a disjoint lane; it remains the resource bound for overlapping admission and for a claim with no scope reader. A live repo-exclusive lease still fills every slot.",
+   why: "The owner's acceptance requires disjoint prep lanes to run in parallel at the shipped cap of 1; a cap that re-serializes them is the observed bug.", consequences: ["The cap alone no longer bounds total concurrent lanes; a global resource bound is #497 territory", "A claim composed without a scope reader keeps the delivered cap behavior byte-for-byte"], status: "accepted"}
+  - {id: "DEC-06", question: "How is a ref's declared scope obtained and what does an absent plan mean?", choice: "An injected reader returns the contract projection or the plan artifact as a PlanDocument; an absent, unreadable or invalid plan reads as an empty scope, which admits a prep lane.",
+   why: "Prep lanes write only their change folder and must not be blocked; plan validity is the preflight and DoR gate, not the scheduling admission.", consequences: ["An overlapping delivery lane with an invalid plan is admitted on scheduling grounds and caught by the gate", "The plan read stays at the CLI composition; core remains I/O-free"], status: "accepted"}
+  - {id: "DEC-07", question: "Whose lane-sync history does the claim consult?", choice: "Only the requesting ref's own dispatch.lane-sync family; a consumed iteration on another live ref no longer refuses the claim.",
+   why: "runLaneSync already records per ref, so a consumed iteration is the owning lane's fact; the cross-ref scan was the defect.", consequences: ["The delivered any-live-ref refusal and its test are narrowed", "An unreadable family still fails admission closed with the delivered state.* identity"], status: "accepted"}
+  - {id: "DEC-08", question: "Where does failed-dispatch worktree cleanup run and how is it guarded?", choice: "At the CLI composition after runDispatch returns a failure, for a worktree this attempt created fresh only, through the existing removeWorktree seam; the removal or refusal is appended to the error summary.",
+   why: "Core keeps no I/O; the adapter already refuses a worktree holding local changes, and a reused worktree may carry a resumable lane.", consequences: ["A reused worktree is never removed; a dirty fresh worktree is retained and disclosed", "A process killed before the cleanup hook leaves the worktree, which is the residual risk RSK-03"], status: "accepted"}
+  - {id: "DEC-09", question: "How is an orphan lease released when releaseQueueLease refuses an unobserved ref?", choice: "A bounded fenced reconcile releases each live lease whose ref has no queue entry, appended under the repository lease key with operation released, exposed as queue reconcile --leases.",
+   why: "The ordinary release path needs an entry to resolve the repository, so an entry removed by closeout or reconcile leaves a lease that only TTL can end and that blocks admission.", consequences: ["The sweep performs no tracker read and is idempotent", "A ref whose entry is removed while its lane still runs would be released, which is the RSK-04 boundary"], status: "accepted"}
+  - {id: "DEC-10", question: "Is the capsule events.jsonl.lock in scope?", choice: "No. It is a separate per-capsule lock on the typed change-write path, with its own contract and no staleness detection; GH-472 changes only the state fence and the lane admission.",
+   why: "The ticket names the state fence and recoverFence; silently widening the lock change would cross into the typed write transaction and its own review surface.", consequences: ["A holderless capsule lock remains a residual risk recorded as OQ-01", "The typed write path is untouched"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the per-capsule events.jsonl.lock gain staleness detection or a recovery verb?",
+   default: "Leave it unchanged in GH-472 and raise a separate follow-up change for the capsule lock; the state fence is the delivered scope."}
+  - {id: "OQ-02", question: "How is the operational cleanup of the observed host fence and orphan leases evidenced?",
+   default: "Run the delivered state fence status/recover and queue reconcile --leases on the host after PH-03 lands, and record the before/after output as a pm-notes notes entry; preflight never executes a host mutation."}
+  - {id: "OQ-03", question: "Is a global resource bound needed beyond declared-scope overlap?",
+   default: "No in GH-472; the repo-exclusive lease keeps line-A serial and the numeric cap keeps overlapping admission bounded. A global bound belongs to #497."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Acquire-time recovery frees a holderless fence and never touches a live one.", observable: "The fence artifact and the acquireFence handle/error over a stale fence and a younger live fence.", predicate: "The stale fence is removed exactly once and the acquire lands; the a live fence is never removed, the wait reaches its bound, and the refusal carries attempts and bound.", method: "test", notProven: "A distributed filesystem's cross-host lock semantics and a live writer that pauses longer than staleFenceMs.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The operator can read and recover a stale fence without touching a live one.", observable: "The state command data envelope and the fence file bytes before and after each verb.", predicate: "status writes nothing and reports held/stale/token; recover clears a stale fence and reports its previous token; a live fence refuses state.lock.busy and is byte-identical; the help and page list both verbs.", method: "test", notProven: "Operator misuse, and a fence changing between status and recover.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "Admission follows declared-path overlap, not repository exclusivity.", observable: "The claim outcome and lease ledger for disjoint, overlapping, prep and no-scope claims against live lanes.", predicate: "Disjoint is admitted, overlapping is refused queue.lease-conflict with the shared paths and appends no lease, prep is admitted, repo-exclusive refuses every lane, and a no-scope claim keeps the numeric-cap behavior.", method: "test", notProven: "A queued candidate that has not claimed, and a scope read that is absent because the plan is invalid.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A consumed sync on one ref no longer blocks another ref.", observable: "The claim outcome for B while A consumed its iteration, and for A while A's own family carries the iteration.", predicate: "B is admitted, A is refused naming A, and an unreadable family still fails closed with its state.* identity.", method: "test", notProven: "Sync records written outside the dispatch.lane-sync family.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A failed post-provision dispatch leaves no fresh orphan worktree and a retry can proceed.", observable: "The worktree path's existence after a failed run, the error summary, and a second dispatch.", predicate: "A fresh worktree is removed and disclosed, a retry provisions and runs, and a reused or dirty worktree is retained with the refusal disclosed.", method: "test", notProven: "A process killed before the cleanup hook and a removal race with an external writer.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "A lease for a removed ref is released rather than left to block.", observable: "The lease ledger fold and the reconcile report before and after the sweep.", predicate: "The orphan lease is released, a lease whose ref has an entry is retained, a second run is a no-op, and no orphan lease remains.", method: "test", notProven: "A ref whose entry is removed while its lane still runs; that is the #495 class and out of scope.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The current truth states the delivered behavior and withdraws the old claims.", observable: "The state, dispatch, queue and config specification pages and the state and queue command reference pages.", predicate: "Each named page states its delivered behavior, and no page claims the any-live-ref sync refusal or the numeric-cap-only serialization.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/state-fence-acquire-recovery.test.ts", case: "acquireFence recovers exactly one stale fence and never steals a live one"}
+    - {id: "TC-02", path: "tests/behaviour/state-fence-cli.test.ts", case: "state fence status and recover clear a stale fence and refuse a live one"}
+    - {id: "TC-03", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "disjoint lanes admit, overlapping lanes refuse with shared paths, prep lanes admit, repo-exclusive still serializes"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", case: "a consumed sync on ref A blocks A but not B, and an unreadable family still fails closed"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", case: "a failed post-provision dispatch removes its fresh worktree, keeps a reused or dirty one, and a retry succeeds"}
+    - {id: "TC-06", path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", case: "queue reconcile --leases releases a lease for a ref with no entry, retains a live ref, and is idempotent"}
+    - {id: "TC-07", path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", case: "the state, dispatch, queue and config spec pages and the state and queue pages state the delivered admission and fence behavior"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Recover a stale state fence at acquire and through the CLI"
+      goal: "A ledger writer recovers a holderless stale fence inside its bounded acquire, and an operator can read and recover the same fence through the state family, without any path stealing a live fence."
+      criteria: ["AC-01", "AC-02"]
+      paths:
+        - "packages/core/src/state/index.ts"
+        - "packages/cli/src/commands/state.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/production.ts"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
+        - {path: "tests/behaviour/coordinator-state-fence-recovery.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-fence-wait.test.ts", access: "read"}
+        - {path: "tests/fixtures/state/harness.ts", access: "read"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Add one stale-fence recovery attempt to the acquireFence loop: remove only a held and stale fence, exactly once, then continue the existing bounded acquire; keep the stale predicate and never remove a younger fence."
+          paths:
+            - "packages/core/src/state/index.ts"
+          verify: [{cite: "fence-core"}]
+        - id: "PH-01-S02"
+          action: "Add state fence status and state fence recover to the state command, pass the invoking store and a fresh token, update the help entry and the M6 state reference page."
+          paths:
+            - "packages/cli/src/commands/state.ts"
+            - "packages/cli/src/help.ts"
+            - "packages/cli/src/production.ts"
+            - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+          verify: [{cite: "help"}]
+        - id: "PH-01-S03"
+          action: "Prove acquire-time recovery, the never-steal-a-live-fence rule and both CLI verbs."
+          paths:
+            - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
+          verify: [{cite: "fence-core"}]
+      verify: [{cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Admit lanes by declared-path overlap and scope the sync budget per ref"
+      goal: "The lane claim admits a ref whose declared scope is disjoint from every live lane, refuses an overlapping ref with the shared paths, keeps a live repo-exclusive lease serial, and consults only the requesting ref's sync history."
+      criteria: ["AC-03", "AC-04"]
+      paths:
+        - "packages/core/src/app/queue.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+        - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-lane-cap.test.ts", access: "read"}
+        - {path: "packages/core/src/domain/queue-lease.ts", access: "read"}
+        - {path: "packages/core/src/domain/plan-overlap.ts", access: "read"}
+        - {path: "packages/core/src/domain/contract-scope.ts", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add the optional declared-scope reader to the lane claim and refuse queue.lease-conflict only for an overlapping live lane or a live repo-exclusive lease; admit disjoint lanes independent of the numeric cap and keep the no-scope path byte-for-byte."
+          paths:
+            - "packages/core/src/app/queue.ts"
+          verify: [{cite: "overlap"}, {cite: "lane-cap"}]
+        - id: "PH-02-S02"
+          action: "Narrow the lane-sync admission step to the requesting ref's own family."
+          paths:
+            - "packages/core/src/app/queue.ts"
+          verify: [{cite: "lane-sync"}]
+        - id: "PH-02-S03"
+          action: "Compose the declared-plan reader at the CLI composition and pass it through claimDispatchLease to the lane claim."
+          paths:
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/app/queue.ts"
+          verify: [{cite: "lane-cap"}]
+        - id: "PH-02-S04"
+          action: "Prove disjoint admission, overlapping refusal with shared paths, prep admission, repo-exclusive serialization, and the per-ref sync budget."
+          paths:
+            - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+            - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+          verify: [{cite: "lane-sync"}]
+      verify: [{cite: "overlap"}, {cite: "lane-sync"}, {cite: "lane-cap"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Clean a failed dispatch's worktree and reconcile orphan leases"
+      goal: "A dispatch that fails after provisioning removes the fresh worktree it created and a retry can proceed, and a lease whose ref has no queue entry is released through the queue family."
+      criteria: ["AC-05", "AC-06"]
+      paths:
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/app/queue.ts"
+        - "packages/cli/src/commands/queue.ts"
+        - "packages/cli/src/help.ts"
+        - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+        - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
+        - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+        - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-lease.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-reconcile.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Mark a freshly created worktree on the provisioning result and, when runDispatch returns a failure, remove only that fresh worktree through the dirty-refusing adapter seam, appending the outcome to the error summary."
+          paths:
+            - "packages/core/src/app/dispatch.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{cite: "worktree"}]
+        - id: "PH-03-S02"
+          action: "Add the bounded orphan-lease reconcile to the queue store and expose it as queue reconcile --leases, updating the queue help entry and M1 queue reference page."
+          paths:
+            - "packages/core/src/app/queue.ts"
+            - "packages/cli/src/commands/queue.ts"
+            - "packages/cli/src/help.ts"
+            - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+          verify: [{cite: "reconcile"}, {cite: "lease"}]
+        - id: "PH-03-S03"
+          action: "Prove fresh-worktree cleanup, retained reused and dirty worktrees, the retry path, and the orphan-lease reconcile including its idempotence."
+          paths:
+            - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
+            - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+          verify: [{cite: "worktree"}, {cite: "reconcile"}]
+      verify: [{cite: "worktree"}, {cite: "reconcile"}, {cite: "lease"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Reconcile the current truth and release the change"
+      goal: "The state, dispatch, queue and config specifications and the state and queue command pages state the delivered behavior, the release note is recorded, and the observed host fence and orphan leases are cleared through the delivered verbs with evidence."
+      criteria: ["AC-07"]
+      paths:
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-queue-ready.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
+        - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Reconcile the four specification pages with the delivered fence recovery, overlap admission, per-ref sync, cleanup and orphan reconcile, withdrawing the old any-live-ref and cap-only claims."
+          paths:
+            - "doc/spec/features/feature-state-layer.md"
+            - "doc/spec/features/feature-dispatch-engine.md"
+            - "doc/spec/features/feature-queue-ready.md"
+            - "doc/spec/features/feature-config-layer.md"
+          verify: [{cite: "spec-truth"}]
+        - id: "PH-04-S02"
+          action: "Add the current-truth test and the release changeset."
+          paths:
+            - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
+            - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
+          verify: [{cite: "spec-truth"}]
+        - id: "PH-04-S03"
+          action: "Run the delivered state fence status/recover and queue reconcile --leases against the observed host, and record the before/after output as a pm-notes notes entry; no event is hand-edited."
+          verify: [{cite: "reconcile"}]
+      verify: [{cite: "help"}, {cite: "spec-truth"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "fence-core", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-state-fence-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "fence-wait", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-wait.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "help", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "overlap", spec: {argv: ["bun", "test", "tests/behaviour/plan-overlap-precision.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "lane-sync", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-lane-sync-admission.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "lane-cap", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-lane-cap.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "worktree", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-worktree-lifecycle.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "reconcile", spec: {argv: ["bun", "test", "tests/behaviour/queue-reconcile.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "lease", spec: {argv: ["bun", "test", "tests/behaviour/queue-lease.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "spec-truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "operator-cleanup", readBy: ["pm", "coder"], text: "The shared host queue is the operational target: entries=39, leases=16, parks=15, daemon-unreachable, and queue plan --next 5 reports next=0. After PH-03 lands, run state fence status (and recover only when stale) and queue reconcile --leases, then record the before/after output as a pm-notes notes entry. Do not hand-edit events."}
+  - {name: "capsule-lock-out-of-scope", readBy: ["reviewer", "pm"], text: "The typed change-write path uses the per-change lock and the capsule events.jsonl.lock, not the state fence. GH-472 does not change the capsule lock; OQ-01 records it as a follow-up so a holderless capsule lock is not silently fixed here."}
+  - {name: "verify-citation-budget", readBy: ["coder", "reviewer"], text: "Preflight executes every cited command. The new proof tests are obligation test ids only; each phase and step verify cites an existing fast suite so preflight stays runnable before delivery. The new test files are declared edit: add and become the proof at DoD."}
