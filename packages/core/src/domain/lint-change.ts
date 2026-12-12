@@ -15,6 +15,7 @@ import {
   type ChangeRegisterGrammar,
   CONTRACT_LINT_STEP_IDS,
   CONTRACT_MAX_NOTES,
+  CONTRACT_REQUIRED_DELIVERY_KEYS,
   type ContractCommandSlot,
   type ContractCommandSpec,
   type ContractDocument,
@@ -588,102 +589,140 @@ const readRefusal = (read: LintChangeFileRead): LintChangeOutcome => {
   };
 };
 
-/** Step 1: the byte cap, the pinned parse, the schema and the compact stored form. */const parseStep = (
-  runtime: LintChangeRuntime,
-  bytes: string,
-): { readonly findings: readonly LintChangeFinding[]; readonly document?: ContractDocument } => {
-  const budget = checkContractBytes(bytes);
-  if (budget !== undefined) return { findings: [budget] };
-  const port = runtime.yaml.parse(bytes);
-  if (!port.ok) {
-    return {
-      findings: [
-        {
+/**
+ * The delivery metadata rule (GH-496, AC-02): a contract whose creation record
+ * declares the metadata carries both keys, and whenever a changeType and a
+ * deliveryRequest are stored the title's conventional prefix agrees with the
+ * changeType. The parser already enforces the closed nested shape, the
+ * dependency pair, the bounds and the non-empty rule at read and write; this
+ * rule adds the creation requirement and the prefix agreement.
+ */
+const deliveryMetadataFindings = (
+  document: ContractDocument,
+  declared: boolean,
+): readonly LintChangeFinding[] => {
+  const findings: LintChangeFinding[] = [];
+  if (declared) {
+    for (const key of CONTRACT_REQUIRED_DELIVERY_KEYS) {
+      if (document[key] === undefined) {
+        findings.push({
           code: "change.schema.invalid",
-          field: port.reason === "duplicate-key" ? (port.field ?? "<document>") : "<document>",
-          detail:
-            port.reason === "duplicate-key"
-              ? "a duplicate key is refused, never last-wins"
-              : "the document does not parse as YAML 1.2",
-        },
-      ],
-    };
-  }
-  const parsed = parseContractValue(port.value, {
-    // N-14: an unknown milestone expectation is `undefined` (no rule applies),
-    // never the synthetic known fact `{ required: false }`.
-    ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
-  });
-  if (!parsed.ok) {
-    return {
-      findings: parsed.failures.map((failure) => ({
-        code: failure.code,
-        field: failure.field,
-        detail: failure.detail,
-      })),
-    };
-  }
-  const compact = compactContract(parsed.document, { gateNames: runtime.gateNames });
-  if (!compact.ok) {
-    return {
-      findings: compact.failures.map((failure) => ({
-        code: failure.code,
-        field: failure.field,
-        detail: failure.detail,
-      })),
-    };
-  }
-  // F-18: compact rules 2 and 3 are stored-form rules. The tool emits the compact
-  // form, so stored bytes that are not that form are refused rather than
-  // silently accepted with the intermediate discarded.
-  if (emitContractDocument(compact.document) !== bytes) {
-    return {
-      findings: [
-        {
-          code: "change.canonical.diverges",
-          field: "<document>",
-          detail: "the stored document is not the compact form the tool emits",
-        },
-      ],
-      document: parsed.document,
-    };
-  }
-  // F-18, compact rule 3: two inline copies of one command that disagree on the
-  // expected exit are refused.
-  const inline = new Map<string, number>();
-  const inlineSlots: { readonly argv: readonly string[]; readonly exit: number }[] = [];
-  const collectInline = (slots: readonly ContractCommandSlot[]): void => {
-    for (const slot of slots) {
-      if (slot.kind !== "spec") continue;
-      inlineSlots.push({ argv: slot.spec.argv, exit: slot.spec.expect?.exit ?? 0 });
+          field: key,
+          detail: `the creation record declares the delivery metadata; ${key} is required`,
+        });
+      }
     }
-  };
-  for (const phase of parsed.document.work.phases) {
-    collectInline(phase.verify);
-    for (const step of phase.steps) collectInline(step.verify);
   }
-  for (const obligation of parsed.document.proofs.obligations) {
-    if (obligation.command !== undefined) collectInline([obligation.command]);
+  if (document.changeType !== undefined && document.deliveryRequest !== undefined) {
+    const header = parseLandingHeader(document.deliveryRequest.title);
+    if (header === undefined || header.type !== document.changeType) {
+      findings.push({
+        code: "change.schema.invalid",
+        field: "deliveryRequest.title",
+        detail: `the deliveryRequest title prefix ${header?.type ?? "<none>"} does not agree with changeType ${document.changeType}`,
+      });
+    }
   }
-  for (const slot of inlineSlots) {
-    const key = slot.argv.join(" ");
-    const previous = inline.get(key);
-    if (previous !== undefined && previous !== slot.exit) {
+  return findings;
+};
+
+/** Step 1: the byte cap, the pinned parse, the schema and the compact stored form. */ const parseStep =
+  (
+    runtime: LintChangeRuntime,
+    bytes: string,
+  ): { readonly findings: readonly LintChangeFinding[]; readonly document?: ContractDocument } => {
+    const budget = checkContractBytes(bytes);
+    if (budget !== undefined) return { findings: [budget] };
+    const port = runtime.yaml.parse(bytes);
+    if (!port.ok) {
+      return {
+        findings: [
+          {
+            code: "change.schema.invalid",
+            field: port.reason === "duplicate-key" ? (port.field ?? "<document>") : "<document>",
+            detail:
+              port.reason === "duplicate-key"
+                ? "a duplicate key is refused, never last-wins"
+                : "the document does not parse as YAML 1.2",
+          },
+        ],
+      };
+    }
+    const parsed = parseContractValue(port.value, {
+      // N-14: an unknown milestone expectation is `undefined` (no rule applies),
+      // never the synthetic known fact `{ required: false }`.
+      ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
+    });
+    if (!parsed.ok) {
+      return {
+        findings: parsed.failures.map((failure) => ({
+          code: failure.code,
+          field: failure.field,
+          detail: failure.detail,
+        })),
+      };
+    }
+    const compact = compactContract(parsed.document, { gateNames: runtime.gateNames });
+    if (!compact.ok) {
+      return {
+        findings: compact.failures.map((failure) => ({
+          code: failure.code,
+          field: failure.field,
+          detail: failure.detail,
+        })),
+      };
+    }
+    // F-18: compact rules 2 and 3 are stored-form rules. The tool emits the compact
+    // form, so stored bytes that are not that form are refused rather than
+    // silently accepted with the intermediate discarded.
+    if (emitContractDocument(compact.document) !== bytes) {
       return {
         findings: [
           {
             code: "change.canonical.diverges",
-            field: "work.commands",
-            detail: `the command ${key} is declared inline twice with exits ${String(previous)} and ${String(slot.exit)}`,
+            field: "<document>",
+            detail: "the stored document is not the compact form the tool emits",
           },
         ],
         document: parsed.document,
       };
     }
-    inline.set(key, slot.exit);
-  }
-  return { findings: [], document: parsed.document };
-};
+    // F-18, compact rule 3: two inline copies of one command that disagree on the
+    // expected exit are refused.
+    const inline = new Map<string, number>();
+    const inlineSlots: { readonly argv: readonly string[]; readonly exit: number }[] = [];
+    const collectInline = (slots: readonly ContractCommandSlot[]): void => {
+      for (const slot of slots) {
+        if (slot.kind !== "spec") continue;
+        inlineSlots.push({ argv: slot.spec.argv, exit: slot.spec.expect?.exit ?? 0 });
+      }
+    };
+    for (const phase of parsed.document.work.phases) {
+      collectInline(phase.verify);
+      for (const step of phase.steps) collectInline(step.verify);
+    }
+    for (const obligation of parsed.document.proofs.obligations) {
+      if (obligation.command !== undefined) collectInline([obligation.command]);
+    }
+    for (const slot of inlineSlots) {
+      const key = slot.argv.join(" ");
+      const previous = inline.get(key);
+      if (previous !== undefined && previous !== slot.exit) {
+        return {
+          findings: [
+            {
+              code: "change.canonical.diverges",
+              field: "work.commands",
+              detail: `the command ${key} is declared inline twice with exits ${String(previous)} and ${String(slot.exit)}`,
+            },
+          ],
+          document: parsed.document,
+        };
+      }
+      inline.set(key, slot.exit);
+    }
+    return { findings: [], document: parsed.document };
+  };
 
 /** Step 2: the grammar, the duplicate rule and every reference. */
 const identifierStep = (
@@ -1079,7 +1118,11 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
       case "parse-and-schema": {
         const parsed = parseStep(runtime, read.bytes);
         document = parsed.document;
-        run = { findings: parsed.findings, warnings: [] };
+        const metadata =
+          parsed.document === undefined || parsed.findings.length > 0
+            ? []
+            : deliveryMetadataFindings(parsed.document, runtime.deliveryMetadataDeclared === true);
+        run = { findings: [...parsed.findings, ...metadata], warnings: [] };
         break;
       }
       case "identifiers":

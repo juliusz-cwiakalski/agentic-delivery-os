@@ -103,6 +103,12 @@ export const CONTRACT_DELIVERY_TITLE_MAX = 100 as const;
 /** The description and squash-message bound: 16 384 UTF-16 code units (GH-496). */
 export const CONTRACT_DELIVERY_TEXT_MAX = 16_384 as const;
 
+/**
+ * The delivery header keys a creation must declare once it records
+ * `deliveryMetadata: declared` (GH-496, AC-11): `squash` stays optional.
+ */
+export const CONTRACT_REQUIRED_DELIVERY_KEYS = ["changeType", "deliveryRequest"] as const;
+
 /** The eight enumerated flags (DM-2, Appendix B). */
 export const CONTRACT_FLAGS = [
   "contract",

@@ -3533,6 +3533,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // are committed reads, so a working-tree edit changes no verdict.
         const surfaceMap = await readLintSurfaceMap(mergeBase);
         const signedFlags = signedFlagsOf(changeRef);
+        const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
         // N-2: the provenance trailer is the contract file's own writing commit,
         // resolved from the stored file's repository-relative path.
         const locatedContract = contractStore.resolve(changeRef);
@@ -3557,6 +3558,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           diff,
           surfaceMap,
           signedFlags,
+          deliveryMetadataDeclared,
           secretScan: (value: string) =>
             CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
           shippedGeneratedBy: [
@@ -8997,6 +8999,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       }
       return signed;
+    };
+    /**
+     * Whether the change's creation record declares the delivery metadata
+     * (GH-496): the creation `contract.written` payload reads
+     * `deliveryMetadata: declared`. A change created before the marker carries
+     * none and is never forced to adopt.
+     */
+    const deliveryMetadataDeclaredOf = (ref: string): boolean => {
+      const events = readChangeEvents(ref);
+      if (!events.ok) return false;
+      return events.events.some(
+        (event) =>
+          event.kind === "contract.written" && event.payload.deliveryMetadata === "declared",
+      );
     };
     /**
      * The history source (DEC-04): the repository's own delivered change
