@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 8
+revision: 9
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -336,15 +336,13 @@ work:
         - "doc/spec/features/feature-resident-daemon.md"
         - "doc/spec/nonfunctional.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - "doc/decisions/TDR-0091-state-sharding-and-retention.md"
-        - "doc/decisions/00-index.md"
-        - "doc/decisions/00-register.md"
         - {path: ".changeset/gh-487-state-sharding-minor.md", edit: "add"}
         - {path: "tests/checks/state-shard-spec-current-truth.test.ts", edit: "add"}
         - {path: "tests/structure/state-shard-decision-record.test.ts", edit: "add"}
         - {path: "tests/structure/state-shard-scope-boundaries.test.ts", edit: "add"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - {path: "doc/decisions/TDR-0091-state-sharding-and-retention.md", edit: "add"}
       steps:
         - id: "PH-05-S01"
           action: "Reconcile the state-layer, resident-daemon, nonfunctional and state-command pages with the delivered shard, archive, verify, restore and split behaviour, replacing the delivered one-shard boundary sentence"
