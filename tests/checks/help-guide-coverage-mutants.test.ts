@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { allHelpEntries, type HelpEntry } from "../../packages/cli/src/help";
 import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
 
 const ROOT = process.cwd();
@@ -13,15 +14,35 @@ const COVERAGE = "tests/fixtures/help-guide/coverage.json";
 const COMMANDS = "doc/planning/oss-tooling/milestones/m1/commands";
 const M2_COMMANDS = "doc/planning/oss-tooling/milestones/m2/commands";
 const M4_COMMANDS = "doc/planning/oss-tooling/milestones/m4/commands";
+const M6_COMMANDS = "doc/planning/oss-tooling/milestones/m6/commands";
 
 const tempRoot = (): string => {
   const root = mkdtempSync(join(tmpdir(), "gh242-help-"));
   cpSync(join(ROOT, COMMANDS), join(root, COMMANDS), { recursive: true });
   cpSync(join(ROOT, M2_COMMANDS), join(root, M2_COMMANDS), { recursive: true });
   cpSync(join(ROOT, M4_COMMANDS), join(root, M4_COMMANDS), { recursive: true });
+  cpSync(join(ROOT, M6_COMMANDS), join(root, M6_COMMANDS), { recursive: true });
   cpSync(join(ROOT, COVERAGE), join(root, COVERAGE));
   return root;
 };
+
+const stripPhrase = (entry: HelpEntry, phrase: string): HelpEntry => ({
+  ...entry,
+  usage: entry.usage.map((line) => line.replaceAll(phrase, "")),
+  options: entry.options.map(
+    ([flag, description]) =>
+      [flag.replaceAll(phrase, ""), description.replaceAll(phrase, "")] as const,
+  ),
+  examples: entry.examples.map((line) => line.replaceAll(phrase, "")),
+});
+
+const withFamilyMutated = (
+  family: string,
+  mutate: (entry: HelpEntry) => HelpEntry,
+): readonly HelpEntry[] =>
+  allHelpEntries().map((entry) =>
+    entry.path.length === 1 && entry.path[0] === family ? mutate(entry) : entry,
+  );
 
 describe("TC-HELP-002 coverage mutants", () => {
   test("a missing command row fails naming the command", () => {
@@ -193,6 +214,51 @@ describe("GH-350 TC-MOUNT-010 the M1 provider page and row participate in the sa
           (failure) => failure.id === "provider" && failure.detail.includes("--version"),
         ),
       ).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-478 TC-HELP-004 declared target mutants", () => {
+  test("a supplied step entry stripped of step handover fails naming step and the phrase", () => {
+    const failures = runHelpGuideCoverage(
+      ROOT,
+      withFamilyMutated("step", (entry) => stripPhrase(entry, "step handover")),
+    );
+    expect(failures.map((failure) => failure.id)).toEqual(["step: step handover"]);
+    expect(failures[0]?.detail).toContain("step");
+    expect(failures[0]?.detail).toContain("step handover");
+    expect(failures[0]?.detail).toContain("lacks the phrase");
+  });
+
+  test("a supplied spend entry without --by fails naming spend and spend change", () => {
+    const failures = runHelpGuideCoverage(
+      ROOT,
+      withFamilyMutated("spend", (entry) => ({
+        ...entry,
+        options: entry.options.filter(([flag]) => flag.trim().split(/\s+/)[0] !== "--by"),
+      })),
+    );
+    expect(failures.map((failure) => failure.id)).toEqual(["spend: spend change"]);
+    expect(failures[0]?.detail).toContain("spend");
+    expect(failures[0]?.detail).toContain("spend change");
+    expect(failures[0]?.detail).toContain("--by");
+    expect(failures[0]?.detail).toContain("required option token");
+  });
+
+  test("a temp-root step page stripped of step handover fails by family and phrase", () => {
+    const root = tempRoot();
+    try {
+      const page = join(root, M6_COMMANDS, "step.md");
+      writeFileSync(page, readFileSync(page, "utf8").replaceAll("step handover", "step draft"));
+      const failures = runHelpGuideCoverage(root);
+      const failure = failures.find((candidate) => candidate.id === "step: step handover");
+      expect(failure).toBeDefined();
+      expect(failure?.detail).toContain("step");
+      expect(failure?.detail).toContain("step handover");
+      expect(failure?.detail).toContain("lacks the phrase");
+      expect(failure?.detail).not.toContain("missing reference page");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
