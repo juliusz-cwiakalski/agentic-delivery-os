@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 14
+revision: 15
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -277,8 +277,8 @@ work:
       criteria: ["AC-06", "AC-07"]
       paths:
         - {path: "packages/core/src/state/shard/split.ts", edit: "add"}
-        - "packages/core/src/state/shard/index.ts"
-        - "packages/core/src/contracts/state-shard.ts"
+        - {path: "packages/core/src/state/shard/index.ts", edit: "add"}
+        - {path: "packages/core/src/contracts/state-shard.ts", edit: "add"}
         - "packages/core/src/state/index.ts"
         - "packages/core/src/state/service/server.ts"
         - "packages/core/src/state/service/engine.ts"
