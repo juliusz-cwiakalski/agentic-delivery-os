@@ -45,7 +45,7 @@ User invocation: `/check-readiness <workItemRef>`
 </command>
 
 <output>
-Emits `READY` or `NOT_READY` plus per-facet findings. On `NOT_READY`, the PM reopens the `contract` state with `jaiship workflow reopen <workItemRef> contract --reason RFIND-<nn>`, never `delivery`.
+Emits `READY` (when no facet carries a `material` finding and no pause flag exists) or `NOT_READY` plus per-facet findings. A facet with only `useful` or `cosmetic` findings reports `PASS`. On `NOT_READY`, the PM reopens the `contract` state with `jaiship workflow reopen <workItemRef> contract --reason RFIND-<nn>`, never `delivery`.
 </output>
 
 <user_input>$ARGUMENTS</user_input>

@@ -124,6 +124,12 @@ A finding is one `review.finding` event over `RFIND-<nn>`; its status is the fol
 - Resolve and accept are not yours: the fixer claims `review finding resolve` with the addressing step, and the PM or the CEO accepts with a reason and an expiry.
 - Close the round: `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A resolution is only a claim; the next verdict closes it.
 
+Materiality and scope:
+- A finding is `material` only when, left as it is, the change would pass its gates with a ticket requirement unproven, delivery or runtime behaviour would fail or stall (a role rule, an admission check, an invalid value, or a broken contract), or the change rests on a fact that is false. Every other finding is `useful` or `cosmetic`.
+- Only a `material` finding fails the round or earns a further round. `useful` and `cosmetic` findings are recorded, never fail the round, and earn no further round.
+- One root cause, one finding: group items that share a cause into one summary. Every finding cites what establishes it: the command run, or the file and line read.
+- A defect in code this change did not change, outside its declared scope, is recorded once as a `useful` `process` finding that names the file, the behaviour, and either the existing ticket that tracks it or that a ticket must be filed; it never fails the round and is not raised again.
+
 The route follows the category: code, coverage, security, data and environment return to the coder; design, contract and fact return to the contract author through the PM; process and format return to the PM as a typed command or an open item.
 </finding_lifecycle>
 
@@ -303,11 +309,11 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
     **Persist review report** to the change folder — a SINGLE YAML per iteration at `<change_folder>/code-review/review-iter-<N>.yaml`, where N is the review iteration number (1, 2, 3...). Determine N by counting existing `review-iter-*.yaml` files + 1. The YAML uses the consolidated schema (see `<review_yaml_schema>` below) capturing findings + summary + severity breakdown + spec/plan compliance + status + next-step. It is the human-readable report; the `review` family is the record. Do NOT write a separate JSON or MD for the review output.
     - On subsequent review iterations, load the previous `review-iter-<N>.yaml` to understand what was already found and what's new.
 
-    **Round verdict:** close the round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail`. A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`, which you request before any round after the first; a mechanical finding never earns one.
+    **Round verdict:** close the round with `jaiship review verdict <workItemRef> --reader reviewer --round <n> --verdict pass|fail` (`pass` when no `material` finding stands; `fail` only when at least one `material` finding stands). A further round is earned only through `jaiship review rounds allowed <workItemRef> --reader reviewer --round <n>`, which you request before any round after the first; a mechanical finding never earns one.
 
-    **Remediation (if findings exist):** the fix never lands as an appended phase. A code, coverage, security, data or environment finding returns the change to `delivery` through the PM (`jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>`) and rides a declared plan step; a contract, design or fact finding is a revision request the PM hands to `@contract-author` for `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`. You record the finding; you never write the contract.
+    **Remediation (if material findings exist):** the fix never lands as an appended phase. A code, coverage, security, data or environment finding returns the change to `delivery` through the PM (`jaiship workflow reopen <workItemRef> delivery --reason RFIND-<nn>`) and rides a declared plan step; a contract, design or fact finding is a revision request the PM hands to `@contract-author` for `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`. You record the finding; you never write the contract.
 
-    **If NO findings:** report "No findings; the round passes."
+    **If NO material findings:** report "No material findings; the round passes."
 
     **Structured report:**
     ```
