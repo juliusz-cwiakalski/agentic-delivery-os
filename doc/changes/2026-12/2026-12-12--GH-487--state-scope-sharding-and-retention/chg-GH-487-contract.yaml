@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 27
+revision: 28
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -58,13 +58,16 @@ criteria:
   - {id: "AC-08", type: "example", statement: "Given the change contract, the decision record and the decision register, when they are read, then every change-level decision cites TDR-0091 as the decided record, TDR-0091 D-1 to D-8 state the shard key and routing, the per-shard sequence and checksum chain, durability and recovery, the cross-shard read, and the retention and migration contract, the register's State schema row names TDR-0091 as a further scoped successor with its D-1 to D-8 anchors, TDR-0091 carries links.supersedes with TDR-0090, and TDR-0090 stays unedited, Proposed and with an empty superseded_by, with TDR-0022 and TDR-0004 unedited."}
   - id: "AC-09"
     type: "table"
-    statement: "The routing table is total over the delivered 61 record kinds: each kind has exactly one home, the fourteen change-shard kinds route to changes/<workItemRef>, the forty-six group-store kinds route to the repository root, state.salvage routes to the shard it salvages, a change-scoped append without a work item is refused, and an unrouted kind is refused rather than defaulted."
+    statement: "The routing function is total over the delivered 62 record kinds: each kind has exactly one home, the fourteen change-shard kinds route to changes/<canonicalRef>, the forty-six group-store kinds route to the repository root, state.salvage routes to the shard it salvages, and the one document kind routes by its document family (phase-state.<REF> to that change's shard; queue-graph, provider-parks and dispatch-authority to the group store); a change-scoped append or document without a canonical ref is refused, an unrecognized document family is refused, and an unrouted kind is refused rather than defaulted."
     vectors:
-      - {input: "phase.transition with workItemRef GH-487", expected: "changes/GH-487"}
+      - {input: "phase.transition with canonical ref GH-487", expected: "changes/GH-487"}
       - {input: "queue.lease or dispatch.lane-worktree", expected: "the repository group store at the root"}
-      - {input: "state.salvage", expected: "the shard being salvaged, even when it cannot be attributed a reason is recorded and it stays in the group store"}
-      - {input: "phase.transition with no workItemRef", expected: "refused, never rerouted to the group store"}
-      - {input: "a record kind outside the 61", expected: "refused, never routed by analogy"}
+      - {input: "document:phase-state.GH-487.json", expected: "changes/GH-487"}
+      - {input: "document:queue-graph.json, document:provider-parks.json or document:dispatch-authority.json", expected: "the repository group store"}
+      - {input: "document:some-other-name.json", expected: "refused, never defaulted to the group store"}
+      - {input: "state.salvage", expected: "the shard being salvaged; an unattributable salvage stays in the group store and its evidence names the reason"}
+      - {input: "phase.transition with no canonical ref", expected: "refused, never rerouted to the group store"}
+      - {input: "a record kind outside the 62", expected: "refused, never routed by analogy"}
   - {id: "AC-10", type: "example", statement: "Given any shard, when its records are parsed and verified, then every record is the delivered six-field envelope with the FNV-1a 64-bit payload checksum and the delivered delivery.state.v1 schema version, its sequence is contiguous 1..n within that shard, no link field and no second WAL file exists, and no new record kind or schema version was introduced."}
   - {id: "AC-11", type: "example", statement: "Given an existing single ledger and a sealed segment, when verification runs, then a call that passes no segment base verifies from position 1 exactly as delivered and the existing ledger verifies unchanged, while a sealed segment verifies when sequence equals base plus position minus 1 with base equal to the previous segment's toSeq plus 1, and a cached base that disagrees with the sealed segment names is ignored and rebuilt rather than trusted."}
   - {id: "AC-12", type: "example", statement: "Given one service on a repository root with several shards, when a client connects, then hello advertises one {root, shard, seq} descriptor per served shard, a shard-targeted request carries {root, shard}, a shard-aware client refuses to send a selector to a service that advertised no shard descriptor, and each append's acknowledgement names its shard key, sequence and checksum with one positioned write and one fsync per shard per flush."}
