@@ -464,3 +464,35 @@ notes:
       PH-05 phase commit to carry.
     type: retro
     date: "2026-12-12"
+  - text: >-
+      PH-05 reconciled the seven declared pages through `@doc-syncer` and landed
+      as step commit 7a3af4a1d1ad95502030273a2968e7474efa26d5 (`step done
+      -S01`, role doc-syncer). `feature-dispatch-engine.md` states the durable
+      `dispatch.lane-worktree` record written after provisioning and before the
+      first session, the reuse precedence (newest lane record's path, else the
+      newest worktree record's path) and the adoption arm with its
+      ownership-tracked rollback exemption; `feature-peak-pausing.md` states the
+      lane-scoped, group-content-conservative park-edge stop with the server
+      exclusion and the absent-session park; `feature-merge-verify-deploy.md` and
+      `feature-scheduling-engine.md` state the landed-ref peak-window release and
+      that a peak-window park no longer necessarily stands to its expiry;
+      `feature-harness-adapters.md` states the target rule and the closed stop
+      answers; and the two quality test-specs record the new park-edge isolation,
+      dead-session park and landed-ref release rows.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-05 replaced the contradiction on `test-spec-dispatch-engine.md`: the
+      delivered sentence "an opencode session with no matching live terminate
+      identity appends no park" is now "an opencode session whose live terminate
+      identity is already gone parks with `session-state-not-preserved` (one
+      `peak-window` park, no failed attempt naming the stop)" (GH-495 AC-05,
+      TC-PEAK-019). Doc gates, both green before landing and re-run inside the
+      step preflight: `bun test tests/checks/doc-conformance.test.ts` 76 pass /
+      0 fail; `bash scripts/.tests/test-doc-distribution.sh` reports no drift
+      over 96 in-scope docs with the 7 `.md` and 4 `.yaml` marker self-tests
+      passing. The step commit also carried the PH-04 follow-up pm-notes note
+      (the step commit stages the whole dirty tree), so the PH-04 phase-commit
+      hash is recorded there rather than in the PH-04 phase commit itself.
+    type: info
+    date: "2026-12-12"
