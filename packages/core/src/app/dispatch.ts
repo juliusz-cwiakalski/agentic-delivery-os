@@ -299,6 +299,24 @@ export type DispatchHarnessFacts = {
   readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
 
+/**
+ * The lane/attempt record members for the effective window (GH-480; TDR-0091).
+ *
+ * Absent when the composition resolved no facts or a test double omits them, so
+ * a pre-change record shape and every other surface stay byte-identical.
+ */
+const versionWindowMembers = (
+  facts: DispatchHarnessFacts | undefined,
+): { versionWindow?: readonly string[]; versionWindowOrigin?: HarnessVersionWindowOrigin } => {
+  if (facts === undefined) return {};
+  return {
+    ...(facts.versionWindow === undefined ? {} : { versionWindow: facts.versionWindow }),
+    ...(facts.versionWindowOrigin === undefined
+      ? {}
+      : { versionWindowOrigin: facts.versionWindowOrigin }),
+  };
+};
+
 /** One pre-session harness admission refusal, classified and recordless. */
 export type DispatchHarnessAdmissionError = {
   readonly kind: "harness" | "config" | "provider";
@@ -1478,6 +1496,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           state: "terminal",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...laneSeatsFact(),
+          ...versionWindowMembers(ports.harnessFacts?.()),
           lastToken: input.token,
           lastOutcome: input.outcome,
           recordedAt: now,
@@ -1544,6 +1563,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
                 versionVerdict: facts.versionVerdict,
                 mode: facts.mode,
                 ...(facts.modeOrigin === undefined ? {} : { modeOrigin: facts.modeOrigin }),
+                ...versionWindowMembers(facts),
               };
             })()),
         evidenceRefs: attemptEvidenceRefs,
@@ -1795,6 +1815,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           // `SEATS_MAX_ENTRIES` with a counted truncation. The one resolution
           // every consumer reads; a lane with no binding set appends none.
           ...laneSeatsFact(),
+          ...versionWindowMembers(ports.harnessFacts?.()),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;

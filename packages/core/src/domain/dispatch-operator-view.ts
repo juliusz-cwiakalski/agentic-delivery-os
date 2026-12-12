@@ -232,6 +232,14 @@ export const buildStatusData = (input: {
     // GH-426 DM-2: the additive session-activity fact; absent renders exactly
     // as today, and `unknown` is a PRESENT fact that only adds its two lines.
     ...(input.sessionActivity === undefined ? {} : { sessionActivity: input.sessionActivity }),
+    // GH-480: the effective window and origin, carried from the lane record
+    // when it holds them; absent renders exactly as today.
+    ...(record === undefined || record.versionWindow === undefined
+      ? {}
+      : { versionWindow: record.versionWindow }),
+    ...(record === undefined || record.versionWindowOrigin === undefined
+      ? {}
+      : { versionWindowOrigin: record.versionWindowOrigin }),
   };
 };
 

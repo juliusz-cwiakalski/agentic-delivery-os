@@ -64,6 +64,9 @@ import {
   dispatchLaneWorktreeRecordKey,
   HARNESS_KINDS,
   HARNESS_RUN_OUTCOMES,
+  HARNESS_VERSION_WINDOW_MAX_MINORS,
+  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
+  HARNESS_VERSION_WINDOW_ORIGINS,
   SEAT_BINDING_MAX_PAYLOAD_BYTES,
   SEAT_BINDING_MAX_RECORD_ENTRIES,
   SEAT_BINDING_SESSION_GROUP_CAP,
@@ -157,6 +160,24 @@ const isSessionIds = (value: unknown): value is readonly string[] =>
   value.every((entry) => typeof entry === "string" && entry.length > 0) &&
   new Set(value).size === value.length;
 
+/**
+ * One recorded effective version window (GH-480; TDR-0091): the declared
+ * grammar, non-empty, at most the cap, and no duplicates. Validated only when
+ * present, so a pre-change record reads unchanged.
+ */
+const isVersionWindow = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= HARNESS_VERSION_WINDOW_MAX_MINORS &&
+  value.every(
+    (entry) => typeof entry === "string" && HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(entry),
+  ) &&
+  new Set(value).size === value.length;
+
+/** One recorded window origin: the closed `shipped`/`configured` vocabulary. */
+const isVersionWindowOrigin = (value: unknown): boolean =>
+  (HARNESS_VERSION_WINDOW_ORIGINS as readonly unknown[]).includes(value);
+
 /** One recorded single-seat binding (GH-335 DM-4): three non-empty strings. */
 const isRecordedBinding = (value: unknown): value is Record<string, unknown> =>
   isRecord(value) &&
@@ -205,6 +226,10 @@ const isAttemptRecord = (value: unknown): value is DispatchAttemptRecord =>
   (value.modeOrigin === undefined ||
     value.modeOrigin === "defaults" ||
     value.modeOrigin === "configured") &&
+  // GH-480: the effective window and origin, optional and validated when present.
+  (value.versionWindow === undefined || isVersionWindow(value.versionWindow)) &&
+  (value.versionWindowOrigin === undefined ||
+    isVersionWindowOrigin(value.versionWindowOrigin)) &&
   // GH-426 DM-1: the observed run, optional and validated when present.
   (value.observedRun === undefined || isObservedRun(value.observedRun));
 
@@ -575,6 +600,14 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   // with a counted, exact truncation; a malformed block refuses the record
   // rather than reaching a surface.
   if (value.seats !== undefined && !isLaneSeats(value.seats)) return false;
+  // GH-480: the effective window and origin, optional and validated when present.
+  if (value.versionWindow !== undefined && !isVersionWindow(value.versionWindow)) return false;
+  if (
+    value.versionWindowOrigin !== undefined &&
+    !isVersionWindowOrigin(value.versionWindowOrigin)
+  ) {
+    return false;
+  }
   if (value.state === "active")
     return value.lastToken === undefined && value.lastOutcome === undefined;
   if (value.state !== "terminal") return false;
