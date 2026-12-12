@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 10
+revision: 11
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -48,7 +48,7 @@ goal:
     - {id: "NG-06", statement: "No archive deletion or retention horizon: the archive grows by design and remains forever in this change"}
     - {id: "NG-07", statement: "No hand rewrite of the source ledger and no edit to TDR-0090, TDR-0022 or TDR-0004; the record's acceptance is the owner's act at the pull-request review, never this change's"}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given two change shards on one repository root and a writer that holds the first shard's fence past the bounded wait, when another writer appends to the second shard, then that append lands with no state.lock.busy inside the delivered bound; given the service live and 1,000 interleaved appends across two shards, then each shard's sequences are contiguous 1..n, no caller observes state.lock.busy, and no flush carries records of both shards."}
+  - {id: "AC-01", type: "example", statement: "Given two change shards on one repository root and a writer that holds the first shard's fence past the bounded wait, when another writer appends to the second shard, then that append lands with no state.lock.busy inside the delivered bound of 40 attempts at a 25 ms base plus up to 10 ms jitter (about 1.0 to 1.4 s); given the service live and 1,000 interleaved appends across two shards, then each shard's sequences are contiguous 1..n, no caller observes state.lock.busy, and no flush carries records of both shards."}
   - {id: "AC-02", type: "property", statement: "Given a repository root holding 200,000 historical records across many change shards and the group store, when workflow status runs for a fresh ref and one append lands, then the read and append p50 and p99 stay within the declared noise band of the same operations on an empty root and the read opens exactly one shard, with the measured numbers recorded in the change's measurement note."}
   - {id: "AC-03", type: "example", statement: "Given a change shard and the group store appending past 16,777,216 bytes, when the next append would pass the bound, then the active ledger seals before that append and never mid-record, every active ledger is at most 16,777,216 bytes after a seal, and each seal produces a segment and a delivery.state.archive.v1 manifest whose digest matches the segment bytes; a terminal closeout.operation outcome seals the change shard, marks it closed and deletes its disposable index, and a later record opens a new active segment without touching the sealed one."}
   - {id: "AC-04", type: "example", statement: "Given a root with active and sealed segments, manifests, the group store's audit chain and one closed change shard, when state verify runs without a selector, then it verifies every shard of the root, each active segment at its derived base, every sealed segment in sequence order, segment-to-segment continuity, the manifest digests, the audit keyed chain, and the change shard's terminal closeout, and it refuses a gap, a digest mismatch, a reordered range or a renumbered sequence with the delivered exit and identity behaviour."}
