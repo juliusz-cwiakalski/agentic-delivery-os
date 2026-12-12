@@ -6526,8 +6526,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return { confirmed: false } as const;
           }
           const terminated = await terminate({ handle, graceMs });
-          if (!terminated.ok || !terminated.value.terminated) {
+          if (!terminated.ok) {
+            // The facts never arrived: not a stop, so never an episode.
             return { confirmed: false } as const;
+          }
+          if (!terminated.value.terminated) {
+            // GH-495 DEC-05: `reaped` reports an exact-identity target MATCHED
+            // in this lane's table. Nothing matched and nothing was reaped is
+            // an absent session — it already ended — so the window still parks
+            // it. Targets that existed but accepted no signal are the
+            // accepted-by-none shape and keep the delivered refusal, which
+            // parks nothing.
+            return terminated.value.reaped
+              ? ({ confirmed: false } as const)
+              : ({ absent: true } as const);
           }
           // F-8: a session that survived the grace and was KILLed is not
           // preserved; a TERM-only stop is.

@@ -58,7 +58,6 @@ import {
   type ProjectionClass,
   type ProviderProfilePeakRules,
   type ProviderZoneFacts,
-  type QueueParkPreservation,
   type QueueParkRecord,
   type SeatBindingProjectionRead,
   type SeatBindingProjectionReadPort,
@@ -113,6 +112,7 @@ import {
 import {
   type DispatchPeakObservation,
   type DispatchPeakResume,
+  type DispatchPeakStopAnswer,
   evaluateDispatchPeakResume,
   observeDispatchPeak,
 } from "./dispatch-peak-pause.js";
@@ -431,7 +431,7 @@ export type DispatchPeakWatchPorts = {
     readonly handle?: HarnessSessionHandle;
     readonly sessionId?: string;
     readonly graceMs: number;
-  }) => Promise<QueueParkPreservation | { readonly confirmed: false }>;
+  }) => Promise<DispatchPeakStopAnswer>;
   readonly appendPark: (record: QueueParkRecord) => boolean;
   readonly appendRecovery: (record: QueueParkRecord) => boolean;
   readonly holdActive: () => boolean;
