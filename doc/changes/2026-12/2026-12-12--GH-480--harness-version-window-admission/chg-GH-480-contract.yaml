@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
@@ -64,7 +64,7 @@ facts:
   - {id: "VFACT-02", statement: "The version evaluator is pure over injected probe output and takes an explicit window, and the registry's production call passes no window, so the delivered verdict reads the constant.",
      check: {kind: "read", target: ["packages/core/src/domain/harness-version-window.ts#evaluateHarnessVersion", "packages/core/src/domain/harness-registry.ts#resolveHarnessInstance"], observed: "evaluateHarnessVersion(raw, window = HARNESS_SUPPORTED_VERSION_WINDOW.minors); resolveHarnessInstance calls evaluateHarnessVersion(outcome.stdout) with no window."}}
   - {id: "VFACT-03", statement: "An outside verdict already refuses pre-session as harness.version.unsupported with a summary naming the observed version, and the error row's remediationHint is the operator guidance that now states the admission path.",
-     check: {kind: "read", target: ["packages/cli/src/production.ts#harnessFactsRefusal", "packages/core/src/contracts/error-table.ts#harness.version.unsupported"], observed: "summary is `observed harness version <v> is outside the supported window`; the row hint reads `Install or select a harness line inside the declared supported window, then retry the dispatch.`"}}
+     check: {kind: "read", target: ["packages/cli/src/production.ts#harnessFactsRefusal", "packages/core/src/contracts/error-table.ts"], observed: "summary is `observed harness version <v> is outside the supported window`; the row hint reads `Install or select a harness line inside the declared supported window, then retry the dispatch.`"}}
   - {id: "VFACT-04", statement: "The attempt record carries optional harnessVersion, versionVerdict, mode and modeOrigin and validates each when present, while the durable lane record carries no harness version or window fact.",
      check: {kind: "read", target: ["packages/core/src/contracts/dispatch.ts#DispatchAttemptRecord", "packages/core/src/app/dispatch-ledger.ts#isAttemptRecord"], observed: "The attempt's optional members are validated when present; DispatchLaneRecord has no harnessVersion, versionVerdict, versionWindow or origin member."}}
   - {id: "VFACT-05", statement: "The operator status shape carries lane, worktree, behind, park, lanePush, seats, seatVerification and sessionActivity, and no harness window or origin fact.",
