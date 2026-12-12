@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 3
+revision: 4
 generatedBy: "contract add@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -64,7 +64,7 @@ facts:
   - {id: "VFACT-07", statement: "The state CLI family has no fence verb.",
      check: {kind: "read", target: "packages/cli/src/commands/state.ts#createStateCommandDefinition", observed: "the state definition (lines 324-369) accepts repair, migrate, apply and verify only; the runtime (43-86) already carries store?: StateStorePort for state verify, so a fence verb needs the store and a fresh token, not a new runtime seam."}}
   - {id: "VFACT-08", statement: "The state help entry and reference page are the coverage pair.",
-     check: {kind: "read", target: ["packages/cli/src/help.ts", "doc/planning/oss-tooling/milestones/m6/commands/state.md"], observed: "the m6PageEntry(\\\"state\\\") block at help.ts:1418-1432 lists repair/migrate/apply/verify and the page mirrors them; the help-guide-coverage check requires the two surfaces to stay in step."}}
+     check: {kind: "read", target: ["packages/cli/src/help.ts", "doc/planning/oss-tooling/milestones/m6/commands/state.md"], observed: "the m6PageEntry state block at help.ts:1418-1432 lists repair/migrate/apply/verify and the page mirrors them; the help-guide-coverage check requires the two surfaces to stay in step."}}
   - {id: "VFACT-09", statement: "The lane claim refuses on the numeric cap and reads no declared scope.",
      check: {kind: "read", target: "packages/core/src/app/queue.ts#claimQueueLease", observed: "lane mode (lines 2312-2331) computes liveCount = liveLaneCount(live, cap) and refuses queue.lease-conflict when liveCount >= cap, naming the newest other-ref live lease; liveLaneCount (queue-lease.ts:152-153) reads the full cap under a live repo-exclusive lease; no declared scope is read."}}
   - {id: "VFACT-10", statement: "The lane claim's sync step consults any live ref.",
