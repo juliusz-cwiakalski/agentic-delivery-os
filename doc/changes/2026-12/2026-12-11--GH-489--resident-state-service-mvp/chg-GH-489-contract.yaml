@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-489"
-revision: 19
+revision: 20
 generatedBy: "contract set@0.1.0"
 title: "Resident state service MVP: in-memory state, group-committed WAL, CLI client"
 kind: "feature"
@@ -311,6 +311,7 @@ work:
         - {path: "tests/fixtures/state/service-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-migration.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-folds.test.ts", edit: "add"}
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-04-S01"
           action: "Add the verify-once migration load with an atomic snapshot and a sidecar migration marker"
