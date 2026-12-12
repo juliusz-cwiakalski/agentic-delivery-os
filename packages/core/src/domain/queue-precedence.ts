@@ -13,6 +13,7 @@
  */
 
 import {
+  type OwnerHoldSource,
   QUEUE_BLOCKING_REASONS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_DEFAULT_PRIORITY,
@@ -25,6 +26,7 @@ import {
   QUEUE_MAX_MACHINE_BYTES,
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_MAX_REASONS,
+  QUEUE_OVERLAP_SCHEMA_VERSION,
   QUEUE_STUCK_PARK_FINDING_CODE,
   type QueueActiveLease,
   type QueueBlocking,
@@ -37,8 +39,8 @@ import {
   type QueueLeaseStatus,
   type QueueListData,
   type QueueNextAction,
+  type QueueOverlapData,
   type QueueParkedReason,
-  type OwnerHoldSource,
   type QueueParkProjection,
   type QueuePlanData,
   type QueueRankClass,
@@ -773,6 +775,11 @@ export const boundQueuePlanData = (data: QueuePlanData): QueuePlanData => boundQ
  * human detail.
  */
 export const renderQueueHuman = (data: QueueHumanData): string => {
+  if (
+    (data as { readonly schemaVersion?: unknown }).schemaVersion === QUEUE_OVERLAP_SCHEMA_VERSION
+  ) {
+    return renderQueueOverlapHuman(data as unknown as QueueOverlapData);
+  }
   if ("nextActions" in data) {
     const lines = [
       `next=${data.nextActions.length}; entries=${data.counts.entries}; leases=${data.counts.leases}; parks=${data.counts.parks}; degraded=${data.degraded.join(",") || "none"}`,
@@ -824,4 +831,30 @@ export const renderQueueHuman = (data: QueueHumanData): string => {
     ]);
   }
   return "result=ok\n";
+};
+
+/**
+ * Deterministic human text for `queue plan --overlap` (GH-497 AC-01, AC-02):
+ * the order first, then the waves with their reasons, the shared files, the
+ * conflict-prone flags, the findings and the next wave. Bounded by the same
+ * human caps as every other queue render; the machine payload stays
+ * authoritative.
+ */
+export const renderQueueOverlapHuman = (data: QueueOverlapData): string => {
+  const lines = [
+    `overlap refs=${data.entries.length}; cap=${data.laneCap}; order=${data.order.length}; waves=${data.waves.length}; shared=${data.sharedFiles.length}; findings=${data.findings.length}; truncated=${String(data.truncated)}`,
+    ...data.order.map(
+      (step, index) =>
+        `${index + 1}. ${step.ref} wave=${step.wave} ${step.reason}${step.after.length === 0 ? "" : ` after=${step.after.join(",")}`}`,
+    ),
+    ...data.waves.map((wave) => `wave ${wave.index}: ${wave.refs.join(", ")} (${wave.reason})`),
+    ...data.sharedFiles.map((shared) => `shared: ${shared.path} (${shared.refs.join(", ")})`),
+    ...data.conflictFlags.map(
+      (flag) =>
+        `flag: ${flag.flag} (${flag.refs.join(", ")})${flag.paths.length === 0 ? "" : `: ${flag.paths.join(", ")}`}`,
+    ),
+    ...data.findings.map((finding) => `finding: ${finding.code} ${finding.ref} ${finding.detail}`),
+    `next: ${data.nextWave.length === 0 ? "none" : data.nextWave.join(", ")}`,
+  ];
+  return capHuman(lines);
 };

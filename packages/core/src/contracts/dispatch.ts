@@ -1372,3 +1372,38 @@ export type SeatBindingProjectionRead = {
 export type SeatBindingProjectionReadPort = (input: {
   readonly sessionIds: readonly string[];
 }) => SeatBindingProjectionRead;
+
+/* --------------------------- the prep wave (GH-497) --------------------------- */
+
+/** The `dispatch wave` payload identity: one bounded contract-only prep wave. */
+export const DISPATCH_WAVE_SCHEMA_VERSION = "delivery.dispatch-wave.v1" as const;
+
+/** The reference bound of one prep wave: the queue family's positional bound. */
+export const DISPATCH_WAVE_MAX_REFS = 16 as const;
+
+/** Why a requested ref did not start in this invocation. */
+export const DISPATCH_WAVE_HOLD_REASONS = ["lane-cap"] as const;
+
+/** One prep-wave hold reason. */
+export type DispatchWaveHoldReason = (typeof DISPATCH_WAVE_HOLD_REASONS)[number];
+
+/** One started prep lane's outcome; `completed` is the run's own success. */
+export type DispatchWaveLane = {
+  readonly ref: string;
+  readonly outcome: "completed" | "failed";
+  readonly kind?: string;
+  readonly code?: string;
+};
+
+/** The `dispatch wave <ref...>` payload: what started and what is held, under the cap. */
+export type DispatchWaveData = {
+  readonly schemaVersion: typeof DISPATCH_WAVE_SCHEMA_VERSION;
+  readonly result: "wave";
+  readonly mode: "prep";
+  /** The configured `lane.max-concurrent-lanes` this invocation respected. */
+  readonly cap: number;
+  readonly requested: number;
+  readonly started: readonly DispatchWaveLane[];
+  readonly held: readonly string[];
+  readonly holdReason?: DispatchWaveHoldReason;
+};

@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
 changeType: "feat"

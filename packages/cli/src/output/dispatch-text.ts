@@ -23,6 +23,7 @@ import {
   type DispatchStatusData,
   type DispatchStopData,
   type DispatchSummaryData,
+  type DispatchWaveData,
 } from "@delivery-os/core/contracts";
 import { projectExitCode } from "../projection.js";
 
@@ -345,4 +346,18 @@ export const renderDispatchLogText = (data: DispatchLogData): string => {
           ? undefined
           : `truncation=scope:${data.truncation.scope},bound:${data.truncation.bound},omitted:${data.truncation.omittedLines}`;
   return `${[...lines, ...(fact === undefined ? [] : [fact])].join("\n")}${lines.length === 0 && fact === undefined ? "" : "\n"}`;
+};
+
+/** `dispatch wave` as the declared key=value set plus one row per started lane (GH-497). */
+export const renderDispatchWaveText = (data: DispatchWaveData): string => {
+  const lines = [
+    `result=wave; mode=prep; cap=${data.cap}; requested=${data.requested}; started=${data.started.length}; held=${data.held.length}`,
+    ...data.started.map(
+      (lane) => `${lane.outcome} ${lane.ref}${lane.code === undefined ? "" : ` ${lane.code}`}`,
+    ),
+    ...(data.held.length === 0
+      ? []
+      : [`held ${data.held.join(", ")} (${data.holdReason ?? "lane-cap"})`]),
+  ];
+  return `${lines.join("\n")}\n`;
 };

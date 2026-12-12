@@ -69,3 +69,47 @@ export const lifecyclePromptSectionsPresent = (prompt: string): boolean =>
   DISPATCH_LIFECYCLE_SECTIONS.every((section) =>
     prompt.includes(`## ${DISPATCH_LIFECYCLE_SECTION_TITLES[section]}`),
   );
+
+/**
+ * The contract-only prep prompt (GH-497 F-1, DEC-06).
+ *
+ * A prep wave contracts a change and stops at contract READY. The prompt names
+ * the contract states, the declared-path rule and the stop condition, and it
+ * forbids delivery; nothing here changes the delivery lifecycle, which the
+ * prep lane never enters.
+ */
+export const DISPATCH_PREP_SECTIONS = [
+  "contract-only-scope",
+  "declared-paths",
+  "stop-at-contract-ready",
+] as const;
+
+export type DispatchPrepSection = (typeof DISPATCH_PREP_SECTIONS)[number];
+
+/** One prep section's stable marker. */
+export const DISPATCH_PREP_SECTION_TITLES = {
+  "contract-only-scope": "Contract-only scope",
+  "declared-paths": "Declared paths",
+  "stop-at-contract-ready": "Stop at contract READY",
+} as const satisfies Readonly<Record<DispatchPrepSection, string>>;
+
+/** The prep prompt's declared capability check: does it carry every section marker? */
+export const prepPromptSectionsPresent = (prompt: string): boolean =>
+  DISPATCH_PREP_SECTIONS.every((section) =>
+    prompt.includes(`## ${DISPATCH_PREP_SECTION_TITLES[section]}`),
+  );
+
+/** Build the contract-only prep prompt for one ref. */
+export const buildPrepWavePrompt = (input: DispatchLifecyclePromptInput): string =>
+  [
+    `Prepare change ${input.ref} to contract READY. Do not deliver it.`,
+    "",
+    "## Contract-only scope",
+    `Run only the specification states for ${input.ref}: clarify the scope, write the change contract through the contract family (goal, criteria, facts, decisions, proofs and the work section), plan the proof tests and the delivery work, and pass \`lint change\` and \`preflight\`. Write the contract's delivery metadata (changeType, deliveryRequest and squash) and open a tracker question when a requirement is genuinely missing; never invent one.`,
+    "## Declared paths",
+    "Declare every path the change expects to write in the contract's work section. The delivery order reads those declarations, and a path changed outside the declaration is a contract revision through the contract family, never a silent widening.",
+    "## Stop at contract READY",
+    `Stop when \`jaiship workflow status ${input.ref}\` reports that the contract and preflight states are complete and no ticket question of yours is open. Do not run a delivery phase, do not commit source, do not push and do not open a pull request; the delivery lane starts from this contract.`,
+    "",
+    `Base ${input.baseBranch}.`,
+  ].join("\n");

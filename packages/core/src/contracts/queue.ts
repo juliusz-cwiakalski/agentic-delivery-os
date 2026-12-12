@@ -13,6 +13,7 @@
  * exists in this module.
  */
 
+import type { CredentialFailureReason } from "./credentials.js";
 import type {
   DispatchLaneSeats,
   DispatchSeatBindingCounts,
@@ -23,7 +24,6 @@ import type {
 } from "./dispatch.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
 import type { DeliveryStateAlias } from "./ports.js";
-import type { CredentialFailureReason } from "./credentials.js";
 import type { CallerPrincipal } from "./principal.js";
 import type { QueueReadyCondition, QueueReadyConditionId } from "./queue-ready.js";
 import type { StateJsonValue } from "./state.js";
@@ -1071,3 +1071,119 @@ export type QueueRecordPayload =
 
 /** A JSON-safe projection used when an append payload is built. */
 export type QueueJsonPayload = StateJsonValue;
+
+/* ---------------------- the declared-path overlap read ---------------------- */
+
+/** The `queue plan --overlap` payload identity (GH-497). */
+export const QUEUE_OVERLAP_SCHEMA_VERSION = "delivery.queue-overlap.v1" as const;
+
+/** The reference bound of one overlap read: the queue family's positional bound. */
+export const QUEUE_OVERLAP_MAX_REFS = 16 as const;
+
+/** The shared-file bound on one overlap read. */
+export const QUEUE_OVERLAP_MAX_SHARED_FILES = 64 as const;
+
+/** The pairwise matrix bound on one overlap read. */
+export const QUEUE_OVERLAP_MAX_MATRIX_ROWS = 128 as const;
+
+/** How a ref's declared paths were observed (GH-497 AC-03). */
+export const DELIVERY_DECLARATION_STATES = ["declared", "missing", "unreadable"] as const;
+
+/** One declaration observation. */
+export type DeliveryDeclarationState = (typeof DELIVERY_DECLARATION_STATES)[number];
+
+/** The conflict-prone classes a declared path or contract flag raises (GH-497 AC-01). */
+export const DELIVERY_CONFLICT_FLAGS = ["protected-path", "config", "shared-contract"] as const;
+
+/** One conflict-prone class. */
+export type DeliveryConflictFlag = (typeof DELIVERY_CONFLICT_FLAGS)[number];
+
+/** Why an order step sits where it does (GH-497 AC-02, AC-03). */
+export const DELIVERY_ORDER_REASONS = [
+  "independent",
+  "serialized-after",
+  "undeclared",
+  "unreadable",
+] as const;
+
+/** One order reason. */
+export type DeliveryOrderReason = (typeof DELIVERY_ORDER_REASONS)[number];
+
+/** The bounded finding codes an overlap read reports. */
+export const DELIVERY_ORDER_FINDING_CODES = [
+  "delivery.order.declaration-missing",
+  "delivery.order.declaration-unreadable",
+] as const;
+
+/** One overlap finding code. */
+export type DeliveryOrderFindingCode = (typeof DELIVERY_ORDER_FINDING_CODES)[number];
+
+/** One ref the read covers: its declaration state, declared paths and flags. */
+export type DeliveryOrderEntry = {
+  readonly ref: string;
+  readonly declaration: DeliveryDeclarationState;
+  readonly declaredPaths: readonly string[];
+  readonly flags: readonly DeliveryConflictFlag[];
+};
+
+/** One unordered pair's verdict; `unknown` is an undecidable pair, never parallel. */
+export type DeliveryMatrixRow = {
+  readonly a: string;
+  readonly b: string;
+  readonly verdict: "parallel" | "run-in-sequence" | "unknown";
+  readonly sharedPaths: readonly string[];
+  readonly ordering?: string;
+  readonly reason?: string;
+};
+
+/** One shared declared path with the refs that declare it. */
+export type DeliverySharedFile = {
+  readonly path: string;
+  readonly refs: readonly string[];
+};
+
+/** One conflict-prone flag with the refs that carry it and the paths that raised it. */
+export type DeliveryConflictFlagRow = {
+  readonly flag: DeliveryConflictFlag;
+  readonly refs: readonly string[];
+  readonly paths: readonly string[];
+};
+
+/** One ordered ref with its wave and reason. */
+export type DeliveryOrderStep = {
+  readonly ref: string;
+  readonly wave: number;
+  readonly reason: DeliveryOrderReason;
+  readonly after: readonly string[];
+};
+
+/** One suggested concurrency wave, bounded by the lane cap. */
+export type DeliveryOrderWave = {
+  readonly index: number;
+  readonly refs: readonly string[];
+  readonly reason: Exclude<DeliveryOrderReason, "serialized-after">;
+};
+
+/** One bounded finding on the read. */
+export type DeliveryOrderFinding = {
+  readonly code: DeliveryOrderFindingCode;
+  readonly ref: string;
+  readonly detail: string;
+};
+
+/** The `queue plan --overlap` payload (GH-497 Appendix: one read, one order). */
+export type QueueOverlapData = {
+  readonly schemaVersion: typeof QUEUE_OVERLAP_SCHEMA_VERSION;
+  /** The configured `lane.max-concurrent-lanes` the waves respected. */
+  readonly laneCap: number;
+  readonly entries: readonly DeliveryOrderEntry[];
+  readonly matrix: readonly DeliveryMatrixRow[];
+  readonly sharedFiles: readonly DeliverySharedFile[];
+  readonly conflictFlags: readonly DeliveryConflictFlagRow[];
+  readonly order: readonly DeliveryOrderStep[];
+  readonly waves: readonly DeliveryOrderWave[];
+  readonly findings: readonly DeliveryOrderFinding[];
+  /** The first declared wave, never larger than the cap; empty when none is declared. */
+  readonly nextWave: readonly string[];
+  readonly truncated: boolean;
+};

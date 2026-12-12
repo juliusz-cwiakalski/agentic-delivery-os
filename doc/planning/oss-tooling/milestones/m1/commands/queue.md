@@ -15,6 +15,7 @@ scheduling with single-flight and weight classes.
 <binary> queue ready <ref>... (1..8 refs)
 <binary> queue list
 <binary> queue plan [--next <n>]
+<binary> queue plan --overlap [<ref>...]
 <binary> queue add <ref> [--priority <n>] [--dep <ref>]
 <binary> queue prioritize <ref> <n>
 <binary> queue dep <ref> <on-ref>
@@ -253,6 +254,31 @@ unreadable or quota-exhausted tracker exits 2 with the provider's own
 credential exits 1 with `provider.auth.rejected`; unreadable lease, park,
 or entry history reuses the delivered `state.*` identities at exit 2.
 A watch over unreadable state exits 2 with the delivered `state.*` identity.
+
+## Declared-path overlap and delivery order (GH-497)
+
+`queue plan --overlap [<ref>...]` is a read-only planning read. It takes refs
+that hold contracts (with no refs it reads the queued entries that hold one) and
+returns a `delivery.queue-overlap.v1` payload: the pairwise declared-path
+matrix, the shared files with the refs that declare them, the conflict-prone
+flags (`protected-path`, `config`, `shared-contract`), one deterministic
+delivery order, the suggested waves, the findings and the next wave.
+
+A pair is `parallel` only when both declarations are readable and the delivered
+pairwise engine finds no shared path; a missing, empty or unreadable
+declaration is reported (`declaration=missing|unreadable`) and serialized in a
+wave of its own with a finding, never treated as no-overlap. The order honors the
+engine's producer-first ordering and breaks ties by canonical ref text; a ref
+joins the earliest wave that holds no conflicting ref and is below the configured
+`lane.max-concurrent-lanes`. The payload echoes the cap it respected, and no wave
+or `nextWave` exceeds it.
+
+Declared paths are advisory. A path changed outside a contract's declaration is a
+contract revision through the `contract` family, never a silent widening. The
+read resolves the same declared scope GH-472 admission uses and compares with the
+same pairwise engine, so a pair the read calls parallel is admitted and a pair it
+serializes is refused `queue.lease-conflict`. See the
+[delivery order specification](../../../../../spec/features/feature-delivery-order.md).
 
 ## SEE ALSO
 

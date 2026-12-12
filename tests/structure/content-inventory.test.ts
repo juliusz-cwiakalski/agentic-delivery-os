@@ -598,8 +598,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/dispatch-prompt.ts": [
     "DISPATCH_LIFECYCLE_SECTION_TITLES",
     "DISPATCH_LIFECYCLE_SECTIONS",
+    "DISPATCH_PREP_SECTION_TITLES",
+    "DISPATCH_PREP_SECTIONS",
     "buildLifecyclePrompt",
+    "buildPrepWavePrompt",
     "lifecyclePromptSectionsPresent",
+    "prepPromptSectionsPresent",
   ],
   "core/src/domain/dispatch-tracker.ts": [
     "DISPATCH_TRACKER_EXHAUSTED_IDENTITY",
@@ -648,6 +652,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/daemon/wake.ts": ["createEventLogWake"],
   "cli/src/commands/dispatch.ts": ["createDispatchCommandDefinition"],
   "cli/src/output/dispatch-text.ts": [
+    "renderDispatchWaveText",
     "renderDispatchAttemptsText",
     "renderDispatchDeliveringText",
     "renderDispatchHandoverText",
@@ -1383,6 +1388,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_RESUME_START_BOUND_KEY",
     "DISPATCH_SPAWN_TITLE_PATTERN",
     "DISPATCH_SPAWN_TITLE_PREFIX",
+    "DISPATCH_WAVE_HOLD_REASONS",
+    "DISPATCH_WAVE_MAX_REFS",
+    "DISPATCH_WAVE_SCHEMA_VERSION",
     "DISPATCH_WINDOW_START_REASONS",
     "DISPATCH_WORKTREE_ROOT_KEY",
     "DISPATCH_SEAT_BINDING_KEY_PREFIX",
@@ -2451,7 +2459,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "phaseCommitBodyLines",
   ],
   "core/src/domain/plan-diff.ts": ["computePlanDiff"],
-  "core/src/domain/plan-overlap.ts": ["computePlanOverlap"],
+  "core/src/domain/plan-overlap.ts": [
+    "computeDeliveryOrder",
+    "computePlanOverlap",
+    "contractConflictFlagsOf",
+    "declaredPathsOfScope",
+  ],
   "core/src/domain/plan-paths.ts": [
     "globToRegExp",
     "normalizeRepoPath",
@@ -2569,6 +2582,14 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "QUEUE_READY_WORK_ITEM_REF_PATTERN",
   ],
   "core/src/contracts/queue.ts": [
+    "DELIVERY_CONFLICT_FLAGS",
+    "DELIVERY_DECLARATION_STATES",
+    "DELIVERY_ORDER_FINDING_CODES",
+    "DELIVERY_ORDER_REASONS",
+    "QUEUE_OVERLAP_MAX_MATRIX_ROWS",
+    "QUEUE_OVERLAP_MAX_REFS",
+    "QUEUE_OVERLAP_MAX_SHARED_FILES",
+    "QUEUE_OVERLAP_SCHEMA_VERSION",
     "QUEUE_BATTERY_ONLY_PARK_CAUSES",
     "QUEUE_PEAK_ENFORCEMENT_MODES",
     "QUEUE_BLOCKING_REASONS",
@@ -2768,6 +2789,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "computeQueueSchedule",
     "isDeclaredBlockingReason",
     "renderQueueHuman",
+    "renderQueueOverlapHuman",
   ],
   "core/src/domain/watchdog.ts": [
     "buildWatchdogTeardownData",

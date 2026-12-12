@@ -25,6 +25,8 @@ import {
   DISPATCH_LOG_TAIL_MAX,
   DISPATCH_LOG_TAIL_MIN,
   DISPATCH_LOG_TAIL_PATTERN,
+  DISPATCH_WAVE_MAX_REFS,
+  DISPATCH_WAVE_SCHEMA_VERSION,
   type DispatchAttemptsData,
   type DispatchDeliveringData,
   type DispatchEnvelopeData,
@@ -34,6 +36,7 @@ import {
   type DispatchStatusData,
   type DispatchStopData,
   type DispatchSummaryData,
+  type DispatchWaveData,
   type ProjectionClass,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition, CommandInvocation } from "../index.js";
@@ -49,6 +52,7 @@ import {
   renderDispatchSummaryText,
   renderDispatchText,
   renderDispatchVerboseText,
+  renderDispatchWaveText,
 } from "../output/dispatch-text.js";
 
 /** The `dispatch stop` surface; the edge wires the real ports behind it. */
@@ -69,7 +73,22 @@ export type DispatchRunRuntime = {
     readonly ref: string;
     readonly harness?: string;
     readonly resumePrompt?: string;
+    /**
+     * `prep` selects the contract-only prompt (GH-497); absent is the delivered
+     * delivery run, byte-for-byte.
+     */
+    readonly mode?: "prep";
   }) => Promise<DispatchRunResult>;
+};
+
+/**
+ * The contract-only prep wave surface (GH-497 F-2, DEC-05): the configured lane
+ * cap and one prep run per ref. The command owns the cap split, the concurrency
+ * and the report; this port owns the cap read and the run.
+ */
+export type DispatchWaveRuntime = {
+  readonly cap: () => number;
+  readonly runPrep: (ref: string) => Promise<DispatchRunResult>;
 };
 
 /** A classified command-level failure. */
@@ -229,6 +248,8 @@ export type DispatchLogRuntime = {
 /** Everything the dispatch command family can be composed with. */
 export type DispatchCommandRuntime = {
   readonly run: DispatchRunRuntime;
+  /** The prep wave surface (GH-497); absent refuses the verb. */
+  readonly wave?: DispatchWaveRuntime;
   readonly summary?: DispatchSummaryRuntime;
   readonly resolve?: DispatchResolveRuntime;
   readonly handover?: DispatchHandoverRuntime;
@@ -301,6 +322,12 @@ const queryOf = (data: unknown): string | undefined => {
   const query = (data as { readonly query?: unknown }).query;
   return typeof query === "string" ? query : undefined;
 };
+
+const isWaveData = (data: unknown): data is DispatchWaveData =>
+  queryOf(data) === undefined &&
+  typeof data === "object" &&
+  data !== null &&
+  (data as { readonly result?: unknown }).result === "wave";
 
 const isStatusData = (data: unknown): data is DispatchStatusData => queryOf(data) === "status";
 
@@ -451,10 +478,11 @@ export const createDispatchCommandDefinition = (
   const definition: CommandDefinition = {
     flags: [...DELIVERED_FLAGS],
     requiresValue: [...DELIVERED_VALUE_FLAGS, "--tail", ...STOP_VALUE_FLAGS],
-    positionals: { max: 3 },
+    positionals: { max: 1 + DISPATCH_WAVE_MAX_REFS },
     acceptsAnyFlag: true,
     humanSuccess: true,
     exitProjection: (data) => {
+      if (isWaveData(data)) return "success";
       if (isSummaryData(data)) return "success";
       if (queryOf(data) === "status") return "success";
       if (isStopData(data)) return "success";
@@ -476,6 +504,7 @@ export const createDispatchCommandDefinition = (
       return result === undefined ? "success" : projectionOf(result);
     },
     humanText: (data, _brand, context) => {
+      if (isWaveData(data)) return renderDispatchWaveText(data);
       if (isAttemptsData(data)) return renderDispatchAttemptsText(data);
       if (isStatusData(data)) return renderDispatchStatusText(data);
       if (isStopData(data)) return renderDispatchStopText(data);
@@ -517,7 +546,9 @@ export const createDispatchCommandDefinition = (
             ? [...OPERATOR_FLAGS[first as OperatorForm]]
             : first === "stop"
               ? [...STOP_VALUE_FLAGS]
-              : [...DELIVERED_FLAGS, ...DELIVERED_VALUE_FLAGS],
+              : first === "wave"
+                ? []
+                : [...DELIVERED_FLAGS, ...DELIVERED_VALUE_FLAGS],
         );
         const globals = new Set(["--json", "--verbose", "--pretty", "--help", "--version"]);
         const undeclared = argv.find(
@@ -526,6 +557,48 @@ export const createDispatchCommandDefinition = (
         if (undeclared !== undefined) {
           return fallbackInvocation(`unknown flag "${undeclared}"`);
         }
+      }
+
+      if (first === "wave") {
+        const wave = runtime.wave;
+        if (wave === undefined) return failure("input.value.rejected");
+        const refs = positionals.slice(1);
+        if (refs.length === 0 || refs.length > DISPATCH_WAVE_MAX_REFS) {
+          return failure("input.value.rejected", "wave-refs");
+        }
+        if (refs.some((ref) => !REF_PATTERN.test(ref))) {
+          return failure("input.value.rejected", "wave-ref");
+        }
+        if (new Set(refs).size !== refs.length) {
+          return failure("input.value.rejected", "wave-duplicate");
+        }
+        const resolvedCap = wave.cap();
+        const cap = Number.isInteger(resolvedCap) && resolvedCap >= 1 ? resolvedCap : 1;
+        const startedRefs = refs.slice(0, cap);
+        const held = refs.slice(cap);
+        const results = await Promise.all(startedRefs.map((ref) => wave.runPrep(ref)));
+        const started: DispatchWaveData["started"] = results.map((result, index) => {
+          const ref = startedRefs[index] as string;
+          return result.ok
+            ? { ref, outcome: "completed" as const }
+            : {
+                ref,
+                outcome: "failed" as const,
+                kind: result.error.kind,
+                code: result.error.code,
+              };
+        });
+        const data: DispatchWaveData = {
+          schemaVersion: DISPATCH_WAVE_SCHEMA_VERSION,
+          result: "wave",
+          mode: "prep",
+          cap,
+          requested: refs.length,
+          started,
+          held,
+          ...(held.length === 0 ? {} : { holdReason: "lane-cap" as const }),
+        };
+        return { data };
       }
 
       if (first === "stop") {

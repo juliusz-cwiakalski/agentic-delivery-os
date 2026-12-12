@@ -160,6 +160,7 @@ import {
   type DispatchPorts,
   type DispatchPreflightResult,
   type DispatchRepositoryScope,
+  type DispatchRunResult,
   type DispatchTranscriptRead,
   type DispatchTruthReads,
   type DispatchWorktreeProvisioning,
@@ -214,6 +215,7 @@ import {
   type QueueIntentResult,
   type QueueLaneEconomics,
   type QueueLeaseFailure,
+  type QueueLiveDeclaredScope,
   type QueuePlanFact,
   type QueueProviderFact,
   type QueueRemovalMutationResult,
@@ -270,13 +272,11 @@ import {
   type TelemetryClaimedIdentity,
   type TelemetryFrameContext,
   type TelemetrySessionTotalsReader,
-  type QueueLiveDeclaredScope,
   tallyFrame,
   tallyIngestDegradation,
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesOpenPrPage,
-  type DispatchRunResult,
   type VerifyGatesReadResult,
   type VerifyGatesRepositoryFacts,
   type VerifyGatesWorkflowFacts,
@@ -412,6 +412,8 @@ import {
   type ProviderWatchTarget,
   type ProviderWorkItemRefResolver,
   QUEUE_BATTERY_ONLY_PARK_CAUSES,
+  QUEUE_MAX_NEXT_ACTIONS,
+  QUEUE_OVERLAP_MAX_REFS,
   type QueueDegradationReason,
   type QueueTrackerRead,
   type QuotaTransport,
@@ -613,6 +615,10 @@ import {
 } from "./commands/lint.js";
 import { createMergeCommandDefinition, type MergeCommandRuntime } from "./commands/merge.js";
 import { createMetricsCommandDefinition, type MetricsCommandRuntime } from "./commands/metrics.js";
+import {
+  createObligationCommandDefinition,
+  type ObligationCommandRuntime,
+} from "./commands/obligation.js";
 import type {
   PhaseCommandRuntime,
   PhaseCommitEvidence,
@@ -646,6 +652,7 @@ import {
   type QueueRuntimeDependencyRemoval,
   type QueueRuntimeFailure,
   type QueueRuntimeMutation,
+  type QueueRuntimeOverlap,
   type QueueRuntimeRemoval,
   type QueueRuntimeSchedule,
   toQueueReadData,
@@ -656,10 +663,6 @@ import {
   type RetroCommandRuntimeWithActions,
 } from "./commands/retro.js";
 import { createReviewCommandDefinition, type ReviewCommandRuntime } from "./commands/review.js";
-import {
-  createObligationCommandDefinition,
-  type ObligationCommandRuntime,
-} from "./commands/obligation.js";
 import { createSpendCommandDefinition, type SpendCommandRuntime } from "./commands/spend.js";
 import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
@@ -7467,6 +7470,14 @@ export type QueueComposition = {
    * Absent means the tracker surface is not wired and reconcile refuses.
    */
   readonly readTrackerDeliveryState?: (ref: string) => Promise<QueueTrackerRead>;
+  /**
+   * The declared-path overlap read behind `queue plan --overlap <ref...>`
+   * (GH-497): the composition resolves each ref's declared scope and the
+   * repository patterns before the pure order runs. Absent refuses the form.
+   */
+  readonly readOverlap?: (
+    refs: readonly string[],
+  ) => QueueRuntimeOverlap | Promise<QueueRuntimeOverlap>;
   /** The additive live-watch seam (GH-238 F-13); absent degrades to polling. */
   readonly watch?: {
     readonly transport?: ControlTransport;
@@ -7971,8 +7982,27 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
     if (!result.ok) return mapQueueFailure(result);
     return mutationOutcome(result.value, resolveDegraded(composition.degraded), composition);
   };
+  /**
+   * The `queue plan --overlap` read (GH-497): explicit refs are read as given;
+   * with no refs the queued entries supply them, so the plan covers what is
+   * queued rather than inventing a ref set.
+   */
+  const readOverlap = (
+    refs: readonly string[],
+  ): QueueRuntimeOverlap | Promise<QueueRuntimeOverlap> => {
+    const read = composition.readOverlap;
+    if (read === undefined) return { ok: false, kind: "input", code: "input.value.rejected" };
+    if (refs.length > 0) return read(refs);
+    const schedule = readSchedule(QUEUE_MAX_NEXT_ACTIONS);
+    if (!schedule.ok) return schedule;
+    const entryRefs = schedule.schedule.entries
+      .map((entry) => entry.ref)
+      .slice(0, QUEUE_OVERLAP_MAX_REFS);
+    return read(entryRefs);
+  };
   return {
     readSchedule,
+    ...(composition.readOverlap === undefined ? {} : { readOverlap }),
     ...(composition.readProjectGroup === undefined
       ? {}
       : { readProjectGroup: composition.readProjectGroup }),
@@ -8515,6 +8545,11 @@ export type DispatchComposition = {
   readonly defaultHarness: HarnessKind;
   readonly descriptor: HarnessExecutionEnvironmentDescriptor;
   readonly prompt: (ref: string) => string;
+  /**
+   * The contract-only prep prompt (GH-497): selected when a run input asks for
+   * prep mode. Absent keeps the delivered delivery prompt for every run.
+   */
+  readonly prepPrompt?: (ref: string) => string;
   readonly evidenceClass?: DispatchEvidenceClass;
   /**
    * The nomination gate (GH-294 F-1, TDR-0028 D1): the admission's first
@@ -9104,7 +9139,10 @@ export const createDispatchCommandRuntime = (
         harness,
         harnessKind: selected,
         descriptor: composition.descriptor,
-        prompt: composition.prompt(input.ref),
+        prompt:
+          input.mode === "prep" && composition.prepPrompt !== undefined
+            ? composition.prepPrompt(input.ref)
+            : composition.prompt(input.ref),
         ref: input.ref,
         evidenceClass: composition.evidenceClass ?? DISPATCH_DEFAULT_EVIDENCE_CLASS,
         repository,
