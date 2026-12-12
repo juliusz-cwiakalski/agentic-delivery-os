@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
-revision: 7
+revision: 8
 generatedBy: "contract add@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
@@ -63,7 +63,7 @@ facts:
   - {id: "VFACT-09", statement: "The notice suite pins a four-reason regex and a both-present case that requires both skipped lines.",
      check: {kind: "read", target: "tests/behaviour/prior-identity-notice.test.ts#TC-BIN-043", observed: "PATTERN matches config-read, config-skipped, state-read and state-skipped, and the both-present case asserts the config-skipped and state-skipped lines."}}
   - {id: "VFACT-10", statement: "The provider-policy suite pins a control run that requires the config-skipped line.",
-     check: {kind: "read", target: "tests/behaviour/provider-policy-adoption.test.ts#the control checkout with the current directory present emits config-skipped", observed: "The control tree carries both config files and the case asserts stderr contains config-skipped and not config-read."}}
+     check: {kind: "read", target: "tests/behaviour/provider-policy-adoption.test.ts#the control checkout with the current directory present emits no prior-identity-fallback line", observed: "The control tree carries both config files and the case asserts stderr contains config-skipped and not config-read."}}
   - {id: "VFACT-11", statement: "The doc-conformance scan requires the two skipped tokens on the configuration and projects pages.",
      check: {kind: "read", target: "tests/checks/doc-conformance.test.ts#IDENTITY_ROWS", observed: "The config-layer row requires `config-skipped` and the projects row requires `state-skipped` in their required phrase lists."}}
   - {id: "VFACT-12", statement: "The identity-docs scan requires the four reason tokens in the local-install guide.",
