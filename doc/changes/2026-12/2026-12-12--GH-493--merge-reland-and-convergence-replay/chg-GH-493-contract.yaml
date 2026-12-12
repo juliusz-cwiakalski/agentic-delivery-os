@@ -295,7 +295,7 @@ work:
     - {name: "cmd-merge-persistence", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/merge-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-merge-contract", spec: {argv: ["bun", "test", "tests/structure/merge-contract.test.ts", "tests/checks/merge-landing-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data"]
   removed: []
   risks: []
 notes:
