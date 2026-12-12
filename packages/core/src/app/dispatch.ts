@@ -55,6 +55,7 @@ import {
   type HarnessSessionHandle,
   type HarnessSessionPort,
   type HarnessVersionVerdict,
+  type HarnessVersionWindowOrigin,
   type ProjectionClass,
   type ProviderProfilePeakRules,
   type ProviderZoneFacts,
@@ -289,6 +290,13 @@ export type DispatchHarnessFacts = {
   readonly mode: HarnessMode;
   /** The mode origin: the delivered default or a declared value (DEC-2). */
   readonly modeOrigin?: HarnessModeOrigin;
+  /**
+   * The effective version window the verdict was evaluated against and its
+   * origin (GH-480; TDR-0091). Additive evidence for the attempt and lane
+   * records and status; never a failure-envelope member.
+   */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
 
 /** One pre-session harness admission refusal, classified and recordless. */

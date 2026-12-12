@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
-import { DEFAULT_HARNESS_MODE } from "../../packages/core/src/contracts/index";
+import { DEFAULT_HARNESS_MODE, HARNESS_SUPPORTED_VERSION_WINDOW } from "../../packages/core/src/contracts/index";
 import {
   createHarnessAdmission,
   productionHarnessRegistrations,
@@ -34,6 +34,8 @@ const admissionFor = (input: {
     run: createHarnessAdmission({
       kind: "opencode",
       mode: input.mode ?? DEFAULT_HARNESS_MODE,
+      versionWindow: HARNESS_SUPPORTED_VERSION_WINDOW.minors,
+      versionWindowOrigin: "shipped",
       registrations: productionHarnessRegistrations,
       versionProbe: probe,
       now: () => 0,

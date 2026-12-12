@@ -461,6 +461,7 @@ import {
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
+  type HarnessVersionWindowOrigin,
   HOST_INDEX_INITIAL_REVISION,
   type HostIndexEntry,
   IMPLEMENTED_TRACKER_KINDS,
@@ -1979,7 +1980,7 @@ export type ProductionHarnessRefusal = {
   readonly harness?: CommandFailureHarnessDetail;
 };
 
-/** The resolved harness facts one admission discloses (TDR-0041). */
+/** The resolved harness facts one admission discloses (TDR-0041, TDR-0091). */
 export type ProductionHarnessFacts = {
   readonly kind: HarnessKind;
   readonly observedVersion: string | null;
@@ -1987,6 +1988,9 @@ export type ProductionHarnessFacts = {
   readonly mode: HarnessMode;
   /** The mode origin: the delivered default or a declared value (DM-3). */
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
 
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
@@ -2042,6 +2046,9 @@ export const createHarnessAdmission = (input: {
   readonly kind: HarnessKind;
   readonly mode: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The resolved effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
   readonly registrations: readonly HarnessAdapterRegistration[];
   readonly versionProbe: HarnessVersionProbe;
   readonly now: () => number;
@@ -2056,6 +2063,7 @@ export const createHarnessAdmission = (input: {
       versionProbe: input.versionProbe,
       now: input.now,
       mode: input.mode,
+      versionWindow: input.versionWindow,
       ...(input.modeOrigin === undefined ? {} : { modeOrigin: input.modeOrigin }),
     });
     if (!instance.ok) {
@@ -2077,6 +2085,8 @@ export const createHarnessAdmission = (input: {
       ...(instance.value.modeOrigin === undefined && input.modeOrigin === undefined
         ? {}
         : { modeOrigin: instance.value.modeOrigin ?? input.modeOrigin }),
+      versionWindow: input.versionWindow,
+      versionWindowOrigin: input.versionWindowOrigin,
     };
     const refusal = harnessFactsRefusal(facts);
     return refusal === undefined ? { ok: true, facts } : { ok: false, error: refusal };
@@ -6342,6 +6352,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         kind: settings.kind,
         mode: settings.mode,
         modeOrigin: settings.modeOrigin,
+        versionWindow: settings.versionWindow.minors,
+        versionWindowOrigin: settings.versionWindow.origin,
         registrations: productionHarnessRegistrations,
         versionProbe: probe,
         now: nowMs,
