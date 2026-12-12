@@ -11,6 +11,7 @@ resume-amplification metric from the event log.
 
 ```
 <binary> spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--json]
+<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]
 ```
 
 ## DESCRIPTION
