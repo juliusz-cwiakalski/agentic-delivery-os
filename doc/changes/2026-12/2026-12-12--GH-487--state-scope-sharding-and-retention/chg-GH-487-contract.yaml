@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 34
+revision: 35
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -103,8 +103,8 @@ facts:
      check: {kind: "read", target: "doc/decisions/TDR-0091-state-sharding-and-retention.md", observed: "the record's Evidence table states 58,376,898 bytes for the ledger and 58,385,009 bytes at authoring; a bounded find over the host root at this change's fact check reads 58,459,987 bytes for the same project ledger, so it grows between readings"}}
   - {id: "VFACT-10", statement: "TDR-0091 is the next free TDR number, following TDR-0090 with no number between them.",
      check: {kind: "read", target: "doc/decisions/00-index.md", observed: "the index lists TDR-0090 and then TDR-0091 with no TDR id between them, and TDR-0091's front matter records that the index ended at TDR-0090 when the record was authored"}}
-  - {id: "VFACT-11", statement: "The delivered record-kind set the routing table must cover is 61 kinds, the last delivered being dispatch.lane-worktree.",
-     check: {kind: "read", target: ["doc/decisions/TDR-0091-state-sharding-and-retention.md", "packages/core/src/contracts/dispatch.ts#DISPATCH_LANE_WORKTREE_RECORD_KIND"], observed: "TDR-0091 D-1 counts fourteen change-shard kinds, forty-six group-store kinds and the shard-local state.salvage, 14 + 46 + 1 = 61; DISPATCH_LANE_WORKTREE_RECORD_KIND is dispatch.lane-worktree"}}
+  - {id: "VFACT-11", statement: "The delivered record-kind set the routing function must cover is 62: 14 by-kind change, 46 by-kind group, 1 shard-local state.salvage and 1 by-family document with four declared families.",
+     check: {kind: "read", target: ["doc/decisions/TDR-0091-state-sharding-and-retention.md", "packages/core/src/contracts/dispatch.ts#DISPATCH_LANE_WORKTREE_RECORD_KIND"], observed: "TDR-0091 D-1 counts 14 + 46 + 1 + 1 = 62, with document placed by family (phase-state.<REF> change-scoped; queue-graph, provider-parks and dispatch-authority group-scoped); DISPATCH_LANE_WORKTREE_RECORD_KIND is dispatch.lane-worktree."}}
   - {id: "VFACT-12", statement: "The scoped-supersession form records the partial supersession in links.supersedes and leaves the predecessor unedited.",
      check: {kind: "read", target: ["doc/decisions/TDR-0091-state-sharding-and-retention.md", "doc/decisions/00-register.md"], observed: "TDR-0091 front matter carries links.supersedes: [TDR-0090] and superseded_by: []; the register's State schema row names TDR-0091 as a scoped successor beside TDR-0004 and TDR-0090 and the index carries one TDR-0091 row"}}
   - {id: "VFACT-13", statement: "The delivered current truth states that the service serves one shard and that sharding and retention beyond the snapshot base are outside it.",
