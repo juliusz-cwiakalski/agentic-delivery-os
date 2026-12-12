@@ -535,3 +535,65 @@ notes:
       remediation, doc-syncer re-run if the docs change, then reviewer round 2.
     type: decision
     date: "2026-12-12"
+  - text: >-
+      Review round 1 remediation (RFIND-14, RFIND-15, RFIND-17; fold reopened to
+      delivery at e32a5bb76). The code and tests landed in c82c13560, the
+      RFIND-14 resolution commit, which the primitive's whole-tree staging also
+      carried the other two findings' changes in; the three typed resolutions are
+      c82c13560 (RFIND-14, --step PH-02-S01), 4bfed4d16 (RFIND-15, --step
+      PH-01-S02) and b17b5b09e (RFIND-17, --step PH-04-S02). No new phase was
+      opened; all five plan phases remain landed.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-14 (material): `exactIdentityTargets` in
+      `packages/adapters/src/harness/opencode.ts` now returns `{ targets,
+      matched }`, where `matched` counts every process carrying the lane's
+      session id or title INCLUDING a server-shaped one, while the target set
+      still excludes every server-shaped process. `terminate` reports
+      `reaped: matched`, so a server-only match answers `{ terminated: false,
+      escalated: false, reaped: true }`, production composes the unconfirmed
+      answer, and the park edge parks nothing. The `HarnessTerminateResult.reaped`
+      comment already stated the matched semantics, so no contract edit was
+      needed. New case TC-PEAK-022c in `dispatch-peak-isolation.test.ts` seeds
+      only `opencode api --session session-1 --title ticket-GH-239`, asserts
+      `reaped: true`, zero signals, the server alive, and no `peak-window` park.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-15 (useful): `appendDispatchLaneWorktree`'s result is captured in
+      `dispatch.ts` (`laneWorktreeAppendFailed`) and disclosed as the bounded
+      evidence ref `lane-worktree:append-failed`, beside the delivered
+      `lane:append-failed`, in the attempt's reserved disclosure block; a refused
+      append never aborts a valid dispatch the adoption arm can recover. The
+      evidence-ref member is an open bounded string, so no closed vocabulary and
+      no invariance pin changed. New case in `dispatch-worktree-lifecycle.test.ts`
+      refuses only `dispatch.lane-worktree` appends: the dispatch completes, the
+      session spawns in the provisioned worktree, zero worktree records exist,
+      and the attempt carries the ref.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      RFIND-17 (useful): the merge command reads `releasePeakParks`'s boolean and,
+      on failure, still returns the landed report plus the bounded warning
+      `merge.park-release-failed: the landed ref's peak-window park release did
+      not land; the park stands`, emitted through the delivered envelope warning
+      channel (stderr, redacted). The report is never rewritten and the merge is
+      never failed by the release. New case in
+      `merge-production-composition.test.ts` refuses only the release append:
+      merge exit 0, `result: merged`, the seeded park byte-unchanged, and the
+      warning on stderr.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Remediation verify, all exit 0: `pnpm typecheck`;
+      `dispatch-peak-isolation` 6 pass / 0 fail; `dispatch-peak-standing-park`
+      5 / 0; `worktree-seam-house-style` 4 / 0; the six `dispatch-stop` suites
+      25 / 0; `harness-opencode-resume-stream` 15 / 0;
+      `dispatch-worktree-lifecycle` 10 / 0; `dispatch-contract-invariance` 23 / 0;
+      `dispatch-resume-recovery` 5 / 0; `merge-production-composition` 31 / 0;
+      `merge-landing` 17 / 0. `jaiship review finding list GH-495` now reports
+      RFIND-14, RFIND-15 and RFIND-17 resolved (the settled state follows the
+      next review round's verdict).
+    type: info
+    date: "2026-12-12"
