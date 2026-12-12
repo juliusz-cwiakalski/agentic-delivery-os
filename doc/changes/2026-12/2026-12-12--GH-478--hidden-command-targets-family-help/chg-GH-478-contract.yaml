@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
 revision: 3
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
 changeType: "docs"
@@ -225,7 +225,7 @@ work:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-source-diff", spec: {argv: ["git", "diff", "--name-only", "main-tools...HEAD", "--", "packages/"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Declaring irreversible opens the owner gate for a release note that changes no behaviour.", mitigation: "DEC-01 records why the path source requires it, the changeset is one additive file, and the PM confirms the flag with classify --confirm irreversible --role owner."}
