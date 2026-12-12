@@ -613,3 +613,20 @@ notes:
       docs.
     type: info
     date: "2026-12-12"
+  - text: >-
+      Review round 2 PASS (reader reviewer, round 2; verdict recorded
+      f5faa56ae). RFIND-14, RFIND-15 and RFIND-17 are closed; no new finding was
+      raised; definition of done met. The reviewer re-attacked the changed
+      surfaces: `dispatch-parity-stall-loop` 32/0 on the `reaped` change, the
+      exact-identity/group decision unchanged and green, the merge warning on
+      stderr with clean JSON stdout, the docs/test-spec rows current, and the
+      full gate set green (typecheck; 47/0, 41/0, 25/0, 36/0, 153/0, parity 32/0);
+      range lint PASS (103 commits). Observations, not findings: the reserved
+      block's pre-existing `seat-binding:append-failed` means the true max is
+      eleven, not ten (GH-422, doc-only, harmless); the remediation code landed
+      in c82c13560 via whole-tree staging (documented); the stale GH-495
+      dispatch lane (PID 32301) holds the shared cli fence and caused the
+      transient `state.lock.busy` (environment, not a change defect). Record:
+      code-review/review-iter-2.md.
+    type: decision
+    date: "2026-12-12"
