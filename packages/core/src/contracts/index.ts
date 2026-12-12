@@ -2081,6 +2081,7 @@ export {
   MERGE_TRANSACTION_SCHEMA,
   MERGE_WAIVER_RECORD_KIND,
   MERGE_WAIVER_SCHEMA,
+  mergeLandingStatusClass,
   type MergeBranchRefusalReason,
   type MergeBuiltinGateId,
   type MergeDeclaredGateSet,
@@ -2461,6 +2462,7 @@ export type {
   IdempotencyKey,
   MergeDeliveryRequestInput,
   MergeDeliveryRequestOutcome,
+  MergeLandingStatusClass,
   MilestoneAttachedItem,
   MilestoneObservationTruncation,
   MilestoneReadObservation,
@@ -2482,7 +2484,6 @@ export type {
   WorkItemRelationKind,
   WorkItemStatus,
 } from "./ports.js";
-export { isDefiniteLandingRefusalStatus } from "./ports.js";
 export {
   CALLER_PRINCIPAL_KINDS,
   CALLER_PRINCIPAL_MAX_ID_CHARS,

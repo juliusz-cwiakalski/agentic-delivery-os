@@ -18,7 +18,6 @@ import {
   ERROR_TABLE,
   ERROR_TABLE_FAMILIES,
   type ErrorTableEntry,
-  isDefiniteLandingRefusalStatus,
   MERGE_BRANCH_CANDIDATE_MAX,
   MERGE_BRANCH_DECLARATION_MAX_CHARS,
   MERGE_BRANCH_REASON_PRECEDENCE,
@@ -32,6 +31,7 @@ import {
   MERGE_MAX_REF_CHARS,
   MERGE_MAX_REPORT_GATES,
   MERGE_MAX_WAIVER_REFS,
+  mergeLandingStatusClass,
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_REFUSAL_OPERATIONS,
   MERGE_TRANSACTION_SCHEMA,
@@ -1282,10 +1282,10 @@ export const runMergeTransaction = async (input: {
     headSha: head,
   };
 
-  // 2. A recorded transaction on a run whose request is still open is the
-  // unverified-landing state: the provider does not assert merged truth on this
-  // resolution, so the verdict re-verifies rather than re-landing and never
-  // lands a second time.
+  // 2. The ordered recorded-transaction rule (GH-493 API-01): a recorded merged
+  // transaction replays from the ledger; a recorded landing-unverified is
+  // terminal unless `--reland` proceeds past it; `--reland` with no recorded
+  // landing-unverified is a clean pre-mutation abort.
   const transactions = ports.readTransactions();
   if (!transactions.ok) {
     return refused(changeRef, stateFailure(transactions.reason, transactions.code));
@@ -1995,7 +1995,7 @@ export const runMergeTransaction = async (input: {
     readonly code: string;
     readonly httpStatus?: number;
   }): boolean =>
-    isDefiniteLandingRefusalStatus(landed.httpStatus) &&
+    mergeLandingStatusClass(landed.httpStatus) === "definite" &&
     landed.code !== "provider.auth.rejected" &&
     landed.code !== "config.credential.missing";
 

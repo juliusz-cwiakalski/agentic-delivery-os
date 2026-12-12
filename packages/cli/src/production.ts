@@ -469,13 +469,13 @@ import {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallRuntime,
-  isDefiniteLandingRefusalStatus,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
+  mergeLandingStatusClass,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
   type OwnerHoldFact,
@@ -5020,13 +5020,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(credential === undefined ? {} : { credential }),
           };
         }
-        if (isDefiniteLandingRefusalStatus(status)) {
+        if (mergeLandingStatusClass(status) === "definite") {
           // A parsed 4xx is a definite provider refusal: the status-classed
           // answer the merge transaction classifies through its one bounded
-          // post-refusal re-read.
+          // post-refusal re-read. The port identity stays the delivered
+          // provider-outage default; the definite status is what the
+          // transaction reads.
           return {
             ok: false as const,
-            code: "provider.payload.invalid",
+            code: "provider.outage",
             httpStatus: status,
             ...(credential === undefined ? {} : { credential }),
           };
