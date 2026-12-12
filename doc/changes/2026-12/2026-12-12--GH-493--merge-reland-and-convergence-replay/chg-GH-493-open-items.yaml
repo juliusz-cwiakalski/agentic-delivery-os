@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-493"
-revision: 1
+revision: 2
 generatedBy: "decisions add@0.1.0"
 receipt:
-  key: "idem-1052e60a9a7971ed7edd9dc3a40308bc"
+  key: "idem-0b4053702e1c9169ae732d507767bea1"
   outcome: "applied"
 blockers: []
 questions: []
@@ -13,3 +13,8 @@ decisions:
     owner: "pm"
     due: "PH-04"
     raisedAt: "2026-12-12T12:48:38.283Z"
+  - ref: 2
+    text: "Deliver from the current main-tools tip a3f49b6e1 (contains the brief's 8369446 plus landed #489/#495) rather than the named 8369446, so no unlanded work is absorbed; record it in pm-notes."
+    owner: "pm"
+    due: "PH-04"
+    raisedAt: "2026-12-12T12:49:11.723Z"
