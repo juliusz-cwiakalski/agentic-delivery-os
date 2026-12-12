@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 48
+revision: 49
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -411,7 +411,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - {path: "tests/fixtures/state/split-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-split-idempotency.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-split-continuity.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-split-continuity.test.ts", access: "read"}
         - {path: "packages/core/src/state/shard/dual-run.ts", edit: "add"}
         - {path: "tests/behaviour/state-split-document-attribution.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-split-dual-run.test.ts", edit: "add"}
