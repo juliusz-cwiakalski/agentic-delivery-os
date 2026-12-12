@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 41
+revision: 42
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -432,7 +432,7 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile the current truth and publish the change"
-      goal: "The state-layer, resident-daemon, nonfunctional and state-command pages and the register and index state the delivered shard layout, per-shard sequence, chain, fence, snapshot and group commit, the archive seal bound and manifest, the archive-verifying verify, the restore and the split without over-claiming, the scope boundaries are proven untouched, and the release changeset lands."
+      goal: "The state-layer, resident-daemon, event-taxonomy, nonfunctional and state-command pages and the register and index state the delivered shard layout, canonical key, document-family routing, per-shard sequence, chain, fence, snapshot and group commit, the archive seal bound, boundary rule and manifest, the selectable archive-verifying verify, the restore, the closeout and reopen behaviour and the split with its dual-run gate without over-claiming; the nonfunctional page's falsified sentences are replaced; the scope boundaries are proven untouched; and the release changeset lands."
       criteria: ["AC-08", "AC-15", "AC-16"]
       paths:
         - {path: "doc/decisions/00-register.md", access: "read"}
@@ -448,9 +448,10 @@ work:
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - {path: "doc/decisions/TDR-0091-state-sharding-and-retention.md", edit: "add"}
+        - "doc/spec/features/feature-event-taxonomy.md"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the state-layer, resident-daemon, nonfunctional and state-command pages with the delivered shard, archive, verify, restore and split behaviour, replacing the delivered one-shard boundary sentence"
+          action: "Reconcile the state-layer, resident-daemon, nonfunctional and state-command pages with the delivered shard, archive, verify, restore and split behaviour, replacing the delivered one-shard boundary sentence, the nonfunctional page's falsified sentences and the event-taxonomy page"
           verify: [{gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
         - id: "PH-05-S02"
           action: "Confirm the register's State schema row and the index row name TDR-0091 as a scoped successor with its anchors and that TDR-0090 is unedited, Proposed and superseded by nothing, and record the owner acceptance only when the owner states it at the pull-request review"
@@ -458,6 +459,9 @@ work:
         - id: "PH-05-S03"
           action: "Add the current-truth, decision-record and scope-boundary tests and the release changeset, and prove the out-of-scope behaviours and the repository boundary untouched"
           verify: [{cite: "cmd-state-contract"}, {gate: "ts-invariants"}]
+        - id: "PH-05-S04"
+          action: "Reconcile the event-taxonomy and nonfunctional pages: state the document-family routing and the 62-kind routing where the taxonomy names the state kinds, and replace the nonfunctional page's falsified sentences (two writers never coexist on one root, the migration keeps the ledger byte-untouched, forever retention has no compaction or global growth budget) with the per-shard writer, the split that preserves the source while replacing the group ledger, and the 16 MiB live bound with an archive that grows by design"
+          verify: [{gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-state-contract"}, {gate: "doc-distribution-guard"}, {gate: "ts-invariants"}]
       dependsOn: ["PH-04"]
       handover:
