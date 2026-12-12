@@ -956,6 +956,25 @@ const DISPATCH_PRINCIPAL = LOCAL_CALLER_PRINCIPAL.kind;
 type ProductionProcessEntry = {
   readonly pid: number;
   readonly argv: readonly string[];
+  /** The process group the entry belongs to; absent when `/proc` cannot answer. */
+  readonly pgid?: number;
+};
+
+/** Field 5 of `/proc/<pid>/stat` (1 pid, 2 comm, 3 state, 4 ppid, 5 pgrp). */
+const readProcessGroupId = (processId: number): number | undefined => {
+  try {
+    const text = readFileSync(`/proc/${processId}/stat`, "utf8");
+    const closing = text.lastIndexOf(")");
+    if (closing < 0) return undefined;
+    const fields = text
+      .slice(closing + 2)
+      .trim()
+      .split(/\s+/u);
+    const pgid = Number(fields[2]);
+    return Number.isInteger(pgid) && pgid > 0 ? pgid : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -963,7 +982,7 @@ type ProductionProcessEntry = {
  * DC-3): `/proc` command lines on Linux, nothing elsewhere. It starts no
  * process, runs no shell, and matches no name pattern — the adapter compares
  * this lane's session id or its deterministic `ticket-<REF>` title against the
- * argv elements.
+ * argv elements. GH-495 DEC-04: each row also reports its process group.
  */
 const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
   if (process.platform !== "linux") return [];
@@ -981,7 +1000,9 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
       const argv = readFileSync(`/proc/${entry}/cmdline`, "utf8")
         .split("\u0000")
         .filter((value) => value.length > 0);
-      if (argv.length > 0) table.push({ pid, argv });
+      if (argv.length === 0) continue;
+      const pgid = readProcessGroupId(pid);
+      table.push(pgid === undefined ? { pid, argv } : { pid, argv, pgid });
     } catch {
       // The process exited between the listing and the read; never fabricated.
     }
@@ -991,18 +1012,30 @@ const readProductionProcessTable = (): readonly ProductionProcessEntry[] => {
 
 /**
  * The production terminate seam the opencode adapter receives (GH-347 AC-F5-5,
- * TDR-0051 DC-2/DC-3). The tree signal reaches the group the runtime leads and
- * falls back to the matched process only; it never widens the target.
+ * TDR-0051 DC-2/DC-3; GH-495 DEC-04). The process table reports each row's
+ * group id, and the seam exposes the exact-pid and group primitives the park
+ * stop uses to decide by the group's contents: a target whose group holds no
+ * server-shaped process gets the group signal it leads with the direct-pid
+ * fallback; a group that holds one is narrowed to the exact target pid and its
+ * non-server members, so the shared server survives; a declared shared mode
+ * signals only the exact client pid. It never widens the target.
  */
 const productionTerminateTree = {
   list: readProductionProcessTable,
+  // The delivered tree signal: the group the runtime leads, then the runtime.
   signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
-    // The delivered process port is the composition's one signalling seam; a
-    // negative pid addresses the group the runtime leads, and the direct pid is
-    // the fallback when it leads no group.
     const signals = createNodeProcessPort();
-    if (signals.signal(-pid, signal).ok) return true;
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
+  },
+  /** The exact-pid primitive: one target, never its group. */
+  signalPid: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
     return signals.signal(pid, signal).ok;
+  },
+  /** The group primitive: the group the pid leads, with the direct-pid fallback. */
+  signalGroup: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+    const signals = createNodeProcessPort();
+    return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
   },
 };
 
@@ -4970,7 +5003,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               terminateWait: (ms) => dispatchDelay(ms, "terminate-grace"),
               // GH-347 AC-F5-5, TDR-0051 DC-2/DC-3: the process-tree seam is
               // bound HERE, at the composition edge, so the adapter carries no
-              // ambient process access.
+              // ambient process access. GH-495 DEC-04: the seam reports each
+              // row's group and exposes the exact-pid and group primitives.
               terminateTree: productionTerminateTree,
               telemetrySinkFor: ({ workItemRef }) => {
                 const resolution = resolveProductionHarnessSettings();

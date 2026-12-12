@@ -247,6 +247,22 @@ notes:
       Five failing cases, 35 passing. After the change the phase verify is
       green: `pnpm typecheck` exit 0; the three behaviour suites 63 pass / 0
       fail; the census command 54 pass / 0 fail; dispatch-contract-invariance
-      23 pass / 0 fail.
+      23 pass / 0 fail. Phase commit 903499487c0ba53ee14d7afceb2aa7c9ea945b2e;
+      the steps are b7fdeb8f6 (S01), 5606500f3 (S02), 32611cec9 (S04) and
+      df6d9bb32 (S03).
     type: info
+    date: "2026-12-12"
+  - text: >-
+      Tool defect encountered in PH-01 (recorded, not absorbed). `jaiship commit
+      GH-495 --from-phase PH-01` refuses `commit.commitlint-failed`: the derived
+      subject `chore(GH-495): Record the lane worktree durably and reuse or
+      adopt it` is sentence-case, which `@commitlint/config-conventional`'s
+      `subject-case` forbids, while `phaseTitleViolation` in
+      `packages/core/src/domain/lint-change.ts` requires a capitalized first
+      word and `derivePhaseCommitMessage` copies the title verbatim. This is the
+      same contradiction GH-473 recorded; the fix is outside this change's
+      declared paths. The phase landed through the primitive's template form
+      `jaiship commit GH-495 --phase delivery` (no hand-composed message, no raw
+      git, no lifecycle completion), and the commit swept the phase's artifacts.
+    type: retro
     date: "2026-12-12"
