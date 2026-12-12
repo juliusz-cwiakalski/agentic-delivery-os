@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
-revision: 13
-generatedBy: "contract set@0.1.0"
+revision: 14
+generatedBy: "contract add@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
 changeType: "feat"
@@ -278,7 +278,6 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
         - "tests/checks/seat-binding-vocabulary.test.ts"
         - "tests/checks/contract-error-table.test.ts"
-        - "tests/checks/operator-contract-invariance.test.ts"
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
         - "tests/structure/contract-production-composition.test.ts"
         - "tests/structure/event-taxonomy-single-source.test.ts"
