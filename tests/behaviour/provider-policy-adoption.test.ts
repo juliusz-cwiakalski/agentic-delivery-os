@@ -482,7 +482,7 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     expect(human.stderr.split("prior-identity-fallback: config-read")).toHaveLength(2);
   });
 
-  test("the control checkout with the current directory present emits config-skipped no more: the both-present tree is silent", async () => {
+  test("the control checkout with the current directory present emits no prior-identity-fallback line", async () => {
     const currentOnly = await runThroughEntrypoint("current-only", true, true, false);
     const bothPresent = await runThroughEntrypoint("current", true, true, true);
     expect(currentOnly.exitCode).toBe(0);
