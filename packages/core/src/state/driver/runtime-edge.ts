@@ -6,7 +6,7 @@
  * the runtime-provided SQLite binding. Tests inject their own edge.
  */
 import { execFileSync } from "node:child_process";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -262,6 +262,7 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
     mkdirSync(path, { recursive: true, mode: 0o700 });
     ensureMode(path, "directory");
   },
+  removeDirectory: (path) => rmSync(path, { recursive: true, force: true }),
   listDirectory: (path) => (existsSync(path) ? readdirSync(path) : []),
   applyPermissions: (path, kind) => ensureMode(path, kind),
   verifyPermissions: (path, kind) => verifyMode(path, kind),
@@ -285,6 +286,7 @@ export const createNodeStateEdge = (): StateRuntimeEdge => ({
     // Production never injects faults.
   },
   randomHex: (bytes) => randomBytes(bytes).toString("hex"),
+  digestSha256: (text) => createHash("sha256").update(text, "utf8").digest("hex"),
   indexAvailable: () => sqlite !== undefined,
   indexRead: (path) => {
     if (!existsSync(path)) return undefined;

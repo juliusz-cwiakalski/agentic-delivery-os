@@ -7,6 +7,7 @@
  * home of the v1 store-format identifier.
  */
 import type { Result } from "./index.js";
+import type { StateShardVerifyOutcome } from "./state-shard.js";
 
 /** The only home of the v1 state store-format identifier (DM-4). */
 export const STATE_SCHEMA_VERSION = "delivery.state.v1" as const;
@@ -176,6 +177,16 @@ export type StateReadEvidence = {
   readonly repair?: StateTornTailRepairReport;
   readonly recovery?: StateFenceRecoveryReport;
   readonly cleanedTemporaries?: readonly string[];
+  /**
+   * The per-shard pinned sequences of a composed read (GH-487, TDR-0091 D-4):
+   * a reporting read names every participating shard and its `atSeq`. Absent on
+   * a single-shard read, which claims exactly what the delivered evidence does.
+   */
+  readonly atSeq?: Readonly<Record<string, number>>;
+  /** Shards a composed read could not read, with their classified refusals. */
+  readonly unreadable?: readonly { readonly shard: string; readonly code: string }[];
+  /** The change shard's closure state when the read is scoped to one shard. */
+  readonly closed?: boolean;
 };
 
 /** A verified read: the requested values plus the evidence that produced them. */
@@ -369,11 +380,22 @@ export type StateStorePort = {
     handle: StateFenceHandle,
     request: StateDocumentReplaceRequest,
   ): StateResult<StateDocumentReport>;
-  acquireFence(token: string): StateResult<StateFenceAcquisition>;
+  /**
+   * Acquire the write fence. The optional `workItemRef` names the change shard
+   * whose fence is taken (GH-487 API-04); absent takes the repository group
+   * store's fence, exactly as delivered.
+   */
+  acquireFence(token: string, workItemRef?: string): StateResult<StateFenceAcquisition>;
   releaseFence(handle: StateFenceHandle): StateResult<StateFenceReleaseReport>;
   fenceStatus(): StateFenceStatus;
   recoverFence(token: string): StateResult<StateFenceRecoveryReport>;
   checkIntegrity(): StateResult<StateIntegrityOutcome>;
+  /**
+   * Verify the selected shards of the root (GH-487 API-06): the selector is
+   * `all` (the default), `group`, or one canonical change ref. Optional so an
+   * embedder or a test double that predates sharding keeps its port shape.
+   */
+  verifyShards?(selector?: string): StateResult<StateShardVerifyOutcome>;
   repairTornTail(): StateResult<StateRepairOutcome>;
   /**
    * Explicit guided terminal-tail salvage (F-3, DEC-2): truncate to the last
@@ -401,6 +423,12 @@ export type StateAppendRequest = {
   readonly kind: string;
   readonly recordKey: string;
   readonly payload: StateJsonValue;
+  /**
+   * The additive canonical change ref (GH-487 API-02): a change-scoped append
+   * names the shard it belongs to and is refused without one; a group-scoped
+   * append ignores it. The store never derives the shard from the key.
+   */
+  readonly workItemRef?: string;
 };
 
 /** One derived-document replace: a bare file name and its JSON content. */

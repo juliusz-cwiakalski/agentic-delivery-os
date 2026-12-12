@@ -56,6 +56,7 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "#contracts";
+import { routeRecord } from "../shard/routing.js";
 import { decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
 
 /** The classified refusal a live-but-unreachable service returns. */
@@ -170,6 +171,9 @@ export const createStateServiceClient = (
   let nextId = 1;
   let pinnedSeq: number | undefined;
   let recordCount: number | undefined;
+  // The hello's shard descriptor guard (GH-487 AC-28): a shard-aware client
+  // sends a change-scoped selector only after the service advertised shards.
+  let shardAware: boolean | undefined;
 
   const allocate = (): RequestIds => {
     const helloId = nextId;
@@ -203,6 +207,9 @@ export const createStateServiceClient = (
     if (helloReply.reply.version !== STATE_PROTOCOL_VERSION) {
       throw { code: "state.schema.mismatch", detail: "version-mismatch" };
     }
+    shardAware = helloReply.reply.shards.some(
+      (descriptor) => typeof descriptor.shard === "string" && descriptor.shard.length > 0,
+    );
     const reply = decode(replies[1] as Uint8Array);
     if (reply.frame !== "response" && reply.frame !== "refusal") {
       throw { code: "state.store.unknown", detail: "reply-mismatch" };
@@ -320,8 +327,36 @@ export const createStateServiceClient = (
     return { ok: true, value: { records: body.records, evidence: evidence(body.seq) } };
   };
 
+  const changeShardOf = (request: StateAppendRequest): string | undefined => {
+    const routed = routeRecord({
+      kind: request.kind,
+      recordKey: request.recordKey,
+      ...(request.workItemRef === undefined ? {} : { workItemRef: request.workItemRef }),
+    });
+    return routed.ok && routed.target.class === "change" ? routed.target.key : undefined;
+  };
+
+  const unshardedRefusal = (): StateResult<never> => ({
+    ok: false,
+    error: {
+      kind: "state",
+      code: "state.service.unavailable",
+      consequence: "not_landed",
+      location: { path: identity.stateDirectory },
+    },
+  });
+
   const applyOne = (request: StateAppendRequest): StateResult<StateAppendOutcome> => {
-    const result = query({ operation: "append", append: request }, { retry: true });
+    const shard = changeShardOf(request);
+    if (shard !== undefined && shardAware !== true) return unshardedRefusal();
+    const result = query(
+      {
+        operation: "append",
+        append: request,
+        ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      } as never,
+      { retry: true },
+    );
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceAppendOutcome;
     pinnedSeq = Math.max(pinnedSeq ?? 0, body.sequence);
@@ -341,7 +376,19 @@ export const createStateServiceClient = (
     _handle: StateFenceHandle,
     requests: readonly StateAppendRequest[],
   ): StateResult<readonly StateAppendOutcome[]> => {
-    const result = query({ operation: "appendBatch", appendBatch: { requests } }, { retry: true });
+    const shards = requests.map(changeShardOf);
+    if (shards.some((shard) => shard !== undefined) && shardAware !== true) {
+      return unshardedRefusal();
+    }
+    const selected = new Set(shards.filter((shard): shard is string => shard !== undefined));
+    const selector =
+      selected.size === 1
+        ? { shard: { root: identity.stateDirectory, shard: [...selected][0] as string } }
+        : {};
+    const result = query(
+      { operation: "appendBatch", appendBatch: { requests }, ...selector } as never,
+      { retry: true },
+    );
     if (!result.ok) return result;
     const body = result.value as unknown as {
       readonly outcomes: readonly StateServiceAppendOutcome[];

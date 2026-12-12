@@ -44,18 +44,30 @@ export type LedgerVerification =
   | { readonly status: "schema"; readonly position: number; readonly version: string };
 
 const FNV_OFFSET_BASIS = 14695981039346656037n;
-const FNV_PRIME = 1099511628211n;
-const MASK_64 = 0xffffffffffffffffn;
 
-/** FNV-1a 64-bit over the UTF-8 bytes of the canonical payload JSON. */
+/**
+ * FNV-1a 64-bit over the UTF-8 bytes of the canonical payload JSON.
+ *
+ * The 64-bit state is carried as two exact 32-bit halves: a 16 MiB payload is
+ * checksummed without a BigInt multiply per byte (the delivered value is
+ * unchanged; the two-half product is the same arithmetic modulo 2^64).
+ */
 export const checksumOfPayload = (payload: StateJsonValue): string => {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  let hash = FNV_OFFSET_BASIS;
+  const PRIME_LO = 0x1b3;
+  const PRIME_HI = 0x100;
+  const lo = FNV_OFFSET_BASIS & 0xffffffffn;
+  const hi = (FNV_OFFSET_BASIS >> 32n) & 0xffffffffn;
+  let low = Number(lo);
+  let high = Number(hi);
   for (const byte of bytes) {
-    hash ^= BigInt(byte);
-    hash = (hash * FNV_PRIME) & MASK_64;
+    low = (low ^ byte) >>> 0;
+    const a = low * PRIME_LO;
+    const b = high * PRIME_LO + low * PRIME_HI;
+    low = a >>> 0;
+    high = (Math.floor(a / 4294967296) + b) >>> 0;
   }
-  return hash.toString(16).padStart(CHECKSUM_HEX_LENGTH, "0");
+  return `${high.toString(16).padStart(8, "0")}${low.toString(16).padStart(8, "0")}`;
 };
 
 /** Serialize one record as a single LF-terminated ledger line. */
@@ -139,6 +151,7 @@ const sequenceVariant = (
 export const verifyLedger = (
   text: string,
   schemaVersion: string = STATE_SCHEMA_VERSION,
+  base = 1,
 ): LedgerVerification => {
   if (text.length === 0) return { status: "empty" };
   if (!text.endsWith("\n")) {
@@ -155,7 +168,9 @@ export const verifyLedger = (
       return { status: "schema", position, version: record.schemaVersion };
     }
     const previous = records[index - 1];
-    const variant = sequenceVariant(previous?.sequence, record.sequence, position);
+    // The default base is 1, so every delivered ledger verifies unchanged; a
+    // sealed segment is verified from the base its name derives (TDR-0091 D-3).
+    const variant = sequenceVariant(previous?.sequence, record.sequence, base + position - 1);
     if (variant !== undefined) return { status: "torn", variant, position };
     if (record.checksum !== checksumOfPayload(record.payload)) {
       return { status: "torn", variant: "checksum", position };

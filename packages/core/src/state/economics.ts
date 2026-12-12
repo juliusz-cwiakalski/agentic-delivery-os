@@ -261,9 +261,14 @@ const appendFailure = (code: string, location?: StateSafeLocation): EconomicsApp
 const appendOutcome = (
   store: StateStorePort,
   fenceToken: string,
-  request: { readonly kind: string; readonly recordKey: string; readonly payload: StateJsonValue },
+  request: {
+    readonly kind: string;
+    readonly recordKey: string;
+    readonly payload: StateJsonValue;
+    readonly workItemRef: string;
+  },
 ): StateResult<{ readonly sequence: number; readonly path: string }> => {
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, request.workItemRef);
   if (!acquired.ok) return acquired;
   const appended = store.append(acquired.value.handle, request);
   const released = store.releaseFence(acquired.value.handle);
@@ -292,6 +297,7 @@ export const appendEconomicsRestartEvent = (
     kind: ECONOMICS_RESTART_RECORD_KIND,
     recordKey: economicsRecordKey(record.workItemRef),
     payload: restartPayload(record),
+    workItemRef: record.workItemRef,
   });
   if (!appended.ok) return appendFailure(appended.error.code, locationOf(appended.error));
   const verified = readEconomicsRecords(store, record.workItemRef);
@@ -322,6 +328,7 @@ export const ensureEconomicsExhaustionRecord = (
     kind: ECONOMICS_EXHAUSTION_RECORD_KIND,
     recordKey: economicsRecordKey(record.workItemRef),
     payload: exhaustionPayload(record),
+    workItemRef: record.workItemRef,
   });
   if (!appended.ok) return appendFailure(appended.error.code, locationOf(appended.error));
   const verified = readEconomicsRecords(store, record.workItemRef);

@@ -7,6 +7,7 @@
  */
 import {
   STATE_SCHEMA_VERSION,
+  STATE_SHARD_LIVE_BOUND_BYTES,
   type StateAppendOutcome,
   type StateAppendRequest,
   type StateDocumentReplaceRequest,
@@ -55,6 +56,9 @@ import {
   verifyLedger,
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
+import { createShardedStateStore } from "./shard/composition.js";
+import { isShardClosed, sealActiveSegment } from "./shard/archive.js";
+import { derivedSegmentBase, listSealedSegments } from "./shard/layout.js";
 
 export {
   STATE_DRIVER_KINDS,
@@ -63,6 +67,68 @@ export {
   type StateDriverKind,
 } from "#contracts";
 export { createArtifactBoundary, type StateArtifactBoundary } from "./artifact-boundary.js";
+export {
+  canonicalChangeRefValue,
+  isCanonicalChangeRef,
+  STATE_ALL_SHARDS_KEY,
+  STATE_CHANGE_SHARD_KINDS,
+  STATE_GROUP_DOCUMENTS,
+  STATE_GROUP_SHARD_KINDS,
+  STATE_GROUP_SHARD_KEY,
+  STATE_ROUTED_KIND_COUNT,
+  STATE_ROUTED_KINDS,
+  STATE_SHARD_ARCHIVE_FORMAT,
+  STATE_SHARD_LIVE_BOUND_BYTES,
+  STATE_SPLIT_MARKER_FORMAT,
+  type StateShardArchiveManifest,
+  type StateShardDivergence,
+  type StateShardDualRunReport,
+  type StateShardSplitMarker,
+  type StateShardTarget,
+  type StateShardVerifyEntry,
+  type StateShardVerifyOutcome,
+  type StateShardVerifySelector,
+} from "#contracts";
+export {
+  archiveDirectory,
+  activeLedgerPath,
+  changesDirectory,
+  derivedSegmentBase,
+  documentsDirectory,
+  groupStoreDirectory,
+  listSealedSegments,
+  manifestFileName,
+  parseSegmentName,
+  segmentFileName,
+  shardDirectory,
+  type SealedSegment,
+} from "./shard/layout.js";
+export {
+  documentNameOfRecordKey,
+  documentRecordKey,
+  DOCUMENT_RECORD_KEY_PREFIX,
+  resolveDocumentFamily,
+  type DocumentShardResolution,
+} from "./shard/documents.js";
+export {
+  isChangeShardKind,
+  isGroupShardKind,
+  routeReadKey,
+  routeReadPrefix,
+  routeRecord,
+  type ShardReadTarget,
+} from "./shard/routing.js";
+export { isShardClosed, sealActiveSegment, segmentDigest } from "./shard/archive.js";
+export { verifyStoreDirectory } from "./shard/verify.js";
+export { restoreShard, restoredBase, type RestoreOutcome } from "./shard/restore.js";
+export {
+  rollbackSplit,
+  splitStateRoot,
+  type RollbackOutcome,
+  type SplitOutcome,
+} from "./shard/split.js";
+export { compareShard, dualRunReport } from "./shard/dual-run.js";
+export { createShardedStateStore, type SingleStoreFactory } from "./shard/composition.js";
 export {
   type AuditAppendOutcome,
   appendAuditInvocation,
@@ -509,6 +575,7 @@ const verifyLedgerTail = (
   tail: string,
   schemaVersion: string,
   atStart: boolean,
+  base = 1,
 ): TailVerification => {
   if (tail.length === 0) return { status: "empty" };
   if (!tail.endsWith("\n")) {
@@ -544,7 +611,7 @@ const verifyLedgerTail = (
     if (last.sequence !== previous.sequence + 1) {
       return { status: "torn", variant: "sequence-gap", position };
     }
-  } else if (last.sequence !== 1) {
+  } else if (last.sequence !== base) {
     return { status: "torn", variant: "sequence-gap", position: last.sequence };
   }
   return { status: "verified", lastSequence: last.sequence };
@@ -568,7 +635,7 @@ const isLockContent = (
  * (level, schema version, existing permissions) and no write; an open failure is
  * reported by every operation of the returned port.
  */
-export const createStateStore = (
+const createSingleStateStore = (
   identity: StateStoreIdentity,
   options: StateStoreOptions,
 ): StateStorePort => {
@@ -766,11 +833,46 @@ export const createStateStore = (
     return ok({ records: verification.records, evidence: baseEvidence(verification.records) });
   };
 
+  /**
+   * Verify every segment a shard holds: the sealed archive in sequence order at
+   * each segment's derived base, then the active segment at the base its sealed
+   * names derive (GH-487 API-08, TDR-0091 D-3). With no sealed segment this is
+   * exactly the delivered whole-ledger verification.
+   */
+  const verifiedAllState = (): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const sealed = listSealedSegments(edge, stateDirectory);
+    if (sealed.length === 0) return verifiedState();
+    const records: StateRecord[] = [];
+    for (const segment of sealed) {
+      const text = edge.readText(segment.path);
+      const verdict = verifyLedger(text, identity.schemaVersion, segment.from);
+      if (verdict.status === "schema") {
+        return fail("state.schema.mismatch", { path: segment.path, record: verdict.position });
+      }
+      if (verdict.status === "torn") return torn(segment.path, verdict.position);
+      if (verdict.status === "verified") records.push(...verdict.records);
+    }
+    const base = derivedSegmentBase(sealed);
+    if (edge.exists(ledgerPath) && edge.byteSize(ledgerPath) !== 0) {
+      const text = edge.readText(ledgerPath);
+      const verdict = verifyLedger(text, identity.schemaVersion, base);
+      if (verdict.status === "schema") {
+        return fail("state.schema.mismatch", { path: ledgerPath, record: verdict.position });
+      }
+      if (verdict.status === "torn") return torn(ledgerPath, verdict.position);
+      if (verdict.status === "verified") records.push(...verdict.records);
+    }
+    return ok({ records, evidence: baseEvidence(records) });
+  };
+
   // The optional open-time verify (GH-486 AC-04, PROOF-10): a torn or
   // schema-mismatched ledger refuses at construction, never on the first read.
   // Absent, construction reads no record.
   if (failure === undefined && options.verifyOnOpen === true) {
-    const opened = verifiedState();
+    const opened = verifiedAllState();
     if (!opened.ok) failure = opened.error;
   }
 
@@ -797,6 +899,11 @@ export const createStateStore = (
   const resolveIndexed = (): IndexResolution => {
     const header = readHeader();
     if (!header.ok) return { status: "failure", error: header.error };
+    // A sealed segment moves the active base; the disposable index does not
+    // model segments, so a shard with an archive rebuilds from truth.
+    if (listSealedSegments(edge, stateDirectory).length > 0) {
+      return { status: "rebuild", reason: "divergent" };
+    }
     if (!edge.exists(ledgerPath)) {
       // An absent ledger is an empty store: no index is created by a read.
       return { status: "empty" };
@@ -851,7 +958,7 @@ export const createStateStore = (
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }> => {
-    const verified = verifiedState();
+    const verified = verifiedAllState();
     if (!verified.ok) return verified;
     const metadata: StateIndexMetadata = {
       ledgerBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
@@ -1027,25 +1134,56 @@ export const createStateStore = (
     const header = readHeader();
     if (!header.ok) return header;
     // GH-486 AC-01/DEC-02: derive the next sequence from a bounded tail, never
-    // the whole ledger. An absent ledger is an empty store (sequence 1).
+    // the whole ledger. GH-487: the base is derived from the sealed segment
+    // names, so a post-seal active segment starts at base, not 1.
+    const sealed = listSealedSegments(edge, stateDirectory);
+    const base = derivedSegmentBase(sealed);
     const { text: tail, atStart } = edge.exists(ledgerPath)
       ? readVerifiableTail(edge, ledgerPath, APPEND_TAIL_WINDOW_BYTES)
       : { text: "", atStart: true };
-    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart);
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart, base);
     if (verification.status === "schema") {
       return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
     }
     if (verification.status === "torn") {
       return torn(ledgerPath, verification.position);
     }
-    const sequence = verification.status === "empty" ? 1 : verification.lastSequence + 1;
-    const record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
+    let sequence = verification.status === "empty" ? base : verification.lastSequence + 1;
+    let record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
+    let line = serializeRecord(record);
+    let lineBytes = new TextEncoder().encode(line).length;
     const preAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
+    // The seal-versus-frame boundary (GH-487 AC-20): an over-bound line is
+    // refused before any byte lands; a line that would cross the live bound
+    // seals the shard first and is written whole into the fresh segment.
+    if (lineBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
+      return fail("state.write.failed", { path: ledgerPath, record: sequence });
+    }
+    if (preAppendBytes > 0 && preAppendBytes + lineBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
+      const sealedNow = sealActiveSegment({
+        edge,
+        storeDirectory: stateDirectory,
+        workspaceId: identity.workspaceId,
+        shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+        reason: "bound",
+        schemaVersion: identity.schemaVersion,
+        ...(atStart ? { verifiedText: tail } : {}),
+      });
+      if ("refused" in sealedNow) {
+        return fail("state.write.failed", { path: ledgerPath, record: sequence });
+      }
+      if (sealedNow.sealed) {
+        sequence = sealedNow.segment.to + 1;
+        record = buildRecord(kind, key, sequence, payload, identity.schemaVersion);
+        line = serializeRecord(record);
+        lineBytes = new TextEncoder().encode(line).length;
+      }
+    }
     const appendStartedAt = telemetrySink === undefined ? 0 : edge.now();
     try {
       ensureRoot();
       edge.raiseFault("append-before-flush");
-      edge.appendFile(ledgerPath, serializeRecord(record));
+      edge.appendFile(ledgerPath, line);
     } catch (error) {
       return writeFailure(error, ledgerPath, sequence);
     }
@@ -1081,6 +1219,22 @@ export const createStateStore = (
       );
     } else {
       strategy.afterAppend();
+    }
+    // A terminal closeout seals the change shard (GH-487 AC-21/AC-34): the
+    // fold, not the invocation, decides closure; a later record opens a new
+    // active segment at the derived base and leaves the sealed one immutable.
+    if (kind === "closeout.operation") {
+      const all = verifiedAllState();
+      if (all.ok && isShardClosed(all.value.records)) {
+        sealActiveSegment({
+          edge,
+          storeDirectory: stateDirectory,
+          workspaceId: identity.workspaceId,
+          shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+          reason: "closeout",
+          schemaVersion: identity.schemaVersion,
+        });
+      }
     }
     return ok(record);
   };
@@ -1126,7 +1280,7 @@ export const createStateStore = (
     }
     // An artifact absent while the store already carries guarded records is a
     // non-first open: the key must never be silently regenerated.
-    const verified = verifiedState();
+    const verified = verifiedAllState();
     if (!verified.ok) return verified;
     if (verified.value.records.some((record) => request.guardKinds.includes(record.kind))) {
       return fail("state.keys.missing", { path });
@@ -1191,7 +1345,7 @@ export const createStateStore = (
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
       if (strategy.kind === "indexed") return indexedRead(strategy, request);
-      const verified = verifiedState();
+      const verified = verifiedAllState();
       if (!verified.ok) return verified;
       return serveReadFromRecords(
         verified.value.records,
@@ -1206,7 +1360,7 @@ export const createStateStore = (
     }> {
       if (failure !== undefined) return { ok: false, error: failure };
       if (strategy.kind === "indexed") return indexedReadRecords(strategy, prefix);
-      const verified = verifiedState();
+      const verified = verifiedAllState();
       if (!verified.ok) return verified;
       return ok({
         records: filterByPrefix(verified.value.records, prefix),
@@ -1366,7 +1520,7 @@ export const createStateStore = (
 
     checkIntegrity(): StateResult<StateIntegrityOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
-      const verified = verifiedState();
+      const verified = verifiedAllState();
       if (!verified.ok) return verified;
       return ok({ evidence: verified.value.evidence });
     },
@@ -1551,6 +1705,19 @@ export const createStateStore = (
   });
   return port;
 };
+
+/**
+ * Create the shard-aware store over one repository state root (GH-487 API-01).
+ *
+ * Every write resolves its shard from the record kind (and a document's
+ * family); the group store is the root itself. A store rooted inside a shard
+ * directory (the composition's delegated single store) is the delivered
+ * single-ledger store unchanged.
+ */
+export const createStateStore = (
+  identity: StateStoreIdentity,
+  options: StateStoreOptions,
+): StateStorePort => createShardedStateStore(identity, options, createSingleStateStore);
 
 /** The retro action registry's validated boundary (GH-287 F-1/F-2, DEC-7). */
 export {

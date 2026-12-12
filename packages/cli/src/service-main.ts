@@ -334,7 +334,11 @@ const runForeground = async (
 ): Promise<
   | {
       readonly ok: true;
-      readonly shards: readonly { readonly root: string; readonly seq: number }[];
+      readonly shards: readonly {
+        readonly root: string;
+        readonly seq: number;
+        readonly shard?: string;
+      }[];
     }
   | { readonly ok: false; readonly code: string; readonly summary: string }
 > => {
@@ -446,7 +450,10 @@ const runForeground = async (
     persistSnapshot();
     releaseStateServiceLock(edge, composition.lockPath, record.token);
   }
-  return { ok: true, shards: [{ root: composition.primaryRoot, seq: engine.currentSeq() }] };
+  return {
+    ok: true,
+    shards: [{ root: composition.primaryRoot, seq: engine.currentSeq(), shard: "group" }],
+  };
 };
 
 /** Whether the socket probe reaches a live service. */
@@ -495,7 +502,11 @@ export const createStateServiceRuntime = (
       const statusFrame = reachable
         ? await queryService(composition, { operation: "status" }, 1_000)
         : undefined;
-      const shards: { readonly root: string; readonly seq: number }[] =
+      const shards: {
+        readonly root: string;
+        readonly seq: number;
+        readonly shard?: string;
+      }[] =
         statusFrame !== undefined && statusFrame.frame === "response"
           ? [
               {

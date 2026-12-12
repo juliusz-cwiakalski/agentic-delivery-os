@@ -285,10 +285,11 @@ const parseClientIdentity = (value: unknown): StateServiceClientIdentity | undef
 
 const parseShardDescriptor = (value: unknown): StateServiceShardDescriptor | undefined => {
   if (!isRecord(value)) return undefined;
-  const { root, seq } = value;
+  const { root, seq, shard } = value;
   if (!isString(root) || root.length === 0) return undefined;
   if (!isNonNegativeInteger(seq)) return undefined;
-  return { root, seq };
+  if (shard !== undefined && (!isString(shard) || shard.length === 0)) return undefined;
+  return { root, seq, ...(shard === undefined ? {} : { shard }) };
 };
 
 const parseShardDescriptors = (
@@ -348,9 +349,10 @@ const parseAppendBatch = (value: unknown): StateServiceAppendBatch | undefined =
 
 const parseShardTarget = (value: unknown): StateServiceShardTarget | undefined => {
   if (!isRecord(value)) return undefined;
-  const { root } = value;
+  const { root, shard } = value;
   if (!isString(root) || root.length === 0) return undefined;
-  return { root };
+  if (shard !== undefined && (!isString(shard) || shard.length === 0)) return undefined;
+  return { root, ...(shard === undefined ? {} : { shard }) };
 };
 
 const parseFenceRequest = (value: unknown): StateServiceFenceRequest | undefined => {

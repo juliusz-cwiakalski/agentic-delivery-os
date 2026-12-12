@@ -221,6 +221,7 @@ export const appendCloseoutOutcome = (
     kind: CLOSEOUT_OPERATION_RECORD_KIND,
     recordKey: closeoutOperationRecordKey(record.workItemRef),
     payload: payloadFor(record),
+    workItemRef: record.workItemRef,
   });
   if (!appended.ok) return appended;
   const verification = readCoverage(store, record.workItemRef, current.value.length + 1);

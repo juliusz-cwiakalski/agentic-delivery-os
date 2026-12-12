@@ -177,13 +177,14 @@ export const appendCommitTelemetry = (
   fenceToken: string,
   record: CommitTelemetryRecord,
 ): StateResult<{ readonly record: CommitTelemetryRecord; readonly append: StateAppendOutcome }> => {
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.changeRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: COMMIT_TELEMETRY_RECORD_KIND,
     recordKey: commitTelemetryRecordKey(record.changeRef),
     payload: payloadFor(record),
+    workItemRef: record.changeRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;

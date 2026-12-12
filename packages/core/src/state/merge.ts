@@ -297,7 +297,7 @@ const readMergeRecords = <T>(
   };
 };
 
-const appendMergeRecord = <T>(
+const appendMergeRecord = <T extends { readonly changeRef: string }>(
   store: StateStorePort,
   request: {
     readonly kind: string;
@@ -310,13 +310,14 @@ const appendMergeRecord = <T>(
 ): StateResult<MergeStateAppend> => {
   const before = store.readRecords();
   if (!before.ok) return before;
-  const acquired = store.acquireFence(request.fenceToken);
+  const acquired = store.acquireFence(request.fenceToken, request.record.changeRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: request.kind,
     recordKey: request.recordKey,
     payload: request.payload,
+    workItemRef: request.record.changeRef,
   });
   if (!appended.ok) {
     store.releaseFence(handle);

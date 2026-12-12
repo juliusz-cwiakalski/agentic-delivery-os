@@ -99,6 +99,7 @@
     "src/contracts/session.ts",
     "src/contracts/spend.ts",
     "src/contracts/state-service.ts",
+    "src/contracts/state-shard.ts",
     "src/contracts/state.ts",
     "src/contracts/status.ts",
     "src/contracts/steer.ts",
@@ -357,7 +358,17 @@
     "src/app/state-service-supervisor.ts",
     "src/state/service/lock.ts",
     "src/state/service/server.ts",
-    "src/state/service/wal.ts"
+    "src/state/service/wal.ts",
+    "src/state/shard/archive.ts",
+    "src/state/shard/composition.ts",
+    "src/state/shard/documents.ts",
+    "src/state/shard/dual-run.ts",
+    "src/state/shard/index.ts",
+    "src/state/shard/layout.ts",
+    "src/state/shard/restore.ts",
+    "src/state/shard/routing.ts",
+    "src/state/shard/split.ts",
+    "src/state/shard/verify.ts"
   ],
   "adapters": [
     "src/azure/index.ts",

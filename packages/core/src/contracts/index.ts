@@ -3464,6 +3464,9 @@ export {
   type StateTornTailRepairReport,
   type StateVerificationClass,
 } from "./state.js";
+// The state shard vocabulary (GH-487, TDR-0091): the routing table, the
+// document families, the archive and split sidecars, and the verify selector.
+export * from "./state-shard.js";
 // The `delivery.status.v1` vocabulary (GH-175 F-2, DM-1..DM-15): constants and
 // types only; the pure aggregator lives in the core domain tier.
 export {

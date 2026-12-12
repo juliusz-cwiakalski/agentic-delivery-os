@@ -558,6 +558,9 @@ import {
   readMergeGateVerifications,
   readMergeTransactions,
   readSpendLedger,
+  rollbackSplit,
+  restoreShard,
+  splitStateRoot,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
@@ -10860,6 +10863,143 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       obligation: obligationRuntime,
       state: {
         store,
+        // GH-487 API-07: the one-time split, its in-window rollback and the
+        // temporary-shard restore. Each opens its own runtime edge.
+        split: async (flags) => {
+          const edge = createNodeStateEdge();
+          if (flags["--rollback"] === true) {
+            const rolled = rollbackSplit({ edge, root: stateDirectory, workspaceId });
+            if (rolled.status === "rolled-back") {
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "rolled-back",
+                  records: rolled.records,
+                },
+              };
+            }
+            if (rolled.status === "no-marker") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.unknown",
+                  summary: "state split --rollback: no open cutover window",
+                },
+              };
+            }
+            if (rolled.status === "window-closed") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.write.failed",
+                  summary: `state split --rollback: the window is closed (${rolled.detail})`,
+                },
+              };
+            }
+            return {
+              error: {
+                kind: "state",
+                code: rolled.code,
+                summary: `state split --rollback: ${rolled.detail}`,
+              },
+            };
+          }
+          const outcome = splitStateRoot({
+            edge,
+            root: stateDirectory,
+            workspaceId,
+            nowIso: nowIso(),
+          });
+          switch (outcome.status) {
+            case "already-split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "already-split",
+                  marker: outcome.marker,
+                },
+              };
+            case "split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "split",
+                  archivePath: outcome.archivePath,
+                  shards: outcome.shards,
+                  records: outcome.marker.sourceRecords,
+                  dualRun: outcome.dualRun,
+                },
+              };
+            case "torn":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.torn",
+                  summary: `state split: state.store.torn at record ${outcome.position}`,
+                },
+              };
+            case "schema":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.schema.mismatch",
+                  summary: `state split: state.schema.mismatch at record ${outcome.position}`,
+                },
+              };
+            default:
+              return {
+                error: {
+                  kind: "state",
+                  code: outcome.code,
+                  summary: `state split: ${outcome.detail}`,
+                },
+              };
+          }
+        },
+        restore: async (flags) => {
+          const edge = createNodeStateEdge();
+          const ref = typeof flags["--shard"] === "string" ? flags["--shard"] : undefined;
+          if (ref === undefined) {
+            return {
+              error: {
+                kind: "fallback",
+                code: "fallback.invocation",
+                summary: "state restore requires --shard <canonicalRef>",
+              },
+            };
+          }
+          const target =
+            typeof flags["--to"] === "string" ? flags["--to"] : `${stateDirectory}/restore-${ref}`;
+          const outcome = restoreShard({
+            edge,
+            sourceDirectory: `${stateDirectory}/changes/${ref}`,
+            targetDirectory: target,
+            workspaceId,
+            digest: (text) => edge.digestSha256?.(text) ?? String(text.length),
+          });
+          if (outcome.status !== "restored") {
+            return {
+              error: {
+                kind: "state",
+                code: outcome.status === "empty" ? "state.store.unknown" : outcome.code,
+                summary: `state restore: ${outcome.status}`,
+              },
+            };
+          }
+          return {
+            data: {
+              arm: "state",
+              verb: "restore",
+              path: outcome.path,
+              records: outcome.records,
+              segments: outcome.segments,
+              digest: outcome.digest,
+            },
+          };
+        },
         // GH-489 PH-02: the resident state-service command family. The lock and
         // socket live in the verified host root; the snapshot, telemetry and
         // audit artifacts and the ledger live in the project state root.

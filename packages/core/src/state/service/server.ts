@@ -32,6 +32,7 @@ import {
   type StateServiceStatusSnapshot,
   type StateServiceTelemetrySnapshot,
 } from "#contracts";
+import { routeRecord } from "../shard/routing.js";
 import type { StateServiceEngine } from "./engine.js";
 import {
   completeStateServiceHello,
@@ -85,7 +86,11 @@ export type StateServiceSession = {
 /** The service the transport drives: one shared shard map, many connections. */
 export type StateServiceServer = {
   openConnection: (connection: StateServiceConnectionPort) => StateServiceSession;
-  shards: () => readonly { readonly root: string; readonly seq: number }[];
+  shards: () => readonly {
+    readonly root: string;
+    readonly seq: number;
+    readonly shard?: string;
+  }[];
   engineFor: (root: string) => StateServiceEngine | undefined;
 };
 
@@ -157,11 +162,49 @@ export const createStateServiceServer = (
 
   for (const root of handlers.servedRoots) ensureEngine(root);
 
-  const shards = (): readonly { readonly root: string; readonly seq: number }[] =>
+  const shards = (): readonly {
+    readonly root: string;
+    readonly seq: number;
+    readonly shard?: string;
+  }[] =>
     handlers.servedRoots.map((root) => ({
       root,
       seq: engines.get(root)?.currentSeq() ?? 0,
+      shard: "group",
     }));
+
+  const selectorOf = (frame: StateServiceRequestFrame): { readonly shard?: string } | undefined =>
+    (frame as unknown as { readonly shard?: { readonly shard?: string } }).shard;
+
+  /** Refuse a change-scoped request that names no shard (GH-487 AC-23). */
+  const routeGuard = (
+    requestId: number,
+    requests: readonly StateAppendRequest[],
+    selector: { readonly shard?: string } | undefined,
+  ): StateServiceFrame | undefined => {
+    for (const request of requests) {
+      const routed = routeRecord({
+        kind: request.kind,
+        recordKey: request.recordKey,
+        ...(request.workItemRef === undefined ? {} : { workItemRef: request.workItemRef }),
+      });
+      if (!routed.ok) {
+        return refusalFrame(requestId, refusalReason("service-unavailable", routed.refusal.detail));
+      }
+      if (routed.target.class === "change") {
+        return refusalFrame(
+          requestId,
+          refusalReason(
+            "service-unavailable",
+            selector?.shard === undefined
+              ? `a change-scoped ${request.kind} names no canonical shard`
+              : `the shard ${selector.shard} is not served by this composition`,
+          ),
+        );
+      }
+    }
+    return undefined;
+  };
 
   const helloReply = (requestId: number): StateServiceHelloReplyFrame => ({
     frame: "hello-reply",
@@ -317,10 +360,14 @@ export const createStateServiceServer = (
             ? { frame: "response", requestId, operation: "fold", body: asBody(folded.value) }
             : refusalFrame(requestId, folded.error);
         }
-        case "append":
-          return commitRequests(requestId, "append", [frame.append]);
-        case "appendBatch":
-          return commitRequests(requestId, "appendBatch", frame.appendBatch.requests);
+        case "append": {
+          const guarded = routeGuard(requestId, [frame.append], selectorOf(frame));
+          return guarded ?? commitRequests(requestId, "append", [frame.append]);
+        }
+        case "appendBatch": {
+          const guarded = routeGuard(requestId, frame.appendBatch.requests, selectorOf(frame));
+          return guarded ?? commitRequests(requestId, "appendBatch", frame.appendBatch.requests);
+        }
         case "status": {
           const engine = ensureEngine(handlers.primaryRoot);
           if (engine === undefined) {
