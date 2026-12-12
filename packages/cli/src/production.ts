@@ -505,6 +505,7 @@ import {
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
   type StateServiceClientTransportPort,
+  type StateStoreIdentity,
   type StateStorePort,
   type SupervisorPort,
   TELEMETRY_RUN_ID_UNAVAILABLE,
@@ -785,6 +786,82 @@ const productionStateOptions = (
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
+
+/**
+ * Compose the invoking store's service/fallback decision (GH-489 API-6;
+ * AC-06, AC-14). The offline builder is injected, so the same decision can be
+ * proven without composing the whole program.
+ */
+export type ProductionStateStoreFacts = {
+  readonly identity: StateStoreIdentity;
+  readonly hostRoot: string;
+  readonly noService: boolean;
+  readonly processId: number;
+  readonly processStartMs: number;
+  readonly buildId: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
+  readonly offline: () => StateStorePort;
+};
+
+export type ProductionStateStoreComposition = {
+  readonly store: StateStorePort;
+  readonly decision: ReturnType<typeof decideStateServiceComposition>;
+};
+
+export const composeProductionStateStore = (
+  facts: ProductionStateStoreFacts,
+): ProductionStateStoreComposition => {
+  const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
+  const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+  const serviceLockLive =
+    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceClientIdentity = {
+    pid: facts.processId,
+    processStartMs: facts.processStartMs,
+    buildId: facts.buildId,
+  };
+  const serviceTransport = serviceLockLive && !facts.noService
+    ? (() => {
+        try {
+          return (
+            facts.serviceClientTransport?.() ??
+            createNodeServiceClientTransport({
+              root: facts.hostRoot,
+              socketPath: serviceSocketPath,
+              environment: facts.environment,
+            })
+          );
+        } catch {
+          return undefined;
+        }
+      })()
+    : undefined;
+  const probe =
+    serviceTransport === undefined
+      ? undefined
+      : createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        }).probe();
+  const decision = decideStateServiceComposition({
+    noService: facts.noService,
+    lockLive: serviceLockLive,
+    reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
+  });
+  const store: StateStorePort =
+    decision.kind === "service" && serviceTransport !== undefined
+      ? createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        })
+      : decision.kind === "unavailable"
+        ? createUnavailableStateStore(facts.identity)
+        : facts.offline();
+  return { store, decision };
+};
 
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u, "");
 
@@ -3185,62 +3262,38 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // service is live, `--no-service` forces the file path, and a live lock
     // whose socket is unreachable is a declared `state.service.unavailable`
     // refusal that never falls back to a second writer on the same root.
-    const storeIdentity = {
-      level: "local" as const,
+    const storeIdentity: StateStoreIdentity = {
+      level: "local",
       workspaceId,
       fenceNamespace: "cli",
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
-    const serviceLockPath = `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
-    const serviceSocketPath = `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
-    const serviceLockLive =
-      stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
-    const serviceClientIdentity = {
-      pid: facts.processId ?? process.pid,
+    const serviceComposition = composeProductionStateStore({
+      identity: storeIdentity,
+      hostRoot,
+      noService: invocation?.noService === true,
+      processId: facts.processId ?? process.pid,
       processStartMs: nowMs(),
       buildId: buildTokenOf(injectedBuildIdentity()),
-    };
-    const buildServiceTransport = (): StateServiceClientTransportPort | undefined => {
-      try {
-        return (
-          facts.serviceClientTransport?.() ??
-          createNodeServiceClientTransport({ root: hostRoot, socketPath: serviceSocketPath })
-        );
-      } catch {
-        return undefined;
-      }
-    };
-    let serviceReachable = false;
-    const serviceTransport =
-      serviceLockLive && invocation?.noService !== true ? buildServiceTransport() : undefined;
-    if (serviceTransport !== undefined) {
-      const probe = createStateServiceClient({
-        identity: storeIdentity,
-        transport: serviceTransport,
-        client: serviceClientIdentity,
-      }).probe();
-      serviceReachable = probe !== undefined && probe.root === stateDirectory;
-    }
-    const serviceDecision = decideStateServiceComposition({
-      noService: invocation?.noService === true,
-      lockLive: serviceLockLive,
-      reachable: serviceReachable,
+      environment: facts.environment,
+      ...(facts.serviceClientTransport === undefined
+        ? {}
+        : { serviceClientTransport: facts.serviceClientTransport }),
+      offline: () =>
+        createStateStore(
+          storeIdentity,
+          productionStateOptions(createNodeStateEdge(), {
+            indexed: indexedInvokingCommand(invocation?.command),
+            ...(invocation?.fenceWaitMs === undefined
+              ? {}
+              : { fenceWaitMs: invocation.fenceWaitMs }),
+            telemetry: telemetrySink,
+          }),
+        ),
     });
-    const openedStore: StateStorePort =
-      serviceDecision.kind === "service" && serviceTransport !== undefined
-        ? createStateServiceClient({
-            identity: storeIdentity,
-            transport: serviceTransport,
-            client: serviceClientIdentity,
-          })
-        : serviceDecision.kind === "unavailable"
-          ? createUnavailableStateStore(storeIdentity)
-          : createStateStore(storeIdentity, productionStateOptions(createNodeStateEdge(), {
-              indexed: indexedInvokingCommand(invocation?.command),
-              ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
-              telemetry: telemetrySink,
-            }));
+    const serviceDecision = serviceComposition.decision;
+    const openedStore = serviceComposition.store;
     let stateStoreUsed = false;
     const store = trackStateStore(
       facts.stateStoreWrap?.(openedStore) ?? openedStore,

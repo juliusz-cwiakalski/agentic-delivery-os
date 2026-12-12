@@ -148,8 +148,11 @@ process.stdin.on("end", () => {
 });
 `;
 
-const executableOnPath = (name: string): string | undefined => {
-  const pathValue = process.env.PATH;
+const executableOnPath = (
+  name: string,
+  environment: Readonly<Record<string, string | undefined>>,
+): string | undefined => {
+  const pathValue = environment.PATH;
   if (typeof pathValue !== "string" || pathValue.length === 0) return undefined;
   for (const directory of pathValue.split(":")) {
     if (directory.length === 0) continue;
@@ -163,10 +166,12 @@ const executableOnPath = (name: string): string | undefined => {
   return undefined;
 };
 
-const requestRuntime = (): string => {
+const requestRuntime = (
+  environment: Readonly<Record<string, string | undefined>>,
+): string => {
   const base = process.execPath.split("/").pop() ?? "";
   if (base === "bun" || base === "node") return process.execPath;
-  const found = executableOnPath("bun") ?? executableOnPath("node");
+  const found = executableOnPath("bun", environment) ?? executableOnPath("node", environment);
   if (found !== undefined) return found;
   throw { code: "state.service.unavailable", detail: "no-request-runtime" } as const;
 };
@@ -190,6 +195,8 @@ export type NodeServiceClientTransportOptions = {
   /** The verified 0700 host root the socket must stay inside. */
   readonly root: string;
   readonly socketPath: string;
+  /** The composition-injected environment; no ambient read exists here. */
+  readonly environment?: Readonly<Record<string, string | undefined>>;
   /** A bounded wait for one exchange; the parent blocks synchronously. */
   readonly timeoutMs?: number;
 };
@@ -201,9 +208,10 @@ export const createNodeServiceClientTransport = (
   if (!isInside(options.socketPath, options.root)) {
     throw { code: "config.value.invalid", detail: "socket-outside-state-directory" } as const;
   }
+  const environment = options.environment ?? {};
   return {
     exchange: (_input: StateServiceClientExchange): readonly Uint8Array[] => {
-      const runtime = requestRuntime();
+      const runtime = requestRuntime(environment);
       const hello = _input.hello;
       const request = _input.request;
       const payload = new Uint8Array(hello.length + request.length);
@@ -211,7 +219,7 @@ export const createNodeServiceClientTransport = (
       payload.set(request, hello.length);
       const result = spawnSync(runtime, ["-e", CLIENT_EXCHANGE_SCRIPT], {
         input: payload,
-        env: { ...process.env, STATE_SERVICE_SOCKET: options.socketPath },
+        env: { ...environment, STATE_SERVICE_SOCKET: options.socketPath },
         maxBuffer: 32 * 1024 * 1024,
         timeout: options.timeoutMs ?? 10_000,
       });

@@ -407,7 +407,11 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
         try {
           return (
             facts.serviceClientTransport?.() ??
-            createNodeServiceClientTransport({ root: roots.hostRoot, socketPath: serviceSocketPath })
+            createNodeServiceClientTransport({
+              root: roots.hostRoot,
+              socketPath: serviceSocketPath,
+              environment: facts.environment,
+            })
           );
         } catch {
           return undefined;

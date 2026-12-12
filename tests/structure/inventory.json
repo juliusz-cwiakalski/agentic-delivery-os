@@ -346,6 +346,7 @@
     "src/state/retro-registry.ts",
     "src/state/retro-sidecar.ts",
     "src/state/service/engine.ts",
+    "src/state/service/client.ts",
     "src/state/service/index.ts",
     "src/state/service/protocol.ts",
     "src/state/spend-reads.ts",

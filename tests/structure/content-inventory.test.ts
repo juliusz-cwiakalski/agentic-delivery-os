@@ -214,6 +214,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "STATE_SERVICE_TELEMETRY_PREFIX",
   ],
   "core/src/state/service/engine.ts": ["createStateServiceEngine", "stateServiceKeyFamily"],
+  "core/src/state/service/client.ts": [
+    "createStateServiceClient",
+    "createUnavailableStateStore",
+    "decideStateServiceComposition",
+    "STATE_SERVICE_AT_SEQ_CODE",
+    "STATE_SERVICE_UNAVAILABLE_CODE",
+  ],
   "core/src/state/service/protocol.ts": [
     "completeStateServiceHello",
     "decodeStateServiceFrame",
@@ -243,7 +250,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/state/service/server.ts": ["createStateServiceServer"],
   "core/src/app/state-service-supervisor.ts": ["renderStateServiceUnit", "stateServiceUnitName"],
   "adapters/src/service/node-service-edge.ts": ["createNodeServiceEdge"],
-  "adapters/src/service/transport.ts": ["createNodeServiceTransport"],
+  "adapters/src/service/transport.ts": [
+    "createNodeServiceClientTransport",
+    "createNodeServiceTransport",
+  ],
   "cli/src/commands/state-service.ts": ["renderStateServiceHuman", "runStateServiceCommand"],
   "cli/src/service-main.ts": ["createStateServiceRuntime"],
   "core/src/state/action-registry.ts": [
@@ -3324,6 +3334,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/production.ts": [
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
+    "composeProductionStateStore",
     "createLaneLogSweep",
     "createProductionComposer",
     "laneSeatSessionIds",

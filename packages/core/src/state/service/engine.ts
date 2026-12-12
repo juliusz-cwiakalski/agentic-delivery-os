@@ -188,7 +188,12 @@ export const createStateServiceEngine = (
   };
 
   const checkPinnedSeq = (atSeq: number): StateServiceRefusal | undefined => {
-    if (!Number.isInteger(atSeq) || atSeq < retainedFromSeq) {
+    if (!Number.isInteger(atSeq) || atSeq < 0) {
+      return refusalAtSeqTooOld(atSeq, retainedFromSeq);
+    }
+    // An empty shard is read at sequence 0; a non-empty shard retains from its
+    // snapshot base, so a read below it is refused rather than answered newer.
+    if (sequence > 0 && atSeq < retainedFromSeq) {
       return refusalAtSeqTooOld(atSeq, retainedFromSeq);
     }
     if (atSeq > sequence) return refusalAtSeqTooNew(atSeq, sequence);

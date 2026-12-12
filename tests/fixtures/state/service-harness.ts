@@ -9,6 +9,7 @@ import type {
   StateJsonValue,
   StateRecord,
   StateServiceClientIdentity,
+  StateServiceClientTransportPort,
   StateServiceConnectionPort,
   StateServiceEdgePort,
   StateServiceFrame,
@@ -241,10 +242,15 @@ export const buildServiceBackend = (input: {
           }
         : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
     },
-    admin: () => ({
-      ok: false,
-      error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
-    }),
+    admin: (_root, request) => {
+      if (request.operation === "fence") {
+        return { ok: true, value: { held: false, stale: false } };
+      }
+      return {
+        ok: false,
+        error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
+      };
+    },
     status: (root, shardEngine) => ({
       root,
       seq: shardEngine.currentSeq(),
@@ -343,3 +349,46 @@ export const responseBody = (
   frame !== undefined && frame.frame === "response"
     ? (frame.body as Readonly<Record<string, StateJsonValue>>)
     : undefined;
+
+/** Concatenate two byte buffers. */
+const mergeBytes = (left: Uint8Array, right: Uint8Array): Uint8Array => {
+  const merged = new Uint8Array(left.length + right.length);
+  merged.set(left, 0);
+  merged.set(right, left.length);
+  return merged;
+};
+
+/**
+ * The synchronous client transport over the in-process service. One exchange
+ * feeds the encoded `hello` and `request` frames to a fresh session and returns
+ * the two encoded reply frames, exactly as the adapter bridge would over a real
+ * socket.
+ */
+export const createSyncClientTransport = (
+  server: StateServiceServer,
+  options: {
+    readonly onExchange?: (bytes: Uint8Array) => void;
+    readonly loseAck?: (operation: string | undefined) => boolean;
+  } = {},
+): StateServiceClientTransportPort & { readonly exchanges: number } => {
+  const session = server.openConnection(stubConnection("sync-client"));
+  let exchanges = 0;
+  return {
+    get exchanges() {
+      return exchanges;
+    },
+    exchange: ({ hello, request }) => {
+      exchanges += 1;
+      const input = mergeBytes(hello, request);
+      options.onExchange?.(input);
+      const decoded = decodeStateServiceFrame(request);
+      const operation =
+        decoded.ok && decoded.value.frame === "request" ? decoded.value.operation : undefined;
+      const replies = session.receive(input);
+      // A lost acknowledgement lands the write but returns only the hello
+      // reply; the client retries with the same ids.
+      if (options.loseAck?.(operation) === true) return replies.slice(0, 1);
+      return replies;
+    },
+  };
+};
