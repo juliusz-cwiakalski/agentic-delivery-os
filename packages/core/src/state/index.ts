@@ -984,20 +984,29 @@ export const createStateStore = (
     });
   };
 
-  const lockState = (): { held: boolean; stale: boolean; token?: string } => {
-    if (!edge.exists(fencePath)) return { held: false, stale: false };
+  /**
+   * The observed fence. `stale` is the delivered refusal predicate: an
+   * unreadable fence is treated as held and stale. `recorded` says the
+   * staleness comes from a parsed fence's recorded acquisition beyond
+   * `staleFenceMs`; a fence caught mid-creation (created exclusively and written
+   * just after) is unreadable and therefore never removed by an acquiring
+   * writer, so a live fence is never stolen (GH-472 AC-01, AC-08).
+   */
+  const lockState = (): { held: boolean; stale: boolean; recorded: boolean; token?: string } => {
+    if (!edge.exists(fencePath)) return { held: false, stale: false, recorded: false };
     let parsed: unknown;
     try {
       parsed = JSON.parse(edge.readText(fencePath));
     } catch {
-      return { held: true, stale: true };
+      return { held: true, stale: true, recorded: false };
     }
-    if (!isLockContent(parsed)) return { held: true, stale: true };
+    if (!isLockContent(parsed)) return { held: true, stale: true, recorded: false };
     const token = typeof parsed.token === "string" ? parsed.token : undefined;
     const acquiredAtMs = Number(parsed.acquiredAtMs);
+    const recorded = Number.isFinite(acquiredAtMs);
     const age = edge.now() - acquiredAtMs;
-    const stale = !Number.isFinite(acquiredAtMs) || age > staleFenceMs;
-    return { held: true, stale, ...(token !== undefined ? { token } : {}) };
+    const stale = !recorded || age > staleFenceMs;
+    return { held: true, stale, recorded, ...(token !== undefined ? { token } : {}) };
   };
 
   const ensureRoot = (): void => {
@@ -1270,9 +1279,34 @@ export const createStateStore = (
             ? 1
             : Math.max(2, Math.ceil(requestedWaitMs / FENCE_RETRY_BASE_MS) + 1);
       const waitStartedAt = edge.now();
+      // A holderless stale fence is recovered at most once per call, inside the
+      // same bounded acquire (GH-472 AC-01, PROOF-01): the removal is guarded by
+      // an immediate `lockState` re-read so a fence that became fresh between
+      // the observation and the removal is never removed. After the removal the
+      // call falls through to its own create attempt, so a single-attempt
+      // (`--no-wait`) call performs one recovery and one acquire.
+      let recoveryAttempted = false;
       for (let attempts = 1; ; attempts += 1) {
         const lock = lockState();
-        if (!lock.held) {
+        let held = lock.held;
+        if (held && lock.stale && lock.recorded && !recoveryAttempted) {
+          recoveryAttempted = true;
+          const beforeRemoval = lockState();
+          if (beforeRemoval.held && beforeRemoval.stale && beforeRemoval.recorded) {
+            try {
+              edge.removeFile(fencePath);
+            } catch {
+              return fail("state.write.failed", { path: fencePath });
+            }
+            // Crash barrier: the stale fence is gone; the writer killed here
+            // leaves an acquired-looking store to the next writer's recovery.
+            edge.raiseFault("fence-after-recovery");
+            held = false;
+          } else {
+            held = beforeRemoval.held;
+          }
+        }
+        if (!held) {
           try {
             if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
             const created = edge.createExclusiveFile(
