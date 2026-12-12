@@ -136,7 +136,7 @@ import {
 import { computePlanOverlap } from "../domain/plan-overlap.js";
 import { normalizeRepoPath } from "../domain/plan-paths.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
-import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
+import { readDispatchLanes, readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
 export type {
   QueueGraphEdge,
@@ -3097,6 +3097,113 @@ export const releaseQueueLease = (
       return releaseWrite;
     }
     return { ok: true, value: { result: "parked", lease: record, park: parkRecord } };
+  });
+};
+
+/** One orphan-lease sweep outcome (GH-472 AC-06, PROOF-06). */
+export type QueueLeaseReconcileOutcome = {
+  readonly result: "released" | "noop";
+  readonly checked: number;
+  readonly released: readonly string[];
+  readonly retained: readonly string[];
+};
+
+export type QueueLeaseReconcileResult =
+  | { readonly ok: true; readonly value: QueueLeaseReconcileOutcome }
+  | QueueLeaseFailure;
+
+/** The lane states that mean the lane still runs (its lease must be retained). */
+const LIVE_LANE_STATES = new Set(["active", "paused"]);
+
+/**
+ * The bounded orphan-lease reconcile (GH-472 AC-06, PROOF-06).
+ *
+ * One fence over the lease ledger: a lease is released only when its ref has NO
+ * queue entry AND either its heartbeat is at or beyond its own TTL or no live
+ * `dispatch.lane` record names the ref. A lease whose ref still has an entry is
+ * retained, and so is a fresh lease whose lane is live — a removed entry on a
+ * running lane is never an orphan. Each release appends the delivered `released`
+ * record; a second run finds no candidate and appends nothing. No tracker, plan
+ * or configuration read happens here.
+ */
+export const reconcileQueueLeases = (
+  store: StateStorePort,
+  request: {
+    readonly nowMs: number;
+    readonly nowIso: string;
+    readonly fenceToken: string;
+  },
+): QueueLeaseReconcileResult => {
+  const fold = readQueueFold(store);
+  if (!fold.ok) return fold;
+  return withRemovalFence(store, request.fenceToken, (handle) => {
+    const activeRead = readActiveLeases(store, request.nowMs);
+    if (!activeRead.ok) {
+      return stateFailureOf({
+        ...activeRead,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const lanesRead = readDispatchLanes(store);
+    if (!lanesRead.ok) {
+      return stateFailureOf({
+        ...lanesRead,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const liveLaneRefs = new Set(
+      lanesRead.records.filter((record) => LIVE_LANE_STATES.has(record.state)).map((record) => record.ref),
+    );
+    const released: string[] = [];
+    const retained: string[] = [];
+    const appends: StateAppendRequest[] = [];
+    for (const lease of [...activeRead.active].sort((left, right) =>
+      compareText(left.ref, right.ref),
+    )) {
+      const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
+      const stale = lease.heartbeatAgeMs >= lease.ttlMs;
+      const laneLive = liveLaneRefs.has(lease.ref);
+      if (hasEntry || (laneLive && !stale)) {
+        retained.push(lease.ref);
+        continue;
+      }
+      const record = newLeaseRecord({
+        operation: "released",
+        repository: lease.repository,
+        holder: lease.holder,
+        ref: lease.ref,
+        runner: lease.runner,
+        weightClass: lease.weightClass,
+        ttlMs: lease.ttlMs,
+        nowIso: request.nowIso,
+        acquiredAt: lease.acquiredAt,
+        leaseId: lease.leaseId,
+        scope: lease.scope,
+      });
+      appends.push({
+        kind: QUEUE_LEASE_RECORD_KIND,
+        recordKey: queueLeaseRecordKey(lease.repository),
+        payload: leasePayload(record),
+      });
+      released.push(lease.ref);
+    }
+    if (appends.length > 0) {
+      const appended = appendLeaseRecords(store, handle, appends);
+      if (!appended.ok) return appended;
+    }
+    return {
+      ok: true,
+      value: {
+        result: released.length === 0 ? "noop" : "released",
+        checked: activeRead.active.length,
+        released,
+        retained,
+      },
+    };
   });
 };
 

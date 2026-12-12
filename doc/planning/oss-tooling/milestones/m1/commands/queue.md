@@ -24,6 +24,7 @@ scheduling with single-flight and weight classes.
 <binary> queue release <ref> [--holder <id>] [--park <cause>] [--until <iso>]
 <binary> queue remove <ref> --reason <landed|abandoned|superseded|reconciled>
 <binary> queue reconcile [--ref <ref>]
+<binary> queue reconcile --leases
 ```
 
 ## DESCRIPTION
@@ -368,6 +369,16 @@ examined entry,
 sequential, no retry, no pagination, capped at 100 entries with `truncated`
 and an exact `remainder`; a repeat run over reconciled entries exits 0 and
 reports the second observation truthfully.
+
+Orphan leases: `queue reconcile --leases` sweeps the lease ledger under one
+bounded fence and releases a lease only when its ref has no queue entry AND
+either its heartbeat is at or beyond its own TTL or no live `dispatch.lane`
+record names the ref. A lease whose ref still has an entry is retained, and so
+is a fresh lease whose lane record is live — a removed entry on a running lane
+is never an orphan. Each release appends the delivered `released` record; a
+second run finds no candidate and appends nothing, and the sweep performs zero
+tracker reads. `--ref` and `--leases` together are refused as
+`input.value.rejected`.
 
 Per-ref single-flight precedence (distinct from the scheduling engine's
 per-pass capacity — at most the repository's remaining lane capacity per pass —

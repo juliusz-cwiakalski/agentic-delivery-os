@@ -237,6 +237,7 @@ import {
   readQueueParkPass,
   readQueueParks,
   reconcileQueueEntries,
+  reconcileQueueLeases,
   recoverQueueParks,
   releaseQueueLease,
   removeQueueDependency,
@@ -8276,6 +8277,17 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         readySet: readySetAfterMutation(composition),
         degraded: resolveDegraded(composition.degraded),
       };
+    },
+    // GH-472 AC-06: the orphan-lease sweep is a lease-ledger operation over the
+    // same store and fence factory; it reads no tracker, plan, or configuration.
+    reconcileLeases: () => {
+      const swept = reconcileQueueLeases(composition.store, {
+        nowMs: composition.nowMs(),
+        nowIso: composition.nowIso(),
+        fenceToken: composition.newFenceToken(),
+      });
+      if (!swept.ok) return mapQueueFailure(swept);
+      return { ok: true, ...swept.value };
     },
     ...(composition.readyRuntime === undefined
       ? {}

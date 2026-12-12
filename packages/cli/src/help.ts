@@ -197,6 +197,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue <list|plan|add|prioritize|dep|claim|release|remove|reconcile> [options]",
       "<binary> queue dep [add|remove] <ref> <on-ref>",
       "<binary> queue list --project <productKey>",
+      "<binary> queue reconcile --leases",
     ],
     [
       ["--next <n>", "Limit the planned next actions"],
@@ -207,6 +208,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--until <iso>", "Provider-window expiry for a park"],
       ["--reason <reason>", "Removal reason: landed | abandoned | superseded | reconciled"],
       ["--ref <ref>", "Reconcile a single entry"],
+      ["--leases", "Reconcile orphan leases: release a no-entry lease that is stale or whose lane is gone"],
       ["--project <productKey>", "Scope `queue list` to one configured project group"],
       ["--watch", "Watch the queue (requires the resident daemon)"],
     ],
@@ -219,6 +221,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue dep remove GH-243 GH-242",
       "<binary> queue reconcile",
       "<binary> queue reconcile --ref GH-242",
+      "<binary> queue reconcile --leases",
     ],
     "queue",
   ),
