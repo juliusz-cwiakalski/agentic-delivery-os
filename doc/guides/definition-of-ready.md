@@ -53,7 +53,7 @@ A `light` change — no active flag, fewer than three phases, no decision needin
 
 ## Gate verdict
 
-The verdict is `READY` only when **all facets pass and no pause flag exists**; otherwise `NOT_READY`. Each `NOT_READY` carries a facet summary (PASS/FAIL per facet) plus findings. Each finding records: severity (`critical|major|minor|nit`), the artifact + section/location, the gap, the **suggested remediation target phase** (one of `specification | test_planning | delivery_planning` — never `delivery`), and a concise fix. The full verdict-record schema lives in the `@readiness-reviewer` prompt.
+The verdict is `READY` when **no facet carries a `material` finding and no pause flag exists** (a facet with only `useful` or `cosmetic` findings reports `PASS`); otherwise `NOT_READY`. Each `NOT_READY` carries a facet summary (PASS/FAIL per facet) plus findings. Each finding records: materiality (`material|useful|cosmetic`), severity (`critical|major|minor|nit`), the artifact + section/location, the gap with establishing evidence, the **suggested remediation target phase** (one of `specification | test_planning | delivery_planning` — never `delivery`), and a concise fix. The full verdict-record schema lives in the `@readiness-reviewer` prompt.
 
 ## Override discipline (hard gate)
 
