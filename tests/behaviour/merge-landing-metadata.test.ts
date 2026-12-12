@@ -122,7 +122,13 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
       const declared = [
         ...new Set([...definition.flags, ...(definition.requiresValue ?? [])]),
       ].sort();
-      expect(declared).toEqual(["--dry-run", "--waive", "--waive-reason", "--waived-by"]);
+      expect(declared).toEqual([
+        "--dry-run",
+        "--reland",
+        "--waive",
+        "--waive-reason",
+        "--waived-by",
+      ]);
       for (const forbidden of ["--title", "--message", "--body", "--commit-title"]) {
         expect(declared).not.toContain(forbidden);
       }
