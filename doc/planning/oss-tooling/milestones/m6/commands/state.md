@@ -60,7 +60,7 @@ two fence-wait overrides apply to the invoking store.
 
 ## Behaviour
 
-Every `state` verb opens the invoking store with the delivered default bounded
+Every writing `state` verb opens the invoking store with the delivered default bounded
 fence wait: about 40 attempts at a 25 ms retry base plus 0-10 ms jitter, roughly
 1.0-1.4 s, so transient contention inside the bound is absorbed and no writer
 sees `state.lock.busy` for it. The global `--wait-ms <n>` bounds the wait and
@@ -138,11 +138,12 @@ invoking store's write fence:
   token in `staleToken`, and leaves the next acquire free. A live fence — held
   and inside the staleness window — refuses the delivered `state.lock.busy` and
   leaves the fence file byte-identical.
-- A ledger writer no longer needs the explicit verb: every acquire re-reads the
-  fence immediately before removing a holderless stale one and recovers it once
-  inside its own bounded wait, so `--no-wait` performs one recovery and one
-  acquire attempt. The verb remains for an operator who finds a fence no
-  command is waiting on.
+- A ledger writer recovers a holderless stale fence itself: every acquire
+  re-reads the fence immediately before removing it and recovers it once inside
+  its own bounded wait, so `--no-wait` performs one recovery and one acquire
+  attempt. An empty or half-written fence is not removed by that acquire-time
+  recovery, and a fence younger than the 30 s staleness window is never removed.
+  The verb serves an operator who finds a fence no command is waiting on.
 
 ## Supersession
 

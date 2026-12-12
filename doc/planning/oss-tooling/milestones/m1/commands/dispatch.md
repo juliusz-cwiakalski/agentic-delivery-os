@@ -116,19 +116,34 @@ attempt, or queue record.
 The dispatch claim decides the admission verdict inside the claim, in one fixed
 order: a live lease
 that already records the requested ref refuses `queue.single-flight` with the
-holder at the failure-envelope root; a live lane count at or above
-`lane.max-concurrent-lanes` refuses `queue.lease-conflict` (above cap `1` the
-bounded detail appends `cap:<n>; live:<n>` and names the newest other-ref live
-lease); a declared budget that cannot fund the lane refuses `queue.budget-unmet`;
-a live lane that consumed its sync iteration refuses `queue.sync-budget-exhausted`;
-otherwise the claim acquires the `worktree`-scope lane lease under
-`queue.leases:<repository>#<ref>`, or takes over a stale one with incident
-evidence. Store-fence contention is waited out within the lease TTL and
-then re-decided. The dispatch caller never renews; the sibling `queue claim`
+holder at the failure-envelope root; a live lane whose declared paths overlap
+the request, or whose contract or plan exists but cannot be read or does not
+validate, refuses `queue.lease-conflict` naming the overlapping refs and shared
+paths (a live `repo-exclusive` lease refuses every lane), while a disjoint scope
+is admitted independent of the numeric cap; a claim composed without a live-scope
+reader keeps the numeric-cap refusal at or above `lane.max-concurrent-lanes`
+(above cap `1` the bounded detail appends `cap:<n>; live:<n>` and names the
+newest other-ref live lease); a declared budget that cannot fund the lane refuses
+`queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
+`queue.sync-budget-exhausted`, never another live ref's; otherwise the claim
+acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
+or takes over a stale one with incident evidence. The live lanes' declared
+scopes are resolved before the fence from each lane's recorded worktree, so the
+fence holds no filesystem read; a prep lane with no contract and no plan
+contributes no paths. Store-fence contention is waited out within the lease TTL
+and then re-decided. The dispatch caller never renews; the sibling `queue claim`
 keeps its own-holder renewal and its `repo-exclusive` repository exclusivity
 unchanged. A work item whose plan declares two or more member repositories is
 refused `dispatch.multi-repository-unsupported` after one bounded local plan read,
 before the claim.
+
+A dispatch that provisioned a fresh lane worktree and then failed before
+completing reclaims only what it created: the failure result carries
+`error.provisioning { path, created }`, the CLI composition removes a
+`created` worktree best-effort through the dirty-worktree-refusing git seam, and
+the error summary states the removal or the refusal. A reused worktree is never
+removed, and a fresh worktree holding local changes is retained and disclosed
+rather than deleted.
 
 Dual-run keeps the bash stack authoritative. A repository moves to
 engine-authoritative only when the evidence-based handover bar is met. The bar is

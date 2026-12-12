@@ -32,7 +32,8 @@ scheduling with single-flight and weight classes.
 `queue ready` is the read-only ready-set (deps satisfied, repo free,
 tier known, no owner gate, CI healthy, provider available; every
 unsatisfied condition named). The queue manages scheduling:
-per-repo single-flight as the only structural cap, build-weight classes
+per-repo exclusive single-flight for the operator and daemon claim, with
+dispatch lanes admitted by declared-path overlap, build-weight classes
 as resource classes, producers before consumers, closing beats opening,
 parks that resume exactly when their condition clears, and one-shot
 operation without the daemon. Mutating subcommands append intent under
@@ -113,7 +114,7 @@ produced):
 | Removal of a ref with no entry | `queue.entry.unobserved` | 1 |
 | Removal or claim blocked by a precondition (`lease-held`, owner hold) | `queue.precondition.unmet` | 1 |
 | Claim for another ref while a live lease is held in one repository | `queue.lease-conflict` | 1 |
-| Claim when the lane cap is full, the declared budget cannot fund it, or a live lane consumed its sync iteration | `queue.lease-conflict` (above cap `1`, with `cap:<n>; live:<n>` in the bounded detail), `queue.budget-unmet`, `queue.sync-budget-exhausted` | 1 |
+| Claim when a live lane's declared paths overlap, its scope is unreadable, or the lane cap is full without a live-scope reader; the declared budget cannot fund it; or the requesting ref consumed its own sync iteration | `queue.lease-conflict` (the overlap detail names the refs and shared paths; without a scope reader, above cap `1`, `cap:<n>; live:<n>`), `queue.budget-unmet`, `queue.sync-budget-exhausted` | 1 |
 | Out-of-vocabulary reason, non-canonical ref, malformed grammar | `input.value.rejected` | 1 |
 | Cycle-closing add | `queue.dependency-cycle` | 1 |
 | Tracker credential rejected during reconcile | `provider.auth.rejected` | 1 |
@@ -240,9 +241,10 @@ $ <binary> queue claim GH-310 --holder lane-2 --json
 `queue.precondition.unmet`, `queue.reason-missing`,
 `queue.single-flight`, `queue.budget-unmet`, `queue.sync-budget-exhausted`
 (nine queue identities). The two admission rows are raised on `dispatch <ref>`
-by the in-claim order below; above cap `1` the capacity refusal keeps the
-delivered `queue.lease-conflict` identity and carries `cap:<n>; live:<n>` only in
-its bounded detail. An invocation rejection
+by the in-claim order below; the declared-path overlap refusal keeps the
+delivered `queue.lease-conflict` identity and carries the overlapping refs and
+shared paths only in its bounded detail, and a claim composed without a live-scope
+reader keeps the numeric-cap behavior with `cap:<n>; live:<n>` above cap `1`. An invocation rejection
 such as an unknown park cause reuses `fallback.invocation` at exit 1; an
 out-of-vocabulary `--reason` value, a non-canonical ref, or a malformed
 grammar token is `input.value.rejected` at exit 1; a reconcile over an
@@ -389,8 +391,9 @@ has exactly one outcome:
 | Path | Live lease state | Outcome |
 |---|---|---|
 | dispatch family (`dispatch run`, composed daemon supervision claim) | recorded ref = requested ref, any holder | refused `queue.single-flight` at exit 1, envelope-root `detail.holder` names the holder; zero records, zero events |
-| dispatch family | live lane count ≥ `lane.max-concurrent-lanes`, work item not live | refused `queue.lease-conflict` at exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease |
-| dispatch family | a live lane consumed its sync iteration | refused `queue.sync-budget-exhausted` at exit 1, naming the live lane |
+| dispatch family | a live lane's declared paths overlap the request, or its contract or plan cannot be read | refused `queue.lease-conflict` at exit 1, the bounded detail naming the overlapping refs and shared paths, or the unreadable or `repo-exclusive` scope |
+| dispatch family | live lane count ≥ `lane.max-concurrent-lanes` when the claim is composed without a live-scope reader | refused `queue.lease-conflict` at exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease |
+| dispatch family | the requesting ref consumed its own sync iteration | refused `queue.sync-budget-exhausted` at exit 1, naming the requesting ref |
 | dispatch family | the declared budget cannot fund a further lane | refused `queue.budget-unmet` at exit 1, naming the floor, the required total, and the declared balance or its absence |
 | dispatch family | nothing live, or a stale lease on the requested ref | `claimed` (one `acquired` record), or `taken-over` + incident evidence for a stale lease |
 | `queue claim` | same ref, caller's own holder | `renewed` (one record, no session, no `detail`) |
@@ -421,14 +424,23 @@ lease under the per-lane key `queue.leases:<repository>#<ref>`; the operator
 `queue claim` and the daemon keep the `repo-exclusive` lease under the repository
 key and stay at most one lane per repository. The fold yields at most one active
 lease per `(repository, work item)`, and a live `repo-exclusive` lease fills every
-lane slot. The cap is `lane.max-concurrent-lanes` (positive integer, shipped default
-`1`) and the budget is `lane.min-paid-balance-per-lane` (floor, default `0`) with
-the operator-declared `lane.paid-balance` (absent by default): a positive floor
+lane slot. A composed dispatch claim resolves every live lane's declared paths
+before the fence (each live lease's ref is read from that lane's recorded
+worktree; the requesting ref reads the invoking checkout) and admits a disjoint
+lane independent of the numeric cap; two lanes whose declared paths overlap
+serialize, and a live lane whose contract or plan exists but cannot be read fails
+closed, while a prep lane with no contract and no plan contributes no paths. The
+cap is `lane.max-concurrent-lanes` (positive integer, shipped default `1`): it is
+the resource bound for overlapping admission and the refusal bound for a claim
+composed without a live-scope reader. The budget is
+`lane.min-paid-balance-per-lane` (floor, default `0`) with the
+operator-declared `lane.paid-balance` (absent by default): a positive floor
 admits a further lane only when the declared balance is at least
-`floor × (live + 1)`, with the live count starting at `0`. A live lane's sync
+`floor × (live + 1)`, with the live count starting at `0`. A ref's own sync
 iteration is read from one bounded `dispatch.lane-sync` family read; any record
-carrying `iteration` marks it spent, and an unreadable family fails closed with the
-delivered `state.*` identity. A cap above `1` with
+carrying `iteration` marks that ref's iteration spent, another live ref's
+consumption never refuses this claim, and an unreadable family fails closed with
+the delivered `state.*` identity. A cap above `1` with
 `lane.disable-worktrees: true` is refused at configuration validation with
 `config.value.invalid` naming `lane.max-concurrent-lanes` (the worktree guard). A
 work item whose plan declares two or more member repositories is refused
