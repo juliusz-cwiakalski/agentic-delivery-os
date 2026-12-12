@@ -57,7 +57,7 @@ import {
 } from "./ledger.js";
 import { isStorageExhaustion } from "./storage-error.js";
 import { createShardedStateStore } from "./shard/composition.js";
-import { isShardClosed, sealActiveSegment } from "./shard/archive.js";
+import { isShardClosed, sealActiveSegment } from "./shard/retention.js";
 import { derivedSegmentBase, listSealedSegments } from "./shard/layout.js";
 
 export {
@@ -118,7 +118,7 @@ export {
   routeRecord,
   type ShardReadTarget,
 } from "./shard/routing.js";
-export { isShardClosed, sealActiveSegment, segmentDigest } from "./shard/archive.js";
+export { isShardClosed, sealActiveSegment, segmentDigest } from "./shard/retention.js";
 export { verifyStoreDirectory } from "./shard/verify.js";
 export { restoreShard, restoredBase, type RestoreOutcome } from "./shard/restore.js";
 export {

@@ -359,7 +359,7 @@
     "src/state/service/lock.ts",
     "src/state/service/server.ts",
     "src/state/service/wal.ts",
-    "src/state/shard/archive.ts",
+    "src/state/shard/retention.ts",
     "src/state/shard/composition.ts",
     "src/state/shard/documents.ts",
     "src/state/shard/dual-run.ts",

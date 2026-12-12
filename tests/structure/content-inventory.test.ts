@@ -3059,7 +3059,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "routeReadPrefix",
     "routeRecord",
   ],
-  "core/src/state/shard/archive.ts": [
+  "core/src/state/shard/retention.ts": [
     "checksumOf",
     "isShardClosed",
     "readSegmentManifest",
