@@ -580,6 +580,7 @@ import {
   type ProviderComposition,
   type QueueComposition,
   readDeclaredScopePaths,
+  readLiveDeclaredScope,
   resolveAgentIdentity,
   unknownProviderPeakZone,
 } from "./edge.js";
@@ -6389,16 +6390,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return found;
       };
       return {
-        requestedPaths: requested.paths,
-        live: live.map((lease) => {
-          const scope = readDeclaredScopePaths(
-            { changesDirectory: `${worktreeOf(lease.ref) ?? cwd}/doc/changes`, fs: notesFs },
-            lease.ref,
-          );
-          return scope.status === "resolved"
-            ? { ref: lease.ref, status: "resolved" as const, paths: scope.paths }
-            : { ref: lease.ref, status: "unreadable" as const };
-        }),
+        requestedScope: requested.scope,
+        // A live lane's scope is read from its recorded worktree only; a lane
+        // with no recorded worktree (still provisioning) or whose worktree is
+        // gone is unreadable and fails admission closed (RFIND-22).
+        live: live.map((lease) =>
+          readLiveDeclaredScope({
+            ref: lease.ref,
+            worktree: worktreeOf(lease.ref),
+            fs: notesFs,
+          }),
+        ),
       };
     };
 

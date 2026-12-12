@@ -18,6 +18,7 @@ import {
   type OwnerHoldFact,
   PLAN_SCHEMA_VERSION,
   type PlanDocument,
+  type PlanScope,
   QUEUE_DEFAULT_LEASE_TTL_MS,
   QUEUE_DEFAULT_PRIORITY,
   QUEUE_DEPENDENCY_KEY_PREFIX,
@@ -134,7 +135,6 @@ import {
   releasedParkRecord,
 } from "../domain/queue-park.js";
 import { computePlanOverlap } from "../domain/plan-overlap.js";
-import { normalizeRepoPath } from "../domain/plan-paths.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
 import { readDispatchLanes, readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
@@ -2065,28 +2065,36 @@ export type QueueReleaseResult =
  * plan exists but could not be read or did not validate.
  */
 export type QueueLiveDeclaredScope =
-  | { readonly ref: string; readonly status: "resolved"; readonly paths: readonly string[] }
+  | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
   | { readonly ref: string; readonly status: "unreadable" };
 
 /**
  * The optional admission-by-declared-paths input (GH-472 AC-03, DEC-04).
  *
  * The composition reads every live lane's scope and the requesting ref's own
- * paths before the fence, then hands the resolved facts to the claim; only this
+ * scope before the fence, then hands the resolved facts to the claim; only this
  * pure comparison runs inside it. Absent keeps the delivered numeric-cap
- * admission byte-for-byte.
+ * admission byte-for-byte. `PlanScope` keeps the typed `files`/`packages`/
+ * `folders` buckets so a declared folder or glob still covers a file inside it
+ * (RFIND-20).
  */
 export type QueueDeclaredScope = {
-  readonly requestedPaths: readonly string[];
+  readonly requestedScope: PlanScope;
   readonly live: readonly QueueLiveDeclaredScope[];
 };
 
-/** The flat declared paths as the pure overlap engine's one-phase document. */
-const scopePlanOf = (ref: string, paths: readonly string[]): PlanDocument => ({
+/** True when a declared scope names no path in any bucket. */
+const scopeIsEmpty = (scope: PlanScope): boolean =>
+  (scope.files ?? []).length === 0 &&
+  (scope.packages ?? []).length === 0 &&
+  (scope.folders ?? []).length === 0;
+
+/** The typed declared scope as the pure overlap engine's one-phase document. */
+const scopePlanOf = (ref: string, scope: PlanScope): PlanDocument => ({
   schemaVersion: PLAN_SCHEMA_VERSION,
   workItemRef: ref,
   tier: { name: "lite" },
-  phases: [{ id: 1, title: ref, kind: "delivery", scope: { files: [...paths] } }],
+  phases: [{ id: 1, title: ref, kind: "delivery", scope }],
 });
 
 /** The delivered conflict envelope for one live lease (the stable fields). */
@@ -2120,9 +2128,8 @@ const declaredScopeRefusal = (
       detail: conflictDetail(lease, "; scope:repo-exclusive"),
     };
   }
-  const requested = [...new Set(scope.requestedPaths.map(normalizeRepoPath))].filter(
-    (path) => path.length > 0,
-  );
+  const requested = scope.requestedScope;
+  const requestedEmpty = scopeIsEmpty(requested);
   const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
   for (const lease of live) {
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
@@ -2138,12 +2145,12 @@ const declaredScopeRefusal = (
         ),
       };
     }
-    if (entry.paths.length === 0 || requested.length === 0) continue;
+    if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
     const overlap = computePlanOverlap({
       refA: ref,
       planA: scopePlanOf(ref, requested),
       refB: lease.ref,
-      planB: scopePlanOf(lease.ref, entry.paths),
+      planB: scopePlanOf(lease.ref, entry.scope),
     });
     if (overlap.verdict !== "run-in-sequence") continue;
     overlapping.push({ lease, paths: overlap.overlappingPaths });

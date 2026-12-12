@@ -15,6 +15,11 @@
  * refuses every second lane at the numeric cap.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
+import { readLiveDeclaredScope } from "../../packages/cli/src/edge";
+import type { PlanDocument, PlanScope } from "../../packages/core/src/contracts";
 import {
   claimDispatchLease,
   claimQueueLease,
@@ -22,7 +27,8 @@ import {
   readActiveLeases,
   readQueueLeases,
 } from "../../packages/core/src/app/index";
-import { makeAuditStore } from "../fixtures/state/harness";
+import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
+import { makeAuditStore, makeTempRoot, removeRoot } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
@@ -30,14 +36,22 @@ const REPO = "github.com/acme/widgets";
 
 /** One live lane's declared scope as the composition resolved it before the fence. */
 type LiveDeclaredScope =
-  | { readonly ref: string; readonly status: "resolved"; readonly paths: readonly string[] }
+  | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
   | { readonly ref: string; readonly status: "unreadable" };
 
 /** The additive declared-scope input the lane claim accepts. */
 type DeclaredScopeInput = {
-  readonly requestedPaths: readonly string[];
+  readonly requestedScope: PlanScope;
   readonly live: readonly LiveDeclaredScope[];
 };
+
+/** A one-phase plan document carrying one typed scope. */
+const scopeDocument = (ref: string, scope: PlanScope): PlanDocument => ({
+  schemaVersion: "delivery.plan.v1",
+  workItemRef: ref,
+  tier: { name: "lite" },
+  phases: [{ id: 1, title: ref, kind: "delivery", scope }],
+});
 
 type Store = Parameters<typeof declareQueueEntry>[0];
 
@@ -103,8 +117,8 @@ describe("AC-03 disjoint live scopes admit independent of the numeric cap", () =
       cap: 1,
       offsetMs: 1_000,
       declaredScope: {
-        requestedPaths: ["src/b.ts"],
-        live: [{ ref: "GH-100", status: "resolved", paths: ["src/a.ts"] }],
+        requestedScope: { files: ["src/b.ts"] },
+        live: [{ ref: "GH-100", status: "resolved", scope: { files: ["src/a.ts"] } }],
       },
     });
     expect(admitted.ok).toBe(true);
@@ -124,8 +138,8 @@ describe("AC-03 disjoint live scopes admit independent of the numeric cap", () =
         cap: 1,
         offsetMs: 1_000,
         declaredScope: {
-          requestedPaths: [],
-          live: [{ ref: "GH-110", status: "resolved", paths: ["src/a.ts"] }],
+          requestedScope: {},
+          live: [{ ref: "GH-110", status: "resolved", scope: { files: ["src/a.ts"] } }],
         },
       }).ok,
     ).toBe(true);
@@ -134,10 +148,10 @@ describe("AC-03 disjoint live scopes admit independent of the numeric cap", () =
         cap: 1,
         offsetMs: 2_000,
         declaredScope: {
-          requestedPaths: [],
+          requestedScope: {},
           live: [
-            { ref: "GH-110", status: "resolved", paths: ["src/a.ts"] },
-            { ref: "GH-111", status: "resolved", paths: [] },
+            { ref: "GH-110", status: "resolved", scope: { files: ["src/a.ts"] } },
+            { ref: "GH-111", status: "resolved", scope: {} },
           ],
         },
       }).ok,
@@ -160,8 +174,8 @@ describe("AC-03 an overlapping live scope refuses queue.lease-conflict with the 
       cap: 2,
       offsetMs: 1_000,
       declaredScope: {
-        requestedPaths: ["src/shared.ts", "src/b.ts"],
-        live: [{ ref: "GH-120", status: "resolved", paths: ["src/shared.ts"] }],
+        requestedScope: { files: ["src/shared.ts", "src/b.ts"] },
+        live: [{ ref: "GH-120", status: "resolved", scope: { files: ["src/shared.ts"] } }],
       },
     });
     expect(refused.ok).toBe(false);
@@ -186,7 +200,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
       cap: 2,
       offsetMs: 1_000,
       declaredScope: {
-        requestedPaths: ["src/b.ts"],
+        requestedScope: { files: ["src/b.ts"] },
         live: [{ ref: "GH-130", status: "unreadable" }],
       },
     });
@@ -206,7 +220,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
     const refused = claim(fixture.store, "GH-133", {
       cap: 2,
       offsetMs: 1_000,
-      declaredScope: { requestedPaths: ["src/b.ts"], live: [] },
+      declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
     });
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.lease-conflict");
@@ -222,8 +236,8 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
       cap: 2,
       offsetMs: 1_000,
       declaredScope: {
-        requestedPaths: ["src/b.ts"],
-        live: [{ ref: "GH-134", status: "resolved", paths: [] }],
+        requestedScope: { files: ["src/b.ts"] },
+        live: [{ ref: "GH-134", status: "resolved", scope: {} }],
       },
     });
     expect(admitted.ok).toBe(true);
@@ -248,8 +262,8 @@ describe("AC-03 the delivered modes are preserved", () => {
       cap: 2,
       offsetMs: 1_000,
       declaredScope: {
-        requestedPaths: ["src/b.ts"],
-        live: [{ ref: "GH-140", status: "resolved", paths: ["src/a.ts"] }],
+        requestedScope: { files: ["src/b.ts"] },
+        live: [{ ref: "GH-140", status: "resolved", scope: { files: ["src/a.ts"] } }],
       },
     });
     expect(refused.ok).toBe(false);
@@ -288,8 +302,8 @@ describe("AC-03 the dispatch claim passes the declared scope through", () => {
       fenceToken: "claim-dispatch-GH-161",
       lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
       declaredScope: {
-        requestedPaths: ["src/b.ts"],
-        live: [{ ref: "GH-160", status: "resolved", paths: ["src/a.ts"] }],
+        requestedScope: { files: ["src/b.ts"] },
+        live: [{ ref: "GH-160", status: "resolved", scope: { files: ["src/a.ts"] } }],
       } satisfies DeclaredScopeInput,
     };
     const admitted = await claimDispatchLease(
@@ -297,5 +311,183 @@ describe("AC-03 the dispatch claim passes the declared scope through", () => {
       request as Parameters<typeof claimDispatchLease>[1],
     );
     expect(admitted.ok).toBe(true);
+  });
+});
+
+describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () => {
+  test("a live folder scope refuses a requested file inside it, naming the shared file", () => {
+    const fixture = makeAuditStore("gh472-overlap-folder-file");
+    seed(fixture.store, "GH-200");
+    seed(fixture.store, "GH-201");
+    expect(claim(fixture.store, "GH-200", { cap: 2 }).ok).toBe(true);
+
+    const refused = claim(fixture.store, "GH-201", {
+      cap: 2,
+      offsetMs: 1_000,
+      declaredScope: {
+        requestedScope: { files: ["packages/core/src/index.ts"] },
+        live: [{ ref: "GH-200", status: "resolved", scope: { folders: ["packages/core"] } }],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      expect(refused.detail).toContain("GH-200");
+      expect(refused.detail).toContain("packages/core/src/index.ts");
+    }
+  });
+
+  test("a requested folder scope refuses a live file inside it (symmetric)", () => {
+    const fixture = makeAuditStore("gh472-overlap-file-folder");
+    seed(fixture.store, "GH-202");
+    seed(fixture.store, "GH-203");
+    expect(claim(fixture.store, "GH-202", { cap: 2 }).ok).toBe(true);
+
+    const refused = claim(fixture.store, "GH-203", {
+      cap: 2,
+      offsetMs: 1_000,
+      declaredScope: {
+        requestedScope: { folders: ["packages/core"] },
+        live: [{ ref: "GH-202", status: "resolved", scope: { files: ["packages/core/src/x.ts"] } }],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      expect(refused.detail).toContain("packages/core/src/x.ts");
+    }
+  });
+
+  test("a live package glob refuses a requested file it matches", () => {
+    const fixture = makeAuditStore("gh472-overlap-glob-file");
+    seed(fixture.store, "GH-204");
+    seed(fixture.store, "GH-205");
+    expect(claim(fixture.store, "GH-204", { cap: 2 }).ok).toBe(true);
+
+    const refused = claim(fixture.store, "GH-205", {
+      cap: 2,
+      offsetMs: 1_000,
+      declaredScope: {
+        requestedScope: { files: ["packages/core/src/index.ts"] },
+        live: [{ ref: "GH-204", status: "resolved", scope: { packages: ["packages/core/**"] } }],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      expect(refused.detail).toContain("packages/core/src/index.ts");
+    }
+  });
+
+  test("the typed pair reproduces run-in-sequence through the pure engine", () => {
+    const folderVsFile = computePlanOverlap({
+      refA: "GH-206",
+      planA: scopeDocument("GH-206", { folders: ["packages/core"] }),
+      refB: "GH-207",
+      planB: scopeDocument("GH-207", { files: ["packages/core/src/index.ts"] }),
+    });
+    expect(folderVsFile.verdict).toBe("run-in-sequence");
+    expect(folderVsFile.overlappingPaths).toContain("packages/core/src/index.ts");
+
+    const globVsFile = computePlanOverlap({
+      refA: "GH-208",
+      planA: scopeDocument("GH-208", { packages: ["packages/core/**"] }),
+      refB: "GH-209",
+      planB: scopeDocument("GH-209", { files: ["packages/core/src/index.ts"] }),
+    });
+    expect(globVsFile.verdict).toBe("run-in-sequence");
+    expect(globVsFile.overlappingPaths).toContain("packages/core/src/index.ts");
+  });
+});
+
+describe("AC-03 the pre-fence live-scope reader fails closed on an absent source (RFIND-22)", () => {
+  test("a recorded worktree that is absent on disk is unreadable and refuses the claim", () => {
+    const root = makeTempRoot("gh472-overlap-absent-worktree");
+    try {
+      const fixture = makeAuditStore("gh472-overlap-absent-worktree");
+      seed(fixture.store, "GH-210");
+      seed(fixture.store, "GH-211");
+      expect(claim(fixture.store, "GH-210", { cap: 2 }).ok).toBe(true);
+
+      const liveScope = readLiveDeclaredScope({
+        ref: "GH-210",
+        worktree: join(root, "gone-worktree"),
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(liveScope.status).toBe("unreadable");
+
+      const refused = claim(fixture.store, "GH-211", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [liveScope],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("GH-210");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a live lane with no recorded worktree is unreadable and refuses the claim", () => {
+    const fixture = makeAuditStore("gh472-overlap-no-worktree");
+    seed(fixture.store, "GH-212");
+    seed(fixture.store, "GH-213");
+    expect(claim(fixture.store, "GH-212", { cap: 2 }).ok).toBe(true);
+
+    const liveScope = readLiveDeclaredScope({
+      ref: "GH-212",
+      worktree: undefined,
+      fs: nodePmNotesFileSystemFacts(),
+    });
+    expect(liveScope.status).toBe("unreadable");
+
+    const refused = claim(fixture.store, "GH-213", {
+      cap: 2,
+      offsetMs: 1_000,
+      declaredScope: {
+        requestedScope: { files: ["src/b.ts"] },
+        live: [liveScope],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("queue.lease-conflict");
+  });
+
+  test("a readable worktree with no contract or plan is prep-empty and does not block", () => {
+    const root = makeTempRoot("gh472-overlap-prep-worktree");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, "doc", "changes"), { recursive: true });
+      const liveScope = readLiveDeclaredScope({
+        ref: "GH-214",
+        worktree,
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(liveScope.status).toBe("resolved");
+      if (liveScope.status === "resolved") expect(liveScope.scope).toEqual({});
+
+      const fixture = makeAuditStore("gh472-overlap-prep-worktree");
+      seed(fixture.store, "GH-214");
+      seed(fixture.store, "GH-215");
+      expect(claim(fixture.store, "GH-214", { cap: 2 }).ok).toBe(true);
+
+      const admitted = claim(fixture.store, "GH-215", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [liveScope],
+        },
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
   });
 });

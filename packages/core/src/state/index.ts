@@ -1456,24 +1456,39 @@ export const createStateStore = (
 
     recoverFence(token: string): StateResult<StateFenceRecoveryReport> {
       if (failure !== undefined) return { ok: false, error: failure };
-      const lock = lockState();
-      if (!lock.held || !lock.stale) return fail("state.lock.busy", { path: fencePath });
-      const recoveredAtMs = edge.now();
-      try {
-        // Explicit recovery clears the stale lock and reports it; the next
-        // writer acquires normally. Nothing is stolen silently.
-        edge.removeFile(fencePath);
-      } catch {
-        return fail("state.write.failed", { path: fencePath });
+      const observed = lockState();
+      if (!observed.held || !observed.stale) return fail("state.lock.busy", { path: fencePath });
+      // The operator recovery runs the SAME guarded sequence as acquire-time
+      // recovery (GH-472 AC-01/AC-02, RFIND-21): take the transient recovery
+      // mutex (try-only), re-read under it, and remove only a fence that is
+      // still held AND still stale. A concurrent acquire-time recoverer and the
+      // CLI can therefore never both remove, and this path never unlinks the
+      // fresh fence a writer acquired between observation and removal.
+      if (acquireRecoveryMutex(token) !== "acquired") {
+        return fail("state.lock.busy", { path: fencePath });
       }
-      activeHandles.clear();
-      edge.raiseFault("fence-after-recovery");
-      return ok({
-        token,
-        staleToken: lock.token ?? "",
-        recoveredAtMs,
-        path: fencePath,
-      });
+      try {
+        const lock = lockState();
+        if (!lock.held || !lock.stale) return fail("state.lock.busy", { path: fencePath });
+        const recoveredAtMs = edge.now();
+        try {
+          // Explicit recovery clears the stale lock and reports it; the next
+          // writer acquires normally. Nothing is stolen silently.
+          edge.removeFile(fencePath);
+        } catch {
+          return fail("state.write.failed", { path: fencePath });
+        }
+        activeHandles.clear();
+        edge.raiseFault("fence-after-recovery");
+        return ok({
+          token,
+          staleToken: lock.token ?? "",
+          recoveredAtMs,
+          path: fencePath,
+        });
+      } finally {
+        releaseRecoveryMutex();
+      }
     },
 
     checkIntegrity(): StateResult<StateIntegrityOutcome> {

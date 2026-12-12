@@ -28,6 +28,9 @@ const STATE_TOKEN = "operator-fixture";
 const fencePathOf = (identity: StateStoreIdentity): string =>
   `${identity.stateDirectory}/fence.${encodeURIComponent(identity.workspaceId)}.lock`;
 
+const recoveryMutexPathOf = (identity: StateStoreIdentity): string =>
+  `${identity.stateDirectory}/fence-recovery.${encodeURIComponent(identity.workspaceId)}.lock`;
+
 const seedFence = (identity: StateStoreIdentity, token: string, acquiredAtMs: number): string => {
   const path = fencePathOf(identity);
   writeFileSync(
@@ -147,6 +150,8 @@ describe("AC-02 state fence recover clears exactly a stale fence", () => {
       const data = dataOf(outcome);
       expect(JSON.stringify(data)).toContain("stale-holder");
       expect(existsSync(path)).toBe(false);
+      // The guarded recovery releases its transient mutex on the way out.
+      expect(existsSync(recoveryMutexPathOf(identity))).toBe(false);
 
       const acquired = store.acquireFence("after-recover");
       expect(acquired.ok).toBe(true);
@@ -175,6 +180,33 @@ describe("AC-02 state fence recover clears exactly a stale fence", () => {
       expect(errorCodeOf(outcome)).toBe("state.lock.busy");
       expect(existsSync(path)).toBe(true);
       expect(readFileSync(path).equals(before)).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a held recovery mutex refuses rather than racing a concurrent recoverer", async () => {
+    const { root, identity } = freshIdentity("recover-mutex");
+    try {
+      // A stale fence AND another recoverer's fresh mutex: the CLI recovery
+      // must not remove the fence out from under the sequence that holds it.
+      const path = seedFence(identity, "stale-holder", Date.now() - 60_000);
+      const before = readFileSync(path);
+      const mutexPath = recoveryMutexPathOf(identity);
+      writeFileSync(
+        mutexPath,
+        `${JSON.stringify({ namespace: identity.fenceNamespace, token: "other-recoverer", acquiredAtMs: Date.now() })}\n`,
+        { mode: 0o600 },
+      );
+      const { store } = openStore(identity);
+
+      const outcome = await run(store, ["fence", "recover"]);
+      expect(outcome.exitCode).toBe(2);
+      expect(errorCodeOf(outcome)).toBe("state.lock.busy");
+      // The stale fence is untouched, and the other recoverer still owns the mutex.
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(path).equals(before)).toBe(true);
+      expect(readFileSync(mutexPath, "utf8")).toContain("other-recoverer");
     } finally {
       removeRoot(root);
     }

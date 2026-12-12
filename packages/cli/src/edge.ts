@@ -270,6 +270,7 @@ import {
   type TelemetryClaimedIdentity,
   type TelemetryFrameContext,
   type TelemetrySessionTotalsReader,
+  type QueueLiveDeclaredScope,
   tallyFrame,
   tallyIngestDegradation,
   type VerifyGatesCheckRunPage,
@@ -293,6 +294,7 @@ import type {
   ClonesListData,
   CredentialFailureProjection,
   CredentialFailureReason,
+  PlanScope,
   ProviderZoneFacts,
 } from "@delivery-os/core/contracts";
 import {
@@ -1066,35 +1068,90 @@ const readPlanContext = (
     : { planPresent: true, phases: [], origin };
 };
 
+/** The typed union of one parsed plan's per-phase scopes, bucket by bucket. */
+const declaredScopeOfPlanValues = (planDocument: Record<string, unknown>): PlanScope => {
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  const folders = new Set<string>();
+  const phases = planDocument.phases;
+  if (Array.isArray(phases)) {
+    for (const phase of phases) {
+      if (typeof phase !== "object" || phase === null || Array.isArray(phase)) continue;
+      const scope = (phase as Record<string, unknown>).scope;
+      if (typeof scope !== "object" || scope === null || Array.isArray(scope)) continue;
+      const record = scope as Record<string, unknown>;
+      for (const [key, into] of [
+        ["files", files],
+        ["packages", packages],
+        ["folders", folders],
+      ] as const) {
+        const declared = record[key];
+        if (!Array.isArray(declared)) continue;
+        for (const value of declared) if (typeof value === "string") into.add(value);
+      }
+    }
+  }
+  return {
+    ...(files.size === 0 ? {} : { files: [...files].sort() }),
+    ...(packages.size === 0 ? {} : { packages: [...packages].sort() }),
+    ...(folders.size === 0 ? {} : { folders: [...folders].sort() }),
+  };
+};
+
 /**
  * The declared-scope read for one ref's change artifacts under a root (GH-472
- * AC-03, DEC-05): the contract projection when the change folder holds a
- * contract, else the delivered plan artifact. `unreadable` marks an artifact
- * that exists but cannot be served or parsed — the admission treats such a live
- * lane as potentially overlapping. A ref with no contract and no plan file at
- * all is a prep lane and declares no paths.
+ * AC-03, DEC-05; RFIND-20/RFIND-22): the contract projection when the change
+ * folder holds a contract, else the delivered plan artifact, returned as the
+ * TYPED scope across the ref's phases so a declared folder or glob still covers
+ * a file inside it. `unreadable` marks a source root that is absent on disk, or
+ * an artifact that exists but cannot be served or parsed — the admission treats
+ * such a live lane as potentially overlapping and fails closed. A readable root
+ * with no contract and no plan file at all is a still-pre-contract prep lane
+ * and declares no paths.
  */
 export type DeclaredScopeRead =
-  | { readonly status: "resolved"; readonly paths: readonly string[] }
+  | { readonly status: "resolved"; readonly scope: PlanScope }
   | { readonly status: "unreadable" };
 
 export const readDeclaredScopePaths = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
   changeRef: string,
 ): DeclaredScopeRead => {
+  // A source root that is absent on disk cannot be read as "prep": a recorded
+  // lane worktree whose checkout is gone must fail closed (RFIND-22).
+  if (!options.fs.exists(options.changesDirectory)) return { status: "unreadable" };
   const read = resolvePlanRead(options, changeRef);
   if (!read.ok) {
     return read.reason === "absent"
-      ? { status: "resolved", paths: [] }
+      ? { status: "resolved", scope: {} }
       : { status: "unreadable" };
   }
   if (read.artifact.kind !== "yaml") return { status: "unreadable" };
   const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
   if (!parsed.ok) return { status: "unreadable" };
-  const paths = [
-    ...new Set(planPhasesOf(parsed.facts.values).flatMap((phase) => phase.declaredScopePaths)),
-  ].sort();
-  return { status: "resolved", paths };
+  return { status: "resolved", scope: declaredScopeOfPlanValues(parsed.facts.values) };
+};
+
+/**
+ * Resolve one live lane's declared scope before the fence (GH-472 AC-03;
+ * RFIND-22). A live lane with no recorded worktree, or whose recorded worktree
+ * is absent on disk, is `unreadable`: the reader never falls back to the
+ * invoking checkout and reports an empty prep scope. A readable worktree with no
+ * contract and no plan is a still-pre-contract prep lane and resolves empty.
+ */
+export const readLiveDeclaredScope = (input: {
+  readonly ref: string;
+  readonly worktree: string | undefined;
+  readonly fs: PmNotesFileSystemFacts;
+}): QueueLiveDeclaredScope => {
+  const { ref, worktree, fs } = input;
+  if (worktree === undefined || worktree.length === 0 || !fs.exists(worktree)) {
+    return { ref, status: "unreadable" };
+  }
+  const read = readDeclaredScopePaths({ changesDirectory: `${worktree}/doc/changes`, fs }, ref);
+  return read.status === "resolved"
+    ? { ref, status: "resolved", scope: read.scope }
+    : { ref, status: "unreadable" };
 };
 
 const currentPhaseOf = (store: StateStorePort, changeRef: string): string | undefined => {
