@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -295,7 +295,7 @@ work:
     - {name: "cmd-merge-persistence", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/merge-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-merge-contract", spec: {argv: ["bun", "test", "tests/structure/merge-contract.test.ts", "tests/checks/merge-landing-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
