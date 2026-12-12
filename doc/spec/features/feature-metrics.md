@@ -347,7 +347,7 @@ function createMetricsCommandDefinition(runtime: MetricsCommandRuntime): Command
 | Read cost | One verified state read pass covering the telemetry families, transitions, and ceremony records; at most one baseline-log read, one declaration-node read, and one bounded corpus scan per invocation; no read beyond the declared sources. The read-cost suite prints a fold-only latency reference at the declared 1 000- and 10 000-record points and asserts the read counts, never the wall clock. |
 | Clock discipline | Window bounds, the drawn default, censoring anchors, `crossedAt`, and the evaluation window all derive from the injected clock. |
 | Privacy | Aggregate figures and identity references only; redaction chokepoint unchanged. |
-| Contract sync | The machine and documented error tables agree on the `metrics` row bidirectionally at 208 entries / 205 delivered / 79 allowlist / +172; no exit literal outside the projection module. |
+| Contract sync | The machine and documented error tables agree on the `metrics` row bidirectionally at 208 entries / 207 delivered / 79 allowlist / +174; no exit literal outside the projection module. |
 | Offline evidence | Every reporting path is proven on fixture-seeded temp stores and temp documents; zero live stores, credentials, or network. |
 
 ## Quality Assurance Strategy

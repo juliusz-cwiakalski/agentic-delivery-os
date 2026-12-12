@@ -2248,18 +2248,3 @@ export {
   stateServiceKeyFamily,
   stateServiceLockLive,
 } from "./state/service/index.js";
-// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04):
-// the stored obligation and fault set in, the host-local result or a refusal out.
-export {
-  isMutationFaultSetName,
-  mutationStatusOf,
-  OBLIGATION_FAULT_SET_REFUSAL_CODE,
-  type ObligationMutationInput,
-  type ObligationMutationOutcome,
-  type ObligationMutationRefusal,
-  obligationFaultSetPath,
-  parseMutationFaultSet,
-  type ResolvedMutationObligation,
-  resolveMutationObligation,
-  runObligationMutation,
-} from "./domain/obligation-mutate.js";
