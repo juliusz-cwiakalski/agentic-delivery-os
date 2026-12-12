@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-496"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-04"
@@ -11,3 +11,17 @@ handovers:
     nextInputs:
       - "The two arms of the contract read"
     evidence: []
+  - phase: "PH-05"
+    done:
+      - "PH-05-S01: Dispatch the definitions author @toolsmith to author the pr-manager definition, the PM pull-request step, the PR instructions update operation and the lifecycle guide's pr_creation section so the title and body come from jaiship contract show <ref> --json verbatim with no independent generation."
+      - "PH-05-S02: Regenerate the Claude Code plugin from the authored definitions and never hand-edit the generated tree."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "The authored definitions and the regenerated plugin"
+    evidence:
+      - kind: "run"
+        digest: "587dedeb4b4e126fdf156857e0b8beed2fd07a703f421c4fc283b5b8ac97d626"
+        bytes: 191
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-05"
