@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
 revision: 18
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
 changeType: "feat"
@@ -367,7 +367,7 @@ work:
     - {name: "cmd-state-ledger", spec: {argv: ["bun", "test", "tests/behaviour/state-ledger.test.ts", "tests/behaviour/state-torn.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-state-contract", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts", "tests/structure/state-scope.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "security", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The split is a one-time operation on a 58 MB ledger and its rollback window closes at the first post-split write.", mitigation: "A dual-run zero-divergence gate before cutover, the pre-split archive preserved as the rollback record, and a rollback proven inside the window by TC-07."}
