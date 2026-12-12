@@ -512,3 +512,26 @@ notes:
       have now landed; the fold was not advanced beyond the step landings.
     type: retro
     date: "2026-12-12"
+  - text: >-
+      Review round 1 FAIL (reader reviewer, round 1, verdict fail; round 2
+      earned by a material finding). One material finding: RFIND-14 — a park-edge
+      stop whose only remaining exact-identity match is server-shaped parks
+      `session-state-not-preserved` instead of refusing, because
+      `exactIdentityTargets` filters the server-shaped match before
+      `reaped = targets.length > 0`, so the composed seam reads
+      `!terminated && !reaped` as absent. It contradicts AC-04/DEC-04 ("a
+      server-shaped-only identity refuses") and the `reaped` meaning ("an
+      exact-identity target was MATCHED"). Two useful findings: RFIND-15 — the
+      `appendDispatchLaneWorktree` result is discarded, so a refused append is
+      silent (the busy-fence interleaving can re-open the poison window without
+      evidence); RFIND-17 — `merge.ts` ignores `releasePeakParks`'s boolean, so a
+      failed release leaves the peak park standing with no evidence. RFIND-16 was
+      withdrawn as a duplicate of 15. The reviewer verified the rest: all named
+      suites green, typecheck clean, range lint PASS (91 commits), lease-first /
+      no blind retry / no force / one typed write, AC-01/02/03/05/06 sound, the
+      PH-02 seam split and clock injection sound, no authority/permission/policy
+      or event changes. PM decision: fix all three, not accept; reopen delivery
+      with `jaiship workflow reopen GH-495 delivery --reason RFIND-14`, coder
+      remediation, doc-syncer re-run if the docs change, then reviewer round 2.
+    type: decision
+    date: "2026-12-12"
