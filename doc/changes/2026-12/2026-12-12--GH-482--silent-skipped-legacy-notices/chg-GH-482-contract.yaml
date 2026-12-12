@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
 changeType: "fix"
@@ -214,7 +214,7 @@ work:
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-identity-docs", spec: {argv: ["bun", "test", "tests/checks/identity-docs.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks: []
 notes:
