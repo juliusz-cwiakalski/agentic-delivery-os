@@ -58,7 +58,8 @@ describe("TC-01 queue plan --overlap reports the matrix and the order", () => {
       expect(run.exitCode).toBe(0);
       expect(run.stdout).toContain("overlap refs=3");
       expect(run.stdout).toContain("wave 0: GH-310, GH-320 (independent)");
-      expect(run.stdout).toContain("wave 1: GH-321 (independent)");
+      expect(run.stdout).toContain("wave 1: GH-321 (serialized-after)");
+      expect(run.stdout).toContain("surface-map=unreadable");
       expect(run.stdout).toContain("shared: packages/core/src/a.ts (GH-320, GH-321)");
       expect(run.stdout).toContain("next: GH-310, GH-320");
     } finally {

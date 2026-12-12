@@ -4570,6 +4570,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               entries,
               laneCap: resolved.lane.maxConcurrentLanes,
               patterns,
+              surfaceMap: map === undefined ? "unreadable" : "read",
             }),
           };
         },

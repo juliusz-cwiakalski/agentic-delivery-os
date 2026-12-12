@@ -1157,11 +1157,15 @@ export type DeliveryOrderStep = {
   readonly after: readonly string[];
 };
 
-/** One suggested concurrency wave, bounded by the lane cap. */
+/**
+ * One suggested concurrency wave, bounded by the lane cap. Its reason is the
+ * strongest reason among its members: a wave holding a ref serialized after an
+ * earlier one is not reported as independent (GH-497 RFIND-01).
+ */
 export type DeliveryOrderWave = {
   readonly index: number;
   readonly refs: readonly string[];
-  readonly reason: Exclude<DeliveryOrderReason, "serialized-after">;
+  readonly reason: DeliveryOrderReason;
 };
 
 /** One bounded finding on the read. */
@@ -1183,7 +1187,16 @@ export type QueueOverlapData = {
   readonly order: readonly DeliveryOrderStep[];
   readonly waves: readonly DeliveryOrderWave[];
   readonly findings: readonly DeliveryOrderFinding[];
-  /** The first declared wave, never larger than the cap; empty when none is declared. */
+  /**
+   * The first declared wave, never larger than the cap; empty when none is
+   * declared.
+   */
   readonly nextWave: readonly string[];
+  /**
+   * The surface-map read the conflict-prone flags came from: `unreadable` is
+   * disclosed rather than answered as "no protected or contract paths"
+   * (GH-497 RFIND-05).
+   */
+  readonly surfaceMap: "read" | "unreadable";
   readonly truncated: boolean;
 };

@@ -842,7 +842,7 @@ export const renderQueueHuman = (data: QueueHumanData): string => {
  */
 export const renderQueueOverlapHuman = (data: QueueOverlapData): string => {
   const lines = [
-    `overlap refs=${data.entries.length}; cap=${data.laneCap}; order=${data.order.length}; waves=${data.waves.length}; shared=${data.sharedFiles.length}; findings=${data.findings.length}; truncated=${String(data.truncated)}`,
+    `overlap refs=${data.entries.length}; cap=${data.laneCap}; order=${data.order.length}; waves=${data.waves.length}; shared=${data.sharedFiles.length}; findings=${data.findings.length}; surface-map=${data.surfaceMap}; truncated=${String(data.truncated)}`,
     ...data.order.map(
       (step, index) =>
         `${index + 1}. ${step.ref} wave=${step.wave} ${step.reason}${step.after.length === 0 ? "" : ` after=${step.after.join(",")}`}`,

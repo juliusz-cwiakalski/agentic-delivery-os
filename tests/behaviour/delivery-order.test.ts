@@ -103,7 +103,7 @@ describe("AC-01 the overlap read reports the matrix, shared files and flags", ()
 describe("AC-02 the order is deterministic and the waves respect independence", () => {
   test("non-overlapping refs share a wave and overlapping refs are serialized", () => {
     const data = computeDeliveryOrder({ entries, laneCap: 2 });
-    // The producer precedes its consumer (the engine's ordering), ties by ref text.
+    // Ties break by canonical ref text: the contract projection carries no interactions.
     expect(data.order.map((step) => step.ref)).toEqual([
       "GH-101",
       "GH-102",
@@ -123,6 +123,9 @@ describe("AC-02 the order is deterministic and the waves respect independence", 
       ["GH-103", "GH-104"],
       ["GH-105", "GH-106"],
     ]);
+    // A wave holding a serialized ref is never reported as independent (RFIND-01).
+    expect(data.waves[1]?.reason).toBe("serialized-after");
+    expect(data.waves[0]?.reason).toBe("independent");
     expect(data.nextWave).toEqual(["GH-101", "GH-102"]);
   });
 
@@ -137,5 +140,10 @@ describe("AC-02 the order is deterministic and the waves respect independence", 
     expect(data.schemaVersion).toBe("delivery.queue-overlap.v1");
     expect(data.laneCap).toBe(2);
     expect(data.truncated).toBe(false);
+    // The surface-map read is disclosed, never assumed (RFIND-05).
+    expect(data.surfaceMap).toBe("unreadable");
+    expect(
+      computeDeliveryOrder({ entries, laneCap: 2, surfaceMap: "read" }).surfaceMap,
+    ).toBe("read");
   });
 });

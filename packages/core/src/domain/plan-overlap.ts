@@ -257,6 +257,8 @@ export type DeliveryOrderInput = {
   readonly entries: readonly DeliveryOrderEntryInput[];
   readonly laneCap: number;
   readonly patterns?: DeliveryOrderPatterns;
+  /** The surface-map read the patterns came from; an absent read is `unreadable`. */
+  readonly surfaceMap?: "read" | "unreadable";
 };
 
 /** Map a contract's active flags onto the conflict-prone classes (GH-497 DEC-01). */
@@ -546,11 +548,15 @@ export const computeDeliveryOrder = (input: DeliveryOrderInput): QueueOverlapDat
           : "no contract or plan declares a path for this ref; an empty declaration is not no-overlap",
     });
   }
-  const waves: DeliveryOrderWave[] = waveRefs.map((wave, index) => ({
-    index,
-    refs: [...wave.refs].sort(compareText),
-    reason: wave.reason,
-  }));
+  const reasonOfRef = new Map(steps.map((step) => [step.ref, step.reason]));
+  const waves: DeliveryOrderWave[] = waveRefs.map((wave, index) => {
+    const refs = [...wave.refs].sort(compareText);
+    if (wave.reason !== "independent") return { index, refs, reason: wave.reason };
+    const serialized = refs
+      .map((ref) => reasonOfRef.get(ref))
+      .find((reason) => reason === "serialized-after");
+    return { index, refs, reason: serialized ?? "independent" };
+  });
   const firstDeclared = waves.find((wave) => wave.reason === "independent");
 
   return {
@@ -564,6 +570,7 @@ export const computeDeliveryOrder = (input: DeliveryOrderInput): QueueOverlapDat
     waves,
     findings,
     nextWave: firstDeclared === undefined ? [] : [...firstDeclared.refs],
+    surfaceMap: input.surfaceMap ?? "unreadable",
     truncated,
   };
 };

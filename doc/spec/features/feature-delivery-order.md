@@ -27,8 +27,9 @@ prep wave contracts several tickets in parallel before any of them delivers.
 
 `jaiship queue plan --overlap [<ref>...]` is read-only. Given refs it reads each
 ref's declared scope from the change's contract projection (the same reader
-GH-472 lane admission uses); with no refs it reads the queued entries that hold
-a contract. It returns one `delivery.queue-overlap.v1` payload: the pairwise
+GH-472 lane admission uses); with no refs it reads up to sixteen queued entries
+and reports each ref without a declaration as `missing` rather than omitting
+it. It returns one `delivery.queue-overlap.v1` payload: the pairwise
 matrix, the shared files with the refs that declare them, the conflict-prone
 flags, one deterministic order, the suggested waves, the findings and the next
 wave.
@@ -73,9 +74,13 @@ raised them:
 
 ## The order and the waves
 
-The order is a topological sort over the sequence verdicts, honoring the
-engine's producer-first ordering and breaking ties by canonical reference text.
-A cycle the pairwise engine cannot separate keeps every ref, ordered by text.
+The order is a topological sort over the sequence verdicts. The engine records
+an ordering for a shared-path sequence; where it records none, ties break by
+canonical reference text. A contract projection carries no `interactions`, so a
+declared producer/consumer pair is not expressible through the contract's scope
+and the contract order is a text tie-break; a plan artifact that declares
+interactions keeps the engine's ordering. A cycle the pairwise engine cannot
+separate keeps every ref, ordered by text.
 
 Waves are packed greedily in that order: a ref joins the earliest wave that holds
 no conflicting ref and is below `lane.max-concurrent-lanes`. A ref that cannot
@@ -114,6 +119,21 @@ resolution refuses before any session starts.
 ## Bounds and posture
 
 The matrix is bounded at 128 rows and the shared-file list at 64; a cut sets
-`truncated`. The read performs no write, no fence, no network call and no
-ambient credential read. The wave starts no session until its grammar is clean,
-and it never exceeds the configured cap.
+`truncated`. The conflict-prone flags come from the repository surface map at
+the merge base; an unreadable map is disclosed as `surface-map=unreadable`
+rather than read as "no protected or contract path", so a missing flag is never
+mistaken for a clean one. The read performs no write, no fence, no network call
+and no ambient credential read. The wave starts no session until its grammar is
+clean, and it never exceeds the configured cap.
+
+## A delivered wave and its measurement
+
+A wave's delivery follows the published order: the first wave runs, and the next
+starts as its slots free. The payload exposes the facts the retrospective needs
+— the ordered steps, the waves with their reasons, and the shared files with
+their declaring refs — so the merge-conflict rate of a delivered wave is
+measured from the delivery record and the published conflict surface and
+recorded in the change's pm-notes. This change publishes the order and records
+the planning measurement for its own delivery (zero conflicting merges observed
+at PR-open); it does not execute a parallel wave, because this repository
+resolves `lane.max-concurrent-lanes` to one.
