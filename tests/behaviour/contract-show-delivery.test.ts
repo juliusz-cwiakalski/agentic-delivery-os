@@ -51,6 +51,7 @@ const DELIVERY = {
 const contractText = (options: {
   readonly delivery: boolean;
   readonly criteria: number;
+  readonly description?: string;
 }): string => {
   const indices = Array.from({ length: options.criteria }, (_, index) => index + 1);
   const statement = (index: number): string =>
@@ -69,7 +70,7 @@ const contractText = (options: {
           `changeType: "${DELIVERY.changeType}"`,
           "deliveryRequest:",
           `  title: ${JSON.stringify(DELIVERY.deliveryRequest.title)}`,
-          `  description: ${JSON.stringify(DELIVERY.deliveryRequest.description)}`,
+          `  description: ${JSON.stringify(options.description ?? DELIVERY.deliveryRequest.description)}`,
           "squash:",
           `  commitTitle: ${JSON.stringify(DELIVERY.squash.commitTitle)}`,
           `  commitMessage: ${JSON.stringify(DELIVERY.squash.commitMessage)}`,
@@ -153,6 +154,22 @@ describe("TC-09 both arms of the contract read carry the delivery metadata", () 
     expect(data.deliveryRequest).toEqual(DELIVERY.deliveryRequest);
     expect(data.squash).toEqual(DELIVERY.squash);
     expect(sections.criteria).toBeUndefined();
+  });
+
+  test("a maximal description survives the truncated arm inside the bound", async () => {
+    const description = "x".repeat(16_384);
+    const data = await show(contractText({ delivery: true, criteria: 700, description }));
+
+    expect(data.truncated).toMatchObject({ reason: "machine-output-bound", maxBytes: 65_536 });
+    // The declared value survives byte-identically and the truncated arm's own
+    // measured envelope (including the reserve) stays inside the bound.
+    expect((data.deliveryRequest as { readonly description: string }).description).toBe(
+      description,
+    );
+    const totalBytes = (data.truncated as { readonly totalBytes: number }).totalBytes;
+    expect(totalBytes).toBeLessThanOrEqual(65_536);
+    const emitted = new TextEncoder().encode(JSON.stringify({ data }, null, 2)).length;
+    expect(emitted).toBeLessThanOrEqual(65_536);
   });
 
   test("a contract without the three keys stays valid and carries them absent", async () => {

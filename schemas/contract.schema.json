@@ -94,12 +94,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^[^\\n]*$"
+          "pattern": "^[^\\n]{1,100}$"
         },
         "description": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16384
+          "maxLength": 16384,
+          "pattern": "^[\\s\\S]{1,16384}$"
         }
       }
     },
@@ -113,12 +114,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^[^\\n]*$"
+          "pattern": "^[^\\n]{1,100}$"
         },
         "commitMessage": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16384
+          "maxLength": 16384,
+          "pattern": "^[\\s\\S]{1,16384}$"
         }
       }
     },

@@ -90,14 +90,35 @@ const providerSubject = (input: MergeLandingMetadataInput): MergeLandingMetadata
 };
 
 /**
+ * The declared subject is landed byte-identically: the one evaluator must read
+ * it `unchanged`. A value it would normalize, fall back from, or refuse is
+ * never rewritten — a declared source that cannot land verbatim refuses with
+ * the evaluator's own closed reason, or `residual-non-conforming` when the
+ * evaluator would have normalized or fallen back.
+ */
+const declaredSubject = (
+  decision: ReturnType<typeof decideLandingSubject>,
+):
+  | { readonly ok: true; readonly subject: string }
+  | { readonly ok: false; readonly reason: MergeLandingSubjectRefusalReason } => {
+  if (decision.kind === "refused") return { ok: false, reason: decision.reason };
+  if (decision.kind !== "unchanged") {
+    return { ok: false, reason: "residual-non-conforming" };
+  }
+  return { ok: true, subject: decision.subject };
+};
+
+/**
  * Decide the landing pair for one request.
  *
- * A declared `squash.commitTitle` is validated through the one landing header
- * evaluator; a declared title that yields the evaluator's fallback (no contract
- * header shape) is itself unusable, so it refuses with `residual-non-conforming`
- * rather than silently landing the fallback text. A provider-asserted title that
- * differs from the declared `deliveryRequest.title` after the landing subject's
- * own whitespace normalization refuses `title-mismatch` and rewrites nothing.
+ * A declared `squash.commitTitle` and a declared `deliveryRequest.title` are
+ * validated through the one landing header evaluator and must read `unchanged`,
+ * so every declared source lands byte-identically: a value the evaluator would
+ * rewrite refuses `merge.landing-subject-unusable` (`residual-non-conforming`)
+ * instead. A provider-asserted title that differs from the declared
+ * `deliveryRequest.title` after the landing subject's own whitespace
+ * normalization refuses `title-mismatch` and rewrites nothing. The compatibility
+ * arm keeps today's normalization and fallback.
  */
 export const decideLandingMetadata = (
   input: MergeLandingMetadataInput,
@@ -132,32 +153,39 @@ export const decideLandingMetadata = (
       sourceRef: input.sourceRef,
       title: squash.commitTitle,
     });
-    if (decision.kind === "refused") {
+    const declared = declaredSubject(decision);
+    if (!declared.ok) {
       return {
         kind: "refused",
         code: "merge.landing-subject-unusable",
-        reason: decision.reason,
-      };
-    }
-    if (decision.kind === "fallback") {
-      return {
-        kind: "refused",
-        code: "merge.landing-subject-unusable",
-        reason: "residual-non-conforming",
+        reason: declared.reason,
       };
     }
     return {
       kind: "derived",
-      subject: decision.subject,
+      subject: declared.subject,
       message: squash.commitMessage,
       source: "squash",
     };
   }
 
   if (deliveryRequest !== undefined) {
+    const decision = decideLandingSubject({
+      changeRef: input.changeRef,
+      sourceRef: input.sourceRef,
+      title: deliveryRequest.title,
+    });
+    const declared = declaredSubject(decision);
+    if (!declared.ok) {
+      return {
+        kind: "refused",
+        code: "merge.landing-subject-unusable",
+        reason: declared.reason,
+      };
+    }
     return {
       kind: "derived",
-      subject: deliveryRequest.title,
+      subject: declared.subject,
       message: deliveryRequest.description,
       source: "delivery-request",
     };

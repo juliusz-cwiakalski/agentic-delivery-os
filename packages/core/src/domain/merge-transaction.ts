@@ -2160,7 +2160,9 @@ export const assertMergeLandingMetadataReason = (
   declared: MergeLandingMetadataDivergentReason | undefined,
 ): MergeLandingMetadataDivergentReason | undefined => {
   if (declared === undefined) return undefined;
-  const member = MERGE_LANDING_METADATA_DIVERGENT_REASONS.find((candidate) => candidate === declared);
+  const member = MERGE_LANDING_METADATA_DIVERGENT_REASONS.find(
+    (candidate) => candidate === declared,
+  );
   if (member !== undefined) return member;
   throw new Error(
     `merge refusal rendering: landing-metadata reason "${declared}" is outside the closed vocabulary`,

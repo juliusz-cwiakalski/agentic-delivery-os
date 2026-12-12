@@ -234,6 +234,58 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     }
   });
 
+  test("a declared title the evaluator would rewrite refuses instead of landing rewritten bytes", async () => {
+    const cases = [
+      {
+        label: "squash",
+        requestTitle: "feat(GH-301): the request title",
+        contract: {
+          changeType: "feat",
+          deliveryRequest: {
+            title: "feat(GH-301): the request title",
+            description: "The request description.",
+          },
+          // Sentence-case description: the evaluator would lower-case it.
+          squash: {
+            commitTitle: "feat(GH-301): The landing title",
+            commitMessage: "The declared landing message.",
+          },
+        },
+      },
+      {
+        label: "delivery-request",
+        requestTitle: "feat(GH-301): The request title",
+        contract: {
+          changeType: "feat",
+          deliveryRequest: {
+            title: "feat(GH-301): The request title",
+            description: "The request description.",
+          },
+        },
+      },
+    ] as const;
+    for (const entry of cases) {
+      const harness = createMergeHarness({
+        request: baseRequest({ title: entry.requestTitle }),
+        contractAtHead: { kind: "declared", contract: entry.contract },
+      });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const run = await harness.run();
+        expect(run.exitCode, entry.label).toBe(1);
+        const error = run.envelope?.error as Record<string, unknown> | undefined;
+        expect(error?.code, entry.label).toBe("merge.landing-subject-unusable");
+        expect(String(error?.summary), entry.label).toContain(
+          "subject-reason=residual-non-conforming",
+        );
+        expect(harness.landings).toHaveLength(0);
+        expect(harness.transactions()).toHaveLength(0);
+      } finally {
+        harness.cleanup();
+      }
+    }
+  });
+
   test("an unusable declared squash title refuses merge.landing-subject-unusable with zero landings", async () => {
     const harness = createMergeHarness({
       request: baseRequest({ title: deliveryRequest.title }),

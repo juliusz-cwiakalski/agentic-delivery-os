@@ -1,5 +1,6 @@
 {
   "expectField": "/deliveryRequest",
+  "expectKeyword": "required",
   "document": {
     "schemaVersion": "change.contract.v1",
     "changeRef": "GH-996",
