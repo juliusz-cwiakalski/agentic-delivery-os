@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 47
+revision: 48
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -351,7 +351,7 @@ work:
         - "packages/cli/src/production.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
-        - {path: "tests/fixtures/state/shard-harness.ts", edit: "add"}
+        - {path: "tests/fixtures/state/shard-harness.ts", access: "read"}
         - {path: "tests/behaviour/state-shard-seal.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-archive.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-base.test.ts", edit: "add"}
@@ -359,7 +359,7 @@ work:
         - {path: "tests/behaviour/state-shard-closeout-seal.test.ts", edit: "add"}
         - {path: "doc/changes/2026-12/2026-12-12--GH-487--state-scope-sharding-and-retention/restore.md", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-selector.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-shard-seal-boundary.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-shard-seal-boundary.test.ts", access: "read"}
         - {path: "tests/behaviour/state-shard-closeout-reopen.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
