@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 50
+revision: 51
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -480,7 +480,7 @@ work:
         - {path: "tests/structure/state-shard-scope-boundaries.test.ts", edit: "add"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
-        - {path: "doc/decisions/TDR-0091-state-sharding-and-retention.md", edit: "add"}
+        - {path: "doc/decisions/TDR-0091-state-sharding-and-retention.md", access: "read"}
         - "doc/spec/features/feature-event-taxonomy.md"
       steps:
         - id: "PH-05-S01"
