@@ -88,10 +88,13 @@ While the fallback holds, no current default root is created — the
 anti-orphaning guarantee — and because a clone store is single-rooted the prior
 root serves reads **and** the ordinary store operations that follow, so nothing is
 moved, copied, or rewritten. When both default roots exist the current root wins
-and the prior root is reported once as not used by the prior-identity fallback
-notice (`prior-identity-fallback`, reasons `state-read` and `state-skipped`) on
-stderr in every mode. The fallback invocation therefore resolves exactly one host
-root, keeps the one home-plus-directory composition helper and the one
+and the prior root is not used; because the prior root is never read, the
+prior-identity fallback notice emits no state line for that selection.
+A legacy input is reported only when it is read: the notice
+(`prior-identity-fallback`) renders exactly the three read reasons `config-read`,
+`state-read` and `override-read`, at most one line per source kind per composed
+program, on stderr in every mode. The fallback invocation therefore resolves
+exactly one host root, keeps the one home-plus-directory composition helper and the one
 `<PREFIX>_STATE_DIR` read, and leaves the delivered first-use path untouched.
 
 This **extends** [TDR-0022](../../decisions/TDR-0022-multi-repository-workstation-state-scope.md)

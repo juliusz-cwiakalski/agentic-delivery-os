@@ -159,8 +159,8 @@ When the current identity's configuration or state is absent and the prior ident
 
 - `prior-identity-fallback: config-read` — the configuration was read from the prior identity's path because the current one is absent.
 - `prior-identity-fallback: state-read` — the host state root in effect is the prior identity's default root.
-- `prior-identity-fallback: state-skipped` — the current host root exists, so the prior root was not used.
-- `prior-identity-fallback: config-skipped` — the current configuration exists, so the prior configuration was not read.
+
+A legacy input is reported only when it is read. A prior artifact that is merely present while the current identity wins is never read and prints nothing, so a presence-only skip is silent.
 
 Nothing is moved, copied, or deleted by any of these reads. Machine-global layers never fall back: only the two per-invocation directories the notice names do, and the prior identity's environment variable names are read through the delivered compatibility mapping rather than a second literal. The notices travel the warnings channel (stderr), in every mode including `--json`, and never enter the machine payload or change an exit code.
 
