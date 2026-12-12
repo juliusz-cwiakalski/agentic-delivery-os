@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 46
+revision: 47
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -282,8 +282,8 @@ work:
         - "tests/structure/state-contract.test.ts"
         - "tests/structure/state-scope.test.ts"
         - "tests/structure/subpaths.test.ts"
-        - {path: "tests/fixtures/state/shard-harness.ts", edit: "add"}
-        - {path: "tests/structure/state-shard-routing.test.ts", edit: "add"}
+        - {path: "tests/fixtures/state/shard-harness.ts", access: "read"}
+        - {path: "tests/structure/state-shard-routing.test.ts", access: "read"}
         - {path: "tests/behaviour/state-shard-frame.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-independence.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-shard-commit.test.ts", edit: "add"}
@@ -296,7 +296,7 @@ work:
         - {path: "packages/core/src/state/shard/documents.ts", edit: "add"}
         - {path: "tests/structure/state-shard-document-routing.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-canonical-key.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-service-pre-shard-client.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-service-pre-shard-client.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
           action: "Add the pure kind-to-shard router and the shard key validation: the fourteen change kinds, the forty-six group kinds, the shard-local state.salvage, the work-item requirement and the refusals for a change-scoped append without a ref and for an unrouted kind"
