@@ -132,3 +132,18 @@ notes:
       tooling defect for a follow-up ticket; it is not absorbed here.
     type: blocker
     date: "2026-12-12"
+  - text: >-
+      PH-02 (delivery): documented the five hidden targets and their envelopes
+      (2026-12-12). Added the `brief change <ref>` section and synopsis line to
+      m1/commands/brief.md, the `lint <ref> --open-items` target to
+      m1/commands/lint.md, the `spend change` synopsis line to
+      m1/commands/spend.md, the `step-handover` envelope sentence to
+      m6/commands/step.md, and the `state migrate` envelope sentence to
+      m6/commands/state.md. `bash scripts/.tests/test-doc-distribution.sh`: OK
+      (no drift, 96 in-scope docs); `bun test
+      tests/behaviour/entrypoint-help-coverage.test.ts
+      tests/checks/help-guide-coverage.test.ts`: 9 pass, 0 fail. Steps PH-02-S01
+      (be9d94d85) and PH-02-S02 (62bc8feac) landed. This phase commit lands the
+      note; PH-02 declares no handover.
+    type: info
+    date: "2026-12-12"
