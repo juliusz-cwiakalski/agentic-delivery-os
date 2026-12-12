@@ -372,8 +372,16 @@ export const createGithubCliTransport = (options: GithubCliTransportOptions): Pr
       }
       if (result.timedOut) throw new Error("GitHub CLI invocation timed out");
       if (result.status !== 0) {
-        // Stderr prose never becomes a failure detail; the exit code is enough.
-        throw new Error(`GitHub CLI exited with status ${result.status}`);
+        // A non-zero exit is data when the child still wrote an `--include`
+        // status block: the provider answered (a 4xx refusal, a 5xx, any HTTP
+        // response) and the parsed status and body travel onward. An absent,
+        // unparsable, or over-bound block still throws, and stderr prose never
+        // becomes a failure detail.
+        try {
+          return parseIncludedResponse(result.stdout, maxResponseBytes);
+        } catch {
+          throw new Error(`GitHub CLI exited with status ${result.status}`);
+        }
       }
       return parseIncludedResponse(result.stdout, maxResponseBytes);
     },

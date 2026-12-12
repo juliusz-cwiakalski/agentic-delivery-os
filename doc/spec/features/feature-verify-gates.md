@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -600,7 +600,12 @@ Every full battery evaluation that is not refused for narrowed suite breadth
 appends exactly one fenced, post-append-verified EVT-1 gate-verification record
 (`merge.gate-verification`) carrying the change ref, head SHA, verification
 time, declared gate-set identity, per-gate verdicts with citations, and the
-tracker posture. The gate-set identity is the schema version plus the full
+tracker posture. On the single-target path the record's `headSha` is the
+resolved single-request detail's asserted full-hex source head when that detail
+resolves and asserts one, and the local checkout head otherwise; the member path
+keeps the local checkout head. `merge` matches that record head to the resolved
+request head in its freshness envelope. The gate-set identity is the schema
+version plus the full
 declared entry-id sequence (the shipped-default sequence when undeclared),
 resolved by the one gate-set resolver shared with `merge`; a surface projection
 selects which entries a surface evaluates and which verdict records the

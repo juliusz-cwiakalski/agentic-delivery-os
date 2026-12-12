@@ -9,6 +9,7 @@
  * delivery-bound (GAP-15).
  */
 import type { OwnerGateClass, OwnerGateSlaComparator } from "./owner-gate-sla.js";
+import type { MergeLandingStatusClass } from "./ports.js";
 import type { VerifyGateCitation, VerifyGateVerdict } from "./verify-gates.js";
 
 /** The five reserved built-in gate ids in shipped order (DEC-2, DEC-9). */
@@ -285,6 +286,12 @@ export type MergeTransactionRecord = {
   readonly changeRef: string;
   readonly result: MergeTransactionResult;
   readonly squashSha?: string;
+  /**
+   * The landed delivery request's provider entity id (GH-493 API-02). Optional
+   * and additive: it is written by every merged, landing-unverified and
+   * convergence-replay landing attempt, and a record without it stays valid.
+   */
+  readonly deliveryRequest?: string;
   readonly replayed: boolean;
   readonly landing: MergeLandingEvidence;
   readonly refresh: MergeRefreshEvidence;
@@ -416,6 +423,18 @@ export const MERGE_MAX_GATE_ID_CHARS = 120 as const;
 export const MERGE_MAX_REF_CHARS = 120 as const;
 /** Gate-set identity id list cap. */
 export const MERGE_MAX_GATE_SET_IDS = 64 as const;
+
+/** The bounded merged-request fallback page limit (GH-493 API-04). */
+export const MERGE_MERGED_READ_FALLBACK_LIMIT = 20 as const;
+
+/**
+ * Classify a parsed landing HTTP status into the definite/indeterminate
+ * vocabulary (GH-493 API-03). The rule is status-class based: a 4xx response is
+ * a definite provider refusal (401/403 keep their separate credential identity
+ * at the seam); every other class is an indeterminate landing.
+ */
+export const mergeLandingStatusClass = (status: number | undefined): MergeLandingStatusClass =>
+  status !== undefined && status >= 400 && status < 500 ? "definite" : "indeterminate";
 
 /** The declared `merge.gate.<gate-id>.failed` family prefix (DEC-7, NFR-8). */
 export const MERGE_GATE_ERROR_PREFIX = "merge.gate." as const;

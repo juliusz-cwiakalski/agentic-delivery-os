@@ -208,25 +208,26 @@ describe("TC-MRG-026 the abort row's retryability is honest over every cause it 
     expect(row.remediationHint).toContain("no convergence is claimed");
     expect(row.consequence).toBe("not_landed");
     // The cause population is read from the transaction's own emission sites,
-    // not restated here: the abort row reaches exactly its three act-requiring
-    // causes — the waiver-append failure, the declared landing gap, and
+    // not restated here: the abort row reaches exactly its act-requiring
+    // causes — the waiver-append failure, the declared landing gap, the two
     // duplicate matching delivery requests (open and merged, each named by
-    // their duplicate identities). The refused landing is routed through the
-    // total landing-fault mapping and never reaches this row (AC-F3-3,
-    // AC-F3-6).
+    // their duplicate identities), and `--reland` with no recorded
+    // landing-unverified. The refused landing is routed through the total
+    // landing-fault mapping and never reaches this row (AC-F3-3, AC-F3-6).
     const transaction = readFileSync(
       join(ROOT, "packages/core/src/domain/merge-transaction.ts"),
       "utf8",
     );
     const emissionSites = [...transaction.matchAll(/code: "merge\.transaction-aborted"/gu)].length;
-    expect(emissionSites).toBe(4);
+    expect(emissionSites).toBe(5);
     // Cause (a): the waiver-append failure, whose evidence names the append
     // fault; cause (b): the declared landing gap, whose evidence names the
     // operation and its gap reason; cause (c): the two duplicate-request
     // aborts, each naming the duplicate identities from the read that
-    // observed them.
+    // observed them; cause (d): `--reland` with no recorded unverified landing.
     expect(transaction).toContain("evidence: { detail: appended.code }");
     expect(transaction).toContain("`merge-delivery-request:${landingGap}`");
+    expect(transaction).toContain('detail: "no-landing-unverified"');
     expect(transaction).toContain("duplicate-merged-request");
     expect(transaction).toContain("duplicate-open-request");
     expect(transaction).toContain("duplicate-merged-request");
