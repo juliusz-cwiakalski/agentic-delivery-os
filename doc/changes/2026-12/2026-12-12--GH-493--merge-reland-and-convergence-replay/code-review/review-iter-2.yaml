@@ -1,0 +1,91 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-493
+branch: fix/GH-493/merge-reland-convergence-replay
+base_ref: 37c619b16
+head_sha: 4b2dc06fb
+status: PASS
+summary: >-
+  Delta-only re-review of the RFIND-05 remediation. The delta between the round-1
+  verdict (37c619b16) and HEAD is exactly three paths: the 91-line addition to
+  tests/behaviour/merge-production-composition.test.ts (3cebac717), one pm-notes
+  entry, and the capsule events (reopen delivery, RFIND-05 resolved, delivery
+  complete). No production code changed and the acceptance file is untouched.
+  The new case drives a 409 non-"already merged" body through the shipped
+  createProductionComposer/mergeLanding seam and asserts exit 1,
+  merge.sync-required behind-unconfirmed, exactly one landing request at the
+  verified head, an empty transaction ledger, and (negatively) not
+  landing-unverified and not provider.outage; a control drives a 2xx-without-merged-
+  truth through the same seam to landing-unverified with one transaction. The
+  assertions are a genuine regression guard for a dropped httpStatus (reasoned
+  below). RFIND-05 is resolved and the round-2 verdict closes it. No new finding.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+resolved_in_round:
+  - id: RFIND-05
+    category: coverage
+    materiality: useful
+    addressed_by: coder
+    step: PH-02-S03
+    commit: 3cebac717
+    verification: >-
+      tests/behaviour/merge-production-composition.test.ts "GH-493 RFIND-05 a
+      definite 4xx landing through the shipped mergeLanding seam" (plus the
+      indeterminate control). Suite 36 pass / 0 fail. Closed by this verdict.
+adjudication:
+  - id: R2-1
+    item: the new case drives a definite 4xx through the shipped production seam
+    verdict: satisfied
+    evidence: >-
+      The case runs the real CLI merge command over createMergeProductionHarness
+      (which composes createProductionComposer -> mergeLanding -> client ->
+      synthetic transport). Body {message:"Head branch is not up to date"} on
+      PUT /pulls/301/merge is a non-"already merged" message (ALREADY_MERGED =
+      /already\s+merged/i), so the adapter returns provider.payload.invalid with
+      httpStatus 409; the seam's definite branch returns provider.outage+409; the
+      transaction's one bounded post-refusal re-read (default healthy mergeable
+      /pulls/301) yields merge.sync-required behind-unconfirmed. Asserted: exit 1,
+      code merge.sync-required, evidence=behind-unconfirmed, exactly one /merge
+      request whose body carries the verified head, and transactions == [].
+  - id: R2-2
+    item: does the case genuinely fail if httpStatus were dropped at the seam?
+    verdict: yes
+    evidence: >-
+      Reasoned assertion path. In mergeLanding, a payload.invalid branch with
+      status === undefined skips the 401/403 arm and mergeLandingStatusClass(undefined)
+      returns "indeterminate", so the seam returns ok:true requestState:"unknown";
+      the domain then records one landing-unverified transaction and refuses
+      merge.landing-unverified at exit 2. The case asserts exit 1, code
+      merge.sync-required, code != merge.landing-unverified, and transactions == [];
+      dropping httpStatus would fail all three. The control case proves the
+      indeterminate arm is reachable through the same seam (2xx {merged:false} ->
+      exit 2, one landing-unverified transaction carrying deliveryRequest=301).
+  - id: R2-3
+    item: no production code and no acceptance change in the delta; no regression
+    verdict: satisfied
+    evidence: >-
+      git diff --name-only 37c619b16..HEAD = the test file, the pm-notes entry and
+      events.jsonl only; no packages/** path and no tests/acceptance path.
+      merge-production-composition 36 pass / 0 fail (was 34; +2 new cases). The
+      four new suites plus the acceptance file: 16 pass / 0 fail.
+publication:
+  state: null
+reviewed_at: 2026-12-12T16:20:00Z
+commands:
+  - cmd: git diff --name-only 37c619b16..HEAD
+    result: tests/behaviour/merge-production-composition.test.ts, pm-notes.yaml, events.jsonl
+  - cmd: git show 3cebac717
+    result: +91 lines, two cases (definite 409; indeterminate 2xx control)
+  - cmd: bun test tests/behaviour/merge-production-composition.test.ts
+    result: 36 pass / 0 fail
+  - cmd: bun test merge-reland merge-replay-identity merge-ledger-append-concurrency verify-gates-head-binding tests/acceptance/merge-reland.acceptance.test.ts
+    result: 16 pass / 0 fail
+next_step: PROCEED
