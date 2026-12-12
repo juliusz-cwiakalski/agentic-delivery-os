@@ -397,3 +397,55 @@ notes:
       were.
     type: retro
     date: "2026-12-12"
+  - text: >-
+      PH-04 landed through S01 (commit 107070e963b3ad675a03a736a56db5a13d50bc64),
+      S02 (commit 30f871ff7930e6fd569c6c0666a0c4c58ad3e231) and S03 (commit
+      475cf555b8e0bfd260ebb61498322a413c3bea86). `releaseLandedPeakParks` in
+      `packages/core/src/app/queue.ts` reads the ref's occupying parks through
+      the delivered `activeParkRecords`, keeps only `cause === "peak-window"`,
+      re-resolves under one fence, appends `releasedParkRecord` for each
+      occupying park through the verified append helper and returns how many it
+      released; an `owner-hold` or `liveness-stall` park is never released, an
+      unoccupied ref appends nothing and a second call is a no-op. It is
+      exported from `packages/core/src/app/index.ts` and
+      `packages/core/src/index.ts`, with the `core/src/app/queue.ts` executable
+      allowance row added in S03. `MergeCommandRuntime` gained the optional
+      `releasePeakParks` act, called only in the `merged` branch (the fresh and
+      replay-merged paths converge there), and the production merge runtime
+      composes it over the store with one fence token; the merge transaction and
+      its ports are untouched.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-04 red on the base: with the release call temporarily disabled, the
+      merged-path case failed exactly on the missing transition (expected
+      `["parked","released"]`, received `["parked"]`); restored immediately.
+      Green after: the merged landing releases only the landed ref's park (the
+      released record keeps the episode fields, `standingPeakPark` returns
+      undefined so a later admission is not refused `dispatch.resume-parked`, and
+      `evaluateParkRecord` answers `none`), the act releases once, is a no-op on
+      a second call and never releases another cause, and the dry-run, refused
+      and no-park paths append nothing. Verify, all exit 0: `pnpm typecheck`;
+      `merge-production-composition` 30 pass / 0 fail; `merge-landing` 17 pass /
+      0 fail; the four-suite `census` and `content-inventory` 12 pass / 0 fail.
+      `jaiship preflight GH-495` is green (4m22s, every cited command exit 0).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      PH-04 attribution retro (recorded). The contract author's `contract
+      revise` commit 210600fde (revision 35) swept the six uncommitted PH-04
+      files — `queue.ts`, `app/index.ts`, `core/index.ts`, `merge.ts`,
+      `production.ts` and `merge-production-composition.test.ts` — into a
+      `docs(GH-495): contract revise` commit, and the PH-03 follow-up pm-notes
+      note rode it too. The step landings are therefore event-only plus the S03
+      allowance row (which S01's commit carried), and the phase commit carries
+      this note. The `releaseLandedPeakParks` allowance row was the revision-35
+      carrier gap: `census` refused `change.command.not-allowed` (RFIND-27) with
+      `core/src/app/queue.ts: undeclared executable export releaseLandedPeakParks`
+      until the row existed. `jaiship lint change GH-495` still names
+      `work.phases[4].paths[0]` unchanged, which is PH-05's spec pages, pending
+      `@doc-syncer`; the admission preflight is green. S03 needed one quiet-window
+      attempt after eight `state.lock.busy` rollbacks from the parallel lanes'
+      lease renewals; no attempt lost work.
+    type: retro
+    date: "2026-12-12"
