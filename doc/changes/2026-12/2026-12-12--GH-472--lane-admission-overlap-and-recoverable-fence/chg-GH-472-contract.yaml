@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 14
-generatedBy: "contract revise@0.1.0"
+revision: 15
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -119,7 +119,7 @@ decisions:
   - {id: "DEC-04", question: "Which lanes compete for declared scope, and does the ticket's live/queued wording include an unclaimed candidate?", choice: "The live lane leases. A queue entry is a candidate, not an admitted lane; it is evaluated when it claims, and an unclaimed candidate does not block. A live repo-exclusive lease still refuses every lane.",
    why: "A lease is the only durable record of an admitted lane; consulting stale queue entries would let the orphan queue block new work, which is the defect being removed. The ticket's live/queued wording is satisfied because a queued candidate is evaluated at its own claim, when its lease exists.", consequences: ["Two claims are serialized by the one state fence, so the second observes the first's lease", "A queued candidate that has not claimed does not block; the orphan reconcile keeps entries truthful", "No queue-time declared-scope read is added"], status: "accepted"}
   - {id: "DEC-05", question: "What happens to the numeric lane cap under overlap admission?", choice: "With a scope reader supplied, the numeric cap no longer refuses a disjoint lane; it remains the resource bound for overlapping admission and for a claim with no scope reader. A live repo-exclusive lease still fills every slot.",
-   why: "The owner's acceptance requires disjoint prep lanes to run in parallel at the shipped cap of 1; a cap that re-serializes them is the observed bug.", consequences: ["The cap alone no longer bounds total concurrent lanes; a global resource bound is #497 territory", "A claim composed without a scope reader keeps the delivered cap behavior byte-for-byte"], status: "accepted"}
+   why: "The owner's PH-05 requires disjoint prep lanes to run in parallel at the shipped cap of 1; a cap that re-serializes them is the observed bug.", consequences: ["The cap alone no longer bounds total concurrent lanes; a global resource bound is #497 territory", "A claim composed without a scope reader keeps the delivered cap behavior byte-for-byte"], status: "accepted"}
   - {id: "DEC-06", question: "How is a live lane's declared scope obtained and what does an unreadable live scope mean?", choice: "The live lease names (repository, ref); the injected reader resolves that ref's lane worktree from the recorded dispatch lane (or the invoking checkout for the same repository) and reads the ref's contract projection or plan artifact. A ref with no contract and no plan file (a prep lane) reads as empty; a ref whose contract or plan exists but cannot be read or does not validate is treated as potentially overlapping (fail closed). The reads happen before the state fence.",
    why: "A sibling lane's unmerged contract lives in its own worktree, so the invoking checkout's plan read cannot see it; failing closed on an unreadable live scope prevents an overlapping delivery lane from slipping in, while a prep lane that writes only its change folder must stay unblocked.", consequences: ["A live lane with a broken plan blocks delivery claims until it is fixed or released", "A prep lane with no contract or plan contributes no paths and does not block", "Core stays I/O-free: the reader is injected and the plan files are read at the composition"], status: "accepted"}
   - {id: "DEC-07", question: "Whose lane-sync history does the claim consult?", choice: "Only the requesting ref's own dispatch.lane-sync family; a consumed iteration on another live ref no longer refuses the claim.",
@@ -139,7 +139,7 @@ decisions:
   - {id: "DEC-14", question: "Is a queued, unclaimed candidate's declared scope read?", choice: "No. A queued candidate is evaluated when it claims, and an unclaimed candidate does not block; a lease is the only durable admitted-lane record.",
    why: "The ticket says live/queued, but a queued candidate has no admitted lane and its plan may not yet exist; reading it would reintroduce the orphan-queue block, and the claim-time fence re-check makes the exclusion safe.", consequences: ["The ticket wording is satisfied at claim time", "The orphan-lease reconcile keeps entries truthful", "No queue-time scope read or admission rule is added"], status: "accepted"}
   - {id: "DEC-15", question: "How are the data acceptance-first and thin-coverage characterization add-ons met?", choice: "An acceptance-author phase precedes every coder phase and authors the red proof tests for AC-01 to AC-06 and AC-08 as one set; each coder phase opens with a characterization step that runs the existing suites green before modifying the thin layers.",
-   why: "The data flag requires acceptance tests written first and the thin-coverage flag requires characterization first; the contract declares both as scheduled phases and steps, not as prose.", consequences: ["The coder phases make the authored-red set green and never re-add its paths", "The characterization steps pin the pre-change fence, cap and sync assertions before the change", "The final coder phase proves the current truth and records the release, and the doc-syncer phase owns documentation only"], status: "accepted"}
+   why: "The data flag requires PH-05 tests written first and the thin-coverage flag requires characterization first; the contract declares both as scheduled phases and steps, not as prose.", consequences: ["The coder phases make the authored-red set green and never re-add its paths", "The characterization steps pin the pre-change fence, cap and sync assertions before the change", "The final coder phase proves the current truth and records the release, and the doc-syncer phase owns documentation only"], status: "accepted"}
   - {id: "DEC-16", question: "How are the new proof tests run when preflight executes every cited command?", choice: "Preflight cites only existing fast suites; the new proof files, the admission parity test and the new current-truth test are run at phase end and DoD through the declared proof-all command, which is defined in work.commands and deliberately not cited in a preflight slot.",
    why: "Preflight executes every cited command on the base, before the new files exist, so citing them would make preflight unrunnable; naming proof-all keeps the DoD run declared and reproducible without a false preflight pass.", consequences: ["The spec-current-truth phase cites the existing state-spec-current-truth suite and runs spec-truth-new at phase end", "The verify-citation-budget note states the same rule", "A DoD run of proof-all is required evidence for PROOF-01 to PROOF-08"], status: "accepted"}
   openQuestions:
@@ -170,24 +170,78 @@ proofs:
     - {id: "TC-08", path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", case: "N concurrent writers land inside the bound with exactly one stale recovery and exactly one refusal after it"}
 work:
   phases:
+    - id: "PH-05"
+      title: "Write the PH-05 tests red for the fence, admission and cleanup behaviour"
+      goal: "The red PH-05 tests for AC-01 to AC-06 and AC-08 exist as one authored set before any coder changes the thin layers."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-08"]
+      paths:
+        - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", edit: "add"}
+        - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+        - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
+        - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+        - {path: "tests/fixtures/state/harness.ts", access: "read"}
+        - {path: "tests/behaviour/state-fence.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-concurrency.test.ts", access: "read"}
+        - {path: "tests/conformance/dispatch/dispatch-parity-admission.test.ts", access: "read"}
+      steps:
+        - id: "PH-05-S01"
+          action: "Author the red PH-05 tests for AC-01, AC-02 and AC-08: acquire-time recovery with the removal-time re-check and the --no-wait one-recovery-one-acquire case, both CLI verbs, and the N-writer rehearsal seeded with a stale fence."
+          paths:
+            - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
+            - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", edit: "add"}
+          verify: [{cite: "fence-char"}, {cite: "fence-core"}]
+        - id: "PH-05-S02"
+          action: "Author the red PH-05 tests for AC-03 and AC-04: disjoint, overlapping, unreadable-live-scope, prep and repo-exclusive admission, and the per-ref sync budget with A's reachable re-claim."
+          paths:
+            - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+            - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+          verify: [{cite: "lane-sync"}, {cite: "overlap"}]
+        - id: "PH-05-S03"
+          action: "Author the red PH-05 tests for AC-05 and AC-06: fresh worktree cleanup from the failure fact, reused and dirty retention, the retry, and the bounded orphan-lease reconcile including the combined-form refusal."
+          paths:
+            - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
+            - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+          verify: [{cite: "reconcile"}, {cite: "worktree"}]
+      verify: [{cite: "fence-char"}, {cite: "lane-sync"}, {cite: "reconcile"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+      executor: "acceptance-author"
     - id: "PH-01"
       title: "Release a stale state fence at acquire and through the CLI"
-      goal: "A ledger writer recovers a holderless stale fence inside its bounded acquire, and an operator can read and recover the same fence through the state family, without any path stealing a live fence."
-      criteria: ["AC-01", "AC-02"]
+      goal: "A ledger writer recovers a holderless stale fence inside its bounded acquire with a removal-time re-check, and an operator can read and recover the same fence through the state family, without any path stealing a live fence."
+      criteria: ["AC-01", "AC-02", "AC-08"]
       paths:
         - "packages/core/src/state/index.ts"
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/production.ts"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
-        - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
+        - "tests/behaviour/state-fence-acquire-recovery.test.ts"
+        - "tests/behaviour/state-fence-cli.test.ts"
+        - "tests/behaviour/state-fence-concurrency-rehearsal.test.ts"
+        - "tests/behaviour/state-fence.test.ts"
+        - "tests/behaviour/coordinator-claim-stale-fence.test.ts"
+        - "tests/behaviour/coordinator-escalation-failed.test.ts"
+        - {path: "tests/behaviour/state-concurrency.test.ts", access: "read"}
         - {path: "tests/behaviour/coordinator-state-fence-recovery.test.ts", access: "read"}
         - {path: "tests/behaviour/state-fence-wait.test.ts", access: "read"}
         - {path: "tests/fixtures/state/harness.ts", access: "read"}
       steps:
+        - id: "PH-01-S04"
+          action: "Characterize the current fence and concurrency behavior before any change: run the existing state-fence, state-concurrency and coordinator recovery suites green and record their assertions as the pre-change pin (a stale fence makes acquireFence refuse, recovery is explicit, twenty writers land, one refusal after the bound)."
+          paths:
+            - {path: "tests/behaviour/state-fence.test.ts", access: "read"}
+            - {path: "tests/behaviour/state-concurrency.test.ts", access: "read"}
+            - {path: "tests/behaviour/coordinator-state-fence-recovery.test.ts", access: "read"}
+          verify: [{cite: "fence-char"}, {cite: "fence-core"}]
         - id: "PH-01-S01"
-          action: "Add one stale-fence recovery attempt to the acquireFence loop: remove only a held and stale fence, exactly once, then continue the existing bounded acquire; keep the stale predicate and never remove a younger fence."
+          action: "Add one guarded stale-fence recovery attempt to the acquireFence loop: re-read lockState immediately before removal and remove only when the fence is still held and still stale (the same guarded predicate recoverFence applies), exactly once, then fall through to the create attempt so a --no-wait call performs one recovery and one acquire attempt; a fence younger than staleFenceMs is never removed."
           paths:
             - "packages/core/src/state/index.ts"
           verify: [{cite: "fence-core"}]
@@ -200,33 +254,47 @@ work:
             - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
           verify: [{cite: "help"}]
         - id: "PH-01-S03"
-          action: "Prove acquire-time recovery, the never-steal-a-live-fence rule and both CLI verbs."
+          action: "Prove acquire-time recovery, the removal-time re-check, the never-steal-a-live-fence rule, both CLI verbs and the rehearsal, and reconcile the existing suites the change invalidates: state-fence.test.ts no longer expects a stale fence to refuse, and the coordinator claim and escalation suites expect their recovery through acquireFence rather than an explicit recoverFence call."
           paths:
-            - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
-            - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
-          verify: [{cite: "fence-core"}]
-      verify: [{cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
-      dependsOn: []
+            - "tests/behaviour/state-fence-acquire-recovery.test.ts"
+            - "tests/behaviour/state-fence-cli.test.ts"
+            - "tests/behaviour/state-fence-concurrency-rehearsal.test.ts"
+            - "tests/behaviour/state-fence.test.ts"
+            - "tests/behaviour/coordinator-claim-stale-fence.test.ts"
+            - "tests/behaviour/coordinator-escalation-failed.test.ts"
+          verify: [{cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
+      verify: [{cite: "fence-char"}, {cite: "fence-core"}, {cite: "fence-wait"}, {cite: "help"}]
+      dependsOn: ["PH-05"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-02"
       title: "Gate lanes by declared-path overlap and scope the sync budget per ref"
-      goal: "The lane claim admits a ref whose declared scope is disjoint from every live lane, refuses an overlapping ref with the shared paths, keeps a live repo-exclusive lease serial, and consults only the requesting ref's sync history."
+      goal: "The lane claim admits a ref whose declared scope is disjoint from every live lane, refuses an overlapping or unreadable live scope with the shared paths, reads scopes before the fence, keeps a live repo-exclusive lease serial, and consults only the requesting ref's sync history."
       criteria: ["AC-03", "AC-04"]
       paths:
         - "packages/core/src/app/queue.ts"
         - "packages/cli/src/production.ts"
-        - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+        - {path: "packages/cli/src/edge.ts", access: "read"}
+        - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
         - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+        - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
+        - "tests/fixtures/dispatch/parity/cases.ts"
         - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
         - {path: "tests/behaviour/dispatch-lane-cap.test.ts", access: "read"}
         - {path: "packages/core/src/domain/queue-lease.ts", access: "read"}
         - {path: "packages/core/src/domain/plan-overlap.ts", access: "read"}
         - {path: "packages/core/src/domain/contract-scope.ts", access: "read"}
       steps:
+        - id: "PH-02-S05"
+          action: "Characterize the current cap-only admission and any-live-ref sync refusal first: run the lane-cap, lane-sync and admission parity suites green and record the pins (a live other-ref lease refuses; a consumed sync on any live ref refuses)."
+          paths:
+            - {path: "tests/behaviour/dispatch-lane-cap.test.ts", access: "read"}
+            - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", access: "read"}
+            - {path: "tests/conformance/dispatch/dispatch-parity-admission.test.ts", access: "read"}
+          verify: [{cite: "lane-cap"}, {cite: "lane-sync"}]
         - id: "PH-02-S01"
-          action: "Add the optional declared-scope reader to the lane claim and refuse queue.lease-conflict only for an overlapping live lane or a live repo-exclusive lease; admit disjoint lanes independent of the numeric cap and keep the no-scope path byte-for-byte."
+          action: "Add the optional declared-scope input to the lane claim and refuse queue.lease-conflict only for an overlapping live lane or a live repo-exclusive lease; admit disjoint lanes independent of the numeric cap, treat a live lane with an unreadable or invalid scope as potentially overlapping, and keep the no-scope path byte-for-byte."
           paths:
             - "packages/core/src/app/queue.ts"
           verify: [{cite: "overlap"}, {cite: "lane-cap"}]
@@ -236,17 +304,19 @@ work:
             - "packages/core/src/app/queue.ts"
           verify: [{cite: "lane-sync"}]
         - id: "PH-02-S03"
-          action: "Compose the declared-plan reader at the CLI composition and pass it through claimDispatchLease to the lane claim."
+          action: "Compose the live-scope reader at the CLI composition: before the fence, resolve each live lease's (repository, ref) to the lane's recorded worktree and read that ref's contract projection or plan artifact, then pass the resolved scopes through claimDispatchLease so only the live-lease read and the pure computePlanOverlap comparisons run inside the fence."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/app/queue.ts"
-          verify: [{cite: "lane-cap"}]
+          verify: [{cite: "lane-cap"}, {cite: "overlap"}]
         - id: "PH-02-S04"
-          action: "Prove disjoint admission, overlapping refusal with shared paths, prep admission, repo-exclusive serialization, and the per-ref sync budget."
+          action: "Prove disjoint admission, overlapping and unreadable-live-scope refusal with shared paths, prep admission, repo-exclusive serialization and the per-ref sync budget, and reconcile the admission consumers: update TC-ADMIT-002 and the admission-sync-iteration-consumed parity row and fixtures to the overlap and per-ref rules."
           paths:
-            - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
+            - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
-          verify: [{cite: "lane-sync"}]
+            - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
+            - "tests/fixtures/dispatch/parity/cases.ts"
+          verify: [{cite: "lane-sync"}, {cite: "overlap"}]
       verify: [{cite: "overlap"}, {cite: "lane-sync"}, {cite: "lane-cap"}]
       dependsOn: ["PH-01"]
       handover:
@@ -254,7 +324,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Remediate a failed dispatch's worktree and reconcile orphan leases"
-      goal: "A dispatch that fails after provisioning removes the fresh worktree it created and a retry can proceed, a lease whose ref has no queue entry is released through the queue family, and the observed host fence and orphan leases are cleared with recorded evidence."
+      goal: "A dispatch that fails after provisioning removes the fresh worktree it created from the failure fact and a retry can proceed, a lease whose ref has no queue entry is released only under the stale-or-no-lane-record guard through the queue family, and the observed host fence and orphan leases are cleared with recorded evidence."
       criteria: ["AC-05", "AC-06"]
       paths:
         - "packages/core/src/app/dispatch.ts"
@@ -264,56 +334,67 @@ work:
         - "packages/cli/src/commands/queue.ts"
         - "packages/cli/src/help.ts"
         - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
-        - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
-        - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts"
+        - "tests/behaviour/queue-orphan-lease-reconcile.test.ts"
+        - "tests/checks/queue-reference-page.test.ts"
         - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-lease.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-reconcile.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
       steps:
+        - id: "PH-03-S05"
+          action: "Characterize the current dispatch and lease behavior first: run the worktree lifecycle, queue reconcile, queue lease and queue CLI suites green and record the pins (release refuses an unobserved ref; reconcile never touches leases)."
+          paths:
+            - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", access: "read"}
+            - {path: "tests/behaviour/queue-reconcile.test.ts", access: "read"}
+            - {path: "tests/behaviour/queue-lease.test.ts", access: "read"}
+            - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
+          verify: [{cite: "worktree"}, {cite: "reconcile"}, {cite: "lease"}]
         - id: "PH-03-S01"
-          action: "Mark a freshly created worktree on the provisioning result and, when runDispatch returns a failure, remove only that fresh worktree through the dirty-refusing adapter seam, appending the outcome to the error summary."
+          action: "Mark a freshly created worktree on the provisioning result, carry the provisioning path and created fact on the dispatch failure result, and when runDispatch returns a failure remove only that fresh worktree through the dirty-refusing adapter seam, appending the outcome to the error summary."
           paths:
             - "packages/core/src/app/dispatch.ts"
             - "packages/cli/src/edge.ts"
             - "packages/cli/src/production.ts"
           verify: [{cite: "worktree"}]
         - id: "PH-03-S02"
-          action: "Add the bounded orphan-lease reconcile to the queue store and expose it as queue reconcile --leases, updating the queue help entry and M1 queue reference page."
+          action: "Add the bounded orphan-lease reconcile to the queue store and expose it as queue reconcile --leases: release only a lease with no queue entry that is stale at or beyond its TTL or has no live lane record, refuse the combined --ref with --leases form with input.value.rejected, and update the queue help entry and M1 queue reference page."
           paths:
             - "packages/core/src/app/queue.ts"
             - "packages/cli/src/commands/queue.ts"
             - "packages/cli/src/help.ts"
             - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
-          verify: [{cite: "reconcile"}, {cite: "lease"}]
+            - "tests/checks/queue-reference-page.test.ts"
+          verify: [{cite: "reconcile"}, {cite: "lease"}, {cite: "queue-page"}]
         - id: "PH-03-S03"
-          action: "Prove fresh-worktree cleanup, retained reused and dirty worktrees, the retry path, and the orphan-lease reconcile including its idempotence."
+          action: "Prove fresh-worktree cleanup, retained reused and dirty worktrees, the retry path, and the orphan-lease reconcile including its guard, the combined-form refusal and its idempotence."
           paths:
-            - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
-            - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
+            - "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts"
+            - "tests/behaviour/queue-orphan-lease-reconcile.test.ts"
           verify: [{cite: "worktree"}, {cite: "reconcile"}]
         - id: "PH-03-S04"
           action: "Run the delivered state fence status/recover and queue reconcile --leases against the observed host, and record the before/after output as a pm-notes notes entry; no event is hand-edited."
           verify: [{cite: "reconcile"}]
-      verify: [{cite: "worktree"}, {cite: "reconcile"}, {cite: "lease"}]
+      verify: [{cite: "worktree"}, {cite: "reconcile"}, {cite: "lease"}, {cite: "queue-page"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Reconcile the current truth and release the change"
-      goal: "The state, dispatch, queue and config specifications and the state and queue command pages state the delivered behavior, and the release note is recorded."
+      title: "Reconcile the current truth and command pages"
+      goal: "The four specification pages and the state, queue and dispatch command reference pages state the delivered behavior."
       criteria: ["AC-07"]
       paths:
         - "doc/spec/features/feature-state-layer.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/spec/features/feature-queue-ready.md"
         - "doc/spec/features/feature-config-layer.md"
-        - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
-        - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile the four specification pages with the delivered fence recovery, overlap admission, per-ref sync, cleanup and orphan reconcile, withdrawing the old any-live-ref and cap-only claims."
+          action: "Reconcile the four specification pages with the delivered fence recovery and removal-time re-check, live-scope overlap admission and fail-closed rule, per-ref sync, dispatch cleanup and orphan reconcile, withdrawing the old any-live-ref and cap-only claims."
           paths:
             - "doc/spec/features/feature-state-layer.md"
             - "doc/spec/features/feature-dispatch-engine.md"
@@ -321,17 +402,41 @@ work:
             - "doc/spec/features/feature-config-layer.md"
           verify: [{cite: "spec-truth"}]
         - id: "PH-04-S02"
-          action: "Add the current-truth test and the release changeset."
+          action: "Reconcile the state, queue and dispatch command reference pages with the delivered fence verbs, live-scope admission and fail-closed rule, per-ref sync budget, dispatch worktree cleanup and orphan-lease reconcile bounds."
           paths:
-            - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
-            - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
-          verify: [{cite: "spec-truth"}]
+            - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+            - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+            - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
+          verify: [{cite: "help"}]
       verify: [{cite: "help"}, {cite: "spec-truth"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
         nextInputs: []
       executor: "doc-syncer"
+    - id: "PH-06"
+      title: "Prove the current truth and record the release"
+      goal: "The new current-truth test passes against the reconciled pages and the release note is recorded."
+      criteria: ["AC-07"]
+      paths:
+        - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
+        - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
+      steps:
+        - id: "PH-06-S01"
+          action: "Add the current-truth test that asserts the four specification pages and the state, queue and dispatch command pages state the delivered behavior, then run it after PH-04 with the declared spec-truth-new command."
+          paths:
+            - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
+          verify: [{cite: "help"}, {cite: "spec-truth"}]
+        - id: "PH-06-S02"
+          action: "Add the minor release changeset for the delivered lane admission and recoverable fence."
+          paths:
+            - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
+          verify: [{cite: "help"}]
+      verify: [{cite: "help"}, {cite: "spec-truth"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "fence-core", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-state-fence-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "fence-wait", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-wait.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -343,6 +448,11 @@ work:
     - {name: "reconcile", spec: {argv: ["bun", "test", "tests/behaviour/queue-reconcile.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "lease", spec: {argv: ["bun", "test", "tests/behaviour/queue-lease.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "spec-truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "fence-char", spec: {argv: ["bun", "test", "tests/behaviour/state-fence.test.ts", "tests/behaviour/state-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "queue-page", spec: {argv: ["bun", "test", "tests/checks/queue-reference-page.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "parity-admission", spec: {argv: ["bun", "test", "tests/conformance/dispatch/dispatch-parity-admission.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "spec-truth-new", spec: {argv: ["bun", "test", "tests/behaviour/lane-admission-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "proof-all", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-acquire-recovery.test.ts", "tests/behaviour/state-fence-cli.test.ts", "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", "tests/behaviour/dispatch-lane-overlap-admission.test.ts", "tests/behaviour/dispatch-lane-sync-admission.test.ts", "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", "tests/behaviour/queue-orphan-lease-reconcile.test.ts", "tests/behaviour/lane-admission-spec-current-truth.test.ts", "tests/conformance/dispatch/dispatch-parity-admission.test.ts", "tests/checks/queue-reference-page.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["data", "thin-coverage"]
   removed: []
