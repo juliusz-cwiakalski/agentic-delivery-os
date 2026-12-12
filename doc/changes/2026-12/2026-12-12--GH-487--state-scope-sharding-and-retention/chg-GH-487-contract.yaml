@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 13
+revision: 14
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -229,11 +229,11 @@ work:
       paths:
         - "packages/core/src/state/ledger.ts"
         - "packages/core/src/state/index.ts"
-        - "packages/core/src/contracts/state-shard.ts"
+        - {path: "packages/core/src/contracts/state-shard.ts", edit: "add"}
         - {path: "packages/core/src/state/shard/retention.ts", edit: "add"}
         - {path: "packages/core/src/state/shard/verify.ts", edit: "add"}
         - {path: "packages/core/src/state/shard/restore.ts", edit: "add"}
-        - "packages/core/src/state/shard/index.ts"
+        - {path: "packages/core/src/state/shard/index.ts", edit: "add"}
         - "packages/core/src/state/closeout.ts"
         - "packages/core/src/state/service/engine.ts"
         - "packages/core/src/state/service/server.ts"
@@ -243,7 +243,7 @@ work:
         - "packages/cli/src/production.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
-        - "tests/fixtures/state/shard-harness.ts"
+        - {path: "tests/fixtures/state/shard-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-seal.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-archive.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-base.test.ts", edit: "add"}
