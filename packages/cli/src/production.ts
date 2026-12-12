@@ -1406,6 +1406,95 @@ const withWarning = (result: unknown, warning: string): unknown => {
   return { ...result, warnings: [...existing, warning] };
 };
 
+/**
+ * Mark the invoking store as used on its first operation, so the offline
+ * fallback warning is attached only to a command that actually reads or writes
+ * state (GH-489 AC-06). A command that never touches the store prints nothing.
+ */
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
+  identity: store.identity,
+  read: (request) => {
+    mark();
+    return store.read(request);
+  },
+  readRecords: (prefix) => {
+    mark();
+    return store.readRecords(prefix);
+  },
+  append: (handle, request) => {
+    mark();
+    return store.append(handle, request);
+  },
+  ...(store.appendBatch === undefined
+    ? {}
+    : {
+        appendBatch: (handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0], requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1]) => {
+          mark();
+          return store.appendBatch?.(handle, requests) as ReturnType<NonNullable<StateStorePort["appendBatch"]>>;
+        },
+      }),
+  replaceDocument: (handle, request) => {
+    mark();
+    return store.replaceDocument(handle, request);
+  },
+  acquireFence: (token) => {
+    mark();
+    return store.acquireFence(token);
+  },
+  releaseFence: (handle) => {
+    mark();
+    return store.releaseFence(handle);
+  },
+  fenceStatus: () => {
+    mark();
+    return store.fenceStatus();
+  },
+  recoverFence: (token) => {
+    mark();
+    return store.recoverFence(token);
+  },
+  checkIntegrity: () => {
+    mark();
+    return store.checkIntegrity();
+  },
+  repairTornTail: () => {
+    mark();
+    return store.repairTornTail();
+  },
+  salvage: (handle) => {
+    mark();
+    return store.salvage(handle);
+  },
+  readStoreArtifact: (request) => {
+    mark();
+    return store.readStoreArtifact(request);
+  },
+  ensureStoreArtifact: (request) => {
+    mark();
+    return store.ensureStoreArtifact(request);
+  },
+});
+
+/** Append one lazy warning to a handler outcome when the predicate became true. */
+const withLazyWarning = (
+  program: CommandProgram,
+  used: () => boolean,
+  warning: string,
+): CommandProgram => {
+  const commands: Record<string, CommandDefinition> = {};
+  for (const [name, definition] of Object.entries(program.commands)) {
+    commands[name] = {
+      ...definition,
+      handler: (invocation) => {
+        const outcome = definition.handler(invocation);
+        const merged = (value: unknown): unknown => (used() ? withWarning(value, warning) : value);
+        return outcome instanceof Promise ? outcome.then(merged) : merged(outcome);
+      },
+    };
+  }
+  return { commands };
+};
+
 /** Append the bounded scope warnings to every composed handler's outcome. */
 const withScopeWarnings = (
   program: CommandProgram,
@@ -3138,7 +3227,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       lockLive: serviceLockLive,
       reachable: serviceReachable,
     });
-    if (serviceDecision.kind === "file") maintenanceWarnings.push(serviceDecision.warning);
     const openedStore: StateStorePort =
       serviceDecision.kind === "service" && serviceTransport !== undefined
         ? createStateServiceClient({
@@ -3153,7 +3241,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
               telemetry: telemetrySink,
             }));
-    const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
+    let stateStoreUsed = false;
+    const store = trackStateStore(
+      facts.stateStoreWrap?.(openedStore) ?? openedStore,
+      () => {
+        stateStoreUsed = true;
+      },
+    );
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.
@@ -11299,7 +11393,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       scope.value.outcome === "unbound"
         ? [UNBOUND_SCOPE_WARNING, ...maintenanceWarnings, ...compositionNotices]
         : [...maintenanceWarnings, ...compositionNotices];
-    return warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    const withWarnings =
+      warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    return serviceDecision.kind === "file"
+      ? withLazyWarning(withWarnings, () => stateStoreUsed, serviceDecision.warning)
+      : withWarnings;
   };
 };
 
