@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
@@ -80,7 +80,7 @@ facts:
   - {id: "VFACT-10", statement: "The configuration catalog is closed and typed, so a new key is a catalog declaration plus resolver and projection edits, and two structure pins assert the harness branch's exact key set and each module's exports.",
      check: {kind: "read", target: ["packages/core/src/config/catalog.ts#PRODUCTION_CATALOG", "tests/structure/harness-version-window-contract.test.ts", "tests/structure/content-inventory.test.ts"], observed: "PRODUCTION_CATALOG mounts harness: HARNESS_BRANCH; the structure suite asserts keys [environment, execution, kind, mode, stores]; the content inventory pins module exports."}}
   - {id: "VFACT-11", statement: "The release changeset path matches the surface map's blanket irreversible pattern, so an added changeset is a declared owner-gate surface whose rollback is a plain revert.",
-     check: {kind: "read", target: [".jaiship/config.yaml#irreversible"], observed: "The irreversible pattern list carries .changeset/**."}}
+     check: {kind: "read", target: [".jaiship/config.yaml"], observed: "The irreversible pattern list carries .changeset/**."}}
   - {id: "VFACT-12", statement: "The base already holds the window, gate, config, structure and inventory suites, and preflight executes every cited command once, so a not-yet-authored proof suite is a step action under a gate rather than a command vector.",
      check: {kind: "read", target: ["tests/behaviour/harness-version-window.test.ts", "tests/behaviour/harness-version-gate.test.ts", "doc/planning/oss-tooling/milestones/m6/commands/preflight.md"], observed: "Both suites exist on the base; preflight check 3 runs each cited command exactly once under the command policy."}}
 decisions:
