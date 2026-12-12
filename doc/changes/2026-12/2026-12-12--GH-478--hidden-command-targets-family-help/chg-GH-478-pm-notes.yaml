@@ -263,3 +263,15 @@ notes:
       signature and the CEO verifies and merges.
     type: info
     date: "2026-12-12"
+  - text: >-
+      CI on the final evidence head (2026-12-12). The CI-only head read on the
+      pre-PR head b909da38 returned pass/ci-green (24 runs) before the pull
+      request. The closing PR-URL evidence commit moved the head to 5a49fd9e1;
+      its CI read returned verdict=unknown, reason=ci-pending, runs=49 at the
+      1 800 000 ms (30 min) lane.ci-wait bound. The remedy is the delivered one:
+      raise lane.ci-wait and re-run the CI-only head read; the lane is not
+      re-synced and the PR is not claimed mergeable on the pending head. The
+      CEO verifies the final head's CI before merging; the irreversible owner
+      gate is still the only outstanding signature.
+    type: info
+    date: "2026-12-12"
