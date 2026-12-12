@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
@@ -183,10 +183,10 @@ work:
         - "tests/checks/help-guide-coverage-mutants.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add the additive targets array to the fixture with exactly the six declared rows, each carrying its requires tokens (brief none, step --phase and --handover, lint change --open-items and --pm-notes, lint --open-items none, spend change --by, state migrate --dry-run and --from-file), and extend the check's inventory type; extend runHelpGuideCoverage(root, helpEntries = allHelpEntries()) to select the exact family entry whose path length is one and path[0] is the family, require each row's phrase in that entry's joined usage, options and examples, require every token in the row's requires list there, and require the phrase in the page pageFor(family) resolves, failing with a failure naming the family and the phrase for an unknown family or any absence, and change no existing check or failure string."
+          action: "Add the additive targets array to the fixture with exactly the six declared rows, each carrying its requires tokens (brief none, step --phase and --handover, lint change --open-items and --pm-notes, lint --open-items none, spend change --by, state migrate --dry-run and --from-file), and extend the check's inventory type; extend runHelpGuideCoverage(root, helpEntries = allHelpEntries()) to select the exact family entry whose path length is one and path[0] is the family, check each row's phrase in that entry's joined usage, options and examples and in the page pageFor(family) resolves (page-side phrase-only), require every token in the row's requires list to be a declared option token in that entry's options list (never satisfied by a usage line), failing with a failure naming the family and the phrase for an unknown family or any absence, and change no existing check or failure string."
           verify: [{cite: "cmd-help-suite"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Declare in the delivered-tree suite that the fixture carries the six targets with their requires tokens, that each row's phrase and required tokens resolve in its exact family help entry and each phrase in its page, and that the default run reports no failures."
+          action: "Declare in the delivered-tree suite that the fixture carries the six targets with their requires tokens, that each row's phrase resolves in its exact family help entry's joined usage, options and examples and in its page, that every required token is a declared option in that entry's options list, and that the default run reports no failures; assert that the state row's phrase is already present in its usage while its `--dry-run` and `--from-file` option declarations are the base-red gap the delivered options close."
           verify: [{cite: "cmd-help-suite"}]
         - id: "PH-03-S03"
           action: "Add the two mutations: a supplied entries value with one family's phrase stripped, and a temporary root whose target page lost the phrase, each asserting a failure that names the family and the phrase while the existing cases keep their own names; build the temporary root from the M1, M2, M4 and M6 page roots and the fixture, so a page-side mutation on a family the M6 root serves fails by family and phrase rather than by a missing reference page."
