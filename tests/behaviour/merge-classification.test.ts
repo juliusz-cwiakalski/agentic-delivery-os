@@ -64,6 +64,51 @@ const gatedRecord = () =>
 const gatedWorkItem = () =>
   baseWorkItem({ labels: ["change", "hand-back"], updatedAt: isoAt(-3 * MINUTE) });
 
+describe("TC-02 a definite 4xx landing refusal is classified by the one bounded post-refusal re-read", () => {
+  for (const status of [405, 409] as const) {
+    test(`a parsed ${String(status)} refusal appends no transaction and refuses merge.sync-required behind-unconfirmed`, async () => {
+      const harness = createMergeHarness({
+        landing: { ok: false, code: "provider.payload.invalid", httpStatus: status },
+      });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const result = await harness.run();
+        const error = result.envelope?.error as Record<string, unknown> | undefined;
+        expect(result.exitCode).toBe(1);
+        expect(error?.code).toBe("merge.sync-required");
+        expect(String(error?.summary)).toContain("evidence=behind-unconfirmed");
+        // A definite refusal is never an indeterminate landing and never the
+        // declared provider outage: it appends no transaction and lands nothing.
+        expect(error?.code).not.toBe("merge.landing-unverified");
+        expect(error?.code).not.toBe("provider.outage");
+        expect(harness.transactions()).toHaveLength(0);
+        expect(harness.counts.landing).toBe(1);
+        // The mergeability decision read plus exactly one post-refusal re-read.
+        expect(harness.counts.requestDetail).toBe(2);
+      } finally {
+        harness.cleanup();
+      }
+    });
+  }
+
+  test("a 401 refusal keeps provider.auth.rejected and never re-reads through the refusal path", async () => {
+    const harness = createMergeHarness({
+      landing: { ok: false, code: "provider.auth.rejected" },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const result = await harness.run();
+      const error = result.envelope?.error as Record<string, unknown> | undefined;
+      expect(result.exitCode).toBe(1);
+      expect(error?.code).toBe("provider.auth.rejected");
+      expect(error?.code).not.toBe("merge.sync-required");
+      expect(harness.transactions()).toHaveLength(0);
+      expect(harness.counts.requestDetail).toBe(1);
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
 describe("TC-MERGE-017 classification is policy data and merge authority", () => {
   test("the policy resolves a class and its authorization without evaluation logic", () => {
     const ownerReview = OWNER_GATE_SLA_POLICY.rows.find((row) => row.class === "owner-review");

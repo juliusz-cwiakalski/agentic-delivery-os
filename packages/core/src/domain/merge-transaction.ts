@@ -1887,9 +1887,12 @@ export const runMergeTransaction = async (input: {
     if (!subject.ok) return subject.outcome;
     const landed = await ports.land(landingInputOf(request, subject.subject));
     if (!landed.ok) {
-      // A refused landing maps through the closed, total landing-fault mapping:
-      // it is never converted into a local commit, a fallback landing, a
-      // success by inference, or the abort row (AC-F3-3).
+      // A definite 4xx refusal is classified through the one bounded
+      // post-refusal re-read (GH-493 API-03); every other refusal keeps the
+      // closed, total landing-fault mapping: it is never converted into a local
+      // commit, a fallback landing, a success by inference, or the abort row
+      // (AC-F3-3).
+      if (isDefiniteLandingRefusal(landed)) return classifyRefusedLanding(request);
       return refused(changeRef, landingFaultFailure(landed.code, landed.credential));
     }
     return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
@@ -1898,15 +1901,9 @@ export const runMergeTransaction = async (input: {
   // `not-mergeable`: the provider is the authority, so the guarded landing is
   // offered once; a refusal is classified by exactly one bounded post-refusal
   // re-read rather than retried (AC-F2-2, AC-F2-3, AC-F2-4).
-  const classifyNotMergeable = async (
+  const classifyRefusedLanding = async (
     request: DeliveryRequest,
   ): Promise<MergeTransactionOutcome> => {
-    const subject = landingSubjectOrRefusal(request);
-    if (!subject.ok) return subject.outcome;
-    const landed = await ports.land(landingInputOf(request, subject.subject));
-    if (landed.ok) {
-      return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
-    }
     const reRead = await ports.readRequestDetail(request.identity.entityId);
     if (!reRead.ok) {
       return refused(
@@ -1941,6 +1938,41 @@ export const runMergeTransaction = async (input: {
         requestState: reRead.request.mergeableState ?? "unknown",
       },
     });
+  };
+
+  /**
+   * The definite-refusal gate (GH-493 API-03): a parsed 4xx response is a
+   * definite provider refusal, except the two credential/auth conditions that
+   * keep their delivered identities. Every other failure arm is either a
+   * credential/auth condition or (via the production seam) an indeterminate
+   * landing that arrives as `ok: true, requestState: "unknown"`.
+   */
+  const isDefiniteLandingRefusal = (landed: {
+    readonly code: string;
+    readonly httpStatus?: number;
+  }): boolean =>
+    landed.httpStatus !== undefined &&
+    landed.httpStatus >= 400 &&
+    landed.httpStatus < 500 &&
+    landed.code !== "provider.auth.rejected" &&
+    landed.code !== "config.credential.missing";
+
+  const classifyNotMergeable = async (
+    request: DeliveryRequest,
+  ): Promise<MergeTransactionOutcome> => {
+    const subject = landingSubjectOrRefusal(request);
+    if (!subject.ok) return subject.outcome;
+    const landed = await ports.land(landingInputOf(request, subject.subject));
+    if (landed.ok) {
+      return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
+    }
+    if (
+      landed.code === "config.credential.missing" ||
+      landed.code === "provider.auth.rejected"
+    ) {
+      return refused(changeRef, landingFaultFailure(landed.code, landed.credential));
+    }
+    return classifyRefusedLanding(request);
   };
 
   const decide = async (request: DeliveryRequest): Promise<MergeTransactionOutcome> => {
