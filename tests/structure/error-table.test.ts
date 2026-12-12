@@ -3661,7 +3661,7 @@ describe("TC-HARNESS-035 GH-335 harness refusal identities", () => {
   const GH335_ROWS: readonly (readonly [string, string, string])[] = [
     [
       "harness.version.unsupported",
-      "Install or select a harness line inside the declared supported window, then retry the dispatch.",
+      "Declare harness.versionWindow in the repository-local configuration overlay, or install a harness line inside the effective window, then retry the dispatch.",
       "The installed harness version is outside the supported window.",
     ],
     [

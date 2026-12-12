@@ -443,6 +443,7 @@ import {
   ECONOMICS_RESTART_SCHEMA_ID,
   type ExternalSystemInstance,
   HARNESS_KINDS,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -1993,15 +1994,27 @@ export type ProductionHarnessFacts = {
   readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
 
+/** The exact operator edit the outside refusal names (GH-480; TDR-0091). */
+const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE =
+  'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
+
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
 export const harnessFactsRefusal = (
   facts: ProductionHarnessFacts,
 ): ProductionHarnessRefusal | undefined => {
   if (facts.versionVerdict === "outside") {
+    // One line, each caller-supplied value bounded by the delivered rule; the
+    // effective minors are already grammar-bounded by the configuration
+    // resolver (at most 16 entries of at most 7 characters).
+    const minors = (facts.versionWindow ?? HARNESS_SUPPORTED_VERSION_WINDOW.minors).join(", ");
     return {
       kind: "harness",
       code: "harness.version.unsupported",
-      summary: `observed harness version ${facts.observedVersion ?? "unknown"} is outside the supported window`,
+      summary: `observed harness version ${boundedSummaryValue(
+        facts.observedVersion ?? "unknown",
+      )} is outside harness.versionWindow [${minors}]; declare harness.versionWindow in the repository-local configuration overlay, e.g. ${boundedSummaryValue(
+        HARNESS_VERSION_WINDOW_EDIT_EXAMPLE,
+      )}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
