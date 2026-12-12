@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
-revision: 7
+revision: 8
 generatedBy: "contract set@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
@@ -163,6 +163,10 @@ work:
         - "tests/behaviour/merge-classification.test.ts"
         - {path: "tests/behaviour/merge-reland.test.ts", edit: "add"}
         - "doc/changes/2026-12/2026-12-12--GH-493--merge-reland-and-convergence-replay/chg-GH-493-pm-notes.yaml"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/merge-refusal-rows.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Parse the gh --include status block on a non-zero child exit so a parsed 4xx status and body return as a ProviderResponse instead of throwing; an over-bound, unparsable or absent status block still throws as today. Add the transport case to the existing transport suite and report the run as step evidence."
@@ -208,6 +212,9 @@ work:
         - {path: "tests/behaviour/merge-replay-identity.test.ts", edit: "add"}
         - "tests/behaviour/merge-production-composition.test.ts"
         - "tests/behaviour/merge-convergence.test.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/behaviour/merge-landing.test.ts"
+        - "tests/structure/merge-contract.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Declare --reland in the merge command flag set and thread a reland input into runMergeTransaction; replace the single recorded-transaction short-circuit with the ordered rule: a recorded merged transaction replays; a recorded landing-unverified proceeds only when reland is true; reland with no landing-unverified record refuses merge.transaction-aborted with a closed detail token."
@@ -250,6 +257,7 @@ work:
         - {path: "tests/behaviour/verify-gates-head-binding.test.ts", edit: "add"}
         - {path: "tests/behaviour/merge-ledger-append-concurrency.test.ts", edit: "add"}
         - "tests/behaviour/verify-gates-persistence.test.ts"
+        - "tests/structure/merge-suite-obligations.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Bind the appended single-target gate-verification record head to the resolved single-request detail asserted full-hex source head when it resolves, falling back to the local checkout head; the existing CI read already uses the asserted source head."
