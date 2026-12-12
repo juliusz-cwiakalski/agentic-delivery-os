@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
@@ -111,7 +111,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Order delivery by declared-path overlap and expose the read"
+      title: "Deliver the declared-path overlap order and expose the read"
       goal: "The pure order computation, the queue plan --overlap read, its payload and human render are delivered, and the order agrees with the delivered declared-scope admission."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
