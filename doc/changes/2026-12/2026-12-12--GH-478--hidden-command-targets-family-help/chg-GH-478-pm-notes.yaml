@@ -1,0 +1,116 @@
+change_id: GH-478
+title: "Hidden command targets absent from family help (brief change, step handover, lint change, lint --open-items, spend change, state migrate)"
+branch: feat/GH-478/hidden-command-targets-family-help
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+notes:
+  - text: >-
+      Intake 2026-12-12. Ticket GH-478 read from GitHub; milestone M6:
+      Efficient change delivery attached; branch
+      feat/GH-478/hidden-command-targets-family-help created from the
+      main-tools tip 5ef1c1c66 in the dedicated worktree. Scope is the six
+      named targets only: their family help usage/options/examples, their
+      family reference pages where the target or its envelope is missing, and a
+      mechanism test. No behavior change to any command; discoverability only.
+      No authority, permission, merge-policy or decision-policy change; no
+      other ticket is absorbed.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Contract authored and classified (2026-12-12). @contract-author wrote
+      revision 3 (8 criteria, 8 proof obligations, 6 tests, 15 verified facts,
+      6 decisions plus 3 open questions with defaults, 4 phases / 9 steps, 7
+      commands) through contract set, lint change GH-478 verdict=pass (reached
+      measures, warnings only), preflight GH-478 verdict=pass (7 checks, 0
+      misses; typed-block skipped because the tracker read was unreadable at
+      that moment) and plan validate verdict=valid tier=full. The author
+      corrected the intake's flag set: .changeset/** is an irreversible surface
+      in the merge-base surface map, so the changeset path requires
+      irreversible beside thin-coverage (packages/cli/src/help.ts). The PM
+      confirmed exactly thin-coverage (pm) and irreversible (owner) and did not
+      confirm the history-derived data/security/contract/first-of-a-kind/
+      protected-path proposals, which belong to GH-486/GH-437/GH-489 scopes and
+      to surfaces this diff does not touch. The owner gate was published with
+      blockers publish owner-gate (open item 1, owner, no default): the PM
+      records the classification, the owner's answer is still the signature
+      that releases the merge. The author's deviations are accepted as
+      recorded: spend change uses --by (not --breakdown), the changeset moved
+      to PH-04 so the final phase declares the release obligation, and the two
+      `bun run scripts/checks/...` invocations are cited through their suites
+      because the command-policy allowlist matches exact token prefixes.
+    type: decision
+    date: "2026-12-12"
+  - text: >-
+      Fold intake and preflight (2026-12-12). The fold initially read
+      ticketBound=unknown because the CLI reads a GITHUB_TOKEN source key while
+      this host authenticates gh through its keyring; running the fold with
+      GITHUB_TOKEN="$(gh auth token)" made the tracker observation readable and
+      both intake guards met. workflow next then recorded intake, contract and
+      preflight in order. Two completion appends hit state.lock.busy under the
+      three parallel lanes (GH-472, GH-478, GH-493) and succeeded on retry with
+      --wait-ms 120000; nothing was lost and no event was hand-edited. This is
+      recorded as environment evidence, not a defect in this change.
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Readiness round 1: NOT_READY (2026-12-12, iteration 1, verdict fail). The
+      pre-code reader recorded one material finding and four useful findings in
+      readiness-review/readiness-iter-1.md. RFIND-01 (material, coverage) is
+      the gate defect: AC-01 demands the flags each target requires, but
+      PROOF-01/TC-01 asserted only the target phrase, and `state migrate`
+      already appears in the base help, so PROOF-01's expectedOnBase=red was
+      false for that row. RFIND-02 (the mutation tempRoot copies only M1/M2/M4),
+      RFIND-03 (PH-04 leaves the component and fixture spec rows narrower),
+      RFIND-04 (the changeset is a fixed five-package group), RFIND-05 (the
+      check must select the exact family entry, not every entry whose path[0]
+      matches, or the [brief, change] sub-entry satisfies `brief change` on
+      base). The fold was reopened to contract with RFIND-01; round 2 is earned
+      (material_findings=1, ceiling 3).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Readiness round 2: NOT_READY (2026-12-12, iteration 2, verdict fail).
+      @contract-author revised to revision 10 addressing RFIND-01..05 (per-row
+      `requires` tokens, M6 temp root, four spec rows, five-package changeset,
+      exact-entry selection) and both gates stayed green. The targeted re-read
+      verified RFIND-02..05 and recorded RFIND-06 (material, contract,
+      route=contract-author): the `state` help entry's joined usage already
+      carries `state migrate`, `--dry-run` and `--from-file`, so a `requires`
+      check over usage+options+examples leaves that row green on base and
+      cannot gate the missing option declarations. The fold was reopened to
+      contract with RFIND-06; round 3 is the last earned round (ceiling 3).
+    type: info
+    date: "2026-12-12"
+  - text: >-
+      Readiness round 3: NOT_READY (2026-12-12, iteration 3, verdict fail).
+      @contract-author revised to revision 18 with the option-token semantics
+      (requires tokens must be declared options; a usage line never satisfies
+      them) and per-row base redness. Round 3 verified RFIND-01 and resolved
+      RFIND-06, then raised RFIND-07 (material, contract, route=contract-author):
+      PH-01-S02 adds the spend change usage line and example but declares no
+      `--by` option, so the spend row would stay red under the option-token
+      rule. The finding is a plan-text omission, not a design change. The fold
+      was reopened to contract with RFIND-07 (commit 9693ea5d). The PM will
+      raise the reader ceiling for exactly one more targeted round with a
+      recorded reason, because the third round closed on a mechanical plan-text
+      gap and the fix is a one-line option declaration; this is recorded rather
+      than silently skipped.
+    type: decision
+    date: "2026-12-12"
+  - text: >-
+      Readiness round 4: READY (2026-12-12, iteration 4, verdict pass). The
+      scoped round verified the three-line revision 19 delta and RFIND-07 was
+      resolved and closed. Two fold defects were observed and are recorded as
+      tool limits, not bypassed: (a) `review rounds allowed ... --allow` writes
+      the raise, but the reader fold never folds a recorded raise, so the same
+      command still answers allowed=no and round_earned=no on the verdict; the
+      raise is evidenced in its own commit and event; (b) findings verified in
+      an earlier round stay `raised` in the typed store, so the material two
+      (RFIND-01, RFIND-06) kept noMaterialFinding false even though round 3
+      verified them; they and the four useful findings were resolved through
+      the typed `review finding resolve` and closed by replaying the idempotent
+      round-4 pass verdict. Every finding is settled and the definition of done
+      reads met. The fold then recorded pre_code_read and admission into
+      delivery with a green preflight on the current base.
+    type: info
+    date: "2026-12-12"
