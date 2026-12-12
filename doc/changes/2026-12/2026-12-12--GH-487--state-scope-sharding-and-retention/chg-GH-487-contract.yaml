@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 21
+revision: 22
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -184,6 +184,13 @@ proofs:
     - {id: "TC-14", path: "tests/behaviour/state-shard-service-guarantees.test.ts", case: "the delivered service guarantees hold per shard"}
     - {id: "TC-15", path: "tests/structure/state-shard-scope-boundaries.test.ts", case: "out-of-scope behaviours, packages and policies are unchanged"}
     - {id: "TC-16", path: "tests/checks/state-shard-spec-current-truth.test.ts", case: "the reconciled pages state the delivered shard, archive, verify, restore and split behaviour"}
+    - {id: "TC-17", path: "tests/structure/state-shard-document-routing.test.ts", case: "every document family routes to its shard and an unknown family is refused"}
+    - {id: "TC-18", path: "tests/behaviour/state-shard-verify-selector.test.ts", case: "verify selects all, group or one canonical change shard and refuses an invalid selector"}
+    - {id: "TC-19", path: "tests/behaviour/state-shard-canonical-key.test.ts", case: "case variants and a member ref resolve one canonical shard key"}
+    - {id: "TC-20", path: "tests/behaviour/state-shard-seal-boundary.test.ts", case: "the seal-versus-frame boundary never crosses mid-record and refuses an over-bound line"}
+    - {id: "TC-21", path: "tests/behaviour/state-shard-closeout-reopen.test.ts", case: "closeout closes, reopen un-closes and a second closeout seals again"}
+    - {id: "TC-22", path: "tests/behaviour/state-split-dual-run.test.ts", case: "the dual-run gate requires zero divergence before cutover"}
+    - {id: "TC-23", path: "tests/behaviour/state-service-pre-shard-client.test.ts", case: "a selector-less change-scoped append is refused, not landed in the group store"}
 work:
   phases:
     - id: "PH-01"
