@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 17
-generatedBy: "contract set@0.1.0"
+revision: 18
+generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -140,8 +140,8 @@ decisions:
    why: "The ticket says live/queued, but a queued candidate has no admitted lane and its plan may not yet exist; reading it would reintroduce the orphan-queue block, and the claim-time fence re-check makes the exclusion safe.", consequences: ["The ticket wording is satisfied at claim time", "The orphan-lease reconcile keeps entries truthful", "No queue-time scope read or admission rule is added"], status: "accepted"}
   - {id: "DEC-15", question: "How are the data acceptance-first and thin-coverage characterization add-ons met?", choice: "An acceptance-author phase precedes every coder phase and authors the red proof tests for AC-01 to AC-06 and AC-08 as one set; each coder phase opens with a characterization step that runs the existing suites green before modifying the thin layers.",
    why: "The data flag requires PH-05 tests written first and the thin-coverage flag requires characterization first; the contract declares both as scheduled phases and steps, not as prose.", consequences: ["The coder phases make the authored-red set green and never re-add its paths", "The characterization steps pin the pre-change fence, cap and sync assertions before the change", "The final coder phase proves the current truth and records the release, and the doc-syncer phase owns documentation only"], status: "accepted"}
-  - {id: "DEC-16", question: "How are the new proof tests run when preflight executes every cited command?", choice: "Preflight cites only existing fast suites; the new proof files, the admission parity test and the new current-truth test are run at phase end and DoD through the declared proof-all command, which is defined in work.commands and deliberately not cited in a preflight slot.",
-   why: "Preflight executes every cited command on the base, before the new files exist, so citing them would make preflight unrunnable; naming proof-all keeps the DoD run declared and reproducible without a false preflight pass.", consequences: ["The spec-current-truth phase cites the existing state-spec-current-truth suite and runs spec-truth-new at phase end", "The verify-citation-budget note states the same rule", "A DoD run of proof-all is required evidence for PROOF-01 to PROOF-08"], status: "accepted"}
+  - {id: "DEC-16", question: "How are the new proof tests run when preflight executes every cited command?", choice: "Preflight executes every declared work command on the base, cited or not, so the new proof files are not declared as commands. Phase and step verifies cite only existing fast suites; the new proof files are run at phase end and DoD with the inline bun test argv named in PH-06 and in DEC-16, after the files exist.",
+   why: "A command defined for a file that does not exist yet makes preflight refuse, so the DoD run is declared inline and the preflight slots stay runnable before delivery; naming the exact argv keeps the DoD run reproducible without a false preflight pass.", consequences: ["The spec-current-truth phase cites the existing state-spec-current-truth suite and runs the new lane-admission-spec-current-truth test inline at phase end", "The verify-citation-budget note states the same rule", "A DoD run of the inline proof argv is required evidence for PROOF-01 to PROOF-08"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should the per-capsule events.jsonl.lock gain staleness detection or a recovery verb?",
    default: "Leave it unchanged in GH-472 and raise a separate follow-up change for the capsule lock; the state fence is the delivered scope."}
