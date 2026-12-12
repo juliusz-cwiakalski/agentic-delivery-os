@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 4
-generatedBy: "contract classify@0.1.0"
+revision: 5
+generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
 changeType: "feat"
@@ -336,7 +336,6 @@ work:
         - "doc/spec/features/feature-resident-daemon.md"
         - "doc/spec/nonfunctional.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - "doc/guides/change-lifecycle.md"
         - "doc/decisions/TDR-0091-state-sharding-and-retention.md"
         - "doc/decisions/00-index.md"
         - "doc/decisions/00-register.md"
@@ -348,7 +347,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the state-layer, resident-daemon, nonfunctional and state-command pages and the lifecycle guide with the delivered shard, archive, verify, restore and split behaviour, replacing the delivered one-shard boundary sentence"
+          action: "Reconcile the state-layer, resident-daemon, nonfunctional and state-command pages with the delivered shard, archive, verify, restore and split behaviour, replacing the delivered one-shard boundary sentence"
           verify: [{gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
         - id: "PH-05-S02"
           action: "Confirm the register's State schema row and the index row name TDR-0091 as a scoped successor with its anchors and that TDR-0090 is unedited, Proposed and superseded by nothing, and record the owner acceptance only when the owner states it at the pull-request review"
