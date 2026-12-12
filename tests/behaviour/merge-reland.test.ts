@@ -58,9 +58,7 @@ describe("TC-03 a definite 4xx refusal appends no transaction and the synced bra
         }),
       );
       harness.setCheckRuns({ ...baseCheckRuns(), sha: SECOND_HEAD });
-      harness.seedVerification(
-        verificationRecord({ headSha: SECOND_HEAD, verifiedAt: isoAt(0) }),
-      );
+      harness.seedVerification(verificationRecord({ headSha: SECOND_HEAD, verifiedAt: isoAt(0) }));
       landedOutcome = {
         ok: true,
         requestState: "merged",

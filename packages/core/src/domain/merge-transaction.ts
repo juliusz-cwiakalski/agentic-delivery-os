@@ -2008,10 +2008,7 @@ export const runMergeTransaction = async (input: {
     if (landed.ok) {
       return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
     }
-    if (
-      landed.code === "config.credential.missing" ||
-      landed.code === "provider.auth.rejected"
-    ) {
+    if (landed.code === "config.credential.missing" || landed.code === "provider.auth.rejected") {
       return refused(changeRef, landingFaultFailure(landed.code, landed.credential));
     }
     return classifyRefusedLanding(request);

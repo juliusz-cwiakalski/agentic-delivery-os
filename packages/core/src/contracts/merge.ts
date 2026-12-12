@@ -433,9 +433,7 @@ export const MERGE_MERGED_READ_FALLBACK_LIMIT = 20 as const;
  * a definite provider refusal (401/403 keep their separate credential identity
  * at the seam); every other class is an indeterminate landing.
  */
-export const mergeLandingStatusClass = (
-  status: number | undefined,
-): MergeLandingStatusClass =>
+export const mergeLandingStatusClass = (status: number | undefined): MergeLandingStatusClass =>
   status !== undefined && status >= 400 && status < 500 ? "definite" : "indeterminate";
 
 /** The declared `merge.gate.<gate-id>.failed` family prefix (DEC-7, NFR-8). */
