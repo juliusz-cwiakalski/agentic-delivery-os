@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
-revision: 4
+revision: 5
 generatedBy: "contract add@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
@@ -122,7 +122,7 @@ proofs:
     - {id: "TC-04", path: "tests/behaviour/provider-policy-adoption.test.ts", case: "the control checkout with both config files present emits no prior-identity-fallback line and its policy decision is unchanged"}
     - {id: "TC-05", path: "tests/behaviour/prior-identity-config-fallback.test.ts", case: "prior-read: the delivered acquisition reads the prior file and emits exactly one config-read line"}
     - {id: "TC-06", path: "tests/behaviour/prior-identity-state-fallback.test.ts", case: "prior-root: the prior default root serves and exactly one state-read line is emitted"}
-    - {id: "TC-07", path: "tests/behaviour/prior-identity-notice.test.ts", case: "old-only: exactly one config-read and one state-read line, each one LF-terminated stderr line, clean stdout, and machine data equal to the current-only arm"}
+    - {id: "TC-07", path: "tests/behaviour/prior-identity-notice.test.ts", case: "old-only: exactly one config-read and one state-read line, each one LF-terminated stderr line, clean stdout, and machine data equal to the same tree's silent current-wins run with a fixed composition clock"}
     - {id: "TC-08", path: "tests/behaviour/entrypoint-two-bins.test.ts", case: "alias-baseline: the delivery-os alias emits no prior-identity-fallback line with a prior artifact present and its stdout and exit code match the baseline"}
     - {id: "TC-09", path: "tests/behaviour/prior-identity-notice.test.ts", case: "text-contract: the reason vocabulary is closed to config-read, state-read and override-read"}
     - {id: "TC-10", path: "tests/checks/doc-conformance.test.ts", case: "the configuration and projects pages state the read-only reporting rule and carry none of the retired tokens"}
