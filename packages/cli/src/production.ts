@@ -4959,10 +4959,39 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { mergeCommitSha: landed.value.mergeCommitSha }),
         };
       }
-      if (landed.code === "provider.payload.invalid" && landed.httpStatus === undefined) {
+      const credential = mergeCredentialFacts(landed);
+      if (landed.code === "config.credential.missing") {
+        return {
+          ok: false as const,
+          code: "config.credential.missing",
+          ...(credential === undefined ? {} : { credential }),
+        };
+      }
+      if (landed.code === "provider.payload.invalid") {
+        const status = landed.httpStatus;
+        if (status === 401 || status === 403) {
+          return {
+            ok: false as const,
+            code: "provider.auth.rejected",
+            ...(credential === undefined ? {} : { credential }),
+          };
+        }
+        if (status !== undefined && status >= 400 && status < 500) {
+          // A parsed 4xx is a definite provider refusal: the status-classed
+          // answer the merge transaction classifies through its one bounded
+          // post-refusal re-read.
+          return {
+            ok: false as const,
+            code: "provider.payload.invalid",
+            httpStatus: status,
+            ...(credential === undefined ? {} : { credential }),
+          };
+        }
+        // No status, a 2xx without merged truth, or a 5xx is an indeterminate
+        // landing: the write may have fired, so the transaction records the
+        // attempt as landing-unverified rather than asserting a refusal.
         return { ok: true as const, requestState: "unknown" };
       }
-      const credential = mergeCredentialFacts(landed);
       return {
         ok: false as const,
         code: mergeReadCodeOf(landed),

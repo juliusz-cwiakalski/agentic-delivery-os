@@ -991,6 +991,11 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
       ) {
         const observed = await landed();
         if (observed.ok) return observed;
+        // The provider says the request is already merged, but the read-back did
+        // not observe merged truth. That is an indeterminate landing (the write
+        // may have fired), never a definite refusal: return no status so the
+        // composition classifies it as unknown rather than a 4xx.
+        return providerPayloadFailure("GitHub landing read-back did not observe merged truth");
       }
       return providerPayloadFailure(
         `GitHub landing returned HTTP ${response.status}`,

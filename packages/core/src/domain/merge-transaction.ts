@@ -218,6 +218,14 @@ export type MergeLandResult =
       readonly code: string;
       /** The resolved credential facts when the fault is a credential condition. */
       readonly credential?: MergeCredentialFacts;
+      /**
+       * The HTTP status of a parsed provider response when the landing was
+       * refused by a definite status class (a 4xx). A failure without it is
+       * either a credential/auth condition or an indeterminate landing (no
+       * status, a timeout, a 5xx, an unparsable body, a 2xx without merged
+       * truth, or a failed already-merged read-back).
+       */
+      readonly httpStatus?: number;
     };
 
 /** Every I/O and time seam the transaction consumes. */
