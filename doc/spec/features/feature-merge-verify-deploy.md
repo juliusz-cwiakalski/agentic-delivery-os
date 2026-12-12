@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-07
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
-summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, and the merge.* / verify.deploy.* error identities."
+summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -125,6 +125,19 @@ attempts, zero local squash, and zero fallback — capability honesty instead of
 silent local path. A re-run over a request already recorded as landed replays
 `merged` with the recorded identity and performs no second landing call.
 
+**Landing releases the ref's peak-window park.** After a `merged` outcome — a
+fresh landing or a replay — the command calls one typed queue act that releases
+the landed ref's standing `peak-window` park records only: one released record
+per occupying `peak-window` park, appended under one fence, and a second call
+finds no occupancy and is a no-op. A ref with no standing `peak-window` park
+writes nothing, and a dry run or a refused merge writes nothing. An `owner-hold`
+or `liveness-stall` park is never released here — it keeps its own writer and is
+left byte-unchanged — so the merge adds no second writer and changes no merge
+authority or policy. A released record evaluates as no park, so a later
+`dispatch resume <ref>` is not refused `dispatch.resume-parked`, and the
+projection emits the `park-edge` only, never a fabricated `resumed`
+([Provider Peak Pausing](feature-peak-pausing.md), [Scheduling Engine](feature-scheduling-engine.md)). The merge transaction's own ports and first-failure gate read are unchanged; the release is one optional act the command performs at its edge.
+
 The local squash landing and the local rebase-refresh remain declared,
 seam-level-tested git capabilities with no composed caller: nothing in the
 coordinator, daemon, dispatch, closeout, or merge path invokes them, and a
@@ -147,7 +160,7 @@ delivered deletion: return the checkout to the base, then delete.
 
 | Invocation | Outcome |
 |---|---|
-| `merge <ref>` | Land one delivery request through the provider-side landing call at the verified head; `result=merged` with `squash=` carrying the provider's merge commit on success. |
+| `merge <ref>` | Land one delivery request through the provider-side landing call at the verified head; `result=merged` with `squash=` carrying the provider's merge commit on success, and the landed ref's standing `peak-window` park released. |
 | `merge <ref> --dry-run` | Evaluate the merge-applicable set, append one verification record, land nothing: no waiver record, no transaction record, no git mutation, never `result=merged`/`squash=`. |
 | `merge <ref> --waive <gate-id> --waived-by <principal>` | Declare an override; the authorizer is verified before any record or mutation. |
 | `verify deploy <ref>` | Read the deploy-job trace once and render `verdict=verified|unknown|failed`. |

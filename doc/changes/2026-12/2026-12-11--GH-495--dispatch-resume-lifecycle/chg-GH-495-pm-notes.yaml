@@ -449,3 +449,18 @@ notes:
       lease renewals; no attempt lost work.
     type: retro
     date: "2026-12-12"
+  - text: >-
+      PH-04 phase commit d8b3ad5e684b6bc3c281ff581906b081c7572092, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-04` refused
+      `commit.commitlint-failed` on the derived subject `chore(GH-495): Release
+      a landed ref's standing park; AC-06: ...`: sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids while the
+      phase-title rule requires a capitalized first word (the same contradiction
+      PH-01, PH-02, PH-03 and GH-473 recorded). The phase landed through
+      `jaiship commit GH-495 --phase delivery` on the first attempt
+      (`messageSource: template`, `atomic: true`, only the pm-notes file staged,
+      the ledger transition `delivery/noOp: true`). This note is left for the
+      PH-05 phase commit to carry.
+    type: retro
+    date: "2026-12-12"
