@@ -1698,3 +1698,94 @@ describe("TC-07 the convergence replay reads by delivery-request identity", () =
     }
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-493 RFIND-05 — a definite 4xx landing stays definite through the seam    */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-493 RFIND-05 a definite 4xx landing through the shipped mergeLanding seam", () => {
+  test("a 409 on PUT /pulls/<n>/merge refuses merge.sync-required behind-unconfirmed, appends no transaction, and issues exactly one landing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-definite-4xx" });
+    try {
+      // Seed the freshness precondition with the dry run (which lands nothing),
+      // then make the provider answer a definite 4xx on the landing call. The 409
+      // body is a non-"already merged" message, so the adapter carries the status
+      // to the production seam instead of taking the already-merged read-back.
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      const landingsBefore = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      ).length;
+      expect(landingsBefore).toBe(0);
+      harness.setReply((url) =>
+        url.endsWith("/merge")
+          ? { status: 409, body: { message: "Head branch is not up to date" } }
+          : harness.defaultReply(url),
+      );
+
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      const error = envelopeOf(run).error ?? {};
+      expect(error.code).toBe("merge.sync-required");
+      const summary = String(error.summary ?? "");
+      expect(summary).toContain("evidence=behind-unconfirmed");
+      // A definite refusal is never the indeterminate GH-493 terminal state and
+      // never the declared provider outage identity: dropping httpStatus at the
+      // seam would make this a landing-unverified, which these assertions catch.
+      expect(error.code).not.toBe("merge.landing-unverified");
+      expect(error.code).not.toBe("provider.outage");
+
+      // Exactly one landing reached the transport, at the verified head, and no
+      // transaction was appended for the definite refusal.
+      const landings = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      );
+      expect(landings).toHaveLength(1);
+      expect(landings[0]?.body ?? "").toContain(harness.headSha);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("a control: a 2xx landing without merged truth records exactly one landing-unverified transaction", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-indeterminate-2xx" });
+    try {
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      // A 2xx that does not assert merged truth is the indeterminate landing: the
+      // write may have fired, so exactly one landing-unverified record is
+      // appended and the run refuses merge.landing-unverified.
+      harness.setReply((url) =>
+        url.endsWith("/merge")
+          ? { status: 200, body: { merged: false } }
+          : harness.defaultReply(url),
+      );
+
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(2);
+      const error = envelopeOf(run).error ?? {};
+      expect(error.code).toBe("merge.landing-unverified");
+
+      const landings = harness.transportRequests.filter((request) =>
+        request.url.endsWith("/merge"),
+      );
+      expect(landings).toHaveLength(1);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok).toBe(true);
+      if (!transactions.ok) return;
+      expect(transactions.records).toHaveLength(1);
+      expect(transactions.records[0]?.result).toBe("landing-unverified");
+      expect(transactions.records[0]?.deliveryRequest).toBe("301");
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+});
