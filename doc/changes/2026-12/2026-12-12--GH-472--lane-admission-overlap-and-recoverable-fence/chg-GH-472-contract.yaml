@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -219,7 +219,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Remediate a failed dispatch's worktree and reconcile orphan leases"
-      goal: "A dispatch that fails after provisioning removes the fresh worktree it created and a retry can proceed, and a lease whose ref has no queue entry is released through the queue family."
+      goal: "A dispatch that fails after provisioning removes the fresh worktree it created and a retry can proceed, a lease whose ref has no queue entry is released through the queue family, and the observed host fence and orphan leases are cleared with recorded evidence."
       criteria: ["AC-05", "AC-06"]
       paths:
         - "packages/core/src/app/dispatch.ts"
@@ -257,6 +257,9 @@ work:
             - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
             - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
           verify: [{cite: "worktree"}, {cite: "reconcile"}]
+        - id: "PH-03-S04"
+          action: "Run the delivered state fence status/recover and queue reconcile --leases against the observed host, and record the before/after output as a pm-notes notes entry; no event is hand-edited."
+          verify: [{cite: "reconcile"}]
       verify: [{cite: "worktree"}, {cite: "reconcile"}, {cite: "lease"}]
       dependsOn: ["PH-02"]
       handover:
@@ -264,7 +267,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the current truth and release the change"
-      goal: "The state, dispatch, queue and config specifications and the state and queue command pages state the delivered behavior, the release note is recorded, and the observed host fence and orphan leases are cleared through the delivered verbs with evidence."
+      goal: "The state, dispatch, queue and config specifications and the state and queue command pages state the delivered behavior, and the release note is recorded."
       criteria: ["AC-07"]
       paths:
         - "doc/spec/features/feature-state-layer.md"
@@ -288,9 +291,6 @@ work:
             - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
             - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
           verify: [{cite: "spec-truth"}]
-        - id: "PH-04-S03"
-          action: "Run the delivered state fence status/recover and queue reconcile --leases against the observed host, and record the before/after output as a pm-notes notes entry; no event is hand-edited."
-          verify: [{cite: "reconcile"}]
       verify: [{cite: "help"}, {cite: "spec-truth"}]
       dependsOn: ["PH-03"]
       handover:
