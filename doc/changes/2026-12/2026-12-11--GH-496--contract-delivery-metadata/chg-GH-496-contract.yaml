@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
-revision: 8
+revision: 9
 generatedBy: "contract set@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
@@ -27,6 +27,9 @@ goal:
     - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
     - "doc/planning/concepts/structured-change-artifacts/03-schemas.md"
     - ".ai/agent/pr-instructions.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+    - "doc/overview/glossary.md"
+    - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
   scope:
     in:
       - "Three optional header keys inside change.contract.v1: changeType, deliveryRequest {title, description} and squash {commitTitle, commitMessage}, with the declared dependency pair and the derived defaults."
@@ -328,6 +331,10 @@ work:
         - "doc/spec/features/feature-adapter-ports.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
         - "doc/planning/concepts/structured-change-artifacts/03-schemas.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+        - "doc/overview/glossary.md"
+        - "doc/quality/test-specs/test-spec-merge-verify-deploy.md"
+        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "State the three header keys, the creation rule, the adoption rule for a contract created before this change, the dependency pair, the bounds and the type-to-prefix agreement on the contract page and the artifact-model page."
@@ -337,6 +344,9 @@ work:
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-06-S03"
           action: "State the pull-request description and title read on the quality-gates-and-PR page, the added payload key on the capsule and write-transaction pages, and the merge's evaluation of the provider-asserted title beside the declared values on the adapter-ports page."
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-06-S04"
+          action: "Reconcile the three stale pages the reconciliation found (the m1 merge reference, the glossary entry, the merge test spec) to the declared derivation order, both new refusals and the compatibility path, and move the two doc-conformance count pins to 206 / 205 / 79."
           verify: [{gate: "doc-distribution-guard"}]
       verify: [{gate: "doc-distribution-guard"}]
       dependsOn: ["PH-01", "PH-03", "PH-04", "PH-05"]
