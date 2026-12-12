@@ -1,0 +1,42 @@
+change_id: GH-472
+title: "Lane admission by declared-path overlap, and a short recoverable state fence"
+branch: feat/GH-472/lane-admission-overlap-and-recoverable-fence
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-472 is OPEN, labels `change`, milestone `M6: Efficient change delivery` (number 7). No change folder existed. Branch feat/GH-472/lane-admission-overlap-and-recoverable-fence created from the owner-named base 8369446ef (the O(1) state-store hot path, GH-486); the actual main-tools tip c3d658ed7 (GH-489, #501) is deliberately NOT the base per the owner's instruction and its exclusion list. Worktree was clean before branching."
+    type: info
+    date: "2026-12-12"
+  - text: "Tooling note. The local node_modules/.bin/jaiship loaded a stale dist from the newer GH-489 build and failed with a missing STATE_PROTOCOL_OFFERED_VERSIONS export against the 8369446 source. Fixed by running the repository's own pre-test build (pnpm build), which rebuilt dist at the branch base; git status stayed clean afterward. The local jaiship now reports build dev and answers state --help."
+    type: info
+    date: "2026-12-12"
+  - text: "Ticket scope (owner, 2026-12-08 and 2026-12-10 comments). One ticket keeps the scheduling concern: admission by declared paths, batched fence acquisitions, and a short recoverable state section. The state-store hot path was split out and is already landed at the base (GH-486: O(1) tail-read append and size-fresh indexed reads; the fence acquire already has the bounded in-process wait with jitter and --wait-ms/--no-wait). A third split (scope and retention: per-repo shards, workspaceId, compaction, TDR) is out of scope here. The 'clean the currently observed holderless fence and queue orphan leases' is an operational acceptance item."
+    type: info
+    date: "2026-12-12"
+  - text: "Observed symptoms to reproduce (ticket + GH-436/GH-437/GH-378/GH-410/GH-402 evidence): (a) a holderless state fence was held about 20 minutes with roughly 40 refused writes, and recoverFence is reachable only from the supervisor/coordinator loops, not a CLI verb; (b) the queue serializes any new claim while any live lane holds the project-wide repository lease (queue.lease-conflict), so only one prep lane starts at a time; (c) the claim's sync-iteration step refuses queue.sync-budget-exhausted on ANY live ref's consumed sync rather than the requesting ref's; (d) a failed dispatch can leave the lane worktree and a retry refuses the existing path; (e) the queue carries orphan leases from closed refs (queue.entry.unobserved; plan next=0)."
+    type: info
+    date: "2026-12-12"
+  - text: "Scope exclusions (owner): do not absorb #493 (merge re-land), #495 (dispatch lifecycle), #496 (contract metadata), #486/#489 (state service), or #497 (prep wave). No authority, permission, merge-policy or decision-policy change. Two sibling change branches (fix/GH-495, feat/GH-496) are in flight in other worktrees; this change must not depend on them."
+    type: info
+    date: "2026-12-12"
+  - text: "Code-area map (pre-contract exploration). Fence: packages/core/src/state/index.ts acquireFence 1259-1315 (already bounded wait with jitter, options.fenceWaitMs, --wait-ms/--no-wait), recoverFence 1345-1365 (refuses unless held && stale; staleFenceMs default 30_000 at 301), reachable only from coordinator.ts:641, coordinator-loop.ts:428/814, loop-supervisor.ts:442, never a CLI verb. Typed writes (contract/workflow/step/state apply) do NOT take the state fence; they use the per-change lock (change-write-transaction.ts) and a separate per-capsule events.jsonl.lock (adapters/src/file/capsule.ts:167-185, no staleness detection, also reports state.lock.busy). The state fence blocks the state-ledger writers: queue claim, dispatch claim, daemon (app/daemon.ts:179), supervise (app/supervise.ts:796), coordinator, telemetry/registry. Admission: claimQueueLease lane mode queue.ts:2196-2582; step 2 cap 2312-2331 via liveLaneCount/hasRepoExclusiveLease (domain/queue-lease.ts:136-153); default cap 1 (config/catalog.ts:563); lease scopes repo-exclusive|worktree only; no lane-kind/line-A in code. Declared scope is already projectable: domain/contract-scope.ts:181-189, domain/plan-overlap.ts:161-213, CLI resolvePlanRead edge.ts:974-1034 and declaredScopePaths 928-959. Sync budget defect: queue.ts:2355-2366 scans any live ref, not the requesting ref; runLaneSync is already per-ref. Dispatch cleanup: runDispatch provisions at dispatch.ts:1192-1220 and its finally 2885-2890 releases only the lease; only provisionLaneWorktree rollback (production.ts:6204-6220) removes a worktree. Orphan leases: foldActiveLeases keeps a lease until TTL only; reconcileQueueEntries removes entries but never leases; queue release refuses an unobserved ref (queue.entry.unobserved)."
+    type: info
+    date: "2026-12-12"
+  - text: "Base-tip risk recorded for the pr phase. The owner-named base 8369446 is one commit behind the actual origin/main-tools tip c3d658ed7 (GH-489, PR #501, the resident state service). GH-489 touched several files this change also touches (packages/cli/src/commands/state.ts, help.ts, production.ts, commands/index.ts, entrypoint.ts, core/contracts/state.ts and the m6 state command reference page), so the pr-phase sync will forward-merge main-tools into this branch and may conflict in those CLI wiring files. The merge is resolved locally at sync time (additive changes are combined, both verb sets kept); it is a base sync, not a scope absorption: GH-472 implements none of the state-service scope. Recorded here so the pr phase is not surprised."
+    type: info
+    date: "2026-12-12"
+  - text: "Host reproduction of the orphan-lease symptom, read through the typed queue commands: `jaiship queue list` reports entries=39 leases=16 parks=15 degraded=daemon-unreachable and `jaiship queue plan --next 5` reports next=0. Many entries are long-closed refs still held by leases (GH-336/340/351/352/358/359/360/367/368/378). This is the operational cleanup target for acceptance item 6 once the lease reconcile exists; the state fence cleanup will use the delivered recovery verb and is not diagnosed by hand."
+    type: info
+    date: "2026-12-12"
