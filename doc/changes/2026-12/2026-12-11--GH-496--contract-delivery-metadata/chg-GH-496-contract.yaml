@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
 revision: 12
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
 changeType: "feat"
@@ -400,7 +400,7 @@ work:
     - {name: "cmd-definitions", spec: {argv: ["bun", "test", "tests/checks/definition-surface.test.ts", "tests/checks/contract-plugin-current.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "irreversible", "protected-path", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "irreversible", "protected-path", "first-of-a-kind", "data"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The surface map protects .opencode/agents/**, so PH-05's diff raises change.map.protected until protected-path is active with the owner's sign-off.", mitigation: "The PM classifies protected-path before delivery reaches PH-05 and records the owner's answer with blockers answer, and the plan declares the definitions' exact paths."}
