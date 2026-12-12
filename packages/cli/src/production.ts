@@ -38,7 +38,7 @@ import {
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
-import { createNodeServiceEdge, createNodeServiceTransport } from "@delivery-os/adapters/service";
+import { createNodeServiceEdge, createNodeServiceClientTransport, createNodeServiceTransport } from "@delivery-os/adapters/service";
 import {
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
@@ -194,8 +194,11 @@ import {
   computeSpendReport,
   corroborateDelivery,
   createDispatchLogSink,
+  createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
   type DaemonComposition,
   type DeliveredChangeFact,
   type DispatchArtifactFacts,
@@ -357,6 +360,7 @@ import {
   spawnTitleFor,
   stateScopeEnvironmentName,
   stateScopeRoots,
+  stateServiceLockLive,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -500,6 +504,7 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateServiceClientTransportPort,
   type StateStorePort,
   type SupervisorPort,
   TELEMETRY_RUN_ID_UNAVAILABLE,
@@ -1246,6 +1251,13 @@ export type ProductionCompositionFacts = {
    * can instrument reads without changing the state location.
    */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
+  /**
+   * The injected synchronous client transport for the resident state service
+   * (GH-489 API-6). Production builds the local socket bridge; a composition
+   * proof injects an in-process transport so the service/fallback decision is
+   * observable without spawning a service or a child process.
+   */
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
   /**
    * The injected advisory owner-liveness probe (GH-354 API-10, DM-4).
    *
@@ -3079,20 +3091,68 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // Best effort: an unwritable artifact changes no exit code or payload.
       }
     };
-    const openedStore = createStateStore(
-      {
-        level: "local",
-        workspaceId,
-        fenceNamespace: "cli",
-        schemaVersion: STATE_SCHEMA_VERSION,
-        stateDirectory,
-      },
-      productionStateOptions(createNodeStateEdge(), {
-        indexed: indexedInvokingCommand(invocation?.command),
-        ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
-        telemetry: telemetrySink,
-      }),
-    );
+    // GH-489 API-6: the invoking store is service-backed when a live service is
+    // reachable on this shard, the O(1) file path with one warning when no
+    // service is live, `--no-service` forces the file path, and a live lock
+    // whose socket is unreachable is a declared `state.service.unavailable`
+    // refusal that never falls back to a second writer on the same root.
+    const storeIdentity = {
+      level: "local" as const,
+      workspaceId,
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    };
+    const serviceLockPath = `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
+    const serviceSocketPath = `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+    const serviceLockLive =
+      stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+    const serviceClientIdentity = {
+      pid: facts.processId ?? process.pid,
+      processStartMs: nowMs(),
+      buildId: buildTokenOf(injectedBuildIdentity()),
+    };
+    const buildServiceTransport = (): StateServiceClientTransportPort | undefined => {
+      try {
+        return (
+          facts.serviceClientTransport?.() ??
+          createNodeServiceClientTransport({ root: hostRoot, socketPath: serviceSocketPath })
+        );
+      } catch {
+        return undefined;
+      }
+    };
+    let serviceReachable = false;
+    const serviceTransport =
+      serviceLockLive && invocation?.noService !== true ? buildServiceTransport() : undefined;
+    if (serviceTransport !== undefined) {
+      const probe = createStateServiceClient({
+        identity: storeIdentity,
+        transport: serviceTransport,
+        client: serviceClientIdentity,
+      }).probe();
+      serviceReachable = probe !== undefined && probe.root === stateDirectory;
+    }
+    const serviceDecision = decideStateServiceComposition({
+      noService: invocation?.noService === true,
+      lockLive: serviceLockLive,
+      reachable: serviceReachable,
+    });
+    if (serviceDecision.kind === "file") maintenanceWarnings.push(serviceDecision.warning);
+    const openedStore: StateStorePort =
+      serviceDecision.kind === "service" && serviceTransport !== undefined
+        ? createStateServiceClient({
+            identity: storeIdentity,
+            transport: serviceTransport,
+            client: serviceClientIdentity,
+          })
+        : serviceDecision.kind === "unavailable"
+          ? createUnavailableStateStore(storeIdentity)
+          : createStateStore(storeIdentity, productionStateOptions(createNodeStateEdge(), {
+              indexed: indexedInvokingCommand(invocation?.command),
+              ...(invocation?.fenceWaitMs === undefined ? {} : { fenceWaitMs: invocation.fenceWaitMs }),
+              telemetry: telemetrySink,
+            }));
     const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem

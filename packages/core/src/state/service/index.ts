@@ -1,8 +1,8 @@
 /**
  * `@delivery-os/core` state service tier (GH-489): the `state.protocol.v1`
- * codec, the in-memory shard, the group-committed WAL, the single-instance lock
- * and the request router. The socket transport, the resident process and the
- * client are added at the adapters and CLI edges.
+ * codec, the in-memory shard, the group-committed WAL, the single-instance lock,
+ * the request router and the service-backed client. The socket transport and the
+ * resident process are added at the adapters and CLI edges.
  */
 export {
   createStateServiceEngine,
@@ -21,6 +21,18 @@ export {
   stateServiceAvailability,
   stateServiceLockLive,
 } from "./lock.js";
+export {
+  createStateServiceClient,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
+  STATE_SERVICE_ABSENT_WARNING,
+  STATE_SERVICE_AT_SEQ_CODE,
+  STATE_SERVICE_DISABLED_WARNING,
+  STATE_SERVICE_UNAVAILABLE_CODE,
+  type StateServiceClient,
+  type StateServiceClientOptions,
+  type StateServiceStoreDecision,
+} from "./client.js";
 export {
   completeStateServiceHello,
   decodeStateServiceFrame,

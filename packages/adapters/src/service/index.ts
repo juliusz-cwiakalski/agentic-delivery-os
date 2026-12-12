@@ -9,6 +9,8 @@
  */
 export { createNodeServiceEdge } from "./node-service-edge.js";
 export {
+  createNodeServiceClientTransport,
   createNodeServiceTransport,
+  type NodeServiceClientTransportOptions,
   type NodeServiceTransportOptions,
 } from "./transport.js";

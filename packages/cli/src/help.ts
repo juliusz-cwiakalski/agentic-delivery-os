@@ -44,6 +44,7 @@ const GLOBAL_OPTIONS: readonly (readonly [string, string])[] = [
   ["--json", "Emit the machine envelope instead of the human report"],
   ["--verbose", "Add diagnostic detail to human output"],
   ["--pretty", "Indent machine output"],
+  ["--no-service", "Force the offline state file path instead of the resident state service"],
 ];
 
 const STANDARD_EXIT_CODES: readonly (readonly [number, string])[] = [

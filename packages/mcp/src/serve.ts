@@ -36,19 +36,25 @@ import {
   readCheckoutIdentity,
   readRepositoryFacts,
 } from "@delivery-os/adapters/repo";
+import { createNodeServiceClientTransport, createNodeServiceEdge } from "@delivery-os/adapters/service";
 import {
+  createStateServiceClient,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
   deriveWorkflowShape,
   parseContractDocument,
   resolveCloneScope,
   resolveOwnerHoldFact,
   type StateScopeRoots,
   stateScopeRoots,
+  stateServiceLockLive,
   suiteMapReadOfDocument,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   BrandIdentity,
   OwnerHoldFact,
+  StateServiceClientTransportPort,
   StateStorePort,
   WorkflowShape,
 } from "@delivery-os/core/contracts";
@@ -56,6 +62,8 @@ import {
   renderPriorIdentityNotice,
   resolveWorkingNameOverride,
   STATE_SCHEMA_VERSION,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_SOCKET_NAME,
 } from "@delivery-os/core/contracts";
 import { readProviderParkViews } from "@delivery-os/core/provider";
 import {
@@ -326,6 +334,8 @@ export type ServeStateFacts = {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly homeDirectory: string;
+  /** The injected synchronous service transport; production builds the socket bridge. */
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
 };
 
 /** The composed state seam: the store at the project root, the hold at the host root. */
@@ -335,6 +345,8 @@ export type ServeState =
       readonly store: StateStorePort;
       readonly roots: StateScopeRoots;
       readonly readOwnerHold: () => OwnerHoldFact;
+      /** The one fallback warning line, when the file path was chosen. */
+      readonly warning?: string;
     }
   | { readonly ok: false; readonly code: string };
 
@@ -370,16 +382,62 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
   });
   if (!scope.ok) return { ok: false, code: scope.error.code };
   const roots = stateScopeRoots(scope.value);
-  const store = createStateStore(
-    {
-      level: "local",
-      workspaceId: "default",
-      fenceNamespace: "mcp",
-      schemaVersion: STATE_SCHEMA_VERSION,
-      stateDirectory: roots.projectRoot,
-    },
-    productionStateOptions(createNodeStateEdge()),
-  );
+  // GH-489 API-6: the MCP composition makes the same service/fallback decision
+  // as the CLI. A live reachable service routes every read and write through the
+  // service; no live service uses the file path with one warning; a live lock
+  // whose socket is unreachable refuses `state.service.unavailable`.
+  const storeIdentity = {
+    level: "local" as const,
+    workspaceId: "default",
+    fenceNamespace: "mcp",
+    schemaVersion: STATE_SCHEMA_VERSION,
+    stateDirectory: roots.projectRoot,
+  };
+  const serviceLockPath = `${roots.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
+  const serviceSocketPath = `${roots.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+  const serviceLockLive =
+    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceClientIdentity = {
+    pid: process.pid,
+    processStartMs: Math.max(0, Date.now() - Math.floor(process.uptime() * 1000)),
+    buildId: SERVER_VERSION,
+  };
+  const serviceTransport = serviceLockLive
+    ? (() => {
+        try {
+          return (
+            facts.serviceClientTransport?.() ??
+            createNodeServiceClientTransport({ root: roots.hostRoot, socketPath: serviceSocketPath })
+          );
+        } catch {
+          return undefined;
+        }
+      })()
+    : undefined;
+  const probe =
+    serviceTransport === undefined
+      ? undefined
+      : createStateServiceClient({
+          identity: storeIdentity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        }).probe();
+  const decision = decideStateServiceComposition({
+    noService: false,
+    lockLive: serviceLockLive,
+    reachable: probe !== undefined && probe.root === roots.projectRoot,
+  });
+  const store: StateStorePort =
+    decision.kind === "service" && serviceTransport !== undefined
+      ? createStateServiceClient({
+          identity: storeIdentity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        })
+      : decision.kind === "unavailable"
+        ? createUnavailableStateStore(storeIdentity)
+        : createStateStore(storeIdentity, productionStateOptions(createNodeStateEdge()));
+  const warning = decision.kind === "file" ? decision.warning : undefined;
   const readOwnerHold = (): OwnerHoldFact => {
     const marker = readOwnerHoldMarker(
       { storeDirectory: roots.hostRoot },
@@ -392,7 +450,13 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
       marker,
     });
   };
-  return { ok: true, store, roots, readOwnerHold };
+  return {
+    ok: true,
+    store,
+    roots,
+    readOwnerHold,
+    ...(warning === undefined ? {} : { warning }),
+  };
 };
 
 /** The composed serve surface: the state seam plus the callable toolset. */
@@ -456,6 +520,7 @@ const run = async (): Promise<void> => {
     return runLifecycle(configurationOutcome(composed.code), diagnostics);
   })();
   const { toolset } = surface;
+  if (surface.state.warning !== undefined) diagnostics.write(`${surface.state.warning}\n`);
 
   const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   try {

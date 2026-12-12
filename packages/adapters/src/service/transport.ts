@@ -12,7 +12,10 @@
  */
 import { chmodSync, existsSync, rmSync, statSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
+import { spawnSync } from "node:child_process";
 import type {
+  StateServiceClientExchange,
+  StateServiceClientTransportPort,
   StateServiceConnectionPort,
   StateServiceTransportPort,
 } from "@delivery-os/core/contracts";
@@ -97,5 +100,129 @@ export const createNodeServiceTransport = (
         server?.close(() => resolve());
         server = undefined;
       }),
+  };
+};
+
+/**
+ * The synchronous client bridge for the resident state service (GH-489 API-4;
+ * AC-06, AC-14). The core client owns the codec, the hello negotiation and the
+ * request ids; this adapter owns one local connection per exchange. A short-lived
+ * child reads the two encoded frames on stdin, writes them to the local-only
+ * socket, and returns the two reply frames; the parent blocks on `spawnSync`, so
+ * the synchronous `StateStorePort` surface is preserved with no TCP, no shell,
+ * and no second writer.
+ *
+ * The child runtime is the invoking Bun/Node executable when it is one, and the
+ * first `bun`/`node` on PATH otherwise; with neither, the transport refuses
+ * `state.service.unavailable` rather than silently falling back.
+ */
+const CLIENT_EXCHANGE_SCRIPT = `
+const net = require("node:net");
+const path = process.env.STATE_SERVICE_SOCKET;
+if (!path) process.exit(5);
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => {
+  const payload = Buffer.concat(chunks);
+  let buffer = Buffer.alloc(0);
+  const output = [];
+  const socket = net.connect(path);
+  socket.on("connect", () => socket.write(payload));
+  socket.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    for (;;) {
+      if (buffer.length < 4) return;
+      const declared = buffer.readUInt32BE(0);
+      if (buffer.length < 4 + declared) return;
+      output.push(buffer.subarray(0, 4 + declared));
+      buffer = buffer.subarray(4 + declared);
+      if (output.length === 2) {
+        process.stdout.write(Buffer.concat(output));
+        socket.destroy();
+        process.exit(0);
+      }
+    }
+  });
+  socket.on("error", () => process.exit(3));
+  setTimeout(() => process.exit(4), 10000);
+});
+`;
+
+const executableOnPath = (name: string): string | undefined => {
+  const pathValue = process.env.PATH;
+  if (typeof pathValue !== "string" || pathValue.length === 0) return undefined;
+  for (const directory of pathValue.split(":")) {
+    if (directory.length === 0) continue;
+    const candidate = `${directory}/${name}`;
+    try {
+      if (statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Keep scanning the declared PATH.
+    }
+  }
+  return undefined;
+};
+
+const requestRuntime = (): string => {
+  const base = process.execPath.split("/").pop() ?? "";
+  if (base === "bun" || base === "node") return process.execPath;
+  const found = executableOnPath("bun") ?? executableOnPath("node");
+  if (found !== undefined) return found;
+  throw { code: "state.service.unavailable", detail: "no-request-runtime" } as const;
+};
+
+/** Split the child's concatenated reply frames by their declared lengths. */
+const splitFrames = (bytes: Uint8Array): readonly Uint8Array[] => {
+  const frames: Uint8Array[] = [];
+  let offset = 0;
+  while (offset + 4 <= bytes.length) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, 4);
+    const declared = view.getUint32(0, false);
+    const end = offset + 4 + declared;
+    if (end > bytes.length) break;
+    frames.push(bytes.slice(offset, end));
+    offset = end;
+  }
+  return frames;
+};
+
+export type NodeServiceClientTransportOptions = {
+  /** The verified 0700 host root the socket must stay inside. */
+  readonly root: string;
+  readonly socketPath: string;
+  /** A bounded wait for one exchange; the parent blocks synchronously. */
+  readonly timeoutMs?: number;
+};
+
+/** Create the synchronous local client transport over the service socket. */
+export const createNodeServiceClientTransport = (
+  options: NodeServiceClientTransportOptions,
+): StateServiceClientTransportPort => {
+  if (!isInside(options.socketPath, options.root)) {
+    throw { code: "config.value.invalid", detail: "socket-outside-state-directory" } as const;
+  }
+  return {
+    exchange: (_input: StateServiceClientExchange): readonly Uint8Array[] => {
+      const runtime = requestRuntime();
+      const hello = _input.hello;
+      const request = _input.request;
+      const payload = new Uint8Array(hello.length + request.length);
+      payload.set(hello, 0);
+      payload.set(request, hello.length);
+      const result = spawnSync(runtime, ["-e", CLIENT_EXCHANGE_SCRIPT], {
+        input: payload,
+        env: { ...process.env, STATE_SERVICE_SOCKET: options.socketPath },
+        maxBuffer: 32 * 1024 * 1024,
+        timeout: options.timeoutMs ?? 10_000,
+      });
+      if (result.error !== undefined || result.status !== 0) {
+        throw { code: "state.service.unavailable", detail: "socket-unreachable" } as const;
+      }
+      const frames = splitFrames(new Uint8Array(result.stdout));
+      if (frames.length < 2) {
+        throw { code: "state.service.unavailable", detail: "incomplete-reply" } as const;
+      }
+      return [frames[0] as Uint8Array, frames[1] as Uint8Array];
+    },
   };
 };

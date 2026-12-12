@@ -420,3 +420,26 @@ export type StateServiceAuditEntry = {
   readonly requestId: number;
   readonly client: StateServiceClientIdentity;
 };
+
+/* -------------------------- client transport ----------------------------- */
+
+/**
+ * One synchronous client exchange (GH-489 API-4): the caller hands the
+ * length-prefixed `hello` frame and the `request` frame, both already encoded by
+ * the core codec, and receives the two reply frame buffers in order
+ * (`hello-reply`, then the request's response or refusal).
+ *
+ * The adapter edge owns the connection; the core client owns the codec, the
+ * hello negotiation and the monotone ids. A transport that loses an
+ * acknowledgement throws, so the client can retry an append with the SAME
+ * (client instance, request id).
+ */
+export type StateServiceClientExchange = {
+  readonly hello: Uint8Array;
+  readonly request: Uint8Array;
+};
+
+/** The injected synchronous local client transport. */
+export type StateServiceClientTransportPort = {
+  readonly exchange: (input: StateServiceClientExchange) => readonly Uint8Array[];
+};

@@ -2181,13 +2181,17 @@ export {
   readMetricsLedger,
 } from "./state/metrics-reads.js";
 // GH-489: the `state.protocol.v1` codec, the in-memory shard, the
-// group-committed WAL, the single-instance lock and the request router.
+// group-committed WAL, the single-instance lock, the request router and the
+// service-backed client.
 export {
   acquireStateServiceLock,
   completeStateServiceHello,
+  createStateServiceClient,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
   createStateServiceServer,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   encodeStateServiceLock,
@@ -2202,6 +2206,8 @@ export {
   readStateServiceLock,
   releaseStateServiceLock,
   type StateServiceAvailability,
+  type StateServiceClient,
+  type StateServiceClientOptions,
   type StateServiceCommitOutcome,
   type StateServiceEngine,
   type StateServiceEngineOptions,
@@ -2216,6 +2222,10 @@ export {
   type StateServiceWriteFailureCode,
   type StateServiceWriteResult,
   type StateServiceWriteTarget,
+  STATE_SERVICE_ABSENT_WARNING,
+  STATE_SERVICE_AT_SEQ_CODE,
+  STATE_SERVICE_DISABLED_WARNING,
+  STATE_SERVICE_UNAVAILABLE_CODE,
   stateServiceAvailability,
   stateServiceKeyFamily,
   stateServiceLockLive,
