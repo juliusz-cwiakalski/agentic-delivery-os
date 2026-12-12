@@ -536,6 +536,28 @@ export const ERROR_TABLE = [
     summary: "The requested state level has no implementation.",
   },
   {
+    code: "state.service.unavailable",
+    domainKind: "state",
+    category: "platform",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Restore the resident state service (its lock is live but its socket is unreachable) and retry; the gating write was refused rather than written by a second writer.",
+    projectionClass: "platform-provider",
+    summary: "The state service lock is live but its local socket is unreachable.",
+  },
+  {
+    code: "state.service.at-seq",
+    domainKind: "state",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Re-read at the shard's current sequence or accept a fresh pinned sequence; a read older than the retained base is refused, never answered with a newer snapshot.",
+    projectionClass: "user-validation",
+    summary: "A state-service read was pinned to a sequence the shard does not retain.",
+  },
+  {
     code: "lint.notes.malformed",
     domainKind: "lint",
     category: "user",
