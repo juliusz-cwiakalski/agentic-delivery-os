@@ -1,7 +1,8 @@
 # verify gates(1)
 
 Status: Delivered M0-S9; M1-S4 (GH-225) delivered and extends the gate
-set to config-declared gates. Implemented contract.
+set to config-declared gates; GH-493 binds the appended single-target record
+head to the resolved request's asserted source head. Implemented contract.
 
 ## NAME
 
@@ -20,6 +21,13 @@ Runs the local gate battery for a change or PR: lifecycle finalization
 scan, squash preflight, plus repo-declared gates from config (versioned
 data). Every verdict cites its evidence. Catches red pipelines, missing
 jobs, and vacuous greens.
+
+A full battery evaluation that is not refused for narrowed suite breadth
+appends one gate-verification record. On the single-target path its `headSha`
+is the resolved single-request detail's asserted full-hex source head when that
+detail resolves and asserts one, and the local checkout head otherwise; `merge`
+matches that record head to the resolved request head. The `--head` mode
+appends no record.
 
 ## OUTPUT
 

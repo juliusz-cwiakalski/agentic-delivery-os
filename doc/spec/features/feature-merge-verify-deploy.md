@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-493"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -114,16 +114,30 @@ a clean guarantee.
 The landing verdict is provider truth only. `result=merged` requires a read-back
 in which the provider asserts the request merged, and the provider's merge-commit
 identity becomes the recorded landing identity; an absent merge commit is unknown
-rather than derived. The exact-head guard binds the landing to the evidence: the
-expected head is the head the envelope verified, and a head that moved between
-verification and the landing refuses `merge.gates-stale` with zero landing calls.
-A landing refused by the provider is returned as a refusal and is never converted
-into a local commit, a fallback landing, or a success by inference. Where an
-adapter declares the landing a gap, `merge` refuses `merge.transaction-aborted` at
-exit 1 naming the operation and its declared gap reason, with zero landing
-attempts, zero local squash, and zero fallback — capability honesty instead of a
-silent local path. A re-run over a request already recorded as landed replays
-`merged` with the recorded identity and performs no second landing call.
+rather than derived. A parsed 4xx response is a definite provider refusal: it
+carries the response status, appends no transaction, and is classified by exactly
+one bounded post-refusal re-read of the same request — the effective
+required-job row when the re-read finds a non-green declared required job,
+otherwise `merge.sync-required` with reason `behind-unconfirmed` — while an HTTP
+401 or 403 keeps the delivered `provider.auth.rejected` identity. Every
+indeterminate landing — no status, a timeout, a 5xx, an unparsable body, a 2xx
+without merged truth, or a failed already-merged read-back — records exactly one
+`landing-unverified` transaction and refuses `merge.landing-unverified`. The
+exact-head guard binds the landing to the evidence: the expected head is the head
+the envelope verified, and a head that moved between verification and the landing
+refuses `merge.gates-stale` with zero landing calls. A landing refused by the
+provider is returned as a refusal and is never converted into a local commit, a
+fallback landing, or a success by inference. Where an adapter declares the
+landing a gap, `merge` refuses `merge.transaction-aborted` at exit 1 naming the
+operation and its declared gap reason, with zero landing attempts, zero local
+squash, and zero fallback — capability honesty instead of a silent local path. A
+re-run over a request already recorded as landed replays `merged` with the
+recorded identity and performs no second landing call; a recorded
+`landing-unverified` is terminal until provider truth — a run without `--reland`
+refuses without a landing call, the convergence replay reports `merged` with no
+second landing once the provider asserts merged, and `merge <ref> --reland`
+proceeds past the record exactly once through the unchanged freshness envelope
+and probe and lands at most once.
 
 **Landing releases the ref's peak-window park.** After a `merged` outcome — a
 fresh landing or a replay — the command calls one typed queue act that releases
@@ -162,6 +176,7 @@ delivered deletion: return the checkout to the base, then delete.
 |---|---|
 | `merge <ref>` | Land one delivery request through the provider-side landing call at the verified head; `result=merged` with `squash=` carrying the provider's merge commit on success, and the landed ref's standing `peak-window` park released. |
 | `merge <ref> --dry-run` | Evaluate the merge-applicable set, append one verification record, land nothing: no waiver record, no transaction record, no git mutation, never `result=merged`/`squash=`. |
+| `merge <ref> --reland` | Proceed past a recorded `landing-unverified` exactly once through the unchanged freshness envelope, probe and gate evaluation, landing at most once; with no recorded `landing-unverified` it refuses `merge.transaction-aborted` with detail `no-landing-unverified`, and a recorded `merged` transaction replays with no landing. |
 | `merge <ref> --waive <gate-id> --waived-by <principal>` | Declare an override; the authorizer is verified before any record or mutation. |
 | `verify deploy <ref>` | Read the deploy-job trace once and render `verdict=verified|unknown|failed`. |
 
@@ -228,7 +243,10 @@ battery-surface record and a dry-run record carry identical identities, and
 `merge`'s newest-record-wins read treats them identically.
 
 `merge` reads the newest record and enforces: the record exists and is readable;
-age ≤ the bound (at-bound stale); the recorded head SHA equals the current head;
+age ≤ the bound (at-bound stale); the recorded head SHA equals the resolved
+request's asserted head (the single-target `verify gates` record binds its
+`headSha` to that asserted full-hex source head when the resolved detail carries
+one, and to the local checkout head otherwise);
 the recorded gate-set identity equals the effective one. A violation refuses
 `merge.gates-stale` with the age, bound, SHAs, set delta, and any probe
 observation inline. Absent, torn, unreadable, or schema-incompatible state
@@ -284,20 +302,31 @@ resolution source is `declared-at-head`, and no accepted candidate refuses
 (`declaration-missing`, `declaration-unusable`, `declaration-disagrees`,
 `record-missing`, `record-invalid`, `record-unreadable`) under the declared
 precedence. Where the open page offers nothing to resolve, one convergence
-attempt reads the delivered merged-request read verbatim and decides from its
-additive matched-request-identities member: exactly one identity replays from
-provider truth at exit 0 (`replayed=true`, zero record reads, lands nothing),
-the empty set refuses `no-open-request` as a decidable zero, more than one
-aborts `merge.transaction-aborted` naming each identity, and a faulted read is
-the distinct declared provider outcome naming
-`operation=github-delivery-request-list` — never folded into zero. Per-path
-delivery-request provider requests peak at three: one for every refusal decided
-before the merge decision, two for an open-page-only run reaching the merge
-decision (the list plus the single-request mergeability read), an empty
-convergence attempt, and a faulted merged read, three for a match-bearing
-attempt (the read's own review-thread query counted, never suppressible).
-Duplicate matching delivery requests — open or merged — are never ranked:
-`merge.transaction-aborted` names each duplicate identity.
+attempt resolves the delivery request identity by ladder — the newest recorded
+`merge.transaction`'s `deliveryRequest`, then the newest gate-verification
+citation identity's `deliveryRequest` — and reads that request by number. A
+by-number read establishes merged truth only when the request reads merged; a
+genuine by-number fault is the distinct declared provider outcome naming
+`operation=github-delivery-request-detail`, never folded into zero. With no
+resolved identity, or with neither identity reading merged, the attempt reads
+the delivered merged-request read at the declared 20-entry fallback page limit
+and decides from its additive matched-request-identities member: exactly one
+identity replays from provider truth at exit 0 (`replayed=true`, zero record
+reads, lands nothing), the empty set refuses `no-open-request` as a decidable
+zero, more than one aborts `merge.transaction-aborted` naming each identity, and
+a faulted fallback read is the distinct declared provider outcome naming
+`operation=github-delivery-request-list` — never folded into zero. The open list
+is never a precondition for merged truth: the by-number read is the first
+merged-truth read and the delivered merged read is only the declared fallback.
+A recorded `landing-unverified` whose request the provider now asserts merged
+appends exactly one `merged` record with `replayed: true` and the resolved
+identity; a recorded `merged` transaction appends none. Per-path delivery-request
+provider requests peak at five: the open list; up to two by-number detail reads
+(the newest transaction identity and the newest verification citation identity);
+and the fallback merged read — its closed list at the 20-entry limit plus its own
+review-thread query, neither suppressible. Duplicate matching delivery requests —
+open or merged — are never ranked: `merge.transaction-aborted` names each
+duplicate identity.
 
 ## Post-verification probe
 
@@ -408,9 +437,9 @@ absence, and every path is bounded:
 |---|---|
 | `mergeable` | Proceed to the guarded landing. |
 | `conflicting` | `merge.sync-required` with reason `dirty`, exit 1; no landing call, no rebase, no head mutation. |
-| `not-mergeable` | Offer the guarded landing once — the provider is the authority on whether its protection rule blocks a behind, unstable, blocked, or draft request — and classify a refusal with exactly one bounded post-refusal re-read of the same request: a checks posture over the effective gate set's declared `required-ci-job` entries yields the effective required-job row with its delivered reason; any other re-read, including one whose only non-green job the gate set does not declare, yields `merge.sync-required` with reason `behind-unconfirmed`, naming the observed provider state. |
+| `not-mergeable` | Offer the guarded landing once — the provider is the authority on whether its protection rule blocks a behind, unstable, blocked, or draft request — and classify a parsed 4xx refusal with exactly one bounded post-refusal re-read of the same request: a checks posture over the effective gate set's declared `required-ci-job` entries yields the effective required-job row with its delivered reason; any other re-read, including one whose only non-green job the gate set does not declare, yields `merge.sync-required` with reason `behind-unconfirmed`, naming the observed provider state. A definite 4xx refusal appends no transaction. |
 | `unknown` or absent | Exactly one bounded re-read of the same request, compared on the exact head: recovered reads classify by the rule above, a changed head refuses `merge.gates-stale`, and a still-unknown read refuses `merge.mergeability-unknown` at exit 2. The command never waits or polls. |
-| Landing fired, provider truth not observed | `merge.landing-unverified` at exit 2 with consequence `unknown`; a re-run re-verifies and never re-lands. |
+| Landing fired, provider truth not observed | `merge.landing-unverified` at exit 2 with consequence `unknown` and one recorded `landing-unverified` transaction; a run without `--reland` refuses without a landing call, the convergence replay reports `merged` once the provider asserts merged, and `merge <ref> --reland` proceeds past the record exactly once. |
 
 `merge.sync-required` carries a closed `reason` vocabulary of exactly two values:
 `dirty` (the request reads conflicting, so the sync cause is certain and no
@@ -444,7 +473,10 @@ recorded authorized waiver) the request lands through the one composed landing
 call and the outcome is recorded (`delivery.merge.transaction.v1`, kind
 `merge.transaction`) with the landing evidence, the refresh evidence,
 waiver references, and post-landing step statuses (branch deletion,
-closeout-ready). The record's `squashSha` is the provider-asserted merge commit. When the post-landing `branch-deletion` step is satisfied by the worktree deferral, the step records `ok` and the branch is retained; closeout removes the lane's worktree and then deletes it.
+closeout-ready). The record's `squashSha` is the provider-asserted merge commit.
+The record also carries the landing attempt's optional additive `deliveryRequest`
+provider entity id, written by every merged, landing-unverified and
+convergence-replay record; a record without it stays valid. When the post-landing `branch-deletion` step is satisfied by the worktree deferral, the step records `ok` and the branch is retained; closeout removes the lane's worktree and then deletes it.
 
 `landing.shaOnBase` is retained with a narrowed, truthful meaning: it reports
 whether the provider-asserted merge commit is contained on the base **only when a
@@ -458,22 +490,30 @@ than a locally derived `true`, and the field is never landing evidence — the
 verdict is the provider's merged assertion plus the merge-commit identity.
 
 A fired landing whose provider truth is not observed refuses
-`merge.landing-unverified` at exit 2 with consequence `unknown`; a re-run
-re-verifies and never re-lands. A clean pre-mutation abort refuses
+`merge.landing-unverified` at exit 2 with consequence `unknown` and records
+exactly one `landing-unverified` transaction; a run without `--reland` refuses
+without a landing call, the convergence replay reports `merged` with no second
+landing once the provider asserts merged, and `merge <ref> --reland` proceeds
+past the record exactly once through the unchanged freshness envelope and probe.
+A clean pre-mutation abort refuses
 `merge.transaction-aborted` at exit 1 with consequence `not_landed`.
 `retryable` is always the emitted code's declared row value and never a
 per-instance value, and a declared row may not carry `retryable: true` while
 any cause reachable for that row requires an operator act before a re-run can
 converge. `merge.transaction-aborted` therefore declares `retryable: false`
 with a remediation that names the aborted pre-mutation condition and promises
-no convergence — true of all three causes it reaches. A failing and a pending
+no convergence — true of every cause it reaches: a waiver-append failure, a
+declared landing gap, a duplicate matching delivery request (open or merged),
+and `--reland` with no recorded `landing-unverified`. A failing and a pending
 required check share the `merge.gate.<gate-id>.failed` family row, whose single
 `retryable: false` stays honest for every gate cause including the act-free
 pending one: convergence that needs no act — a pending check — is carried by
 the refusal's named reason and an accurate remediation, not by a different
 `retryable`. A post-landing cleanup failure never flips a verified landing and
-is never silent. A recorded landing replays `merged` at exit 0 with the recorded
-identity, zero landing calls, and no duplicate record.
+is never silent. A recorded `merged` transaction replays `merged` at exit 0 with
+the recorded identity, zero landing calls, and no duplicate record; a recorded
+`landing-unverified` whose request the provider now asserts merged appends
+exactly one `merged` record with `replayed: true` and the resolved identity.
 
 The recorded `merge.transaction` is the merged evidence anchor for closeout's read-only merged-diff sweep: the sweep reads the recorded merge commit and its parent to obtain one bounded added-line diff. Because `merge` performs no fetch, the squash object of a provider landing is not in the operator's checkout until a later operation fetches it, so the sweep degrades to `skipped-gap` with `merged-diff-unavailable` in that window; the sweep stays detection-only and its two honest repairs are deferred to their own decision. No merge contract, gate set, or mutation vocabulary changes for that consumer; closeout reads the record and performs no merge action. See [Closeout Transaction](feature-closeout.md).
 
@@ -561,9 +601,12 @@ identity.
   The local squash landing and the rebase-refresh stay declared git-seam
   capabilities with no composed caller.
 - No path mutates the head it verified: there is no internal rebase, no fetch,
-  no push, and no force, bypass, auto-merge, queue, or landing-retry variant; the
-  mutation union cannot express them, and a production-source scan runs with a
-  mandatory failing control. The base fetch the sync performs is a sibling
+  no push, and no force, bypass, auto-merge, queue, or blind landing-retry
+  variant; the mutation union cannot express them, and a production-source scan
+  runs with a mandatory failing control. `--reland` is a supported
+  proceed-past-unverified operation, not a retry: it runs the unchanged freshness
+  envelope, probe and gate evaluation and lands at most once. The base fetch the
+  sync performs is a sibling
   git-adapter seam, not a member of the merge seam: the merge seam declares no
   network and no remotes, and its no-fetch scan stays green.
 - The composition's declared emittable set (`MERGE_COMPOSITION_EMITTABLE_CODES`
@@ -574,7 +617,10 @@ identity.
 - Secrets, payloads, titles, bodies, and log lines never reach output or records;
   the single redaction chokepoint covers every surface.
 - Reads are bounded (one verification read, one work-item read, one check-run
-  page, one request-detail read, at most one post-refusal re-read, at most one
+  page, one request-detail read for the merge decision, at most two by-number
+  delivery-request identity reads on a convergence attempt, at most one fallback
+  merged-list read at the declared 20-entry page limit with its own
+  review-thread query, at most one post-refusal re-read, at most one
   unknown-recovery re-read, one deploy trace read) and outputs are bounded
   (65 536-byte machine data; 24-line/4 096-byte human summaries) with explicit
   `+N` marks.
