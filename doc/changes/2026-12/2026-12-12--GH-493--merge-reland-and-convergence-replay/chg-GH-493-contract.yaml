@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -174,7 +174,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Re-land a recorded unverified landing and replay by identity"
+      title: "Land a recorded unverified landing through --reland and replay by identity"
       goal: "The --reland flag proceeds past a recorded landing-unverified exactly once after the unchanged freshness envelope and probe, a recorded merged transaction replays with no landing, the transaction record carries the deliveryRequest identity, and the convergence replay reads by number first and falls back to the declared 20-entry merged read without the open list as a merged-truth precondition."
       criteria: ["AC-04", "AC-05", "AC-06", "AC-07"]
       paths:
