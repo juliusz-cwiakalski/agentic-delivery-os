@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 20
-generatedBy: "contract revise@0.1.0"
+revision: 21
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -423,7 +423,7 @@ work:
         - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
       steps:
         - id: "PH-06-S01"
-          action: "Add the current-truth test that asserts the four specification pages and the state, queue and dispatch command pages state the delivered behavior; after PH-04, run it with the inline `bun test tests/behaviour/lane-admission-spec-current-truth.test.ts` (the DoD proof run, not defined as a command because preflight executes every command definition)."
+          action: "Add the current-truth test that asserts the four specification pages and the state, queue and dispatch command pages state the delivered behavior; after PH-04 run the DoD proof command `bun test tests/behaviour/state-fence-acquire-recovery.test.ts tests/behaviour/state-fence-cli.test.ts tests/behaviour/state-fence-concurrency-rehearsal.test.ts tests/behaviour/dispatch-lane-overlap-admission.test.ts tests/behaviour/dispatch-lane-sync-admission.test.ts tests/behaviour/dispatch-failure-worktree-cleanup.test.ts tests/behaviour/queue-orphan-lease-reconcile.test.ts tests/behaviour/lane-admission-spec-current-truth.test.ts tests/conformance/dispatch/dispatch-parity-admission.test.ts tests/checks/queue-reference-page.test.ts` (inline, never a work command because preflight executes every declared command)."
           paths:
             - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
           verify: [{cite: "help"}, {cite: "spec-truth"}]
