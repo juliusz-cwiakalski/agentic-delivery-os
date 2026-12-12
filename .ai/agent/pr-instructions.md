@@ -64,6 +64,7 @@ Use CLI when MCP tools don't cover the operation or when a unified diff is neede
 | Operation | Command | Notes |
 |-----------|---------|-------|
 | **Fetch PR diff** | `gh pr diff "$NUMBER"` | Full unified diff — MCP only returns per-file patches |
+| **Update PR title and body** | `gh pr edit "$NUMBER" --title "$TITLE" --body-file "$BODY_FILE"` | The GitHub MCP server has no update-pull-request tool; the create call already carries `title` and `body` |
 | **Check CLI auth** | `gh auth status` | Verify CLI is authenticated |
 | **Detect platform** | `git remote get-url origin` | Parse for `github.com` host |
 
@@ -205,6 +206,7 @@ MCP tools currently lack:
 
 - `mcp_github-mcp_get_pull_request_files` returns per-file patches, not a unified diff. For full unified diffs, use `gh pr diff`.
 - `mcp_github-mcp_create_pull_request_review` with `event: "COMMENT"` posts a review with inline comments without approving or requesting changes.
+- The GitHub MCP server exposes create but no update-pull-request tool: the create call already carries `title` and `body`, and an existing PR's title and body are updated with `gh pr edit <n> --title <title> --body-file <path>`.
 - `mcp_github-mcp_add_issue_comment` posts to the PR timeline (issue comments and PR comments share the same API on GitHub).
 - MCP tools require `owner` and `repo` parameters — derive from `git remote get-url origin` or use the values documented above.
 - Thread resolution requires GraphQL via `gh api graphql` — no REST endpoint or MCP tool available.
