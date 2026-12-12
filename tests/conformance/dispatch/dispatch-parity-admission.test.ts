@@ -8,6 +8,7 @@
  * refusal-table cases use the same latch and harness.
  */
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { projectExitCode } from "../../../packages/cli/src/projection";
 import { ERROR_TABLE } from "../../../packages/core/src/contracts/index";
 import { parityCasesOf } from "../../fixtures/dispatch/parity/cases";
@@ -125,12 +126,30 @@ describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surf
 describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit 2", () => {
   // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts); the
   // held fence is waited out for the whole bound before the refusal lands.
+  //
+  // GH-472: a writer's acquire recovers a holderless fence older than
+  // `staleFenceMs` (30 s) inside its own bounded wait, and this claim's fence
+  // budget is one lease TTL. The seeded holder is therefore LIVE only while its
+  // recorded acquisition stays inside the window: the case stamps the fence
+  // ahead once (the claim's fence wait blocks synchronously, so no timer can
+  // renew it) so the scenario still exercises a fence that never frees rather
+  // than one the recovery frees.
   test("the durable fence holder is never released: state kind, bounded wait, zero records", {
     timeout: 180_000,
   }, async () => {
     const h = createParityHarness({ label: "admit-persistent-contention" });
+    const held = h.holdFence();
+    const fencePath = `${h.stateDirectory}/fence.${encodeURIComponent(held.workspaceId)}.lock`;
+    writeFileSync(
+      fencePath,
+      `${JSON.stringify({
+        namespace: held.fenceNamespace,
+        token: held.token,
+        acquiredAtMs: Date.now() + 600_000,
+      })}\n`,
+      { mode: 0o600 },
+    );
     try {
-      h.holdFence();
       const result = await h.run();
       const observation = h.observe();
       const code = result.envelope?.error?.code ?? "";
