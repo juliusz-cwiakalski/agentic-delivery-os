@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
-revision: 5
+revision: 6
 generatedBy: "contract set@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
@@ -132,15 +132,15 @@ proofs:
     - {id: "TC-10", path: "tests/acceptance/merge-reland.acceptance.test.ts", case: "two lanes appending the merge ledger concurrently both land without state.store.torn, and the convergence replay appends exactly one merged record for a recorded landing-unverified request the provider later merged while a recorded merged transaction appends none"}
 work:
   phases:
-    - id: "PH-05"
+    - id: "PH-01"
       title: "Write the data acceptance tests before the coder"
       goal: "The data-flag acceptance criteria and tests for the concurrent ledger append and the converged replay append are authored under tests/acceptance/merge-reland.acceptance.test.ts before any coder phase starts."
       criteria: ["AC-10"]
       paths:
         - {path: "tests/acceptance/merge-reland.acceptance.test.ts", edit: "add"}
       steps:
-        - id: "PH-05-S01"
-          action: "Write the command-level data acceptance cases for AC-10 under tests/acceptance/merge-reland.acceptance.test.ts: the concurrent merge-ledger append rehearsal (two lanes appending at once both land and neither reports state.store.torn, while a genuinely absent own record still refuses) and the convergence replay over a recorded landing-unverified transaction whose request the provider later merged (exactly one merged record appended, while a recorded merged transaction appends none). The file is authored before any coder phase and is red on the base; the step uses the ts-typecheck gate rather than a command vector over a not-yet-existing file. Run PH-05 before PH-01..PH-04 in the same lane so the delivery admission is taken while the acceptance file is authored-red."
+        - id: "PH-01-S01"
+          action: "Write the command-level data acceptance cases for AC-10 under tests/acceptance/merge-reland.acceptance.test.ts: the concurrent merge-ledger append rehearsal (two lanes appending at once both land and neither reports state.store.torn, while a genuinely absent own record still refuses) and the convergence replay over a recorded landing-unverified transaction whose request the provider later merged (exactly one merged record appended, while a recorded merged transaction appends none). The file is authored before any coder phase and is red on the base; the step uses the ts-typecheck gate rather than a command vector over a not-yet-existing file. Run PH-01 before PH-02..PH-05 in the same lane so the delivery admission is taken while the acceptance file is authored-red."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
@@ -148,7 +148,7 @@ work:
         required: false
         nextInputs: []
       executor: "acceptance-author"
-    - id: "PH-01"
+    - id: "PH-02"
       title: "Classify a definite provider landing refusal"
       goal: "The CLI transport parses the included status block on a non-zero exit, the adapter carries a definite 4xx status to the merge composition, and the merge transaction appends no transaction for a definite refusal and classifies it by the one bounded post-refusal re-read while an indeterminate landing still records landing-unverified."
       criteria: ["AC-01", "AC-02", "AC-03"]
@@ -163,13 +163,13 @@ work:
         - {path: "tests/behaviour/merge-reland.test.ts", edit: "add"}
         - "doc/changes/2026-12/2026-12-12--GH-493--merge-reland-and-convergence-replay/chg-GH-493-pm-notes.yaml"
       steps:
-        - id: "PH-01-S01"
+        - id: "PH-02-S01"
           action: "Parse the gh --include status block on a non-zero child exit so a parsed 4xx status and body return as a ProviderResponse instead of throwing; an over-bound, unparsable or absent status block still throws as today. Add the transport case to the existing transport suite and report the run as step evidence."
           paths:
             - "packages/adapters/src/github/cli-transport.ts"
             - "tests/behaviour/providers/github-cli-transport.test.ts"
           verify: [{cite: "cmd-cli-transport"}]
-        - id: "PH-01-S02"
+        - id: "PH-02-S02"
           action: "Carry the definite 4xx status through the adapter merge delivery request and let the landing outcome distinguish a definite refusal from an indeterminate landing (add the definite marker or status to the failure arm of MergeLandResult); map the production landing seam so a definite 4xx returns a definite refusal and an indeterminate landing still resolves to requestState unknown."
           paths:
             - "packages/adapters/src/github/client.ts"
@@ -177,23 +177,23 @@ work:
             - "packages/core/src/domain/merge-transaction.ts"
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
-        - id: "PH-01-S03"
+        - id: "PH-02-S03"
           action: "On a definite 4xx refusal in the merge transaction, run the same one bounded post-refusal re-read the not-mergeable path already uses (request detail plus the declared required-check posture) and refuse merge.sync-required behind-unconfirmed or the effective required-job row, appending no transaction; keep 401/403 on provider.auth.rejected and an indeterminate landing on unverifiedFrom."
           paths:
             - "packages/core/src/domain/merge-transaction.ts"
             - "tests/behaviour/merge-classification.test.ts"
           verify: [{cite: "cmd-merge-classification"}]
-        - id: "PH-01-S04"
+        - id: "PH-02-S04"
           action: "Add the definite-refusal, behind-then-sync and indeterminate regression cases to the new re-land suite; the file is a step action and the repository test gate, so it is not a declared command vector before it exists."
           paths:
             - {path: "tests/behaviour/merge-reland.test.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-cli-transport"}, {cite: "cmd-merge-classification"}, {gate: "ts-typecheck"}]
-      dependsOn: ["PH-05"]
+      dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-02"
+    - id: "PH-03"
       title: "Land a recorded unverified landing through --reland and replay by identity"
       goal: "The --reland flag proceeds past a recorded landing-unverified exactly once after the unchanged freshness envelope and probe, a recorded merged transaction replays with no landing, the transaction record carries the deliveryRequest identity, and the convergence replay reads by number first and falls back to the declared 20-entry merged read without the open list as a merged-truth precondition."
       criteria: ["AC-04", "AC-05", "AC-06", "AC-07"]
@@ -208,26 +208,26 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
         - "tests/behaviour/merge-convergence.test.ts"
       steps:
-        - id: "PH-02-S01"
+        - id: "PH-03-S01"
           action: "Declare --reland in the merge command flag set and thread a reland input into runMergeTransaction; replace the single recorded-transaction short-circuit with the ordered rule: a recorded merged transaction replays; a recorded landing-unverified proceeds only when reland is true; reland with no landing-unverified record refuses merge.transaction-aborted with a closed detail token."
           paths:
             - "packages/cli/src/commands/merge.ts"
             - "packages/core/src/domain/merge-transaction.ts"
           verify: [{cite: "cmd-merge-convergence"}]
-        - id: "PH-02-S02"
+        - id: "PH-03-S02"
           action: "Add the optional deliveryRequest member to MergeTransactionRecord, write it on every merged, landing-unverified and convergence replay record, and accept it as an additive optional key in the merge ledger transaction validator so an existing record without it stays valid."
           paths:
             - "packages/core/src/contracts/merge.ts"
             - "packages/core/src/domain/merge-transaction.ts"
             - "packages/core/src/state/merge.ts"
           verify: [{gate: "ts-typecheck"}]
-        - id: "PH-02-S03"
+        - id: "PH-03-S03"
           action: "Resolve the convergence replay identity in the production merge composition: newest transaction deliveryRequest, then newest verification citation identity deliveryRequest, then the delivered merged read at the declared 20-entry fallback limit; add the by-number read that establishes merged truth only when the request reads merged, and report a genuine by-number fault as provider.outage naming operation=github-delivery-request-detail on the read result. When the newest transaction is landing-unverified and the provider now asserts the request merged, append exactly one merged record with replayed true and the deliveryRequest identity; when the newest transaction is already merged, replay with no second record so the delivered no-duplicate idempotence is preserved."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/domain/merge-transaction.ts"
           verify: [{cite: "cmd-merge-persistence"}, {cite: "cmd-merge-convergence"}]
-        - id: "PH-02-S04"
+        - id: "PH-03-S04"
           action: "Add the replay identity and re-land regression cases to the new replay suite and extend the production composition suite with the by-number, fallback-limit and by-number-fault cases; the new file is a step action and the repository test gate, not a declared command vector."
           paths:
             - {path: "tests/behaviour/merge-replay-identity.test.ts", edit: "add"}
@@ -235,11 +235,11 @@ work:
             - "tests/behaviour/merge-reland.test.ts"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-merge-convergence"}, {cite: "cmd-merge-persistence"}, {gate: "ts-typecheck"}]
-      dependsOn: ["PH-01"]
+      dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-03"
+    - id: "PH-04"
       title: "Bind the verification record to the request head and verify the ledger append by its own record"
       goal: "verify gates records the request asserted full-hex source head when the single-request detail resolves and the local checkout head otherwise, and the merge ledger accepts its own landed record by sequence and payload identity without a global record-count comparison."
       criteria: ["AC-08", "AC-09", "AC-10"]
@@ -250,17 +250,17 @@ work:
         - {path: "tests/behaviour/merge-ledger-append-concurrency.test.ts", edit: "add"}
         - "tests/behaviour/verify-gates-persistence.test.ts"
       steps:
-        - id: "PH-03-S01"
+        - id: "PH-04-S01"
           action: "Bind the appended single-target gate-verification record head to the resolved single-request detail asserted full-hex source head when it resolves, falling back to the local checkout head; the existing CI read already uses the asserted source head."
           paths:
             - "packages/cli/src/commands/verify-gates.ts"
           verify: [{cite: "cmd-merge-persistence"}]
-        - id: "PH-03-S02"
+        - id: "PH-04-S02"
           action: "Verify the merge ledger append by its own landed record (appended sequence plus payload identity) and remove the global record-count comparison so a concurrent foreign append cannot report a correct append as state.store.torn, while a genuinely absent own record still refuses."
           paths:
             - "packages/core/src/state/merge.ts"
           verify: [{cite: "cmd-merge-persistence"}]
-        - id: "PH-03-S03"
+        - id: "PH-04-S03"
           action: "Add the head-binding and ledger-concurrency regression cases; both new files are step actions and the repository test gate, not declared command vectors."
           paths:
             - {path: "tests/behaviour/verify-gates-head-binding.test.ts", edit: "add"}
@@ -268,11 +268,11 @@ work:
             - "tests/behaviour/verify-gates-persistence.test.ts"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-merge-persistence"}, {cite: "cmd-merge-contract"}, {gate: "ts-typecheck"}]
-      dependsOn: ["PH-02"]
+      dependsOn: ["PH-03"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-04"
+    - id: "PH-05"
       title: "Reconcile the merge, verify-gates and state-layer pages and land the changeset"
       goal: "The current-truth pages and command references state the definite-versus-indeterminate classification, the --reland path, the replay identity ladder and 20-entry fallback, the head binding and the own-record append verification; the lockstep minor changeset lands."
       criteria: ["AC-01", "AC-02", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09"]
@@ -284,26 +284,26 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
         - {path: ".changeset/gh-493-merge-reland-convergence-replay-minor.md", edit: "add"}
       steps:
-        - id: "PH-04-S01"
+        - id: "PH-05-S01"
           action: "Reconcile the merge page and the merge command reference: the definite-versus-indeterminate landing classification, the --reland operation with its clean abort, the transaction deliveryRequest identity, the replay identity ladder and the declared 20-entry fallback, and the unchanged one-landing-call rule."
           paths:
             - "doc/spec/features/feature-merge-verify-deploy.md"
             - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
           verify: [{gate: "doc-distribution-guard"}]
-        - id: "PH-04-S02"
+        - id: "PH-05-S02"
           action: "Reconcile the verify-gates page and its command reference with the request asserted head binding, and state on the state-layer page that the merge ledger verifies its own landed record by sequence and payload identity rather than the global record count."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
             - "doc/spec/features/feature-state-layer.md"
           verify: [{gate: "doc-distribution-guard"}]
-        - id: "PH-04-S03"
+        - id: "PH-05-S03"
           action: "Add the lockstep minor changeset naming core, adapters and cli at minor."
           paths:
             - {path: ".changeset/gh-493-merge-reland-convergence-replay-minor.md", edit: "add"}
           verify: [{gate: "ts-publish-guard"}]
       verify: [{gate: "doc-distribution-guard"}, {gate: "ts-publish-guard"}, {gate: "ts-aggregate"}]
-      dependsOn: ["PH-03"]
+      dependsOn: ["PH-04"]
       handover:
         required: false
         nextInputs: []
@@ -320,5 +320,5 @@ flags:
   risks: []
 notes:
   - {name: "classification-and-reland", readBy: ["coder", "reviewer"], text: "Definite versus indeterminate is decided by the landing response status class. A parsed 4xx is definite: 401/403 keeps provider.auth.rejected, 404 keeps its request-detail read identity, and any other 4xx runs the delivered one bounded post-refusal re-read and refuses merge.sync-required behind-unconfirmed or the effective required-job row with zero transaction appended. No status, a timeout, a 5xx, an unparsable body, a 2xx without merged truth and a failed already-merged read-back are indeterminate and record one landing-unverified transaction. merge --reland only removes the terminal short-circuit for a recorded landing-unverified; the unchanged freshness envelope and probe still run, and the landing composes exactly one merge-delivery-request call. A recorded merged transaction replays with no landing. The replay identity ladder is newest transaction deliveryRequest, then newest verification citation identity deliveryRequest, then the delivered merged read at 20. The verify gates record head is the request asserted full-hex source head when the single-request detail resolves, and the merge ledger verifies its own appended record by sequence and payload identity. When the newest transaction is landing-unverified and the provider now reports the request merged, the convergence replay appends exactly one merged record with replayed true and the deliveryRequest identity; when the newest transaction is already merged it replays with no second record, preserving the delivered no-duplicate idempotence."}
-  - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "The state layer is touched only in packages/core/src/state/merge.ts: the merge ledger own-record append verification and the additive optional deliveryRequest key acceptance in the transaction validator; the store, fence, resident service and index are untouched. GH-472, GH-495, GH-496, GH-486, GH-489 and GH-497 are not absorbed. The owner comment that merge reads the branch configuration rather than the base tree configuration is out of scope and recorded here, not as a criterion. The surface map proposes contract, thin-coverage, first-of-a-kind, data and irreversible; the PM classifies them, so this author writes no active flag. The data flag is active: @acceptance-author writes the command-level data acceptance cases in PH-05 (executor acceptance-author) under tests/acceptance/merge-reland.acceptance.test.ts before any coder phase. The irreversible flag owes a rollback plan: revert the change commits; the new transaction deliveryRequest field is additive and optional, so old records read unchanged and no migration or state rewrite is needed. Its sign-off is the PR-open gate where the CEO/owner verifies and merges, recorded by the PM in pm-notes at PR-open. The thin-coverage flag owes characterization tests first: the existing declared suites tests/behaviour/merge-classification.test.ts, tests/behaviour/merge-convergence.test.ts and tests/behaviour/merge-production-composition.test.ts are the characterization baseline, and the new cases extend them."}
-  - {name: "expected-red-and-commands", readBy: ["coder", "reviewer"], text: "Every proof test is red on the base because the definite/indeterminate split, --reland, the deliveryRequest identity, the 20-entry fallback, the head binding and the own-record append verification do not exist yet. The declared commands run existing suites only (the transport suite, merge-classification, merge-convergence, verify-gates-persistence with the production composition suite, and the merge contract suites), so preflight passes on the base; the new test files (merge-reland, merge-replay-identity, verify-gates-head-binding, merge-ledger-append-concurrency) are step actions verified by ts-typecheck and become gates through the repository test gate, never declared command vectors, because preflight executes every declared command. PH-05 runs first, before PH-01..PH-04 in the same lane, so the delivery admission is taken while the acceptance file is authored-red; PH-05 and its step verify with the existing ts-typecheck gate, never a command vector over the not-yet-existing acceptance file. The data flag's concurrency rehearsal is the AC-10 concurrent merge-ledger append: two lanes appending at once both land and neither reports state.store.torn, while a genuinely absent own record still refuses; AC-10 also covers the convergence replay over a recorded landing-unverified transaction whose request the provider later merged (exactly one merged record appended, while a recorded merged transaction appends none)."}
+  - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "The state layer is touched only in packages/core/src/state/merge.ts: the merge ledger own-record append verification and the additive optional deliveryRequest key acceptance in the transaction validator; the store, fence, resident service and index are untouched. GH-472, GH-495, GH-496, GH-486, GH-489 and GH-497 are not absorbed. The owner comment that merge reads the branch configuration rather than the base tree configuration is out of scope and recorded here, not as a criterion. The surface map proposes contract, thin-coverage, first-of-a-kind, data and irreversible; the PM classifies them, so this author writes no active flag. The data flag is active: @acceptance-author writes the command-level data acceptance cases in PH-01 (executor acceptance-author) under tests/acceptance/merge-reland.acceptance.test.ts before any coder phase. The irreversible flag owes a rollback plan: revert the change commits; the new transaction deliveryRequest field is additive and optional, so old records read unchanged and no migration or state rewrite is needed. Its sign-off is the PR-open gate where the CEO/owner verifies and merges, recorded by the PM in pm-notes at PR-open. The thin-coverage flag owes characterization tests first: the existing declared suites tests/behaviour/merge-classification.test.ts, tests/behaviour/merge-convergence.test.ts and tests/behaviour/merge-production-composition.test.ts are the characterization baseline, and the new cases extend them."}
+  - {name: "expected-red-and-commands", readBy: ["coder", "reviewer"], text: "Every proof test is red on the base because the definite/indeterminate split, --reland, the deliveryRequest identity, the 20-entry fallback, the head binding and the own-record append verification do not exist yet. The declared commands run existing suites only (the transport suite, merge-classification, merge-convergence, verify-gates-persistence with the production composition suite, and the merge contract suites), so preflight passes on the base; the new test files (merge-reland, merge-replay-identity, verify-gates-head-binding, merge-ledger-append-concurrency) are step actions verified by ts-typecheck and become gates through the repository test gate, never declared command vectors, because preflight executes every declared command. PH-01 runs first, before PH-02..PH-05 in the same lane, so the delivery admission is taken while the acceptance file is authored-red; PH-01 and its step verify with the existing ts-typecheck gate, never a command vector over the not-yet-existing acceptance file. The data flag's concurrency rehearsal is the AC-10 concurrent merge-ledger append: two lanes appending at once both land and neither reports state.store.torn, while a genuinely absent own record still refuses; AC-10 also covers the convergence replay over a recorded landing-unverified transaction whose request the provider later merged (exactly one merged record appended, while a recorded merged transaction appends none)."}
