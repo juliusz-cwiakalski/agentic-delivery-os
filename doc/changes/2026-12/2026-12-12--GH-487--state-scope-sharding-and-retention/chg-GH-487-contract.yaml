@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 19
+revision: 20
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -106,6 +106,18 @@ facts:
      check: {kind: "read", target: ["doc/decisions/TDR-0091-state-sharding-and-retention.md", "doc/decisions/00-register.md"], observed: "TDR-0091 front matter carries links.supersedes: [TDR-0090] and superseded_by: []; the register's State schema row names TDR-0091 as a scoped successor beside TDR-0004 and TDR-0090 and the index carries one TDR-0091 row"}}
   - {id: "VFACT-13", statement: "The delivered current truth states that the service serves one shard and that sharding and retention beyond the snapshot base are outside it.",
      check: {kind: "read", target: "doc/spec/features/feature-state-layer.md", observed: "the resident state service section states one service per host state root and one shard per repository project root, and its Bounded by this change sentence puts host, change and cross-repository sharding, sealing, compaction and retention beyond the snapshot base outside the delivered page"}}
+  - {id: "VFACT-14", statement: "The delivered document kind is appended by replaceDocument with the key document:<name>, and the delivered record-kind set is 62.",
+     check: {kind: "read", target: ["packages/core/src/state/index.ts", "doc/decisions/TDR-0091-state-sharding-and-retention.md"], observed: "state/index.ts line 1239 appends kind document with key document:<name> before the atomic rename; TDR-0091 D-1 counts 14 by-kind change + 46 by-kind group + 1 shard-local + 1 by-family document = 62 delivered kinds."}}
+  - {id: "VFACT-15", statement: "The delivered canonicalChangeRef canonicalizes a change ref in one place and resolves a member ref to its change-ref part.",
+     check: {kind: "read", target: "packages/core/src/domain/plan-members.ts#canonicalChangeRef", observed: "canonicalChangeRef trims, uppercases the alphabetic prefix, strips leading zeros from the numeric part and refuses a result longer than 64 characters; parseMemberRef resolves <changeRef>@<cloneKey> to its change-ref part."}}
+  - {id: "VFACT-16", statement: "The protocol maximum frame and the snapshot cadence byte bound are the same 16,777,216 bytes.",
+     check: {kind: "read", target: "packages/core/src/contracts/state-service.ts#STATE_SERVICE_MAX_FRAME_BYTES", observed: "STATE_SERVICE_MAX_FRAME_BYTES is 16,777,216 and STATE_SERVICE_SNAPSHOT_CADENCE_BYTES is 16,777,216, so one encoded record line can be at or above the segment bound."}}
+  - {id: "VFACT-17", statement: "The closed test is decidable from delivered records: seven closeout operation names with six apply outcomes, and a phase transition operation of complete or reopen.",
+     check: {kind: "read", target: ["packages/core/src/contracts/closeout.ts#CLOSEOUT_OPERATION_RECORD_KIND", "packages/core/src/contracts/registry.ts#PhaseTransitionOperation"], observed: "closeout.operation carries one of applied, satisfied, skipped-gap, skipped-noop, failed or refused for each of the seven operation names; PhaseTransitionOperation is complete or reopen; the closeout fold is first-terminal-wins per operation id."}}
+  - {id: "VFACT-18", statement: "The document producers are the four replaceDocument callers the delivery must route.",
+     check: {kind: "read", target: ["packages/core/src/state/registry.ts", "packages/core/src/app/queue.ts", "packages/core/src/provider/parks.ts", "packages/core/src/app/dispatch-ledger.ts"], observed: "registry.ts writes phase-state.<REF>; app/queue.ts writes queue-graph; provider/parks.ts writes provider-parks; app/dispatch-ledger.ts writes dispatch-authority."}}
+  - {id: "VFACT-19", statement: "The current nonfunctional page carries three sentences this change falsifies.",
+     check: {kind: "read", target: "doc/spec/nonfunctional.md", observed: "the page states two writers never coexist on one root, the migration keeps the ledger byte-untouched, and forever retention has no compaction or global growth budget; the change replaces them with per-shard writers, a split that replaces the group ledger and preserves the source, and a 16 MiB live bound with an archive that grows by design."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Which sharding does this change implement, and where is it decided?", choice: "TDR-0091 ALT-4: a change shard per workItemRef beside one small repository group store, each shard a complete delivered store with its own sequence, chain, fence, snapshot and archive; this contract implements that decision and decides nothing the record already decided.",
