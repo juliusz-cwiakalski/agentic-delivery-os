@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
 changeType: "fix"
@@ -216,7 +216,11 @@ work:
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "packages/cli/src/production.ts is a thin-coverage file, so the emission removal could leave the read paths under-tested at the production seam.", mitigation: "The behaviour suites drive the real composition over current-only, both-present and old-only trees in human and machine modes, and the provider-policy case runs the delivered entrypoint composition; the read cases stay green on the base."}
+    - {id: "RSK-02", statement: "Narrowing the exported PriorIdentityNoticeReason union is source-incompatible for a consumer that constructs a skipped reason, and the fixed group ships the change as a release.", mitigation: "The export name is unchanged, the content inventory pins only the name, and the changeset declares the lockstep minor bump with the reason; the retired tokens stay absent and the renderer admits no skipped reason."}
+    - {id: "RSK-03", statement: "No delivered change has declared packages/core/src/contracts/config.ts before, so the pre-code reader has no prior precedent for this surface.", mitigation: "Every touched site is a verified fact with a read anchor, and the proof tests exercise the composed program rather than a unit double."}
+    - {id: "RSK-04", statement: "An irreversible delivery cannot restore the retracted lines without a new release once landed.", mitigation: "The change removes two renderer branches and two emission branches and writes no persisted state; a revert restores them, and the fallback, the payload, the exit code and the state root are untouched."}
 notes:
   - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "The fallback and every shim stay; retiring them is #484 and is not absorbed, and #483 is not absorbed either. No payload, exit-code or state-root change, no package scope, repository URL or naming change, and no authority, permission, merge-policy or decision-policy change. packages/core/src/app/state-scope.ts is untouched: priorDefaultRootExists stays a selection fact and only the notice that read it is removed. The surface map proposes contract (packages/core/src/contracts/**), thin-coverage (packages/**/src/**) and irreversible (.changeset/**); first-of-a-kind is declared from history, since no delivered change declared packages/core/src/contracts/config.ts. data, security and protected-path are not taken: no state-store, credential or protected path is edited. The changeset is a lockstep minor for the five fixed-group packages because the exported notice-reason union loses two members and one arm's stderr becomes silent."}
   - {name: "silent-skip-and-verify", readBy: ["coder", "reviewer"], text: "The read notice and the fallback are unchanged: emitConfigNotice still renders config-read for a read prior layer, and the prior host-root branch still renders state-read. Only the shadowed/skip branches go. The narrowed reason union and the composer must change in one edit, or the typecheck fails on a config-skipped or state-skipped construction. The golden fixture and every caller of goldenNotice must change together. The conformance checks assert the retired tokens absent by deriving each token from fragments (as the pre-freeze literal is assembled), so no literal remains in code, spec or guides. Every verify vector is an existing suite run by one bun test path per command, because a multi-filter invocation exits 0 when one filter matches nothing; pnpm check is not a policy vector, so AC-06 is the ts-aggregate gate obligation and the PM's quality-gates run. Each proof test path is executed by the verify command of the phase that owns it."}
