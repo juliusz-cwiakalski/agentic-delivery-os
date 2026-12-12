@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 26
+revision: 27
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -179,7 +179,7 @@ work:
         - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", edit: "add"}
         - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
-        - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
+        - {path: "tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts", edit: "add"}
         - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
         - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
         - {path: "tests/fixtures/state/harness.ts", access: "read"}
@@ -195,11 +195,11 @@ work:
             - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", edit: "add"}
           verify: [{cite: "fence-char"}, {cite: "fence-core"}]
         - id: "PH-05-S02"
-          action: "Author the red acceptance tests for AC-03 and AC-04: disjoint, overlapping, unreadable-live-scope, prep and repo-exclusive admission, and the per-ref sync budget with A's reachable re-claim."
+          action: "Author the red acceptance tests for AC-03 and AC-04: disjoint, overlapping, unreadable-live-scope, prep and repo-exclusive admission, and the per-ref sync budget with A's reachable re-claim, with AC-04's per-ref expectations in the new tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts; the existing dispatch-lane-sync-admission.test.ts stays untouched here and is characterized and reconciled in PH-02."
           paths:
             - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
-            - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
-          verify: [{cite: "lane-sync"}, {cite: "overlap"}]
+            - {path: "tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts", edit: "add"}
+          verify: [{cite: "overlap"}]
         - id: "PH-05-S03"
           action: "Author the red acceptance tests for AC-05 and AC-06: fresh worktree cleanup from the failure fact, reused and dirty retention, the retry, and the bounded orphan-lease reconcile including the combined-form refusal."
           paths:
@@ -284,7 +284,7 @@ work:
         - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
         - "tests/fixtures/dispatch/parity/cases.ts"
         - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
-        - {path: "tests/behaviour/dispatch-lane-cap.test.ts", access: "read"}
+        - "tests/behaviour/dispatch-lane-cap.test.ts"
         - {path: "packages/core/src/domain/queue-lease.ts", access: "read"}
         - {path: "packages/core/src/domain/plan-overlap.ts", access: "read"}
         - {path: "packages/core/src/domain/contract-scope.ts", access: "read"}
@@ -305,22 +305,23 @@ work:
           action: "Narrow the lane-sync admission step to the requesting ref's own family."
           paths:
             - "packages/core/src/app/queue.ts"
-          verify: [{cite: "lane-sync"}]
+          verify: [{cite: "typecheck"}, {cite: "overlap"}]
         - id: "PH-02-S03"
           action: "Compose the live-scope reader at the CLI composition: before the fence, resolve each live lease's (repository, ref) to the lane's recorded worktree and read that ref's contract projection or plan artifact, then pass the resolved scopes through claimDispatchLease so only the live-lease read and the pure computePlanOverlap comparisons run inside the fence."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/app/queue.ts"
-          verify: [{cite: "lane-cap"}, {cite: "overlap"}]
+          verify: [{cite: "typecheck"}, {cite: "overlap"}]
         - id: "PH-02-S04"
-          action: "Prove disjoint admission, overlapping and unreadable-live-scope refusal with shared paths, prep admission, repo-exclusive serialization and the per-ref sync budget, and reconcile the admission consumers: update TC-ADMIT-002 and the admission-sync-iteration-consumed parity row and fixtures to the overlap and per-ref rules."
+          action: "Prove disjoint admission, overlapping and unreadable-live-scope refusal with shared paths, prep admission, repo-exclusive serialization and the per-ref sync budget, and reconcile the admission consumers after the source change: update TC-ADMIT-002 and the admission-sync-iteration-consumed parity row and fixtures to the overlap and per-ref rules, rewrite dispatch-lane-sync-admission.test.ts to the per-ref expectation, and update dispatch-lane-cap.test.ts's composed consumed-sync case to the requesting ref."
           paths:
             - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
             - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
             - "tests/fixtures/dispatch/parity/cases.ts"
-          verify: [{cite: "lane-sync"}, {cite: "overlap"}]
-      verify: [{cite: "overlap"}, {cite: "lane-sync"}, {cite: "lane-cap"}]
+            - "tests/behaviour/dispatch-lane-cap.test.ts"
+          verify: [{cite: "lane-sync"}, {cite: "lane-cap"}, {cite: "overlap"}]
+      verify: [{cite: "overlap"}, {cite: "lane-sync"}, {cite: "lane-cap"}, {cite: "typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -426,7 +427,7 @@ work:
         - {path: ".changeset/gh-472-lane-admission-and-recoverable-fence-minor.md", edit: "add"}
       steps:
         - id: "PH-06-S01"
-          action: "Add the current-truth test that asserts the four specification pages and the state, queue and dispatch command pages state the delivered behavior; after PH-04 run the DoD proof command `bun test tests/behaviour/state-fence-acquire-recovery.test.ts tests/behaviour/state-fence-cli.test.ts tests/behaviour/state-fence-concurrency-rehearsal.test.ts tests/behaviour/dispatch-lane-overlap-admission.test.ts tests/behaviour/dispatch-lane-sync-admission.test.ts tests/behaviour/dispatch-failure-worktree-cleanup.test.ts tests/behaviour/queue-orphan-lease-reconcile.test.ts tests/behaviour/lane-admission-spec-current-truth.test.ts tests/conformance/dispatch/dispatch-parity-admission.test.ts tests/checks/queue-reference-page.test.ts` (inline, never a work command because preflight executes every declared command)."
+          action: "Add the current-truth test that asserts the four specification pages and the state, queue and dispatch command pages state the delivered behavior; after PH-04 run the DoD proof command `bun test tests/behaviour/state-fence-acquire-recovery.test.ts tests/behaviour/state-fence-cli.test.ts tests/behaviour/state-fence-concurrency-rehearsal.test.ts tests/behaviour/dispatch-lane-overlap-admission.test.ts tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts tests/behaviour/dispatch-lane-sync-admission.test.ts tests/behaviour/dispatch-failure-worktree-cleanup.test.ts tests/behaviour/queue-orphan-lease-reconcile.test.ts tests/behaviour/lane-admission-spec-current-truth.test.ts tests/conformance/dispatch/dispatch-parity-admission.test.ts tests/checks/queue-reference-page.test.ts` (inline, never a work command because preflight executes every declared command)."
           paths:
             - {path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", edit: "add"}
           verify: [{cite: "help"}, {cite: "spec-truth"}]
