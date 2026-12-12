@@ -98,7 +98,7 @@ refuses without a landing call, the convergence replay reports `merged` with no
 second landing once the provider asserts merged, and `merge <ref> --reland`
 proceeds past the record exactly once through the unchanged freshness envelope,
 probe and gate evaluation, landing at most once; `--reland` with no recorded
-`landing-unverified` refuses `merge.transaction-aborted` with detail
+transaction refuses `merge.transaction-aborted` with detail
 `no-landing-unverified` and performs no landing or mutation. A clean
 pre-mutation abort never mutates
 and reports non-retryable `merge.transaction-aborted`, whose remediation names
@@ -169,7 +169,7 @@ never the abort row and never a raw port code.
 |---|---|
 | `<ref>` | Change reference in the declared work-item-ref grammar (`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`, the shared `QUEUE_REF_PATTERN`). A shape outside it refuses `input.value.rejected` at exit 1 before any read, and a digit-bearing prefix (`ABC2-12`) resolves to its work item. |
 | `--dry-run` | Evaluate the merge-applicable gate set, append one gate-verification record, and print the verdict: no waiver record, no transaction record, no git mutation, and never `result=merged` or `squash=`. A failing gate refuses `merge.gate.<gate-id>.failed` at exit 1. |
-| `--reland` | Proceed past a recorded `landing-unverified` exactly once: run the unchanged freshness envelope, probe and gate evaluation and land at most once. A recorded `merged` transaction replays with no landing. With no recorded `landing-unverified` it refuses `merge.transaction-aborted` with detail `no-landing-unverified` and performs no landing or mutation. |
+| `--reland` | Proceed past a recorded `landing-unverified` exactly once: run the unchanged freshness envelope, probe and gate evaluation and land at most once. A recorded `merged` transaction replays with no landing; a recorded `landing-unverified` proceeds; with no recorded transaction it refuses `merge.transaction-aborted` with detail `no-landing-unverified` and performs no landing or mutation. |
 | `--waive <gate-id>` | Declare one override naming the gate. Paired with `--waived-by`: one flag without the other, or an empty value, refuses `input.value.rejected` at exit 1 before any read. |
 | `--waived-by <principal>` | The declared authorizer. A never-merge gate authorizes only the provider-resolved owner principal; an unresolvable principal never authorizes. |
 | `--waive-reason <text>` | Optional rationale, truncated to 280 characters. |
@@ -348,7 +348,7 @@ operation that failed. All three refuse at exit 1.
 `merge.transaction-aborted` is non-retryable and reaches exactly its
 act-requiring causes — a waiver-append failure, a declared landing gap, a
 duplicate matching delivery request (open or merged, named by each duplicate
-identity), and `--reland` with no recorded `landing-unverified` (detail
+identity), and `--reland` with no recorded transaction (detail
 `no-landing-unverified`) — and its remediation names the aborted pre-mutation
 condition and promises no convergence; a refused landing never reaches it, and a
 non-resolving request, work item, or branch never reaches it.
@@ -396,8 +396,8 @@ resolve from the change record at the request head refuses
 `merge.branch-unresolved` at exit 1 with one of its six closed reasons.
 `merge.transaction-aborted` is reserved for its act-requiring causes —
 the waiver-append failure, the declared landing gap, a duplicate matching
-delivery request (open or merged), and `--reland` with no recorded
-`landing-unverified` — and no reference-resolution outcome reaches it.
+delivery request (open or merged), and `--reland` with no recorded transaction
+(detail `no-landing-unverified`) — and no reference-resolution outcome reaches it.
 
 ## SEE ALSO
 

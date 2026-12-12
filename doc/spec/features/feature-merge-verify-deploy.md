@@ -176,7 +176,7 @@ delivered deletion: return the checkout to the base, then delete.
 |---|---|
 | `merge <ref>` | Land one delivery request through the provider-side landing call at the verified head; `result=merged` with `squash=` carrying the provider's merge commit on success, and the landed ref's standing `peak-window` park released. |
 | `merge <ref> --dry-run` | Evaluate the merge-applicable set, append one verification record, land nothing: no waiver record, no transaction record, no git mutation, never `result=merged`/`squash=`. |
-| `merge <ref> --reland` | Proceed past a recorded `landing-unverified` exactly once through the unchanged freshness envelope, probe and gate evaluation, landing at most once; with no recorded `landing-unverified` it refuses `merge.transaction-aborted` with detail `no-landing-unverified`, and a recorded `merged` transaction replays with no landing. |
+| `merge <ref> --reland` | Proceed past a recorded `landing-unverified` exactly once through the unchanged freshness envelope, probe and gate evaluation, landing at most once; a recorded `merged` transaction replays with no landing, and with no recorded transaction it refuses `merge.transaction-aborted` with detail `no-landing-unverified`. |
 | `merge <ref> --waive <gate-id> --waived-by <principal>` | Declare an override; the authorizer is verified before any record or mutation. |
 | `verify deploy <ref>` | Read the deploy-job trace once and render `verdict=verified|unknown|failed`. |
 
@@ -504,7 +504,7 @@ converge. `merge.transaction-aborted` therefore declares `retryable: false`
 with a remediation that names the aborted pre-mutation condition and promises
 no convergence — true of every cause it reaches: a waiver-append failure, a
 declared landing gap, a duplicate matching delivery request (open or merged),
-and `--reland` with no recorded `landing-unverified`. A failing and a pending
+and `--reland` with no recorded transaction. A failing and a pending
 required check share the `merge.gate.<gate-id>.failed` family row, whose single
 `retryable: false` stays honest for every gate cause including the act-free
 pending one: convergence that needs no act — a pending check — is carried by
