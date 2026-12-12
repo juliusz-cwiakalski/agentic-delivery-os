@@ -1,0 +1,126 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-486
+branch: feat/GH-486/state-store-o1-hot-path
+status: FAIL
+summary: >-
+  The change meets every cited acceptance suite on this tree (all eleven
+  GH-486 suites plus the four surviving state suites pass, and the append/read
+  behaviour is dramatically faster), but the round fails on one material
+  correctness defect and five useful gaps. A bounded-tail window is treated as
+  if its first fragment could be the previous frame and as if the last frame
+  must fit in the window, so a healthy ledger whose last record line exceeds
+  the 252 KiB window (reachable by replaceDocument with an unbounded document,
+  e.g. a large derived queue-graph document) makes both append and every warm
+  indexed read refuse state.store.torn on valid state. Separately, indexed key
+  and key-prefix reads scan the whole index because records has no index on key,
+  so read cost still grows with history rather than the O(result) the goal and
+  API-2 state (AC-02's 50k<100 ms bound still passes). Three proof/test gaps and
+  one plan-evidence gap are recorded.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 5
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/state/index.ts:460
+    message: >-
+      verifyLedgerTail treats the tail window's first fragment as a candidate
+      previous frame and requires the last frame alone to fit the window. When
+      a valid ledger's last record line exceeds the 252 KiB APPEND_TAIL_WINDOW
+      (reachable: replaceDocument accepts unbounded content), append and every
+      warm indexed read falsely return state.store.torn at record 1 on a
+      healthy ledger. Reproduced with the production edge through createStateStore.
+    suggestion: >-
+      After discarding the partial leading line, require at least two complete
+      frames before trusting the link (or fall back to a larger/who-l whole read
+      only when the window has fewer than two frames); add an acceptance case
+      with a single record larger than the window and a warm indexed read.
+    suppressed: false
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/core/src/state/driver/runtime-edge.ts:324
+    message: >-
+      The records table has no index on key and indexReadPrefix queries
+      substr(key,1,?)=?, so key and key-prefix reads scan every index row.
+      Measured prefix read grows with history (3 ms at 10k, 7 ms at 50k, 30 ms
+      at 200k), contradicting the goal and API-2's O(result).
+    suggestion: >-
+      Add a key index on the disposable records table and query by a prefix
+      range (key >= p AND key < p+high) or an indexed LIKE with an escaped
+      prefix; the index is disposable so a rebuild recreates it with no
+      migration.
+    suppressed: false
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: coverage
+    location: packages/core/src/app/queue.ts:1090
+    message: >-
+      AC-05/PROOF-05 say every record's payload is computed before the fence,
+      but the queue command's third record (the derived queue-graph document) is
+      built and appended via replaceDocument inside the held fence, and TC-05
+      asserts only the pre-built entry and dependency payloads.
+    suggestion: >-
+      Either demonstrate and assert the full predicate for all records, or
+      narrow the criterion to the batchable intent records and record the
+      derived-document case as a declared exception.
+    suppressed: false
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-read-latency.test.ts:150
+    message: >-
+      TC-02 never runs workflow status or brief change: both samples call
+      readChangeTransitionsTolerant with identical arguments, so the proof shows
+      the underlying registry read is under 100 ms but not that each command
+      completes under 100 ms or reads fewer bytes than the ledger end-to-end.
+    suggestion: >-
+      Drive both commands through the composed CLI (or their real handlers) and
+      measure each, or state that the obligation covers the shared registry read
+      only and keep the command-level bound as a separate proof.
+    suppressed: false
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-10--GH-486--state-store-o1-hot-path/chg-GH-486-pm-notes.yaml:1
+    message: >-
+      Plan audit EVIDENCE_MISSING: no derived phase commit exists for
+      PH-01..PH-04. Every step has a step.done event and the pm-notes names each
+      phase's result, but commit --from-phase refuses because the stored
+      sentence-case titles derive a subject over the 72-char cap.
+    suggestion: >-
+      Make the phase titles lowercase verb phrases within the subject cap (or
+      bound/lower-case the derivation in the commit primitive) and land the four
+      phase commits before the next round.
+    suppressed: false
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: coverage
+    location: packages/cli/src/index.ts:831
+    message: >-
+      AC-06 asks for attempts and the bound in the busy envelope, but for a
+      positive --wait-ms the CLI envelope carries bound only: runCli adds
+      attempts only for --no-wait, and the retro action handler drops the store
+      failure location, so TC-06 asserts attempts at the store level and bound
+      at the CLI level, never attempts in the CLI envelope.
+    suggestion: >-
+      Carry the store's attempts into the CLI envelope for every override (or
+      assert the store-level envelope is the contract surface), and add a
+      wait-ms CLI assertion for attempts.
+    suppressed: false
+reviewed_at: 2026-12-11T15:25:20Z
+next_step: RETURN_TO_DELIVERY

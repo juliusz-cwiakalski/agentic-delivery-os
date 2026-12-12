@@ -597,6 +597,10 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-436 appends the caller-supplied-time refusal row (AC-26); the
       // pre-change snapshot is never edited for an additive row.
       "change.event.time.forbidden",
+      // GH-489 appends the two state-service refusal rows; the pre-change
+      // snapshot is never edited for an additive row.
+      "state.service.unavailable",
+      "state.service.at-seq",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

@@ -1,0 +1,580 @@
+/**
+ * The resident state-service foreground entry and command composition
+ * (GH-489 API-5; DEC-02, DEC-03, DEC-05; AC-09, AC-11, AC-13, AC-16).
+ *
+ * `state service start --foreground` acquires the single-instance lock, loads
+ * each shard from a snapshot plus the ledger tail, binds the 0600 socket in the
+ * verified 0700 host root, serves until stop, writes a final snapshot and
+ * releases the lock. The rest of the family (`stop`, `status`, `stats`,
+ * `migrate`) is composed here over the injected edge, transport and store, so the
+ * command handlers stay free of any runtime call.
+ */
+import {
+  acquireStateServiceLock,
+  createStateServiceEngine,
+  createStateServiceGroupCommitWriter,
+  createStateServiceServer,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+  encodeStateServiceSnapshot,
+  loadStateServiceShard,
+  loadVerifiedStateServiceEngine,
+  parseStateServiceSnapshot,
+  releaseStateServiceLock,
+  stateServiceAvailability,
+  type StateServiceEngine,
+} from "@delivery-os/core";
+import {
+  STATE_SCHEMA_VERSION,
+  STATE_SERVICE_MIGRATION_SCHEMA,
+  type StateAppendRequest,
+  type StateJsonValue,
+  type StateServiceEdgePort,
+  type StateServiceFrame,
+  type StateServiceLockRecord,
+  type StateServiceMigrationMarker,
+  type StateServiceOperationRequest,
+  type StateServiceRequestFrame,
+  type StateServiceResult,
+  type StateServiceStatusSnapshot,
+  type StateServiceTelemetrySnapshot,
+  type StateServiceTransportPort,
+  type StateStorePort,
+} from "@delivery-os/core/contracts";
+import type {
+  StateServiceCommandRuntime,
+  StateServiceMigrateData,
+  StateServiceStatsData,
+  StateServiceStatusData,
+} from "./commands/state-service.js";
+
+/** Everything the service runtime reads; no runtime call is composed here. */
+export type StateServiceComposition = {
+  readonly buildId: string;
+  readonly primaryRoot: string;
+  readonly workspaceId: string;
+  readonly hostRoot: string;
+  readonly socketPath: string;
+  readonly lockPath: string;
+  readonly snapshotPath: string;
+  readonly ledgerPath: string;
+  readonly migrationPath: string;
+  readonly telemetryPath: string;
+  readonly auditPath: string;
+  readonly edge: StateServiceEdgePort;
+  readonly transport: StateServiceTransportPort;
+  readonly store: StateStorePort;
+  readonly unit: string;
+  readonly newToken: () => string;
+};
+
+type Failure = {
+  readonly error: { readonly kind: string; readonly code: string; readonly summary?: string };
+};
+
+const failure = (code: string, summary: string): Failure => ({
+  error: { kind: "state", code, summary },
+});
+
+const concat = (left: Uint8Array, right: Uint8Array): Uint8Array => {
+  const merged = new Uint8Array(left.length + right.length);
+  merged.set(left, 0);
+  merged.set(right, left.length);
+  return merged;
+};
+
+const asJson = (value: unknown): StateJsonValue => value as StateJsonValue;
+
+const adminFailure = (code: string): StateServiceResult<StateJsonValue> => ({
+  ok: false,
+  error: { reason: "service-unavailable", detail: code },
+});
+
+/** Map one framed admin operation onto the invoking store. */
+const adminOperation = (
+  store: StateStorePort,
+  composition: StateServiceComposition,
+  request: StateServiceOperationRequest,
+): StateServiceResult<StateJsonValue> => {
+  switch (request.operation) {
+    case "checkIntegrity":
+    case "verify": {
+      const integrity = store.checkIntegrity();
+      return integrity.ok
+        ? {
+            ok: true,
+            value: asJson({
+              status: "verified",
+              store: integrity.value.evidence.storePath,
+              records: integrity.value.evidence.recordCount,
+              verifiedEmpty: integrity.value.evidence.verifiedEmpty,
+              verification: integrity.value.evidence.verification,
+            }),
+          }
+        : {
+            ok: true,
+            value: asJson({
+              status: "torn",
+              code: integrity.error.code,
+              position: integrity.error.location.record ?? null,
+              path: integrity.error.location.path,
+            }),
+          };
+    }
+    case "repairTornTail": {
+      const repaired = store.repairTornTail();
+      return repaired.ok
+        ? { ok: true, value: asJson({ status: "repaired", ...repaired.value.report }) }
+        : adminFailure(repaired.error.code);
+    }
+    case "salvage": {
+      const fence = store.acquireFence(composition.newToken());
+      if (!fence.ok) return adminFailure(fence.error.code);
+      try {
+        const salvaged = store.salvage(fence.value.handle);
+        if (!salvaged.ok) return adminFailure(salvaged.error.code);
+        return { ok: true, value: asJson(salvaged.value) };
+      } finally {
+        store.releaseFence(fence.value.handle);
+      }
+    }
+    case "recoverFence": {
+      const recovered = store.recoverFence(request.fence.token ?? composition.newToken());
+      return recovered.ok
+        ? { ok: true, value: asJson(recovered.value) }
+        : adminFailure(recovered.error.code);
+    }
+    case "readStoreArtifact": {
+      const artifact = store.readStoreArtifact({ name: request.artifact.name });
+      return artifact.ok
+        ? { ok: true, value: asJson(artifact.value) }
+        : adminFailure(artifact.error.code);
+    }
+    case "ensureStoreArtifact": {
+      // The wire request carries no create callback; PH-02 serves the read form
+      // and a later phase composes the get-or-create. A declared, non-writing
+      // outcome is returned rather than a silent local write.
+      const artifact = store.readStoreArtifact({ name: request.artifact.name });
+      return artifact.ok
+        ? { ok: true, value: asJson(artifact.value) }
+        : adminFailure(artifact.error.code);
+    }
+    case "replaceDocument": {
+      const fence = store.acquireFence(composition.newToken());
+      if (!fence.ok) return adminFailure(fence.error.code);
+      try {
+        const replaced = store.replaceDocument(fence.value.handle, {
+          name: request.document.name,
+          content: request.document.content,
+        });
+        return replaced.ok
+          ? { ok: true, value: asJson(replaced.value) }
+          : adminFailure(replaced.error.code);
+      } finally {
+        store.releaseFence(fence.value.handle);
+      }
+    }
+    case "fence": {
+      const status = store.fenceStatus();
+      return { ok: true, value: asJson(status) };
+    }
+    default:
+      return adminFailure("state.store.unknown");
+  }
+};
+
+const encodeFrame = (frame: StateServiceFrame): Uint8Array | undefined => {
+  const encoded = encodeStateServiceFrame(frame);
+  return encoded.ok ? encoded.value : undefined;
+};
+
+/** Send one hello + request on a fresh connection and await the matching reply. */
+const queryService = async (
+  composition: StateServiceComposition,
+  request: StateServiceOperationRequest,
+  timeoutMs: number,
+): Promise<StateServiceFrame | undefined> => {
+  let connection: Awaited<ReturnType<StateServiceTransportPort["connect"]>>;
+  try {
+    connection = await composition.transport.connect();
+  } catch {
+    return undefined;
+  }
+  const requestId = 2;
+  return new Promise<StateServiceFrame | undefined>((resolve) => {
+    let buffer: Uint8Array = new Uint8Array(0);
+    let settled = false;
+    const finish = (frame?: StateServiceFrame): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      connection.close();
+      resolve(frame);
+    };
+    const timer = setTimeout(() => finish(undefined), timeoutMs);
+    connection.onBytes((chunk) => {
+      buffer = concat(buffer, chunk);
+      for (;;) {
+        if (buffer.length < 4) return;
+        const declared = new DataView(buffer.buffer, buffer.byteOffset, 4).getUint32(0, false);
+        if (buffer.length < 4 + declared) return;
+        const frameBytes = buffer.slice(0, 4 + declared);
+        buffer = buffer.slice(4 + declared);
+        const decoded = decodeStateServiceFrame(frameBytes);
+        if (!decoded.ok) continue;
+        const frame = decoded.value;
+        if (
+          (frame.frame === "response" || frame.frame === "refusal") &&
+          frame.requestId === requestId
+        ) {
+          finish(frame);
+          return;
+        }
+      }
+    });
+    connection.onClose(() => finish(undefined));
+    const hello = encodeFrame({
+      frame: "hello",
+      requestId: 1,
+      minVersion: "state.protocol.v1",
+      maxVersion: "state.protocol.v1",
+      client: {
+        pid: composition.edge.processId(),
+        processStartMs: composition.edge.processStartMs(),
+        buildId: composition.buildId,
+      },
+    });
+    const frame = encodeFrame({
+      frame: "request",
+      requestId,
+      ...request,
+    } as StateServiceRequestFrame);
+    const send = connection.write;
+    if (hello !== undefined) send(hello);
+    if (frame !== undefined) send(frame);
+  });
+};
+
+/** One verify-once migration outcome over the composition's ledger (DEC-07). */
+type MigrationOutcome =
+  | { readonly ok: true; readonly data: StateServiceMigrateData }
+  | { readonly ok: false; readonly code: string; readonly summary: string };
+
+/**
+ * Verify the existing ledger once, build the in-memory shard, and write a fresh
+ * snapshot plus a sidecar migration marker when the snapshot is stale (DEC-07,
+ * DEC-09). The ledger is never truncated or rewritten, so an interrupted run
+ * resumes on the next call; a snapshot whose (seq, byteLength, lastChecksum)
+ * already matches the ledger writes nothing and reports `already-current`.
+ */
+const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
+  const edge = composition.edge;
+  const ledgerText = edge.exists(composition.ledgerPath)
+    ? (edge.readText(composition.ledgerPath) ?? "")
+    : "";
+  const verified = loadVerifiedStateServiceEngine({
+    text: ledgerText,
+    schemaVersion: STATE_SCHEMA_VERSION,
+  });
+  if (!verified.ok) {
+    return {
+      ok: false,
+      code: verified.code,
+      summary:
+        verified.position === undefined
+          ? verified.detail
+          : `${verified.detail} at record ${verified.position}`,
+    };
+  }
+  const engine = verified.engine;
+  const snapshotText = edge.exists(composition.snapshotPath)
+    ? edge.readText(composition.snapshotPath)
+    : undefined;
+  const existing = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
+  const alreadyFresh =
+    existing !== undefined &&
+    existing.seq === engine.currentSeq() &&
+    existing.byteLength === engine.currentByteOffset() &&
+    existing.lastChecksum === engine.currentChecksum();
+  let snapshotsWritten = 0;
+  if (!alreadyFresh && !dryRun) {
+    edge.writeSnapshotAtomically(
+      composition.snapshotPath,
+      encodeStateServiceSnapshot(engine.snapshot()),
+    );
+    const marker: StateServiceMigrationMarker = {
+      schema: STATE_SERVICE_MIGRATION_SCHEMA,
+      sourceDigest: verified.sourceDigest,
+      byteCount: verified.byteCount,
+      recordCount: verified.recordCount,
+      perRootCounts: { [composition.primaryRoot]: verified.recordCount },
+      completedAt: new Date(edge.now()).toISOString(),
+    };
+    edge.writeSnapshotAtomically(composition.migrationPath, `${JSON.stringify(marker)}\n`);
+    snapshotsWritten = 1;
+  }
+  return {
+    ok: true,
+    data: {
+      root: composition.primaryRoot,
+      snapshot: composition.snapshotPath,
+      seq: engine.currentSeq(),
+      byteOffset: engine.currentByteOffset(),
+      records: verified.recordCount,
+      snapshotsWritten,
+      alreadyFresh,
+      result: dryRun ? "dry-run" : alreadyFresh ? "already-current" : "migrated",
+    },
+  };
+};
+
+/** Run the resident service until stop; returns the served shard sequences. */
+const runForeground = async (
+  composition: StateServiceComposition,
+): Promise<
+  | {
+      readonly ok: true;
+      readonly shards: readonly { readonly root: string; readonly seq: number }[];
+    }
+  | { readonly ok: false; readonly code: string; readonly summary: string }
+> => {
+  const edge = composition.edge;
+  edge.ensurePrivateDirectory(composition.hostRoot);
+  const lockToken = composition.newToken();
+  const record: StateServiceLockRecord = {
+    token: lockToken,
+    pid: edge.processId(),
+    processStartMs: edge.processStartMs(),
+    buildId: composition.buildId,
+    acquiredAtMs: edge.now(),
+  };
+  const acquired = acquireStateServiceLock(edge, composition.lockPath, record);
+  if (acquired.state === "held") {
+    return {
+      ok: false,
+      code: "state.lock.busy",
+      summary: `another state service holds the lock (pid ${acquired.holder.pid})`,
+    };
+  }
+
+  // Start loads the fresh snapshot plus only the ledger suffix; an absent or
+  // stale snapshot does one full verified load and rewrites the snapshot, so a
+  // restart stays bounded by the snapshot cadence and never re-verifies the
+  // whole ledger on a fresh start (DEC-03). `state service migrate` remains the
+  // explicit operator path that also writes the sidecar migration marker.
+  const loaded = loadStateServiceShard({
+    port: edge,
+    snapshotPath: composition.snapshotPath,
+    ledgerPath: composition.ledgerPath,
+    schemaVersion: STATE_SCHEMA_VERSION,
+    createEngine: (options) => createStateServiceEngine(options),
+  });
+  if (!loaded.ok) {
+    releaseStateServiceLock(edge, composition.lockPath, record.token);
+    return { ok: false, code: loaded.code, summary: loaded.detail };
+  }
+  const engine: StateServiceEngine = loaded.value.engine;
+  const writer = createStateServiceGroupCommitWriter(edge, engine);
+
+  const persistSnapshot = (): void => {
+    edge.writeSnapshotAtomically(
+      composition.snapshotPath,
+      encodeStateServiceSnapshot(engine.snapshot()),
+    );
+  };
+
+  const server = createStateServiceServer({
+    buildId: composition.buildId,
+    primaryRoot: composition.primaryRoot,
+    servedRoots: [composition.primaryRoot],
+    now: edge.now,
+    load: (root) =>
+      root === composition.primaryRoot
+        ? { ok: true, value: engine }
+        : { ok: false, error: { reason: "service-unavailable", detail: "unknown shard root" } },
+    commit: (_root, _engine, requests: readonly StateAppendRequest[]) => {
+      const committed = writer.appendBatch(
+        { path: composition.ledgerPath, schemaVersion: STATE_SCHEMA_VERSION },
+        requests,
+      );
+      if (!committed.ok) {
+        return {
+          ok: false,
+          error: { reason: "service-unavailable", detail: committed.detail },
+        };
+      }
+      return {
+        ok: true,
+        value: {
+          outcomes: committed.value.outcomes,
+          records: committed.value.records.length,
+          fsyncLatencyMs: committed.value.fsyncLatencyMs,
+        },
+      };
+    },
+    admin: (_root, request) => adminOperation(composition.store, composition, request),
+    status: (root, shardEngine): StateServiceStatusSnapshot => ({
+      root,
+      seq: shardEngine.currentSeq(),
+      byteOffset: shardEngine.currentByteOffset(),
+      lastChecksum: shardEngine.currentChecksum(),
+      records: shardEngine.recordCount(),
+    }),
+    snapshot: () => persistSnapshot(),
+    recordTelemetry: (snapshot: StateServiceTelemetrySnapshot) => {
+      edge.appendLine(
+        composition.telemetryPath,
+        JSON.stringify({ recordedAt: edge.now(), ...snapshot }),
+      );
+    },
+    audit: (entry) => edge.appendLine(composition.auditPath, JSON.stringify(entry)),
+  });
+
+  await composition.transport.listen((connection) => {
+    const session = server.openConnection(connection);
+    const send = connection.write;
+    connection.onBytes((bytes) => {
+      for (const encoded of session.receive(bytes)) send(encoded);
+    });
+    connection.onClose(() => session.close());
+  });
+
+  try {
+    await edge.waitForStopSignal();
+  } finally {
+    await composition.transport.close();
+    persistSnapshot();
+    releaseStateServiceLock(edge, composition.lockPath, record.token);
+  }
+  return { ok: true, shards: [{ root: composition.primaryRoot, seq: engine.currentSeq() }] };
+};
+
+/** Whether the socket probe reaches a live service. */
+const probeReachable = async (composition: StateServiceComposition): Promise<boolean> => {
+  const frame = await queryService(composition, { operation: "status" }, 1_000);
+  return frame !== undefined && frame.frame === "response";
+};
+
+/** Compose the `state service` runtime over the injected composition. */
+export const createStateServiceRuntime = (
+  composition: StateServiceComposition,
+): StateServiceCommandRuntime => {
+  const availability = () => stateServiceAvailability(composition.edge, composition.lockPath);
+
+  return {
+    start: async ({ foreground }) => {
+      void foreground; // The resident service always runs foreground here.
+      const started = await runForeground(composition);
+      if (!started.ok) return failure(started.code, started.summary);
+      return {
+        data: {
+          running: true,
+          pid: composition.edge.processId(),
+          root: composition.primaryRoot,
+          socket: composition.socketPath,
+          shards: started.shards,
+        },
+      };
+    },
+
+    stop: async () => {
+      const current = availability();
+      if (!current.live || current.record === undefined) return { data: { result: "noop" } };
+      if (current.record.pid === composition.edge.processId()) {
+        return { data: { result: "noop", pid: current.record.pid } };
+      }
+      const signalled = composition.edge.signalProcess(current.record.pid, "SIGTERM");
+      return signalled
+        ? { data: { result: "stopped", pid: current.record.pid } }
+        : failure("state.lock.busy", "the lock holder could not be signalled");
+    },
+
+    status: async (): Promise<{ data: StateServiceStatusData } | Failure> => {
+      const current = availability();
+      const reachable = current.live ? await probeReachable(composition) : false;
+      const statusFrame = reachable
+        ? await queryService(composition, { operation: "status" }, 1_000)
+        : undefined;
+      const shards: { readonly root: string; readonly seq: number }[] =
+        statusFrame !== undefined && statusFrame.frame === "response"
+          ? [
+              {
+                root: String(
+                  (statusFrame.body as { root?: unknown }).root ?? composition.primaryRoot,
+                ),
+                seq: Number((statusFrame.body as { seq?: unknown }).seq ?? 0),
+              },
+            ]
+          : current.live
+            ? [{ root: composition.primaryRoot, seq: 0 }]
+            : [];
+      return {
+        data: {
+          running: current.live,
+          root: composition.primaryRoot,
+          socket: composition.socketPath,
+          shards,
+          ...(current.record === undefined ? {} : { pid: current.record.pid }),
+          ...(current.record === undefined ? {} : { lockToken: current.record.token }),
+        },
+      };
+    },
+
+    stats: async (): Promise<{ data: StateServiceStatsData } | Failure> => {
+      const current = availability();
+      if (current.live) {
+        const frame = await queryService(composition, { operation: "stats" }, 1_000);
+        if (frame !== undefined && frame.frame === "response") {
+          const body = frame.body as Partial<StateServiceTelemetrySnapshot>;
+          return {
+            data: {
+              queueDepth: Number(body.queueDepth ?? 0),
+              fsyncLatencyMs: Number(body.fsyncLatencyMs ?? 0),
+              appendRatePerSec: Number(body.appendRatePerSec ?? 0),
+              clientWaitMs: Number(body.clientWaitMs ?? 0),
+              snapshotCadenceFrames: Number(body.snapshotCadenceFrames ?? 0),
+              source: "live",
+            },
+          };
+        }
+      }
+      const text = composition.edge.readText(composition.telemetryPath);
+      const lastLine = text
+        ?.split("\n")
+        .filter((line) => line.length > 0)
+        .at(-1);
+      if (lastLine !== undefined) {
+        try {
+          const parsed = JSON.parse(lastLine) as Partial<StateServiceTelemetrySnapshot>;
+          return {
+            data: {
+              queueDepth: Number(parsed.queueDepth ?? 0),
+              fsyncLatencyMs: Number(parsed.fsyncLatencyMs ?? 0),
+              appendRatePerSec: Number(parsed.appendRatePerSec ?? 0),
+              clientWaitMs: Number(parsed.clientWaitMs ?? 0),
+              snapshotCadenceFrames: Number(parsed.snapshotCadenceFrames ?? 0),
+              source: "artifact",
+            },
+          };
+        } catch {
+          // Fall through to the unavailable shape.
+        }
+      }
+      return {
+        data: {
+          queueDepth: 0,
+          fsyncLatencyMs: 0,
+          appendRatePerSec: 0,
+          clientWaitMs: 0,
+          snapshotCadenceFrames: 0,
+          source: "unavailable",
+        },
+      };
+    },
+
+    migrate: async ({ dryRun }): Promise<{ data: StateServiceMigrateData } | Failure> => {
+      const migrated = migrateShard(composition, dryRun);
+      return migrated.ok ? { data: migrated.data } : failure(migrated.code, migrated.summary);
+    },
+  };
+};

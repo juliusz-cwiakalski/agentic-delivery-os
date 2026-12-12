@@ -164,8 +164,11 @@ export const cliStateCommandViolations = (root: string): string[] => {
   const stateFiles = readdirSync(join(root, "packages/cli/src/commands")).filter((name) =>
     /state/iu.test(name),
   );
+  // GH-489 PH-02 adds the `state service` subcommand handlers beside the
+  // declared `state` surface; both are admitted, a third is still refused.
+  const allowedStateFiles = new Set([STATE_COMMAND_SURFACE.implementation, "state-service.ts"]);
   for (const file of stateFiles) {
-    if (file !== STATE_COMMAND_SURFACE.implementation) {
+    if (!allowedStateFiles.has(file)) {
       failures.push(`packages/cli/src/commands/${file}: undeclared state command implemented`);
     }
   }

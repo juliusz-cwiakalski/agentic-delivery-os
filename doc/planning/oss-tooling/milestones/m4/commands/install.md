@@ -50,7 +50,7 @@ exit `0`, and `--help` and `--print-install-path` stay read-free.
   the swap or removal. Without it, a live holder is a typed refusal.
 - `--yes` confirms `install purge`.
 
-Global flags `--json`, `--verbose`, and `--pretty` behave as on every family.
+Global flags `--json`, `--verbose`, `--pretty`, and `--no-service` behave as on every family.
 
 ## The definitions step
 

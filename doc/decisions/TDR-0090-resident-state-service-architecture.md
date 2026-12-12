@@ -4,7 +4,7 @@ decision_type: tdr
 status: Proposed
 created: 2026-12-11
 decision_date: null
-last_updated: 2026-12-11
+last_updated: 2026-12-12
 summary: "GH-488: a resident state service, one writer per repository state root over a durable per-shard WAL, serves reads from memory, batches sync writes with group commit, drains non-gating effects through a durable async outbox, and exposes a versioned `state.protocol.v1` over a local-only Unix socket bound in a verified 0700 root with 0600. The delivered JSONL record framing and FNV-1a checksum stand; the resident single writer replaces TDR-0004's fence-per-append writer serialization while the fence survives as the offline path's and the service's arbitration. Every delivered record kind is assigned exactly one of sync-committed-before-ack, batched, async outbox or memory-only with its crash consequence; the WAL is the sole durable truth and every snapshot and view is a rebuildable projection. Commands without the service use the O(1) file path (#486) under an explicit warning or refusal policy, so the service is never a single point of data loss. The implementation is phased #486 then #489 then #490 then #487; the record is Proposed and the owner accepts it at the GH-488 pull-request review."
 owners: ["Juliusz Ćwiąkalski"]
 service: "delivery-os state layer, resident daemon control transport, queue and lease state, dispatch state, and the offline file path"
@@ -67,7 +67,7 @@ revisit_triggers:
 links:
   # TDR-0089 was the last record in doc/decisions/00-index.md when this record was authored,
   # so the next free TDR number is TDR-0090 (contract VFACT-15).
-  related_changes: ["GH-488"]
+  related_changes: ["GH-488", "GH-489"]
   supersedes: []
   superseded_by: []
   spec:
@@ -719,6 +719,34 @@ The chosen alternative (ALT-7) satisfies every constraint C-1 to C-11. No accept
 ## Confidence Rating
 
 **Medium-high on the architecture and the measured defect; medium on the exact bounds.** The measured defect, the O(history) read and append, the per-repository root, the control-protocol v1 frame, the Unix transport and the supervisor unit are read in delivered code and observed on the reference host, so the problem and the constraints are high confidence. The 60-kind mapping is high confidence for the gating families and is stated honestly for the one kind (`queue.lease`) that carries both a claim and a renewal. The exact frame bound, the reference-host fsync distribution, the audit chain across a sharded archive and a cross-repository queue are declared as #489/#487's to prove and are not claimed. AI-generated confidence is not evidence; the contract's verified facts, the reference-host measurement and the implementation's tests are.
+
+## Erratum (GH-489)
+
+GH-489 delivered the Phase-1 implementation and found two places where the delivered record format and the fixed record-kind set require a narrower shape than D4 and D8 describe. Both errata amend implementation detail only: they change no constraint (C-1 to C-11), grant no authority, alter no decision policy, and leave this record's `status`, `decision_date` and D1, D2, D3, D5, D6, D7, D9, D10, D11, D12 and D13 standing. The evidence is the delivered code and the change's own tests (`packages/core/src/state/ledger.ts`, `packages/core/src/state/service/wal.ts`, `packages/core/src/state/service/engine.ts`, `packages/cli/src/service-main.ts`, `tests/behaviour/state-service-audit.test.ts`, `state-service-migration.test.ts`).
+
+### DEC-08 — the six-field WAL replaces the stored previous-frame link and WAL rotation for this change
+
+**D4 as written.** D4 describes the WAL frame as the delivered record body plus "a previous-frame checksum link per shard", and states that "after a snapshot, the WAL rotates and the sealed segment is archived".
+
+**What GH-489 delivered, and why it must differ.** The delivered `parseRecordLine` accepts exactly six fields (schema version, kind, key, sequence, checksum, payload). A seventh link field would make every record unreadable by the offline file path, and C-9 plus D6 require the offline path to read and write exactly the bytes the service writes. GH-489 therefore keeps the frame at the delivered six fields and realizes the chain without a stored field:
+
+- **The ledger file is the WAL.** Per shard there is one durable file, the delivered `ledger.<workspace>.jsonl`; no second WAL file and no format change are introduced, so the offline writer and the service are two writers of one truth, not two truths.
+- **The chain is in memory.** The service keeps the last applied checksum and the contiguous per-store sequence in memory. Sequence and checksum continuity are the chain, and `state verify` (`checkIntegrity`) reconstructs and checks them on demand, including after service writes and over a torn tail. The delivered terminal-tail repair and guided salvage keep their identities unchanged.
+- **No WAL rotation in this change.** A snapshot does not rotate or seal the ledger; it records the shard's last sequence, ledger byte offset and last checksum beside the folded values and the key-family index, and replay reads only the ledger suffix after that byte offset. Rotation, sealing, compaction and retention beyond the snapshot base remain #487's, exactly as D12 places them.
+
+**Consequences.** The offline path reads and writes the same bytes the service writes; `state verify` remains the on-demand chain verification; and a required stored link or rotation is a future decision, not an implementation detail of #489. The D3 sole-durable-truth rule and the D11 audit-intact target are unaffected, and the revisit trigger for a snapshot that cannot be rebuilt from the WAL stands.
+
+### DEC-09 — the migration identity is a sidecar marker because the record-kind set is fixed
+
+**D8 as written.** D8 says the loader "records a migration identity (a `state.migration` record, declared by #489) with the source digest, byte count, record count and per-shard counts".
+
+**What GH-489 delivered, and why it must differ.** D3 fixes the delivered record-kind set at exactly the 60 kinds, and NG-05 forbids a new ledger record kind in this change. GH-489 therefore records the migration identity in a sidecar marker beside the state store, not in the ledger:
+
+- The marker is `migration.<workspace>.json`, schema `delivery.state.migration.v1`, written by the delivered atomic temp-flush-rename technique after the verified snapshot. It carries the same facts D8 names: the FNV-1a 64-bit digest of the verified ledger bytes, the byte count, the record count, the per-root count and the completion instant.
+- It is not a record kind, carries no key prefix, is read by no ledger reader, adds no schema version, and never enters a record, an evidence list, an envelope or a derived document.
+- Idempotency and resumability are as D8 requires: the loader verifies the source ledger fully once, a second run over a fresh snapshot (same sequence, byte offset and checksum) writes nothing, and an interrupted run leaves the ledger byte-untouched and is rebuilt by the next run. The migrated in-memory values equal the file-path read.
+
+**Not delivered by GH-489.** The D8 read-through/authority dual-run mode and its zero-divergence cutover gate are not part of this change's delivered surface; the loader verb, idempotency, resumability and the sidecar evidence are. No cutover claim is made, and the D8 cutover gate remains a requirement for the change that performs it.
 
 ## References
 

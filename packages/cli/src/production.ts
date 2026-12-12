@@ -39,6 +39,21 @@ import {
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
 import {
+  createNodeServiceEdge,
+  createNodeServiceClientTransport,
+  createNodeServiceTransport,
+} from "@delivery-os/adapters/service";
+import {
+  STATE_SERVICE_AUDIT_PREFIX,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_MIGRATION_PREFIX,
+  STATE_SERVICE_SNAPSHOT_PREFIX,
+  STATE_SERVICE_SOCKET_NAME,
+  STATE_SERVICE_TELEMETRY_PREFIX,
+} from "@delivery-os/core/contracts";
+import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import { createStateServiceRuntime } from "./service-main.js";
+import {
   acquireFileConfig,
   changeLockFilePath,
   createChangeLockPort,
@@ -184,8 +199,11 @@ import {
   computeSpendReport,
   corroborateDelivery,
   createDispatchLogSink,
+  createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
+  createUnavailableStateStore,
+  decideStateServiceComposition,
   type DaemonComposition,
   type DeliveredChangeFact,
   type DispatchArtifactFacts,
@@ -348,6 +366,7 @@ import {
   spawnTitleFor,
   stateScopeEnvironmentName,
   stateScopeRoots,
+  stateServiceLockLive,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -492,6 +511,8 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateServiceClientTransportPort,
+  type StateStoreIdentity,
   type StateStorePort,
   type SupervisorPort,
   TELEMETRY_RUN_ID_UNAVAILABLE,
@@ -531,6 +552,7 @@ import {
   readLoopRecords,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
+  type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
@@ -735,8 +757,123 @@ const CHANGE_REF_GRAMMAR = new RegExp(QUEUE_REF_PATTERN, "u");
 const changeRefNumberOf = (ref: string): string | undefined =>
   CHANGE_REF_GRAMMAR.test(ref) ? ref.slice(ref.lastIndexOf("-") + 1) : undefined;
 
+/** The commands whose state read is served from the size-fresh index (AC-02). */
+const INDEXED_READ_COMMANDS: ReadonlySet<string> = new Set(["workflow", "brief"]);
+
+/** Whether this invocation's store opts into the size-fresh indexed driver. */
+const indexedInvokingCommand = (command: string | undefined): boolean =>
+  command !== undefined && INDEXED_READ_COMMANDS.has(command);
+
+/**
+ * The read/index driver a production composition selects (GH-486 PH-02): the
+ * size-fresh SQLite index when the composition opts in and the runtime provides
+ * a binding, the verified scan otherwise. Both answer the same port; only the
+ * read cost differs.
+ *
+ * Only the hot-read commands (`workflow status`, `brief change`) opt in: their
+ * first read may build the disposable index, which is what keeps the AC-02 read
+ * under its latency bound. Every other command, and the project, member and
+ * host-index stores, stay on the verified scan, so a read-only command writes no
+ * index file and keeps its read-only invariant.
+ *
+ * The optional `fenceWaitMs` and `telemetry` are the invoking-store facts the
+ * entrypoint's invocation fact injects (GH-486 AC-06/AC-07); every other
+ * composition call passes neither and keeps the delivered default.
+ */
+const productionStateOptions = (
+  edge: ReturnType<typeof createNodeStateEdge>,
+  additions: {
+    readonly indexed?: boolean;
+    readonly fenceWaitMs?: number;
+    readonly telemetry?: (entry: StateTelemetryEntry) => void;
+  } = {},
+) => ({
+  driver:
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
+
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
+
+/**
+ * Compose the invoking store's service/fallback decision (GH-489 API-6;
+ * AC-06, AC-14). The offline builder is injected, so the same decision can be
+ * proven without composing the whole program.
+ */
+export type ProductionStateStoreFacts = {
+  readonly identity: StateStoreIdentity;
+  readonly hostRoot: string;
+  readonly noService: boolean;
+  readonly processId: number;
+  readonly processStartMs: number;
+  readonly buildId: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
+  readonly offline: () => StateStorePort;
+};
+
+export type ProductionStateStoreComposition = {
+  readonly store: StateStorePort;
+  readonly decision: ReturnType<typeof decideStateServiceComposition>;
+};
+
+export const composeProductionStateStore = (
+  facts: ProductionStateStoreFacts,
+): ProductionStateStoreComposition => {
+  const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
+  const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+  const serviceLockLive =
+    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceClientIdentity = {
+    pid: facts.processId,
+    processStartMs: facts.processStartMs,
+    buildId: facts.buildId,
+  };
+  const serviceTransport =
+    serviceLockLive && !facts.noService
+      ? (() => {
+          try {
+            return (
+              facts.serviceClientTransport?.() ??
+              createNodeServiceClientTransport({
+                root: facts.hostRoot,
+                socketPath: serviceSocketPath,
+                environment: facts.environment,
+              })
+            );
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
+  const probe =
+    serviceTransport === undefined
+      ? undefined
+      : createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        }).probe();
+  const decision = decideStateServiceComposition({
+    noService: facts.noService,
+    lockLive: serviceLockLive,
+    reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
+  });
+  const store: StateStorePort =
+    decision.kind === "service" && serviceTransport !== undefined
+      ? createStateServiceClient({
+          identity: facts.identity,
+          transport: serviceTransport,
+          client: serviceClientIdentity,
+        })
+      : decision.kind === "unavailable"
+        ? createUnavailableStateStore(facts.identity)
+        : facts.offline();
+  return { store, decision };
+};
 
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u, "");
 
@@ -1204,6 +1341,13 @@ export type ProductionCompositionFacts = {
    */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /**
+   * The injected synchronous client transport for the resident state service
+   * (GH-489 API-6). Production builds the local socket bridge; a composition
+   * proof injects an in-process transport so the service/fallback decision is
+   * observable without spawning a service or a child process.
+   */
+  readonly serviceClientTransport?: () => StateServiceClientTransportPort;
+  /**
    * The injected advisory owner-liveness probe (GH-354 API-10, DM-4).
    *
    * Production reads the host process table; the offline battery injects a
@@ -1349,6 +1493,87 @@ const withWarning = (result: unknown, warning: string): unknown => {
     ? result.warnings.filter((entry): entry is string => typeof entry === "string")
     : [];
   return { ...result, warnings: [...existing, warning] };
+};
+
+/**
+ * Mark the invoking store as written on its first write operation, so the
+ * offline fallback warning is attached only to a command that falls back to the
+ * file path for a state WRITE (TDR-0090 D6: a read falls back with no warning,
+ * a write prints one line). A read, a fence status, an integrity read, or a
+ * command that never touches the store prints nothing.
+ */
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
+  identity: store.identity,
+  read: (request) => store.read(request),
+  readRecords: (prefix) => store.readRecords(prefix),
+  append: (handle, request) => {
+    mark();
+    return store.append(handle, request);
+  },
+  ...(store.appendBatch === undefined
+    ? {}
+    : {
+        appendBatch: (
+          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+        ) => {
+          mark();
+          return store.appendBatch?.(handle, requests) as ReturnType<
+            NonNullable<StateStorePort["appendBatch"]>
+          >;
+        },
+      }),
+  replaceDocument: (handle, request) => {
+    mark();
+    return store.replaceDocument(handle, request);
+  },
+  acquireFence: (token) => {
+    mark();
+    return store.acquireFence(token);
+  },
+  releaseFence: (handle) => {
+    mark();
+    return store.releaseFence(handle);
+  },
+  fenceStatus: () => store.fenceStatus(),
+  recoverFence: (token) => {
+    mark();
+    return store.recoverFence(token);
+  },
+  checkIntegrity: () => store.checkIntegrity(),
+  repairTornTail: () => {
+    mark();
+    return store.repairTornTail();
+  },
+  salvage: (handle) => {
+    mark();
+    return store.salvage(handle);
+  },
+  readStoreArtifact: (request) => store.readStoreArtifact(request),
+  ensureStoreArtifact: (request) => {
+    mark();
+    return store.ensureStoreArtifact(request);
+  },
+});
+
+/** Append one lazy warning to a handler outcome when the predicate became true. */
+const withLazyWarning = (
+  program: CommandProgram,
+  used: () => boolean,
+  warning: string,
+): CommandProgram => {
+  const commands: Record<string, CommandDefinition> = {};
+  for (const [name, definition] of Object.entries(program.commands)) {
+    commands[name] = {
+      ...definition,
+      handler: (invocation) => {
+        const outcome = definition.handler(invocation);
+        const merged = (value: unknown): unknown => (used() ? withWarning(value, warning) : value);
+        return outcome instanceof Promise ? outcome.then(merged) : merged(outcome);
+      },
+    };
+  }
+  return { commands };
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -3016,17 +3241,67 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     }
 
-    const openedStore = createStateStore(
-      {
-        level: "local",
-        workspaceId,
-        fenceNamespace: "cli",
-        schemaVersion: STATE_SCHEMA_VERSION,
-        stateDirectory,
-      },
-      { driver: "jsonl", edge: createNodeStateEdge() },
-    );
-    const store = facts.stateStoreWrap?.(openedStore) ?? openedStore;
+    // The invoking store's host-local telemetry artifact (GH-486 AC-07, DEC-06):
+    // an append-only file beside the ledger, never a ledger record and never a
+    // command outcome. A missing or unwritable path is swallowed by the sink.
+    const telemetryArtifactPath = `${stateDirectory}/telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const telemetrySink = (entry: StateTelemetryEntry): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          telemetryArtifactPath,
+          `${JSON.stringify({
+            command: invocation?.command ?? "unknown",
+            recordedAt: nowIso(),
+            ...entry,
+          })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
+    // GH-489 API-6: the invoking store is service-backed when a live service is
+    // reachable on this shard, the O(1) file path with one warning when no
+    // service is live, `--no-service` forces the file path, and a live lock
+    // whose socket is unreachable is a declared `state.service.unavailable`
+    // refusal that never falls back to a second writer on the same root.
+    const storeIdentity: StateStoreIdentity = {
+      level: "local",
+      workspaceId,
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    };
+    const serviceComposition = composeProductionStateStore({
+      identity: storeIdentity,
+      hostRoot,
+      noService: invocation?.noService === true,
+      processId: facts.processId ?? process.pid,
+      processStartMs: nowMs(),
+      buildId: buildTokenOf(injectedBuildIdentity()),
+      environment: facts.environment,
+      ...(facts.serviceClientTransport === undefined
+        ? {}
+        : { serviceClientTransport: facts.serviceClientTransport }),
+      offline: () =>
+        createStateStore(
+          storeIdentity,
+          productionStateOptions(createNodeStateEdge(), {
+            indexed: indexedInvokingCommand(invocation?.command),
+            ...(invocation?.fenceWaitMs === undefined
+              ? {}
+              : { fenceWaitMs: invocation.fenceWaitMs }),
+            telemetry: telemetrySink,
+          }),
+        ),
+    });
+    const serviceDecision = serviceComposition.decision;
+    const openedStore = serviceComposition.store;
+    let stateStoreUsed = false;
+    const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
+      stateStoreUsed = true;
+    });
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.
@@ -7606,7 +7881,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: stateLocation,
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const ledger = readDispatchHandover(projectStore);
       if (!ledger.ok) {
@@ -8254,7 +8529,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           schemaVersion: STATE_SCHEMA_VERSION,
           stateDirectory: projectStateRoot(hostRoot, member.repoKey),
         },
-        { driver: "jsonl", edge: createNodeStateEdge() },
+        productionStateOptions(createNodeStateEdge()),
       );
       const composition: QueueComposition = withRepositoryBinding(
         {
@@ -10409,6 +10684,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       review: reviewRuntime,
       obligation: obligationRuntime,
       state: {
+        store,
+        // GH-489 PH-02: the resident state-service command family. The lock and
+        // socket live in the verified host root; the snapshot, telemetry and
+        // audit artifacts and the ledger live in the project state root.
+        service: createStateServiceRuntime({
+          buildId: buildTokenOf(injectedBuildIdentity()),
+          primaryRoot: stateDirectory,
+          workspaceId,
+          hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
+          snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+          ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+          migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+          telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          edge: createNodeServiceEdge(),
+          transport: createNodeServiceTransport({
+            root: hostRoot,
+            socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          }),
+          store,
+          unit: `${brand.binaryName}-state.service`,
+          newToken: () => globalThis.crypto.randomUUID(),
+        }),
         repairedBy: "pm",
         readFile: (path) => {
           try {
@@ -10902,7 +11202,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               schemaVersion: STATE_SCHEMA_VERSION,
               stateDirectory: stateLocation,
             },
-            { driver: "jsonl", edge: createNodeStateEdge() },
+            productionStateOptions(createNodeStateEdge()),
           ),
         readOwnerHold,
         // R59: the board passes each listed project's own store into the join,
@@ -11196,7 +11496,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       scope.value.outcome === "unbound"
         ? [UNBOUND_SCOPE_WARNING, ...maintenanceWarnings, ...compositionNotices]
         : [...maintenanceWarnings, ...compositionNotices];
-    return warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    const withWarnings =
+      warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+    return serviceDecision.kind === "file"
+      ? withLazyWarning(withWarnings, () => stateStoreUsed, serviceDecision.warning)
+      : withWarnings;
   };
 };
 

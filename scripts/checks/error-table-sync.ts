@@ -306,6 +306,10 @@ const RESERVED_RECORD_KIND_LITERALS = new Set([
   // schema identifiers, not failure identities.
   "install.migration.plan.v1",
   "install.migration.manifest.v1",
+  // GH-489: the state service protocol version is a wire schema identifier
+  // (`state.protocol.v<N>`), not a failure identity; it takes the same
+  // reserved-schema-name path as the record-kind and payload identifiers above.
+  "state.protocol.v1",
 ]);
 const CODE_FORMAT = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){2,}$/;
 const TABLE_ANNOUNCEMENT_VOCABULARY = "packages/core/src/contracts/provider.ts";

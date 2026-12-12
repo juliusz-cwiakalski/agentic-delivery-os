@@ -98,6 +98,7 @@
     "src/contracts/review.ts",
     "src/contracts/session.ts",
     "src/contracts/spend.ts",
+    "src/contracts/state-service.ts",
     "src/contracts/state.ts",
     "src/contracts/status.ts",
     "src/contracts/steer.ts",
@@ -345,10 +346,18 @@
     "src/state/registry.ts",
     "src/state/retro-registry.ts",
     "src/state/retro-sidecar.ts",
+    "src/state/service/engine.ts",
+    "src/state/service/client.ts",
+    "src/state/service/index.ts",
+    "src/state/service/protocol.ts",
     "src/state/spend-reads.ts",
     "src/state/steering.ts",
     "src/state/storage-error.ts",
-    "src/state/telemetry.ts"
+    "src/state/telemetry.ts",
+    "src/app/state-service-supervisor.ts",
+    "src/state/service/lock.ts",
+    "src/state/service/server.ts",
+    "src/state/service/wal.ts"
   ],
   "adapters": [
     "src/azure/index.ts",
@@ -468,7 +477,10 @@
     "src/session/commit-one-shot.ts",
     "src/session/delivery-session-facts.ts",
     "src/session/index.ts",
-    "src/time-zone/index.ts"
+    "src/time-zone/index.ts",
+    "src/service/index.ts",
+    "src/service/node-service-edge.ts",
+    "src/service/transport.ts"
   ],
   "cli": [
     "bin/delivery-os.ts",
@@ -558,7 +570,9 @@
     "src/output/workflow-text.ts",
     "src/production-behind.ts",
     "src/production.ts",
-    "src/projection.ts"
+    "src/projection.ts",
+    "src/commands/state-service.ts",
+    "src/service-main.ts"
   ],
   "mcp": [
     "src/commands/catalog.ts",
