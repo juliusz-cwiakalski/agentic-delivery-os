@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
@@ -145,10 +145,16 @@ work:
         - "doc/decisions/00-register.md"
       steps:
         - id: "PH-01-S01"
-          action: "Dispatch @decision-advisor to author TDR-0091 with the chosen optional harness.versionWindow mechanism, the rejected run-time derivation and capability probe, the refusal content, the evidence carriage and the explicit amendment of TDR-0043 C-1 and C-3; state that TDR-0041 detail.harness stays the closed four members. Record the owner acceptance at the PR review as the decider line. Add a TDR-0091 case to tests/checks/decision-record.test.ts asserting the record's frontmatter (id, decision_type, status Proposed, owner), that it amends TDR-0043 C-1 and its no-configuration-key clause and C-3, that it states TDR-0041 detail.harness stays four members, and that doc/decisions/00-index.md carries its row."
+          action: "Dispatch @decision-advisor to author TDR-0091 with the chosen optional harness.versionWindow mechanism, the rejected run-time derivation and capability probe, the refusal content, the evidence carriage and the explicit amendment of TDR-0043 C-1 and C-3; state that TDR-0041 detail.harness stays the closed four members. Record the owner acceptance at the PR review as the decider line. Add the TDR-0091 row to doc/decisions/00-index.md in this step, then add a TDR-0091 case to tests/checks/decision-record.test.ts asserting the record's frontmatter (id, decision_type, status Proposed, owners), that it amends TDR-0043 C-1 and its no-configuration-key clause and C-3, that it states TDR-0041 detail.harness stays four members, and that doc/decisions/00-index.md carries its row."
+          paths:
+            - {path: "doc/decisions/TDR-0091-harness-version-window-operator-admission.md", edit: "add"}
+            - "doc/decisions/00-index.md"
+            - "tests/checks/decision-record.test.ts"
           verify: [{cite: "cmd-decision"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Add the TDR-0091 row to doc/decisions/00-index.md with its identifier, type, status and one-line summary, update the Harness adapter contract row and the status paragraph in doc/decisions/00-register.md to name TDR-0091 as the record that amends TDR-0043 C-1 and C-3, and keep every other index and register row unchanged."
+          action: "Update the Harness adapter contract row and the status paragraph in doc/decisions/00-register.md to name TDR-0091 as the record that amends TDR-0043 C-1 and C-3, and keep every other register row unchanged; the 00-index row was added in S01."
+          paths:
+            - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-decision"}]
       verify: [{cite: "cmd-decision"}, {gate: "ts-typecheck"}]
       dependsOn: []
