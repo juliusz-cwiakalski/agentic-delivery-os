@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 27
+revision: 28
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -282,12 +282,14 @@ work:
         - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
         - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
         - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
-        - "tests/fixtures/dispatch/parity/cases.ts"
+        - "tests/fixtures/dispatch/parity/interleave.ts"
         - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
         - "tests/behaviour/dispatch-lane-cap.test.ts"
         - {path: "packages/core/src/domain/queue-lease.ts", access: "read"}
         - {path: "packages/core/src/domain/plan-overlap.ts", access: "read"}
         - {path: "packages/core/src/domain/contract-scope.ts", access: "read"}
+        - "packages/core/src/index.ts"
+        - "packages/core/src/app/index.ts"
       steps:
         - id: "PH-02-S05"
           action: "Characterize the current cap-only admission and any-live-ref sync refusal first: run the lane-cap, lane-sync and admission parity suites green and record the pins (a live other-ref lease refuses; a consumed sync on any live ref refuses)."
@@ -318,7 +320,7 @@ work:
             - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
             - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
-            - "tests/fixtures/dispatch/parity/cases.ts"
+            - "tests/fixtures/dispatch/parity/interleave.ts"
             - "tests/behaviour/dispatch-lane-cap.test.ts"
           verify: [{cite: "lane-sync"}, {cite: "lane-cap"}, {cite: "overlap"}]
       verify: [{cite: "overlap"}, {cite: "lane-sync"}, {cite: "lane-cap"}, {cite: "typecheck"}]
@@ -345,6 +347,8 @@ work:
         - {path: "tests/behaviour/queue-lease.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-reconcile.test.ts", access: "read"}
         - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
+        - "packages/core/src/index.ts"
+        - "packages/core/src/app/index.ts"
       steps:
         - id: "PH-03-S05"
           action: "Characterize the current dispatch and lease behavior first: run the worktree lifecycle, queue reconcile, queue lease and queue CLI suites green and record the pins (release refuses an unobserved ref; reconcile never touches leases)."
