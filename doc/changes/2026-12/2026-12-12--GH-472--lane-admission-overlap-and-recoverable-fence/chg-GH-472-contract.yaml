@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -148,7 +148,7 @@ decisions:
   - {id: "OQ-02", question: "How is the operational cleanup of the observed host fence and orphan leases evidenced?",
    default: "Run the delivered state fence status/recover and queue reconcile --leases on the host after PH-03 lands, and record the before/after output as a pm-notes notes entry; preflight never executes a host mutation."}
   - {id: "OQ-03", question: "Is a global resource bound needed beyond declared-scope overlap?",
-   default: "No in GH-472; the repo-exclusive lease keeps line-A serial and the numeric cap keeps overlapping admission bounded. A global bound belongs to #497."}
+   default: "No in GH-472; declared-scope overlap plus the repo-exclusive operator or daemon lease keeps line-A serial and the numeric cap keeps overlapping admission bounded. A global bound belongs to #497."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "Acquire-time recovery frees a holderless fence and never touches a live one.", observable: "The fence artifact and the acquireFence handle/error over a stale fence and a younger live fence.", predicate: "The stale fence is removed exactly once and the acquire lands; the a live fence is never removed, the wait reaches its bound, and the refusal carries attempts and bound.", method: "test", notProven: "A distributed filesystem's cross-host lock semantics and a live writer that pauses longer than staleFenceMs.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
