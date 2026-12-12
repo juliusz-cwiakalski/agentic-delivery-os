@@ -1417,15 +1417,25 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   // GH-434: the typed working-state family documents itself in the M6 root.
   m6PageEntry("state")(
     ["state"],
-    "Repair a tool-written open-items file, convert an earlier change, apply an operations batch, and verify the invoking state store",
+    "Run the resident state service, repair a tool-written open-items file, convert an earlier change, apply an operations batch, and verify the invoking state store",
     [
+      "<binary> state service start --foreground",
+      "<binary> state service stop",
+      "<binary> state service status",
+      "<binary> state service stats",
+      "<binary> state service migrate [--dry-run]",
       "<binary> state repair <ref> --file <path>",
       "<binary> state migrate <ref> [--dry-run]",
       "<binary> state apply <ref> --from-file <ops.yaml>",
       "<binary> state verify",
     ],
-    [["--file <path>", "The open-items file the lint --open-items target rejects"]],
     [
+      ["--foreground", "Run the resident state service in the invoking process"],
+      ["--file <path>", "The open-items file the lint --open-items target rejects"],
+    ],
+    [
+      "<binary> state service start --foreground",
+      "<binary> state service stats",
       "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       "<binary> state verify --json",
     ],

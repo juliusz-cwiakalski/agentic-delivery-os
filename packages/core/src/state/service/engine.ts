@@ -80,6 +80,8 @@ export type StateServiceEngine = {
   currentSeq(): number;
   currentByteOffset(): number;
   currentChecksum(): string;
+  /** The number of records indexed (seed records included). */
+  recordCount(): number;
   retainedFromSeq(): number;
   readAt(atSeq: number, keys: readonly string[]): StateServiceResult<StateServiceReadOutcome>;
   readRecordsAt(atSeq: number, keyPrefix?: string): StateServiceResult<StateServiceRecordsOutcome>;
@@ -298,6 +300,7 @@ export const createStateServiceEngine = (
     currentSeq: () => sequence,
     currentByteOffset: () => byteOffset,
     currentChecksum: () => lastChecksum,
+    recordCount: () => records.length,
     retainedFromSeq: () => retainedFromSeq,
     readAt,
     readRecordsAt,

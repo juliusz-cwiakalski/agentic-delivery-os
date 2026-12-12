@@ -129,6 +129,7 @@ describe("TC-QLC-085 the additive boundary holds", () => {
       "provider-quota",
       "registry",
       "repo",
+      "service",
       "session",
       "time-zone",
     ]);

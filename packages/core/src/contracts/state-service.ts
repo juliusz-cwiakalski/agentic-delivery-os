@@ -317,3 +317,106 @@ export type StateServiceStatusSnapshot = {
   readonly lastChecksum: string;
   readonly records: number;
 };
+
+/** The self-describing snapshot document schema identifier (DEC-03). */
+export const STATE_SERVICE_SNAPSHOT_SCHEMA_VERSION = "delivery.state.snapshot.v1" as const;
+
+/* --------------------------- composition names --------------------------- */
+
+/** The socket file name inside the verified host root (DEC-02). */
+export const STATE_SERVICE_SOCKET_NAME = "state-service.sock" as const;
+
+/** The single-instance lock file name inside the verified host root (DEC-02). */
+export const STATE_SERVICE_LOCK_NAME = "state-service.lock" as const;
+
+/** The snapshot file name prefix (`snapshot.<workspace>.json`, DEC-03). */
+export const STATE_SERVICE_SNAPSHOT_PREFIX = "snapshot." as const;
+
+/** The append-only telemetry artifact prefix (AC-11). */
+export const STATE_SERVICE_TELEMETRY_PREFIX = "service-telemetry." as const;
+
+/** The append-only identity audit artifact prefix (AC-13). */
+export const STATE_SERVICE_AUDIT_PREFIX = "service-audit." as const;
+
+/* -------------------------- injected I/O edge ----------------------------- */
+
+/**
+ * The file and process edge the service tier runs over. Every runtime call is
+ * injected: the positioned append, the flush, the tail read, the atomic
+ * snapshot temp+rename, the exclusive lock create and the process liveness
+ * probe. No core module opens a file, calls `fsync`, or reads `process`.
+ *
+ * `readText` returns `undefined` for an absent file (never throws);
+ * every other method owns its failure semantics at the adapter edge.
+ */
+export type StateServiceEdgePort = {
+  readonly exists: (path: string) => boolean;
+  readonly readText: (path: string) => string | undefined;
+  readonly byteSize: (path: string) => number;
+  /** Read the bytes from `offset` to the end; empty when absent. */
+  readonly readFrom: (path: string, offset: number) => Uint8Array;
+  /** One positioned write of all bytes at `offset`; creates the file. */
+  readonly writeAt: (path: string, offset: number, bytes: Uint8Array) => void;
+  /** Flush the named file to stable storage. */
+  readonly sync: (path: string) => void;
+  /** Truncate the file to `length` bytes. */
+  readonly truncateTo: (path: string, length: number) => void;
+  /** Exclusive create (`wx`); false when the path already exists. */
+  readonly tryCreate: (path: string, text: string) => boolean;
+  readonly remove: (path: string) => void;
+  /** One atomic same-directory temp + flush + 0600 rename over `path`. */
+  readonly writeSnapshotAtomically: (path: string, text: string) => void;
+  /** Append one line and flush; the adapter applies the 0600 mode. */
+  readonly appendLine: (path: string, line: string) => void;
+  /** The directory mode bits, or `undefined` when absent. */
+  readonly directoryMode: (path: string) => number | undefined;
+  /** Create the directory (recursively) with the 0700 creation matrix. */
+  readonly ensurePrivateDirectory: (path: string) => void;
+  /** Whether a process id names a live process. */
+  readonly isProcessAlive: (pid: number) => boolean;
+  /** This process's id and start instant, injected so core reads neither. */
+  readonly processId: () => number;
+  readonly processStartMs: () => number;
+  /** Signal one process; true when the signal was delivered. */
+  readonly signalProcess: (pid: number, signal: "SIGTERM" | "SIGINT") => boolean;
+  /** Resolve on the next SIGTERM/SIGINT; the adapter owns the subscription. */
+  readonly waitForStopSignal: () => Promise<void>;
+  /** The injected clock. */
+  readonly now: () => number;
+};
+
+/** One connection over the injected service transport (a raw byte pipe). */
+export type StateServiceConnectionPort = {
+  readonly id: string;
+  readonly write: (bytes: Uint8Array) => void;
+  readonly onBytes: (handler: (bytes: Uint8Array) => void) => void;
+  readonly onClose: (handler: () => void) => void;
+  readonly close: () => void;
+};
+
+/** The local-only socket transport the server listens on and clients connect to. */
+export type StateServiceTransportPort = {
+  readonly listen: (
+    onConnection: (connection: StateServiceConnectionPort) => void,
+  ) => Promise<void>;
+  readonly connect: () => Promise<StateServiceConnectionPort>;
+  readonly close: () => Promise<void>;
+};
+
+/** The single-instance lock record (liveness-first, DEC-02). */
+export type StateServiceLockRecord = {
+  readonly token: string;
+  readonly pid: number;
+  readonly processStartMs: number;
+  readonly buildId: string;
+  readonly acquiredAtMs: number;
+};
+
+/** One identity record written for a gating write (AC-13). */
+export type StateServiceAuditEntry = {
+  readonly atMs: number;
+  readonly operation: StateServiceOperation;
+  readonly root: string;
+  readonly requestId: number;
+  readonly client: StateServiceClientIdentity;
+};

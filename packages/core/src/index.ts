@@ -349,9 +349,12 @@ export {
   removeQueueDependency,
   removeQueueEntry,
   renewDispatchLease,
+  renderStateServiceUnit,
   seatBindingEntryKey,
   seatBindingVerificationView,
   sessionRecordFrom,
+  type StateServiceUnitInput,
+  stateServiceUnitName,
 } from "./app/index.js";
 /**
  * The `projects list` projections (GH-288 F-3, F-4, F-5, DEC-6, DEC-7, DEC-8):
@@ -2177,19 +2180,45 @@ export {
   type MetricsLedgerEvidence,
   readMetricsLedger,
 } from "./state/metrics-reads.js";
-// GH-489 PH-01: the `state.protocol.v1` codec and the in-memory shard.
+// GH-489: the `state.protocol.v1` codec, the in-memory shard, the
+// group-committed WAL, the single-instance lock and the request router.
 export {
+  acquireStateServiceLock,
   completeStateServiceHello,
   createStateServiceEngine,
+  createStateServiceGroupCommitWriter,
+  createStateServiceServer,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
+  encodeStateServiceLock,
+  encodeStateServiceSnapshot,
   isMonotoneStateServiceRequestId,
+  loadStateServiceShard,
   negotiateStateServiceVersion,
   nextStateServiceRequestId,
   parseStateServiceFrame,
+  parseStateServiceLock,
+  parseStateServiceSnapshot,
+  readStateServiceLock,
+  releaseStateServiceLock,
+  type StateServiceAvailability,
+  type StateServiceCommitOutcome,
   type StateServiceEngine,
   type StateServiceEngineOptions,
+  type StateServiceGroupCommit,
+  type StateServiceGroupCommitWriter,
+  type StateServiceLoadInput,
+  type StateServiceLoadOutcome,
+  type StateServiceLockOutcome,
+  type StateServiceServer,
+  type StateServiceServerHandlers,
+  type StateServiceSession,
+  type StateServiceWriteFailureCode,
+  type StateServiceWriteResult,
+  type StateServiceWriteTarget,
+  stateServiceAvailability,
   stateServiceKeyFamily,
+  stateServiceLockLive,
 } from "./state/service/index.js";
 // The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04):
 // the stored obligation and fault set in, the host-local result or a refusal out.

@@ -38,6 +38,16 @@ import {
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
+import { createNodeServiceEdge, createNodeServiceTransport } from "@delivery-os/adapters/service";
+import {
+  STATE_SERVICE_AUDIT_PREFIX,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_SNAPSHOT_PREFIX,
+  STATE_SERVICE_SOCKET_NAME,
+  STATE_SERVICE_TELEMETRY_PREFIX,
+} from "@delivery-os/core/contracts";
+import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import { createStateServiceRuntime } from "./service-main.js";
 import {
   acquireFileConfig,
   changeLockFilePath,
@@ -10419,6 +10429,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       obligation: obligationRuntime,
       state: {
         store,
+        // GH-489 PH-02: the resident state-service command family. The lock and
+        // socket live in the verified host root; the snapshot, telemetry and
+        // audit artifacts and the ledger live in the project state root.
+        service: createStateServiceRuntime({
+          buildId: buildTokenOf(injectedBuildIdentity()),
+          primaryRoot: stateDirectory,
+          workspaceId,
+          hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
+          snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+          ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+          telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+          edge: createNodeServiceEdge(),
+          transport: createNodeServiceTransport({
+            root: hostRoot,
+            socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          }),
+          store,
+          unit: `${brand.binaryName}-state.service`,
+          newToken: () => globalThis.crypto.randomUUID(),
+        }),
         repairedBy: "pm",
         readFile: (path) => {
           try {

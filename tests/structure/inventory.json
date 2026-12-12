@@ -351,7 +351,11 @@
     "src/state/spend-reads.ts",
     "src/state/steering.ts",
     "src/state/storage-error.ts",
-    "src/state/telemetry.ts"
+    "src/state/telemetry.ts",
+    "src/app/state-service-supervisor.ts",
+    "src/state/service/lock.ts",
+    "src/state/service/server.ts",
+    "src/state/service/wal.ts"
   ],
   "adapters": [
     "src/azure/index.ts",
@@ -471,7 +475,10 @@
     "src/session/commit-one-shot.ts",
     "src/session/delivery-session-facts.ts",
     "src/session/index.ts",
-    "src/time-zone/index.ts"
+    "src/time-zone/index.ts",
+    "src/service/index.ts",
+    "src/service/node-service-edge.ts",
+    "src/service/transport.ts"
   ],
   "cli": [
     "bin/delivery-os.ts",
@@ -561,7 +568,9 @@
     "src/output/workflow-text.ts",
     "src/production-behind.ts",
     "src/production.ts",
-    "src/projection.ts"
+    "src/projection.ts",
+    "src/commands/state-service.ts",
+    "src/service-main.ts"
   ],
   "mcp": [
     "src/commands/catalog.ts",
@@ -577,7 +586,11 @@
     "src/output/protocol.ts",
     "src/serve.ts"
   ],
-  "opencode": ["src/commands/index.ts", "src/index.ts", "src/output/index.ts"],
+  "opencode": [
+    "src/commands/index.ts",
+    "src/index.ts",
+    "src/output/index.ts"
+  ],
   "testkit": [
     "src/commit/git-repo.ts",
     "src/commit/index.ts",
