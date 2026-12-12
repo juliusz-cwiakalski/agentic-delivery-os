@@ -14,6 +14,8 @@ import {
   ERROR_TABLE,
   ERROR_TABLE_FAMILIES,
   type ErrorTableEntry,
+  MERGE_DELIVERY_METADATA_UNREADABLE_REASONS,
+  MERGE_LANDING_METADATA_DIVERGENT_REASONS,
   MERGE_LANDING_SUBJECT_REFUSAL_REASONS,
   MERGE_REFUSAL_ATTRIBUTIONS,
   MERGE_SYNC_REQUIRED_REASONS,
@@ -156,6 +158,44 @@ describe("TC-F2-007 the two additive rows carry their declared facts", () => {
       `| merge.landing-subject-unusable | merge | user | false | not_landed | ${row.remediationHint} | user-validation | ${row.summary ?? ""} |`,
     );
   });
+
+  test("the two delivery-metadata refusal rows carry their closed reason vocabularies", () => {
+    const divergent = rowOf("merge.landing-metadata-divergent");
+    expect(divergent).toMatchObject({
+      domainKind: "merge",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      projectionClass: "user-validation",
+    });
+    expect(projectExitCode(divergent.projectionClass)).toBe(1);
+    expect(MERGE_LANDING_METADATA_DIVERGENT_REASONS).toEqual(["title-mismatch"]);
+
+    const unreadable = rowOf("merge.delivery-metadata-unreadable");
+    expect(unreadable).toMatchObject({
+      domainKind: "merge",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      projectionClass: "user-validation",
+    });
+    expect(projectExitCode(unreadable.projectionClass)).toBe(1);
+    expect(MERGE_DELIVERY_METADATA_UNREADABLE_REASONS).toEqual([
+      "read-failed",
+      "unparseable",
+      "over-cap",
+    ]);
+
+    const documented = readFileSync(
+      join(ROOT, "doc/spec/features/feature-result-contract.md"),
+      "utf8",
+    );
+    for (const row of [divergent, unreadable]) {
+      expect(documented).toContain(
+        `| ${row.code} | merge | ${row.category} | ${String(row.retryable)} | ${row.consequence} | ${row.remediationHint} | ${row.projectionClass} | ${row.summary ?? ""} |`,
+      );
+    }
+  });
 });
 
 describe("TC-MRG-026 the abort row's retryability is honest over every cause it reaches", () => {
@@ -255,7 +295,7 @@ describe("TC-F2-007 the reserved identity stays declared and unreachable", () =>
     expect(MERGE_COMPOSITION_EMITTABLE_CODES as readonly string[]).toContain(
       "merge.rebase-conflict",
     );
-    expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(13);
+    expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(15);
   });
 
   test("no delivered code path emits the reserved identity", () => {

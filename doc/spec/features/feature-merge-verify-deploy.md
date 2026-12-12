@@ -6,9 +6,9 @@ created: 2026-11-06
 last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
-summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
+summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -75,17 +75,52 @@ from the type rather than rejected at runtime. See [Adapter Reference
 Behavior](feature-adapter-reference-behavior.md) for the operation's contract and
 [Adapter Ports](feature-adapter-ports.md) for its canonical arguments.
 
-The crafted metadata is deterministic and operator-free. The landing subject is
-decided from the delivery request's provider-asserted title against the
-repository's Conventional Commit header contract before any landing call.
-Compliance is judged on the asserted line itself, under five conditions: it is
-one line, it is trim-clean, it is itself a Conventional header, it is at most
-100 UTF-16 code units, and its description passes the contract's exact case,
-emptiness, and full-stop rules. A compliant title is transmitted
-byte-identically: no trim, case change, dash change, or truncation, so a
-compliant internal double space and an uppercase scope survive. A non-compliant title that carries a contract header is
-normalized deterministically from the title's whitespace-normalized candidate:
-the `type(scope)!:` prefix is preserved byte-for-byte, em and en dashes in the
+The crafted metadata is deterministic and operator-free. The landing title and
+message are derived once per invocation, before any landing call, from the
+change contract read at the delivery request's asserted head. The read is one
+bounded git read of `chg-<ref>-contract.yaml` under a 256 KiB cap that refuses
+rather than truncates. The derivation order is declared:
+
+1. a declared `squash` pair supplies `squash.commitTitle` as the subject and
+   `squash.commitMessage` as the message;
+2. otherwise a declared `deliveryRequest` supplies `deliveryRequest.title` as the
+   subject and `deliveryRequest.description` as the message;
+3. otherwise the compatibility path applies: today's provider-asserted subject
+   and the fixed message `Landed by the delivery lifecycle merge primitive.`
+
+An absent contract record at the asserted head is the compatibility path and
+never a refusal. A present record that cannot be read, does not parse as a
+contract, or exceeds the cap refuses `merge.delivery-metadata-unreadable` with
+the closed reason `read-failed`, `unparseable` or `over-cap`. A provider-asserted
+title that differs from a declared `deliveryRequest.title` after the landing
+subject's own whitespace normalization refuses `merge.landing-metadata-divergent`
+with the closed reason `title-mismatch`; the refusal rewrites no request record,
+and the correction is to rewrite the title from the contract or revise the
+contract first. A declared `squash.commitTitle` and a declared
+`deliveryRequest.title` must read `unchanged` through the same landing header
+evaluator as any subject; a value the evaluator would normalize, fall back from,
+or refuse makes the merge refuse `merge.landing-subject-unusable` with
+`residual-non-conforming`, so every declared source lands byte-identically and
+is never rewritten. The evaluator's other two closed reasons
+(`prefix-over-budget`, `description-unfittable`) remain the refusals for a value
+it cannot reduce at all; the compatibility path's provider-asserted subject keeps
+today's normalization and fallback. Every one of these refusals precedes the
+landing call, with zero landing calls, no transaction record, and no waiver
+record beyond any waiver the run itself declared; a reason token is validated
+before it is rendered as `contract-reason=` or `metadata-reason=`, so no title
+byte or title-derived count reaches any output.
+
+On the compatibility path the subject is decided from the delivery request's
+provider-asserted title against the repository's Conventional Commit header
+contract. Compliance is judged on the asserted line itself, under five
+conditions: it is one line, it is trim-clean, it is itself a Conventional
+header, it is at most 100 UTF-16 code units, and its description passes the
+contract's exact case, emptiness, and full-stop rules. A compliant title is
+transmitted byte-identically: no trim, case change, dash change, or truncation,
+so a compliant internal double space and an uppercase scope survive. A
+non-compliant title that carries a contract header is normalized
+deterministically from the title's whitespace-normalized candidate: the
+`type(scope)!:` prefix is preserved byte-for-byte, em and en dashes in the
 description become `-`, the first description character is lowercased
 locale-independently, internal whitespace collapses to one space, and a header
 longer than 100 UTF-16 code units is cut at its last word boundary with a
@@ -94,22 +129,19 @@ when it conforms. A title with no contract header — no header shape, an upperc
 type, or a type outside the eleven declared values — and a request with no usable
 title take the deterministic fallback `merge(<ref>): squash <sourceRef>` — the
 change ref, then the request's source ref. A subject that cannot be reduced to a
-conforming header refuses `merge.landing-subject-unusable` before the landing
-call, with zero landing calls, no transaction record, and one closed reason —
-`prefix-over-budget`, `description-unfittable`, or `residual-non-conforming` —
-rendered as `subject-reason=`; no waiver record is appended beyond any waiver
-the run itself declared. The message is one fixed verbatim trailer for every
-landing: `Landed by the delivery lifecycle merge primitive.` No flag, free-form
-input, request body, interpolation, or provider prose participates in either
-field.
+conforming header refuses `merge.landing-subject-unusable` with one of its three
+closed reasons, rendered as `subject-reason=`. The fixed message is the
+compatibility path's message; a derived pair carries the contract's own message
+instead. No flag, free-form input, request body, interpolation, or provider prose
+participates in either field.
 
 **Declared residual.** The fallback `merge(<ref>): squash <sourceRef>` is
 preserved byte-for-byte and is not a conforming subject: its type `merge` is
 outside the eleven-value `type-enum`, so a landing that takes the fallback is a
-red landing under the repository's commitlint contract. Its reach includes a
-provider-asserted title that carries no contract header, not only a request with
-no usable title. This page therefore presents the fallback as a declared gap, not
-a clean guarantee.
+red landing under the repository's commitlint contract. Its reach on the
+compatibility path includes a provider-asserted title that carries no contract
+header, not only a request with no usable title. This page therefore presents the
+fallback as a declared gap, not a clean guarantee.
 
 The landing verdict is provider truth only. `result=merged` requires a read-back
 in which the provider asserts the request merged, and the provider's merge-commit
@@ -509,14 +541,15 @@ every row is reachable from its reason.
 
 ## Error identities
 
-The machine table declares a `merge` domain kind with thirteen concrete rows
+The machine table declares a `merge` domain kind with fifteen concrete rows
 (`merge.gates-stale`, `merge.waiver-unauthorized`,
 `merge.owner-gate-override-without-waiver`, `merge.rebase-conflict`,
 `merge.state-unverified`, `merge.landing-unverified`,
 `merge.transaction-aborted`, `merge.sync-required`,
 `merge.mergeability-unknown`, `merge.branch-unresolved`,
 `merge.request-unresolved`, `merge.work-item-unresolved`,
-`merge.landing-subject-unusable`) and the one open-slot
+`merge.landing-subject-unusable`, `merge.landing-metadata-divergent`,
+`merge.delivery-metadata-unreadable`) and the one open-slot
 family `merge.gate.<gate-id>.failed`; the `verify` kind carries
 `verify.deploy.trace-missing`, `verify.deploy.status-stale`, and
 `verify.deploy.trace-failed`. Every row is documented and machine-declared
@@ -526,10 +559,26 @@ with no pattern widening.
 `merge.landing-subject-unusable` is category `user`, non-retryable, consequence
 `not_landed`, projection `user-validation` at exit `1`, and carries exactly one
 closed reason token (`prefix-over-budget`, `description-unfittable`, or
-`residual-non-conforming`). It precedes the landing call, starts zero landing
-calls, and appends no transaction record; the human render validates the token
-before emitting `subject-reason=`, so no title byte or title-derived count
-reaches any output.
+`residual-non-conforming`). It covers both a provider-asserted subject on the
+compatibility path and a declared `squash.commitTitle`. It precedes the landing
+call, starts zero landing calls, and appends no transaction record; the human
+render validates the token before emitting `subject-reason=`, so no title byte
+or title-derived count reaches any output.
+
+`merge.landing-metadata-divergent` is category `user`, non-retryable,
+consequence `not_landed`, projection `user-validation` at exit `1`, and carries
+exactly one closed reason token (`title-mismatch`). The provider-asserted title
+differs from the contract's declared `deliveryRequest.title` after whitespace
+normalization; the refusal names no title bytes, rewrites no request record,
+starts zero landing calls, and appends no transaction record.
+
+`merge.delivery-metadata-unreadable` is category `user`, non-retryable,
+consequence `not_landed`, projection `user-validation` at exit `1`, and carries
+exactly one closed reason token (`read-failed`, `unparseable`, or `over-cap`).
+A present contract record that cannot be read, does not parse as a contract, or
+exceeds the 256 KiB cap reaches it before the derivation; an absent record is the
+compatibility path and never this row. It starts zero landing calls and appends no
+transaction record.
 
 | Row | Category | Retryable | Consequence | Projection | Exit |
 |---|---|---|---|---|---|
@@ -548,13 +597,22 @@ identity.
 - `merge --dry-run` performs zero mutations: it appends one verification record
   and never a waiver record, a transaction record, a git mutation,
   `result=merged`, or `squash=`.
+- The landing pair is derived once per invocation from the change contract read
+  at the request's asserted head, in the declared order: `squash`, else
+  `deliveryRequest`, else the compatibility path's provider-asserted subject and
+  fixed message. An absent record is the compatibility path; an unreadable,
+  unparseable, or over-cap record refuses `merge.delivery-metadata-unreadable`,
+  and a provider-asserted title divergent from a declared
+  `deliveryRequest.title` refuses `merge.landing-metadata-divergent` with
+  `title-mismatch`, each before the landing call and with zero landing calls.
 - The landing subject is decided once per invocation against the repository's
   Conventional Commit header contract and before the landing call: a compliant
   provider title is transmitted byte-identically, a non-compliant
   contract-header title is normalized from its whitespace-normalized candidate
   and re-evaluated, a title with no contract header takes the preserved
   fallback, and an unrepairable subject refuses `merge.landing-subject-unusable`
-  with zero landing calls and no transaction record.
+  with zero landing calls and no transaction record. A declared
+  `squash.commitTitle` is evaluated through the same contract.
 - No daemon or dispatch path composes the merge mutation surface; the merge
   command is the only composed producer of the lifecycle merge, and it composes
   exactly one landing mechanism — the closed `merge-delivery-request` operation.
@@ -581,7 +639,7 @@ identity.
 
 ## Quality evidence
 
-The enduring coverage map is the [merge and verify-deploy test specification](../../quality/test-specs/test-spec-merge-verify-deploy.md). The enduring coverage spans the production composition's reachability and classification (`merge-production-composition`, `merge-dry-run`, `merge-classification`, `merge-classification-conformance`), the landing mechanism, its crafted metadata, and its evaluated landing subject (`merge-landing`, `merge-landing-metadata`, `merge-head-guard`, `merge-landing-retirement`, `merge-landing-subject`, `merge-landing-subject-refusal`, `merge-landing-contract`), the refusal taxonomy (`merge-refusal-taxonomy`, `merge-refusal-surface`, `merge-refusal-rows`), the required-check contract and attribution (`merge-required-job-probe`, `merge-probe`, `merge-check-path-scan`), the retained git-seam capabilities (`merge-git-seam-capabilities`), the post-landing deferral for a branch held by a linked worktree over real repositories (`merge-production-composition`, `dispatch-production-worktree`), idempotent replay (`merge-convergence`), and the named-defect regressions `defect-f1-merge-refusal-containment` and `defect-f8-serial-merge-churn`. The shipped verify-gates composition's record persistence and its counting and narrowed-refusal no-append posture (`verify-gates-persistence`), the native `verify gates` → `merge` landing sequence, the absence fail-closed cell, the byte-exact remediation pin, the shipped-record identity fixture, and the recorded-verdict consumption cells extend that map. The determinism, budget, bounds, state-write, privacy, and verify-gates rows of that specification are unchanged.
+The enduring coverage map is the [merge and verify-deploy test specification](../../quality/test-specs/test-spec-merge-verify-deploy.md). The enduring coverage spans the production composition's reachability and classification (`merge-production-composition`, `merge-dry-run`, `merge-classification`, `merge-classification-conformance`), the landing mechanism, its contract-derived title and message, and its evaluated landing subject (`merge-landing`, `merge-landing-metadata`, `merge-landing-metadata-compat`, `merge-delivery-metadata-divergent`, `merge-delivery-metadata-unreadable`, `merge-head-guard`, `merge-landing-retirement`, `merge-landing-subject`, `merge-landing-subject-refusal`, `merge-landing-contract`), the refusal taxonomy (`merge-refusal-taxonomy`, `merge-refusal-surface`, `merge-refusal-rows`), the required-check contract and attribution (`merge-required-job-probe`, `merge-probe`, `merge-check-path-scan`), the retained git-seam capabilities (`merge-git-seam-capabilities`), the post-landing deferral for a branch held by a linked worktree over real repositories (`merge-production-composition`, `dispatch-production-worktree`), idempotent replay (`merge-convergence`), and the named-defect regressions `defect-f1-merge-refusal-containment` and `defect-f8-serial-merge-churn`. The shipped verify-gates composition's record persistence and its counting and narrowed-refusal no-append posture (`verify-gates-persistence`), the native `verify gates` → `merge` landing sequence, the absence fail-closed cell, the byte-exact remediation pin, the shipped-record identity fixture, and the recorded-verdict consumption cells extend that map. The determinism, budget, bounds, state-write, privacy, and verify-gates rows of that specification are unchanged.
 
 ## Related
 

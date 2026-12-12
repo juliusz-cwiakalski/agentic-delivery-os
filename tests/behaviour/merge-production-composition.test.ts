@@ -14,8 +14,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitMergeSeam } from "@delivery-os/adapters/git";
+import { emitContractDocument, parseContractValue } from "@delivery-os/core";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
+import {
+  queueParkRecordKey,
+  readQueueParks,
+  releaseLandedPeakParks,
+  standingPeakPark,
+} from "../../packages/core/src/app/index";
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
@@ -23,12 +30,6 @@ import {
   type QueueParkRecord,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import {
-  queueParkRecordKey,
-  readQueueParks,
-  releaseLandedPeakParks,
-  standingPeakPark,
-} from "../../packages/core/src/app/index";
 import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
 import {
   appendMergeGateVerification,
@@ -1379,6 +1380,250 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
       expect(checkedOut).toBe(false);
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * GH-496 (RFIND-22) — the production `mergeContractAtHead` classification over
+ * the real bounded git seam. Each case plants the contract at the request's own
+ * asserted head and asserts the port's classification (readable/absent and the
+ * three unreadable reasons), never the refusal rendering.
+ */
+describe("GH-496 the production contract read classifies every record arm", () => {
+  const CONTRACT_DIR = "doc/changes/2026-11/2026-11-18--GH-293--delivery-metadata";
+  const CONTRACT_FILE = `${CONTRACT_DIR}/chg-GH-293-contract.yaml`;
+  const REQUEST_TITLE = "feat(GH-293): the declared request title";
+  const SQUASH_TITLE = "feat(GH-293): the declared landing title";
+  const SQUASH_MESSAGE = "The declared landing message.";
+
+  const contractText = (): string => {
+    const value = {
+      schemaVersion: "change.contract.v1",
+      changeRef: MERGE_PROD_REF,
+      revision: 1,
+      generatedBy: "contract set@0.1.0",
+      title: "the delivery metadata probe",
+      kind: "feature",
+      changeType: "feat",
+      deliveryRequest: {
+        title: REQUEST_TITLE,
+        description: "The declared request description.",
+      },
+      squash: { commitTitle: SQUASH_TITLE, commitMessage: SQUASH_MESSAGE },
+      goal: {
+        statement: "the delivery metadata probe",
+        docs: "none",
+        scope: { in: ["the probe"], interfaces: [] },
+        nonGoals: [],
+      },
+      criteria: [{ id: "AC-01", type: "example", statement: "the probe passes" }],
+      facts: [],
+      decisions: { taken: [], openQuestions: [] },
+      proofs: { obligations: [], tests: [] },
+      work: {
+        phases: [
+          {
+            id: "PH-01",
+            title: "Write the probe contract",
+            goal: "the probe lands",
+            criteria: ["AC-01"],
+            paths: ["doc/changes"],
+            steps: [],
+            verify: [],
+            dependsOn: [],
+            handover: { required: false, nextInputs: [] },
+          },
+        ],
+      },
+      flags: { active: [], removed: [], risks: [] },
+    };
+    const parsed = parseContractValue(value);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+    return emitContractDocument(parsed.document);
+  };
+
+  const pullOf = (headSha: string, title: string): Record<string, unknown> => ({
+    number: 301,
+    state: "open",
+    title,
+    head: { ref: MERGE_PROD_BRANCH, sha: headSha },
+    base: { ref: "main-tools" },
+    commits: 1,
+    changed_files: 1,
+    mergeable: true,
+    mergeable_state: "clean",
+  });
+
+  const replyWith =
+    (headSha: string, title: string): MergeProviderReply =>
+    (url) => {
+      if (url.endsWith("/merge")) {
+        return {
+          status: 200,
+          body: { merged: true, sha: "6666666666666666666666666666666666666666" },
+        };
+      }
+      if (/\/pulls\/\d+$/u.test(url)) return { status: 200, body: pullOf(headSha, title) };
+      if (url.includes("/pulls?")) return { status: 200, body: [pullOf(headSha, title)] };
+      if (url.includes("/issues/")) {
+        return {
+          status: 200,
+          body: {
+            number: 293,
+            title: "Engine-first operations",
+            state: "open",
+            labels: [],
+            updated_at: "2026-11-18T09:59:00Z",
+          },
+        };
+      }
+      if (url.includes("/check-runs")) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7001, name: "CI / test", status: "completed", conclusion: "success" },
+              { id: 7002, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
+      if (url.includes("/graphql")) return { status: 200, body: { data: {} } };
+      return { status: 404, body: {} };
+    };
+
+  const plantCiWorkflow = (checkout: string): void => {
+    mkdirSync(join(checkout, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(checkout, ".github", "workflows", "ci.yml"),
+      "jobs:\n  'CI / test':\n    steps: [echo]\n  'CI / lint':\n    steps: [echo]\n",
+    );
+  };
+
+  // A CI runner carries no git identity and may carry no user/system config;
+  // every write in this block supplies one explicitly and isolates config.
+  const GIT_ENV = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "GH-496 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-496 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  };
+  const gitFixture = (checkout: string, args: readonly string[]): string =>
+    execFileSync("git", [...args], { cwd: checkout, encoding: "utf8", env: GIT_ENV }).trim();
+
+  const plantContract = (
+    checkout: string,
+    kind: "readable" | "unparseable" | "over-cap" | "read-failed",
+  ): string => {
+    const fullPath = join(checkout, CONTRACT_FILE);
+    mkdirSync(join(checkout, CONTRACT_DIR), { recursive: true });
+    if (kind === "readable") {
+      writeFileSync(fullPath, contractText(), "utf8");
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else if (kind === "unparseable") {
+      writeFileSync(
+        fullPath,
+        'schemaVersion: "change.contract.v1"\nchangeRef: [unclosed\n',
+        "utf8",
+      );
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else if (kind === "over-cap") {
+      writeFileSync(fullPath, "x".repeat(262_145), "utf8");
+      gitFixture(checkout, ["add", "doc/changes"]);
+    } else {
+      const head = gitFixture(checkout, ["rev-parse", "HEAD"]);
+      gitFixture(checkout, [
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${head},${CONTRACT_FILE}`,
+      ]);
+    }
+    gitFixture(checkout, ["commit", "-m", `fixture contract (${kind})`]);
+    return gitFixture(checkout, ["rev-parse", "HEAD"]);
+  };
+
+  const probe = async (
+    kind: "readable" | "absent" | "unparseable" | "over-cap" | "read-failed",
+  ) => {
+    const harness = createMergeProductionHarness({ label: `gh496-contract-${kind}` });
+    plantCiWorkflow(harness.checkout);
+    const headSha = kind === "absent" ? harness.headSha : plantContract(harness.checkout, kind);
+    harness.setReply(replyWith(headSha, REQUEST_TITLE));
+    const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+    expect(dry.exitCode, dry.stderr).toBe(0);
+    const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+    const landing = harness.transportRequests.find(
+      (request) => request.method === "PUT" && request.url.endsWith("/pulls/301/merge"),
+    );
+    const body =
+      landing === undefined
+        ? undefined
+        : (JSON.parse(landing.body ?? "{}") as Record<string, unknown>);
+    return { harness, run, body };
+  };
+
+  test("a present readable contract classifies as declared and lands its squash pair", async () => {
+    const { harness, run, body } = await probe("readable");
+    try {
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(body?.commit_title).toBe(SQUASH_TITLE);
+      expect(body?.commit_message).toBe(SQUASH_MESSAGE);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an absent contract classifies as the compatibility path", async () => {
+    const { harness, run, body } = await probe("absent");
+    try {
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(body?.commit_title).toBe(REQUEST_TITLE);
+      expect(body?.commit_message).toBe("Landed by the delivery lifecycle merge primitive.");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an unparseable contract classifies as unparseable", async () => {
+    const { harness, run } = await probe("unparseable");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=unparseable");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an over-cap contract classifies as over-cap", async () => {
+    const { harness, run } = await probe("over-cap");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=over-cap");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an unreadable record classifies as read-failed", async () => {
+    const { harness, run } = await probe("read-failed");
+    try {
+      expect(run.exitCode).toBe(1);
+      const error = envelopeOf(run).error;
+      expect(error?.code).toBe("merge.delivery-metadata-unreadable");
+      expect(String(error?.summary)).toContain("contract-reason=read-failed");
+    } finally {
+      harness.dispose();
     }
   });
 });

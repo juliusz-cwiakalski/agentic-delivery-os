@@ -652,6 +652,18 @@ const classifyHandler = async (
   });
 };
 
+/**
+ * The delivery-facing header the contract read carries whatever the arm
+ * (GH-496 PH-04, AC-03): `changeType`, `deliveryRequest` and `squash` are
+ * absent when the stored contract declares none, never emitted as null, so the
+ * pull-request path has one typed source and a pre-change contract stays valid.
+ */
+const deliveryHeaderOf = (document: ContractDocument): Record<string, unknown> => ({
+  ...(document.changeType === undefined ? {} : { changeType: document.changeType }),
+  ...(document.deliveryRequest === undefined ? {} : { deliveryRequest: document.deliveryRequest }),
+  ...(document.squash === undefined ? {} : { squash: document.squash }),
+});
+
 const showHandler = (
   runtime: ContractCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -695,6 +707,7 @@ const showHandler = (
     revision: read.document.revision,
     title: read.document.title,
     kind: read.document.kind,
+    ...deliveryHeaderOf(read.document),
     ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
     sections,
     ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
@@ -705,41 +718,49 @@ const showHandler = (
   // pretty-printed envelope, not a compact inner render — plus a small reserve
   // for the envelope's fixed members. The truncation names its bound.
   const ENVELOPE_RESERVE_BYTES = 1024;
-  const bytes =
-    new TextEncoder().encode(JSON.stringify({ data: full }, null, 2)).length +
-    ENVELOPE_RESERVE_BYTES;
+  const envelopeBytes = (data: Record<string, unknown>): number =>
+    new TextEncoder().encode(JSON.stringify({ data }, null, 2)).length + ENVELOPE_RESERVE_BYTES;
+  const bytes = envelopeBytes(full);
   if (bytes <= CONTRACT_SHOW_MACHINE_MAX_BYTES) return { data: full };
   const omittedSections = Object.entries(sections)
     .filter(([, value]) => Array.isArray(value))
     .map(([name, value]) => `${name}:${String((value as readonly unknown[]).length)}`);
+  const truncated = {
+    arm: "contract",
+    ref,
+    file: read.file,
+    revision: read.document.revision,
+    title: read.document.title,
+    kind: read.document.kind,
+    ...deliveryHeaderOf(read.document),
+    ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
+    sections: {
+      goal: read.document.goal.statement,
+      counts: {
+        criteria: read.document.criteria.length,
+        facts: read.document.facts.length,
+        decisions: read.document.decisions.taken.length,
+        openQuestions: read.document.decisions.openQuestions.length,
+        obligations: read.document.proofs.obligations.length,
+        tests: read.document.proofs.tests.length,
+        phases: read.document.work.phases.length,
+        risks: read.document.flags.risks.length,
+      },
+      omitted: omittedSections,
+    },
+    ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
+    ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+  };
+  // GH-496 (RFIND-25): the truncated arm carries the three delivery values, so
+  // its OWN envelope is the one measured and bounded — the full-arm measurement
+  // alone would let the appended values exceed the bound unseen.
+  const truncatedBytes = envelopeBytes(truncated);
   return {
     data: {
-      arm: "contract",
-      ref,
-      file: read.file,
-      revision: read.document.revision,
-      title: read.document.title,
-      kind: read.document.kind,
-      ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
-      sections: {
-        goal: read.document.goal.statement,
-        counts: {
-          criteria: read.document.criteria.length,
-          facts: read.document.facts.length,
-          decisions: read.document.decisions.taken.length,
-          openQuestions: read.document.decisions.openQuestions.length,
-          obligations: read.document.proofs.obligations.length,
-          tests: read.document.proofs.tests.length,
-          phases: read.document.work.phases.length,
-          risks: read.document.flags.risks.length,
-        },
-        omitted: omittedSections,
-      },
-      ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
-      ...(sinceBlock === undefined ? {} : { since: sinceBlock }),
+      ...truncated,
       truncated: {
         reason: "machine-output-bound",
-        totalBytes: bytes,
+        totalBytes: truncatedBytes,
         maxBytes: CONTRACT_SHOW_MACHINE_MAX_BYTES,
       },
       nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),

@@ -7,10 +7,10 @@
  * the bounded summary.
  */
 import { describe, expect, test } from "bun:test";
-import { ERROR_TABLE, HARNESS_FAILURE_CODES } from "../../packages/core/src/contracts/index";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
-import { createDispatchState } from "../fixtures/dispatch/harness";
+import { ERROR_TABLE, HARNESS_FAILURE_CODES } from "../../packages/core/src/contracts/index";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
 const DELIVERED_ROW = {
@@ -29,7 +29,7 @@ describe("TC-SEATB-ADMIT-003 the vocabulary is unchanged", () => {
   test("the provider.profile.invalid row is verbatim and the table has its delivered size", () => {
     const row = ERROR_TABLE.find((entry) => entry.code === "provider.profile.invalid");
     expect(row).toEqual(DELIVERED_ROW);
-    expect(ERROR_TABLE).toHaveLength(206);
+    expect(ERROR_TABLE).toHaveLength(208);
   });
 
   test("the closed harness code set keeps its length and gains no row", () => {

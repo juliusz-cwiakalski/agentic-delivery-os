@@ -1,0 +1,224 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-496
+branch: feat/GH-496/contract-delivery-metadata
+status: FAIL
+summary: >-
+  The delivered implementation is substantially the contract: the three additive
+  header keys, the creation marker, the readiness rule, the merge derivation with
+  its three refusals, both arms of `contract show`, the two definitions and the
+  nine reconciled spec pages all exist and behave as declared, and the targeted
+  suites, the package and test typechecks and `jaiship preflight` are green. The
+  candidate is nonetheless red on three independent gates and carries two
+  behavioural divergences. `jaiship lint change GH-496` fails at the paths step
+  (17 `change.paths.out-of-scope` plus 2 `change.map.protected`),
+  `scripts/checks/surface-map.ts` fails because `packages/core/src/contracts/capsule.ts`
+  is mapped to `data` and the contract does not flag it, and `pnpm format:check`
+  fails on two changed files. A repairable declared `squash.commitTitle` is
+  silently normalized before landing instead of being carried verbatim or
+  refused, the `deliveryRequest`-derived subject is never validated at all, the
+  schema's `maxLength` counts code points while the parser counts UTF-16 units,
+  and two proofs rest on tests that do not observe what they claim: the
+  schema-examples field assertion became vacuous and the merge's contract read at
+  the head is injected rather than exercised.
+severity_breakdown:
+  critical: 0
+  high: 6
+  medium: 5
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-11--GH-496--contract-delivery-metadata/chg-GH-496-contract.yaml
+    message: >-
+      `jaiship lint change GH-496` refuses at the paths step (exit 1) with 17
+      `change.paths.out-of-scope` findings: the diff touches files no phase
+      declares (four spec pages, `packages/core/src/domain/merge-landing-subject.ts`,
+      `scripts/checks/error-table-sync.ts`, three test harnesses, four pinning
+      suites, `.ai/memory/agents/pm/README.md`) and 2 `change.map.protected`
+      findings on the two definitions that stand until the owner answers the
+      published gate.
+    suggestion: >-
+      Either declare the 17 paths in the phases that own them (PH-06 for the four
+      count-pin pages, PH-03 for the landing-subject export, the error-table-sync
+      check and the pinning suites, PH-01 for the harnesses) or revert the
+      undeclared edits, then re-run `lint change`; the two `change.map.protected`
+      findings clear only on the owner's `blockers answer`.
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: contract
+    location: packages/core/src/contracts/capsule.ts
+    line: 145
+    message: >-
+      `bun run scripts/checks/surface-map.ts` fails: `packages/core/src/contracts/capsule.ts`
+      is mapped to `data`, and the contract does not declare `data`, because the
+      PM recorded that the change touches no state-store surface. The proposal
+      reads `data` twice (by path and from the delivered GH-436 change).
+    suggestion: >-
+      Classify the `data` flag with the owner and re-run the surface-map check;
+      the flag's add-ons (a concurrency rehearsal and acceptance tests written
+      first) then apply, and the pre-code reader is already met.
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: format
+    location: packages/core/src/domain/merge-transaction.ts
+    line: 2163
+    message: >-
+      `pnpm format:check` (CI job `ts-format`) exits 1 on two changed files:
+      `packages/core/src/domain/merge-transaction.ts:2163` and
+      `packages/cli/src/commands/contract.ts:663`; both are single-line spreads the
+      formatter wants wrapped.
+    suggestion: >-
+      Run `biome format --write` on the two files and commit the result; nothing
+      semantic changes.
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/checks/contract-schema-examples.test.ts
+    line: 115
+    message: >-
+      The declared-field assertion became vacuous: `propertyMatch` is `true` when a
+      fixture declares no `expectProperty`, so `expect(fieldMatch || propertyMatch)`
+      always passes for `/closed-enumeration` and `/deliveryRequest`, and the two
+      fixtures that do declare `expectProperty` carry an empty `expectField`, whose
+      `startsWith("")` also always matches. PROOF-01's "every negative fixture is
+      refused at its declared field" is therefore unproven.
+    suggestion: >-
+      Assert `fieldMatch` when `expectField` is set and the `dependentRequired`
+      property only when `expectProperty` is set, never a disjunction with a
+      constant-true arm; give the two dependency fixtures a real `expectField`.
+    suppressed: false
+  - id: F-5
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/merge-contract-metadata.ts
+    line: 129
+    message: >-
+      A declared `squash.commitTitle` that is repairable is silently rewritten
+      before landing: `"feat(GH-1): Upper first letter"` lands as
+      `"feat(GH-1): upper first letter"`. AC-04 says the landing call carries
+      `squash.commitTitle`, AC-09 says an unusable declared title refuses, and the
+      goal states that landed text always equals reviewed text; none declares a
+      third normalizing arm, and no test covers one.
+    suggestion: >-
+      Decide the declared arm explicitly: either land `squash.commitTitle` verbatim
+      once it passes the landing header contract and refuse it otherwise, or
+      declare the normalization in the contract and prove it with a fixture title.
+    suppressed: false
+  - id: F-6
+    severity: high
+    confidence: high
+    category: coverage
+    location: packages/cli/src/production.ts
+    line: 4582
+    message: >-
+      The merge's contract read at the asserted head is untested: every behaviour
+      suite injects `contractAtHead` as an already-classified value, so
+      `mergeContractAtHead`'s mapping (a git read, the parse, the
+      `read-failed`/`unparseable`/`over-cap` classification and the declared
+      projection) has no test, and the production composition exercises only the
+      absent-record path. PROOF-10's "three landing attempts over an unreadable, an
+      unparseable and an over-cap record" is observed as a pass-through only.
+    suggestion: >-
+      Add one production-composition cell per reason: plant an unreadable,
+      an unparseable and an over-cap contract at the head, and one declaring the
+      three keys, and assert the refusal reason or the landed pair end to end.
+    suppressed: false
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/core/src/domain/merge-contract-metadata.ts
+    line: 157
+    message: >-
+      The `deliveryRequest`-derived landing subject is never evaluated against the
+      landing header contract, while the `squash` arm is. A lint-legal title such
+      as `feat(GH-1): Adds the thing.` lands verbatim, with a sentence-case
+      description and a trailing full stop that the repository's commitlint
+      refuses, so the same field is held to two different rules.
+    suggestion: >-
+      Evaluate the derived `deliveryRequest.title` through the same landing header
+      contract, refusing when it cannot conform, or state in the contract that the
+      delivery-request arm is transmitted without header validation.
+    suppressed: false
+  - id: F-8
+    severity: medium
+    confidence: high
+    category: code
+    location: schemas/contract.schema.json
+    line: 96
+    message: >-
+      The schema's `maxLength` counts Unicode code points while the parser and lint
+      count UTF-16 code units: a 100-emoji `deliveryRequest.title` (200 code units)
+      validates against the schema and is refused by the parser with
+      `change.schema.invalid`. Reproduced with the repository's
+      `ajv/dist/2020.js` validator.
+    suggestion: >-
+      Pin the schema to the same unit the parser counts (for example a `pattern`
+      with a bounded repetition, or a declared note that the schema is the weaker
+      check), so one home states the bound.
+    suppressed: false
+  - id: F-9
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/contract.ts
+    line: 740
+    message: >-
+      The truncated arm of `contract show` now carries up to 2 × 16 384 + 200 code
+      units of delivery metadata but is never re-measured against the
+      65 536-byte machine bound; a legal contract with maximal values and a
+      35 000-character single-line goal renders ~71 KB, so the bound the arm exists
+      to guarantee is not guaranteed.
+    suggestion: >-
+      Measure the truncated arm and, when it still exceeds the bound, carry the
+      counts and the title only, naming the omission.
+    suppressed: false
+  - id: F-10
+    severity: medium
+    confidence: medium
+    category: process
+    location: doc/changes/2026-12/2026-12-11--GH-496--contract-delivery-metadata/events.jsonl
+    line: 116
+    message: >-
+      The fold recorded `review` complete (event 116, commit 9ec0860f6) with no
+      reviewer verdict on the candidate, and `workflow status` now reports `gates`,
+      whose first guard reads "the review verdict stands on the candidate". This
+      round-1 verdict therefore lands after the phase it closes.
+    suggestion: >-
+      The PM reopens or re-reads the review state so the recorded completion is the
+      reviewer's verdict, and dispatches the reviewer before completing the phase.
+    suppressed: false
+  - id: F-11
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-11--GH-496--contract-delivery-metadata/events.jsonl
+    message: >-
+      The history misattributes the work: three `step done` commits carry a
+      malformed footer (`Step: -S03`, `Phase: Role: coder`, 211b07c64, 31054d618,
+      88baba06f), and 2b80772da and 88baba06f stage several phases under a
+      single-path subject, because two writers shared one worktree and the commit
+      primitive stages it whole. Nothing outside the change and its own memory
+      folder landed, and no secret is in the history.
+    suggestion: >-
+      Record the deviation for the PM (the tool defects are the step-record footer
+      and the worktree-wide staging), keep one writer per worktree for the next
+      lane, and name the mixed commits in the PR description so the archaeology is
+      truthful.
+    suppressed: false
+reviewed_at: 2026-12-12T09:30:00Z
+next_step: CALL_CODER

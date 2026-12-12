@@ -59,6 +59,13 @@ const NON_TAXONOMY_GROUPS: Readonly<Record<string, KindGroupAllowance>> = {
     reason: "phase-ledger entry shape",
     objects: [["completed", "started"]],
   },
+  // The landing-metadata decision's discriminant is a domain union
+  // (`compat`/`derived`/`refused`), not an event kind; `refused` collides with
+  // the taxonomy's kind name, so the allowance names it explicitly.
+  "packages/core/src/domain/merge-contract-metadata.ts": {
+    reason: "landing-metadata decision discriminant, not an event kind",
+    kindValues: ["refused"],
+  },
   "packages/core/src/domain/pm-notes-lint.ts": {
     reason: "pm-notes field vocabulary",
     arrays: [["completed", "started"]],

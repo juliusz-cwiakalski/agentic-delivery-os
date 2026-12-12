@@ -26,8 +26,23 @@ Status: **Proposal** (2026-11-28). Governed by `14-review-decisions.md` and by s
 
 The header holds `title`; `kind` (`fix`, `feature`, `refactor`, `behavior-change`, `docs`,
 `infra`), which the tool proposes from the paths and which selects what is expected on the base
-(`16-testing-in-a-change.md`, section 4); and an optional `milestone` label, never a link to a
-goal graph.
+(`16-testing-in-a-change.md`, section 4); an optional `milestone` label, never a link to a
+goal graph; and the three optional delivery-facing keys, emitted after `kind`:
+
+| Field | Kind | Rules |
+|---|---|---|
+| `changeType` | one of the eleven conventional commit types | the `COMMIT_TYPES` vocabulary, never a second list |
+| `deliveryRequest.title` | one line, 1 to 100 UTF-16 code units | the pull-request title; its conventional type must equal `changeType` |
+| `deliveryRequest.description` | non-empty text, at most 16 384 UTF-16 code units | the pull-request body |
+| `squash.commitTitle` | one line, 1 to 100 UTF-16 code units | the landing title, validated through the landing header contract |
+| `squash.commitMessage` | non-empty text, at most 16 384 UTF-16 code units | the landing message |
+
+Two dependencies bind in the schema and in the parser: `deliveryRequest` requires `changeType`,
+and `squash` requires `deliveryRequest` and both of its members. A creation `contract set`
+declares `changeType` and `deliveryRequest` and records `deliveryMetadata: declared`; a contract
+created before this change carries no such record, stays valid, and takes the derived defaults.
+The two text members are the one declared multi-line field; every other typed field stays on one
+line.
 
 ### Section 1: `goal`, scope and non-goals
 
