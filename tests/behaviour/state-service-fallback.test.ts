@@ -62,15 +62,15 @@ const throwingTransport = (): StateServiceClientTransportPort => ({
   },
 });
 
-const withRoots = (label: string, body: (roots: { host: string; project: string }) => void): void => {
+const withRoots = (label: string, body: (roots: { host: string; cloneRoot: string }) => void): void => {
   mkdirSync(TMP, { recursive: true });
   const base = mkdtempSync(join(TMP, `gh489-fallback-${label}-`));
   try {
     const host = join(base, "host");
-    const project = join(host, "projects", "checkout");
+    const cloneRoot = join(host, "projects", "checkout");
     mkdirSync(host, { recursive: true, mode: 0o700 });
-    mkdirSync(project, { recursive: true, mode: 0o700 });
-    body({ host, project });
+    mkdirSync(cloneRoot, { recursive: true, mode: 0o700 });
+    body({ host, cloneRoot });
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
@@ -78,8 +78,8 @@ const withRoots = (label: string, body: (roots: { host: string; project: string 
 
 describe("TC-06 the composition picks the file path, the service, or a refusal", () => {
   test("no live lock uses the file path, returns one warning, and lands a local write", () => {
-    withRoots("absent", ({ host, project }) => {
-      const identity = identityFor(project);
+    withRoots("absent", ({ host, cloneRoot }) => {
+      const identity = identityFor(cloneRoot);
       const composed = composeProductionStateStore({
         identity,
         hostRoot: host,
@@ -105,13 +105,13 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
           payload: { v: 1 },
         }).ok,
       ).toBe(true);
-      expect(existsSync(join(project, "ledger.default.jsonl"))).toBe(true);
+      expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(true);
     });
   });
 
   test("--no-service forces the file path with its own single warning", () => {
-    withRoots("disabled", ({ host, project }) => {
-      const identity = identityFor(project);
+    withRoots("disabled", ({ host, cloneRoot }) => {
+      const identity = identityFor(cloneRoot);
       const composed = composeProductionStateStore({
         identity,
         hostRoot: host,
@@ -133,8 +133,8 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
   });
 
   test("a live lock whose socket is unreachable refuses and lands nothing", () => {
-    withRoots("unreachable", ({ host, project }) => {
-      const identity = identityFor(project);
+    withRoots("unreachable", ({ host, cloneRoot }) => {
+      const identity = identityFor(cloneRoot);
       liveLock(host);
       const composed = composeProductionStateStore({
         identity,
@@ -160,16 +160,16 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       if (read.ok) throw new Error("read should be refused");
       expect(read.error.code).toBe("state.service.unavailable");
       // Nothing landed on the file path.
-      expect(existsSync(join(project, "ledger.default.jsonl"))).toBe(false);
-      expect(existsSync(join(project, "fence.default.lock"))).toBe(false);
+      expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(false);
+      expect(existsSync(join(cloneRoot, "fence.default.lock"))).toBe(false);
     });
   });
 
   test("a live reachable service routes every write through the service", () => {
-    withRoots("service", ({ host, project }) => {
-      const identity = identityFor(project);
+    withRoots("service", ({ host, cloneRoot }) => {
+      const identity = identityFor(cloneRoot);
       liveLock(host);
-      const backend = buildServiceBackend({ edge: createMemoryEdge(), root: project });
+      const backend = buildServiceBackend({ edge: createMemoryEdge(), root: cloneRoot });
       const transport = createSyncClientTransport(backend.server);
       const composed = composeProductionStateStore({
         identity,
@@ -197,7 +197,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       ).toBe(true);
       expect(backend.engine.recordCount()).toBe(1);
       // The client wrote no local ledger; the service's own edge did.
-      expect(existsSync(join(project, "ledger.default.jsonl"))).toBe(false);
+      expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(false);
     });
   });
 
