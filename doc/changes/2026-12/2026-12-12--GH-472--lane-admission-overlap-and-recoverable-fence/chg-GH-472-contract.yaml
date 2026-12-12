@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 18
-generatedBy: "contract revise@0.1.0"
+revision: 19
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -171,8 +171,8 @@ proofs:
 work:
   phases:
     - id: "PH-05"
-      title: "Write the PH-05 tests red for the fence, admission and cleanup behaviour"
-      goal: "The red PH-05 tests for AC-01 to AC-06 and AC-08 exist as one authored set before any coder changes the thin layers."
+      title: "Write the acceptance tests red for the fence, admission and cleanup behaviour"
+      goal: "The red acceptance tests for AC-01 to AC-06 and AC-08 exist as one authored set before any coder changes the thin layers."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-08"]
       paths:
         - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
@@ -188,20 +188,20 @@ work:
         - {path: "tests/conformance/dispatch/dispatch-parity-admission.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Author the red PH-05 tests for AC-01, AC-02 and AC-08: acquire-time recovery with the removal-time re-check and the --no-wait one-recovery-one-acquire case, both CLI verbs, and the N-writer rehearsal seeded with a stale fence."
+          action: "Author the red acceptance tests for AC-01, AC-02 and AC-08: acquire-time recovery with the removal-time re-check and the --no-wait one-recovery-one-acquire case, both CLI verbs, and the N-writer rehearsal seeded with a stale fence."
           paths:
             - {path: "tests/behaviour/state-fence-acquire-recovery.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-fence-cli.test.ts", edit: "add"}
             - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", edit: "add"}
           verify: [{cite: "fence-char"}, {cite: "fence-core"}]
         - id: "PH-05-S02"
-          action: "Author the red PH-05 tests for AC-03 and AC-04: disjoint, overlapping, unreadable-live-scope, prep and repo-exclusive admission, and the per-ref sync budget with A's reachable re-claim."
+          action: "Author the red acceptance tests for AC-03 and AC-04: disjoint, overlapping, unreadable-live-scope, prep and repo-exclusive admission, and the per-ref sync budget with A's reachable re-claim."
           paths:
             - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", edit: "add"}
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
           verify: [{cite: "lane-sync"}, {cite: "overlap"}]
         - id: "PH-05-S03"
-          action: "Author the red PH-05 tests for AC-05 and AC-06: fresh worktree cleanup from the failure fact, reused and dirty retention, the retry, and the bounded orphan-lease reconcile including the combined-form refusal."
+          action: "Author the red acceptance tests for AC-05 and AC-06: fresh worktree cleanup from the failure fact, reused and dirty retention, the retry, and the bounded orphan-lease reconcile including the combined-form refusal."
           paths:
             - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", edit: "add"}
             - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", edit: "add"}
