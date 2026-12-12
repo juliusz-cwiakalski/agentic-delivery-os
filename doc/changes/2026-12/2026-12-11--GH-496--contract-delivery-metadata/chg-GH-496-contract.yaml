@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
-revision: 9
-generatedBy: "contract set@0.1.0"
+revision: 10
+generatedBy: "contract add@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
 changeType: "feat"
@@ -273,7 +273,6 @@ work:
       criteria: ["AC-03"]
       paths:
         - "packages/cli/src/commands/contract.ts"
-        - "packages/cli/src/output/contract-text.ts"
         - {path: "tests/behaviour/contract-show-delivery.test.ts", edit: "add"}
         - "tests/behaviour/contract-show-bounded-render.test.ts"
         - "tests/behaviour/contract-cli-show.test.ts"
