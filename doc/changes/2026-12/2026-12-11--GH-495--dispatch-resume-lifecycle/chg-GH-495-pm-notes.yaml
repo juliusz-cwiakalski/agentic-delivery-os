@@ -266,3 +266,29 @@ notes:
       git, no lifecycle completion), and the commit swept the phase's artifacts.
     type: retro
     date: "2026-12-12"
+  - text: >-
+      PH-02 landed (keep the park-edge stop inside its own lane). Red captured
+      before the production/adapter change: the new TC-PEAK-022b case failed with
+      the delivered group signal reaching the shared server (signalled set
+      {900, 901, 950} instead of {900, 901}), and the server-shaped-only case
+      selected the server as a target and reported `terminated: true`. After the
+      change the adapter excludes every server-shaped argv (`service` with
+      `start|restart|status|stop`, or the `api` subcommand) from the
+      exact-identity targets, reports each target's process group and whether
+      that group holds a server, and decides the signal by the group's contents:
+      a clean group gets the group signal it leads with the direct-pid fallback;
+      a group that holds a server gets the exact target pid and its non-server
+      members; a declared `managed-background-service` / `running-server-client`
+      mode signals only the exact client pid. The production process table reads
+      the group id from `/proc/<pid>/stat` field 5 and exposes exact-pid and
+      group signalling primitives. Phase verify is green: `pnpm typecheck` exit
+      0; dispatch-peak-isolation 5 pass / 0 fail; dispatch-peak-standing-park
+      plus worktree-seam-house-style 9 pass / 0 fail; the six dispatch-stop
+      suites 25 pass / 0 fail; harness-opencode-resume-stream 15 pass / 0 fail.
+      Also green: the census command 54 pass / 0 fail, dispatch-contract-
+      invariance 23 pass / 0 fail, and no-shell-dispatch 14 pass / 0 fail. Steps
+      landed as 02a8a007d (S01) and 749444196 (S02); the phase commit is derived
+      by `jaiship commit GH-495 --from-phase PH-02` and its hash is recorded in
+      the follow-up note appended after it.
+    type: info
+    date: "2026-12-12"
