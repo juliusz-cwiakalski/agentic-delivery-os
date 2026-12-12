@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 18
-generatedBy: "contract set@0.1.0"
+revision: 19
+generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
 changeType: "docs"
@@ -143,7 +143,7 @@ work:
           action: "Add `<binary> brief change <ref>` to the brief entry's usage and a `brief change GH-436` example, leaving the [brief, change] sub-entry unchanged; add `<binary> step handover <ref> --phase <PH-nn>` to the step entry's usage and the `--phase <PH-nn>` and `--handover <file>` options, keeping the done and reopen lines."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
         - id: "PH-01-S02"
-          action: "Add `<binary> lint change <ref>` and `<binary> lint <ref> --open-items` to the lint entry's usage with the `--open-items` and `--pm-notes` options beside `--registry`; add `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` and a spend change example beside the unchanged family form; add the `--dry-run` and `--from-file <ops.yaml>` options to the state entry with no --backup option."
+          action: "Add `<binary> lint change <ref>` and `<binary> lint <ref> --open-items` to the lint entry's usage with the `--open-items` and `--pm-notes` options beside `--registry`; add `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` and a spend change example beside the unchanged family form, and declare a `--by role|phase|gate` option in the spend entry's options list beside the unchanged `--breakdown <field>`, described in one line as the spend change breakdown over role, phase and gate and distinct from the family form's `--breakdown <field>`; the declared `--by` option is what makes the spend row pass with `requires: [\"--by\"]`, because a usage line never satisfies a requires token; add the `--dry-run` and `--from-file <ops.yaml>` options to the state entry with no --backup option."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
       dependsOn: []
