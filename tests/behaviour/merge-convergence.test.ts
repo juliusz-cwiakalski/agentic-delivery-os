@@ -219,15 +219,17 @@ describe("TC-MERGE-027 a recorded landing replays from provider truth", () => {
     }
   });
 
-  test("a provider that no longer asserts merged is landing-unverified, never a second landing", async () => {
+  test("a recorded merged transaction replays from the ledger even when the open page does not assert merged", async () => {
     const harness = createMergeHarness();
     try {
       harness.seedTransaction(transactionRecord());
       harness.setRequest(baseRequest({ reviewState: "open", headSha: MERGE_LANDING_SHA }));
       const result = await harness.run();
-      expect(result.exitCode).toBe(2);
-      expect(errorOf(result)?.code).toBe("merge.landing-unverified");
-      expect(errorOf(result)?.consequence).toBe("unknown");
+      // The recorded merged transaction is the landed delivery truth (GH-493
+      // PH-03-S01 ordered rule): it replays with no second landing and no
+      // second record.
+      expect(result.exitCode).toBe(0);
+      expect(dataOf(result)?.result).toBe("merged");
       expect(harness.counts.landing).toBe(0);
       expect(harness.transactions()).toHaveLength(1);
     } finally {

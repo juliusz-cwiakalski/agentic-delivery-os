@@ -2,8 +2,8 @@
  * TC-F1-014 — the delivered merge-suite split, asserted in both directions.
  *
  * The delivered population is sixteen `tests/behaviour/merge-*.test.ts` files.
- * NINE change with this delivery and each carries its declared post-change
- * obligation; the other SEVEN stay green unedited with their delivered assertion
+ * ELEVEN change with this delivery and each carries its declared post-change
+ * obligation; the other FIVE stay green unedited with their delivered assertion
  * inventories. Three token-absence scans prove no changed suite still asserts the
  * removed mechanism, and each suite's obligation is paired with a control that
  * fails by name.
@@ -40,6 +40,7 @@ const CHANGED = [
   "merge-waivers",
   "merge-landing",
   "merge-convergence",
+  "merge-classification",
   "merge-refusal-surface",
   "merge-bounds",
   "merge-determinism",
@@ -49,7 +50,6 @@ const CHANGED = [
 ] as const;
 
 const GREEN = [
-  "merge-classification",
   "merge-dry-run",
   "merge-freshness",
   "merge-gate-set",
@@ -69,6 +69,8 @@ const OBLIGATIONS: Record<(typeof CHANGED)[number], readonly string[]> = {
   "merge-landing": ["counts.landing", "landings", "expectedHeadSha"],
   // Re-pointed: the provider's truth decides the replay.
   "merge-convergence": ["counts.landing", "merge.landing-unverified", "reviewState"],
+  // GH-493: the definite 4xx refusal joins the classification suite.
+  "merge-classification": ["TC-02", "merge.sync-required", "behind-unconfirmed", "counts.landing"],
   // Re-pointed: the sync-required row replaces the rebase-conflict matrix row.
   "merge-refusal-surface": ["merge.sync-required", "merge.mergeability-unknown"],
   // Mechanically edited: a bounded-evidence case replaces the lost producer.
@@ -95,7 +97,6 @@ const OBLIGATIONS: Record<(typeof CHANGED)[number], readonly string[]> = {
 
 /** The six green suites' delivered assertion inventories. */
 const GREEN_INVENTORY: Record<(typeof GREEN)[number], readonly string[]> = {
-  "merge-classification": ["TC-MERGE-017"],
   "merge-dry-run": ["TC-MERGE-028"],
   "merge-freshness": ["TC-MERGE-007"],
   "merge-gate-set": ["TC-MERGE-002", "TC-MERGE-003", "TC-MERGE-004"],
@@ -132,12 +133,12 @@ describe("TC-F1-014 the delivered population is sixteen suites", () => {
     }
     expect([...CHANGED, ...GREEN].sort()).toEqual([...DELIVERED].sort());
     expect(new Set([...CHANGED, ...GREEN]).size).toBe(16);
-    expect(CHANGED).toHaveLength(10);
-    expect(GREEN).toHaveLength(6);
+    expect(CHANGED).toHaveLength(11);
+    expect(GREEN).toHaveLength(5);
   });
 });
 
-describe("TC-F1-014 the ten changed suites carry their post-change obligation", () => {
+describe("TC-F1-014 the eleven changed suites carry their post-change obligation", () => {
   for (const suite of CHANGED) {
     test(`${suite}: carries its declared obligation`, () => {
       const text = sourceOf(suite);
@@ -171,7 +172,7 @@ describe("TC-F1-014 the ten changed suites carry their post-change obligation", 
   });
 });
 
-describe("TC-F1-014 the six green suites stay green unedited", () => {
+describe("TC-F1-014 the five green suites stay green unedited", () => {
   for (const suite of GREEN) {
     test(`${suite}: keeps its delivered assertion inventory`, () => {
       const text = sourceOf(suite);

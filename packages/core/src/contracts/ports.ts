@@ -292,6 +292,16 @@ export type MergeDeliveryRequestOutcome = {
 };
 
 /**
+ * The status class of a parsed provider landing response (GH-493 API-03).
+ *
+ * `definite` is a 4xx response (401/403 keep their separate credential
+ * identity at the seam); `indeterminate` is every other class — a 2xx without
+ * merged truth, a 5xx, or no status at all — and is recorded as
+ * `landing-unverified`.
+ */
+export type MergeLandingStatusClass = "definite" | "indeterminate";
+
+/**
  * The observed milestone record state (GH-349 DM-9, API-4).
  *
  * `unknown` is the provider asserting no state: it is never coerced to `open`

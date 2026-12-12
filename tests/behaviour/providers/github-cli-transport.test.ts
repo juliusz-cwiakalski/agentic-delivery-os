@@ -289,6 +289,51 @@ describe("TC-CLI-004 --include status parsing classifies 2xx/404/non-2xx", () =>
     });
   }
 
+  test("TC-CLI-004 a non-zero exit carrying an --include 409 status block returns a definite refusal", async () => {
+    const refusalBody = { message: "Head branch was modified. Review and try the merge again." };
+    const { runner } = recordingRunner(() => ({
+      stdout: statusBlock(409, refusalBody),
+      stderr: "gh: HTTP 409 (Conflict)",
+      status: 1,
+      timedOut: false,
+    }));
+    const transport = createGithubCliTransport({
+      runner,
+      environment: environment(),
+      hostname: HOSTNAME,
+    });
+    const response = await transport.send({
+      url: "https://api.github.example.com/repos/o/r/pulls/601/merge",
+      method: "PUT",
+      headers: { Accept: "application/vnd.github+json" },
+      body: JSON.stringify({ merge_method: "squash" }),
+    });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual(refusalBody);
+    const client = createGitHubClient({
+      instance: {
+        instanceName: "github",
+        systemKind: "vcs",
+        baseUrl: "https://api.github.example.com",
+        authMethod: { mechanism: "anonymous" },
+      },
+      credentials: createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand }),
+      repository: { owner: "o", name: "r" },
+      transport,
+    });
+    const result = await client.mergeDeliveryRequest({
+      deliveryRequest: { systemName: "github", entityId: "601" },
+      strategy: "squash",
+      expectedHeadSha: "9".repeat(40),
+      commitTitle: "chore(scope): subject",
+      commitMessage: "Landed by the delivery lifecycle merge primitive.",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("provider.payload.invalid");
+    expect(result.httpStatus).toBe(409);
+  });
+
   test("the client keeps 404 definitive and non-2xx structured across the CLI transport", async () => {
     const credentials = createEnvironmentCredentialPort({
       environment: {},

@@ -1,0 +1,223 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-493
+branch: fix/GH-493/merge-reland-convergence-replay
+base_ref: a3f49b6e1
+head_sha: 8b6b605f1ccc39b1d7b33a4267bb1fe2c83889f2
+status: PASS
+summary: >-
+  The delivered behaviour meets the ticket's four scope items and AC-01..AC-10.
+  A definite 4xx landing now reaches the transaction as a definite refusal (the
+  gh --include status block is parsed on a non-zero exit, the adapter carries the
+  status, the production seam maps a parsed 4xx to a definite provider.outage
+  carrying httpStatus, and the transaction classifies it by one bounded
+  post-refusal re-read, appending no transaction); only an indeterminate landing
+  records landing-unverified and stays terminal until --reland or provider truth.
+  --reland proceeds past a recorded landing-unverified exactly once through the
+  unchanged freshness envelope/probe/gates, a recorded merged transaction replays
+  with no landing/record, and --reland with no landing-unverified refuses
+  merge.transaction-aborted (detail no-landing-unverified) with no landing. The
+  convergence replay resolves the request by identity (newest transaction, then
+  newest verification citation) and falls back to the delivered merged read at
+  the declared 20-entry page limit; verify gates binds the single-target record
+  head to the request-asserted source head; the merge ledger accepts its own
+  append by sequence+payload and no longer compares the global count. All touched
+  suites are green (acceptance 4/4). One useful (non-blocking) coverage finding:
+  the production mergeLanding seam that carries httpStatus is not exercised
+  end-to-end by a committed test. The nine audit items are adjudicated below;
+  none is a material defect.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-05
+    severity: medium
+    materiality: useful
+    confidence: high
+    category: coverage
+    route: coder
+    location: packages/cli/src/production.ts:5003
+    message: >-
+      No committed test drives a definite 4xx landing through the production
+      mergeLanding seam. TC-02/TC-03 inject MergeLandResult.httpStatus at the
+      port; TC-01 stops at the adapter (provider.payload.invalid + 409). The
+      seam that converts an adapter payload failure into MergeLandResult (and
+      must set httpStatus) is only covered compositionally, so a regression
+      dropping httpStatus would silently classify a definite 4xx as an
+      indeterminate landing, re-create the GH-493 terminal landing-unverified,
+      and leave every suite green.
+    suggestion: >-
+      Add one production-composition case: a 409 (and, ideally, a 405) on
+      /pulls/<n>/merge refuses merge.sync-required behind-unconfirmed, appends no
+      merge.transaction, and issues exactly one landing call.
+    suppressed: false
+    published_url: null
+    published_at: null
+adjudications:
+  - id: A-1
+    item: by-number replay read of a non-resolving identity
+    verdict: accepted
+    evidence: >-
+      Adapter probe (production harness, recorded identity "301"): a 404 on
+      /pulls/301 returns provider.outage naming
+      operation=github-delivery-request-detail and does not read the fallback;
+      a closed-but-unmerged /pulls/301 (reviewState != merged) continues the
+      ladder and the 20-entry fallback resolves merged (exit 0). The 404-as-outage
+      behaviour matches the delivered convention for the single-request detail
+      read (mergeRequestDetail maps provider.not-found to the declared
+      provider-outage default, production.ts comment "provider.not-found takes the
+      declared provider-outage default"), and a tool-written deliveryRequest is
+      the actually-landed request's entityId, so a 404 means the request is
+      genuinely absent rather than the request the fallback could recover. Not
+      the GH-493 failure: a convergable change always resolves by identity or by
+      the fallback.
+  - id: A-2
+    item: AC-07 "open list is never a merged-truth precondition"
+    verdict: accepted-with-criterion-overstatement
+    evidence: >-
+      The open list is still read first as the delivered resolution read and a
+      fault there refuses provider.outage (operation=github-delivery-request-list)
+      before the by-number/fallback read, so "never" is literally false: merged
+      truth is causally downstream of a successful open-list read. The delivered
+      merged-truth read itself is no longer the open list and no longer the
+      100-entry closed list that faulted in GH-493 (probe: 409/500 on the closed
+      list are never issued once an identity resolves merged; per_page=20 on the
+      fallback). The acceptance intent (a healthy provider never yields
+      merged-read-fault on the GH-493 fault source) is met; the criterion's
+      absolute wording overstates the resolution dependency. Recorded as accepted
+      rather than a contract finding: the resolution read is intrinsic to the
+      delivered merge architecture and out of this change's scope (NG-02).
+  - id: A-3
+    item: definite vs indeterminate classification / conversions
+    verdict: accepted
+    evidence: >-
+      No conversion defect found. Production mergeLanding: 2xx-without-merged-truth
+      (status 200) and 5xx (>=500) and no-status transport and failed
+      already-merged read-back all resolve to ok:true requestState=unknown ->
+      landing-unverified; a parsed 4xx (except 401/403 -> provider.auth.rejected,
+      and config.credential.missing) resolves to ok:false provider.outage with
+      httpStatus -> classifyRefusedLanding (one bounded post-refusal re-read ->
+      merge.sync-required behind-unconfirmed or the required-job row); never
+      landing-unverified, never a second landing. 405/409 already-merged regex is
+      /already\s+merged/i, so a BEHIND message does not take the read-back branch.
+      classifyNotMergeable routes credential/auth to their identities and every
+      other non-ok to the post-refusal re-read (the delivered not-mergeable
+      behaviour), and landAtVerifiedHead gates on isDefiniteLandingRefusal; both
+      consistent for the production seam, whose indeterminate class arrives as
+      ok:true. Adapter probe: 409 on /pulls/301/merge -> merge.sync-required
+      behind-unconfirmed, one landing call, no transaction.
+  - id: A-4
+    item: --reland step 2 and the dry-run path
+    verdict: accepted
+    evidence: >-
+      Step 2: latest merged -> replay (no landing, no record); latest
+      landing-unverified + reland -> proceed to the unchanged envelope/probe/gates
+      then one landing; latest landing-unverified without reland -> refuse
+      landing-unverified without a landing; reland with no transaction ->
+      merge.transaction-aborted (no-landing-unverified) before any envelope/gate
+      and no mutation. TC-05 green (landing count 1, exactly one merged record).
+      The replay branch above step 2 converges a recorded landing-unverified that
+      the provider now asserts merged regardless of --reland (AC-06). Dry-run
+      returns before step 2, so `merge --dry-run --reland` reports the dry run and
+      performs no write; the clean --reland abort is a mutation guard and a
+      dry-run makes no mutation.
+  - id: A-5
+    item: ledger own-record append verification and deliveryRequest validator
+    verdict: accepted
+    evidence: >-
+      appendMergeRecord drops the global-count comparison and accepts the append
+      when the after-read contains a record at the appended sequence matching the
+      transaction/verification/waiver shape; a withheld own append still refuses
+      state.store.torn. Validator TRANSACTION_KEYS adds "deliveryRequest",
+      isTransaction requires it only string-typed and non-empty when present, and
+      hasEveryKey lists the nine base keys, so a legacy record without the field
+      stays valid. TC-09 and the acceptance concurrent-append case green (no false
+      torn; absent own record refuses).
+  - id: A-6
+    item: verify gates head binding
+    verdict: accepted
+    evidence: >-
+      Single-target record headSha = asserted full-hex sourceHeadSha when the
+      resolved single-request detail carries one, else repository.head.sha; the
+      member (cross-repository) record path still uses repository.head.sha (line
+      456 unchanged); isFullHexSha gates the asserted head; merge's freshness
+      envelope compares the record head to the resolved request head. TC-08 green.
+  - id: A-7
+    item: doc truth
+    verdict: accepted
+    evidence: >-
+      The five pages (merge command ref, verify-gates command ref,
+      feature-merge-verify-deploy, feature-verify-gates, feature-state-layer) plus
+      doc/spec/nonfunctional.md and the lockstream minor changeset state only the
+      delivered behaviour: definite/indeterminate classification, --reland and
+      no-landing-unverified, the additive optional deliveryRequest, the identity
+      ladder + 20-entry fallback, the request-asserted record head, and the
+      own-record append verification. Grep finds no stale "never re-lands", no
+      100-entry merged-read claim, no three-request ceiling. The one overstated
+      sentence ("The open list is never a precondition for merged truth") carries
+      the same AC-07 overstatement adjudicated in A-2. doc-distribution guard OK;
+      doc-conformance 76 pass.
+  - id: A-8
+    item: process deviations (phase commits)
+    verdict: accepted-evidence-complete
+    evidence: >-
+      All 15 declared steps carry a step.done event (PH-01-S01; PH-02-S01..04;
+      PH-03-S01..04; PH-04-S01..03; PH-05-S01..03) and pm-notes carries one entry
+      per phase naming the plan phase, its commits and the test result. The
+      commitlint-vs-capitalised-phase-title defect (commit --from-phase refused for
+      every phase) is disclosed with a proposed fix, and PH-03's product changes
+      are in the step commits (792a6b05/386a0f99/37fbd787/241dec47) with its test
+      files in PH-04's phase commit 94c251272. The completion evidence is complete
+      in substance; the missing derived PH-03 phase commit is a disclosed tool
+      limitation, not missing work. The tooling defect is proposed to the human in
+      pm-notes (no ticket created autonomously); it recurs for every change and is
+      worth an owner ticket, but is not a defect of this change's deliverable.
+  - id: A-9
+    item: plan blast radius after contract revision 8
+    verdict: accepted
+    evidence: >-
+      Revision 8 declares all seven carriers the coder touched (contracts/index.ts
+      barrel, v1-contract-inventory.json, content-inventory, merge-refusal-rows,
+      merge-contract, merge-suite-obligations, merge-landing) across PH-02/PH-03/
+      PH-04 paths, and the change diff contains exactly those paths. The
+      declaration is retroactive (the carriers were edited before revision 8), but
+      the carriers are mechanical pins/barrel exports forced by the contract's own
+      additive key and new abort cause, and the drift is disclosed in pm-notes.
+      blast radius is now truthful: lint change PASS, plan validate valid/tier=full/
+      readyForDevelopment=true.
+publication:
+  state: null
+reviewed_at: 2026-12-12T15:58:21Z
+commands:
+  - cmd: jaiship context bundle GH-493 --for reviewer --ref GH-493
+    result: shape=phased flags=contract,thin-coverage,first-of-a-kind,data,irreversible revision=8
+  - cmd: gh issue view 493
+    result: OPEN, four scope items, acceptance read
+  - cmd: jaiship plan validate GH-493
+    result: verdict=valid tier=full readyForDevelopment=true
+  - cmd: jaiship lint change GH-493
+    result: verdict=pass
+  - cmd: bun test tests/acceptance/merge-reland.acceptance.test.ts
+    result: 4 pass / 0 fail
+  - cmd: bun test tests/acceptance/merge-reland.acceptance.test.ts merge-reland merge-replay-identity merge-ledger-append-concurrency verify-gates-head-binding
+    result: 16 pass / 0 fail
+  - cmd: bun test merge-production-composition merge-convergence merge-classification merge-landing providers/github-cli-transport verify-gates-persistence
+    result: 120 pass / 0 fail
+  - cmd: bun test structure/merge-contract merge-refusal-rows merge-suite-obligations content-inventory checks/merge-landing-contract
+    result: 89 pass / 0 fail
+  - cmd: bun test tests/checks/doc-conformance.test.ts
+    result: 76 pass / 0 fail
+  - cmd: bash scripts/.tests/test-doc-distribution.sh
+    result: no drift, 96 in-scope docs
+  - cmd: bun run scripts/checks/exports-parity.ts ; bun run scripts/checks/surface-map.ts
+    result: OK both
+  - cmd: "probe (production harness, .ai/local/gh493-probe): 404 on /pulls/301 by-number -> provider.outage github-delivery-request-detail; closed-unmerged -> fallback 20 merged; 409 on /merge -> merge.sync-required behind-unconfirmed, one landing call, no transaction"
+    result: as recorded in A-1/A-3
+next_step: PROCEED

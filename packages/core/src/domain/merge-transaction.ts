@@ -33,6 +33,7 @@ import {
   MERGE_MAX_REF_CHARS,
   MERGE_MAX_REPORT_GATES,
   MERGE_MAX_WAIVER_REFS,
+  mergeLandingStatusClass,
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_REFUSAL_OPERATIONS,
   MERGE_TRANSACTION_SCHEMA,
@@ -160,7 +161,16 @@ export type MergeMergedRequestRead =
       readonly observation: "unavailable";
       readonly matchedIdentities?: readonly string[];
     }
-  | { readonly observation: "invalid"; readonly detail: string };
+  | {
+      readonly observation: "invalid";
+      readonly detail: string;
+      /**
+       * The refusal operation the faulted read names (GH-493 API-04): a
+       * by-number delivery-request-detail fault reports its own operation,
+       * while the delivered merged-list read keeps the list default.
+       */
+      readonly operation?: MergeRefusalOperation;
+    };
 
 /**
  * One bounded local change-record read at a candidate head (F-1 step 4): the
@@ -222,6 +232,14 @@ export type MergeLandResult =
       readonly code: string;
       /** The resolved credential facts when the fault is a credential condition. */
       readonly credential?: MergeCredentialFacts;
+      /**
+       * The HTTP status of a parsed provider response when the landing was
+       * refused by a definite status class (a 4xx). A failure without it is
+       * either a credential/auth condition or an indeterminate landing (no
+       * status, a timeout, a 5xx, an unparsable body, a 2xx without merged
+       * truth, or a failed already-merged read-back).
+       */
+      readonly httpStatus?: number;
     };
 
 /** Every I/O and time seam the transaction consumes. */
@@ -984,7 +1002,8 @@ const resolveChangeBranch = async (input: {
     if (mergedRead.observation === "invalid") {
       // The delivered read collapses every fault class into one observation:
       // the payload-invalid arm resolves to the declared provider identity at
-      // this seam (Appendix B's provider.outage row).
+      // this seam (Appendix B's provider.outage row). A by-number read names its
+      // own operation; the delivered merged-list read keeps the list default.
       return {
         kind: "refused",
         failure: {
@@ -992,7 +1011,7 @@ const resolveChangeBranch = async (input: {
           domainKind: "provider",
           exit: 2,
           evidence: {
-            operation: "github-delivery-request-list",
+            operation: mergedRead.operation ?? "github-delivery-request-list",
             detail: "merged-read-fault",
           },
         },
@@ -1176,6 +1195,11 @@ const resolveChangeBranch = async (input: {
 export const runMergeTransaction = async (input: {
   readonly changeRef: string;
   readonly dryRun: boolean;
+  /**
+   * GH-493 API-01: proceed past a recorded `landing-unverified` exactly once
+   * through the unchanged freshness envelope, probe and gate evaluation.
+   */
+  readonly reland?: boolean;
   readonly waiverDeclarations: readonly MergeWaiverDeclaration[];
   readonly config: MergeTransactionConfig;
   readonly ports: MergeTransactionPorts;
@@ -1219,17 +1243,22 @@ export const runMergeTransaction = async (input: {
       return refused(changeRef, stateFailure(replayTransactions.reason, replayTransactions.code));
     }
     const replayedTransaction = replayTransactions.records.at(-1);
-    if (replayedTransaction !== undefined) {
-      // The provider already asserted merged truth on the convergence attempt;
-      // the recorded landing replays with no second record and no landing.
+    if (replayedTransaction !== undefined && replayedTransaction.result === "merged") {
+      // The provider already asserted merged truth and a merged transaction is
+      // recorded: it replays with no second record and no landing.
       return { kind: "merged", report: replayReport(replayedTransaction) };
     }
+    // No recorded transaction, or a recorded indeterminate landing the provider
+    // now asserts merged (GH-493 AC-06): append exactly one merged replayed
+    // record carrying the delivery request identity. The delivered no-duplicate
+    // idempotence above is preserved for a recorded merged transaction.
     const mergedHead = resolution.request.headSha;
     const replay: MergeTransactionRecord = {
       schema: MERGE_TRANSACTION_SCHEMA,
       changeRef,
       result: "merged",
       ...(mergedHead === undefined ? {} : { squashSha: mergedHead }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: true,
       landing: {
         shaOnBase:
@@ -1275,28 +1304,49 @@ export const runMergeTransaction = async (input: {
     headSha: head,
   };
 
-  // 2. A recorded transaction on a run whose request is still open is the
-  // unverified-landing state: the provider does not assert merged truth on this
-  // resolution, so the verdict re-verifies rather than re-landing and never
-  // lands a second time.
+  // 2. The ordered recorded-transaction rule (GH-493 API-01): a recorded merged
+  // transaction replays from the ledger; a recorded landing-unverified is
+  // terminal unless `--reland` proceeds past it; `--reland` with no recorded
+  // landing-unverified is a clean pre-mutation abort.
   const transactions = ports.readTransactions();
   if (!transactions.ok) {
     return refused(changeRef, stateFailure(transactions.reason, transactions.code));
   }
+  const reland = input.reland === true;
   const latestTransaction = transactions.records.at(-1);
   if (latestTransaction !== undefined) {
+    if (latestTransaction.result === "merged") {
+      // A recorded merged transaction is the landed delivery truth: it replays
+      // with no second landing and no second record.
+      return { kind: "merged", report: replayReport(latestTransaction) };
+    }
+    if (!reland) {
+      // The recorded unverified landing is terminal until truth (GH-493
+      // AC-04): a run without --reland refuses without a landing call.
+      return refused(changeRef, {
+        code: "merge.landing-unverified",
+        domainKind: "merge",
+        exit: 2,
+        evidence: {
+          operation: "github-merge-delivery-request",
+          ...(latestTransaction.squashSha === undefined
+            ? {}
+            : { recordedSha: latestTransaction.squashSha }),
+          requestState: resolution.request.reviewState,
+          detail: "provider-not-merged",
+        },
+      });
+    }
+    // `--reland` proceeds past a recorded `landing-unverified` exactly once,
+    // through the unchanged freshness envelope, probe and gate evaluation.
+  } else if (reland) {
+    // `--reland` with no recorded unverified landing is a clean pre-mutation
+    // abort (GH-493 AC-05): nothing is landed and nothing is mutated.
     return refused(changeRef, {
-      code: "merge.landing-unverified",
+      code: "merge.transaction-aborted",
       domainKind: "merge",
-      exit: 2,
-      evidence: {
-        operation: "github-merge-delivery-request",
-        ...(latestTransaction.squashSha === undefined
-          ? {}
-          : { recordedSha: latestTransaction.squashSha }),
-        requestState: resolution.request.reviewState,
-        detail: "provider-not-merged",
-      },
+      exit: 1,
+      evidence: { detail: "no-landing-unverified" },
     });
   }
 
@@ -1858,6 +1908,7 @@ export const runMergeTransaction = async (input: {
       changeRef,
       result: "merged",
       ...(landed.mergeCommitSha === undefined ? {} : { squashSha: landed.mergeCommitSha }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: false,
       landing: { shaOnBase, requestState: landed.requestState },
       refresh,
@@ -1909,6 +1960,7 @@ export const runMergeTransaction = async (input: {
       changeRef,
       result: "landing-unverified",
       ...(landed.mergeCommitSha === undefined ? {} : { squashSha: landed.mergeCommitSha }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: false,
       landing: { shaOnBase, requestState: landed.requestState },
       refresh,
@@ -1941,9 +1993,12 @@ export const runMergeTransaction = async (input: {
     if (!plan.ok) return plan.outcome;
     const landed = await ports.land(landingInputOf(request, plan.subject, plan.message));
     if (!landed.ok) {
-      // A refused landing maps through the closed, total landing-fault mapping:
-      // it is never converted into a local commit, a fallback landing, a
-      // success by inference, or the abort row (AC-F3-3).
+      // A definite 4xx refusal is classified through the one bounded
+      // post-refusal re-read (GH-493 API-03); every other refusal keeps the
+      // closed, total landing-fault mapping: it is never converted into a local
+      // commit, a fallback landing, a success by inference, or the abort row
+      // (AC-F3-3).
+      if (isDefiniteLandingRefusal(landed)) return classifyRefusedLanding(request);
       return refused(changeRef, landingFaultFailure(landed.code, landed.credential));
     }
     return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
@@ -1952,15 +2007,9 @@ export const runMergeTransaction = async (input: {
   // `not-mergeable`: the provider is the authority, so the guarded landing is
   // offered once; a refusal is classified by exactly one bounded post-refusal
   // re-read rather than retried (AC-F2-2, AC-F2-3, AC-F2-4).
-  const classifyNotMergeable = async (
+  const classifyRefusedLanding = async (
     request: DeliveryRequest,
   ): Promise<MergeTransactionOutcome> => {
-    const plan = await landingPlanOf(request);
-    if (!plan.ok) return plan.outcome;
-    const landed = await ports.land(landingInputOf(request, plan.subject, plan.message));
-    if (landed.ok) {
-      return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
-    }
     const reRead = await ports.readRequestDetail(request.identity.entityId);
     if (!reRead.ok) {
       return refused(
@@ -1995,6 +2044,36 @@ export const runMergeTransaction = async (input: {
         requestState: reRead.request.mergeableState ?? "unknown",
       },
     });
+  };
+
+  /**
+   * The definite-refusal gate (GH-493 API-03): a parsed 4xx response is a
+   * definite provider refusal, except the two credential/auth conditions that
+   * keep their delivered identities. Every other failure arm is either a
+   * credential/auth condition or (via the production seam) an indeterminate
+   * landing that arrives as `ok: true, requestState: "unknown"`.
+   */
+  const isDefiniteLandingRefusal = (landed: {
+    readonly code: string;
+    readonly httpStatus?: number;
+  }): boolean =>
+    mergeLandingStatusClass(landed.httpStatus) === "definite" &&
+    landed.code !== "provider.auth.rejected" &&
+    landed.code !== "config.credential.missing";
+
+  const classifyNotMergeable = async (
+    request: DeliveryRequest,
+  ): Promise<MergeTransactionOutcome> => {
+    const plan = await landingPlanOf(request);
+    if (!plan.ok) return plan.outcome;
+    const landed = await ports.land(landingInputOf(request, plan.subject, plan.message));
+    if (landed.ok) {
+      return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
+    }
+    if (landed.code === "config.credential.missing" || landed.code === "provider.auth.rejected") {
+      return refused(changeRef, landingFaultFailure(landed.code, landed.credential));
+    }
+    return classifyRefusedLanding(request);
   };
 
   const decide = async (request: DeliveryRequest): Promise<MergeTransactionOutcome> => {

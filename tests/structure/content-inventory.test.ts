@@ -1215,6 +1215,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_MAX_REF_CHARS",
     "MERGE_MAX_REPORT_GATES",
     "MERGE_MAX_WAIVER_REFS",
+    "MERGE_MERGED_READ_FALLBACK_LIMIT",
     "MERGE_POST_LANDING_STATUSES",
     "MERGE_POST_LANDING_STEP_IDS",
     "MERGE_BRANCH_CANDIDATE_MAX",
@@ -1237,6 +1238,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_WAIVER_SCHEMA",
     "DISPATCH_LANE_MERGE_MERGED",
     "DISPATCH_LANE_MERGE_FAILED",
+    "mergeLandingStatusClass",
   ],
   "core/src/domain/merge-landing-subject.ts": [
     "LANDING_SUBJECT_CONTRACT",

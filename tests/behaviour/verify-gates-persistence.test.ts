@@ -399,3 +399,43 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     }
   });
 });
+
+describe("TC-08 the shipped composition persists the request asserted source head", () => {
+  test("a resolved full-hex asserted source head is the appended record head", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({ label: "gh493-vg-head-binding" });
+    try {
+      const asserted = "b".repeat(40);
+      harness.setReply((url) => {
+        if (/\/pulls\/388$/u.test(url)) {
+          return {
+            status: 200,
+            body: {
+              number: 388,
+              state: "open",
+              head: { ref: harness.branch, sha: asserted },
+              base: { ref: "main-tools" },
+              commits: 1,
+              changed_files: 1,
+              mergeable: true,
+              mergeable_state: "clean",
+            },
+          };
+        }
+        return harness.defaultReply(url);
+      });
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      // The asserted head is distinct from the local checkout head, so the
+      // parity gate reports a negative verdict; the append still happens before
+      // the verdict and carries the asserted head.
+      expect(json.exitCode, json.stderr).toBe(1);
+      const read = readMergeGateVerifications(harness.store, VG_PROD_REF);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.records.at(-1)?.headSha).toBe(asserted);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+});
