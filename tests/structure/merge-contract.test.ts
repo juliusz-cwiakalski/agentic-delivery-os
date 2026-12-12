@@ -342,7 +342,7 @@ describe("GH-366 the resolution contract pins (TC-MRG-042/053)", () => {
 describe("TC-SYNC-005 the recorded shapes keep their keys and their one widening", () => {
   const contractText = (): string => readFileSync(join(ROOT, CONTRACT), "utf8");
 
-  test("the transaction record keeps every delivered key and adds none", () => {
+  test("the transaction record keeps every delivered key and adds the one optional identity", () => {
     const text = contractText();
     const start = text.indexOf("export type MergeTransactionRecord = {");
     expect(start).toBeGreaterThan(0);
@@ -353,6 +353,7 @@ describe("TC-SYNC-005 the recorded shapes keep their keys and their one widening
       "changeRef",
       "result",
       "squashSha",
+      "deliveryRequest",
       "replayed",
       "landing",
       "refresh",

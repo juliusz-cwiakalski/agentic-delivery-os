@@ -177,6 +177,7 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
     const outcome = await runMergeTransaction({
       changeRef: ref,
       dryRun: invocation.flags["--dry-run"] === true,
+      reland: invocation.flags["--reland"] === true,
       waiverDeclarations: declaration === undefined ? [] : [declaration],
       config: configRead.config,
       ports: runtime.createPorts(ref),
@@ -200,7 +201,7 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
     return failureEnvelope(outcome.failure, ref);
   };
   return {
-    flags: ["--dry-run", "--waive-reason"],
+    flags: ["--dry-run", "--waive-reason", "--reland"],
     requiresValue: ["--waive", "--waived-by", "--waive-reason"],
     positionals: { max: 1 },
     humanSuccess: true,

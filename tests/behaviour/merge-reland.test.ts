@@ -14,6 +14,7 @@ import {
   baseRequest,
   createMergeHarness,
   MERGE_CLOCK_MS,
+  transactionRecord,
   verificationRecord,
 } from "../fixtures/merge/harness";
 
@@ -75,6 +76,7 @@ describe("TC-03 a definite 4xx refusal appends no transaction and the synced bra
       const transactions = harness.transactions();
       expect(transactions).toHaveLength(1);
       expect(transactions[0]?.result).toBe("merged");
+      expect(transactions[0]?.deliveryRequest).toBe("99");
     } finally {
       harness.cleanup();
     }
@@ -97,6 +99,7 @@ describe("TC-04 an indeterminate landing records one landing-unverified transact
       const transactions = harness.transactions();
       expect(transactions).toHaveLength(1);
       expect(transactions[0]?.result).toBe("landing-unverified");
+      expect(transactions[0]?.deliveryRequest).toBe("99");
 
       // Without --reland the recorded unverified landing is terminal: no second
       // landing call and no second record.
@@ -105,6 +108,55 @@ describe("TC-04 an indeterminate landing records one landing-unverified transact
       expect(errorOf(terminal)?.code).toBe("merge.landing-unverified");
       expect(harness.counts.landing).toBe(1);
       expect(harness.transactions()).toHaveLength(1);
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
+
+describe("TC-05 merge --reland re-lands a recorded unverified landing exactly once", () => {
+  test("a recorded landing-unverified plus a fresh verification lands once at the verified head", async () => {
+    const relandSha = "d1d2d3d4e5f60718293a4b5c6d7e8f9012345678";
+    const harness = createMergeHarness({
+      landing: { ok: true, requestState: "merged", mergeCommitSha: relandSha },
+    });
+    try {
+      harness.seedTransaction(
+        transactionRecord({
+          result: "landing-unverified",
+          replayed: false,
+          landing: { shaOnBase: "unknown", requestState: "unknown" },
+          deliveryRequest: "99",
+        }),
+      );
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+
+      const result = await harness.run([harness.ref, "--reland"]);
+      expect(result.exitCode).toBe(0);
+      expect(dataOf(result)?.result).toBe("merged");
+      expect(harness.counts.landing).toBe(1);
+      const transactions = harness.transactions();
+      // The seeded unverified record stays as history; exactly one merged
+      // transaction is appended.
+      expect(transactions).toHaveLength(2);
+      expect(transactions[1]?.result).toBe("merged");
+      expect(transactions[1]?.replayed).toBe(false);
+      expect(transactions[1]?.deliveryRequest).toBe("99");
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("--reland with no recorded landing-unverified refuses merge.transaction-aborted and lands nothing", async () => {
+    const harness = createMergeHarness();
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const result = await harness.run([harness.ref, "--reland"]);
+      expect(result.exitCode).toBe(1);
+      expect(errorOf(result)?.code).toBe("merge.transaction-aborted");
+      expect(String(errorOf(result)?.summary)).toContain("evidence=no-landing-unverified");
+      expect(harness.counts.landing).toBe(0);
+      expect(harness.transactions()).toHaveLength(0);
     } finally {
       harness.cleanup();
     }

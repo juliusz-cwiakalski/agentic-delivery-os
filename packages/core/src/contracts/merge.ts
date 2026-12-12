@@ -285,6 +285,12 @@ export type MergeTransactionRecord = {
   readonly changeRef: string;
   readonly result: MergeTransactionResult;
   readonly squashSha?: string;
+  /**
+   * The landed delivery request's provider entity id (GH-493 API-02). Optional
+   * and additive: it is written by every merged, landing-unverified and
+   * convergence-replay landing attempt, and a record without it stays valid.
+   */
+  readonly deliveryRequest?: string;
   readonly replayed: boolean;
   readonly landing: MergeLandingEvidence;
   readonly refresh: MergeRefreshEvidence;
@@ -416,6 +422,9 @@ export const MERGE_MAX_GATE_ID_CHARS = 120 as const;
 export const MERGE_MAX_REF_CHARS = 120 as const;
 /** Gate-set identity id list cap. */
 export const MERGE_MAX_GATE_SET_IDS = 64 as const;
+
+/** The bounded merged-request fallback page limit (GH-493 API-04). */
+export const MERGE_MERGED_READ_FALLBACK_LIMIT = 20 as const;
 
 /** The declared `merge.gate.<gate-id>.failed` family prefix (DEC-7, NFR-8). */
 export const MERGE_GATE_ERROR_PREFIX = "merge.gate." as const;

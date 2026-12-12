@@ -110,6 +110,7 @@ const TRANSACTION_KEYS = [
   "changeRef",
   "result",
   "squashSha",
+  "deliveryRequest",
   "replayed",
   "landing",
   "refresh",
@@ -239,6 +240,7 @@ const isTransaction = (value: unknown): value is MergeTransactionRecord => {
   if (typeof value.result !== "string") return false;
   if (!(MERGE_TRANSACTION_RESULTS as readonly string[]).includes(value.result)) return false;
   if (value.squashSha !== undefined && typeof value.squashSha !== "string") return false;
+  if (value.deliveryRequest !== undefined && !isNonEmptyString(value.deliveryRequest)) return false;
   if (typeof value.replayed !== "boolean") return false;
   if (!isLanding(value.landing)) return false;
   if (!isRefresh(value.refresh)) return false;

@@ -474,6 +474,7 @@ import {
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
+  MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
   type OwnerHoldFact,
@@ -551,6 +552,8 @@ import {
   readCoordinatorRecords,
   readEconomicsRecords,
   readLoopRecords,
+  readMergeGateVerifications,
+  readMergeTransactions,
   readSpendLedger,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
@@ -4808,14 +4811,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     const mergeMergedRequest = async (workItemRef: string) => {
-      // The delivered read, used verbatim: its own work-item-ref filter and its
-      // own deterministic selection; this composition supplies no filter of its
-      // own and no suppression option for the read's own review-thread query
-      // (NG-8). Its ONE additive member — the matched request identities — is
-      // carried through untouched.
+      // GH-493 API-04: resolve the delivery request identity by ladder — the
+      // newest transaction's recorded deliveryRequest, then the newest
+      // verification citation identity — and read it by number. A by-number
+      // read establishes merged truth only when the request reads merged; a
+      // genuine by-number fault names its own operation on the read result.
+      const identities: string[] = [];
+      const transactions = readMergeTransactions(store, workItemRef);
+      if (transactions.ok) {
+        const recorded = transactions.records.at(-1)?.deliveryRequest;
+        if (recorded !== undefined && recorded.length > 0) identities.push(recorded);
+      }
+      const verifications = readMergeGateVerifications(store, workItemRef);
+      if (verifications.ok) {
+        const gates = verifications.records.at(-1)?.gates ?? [];
+        for (const gate of gates) {
+          const cited = gate.citation.identity.deliveryRequest;
+          if (cited !== undefined && cited.length > 0) {
+            identities.push(cited);
+            break;
+          }
+        }
+      }
+      for (const identity of new Set(identities)) {
+        if (!/^\d+$/u.test(identity)) continue;
+        const read = await client.readDeliveryRequest(Number(identity));
+        if (!read.ok) {
+          return {
+            observation: "invalid" as const,
+            detail: mergeReadCodeOf(read),
+            operation: "github-delivery-request-detail" as const,
+          };
+        }
+        if (read.value.reviewState !== "merged") continue;
+        return {
+          observation: "observed" as const,
+          request: read.value,
+          matchedIdentities: [read.value.identity.entityId],
+        };
+      }
+      // The delivered merged read, used verbatim at the declared fallback page
+      // limit: its own work-item-ref filter and its own deterministic
+      // selection; this composition supplies no filter of its own and no
+      // suppression option for the read's own review-thread query (NG-8). Its
+      // ONE additive member — the matched request identities — is carried
+      // through untouched.
       const merged = await client.findMergedDeliveryRequest({
         workItemRef,
-        limit: TRUTH_PROVIDER_LIMIT,
+        limit: MERGE_MERGED_READ_FALLBACK_LIMIT,
       });
       if (merged.observation === "observed") {
         return {

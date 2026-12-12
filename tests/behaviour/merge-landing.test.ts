@@ -147,6 +147,7 @@ describe("TC-F1-002 the provider's merge commit is the recorded landing identity
       expect(record?.landing.requestState).toBe("merged");
       expect(Object.keys(record ?? {}).sort()).toEqual([
         "changeRef",
+        "deliveryRequest",
         "landing",
         "postLanding",
         "recordedAt",
@@ -260,11 +261,12 @@ describe("TC-F1-004 a merged read-back with no merge commit leaves the identity 
       const first = await harness.run();
       expect(first.exitCode).toBe(0);
       expect(harness.counts.landing).toBe(1);
-      // The request still reads open, so a recorded landing is re-verified rather
-      // than re-landed, and nothing is appended twice.
+      // The request still reads open, but the recorded merged transaction is the
+      // landed delivery truth: it replays with no second landing and no second
+      // record.
       const reRun = await harness.run();
-      expect(reRun.exitCode).toBe(2);
-      expect(errorOf(reRun)?.code).toBe("merge.landing-unverified");
+      expect(reRun.exitCode).toBe(0);
+      expect(dataOf(reRun)?.result).toBe("merged");
       expect(harness.counts.landing).toBe(1);
       expect(harness.transactions()).toHaveLength(1);
     } finally {

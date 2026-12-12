@@ -19,6 +19,7 @@ import { projectExitCode } from "../../packages/cli/src/projection";
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_TRANSACTION_SCHEMA,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateStorePort,
@@ -32,6 +33,7 @@ import {
 import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
 import {
   appendMergeGateVerification,
+  appendMergeTransaction,
   readMergeGateVerifications,
   readMergeTransactions,
   readMergeWaivers,
@@ -1595,6 +1597,104 @@ describe("GH-495 RFIND-17 a failed landed-ref park release is disclosed and neve
       expect(merge.stderr).toContain("merge.park-release-failed");
     } finally {
       harness.dispose();
+    }
+  });
+});
+
+describe("TC-07 the convergence replay reads by delivery-request identity", () => {
+  const mergedBody = (harness: MergeProductionHarness): Record<string, unknown> => ({
+    number: 301,
+    state: "closed",
+    merged_at: "2026-11-18T09:30:00Z",
+    merged: true,
+    head: { ref: MERGE_PROD_BRANCH, sha: harness.headSha },
+    base: { ref: "main-tools" },
+    merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  });
+
+  const seedTransaction = (harness: MergeProductionHarness, deliveryRequest?: string): void => {
+    const appended = appendMergeTransaction(harness.store, {
+      record: {
+        schema: MERGE_TRANSACTION_SCHEMA,
+        changeRef: MERGE_PROD_REF,
+        result: "landing-unverified",
+        ...(deliveryRequest === undefined ? {} : { deliveryRequest }),
+        replayed: false,
+        landing: { shaOnBase: "unknown", requestState: "unknown" },
+        refresh: { attempts: 0, outcome: "not-attempted" },
+        waiverRefs: [],
+        postLanding: [],
+        recordedAt: "2026-11-18T09:00:00.000Z",
+      },
+      fenceToken: "fixture-replay-identity-seed",
+    });
+    if (!appended.ok) throw new Error(`transaction seed failed: ${appended.error.code}`);
+  };
+
+  test("a recorded deliveryRequest reads the request by number and never issues the open-list merged-truth read", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-by-number" });
+    try {
+      seedTransaction(harness, "301");
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (/\/pulls\/301$/u.test(url)) return { status: 200, body: mergedBody(harness) };
+        // The closed merged list must never be the merged-truth precondition.
+        if (url.includes("state=closed")) return { status: 500, body: {} };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(envelopeOf(run).data?.result).toBe("merged");
+      expect(harness.transportCalls.some((url) => url.includes("state=closed"))).toBe(false);
+      expect(harness.transportCalls.some((url) => /\/merge$/u.test(url))).toBe(false);
+      expect(harness.transportCalls.some((url) => /\/pulls\/301$/u.test(url))).toBe(true);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("the fallback delivered merged read uses the declared 20-entry page limit", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-fallback-limit" });
+    try {
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (url.includes("state=closed")) return { status: 200, body: [] };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(exitOf("merge.request-unresolved"));
+      const closed = harness.transportCalls.filter((url) => url.includes("state=closed"));
+      expect(closed).toHaveLength(1);
+      expect(closed[0]).toContain("per_page=20");
+      expect(closed[0]).not.toContain("per_page=100");
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("a genuine by-number fault reports provider.outage naming operation=github-delivery-request-detail", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({ label: "gh493-prod-by-number-fault" });
+    try {
+      seedTransaction(harness, "301");
+      harness.setReply((url) => {
+        if (url.includes("state=open")) return { status: 200, body: [] };
+        if (/\/pulls\/301$/u.test(url)) return { status: 500, body: {} };
+        return harness.defaultReply(url);
+      });
+      const run = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(exitOf("provider.outage"));
+      expect(envelopeOf(run).error?.code).toBe("provider.outage");
+      expect(String(envelopeOf(run).error?.summary)).toContain(
+        "operation=github-delivery-request-detail",
+      );
+    } finally {
+      harness.dispose();
+      guard.restore();
     }
   });
 });

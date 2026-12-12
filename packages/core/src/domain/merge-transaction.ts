@@ -156,7 +156,16 @@ export type MergeMergedRequestRead =
       readonly observation: "unavailable";
       readonly matchedIdentities?: readonly string[];
     }
-  | { readonly observation: "invalid"; readonly detail: string };
+  | {
+      readonly observation: "invalid";
+      readonly detail: string;
+      /**
+       * The refusal operation the faulted read names (GH-493 API-04): a
+       * by-number delivery-request-detail fault reports its own operation,
+       * while the delivered merged-list read keeps the list default.
+       */
+      readonly operation?: MergeRefusalOperation;
+    };
 
 /**
  * One bounded local change-record read at a candidate head (F-1 step 4): the
@@ -970,7 +979,8 @@ const resolveChangeBranch = async (input: {
     if (mergedRead.observation === "invalid") {
       // The delivered read collapses every fault class into one observation:
       // the payload-invalid arm resolves to the declared provider identity at
-      // this seam (Appendix B's provider.outage row).
+      // this seam (Appendix B's provider.outage row). A by-number read names its
+      // own operation; the delivered merged-list read keeps the list default.
       return {
         kind: "refused",
         failure: {
@@ -978,7 +988,7 @@ const resolveChangeBranch = async (input: {
           domainKind: "provider",
           exit: 2,
           evidence: {
-            operation: "github-delivery-request-list",
+            operation: mergedRead.operation ?? "github-delivery-request-list",
             detail: "merged-read-fault",
           },
         },
@@ -1162,6 +1172,11 @@ const resolveChangeBranch = async (input: {
 export const runMergeTransaction = async (input: {
   readonly changeRef: string;
   readonly dryRun: boolean;
+  /**
+   * GH-493 API-01: proceed past a recorded `landing-unverified` exactly once
+   * through the unchanged freshness envelope, probe and gate evaluation.
+   */
+  readonly reland?: boolean;
   readonly waiverDeclarations: readonly MergeWaiverDeclaration[];
   readonly config: MergeTransactionConfig;
   readonly ports: MergeTransactionPorts;
@@ -1205,17 +1220,22 @@ export const runMergeTransaction = async (input: {
       return refused(changeRef, stateFailure(replayTransactions.reason, replayTransactions.code));
     }
     const replayedTransaction = replayTransactions.records.at(-1);
-    if (replayedTransaction !== undefined) {
-      // The provider already asserted merged truth on the convergence attempt;
-      // the recorded landing replays with no second record and no landing.
+    if (replayedTransaction !== undefined && replayedTransaction.result === "merged") {
+      // The provider already asserted merged truth and a merged transaction is
+      // recorded: it replays with no second record and no landing.
       return { kind: "merged", report: replayReport(replayedTransaction) };
     }
+    // No recorded transaction, or a recorded indeterminate landing the provider
+    // now asserts merged (GH-493 AC-06): append exactly one merged replayed
+    // record carrying the delivery request identity. The delivered no-duplicate
+    // idempotence above is preserved for a recorded merged transaction.
     const mergedHead = resolution.request.headSha;
     const replay: MergeTransactionRecord = {
       schema: MERGE_TRANSACTION_SCHEMA,
       changeRef,
       result: "merged",
       ...(mergedHead === undefined ? {} : { squashSha: mergedHead }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: true,
       landing: {
         shaOnBase:
@@ -1269,20 +1289,41 @@ export const runMergeTransaction = async (input: {
   if (!transactions.ok) {
     return refused(changeRef, stateFailure(transactions.reason, transactions.code));
   }
+  const reland = input.reland === true;
   const latestTransaction = transactions.records.at(-1);
   if (latestTransaction !== undefined) {
+    if (latestTransaction.result === "merged") {
+      // A recorded merged transaction is the landed delivery truth: it replays
+      // with no second landing and no second record.
+      return { kind: "merged", report: replayReport(latestTransaction) };
+    }
+    if (!reland) {
+      // The recorded unverified landing is terminal until truth (GH-493
+      // AC-04): a run without --reland refuses without a landing call.
+      return refused(changeRef, {
+        code: "merge.landing-unverified",
+        domainKind: "merge",
+        exit: 2,
+        evidence: {
+          operation: "github-merge-delivery-request",
+          ...(latestTransaction.squashSha === undefined
+            ? {}
+            : { recordedSha: latestTransaction.squashSha }),
+          requestState: resolution.request.reviewState,
+          detail: "provider-not-merged",
+        },
+      });
+    }
+    // `--reland` proceeds past a recorded `landing-unverified` exactly once,
+    // through the unchanged freshness envelope, probe and gate evaluation.
+  } else if (reland) {
+    // `--reland` with no recorded unverified landing is a clean pre-mutation
+    // abort (GH-493 AC-05): nothing is landed and nothing is mutated.
     return refused(changeRef, {
-      code: "merge.landing-unverified",
+      code: "merge.transaction-aborted",
       domainKind: "merge",
-      exit: 2,
-      evidence: {
-        operation: "github-merge-delivery-request",
-        ...(latestTransaction.squashSha === undefined
-          ? {}
-          : { recordedSha: latestTransaction.squashSha }),
-        requestState: resolution.request.reviewState,
-        detail: "provider-not-merged",
-      },
+      exit: 1,
+      evidence: { detail: "no-landing-unverified" },
     });
   }
 
@@ -1804,6 +1845,7 @@ export const runMergeTransaction = async (input: {
       changeRef,
       result: "merged",
       ...(landed.mergeCommitSha === undefined ? {} : { squashSha: landed.mergeCommitSha }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: false,
       landing: { shaOnBase, requestState: landed.requestState },
       refresh,
@@ -1855,6 +1897,7 @@ export const runMergeTransaction = async (input: {
       changeRef,
       result: "landing-unverified",
       ...(landed.mergeCommitSha === undefined ? {} : { squashSha: landed.mergeCommitSha }),
+      deliveryRequest: resolution.request.identity.entityId,
       replayed: false,
       landing: { shaOnBase, requestState: landed.requestState },
       refresh,
