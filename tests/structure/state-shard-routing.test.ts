@@ -1,0 +1,293 @@
+/**
+ * GH-487 acceptance — AC-24..AC-27: shard routing at the store edge.
+ *
+ * The contract's security edges, at the file the store writes:
+ * AC-24 change-scoped and group-scoped records land only in their own shard or
+ * the group store, with no cross-shard or cross-root write and contiguous
+ * per-shard sequences; AC-25 a change-scoped append without a canonical ref, an
+ * unrouted kind, or a non-canonical/traversing key is refused before writing;
+ * AC-26 the one `document` kind is placed by its family; AC-27 a shard is
+ * 0700/0600 and a widened shard refuses `state.permission.denied`.
+ *
+ * Each case opens the delivered store over a temporary root and asserts on the
+ * contract-declared layout (`<root>/changes/<canonicalRef>/`, the group store at
+ * `<root>`). On the base tree a routed append still lands in the single group
+ * ledger, so every case fails on its first shard assertion; no case fails on a
+ * missing fixture.
+ */
+import { describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  acquire,
+  append,
+  documentsIn,
+  groupLedgerPath,
+  ledgerIn,
+  makeRoot,
+  modeOf,
+  openStore,
+  readRecords,
+  removeRoot,
+  sequencesOf,
+  shardDirectory,
+  shardExists,
+} from "../fixtures/state/shard-harness";
+
+const REF = "GH-487";
+const OTHER = "GH-999";
+
+describe("AC-24 a change-scoped record lands only in its own shard and a group record only in the group store", () => {
+  test("two change shards and the group store receive exactly their own records", () => {
+    const root = makeRoot("route");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+
+      expect(
+        append(store, handle, {
+          kind: "phase.transition",
+          recordKey: `phase.transitions:${REF}`,
+          payload: { changeRef: REF, phaseId: "PH-01" },
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+      expect(
+        append(store, handle, {
+          kind: "commit.telemetry",
+          recordKey: `commit.telemetry:${REF}`,
+          payload: { changeRef: REF, runId: "r1" },
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+      expect(
+        append(store, handle, {
+          kind: "phase.transition",
+          recordKey: `phase.transitions:${OTHER}`,
+          payload: { changeRef: OTHER, phaseId: "PH-01" },
+          workItemRef: OTHER,
+        }).ok,
+      ).toBe(true);
+      expect(
+        append(store, handle, {
+          kind: "queue.park",
+          recordKey: "queue.park:1",
+          payload: { reason: "quota" },
+        }).ok,
+      ).toBe(true);
+
+      // The change shard exists and carries exactly its two records.
+      expect(shardExists(root, REF)).toBe(true);
+      const refLedger = ledgerIn(shardDirectory(root, REF));
+      expect(refLedger).toBeDefined();
+      if (refLedger === undefined) return;
+      expect(sequencesOf(refLedger)).toEqual([1, 2]);
+      expect(readRecords(refLedger).map((record) => record.key)).toEqual([
+        `phase.transitions:${REF}`,
+        `commit.telemetry:${REF}`,
+      ]);
+
+      // The other change shard carries exactly its one record.
+      expect(shardExists(root, OTHER)).toBe(true);
+      const otherLedger = ledgerIn(shardDirectory(root, OTHER));
+      expect(otherLedger).toBeDefined();
+      if (otherLedger === undefined) return;
+      expect(sequencesOf(otherLedger)).toEqual([1]);
+      expect(readRecords(otherLedger).map((record) => record.key)).toEqual([
+        `phase.transitions:${OTHER}`,
+      ]);
+
+      // The group store holds only the group-scoped record.
+      const group = readRecords(groupLedgerPath(root));
+      expect(group.map((record) => record.kind)).toEqual(["queue.park"]);
+      expect(group.map((record) => record.key)).toEqual(["queue.park:1"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("AC-25 a missing ref, an unrouted kind and a non-canonical or traversing key are refused", () => {
+  test("nothing lands and no directory escapes the root", () => {
+    const root = makeRoot("refusals");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+
+      const missing = append(store, handle, {
+        kind: "phase.transition",
+        recordKey: `phase.transitions:${REF}`,
+        payload: { changeRef: REF },
+      });
+      expect(missing.ok).toBe(false);
+      if (!missing.ok) expect(missing.error.code).toBe("state.keys.missing");
+
+      const unrouted = append(store, handle, {
+        kind: "not.a.delivered.kind",
+        recordKey: "unrouted:1",
+        payload: { value: 1 },
+        workItemRef: REF,
+      });
+      expect(unrouted.ok).toBe(false);
+
+      for (const ref of ["gh-487", "GH-0487", `${REF}/../${OTHER}`, "../escape"]) {
+        const refused = append(store, handle, {
+          kind: "phase.transition",
+          recordKey: `phase.transitions:${ref}`,
+          payload: { changeRef: ref },
+          workItemRef: ref,
+        });
+        expect({ ref, ok: refused.ok }).toEqual({ ref, ok: false });
+      }
+
+      expect(existsSync(join(root, "changes"))).toBe(false);
+      expect(existsSync(join(root, "..", "escape"))).toBe(false);
+      expect(existsSync(shardDirectory(root, "gh-487"))).toBe(false);
+      expect(existsSync(shardDirectory(root, OTHER))).toBe(false);
+      expect(readRecords(groupLedgerPath(root))).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("AC-26 the document kind is placed by its document-id family", () => {
+  test("phase-state lands in the change shard and the three derived documents land in the group store", () => {
+    const root = makeRoot("documents");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+
+      const phase = store.replaceDocument(handle, {
+        name: `phase-state.${REF}.json`,
+        content: { schemaVersion: "phase-state.v1", changeRef: REF },
+      });
+      expect(phase.ok).toBe(true);
+
+      expect(shardExists(root, REF)).toBe(true);
+      const shardLedger = ledgerIn(shardDirectory(root, REF));
+      expect(shardLedger).toBeDefined();
+      if (shardLedger === undefined) return;
+      expect(
+        readRecords(shardLedger).some(
+          (record) => record.key === `document:phase-state.${REF}.json`,
+        ),
+      ).toBe(true);
+      const shardDocuments = documentsIn(shardDirectory(root, REF));
+      expect(shardDocuments).toBeDefined();
+      if (shardDocuments === undefined) return;
+      expect(existsSync(join(shardDocuments, `phase-state.${REF}.json`))).toBe(true);
+      expect(readFileSync(join(shardDocuments, `phase-state.${REF}.json`), "utf8")).toContain(REF);
+
+      for (const name of ["queue-graph.json", "provider-parks.json", "dispatch-authority.json"]) {
+        expect(store.replaceDocument(handle, { name, content: { derived: name } }).ok).toBe(true);
+        expect(
+          readRecords(groupLedgerPath(root)).some((record) => record.key === `document:${name}`),
+        ).toBe(true);
+        const groupDocuments = documentsIn(root);
+        expect(groupDocuments).toBeDefined();
+        if (groupDocuments === undefined) return;
+        expect(existsSync(join(groupDocuments, name))).toBe(true);
+      }
+
+      const unknown = store.replaceDocument(handle, {
+        name: "some-other-name.json",
+        content: { value: 1 },
+      });
+      expect(unknown.ok).toBe(false);
+      expect(
+        readRecords(groupLedgerPath(root)).some(
+          (record) => record.key === "document:some-other-name.json",
+        ),
+      ).toBe(false);
+      if (shardDocuments !== undefined) {
+        expect(existsSync(join(shardDocuments, "some-other-name.json"))).toBe(false);
+      }
+      const groupDocuments = documentsIn(root);
+      if (groupDocuments !== undefined) {
+        expect(existsSync(join(groupDocuments, "some-other-name.json"))).toBe(false);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("AC-27 a shard is 0700/0600 and a widened shard refuses state.permission.denied", () => {
+  test("a widened shard directory is refused and not served", () => {
+    const root = makeRoot("permissions-dir");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+      expect(
+        append(store, handle, {
+          kind: "phase.transition",
+          recordKey: `phase.transitions:${REF}`,
+          payload: { changeRef: REF },
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+
+      const shard = shardDirectory(root, REF);
+      expect(shardExists(root, REF)).toBe(true);
+      expect(modeOf(shard)).toBe(0o700);
+      const shardLedger = ledgerIn(shard);
+      expect(shardLedger).toBeDefined();
+      if (shardLedger === undefined) return;
+      expect(modeOf(shardLedger)).toBe(0o600);
+
+      chmodSync(shard, 0o755);
+      const reopened = openStore(root);
+      const denied = append(reopened, acquire(reopened, "writer-2"), {
+        kind: "commit.telemetry",
+        recordKey: `commit.telemetry:${REF}`,
+        payload: { changeRef: REF },
+        workItemRef: REF,
+      });
+      expect(denied.ok).toBe(false);
+      if (!denied.ok) {
+        expect(denied.error.code).toBe("state.permission.denied");
+        expect(denied.error.consequence).toBe("not_landed");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a widened shard file is refused and not served", () => {
+    const root = makeRoot("permissions-file");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+      expect(
+        append(store, handle, {
+          kind: "phase.transition",
+          recordKey: `phase.transitions:${REF}`,
+          payload: { changeRef: REF },
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+
+      const shard = shardDirectory(root, REF);
+      const shardLedger = ledgerIn(shard);
+      expect(shardLedger).toBeDefined();
+      if (shardLedger === undefined) return;
+      chmodSync(shardLedger, 0o644);
+
+      const reopened = openStore(root);
+      const denied = append(reopened, acquire(reopened, "writer-2"), {
+        kind: "commit.telemetry",
+        recordKey: `commit.telemetry:${REF}`,
+        payload: { changeRef: REF },
+        workItemRef: REF,
+      });
+      expect(denied.ok).toBe(false);
+      if (!denied.ok) {
+        expect(denied.error.code).toBe("state.permission.denied");
+        expect(denied.error.consequence).toBe("not_landed");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
