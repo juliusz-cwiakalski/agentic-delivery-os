@@ -1,0 +1,234 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-478"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
+kind: "docs"
+changeType: "docs"
+deliveryRequest:
+  title: "docs(GH-478): list the six hidden command targets in family help and gate their removal"
+  description: "Six implemented targets could be learned only from a prompt or from the source: `brief change`, `step handover`, `lint change`, `lint --open-items`, `spend change` and `state migrate`. Each now appears in its family `--help` and in the family reference page, and the help-coverage check fails by family and target when one is removed.\n\nThe five family help entries state the target's usage line and the flags it requires: `brief change <ref>`; `step handover <ref> --phase <PH-nn>` with `--phase` and `--handover`; `lint change <ref>` and `lint <ref> --open-items` with `--open-items` and `--pm-notes`; `spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`; and the `state` options `--dry-run` and `--from-file <ops.yaml>` beside the five verbs its usage already names. The five reference pages state the usage, the required flags and the machine envelope each target returns, so a reader knows the shape before the first run.\n\nThe help-coverage check gains an additive `targets` inventory of five families and six exact phrases. A target fails the run, naming the family and the phrase, when the phrase is absent from that family's rendered help or from the page the existing page root resolves. The rendered help is read as static data, so the check composes no runtime and gains no network, state or git read, and every existing check and failure string is unchanged.\n\nNo command changes behaviour: no handler, flag parser, exit code, envelope or error identity is touched. Out of scope: no authority, permission, merge-policy or decision-policy change, and no other ticket is absorbed."
+squash:
+  commitTitle: "docs(GH-478): list the six hidden command targets in family help and gate their removal"
+  commitMessage: "Six implemented targets could be learned only from a prompt or from the source: `brief change`, `step handover`, `lint change`, `lint --open-items`, `spend change` and `state migrate`. Each now appears in its family `--help` and in the family reference page, and the help-coverage check fails by family and target when one is removed.\n\nThe five family help entries state the target's usage line and the flags it requires: `brief change <ref>`; `step handover <ref> --phase <PH-nn>` with `--phase` and `--handover`; `lint change <ref>` and `lint <ref> --open-items` with `--open-items` and `--pm-notes`; `spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`; and the `state` options `--dry-run` and `--from-file <ops.yaml>` beside the five verbs its usage already names. The five reference pages state the usage, the required flags and the machine envelope each target returns, so a reader knows the shape before the first run.\n\nThe help-coverage check gains an additive `targets` inventory of five families and six exact phrases. A target fails the run, naming the family and the phrase, when the phrase is absent from that family's rendered help or from the page the existing page root resolves. The rendered help is read as static data, so the check composes no runtime and gains no network, state or git read, and every existing check and failure string is unchanged.\n\nNo command changes behaviour: no handler, flag parser, exit code, envelope or error identity is touched. Out of scope: no authority, permission, merge-policy or decision-policy change, and no other ticket is absorbed."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "Operators and agents discover the six implemented targets (brief change, step handover, lint change, lint --open-items, spend change and state migrate) from their family help and their family reference page, and the help-coverage check fails by family and target when one of them is removed, with no behaviour change to any command."
+  docs:
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/brief.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/spend.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/step.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+  scope:
+    in:
+      - "The five family help entries in packages/cli/src/help.ts (brief, step, lint, spend, state): the six targets' usage lines, required-flag options and examples."
+      - "The five family reference pages: the brief change section, the lint open-items synopsis and verdicts, the spend change synopsis line, the step handover envelope sentence and the state migrate envelope sentence."
+      - "The help-coverage check's additive targets inventory of five families and six exact phrases, read against the family's rendered help and the page its existing page root resolves, with the delivered-tree assertion and the two removal mutations."
+      - "One minor changeset for @delivery-os/cli and the two specification rows that name the target inventory and its failing condition."
+    interfaces:
+      - {id: "API-01", surface: "jaiship <family> --help for brief, step, lint, spend and state", impact: "modified", contract: "Each family's rendered help names its delivered target in usage, options or examples with the flags the target requires; no flag, exit code, envelope or error identity changes, and the [brief, change] sub-entry keeps its usage and examples."}
+      - {id: "API-02", surface: "bun run scripts/checks/help-guide-coverage.ts under the help.coverage.v1 fixture", impact: "modified", contract: "An additive targets array of {family, phrase}; the run fails, naming the family and the phrase, when the phrase is absent from that family's rendered help or from its resolved reference page, and every existing check and failure string is unchanged."}
+      - {id: "API-03", surface: "tests/fixtures/help-guide/coverage.json", impact: "modified", contract: "schemaVersion stays help.coverage.v1, commands and referencePages are unchanged, and targets carries exactly brief/brief change, step/step handover, lint/lint change, lint/--open-items, spend/spend change and state/state migrate."}
+  nonGoals:
+    - {id: "NG-01", statement: "No handler, flag parser, exit code, machine envelope or error identity changes, so every one of the six targets behaves exactly as it does today."}
+    - {id: "NG-02", statement: "No authority, permission, merge-policy or decision-policy change, and no absorption of another ticket."}
+    - {id: "NG-03", statement: "No new family, no new help entry path and no subcommand inventory beyond the six declared targets; the [brief, change] sub-entry is unchanged."}
+    - {id: "NG-04", statement: "No prompt, definition, generated plugin or commit and pull-request action: the diff writes no .opencode path."}
+criteria:
+  - id: "AC-01"
+    type: "table"
+    statement: "Given one family per row, when its rendered help is read, then the row's target phrase appears in usage, options or examples together with the flags the target requires, and every line the entry already carried is kept."
+    vectors:
+      - {input: "brief", expected: "usage carries `<binary> brief change <ref>` and an example carries `brief change GH-436`, while the [brief, change] sub-entry keeps its usage and its two examples"}
+      - {input: "step", expected: "usage carries `<binary> step handover <ref> --phase <PH-nn>`, options carry `--phase <PH-nn>` and `--handover <file>`, and the done and reopen lines and their options stay"}
+      - {input: "lint", expected: "usage carries `<binary> lint change <ref>` and `<binary> lint <ref> --open-items`, and options carry `--open-items` and `--pm-notes` beside `--registry`"}
+      - {input: "spend", expected: "usage carries `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`, an example names `spend change`, and the family form with `--breakdown <field>` stays"}
+      - {input: "state", expected: "options carry `--dry-run` and `--from-file <ops.yaml>`, no `--backup` option is declared, and usage keeps service, repair, migrate, apply and verify with `state migrate <ref> [--dry-run]`"}
+  - {id: "AC-02", type: "property", statement: "Given the delivered diff, when the changed source files and the existing family help suite are read, then packages/cli/src/help.ts is the only changed source file, no path under packages/cli/src/commands, packages/cli/src/output or packages/core/src changes, and the existing help surface suite passes."}
+  - id: "AC-03"
+    type: "table"
+    statement: "Given one reference page per row, when it is read, then the row's target states its usage, the flags it requires and the envelope it returns, the page keeps the distribution marker it carries, and no other text is reworded."
+    vectors:
+      - {input: "brief.md", expected: "a `brief change <ref>` section states no required flag beyond the ref, names the projection fields schemaVersion, changeRef, title, revision, state, openItems, flags, decisions, handover, missing and readTelemetry, and states that it reads no ledger"}
+      - {input: "lint.md", expected: "SYNOPSIS carries `lint <ref> --open-items` and a section states verdict valid or absent, target open-items, changeRef, file, the refusals change.canonical.diverges and change.schema.invalid, and that it never repairs, while the `lint change` text stays intact"}
+      - {input: "spend.md", expected: "SYNOPSIS carries the `spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` line and the existing envelope text is kept"}
+      - {input: "step.md", expected: "one sentence names arm step-handover, changeRef, phase, draft, bytes, overBound and nextCommand and states that no file is written"}
+      - {input: "state.md", expected: "the migrate envelope is named as arm change, verb migrate, mapping, dryRun and the landed report, beside the existing behaviour text"}
+  - {id: "AC-04", type: "property", statement: "Given the delivered tree, when the help-coverage check runs with its default help entries, then the fixture declares exactly the six targets on five families, the run reports no failures, and every existing check and failure string still holds."}
+  - {id: "AC-05", type: "example", statement: "Given a supplied help-entries value with one declared target phrase stripped from its family, when the check runs, then it reports a failure that names the family and the phrase."}
+  - {id: "AC-06", type: "example", statement: "Given a temporary root whose page for one declared target has the phrase removed, when the check runs against that root, then it reports a failure that names the family and the phrase."}
+  - {id: "AC-07", type: "property", statement: "Given the reconciled specification page, when its help-coverage rows are read and the changed specification paths are listed, then the check row and the CI row name the target inventory and the failing condition, no identity count or pinned phrase changes, and no other spec page is modified."}
+  - {id: "AC-08", type: "example", statement: "Given the release note of this change, when its changesets are read, then exactly one new `.changeset/gh-478-*.md` names `@delivery-os/cli` at minor and its prose states the six discoverable targets in current-state wording."}
+facts:
+  - {id: "VFACT-01", statement: "A family's help renders from five static entry fields, so a target is discoverable exactly when its usage, options or examples name it.",
+     check: {kind: "read", target: ["packages/cli/src/help.ts#renderHelp", "packages/cli/src/help.ts#entry", "packages/cli/src/help.ts#allHelpEntries"], observed: "renderHelp prints title, usage, options, examples, exit codes and see-also from the entry; entry appends the four global options to every family; allHelpEntries returns the static table and composes no runtime."}}
+  - {id: "VFACT-02", statement: "The brief family entry carries only the two briefing forms, while the delivered [brief, change] sub-entry already carries the target's usage and examples.",
+     check: {kind: "read", target: ["packages/cli/src/help.ts#allHelpEntries", "packages/cli/src/commands/brief.ts#changeHandler"], observed: "The brief entry's usage is `<binary> brief` and `<binary> brief --json`; the brief change entry carries `<binary> brief change <ref>` and two examples; changeHandler dispatches the change positional and projects the change brief."}}
+  - {id: "VFACT-03", statement: "The step family entry lists done and reopen only, while the handler dispatches three verbs and done already reads --handover.",
+     check: {kind: "read", target: ["packages/cli/src/commands/step.ts#VERBS", "packages/cli/src/commands/step.ts#handoverHandler", "packages/cli/src/help.ts#allHelpEntries"], observed: "VERBS is done, reopen and handover; handoverHandler requires handover <ref> --phase <PH-nn>; the step entry's usage lists done and reopen and its options omit --phase and --handover."}}
+  - {id: "VFACT-04", statement: "The step handover arm returns one fixed envelope and writes no file.",
+     check: {kind: "read", target: ["packages/cli/src/commands/step.ts#handoverHandler"], observed: "The handler returns arm step-handover, changeRef, phase, draft, bytes, overBound and nextCommand, and the page already states that it writes no file."}}
+  - {id: "VFACT-05", statement: "The lint definition accepts three target flags and its open-items arm answers absent or valid and refuses two change codes without repairing.",
+     check: {kind: "read", target: ["packages/cli/src/commands/lint.ts#openItemsTarget", "packages/cli/src/help.ts#allHelpEntries"], observed: "The definition's flags are --pm-notes, --registry and --open-items; the arm returns target open-items with changeRef and verdict absent, or verdict valid with file, and refuses change.schema.invalid and change.canonical.diverges; the lint entry's options list only --registry."}}
+  - {id: "VFACT-06", statement: "The spend change arm parses --ref, --phase and --by with the values role, phase and gate, while the family form keeps --breakdown with five fields.",
+     check: {kind: "read", target: ["packages/core/src/contracts/spend.ts#SPEND_CHANGE_FLAGS", "packages/cli/src/commands/spend.ts#changeHandler"], observed: "SPEND_CHANGE_FLAGS is --ref, --phase and --by; changeHandler refuses an unknown breakdown with the declared values role, phase and gate before any read; the family's --breakdown description lists ticket, repository, lane, role and model."}}
+  - {id: "VFACT-07", statement: "The spend entry carries no spend change usage and no such example, and the page's SYNOPSIS carries the family form only while its change section already carries the change usage line.",
+     check: {kind: "read", target: ["packages/cli/src/help.ts#allHelpEntries", "doc/planning/oss-tooling/milestones/m1/commands/spend.md#SYNOPSIS"], observed: "The entry's usage is the family form and its two examples name the family form; the page SYNOPSIS names the family form, and the `spend change` section body already states the change usage line."}}
+  - {id: "VFACT-08", statement: "The state definition accepts --dry-run, --foreground, --file and --from-file only, and migrate refuses --file and returns the change-arm envelope.",
+     check: {kind: "read", target: ["packages/cli/src/commands/state.ts#migrateHandler", "packages/cli/src/commands/state.ts#applyHandler", "packages/cli/src/help.ts#allHelpEntries"], observed: "migrateHandler refuses --file with state migrate accepts no --file and returns arm change, ref, verb migrate, dryRun and mapping or the landed report; applyHandler reads --from-file; the state entry's options are --foreground and --file only while its usage already names service, repair, migrate, apply and verify."}}
+  - {id: "VFACT-09", statement: "The help-coverage check reads the fixture and one page per prompt-required command and never reads a rendered help entry, and it carries no subcommand inventory.",
+     check: {kind: "read", target: ["scripts/checks/help-guide-coverage.ts#runHelpGuideCoverage", "scripts/checks/help-guide-coverage.ts#pageFor"], observed: "The run iterates PROMPT_REQUIRED_COMMANDS and requires the inventory row, the page, --help, --version and the referencePages membership; pageFor resolves brief, lint and spend to the M1 root and step and state to the M6 root."}}
+  - {id: "VFACT-10", statement: "The fixture is the three-member help.coverage.v1 inventory and the check casts it with no schema file.",
+     check: {kind: "read", target: ["tests/fixtures/help-guide/coverage.json#schemaVersion", "tests/fixtures/help-guide/coverage.json#commands"], observed: "The fixture declares schemaVersion help.coverage.v1, referencePages and commands; the check parses it as CoverageInventory and reads no other member."}}
+  - {id: "VFACT-11", statement: "Both help-coverage suites exist and pass on the base, and the mutant suite builds a temp root and calls the run with the root only.",
+     check: {kind: "read", target: ["tests/checks/help-guide-coverage-mutants.test.ts#tempRoot", "tests/checks/help-guide-coverage.test.ts#TC-HELP-001 help and guide coverage"], observed: "tempRoot copies the M1, M2 and M4 page roots and the fixture and returns it; every mutant case calls runHelpGuideCoverage(root) and asserts a named failure; the delivered-tree suite asserts an empty failure list."}}
+  - {id: "VFACT-12", statement: "The check runs inside the aggregate check chain and in the CI deterministic scan, and the specification page carries a check row, a component row and a CI row for it.",
+     check: {kind: "read", target: ["package.json#scripts.check", ".github/workflows/ci.yml#jobs", "doc/spec/features/feature-agents-and-commands.md#Quality Assurance Strategy"], observed: "The check chain runs `bun run scripts/checks/help-guide-coverage.ts`; the ts-invariants job runs it beside prompt-conformance; the three rows state the current scope and failure sets and the page carries ados_distribution internal."}}
+  - {id: "VFACT-13", statement: "The surface map makes a changeset irreversible and help.ts thin-coverage, and the aggregate check reports an unflagged surface for a changed path whose flag is inactive.",
+     check: {kind: "read", target: [".jaiship/config.yaml#surfaceMap.flags.thin-coverage", ".jaiship/config.yaml#surfaceMap.flags.irreversible", "packages/core/src/domain/surface-map.ts#unflaggedSurfaces"], observed: "help.ts matches packages/**/src/** and .changeset/gh-478-hidden-command-targets-help.md matches .changeset/**; unflaggedSurfaces returns a finding for a mapped path whose flag the contract does not carry."}}
+  - {id: "VFACT-14", statement: "The change's pm-notes declares the attached milestone that the contract must equal.",
+     check: {kind: "read", target: ["doc/changes/2026-12/2026-12-12--GH-478--hidden-command-targets-family-help/chg-GH-478-pm-notes.yaml#milestone"], observed: "The pm-notes milestone reads M6: Efficient change delivery and the contract declares the same string."}}
+  - {id: "VFACT-15", statement: "The two M6 pages carry the distribution marker while the three M1 pages carry none and sit outside the distribution guard's enumeration.",
+     check: {kind: "read", target: ["doc/planning/oss-tooling/milestones/m6/commands/step.md#Help and version", "doc/planning/oss-tooling/milestones/m6/commands/state.md#Help and version"], observed: "The M6 step and state pages carry ados_distribution redistributable in their frontmatter; the M1 brief, lint and spend pages carry none, so the rule is to keep every marker a page carries and to add none."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which flags does this change carry, given that the classification proposes nine from paths and from delivered-change history?", choice: "Two are active: thin-coverage from packages/cli/src/help.ts and irreversible from the changeset path. Every history-sourced proposal (data, contract, first-of-a-kind, protected-path, security, and the history rows for thin-coverage and irreversible on help.ts) is not carried, and no owner flag beyond irreversible is declared.",
+   why: "The two active flags each have a path source in this change's own diff against the merge-base map, while the history rows name surfaces a delivered change once touched on the same file; help.ts here carries no state store, credential, contract schema or protected definition path, so carrying them would open owner gates for surfaces this diff never touches.", consequences: ["This corrects the intake note that named thin-coverage alone: .changeset/** is declared irreversible, and leaving it inactive would make the aggregate surface-map check report an unflagged surface on the new changeset path.", "irreversible is an owner flag, so declaring it opens the owner gate for the release note; that is the declared cost of a changeset and the repository's delivered changesets carry it.", "The PM owns the classification write: the corrected set is confirmed with contract classify --confirm thin-coverage --role pm and --confirm irreversible --role owner, and every history row is corrected with --remove and a reason."], status: "accepted"}
+  - {id: "DEC-02", question: "Does the change fix the help surface, extend the gate, or both?", choice: "Both: the five family entries and the five pages gain the missing targets, and the coverage check gains a targets inventory that fails by family and target.",
+   why: "The ticket permits either half, and one half alone leaves the failure reachable: pages without a gate drift again, and a gate without the pages leaves an operator without the usage and the envelope.", consequences: ["The check keeps its existing row, page, --help, --version and referencePages checks and their failure strings unchanged.", "The fixture stays help.coverage.v1 with an additive targets array, so no reader of commands or referencePages changes.", "The mutant suite gains two removal cases, one for the help side and one for the page side."], status: "accepted"}
+  - {id: "DEC-03", question: "What is the check's help input, and how does a mutation supply a stripped value?", choice: "runHelpGuideCoverage(root, helpEntries = allHelpEntries()) joins each family entry's usage, options and examples and requires each target phrase in that text and in the page pageFor(family) resolves; a test passes a value with one phrase stripped.",
+   why: "The help module is pure static data with no runtime composition, so the check imports it as it already imports PROMPT_REQUIRED_COMMANDS, and an optional parameter keeps every existing root-only caller and the default run unchanged while making a removal observable.", consequences: ["No runtime, git, network or state read is added to the check.", "A target naming an unknown family, or a phrase absent from either side, fails with a failure naming the family and the phrase.", "The existing page-root resolution and every existing failure string are untouched."], status: "accepted"}
+  - {id: "DEC-04", question: "Is the spend change arm's breakdown flag --by or --breakdown?", choice: "--by with the values role, phase and gate; the family form keeps --breakdown <field> with ticket, repository, lane, role and model.",
+   why: "SPEND_CHANGE_FLAGS declares exactly --ref, --phase and --by, the handler refuses any other token, and the delivered page already states the --by form; the intake note's --breakdown role|phase|gate names a flag the parser refuses.", consequences: ["The help usage line and the page stay consistent with the parser, and no parser change lands.", "The family's --breakdown description is left as delivered, so the two value sets stay visibly distinct."], status: "accepted"}
+  - {id: "DEC-05", question: "Which options does the state entry declare, and does it gain a --backup option?", choice: "It declares --dry-run and --from-file <ops.yaml> beside the delivered --foreground and --file, and it declares no --backup option.",
+   why: "The state definition's flag set is exactly --dry-run, --foreground, --file and --from-file, and no verb accepts --backup; documenting one would advertise a flag the parser refuses.", consequences: ["state migrate names its dry-run and state apply names its --from-file, and the usage keeps every implemented verb.", "The backup the migrate arm records internally stays described in the page prose as the backup commit before the landed commit, with no flag attached."], status: "accepted"}
+  - {id: "DEC-06", question: "Which phase carries the release changeset, so the final phase declares the release obligation?", choice: "The final phase PH-04 carries the changeset and the specification reconciliation together, with the doc-syncer as its executor.",
+   why: "The contract rule is that the final phase declares the release and spec-reconciliation obligations as scope, and the intake note placed the changeset in the first phase; one document-writing phase closes both obligations over artifacts no other phase writes.", consequences: ["PH-01 declares only the help surface, so its verify commands prove the existing suite stays green.", "PH-04 declares the specification page and the changeset, and its verify runs the current-truth suite and the fast pre-check suite."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the check also cover the [brief, change] sub-entry as a path of length two rather than only the family entry?",
+   default: "No: each target is declared against its family and the sub-entry stays exactly as delivered; a sub-entry inventory is its own change if a reader needs one."}
+  - {id: "OQ-02", question: "Does the state entry need the --wait-ms and --no-wait options its page names as accepted globals?",
+   default: "Not in this change: the six targets are the ticket's scope, so the mismatch is recorded here and becomes its own ticket if a reader needs the global options listed."}
+  - {id: "OQ-03", question: "Does a removal mutation assert the failure's exact sentence or only the family and the phrase?",
+   default: "The family and the phrase, so a wording change in the detail sentence never breaks the mutation while the identifier it names stays checked."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Each of the six declared target phrases appears in its own family's rendered help with the flags the target requires, and no line the entry already carried is lost.", observable: "The failure list of the check over the delivered tree, read per family, for the six declared targets.", predicate: "No failure names any of the five families, and each family's joined usage, options and examples carry its target phrase.", method: "test", notProven: "It proves the phrase is present in the rendered sections; it proves nothing about whether a reader understands the envelope, which AC-03 covers on the pages.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The only changed source file is the help table, and the existing family help suite still passes, so no command behaviour moved.", observable: "The changed-path list of the branch restricted to packages/, and the exit status of the existing help surface suite.", predicate: "The list names packages/cli/src/help.ts and no other packages/**.ts path, and the suite exits 0.", method: "command", notProven: "It proves the diff's file set and one existing suite; it proves nothing about a flag path no suite exercises, which review reads against the constraint.", command: {cite: "cmd-source-diff"}, expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "Each of the five pages states its target's usage, required flags and envelope, and keeps the distribution marker it carried.", observable: "The five page texts and the distribution guard's exit status.", predicate: "Each page carries its target phrase and the named envelope members, the two M6 pages keep their redistributable marker, no M1 page gains one, and the guard exits 0.", method: "test", notProven: "It proves the named members and markers are present; it proves nothing about the prose around them beyond the untouched-text rule review reads.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The fixture declares exactly the six targets on five families, the delivered tree passes, and every existing check and failure string is unchanged.", observable: "The fixture's targets list and the failure list of the default run over the delivered tree, beside the existing mutant cases.", predicate: "The targets list holds the six declared rows, the default run reports no failures, and every pre-existing mutant case still fails by its own name.", method: "test", notProven: "It proves the declared inventory and a green run; it proves nothing about a target a later change adds without a page.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "Stripping one declared phrase from a family's supplied help value makes the check fail by family and phrase.", observable: "The failure list of one run whose help entries carry one stripped family.", predicate: "At least one failure names the stripped family and its phrase, and no failure names an untouched target.", method: "test", notProven: "It proves the help side of the rule over the one family mutated; the page side is PROOF-06.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Removing one declared phrase from a page in a temporary root makes the check fail by family and phrase.", observable: "The failure list of one run over a temporary root whose target page lost the phrase.", predicate: "At least one failure names that family and its phrase, and the run touches no file in the repository root.", method: "test", notProven: "It proves the page side of the rule over the one page mutated; it proves nothing about a page root a family does not declare.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The check row and the CI row name the target inventory and the failing condition, no identity count or pinned phrase moves, and no other spec page changes.", observable: "The two rows of the specification page, the changed-path list restricted to doc/spec, and the current-truth suite's verdict.", predicate: "Both rows name the six-phrase inventory and the failure condition, the changed doc/spec path is the one page, and the suite exits 0.", method: "manual", notProven: "It is a reviewer read of the page text, not a machine pin: no test asserts the row wording, so a later reword could drift the rows without a red gate.", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "One new changeset names @delivery-os/cli at minor with current-state prose that states the six discoverable targets.", observable: "The one .changeset/gh-478-*.md file, read whole, beside the fast pre-check suite's exit status.", predicate: "The file declares @delivery-os/cli minor, its prose names the six targets and no prior state, and the pre-check suite exits 0.", method: "manual", notProven: "It is a reviewer read of the release note, and the suite proves only that a changeset exists for the release-affecting paths, not its package or bump.", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/checks/help-guide-coverage.test.ts", case: "the six declared targets appear in their family help and their reference page, and the unmodified check returns no failures"}
+    - {id: "TC-02", path: "tests/checks/help-guide-coverage-mutants.test.ts", case: "a supplied help-entries value with one target phrase stripped fails naming the family and the phrase"}
+    - {id: "TC-03", path: "tests/checks/help-guide-coverage-mutants.test.ts", case: "a temporary root whose target page lost the phrase fails naming the family and the phrase"}
+    - {id: "TC-04", path: "tests/checks/doc-conformance.test.ts", case: "the current-truth phrase table passes over the reconciled specification page"}
+    - {id: "TC-05", path: "tests/behaviour/entrypoint-help-coverage.test.ts", case: "the family help surface suite stays green with the five extended entries"}
+    - {id: "TC-06", path: "tests/checks/changeset-precheck.test.ts", case: "the fast pre-check suite stays green with the added changeset"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the six targets in the five family help entries"
+      goal: "Each of the six targets appears in its family's rendered help with the flags it requires, the sub-entry and every existing line stay as delivered, and no handler or flag parser is touched."
+      criteria: ["AC-01", "AC-02"]
+      paths:
+        - "packages/cli/src/help.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add `<binary> brief change <ref>` to the brief entry's usage and a `brief change GH-436` example, leaving the [brief, change] sub-entry unchanged; add `<binary> step handover <ref> --phase <PH-nn>` to the step entry's usage and the `--phase <PH-nn>` and `--handover <file>` options, keeping the done and reopen lines."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
+        - id: "PH-01-S02"
+          action: "Add `<binary> lint change <ref>` and `<binary> lint <ref> --open-items` to the lint entry's usage with the `--open-items` and `--pm-notes` options beside `--registry`; add `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` and a spend change example beside the unchanged family form; add the `--dry-run` and `--from-file <ops.yaml>` options to the state entry with no --backup option."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-entry-help"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Document the targets and their envelopes in the five reference pages"
+      goal: "Each page states its target's usage, the flags it requires and the envelope it returns, keeps every marker and line it carried, and adds no sentence outside the target's subject."
+      criteria: ["AC-03"]
+      paths:
+        - "doc/planning/oss-tooling/milestones/m1/commands/brief.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/spend.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/step.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+      steps:
+        - id: "PH-02-S01"
+          action: "Add a `brief change <ref>` section to brief.md with the usage, no required flag beyond the ref, the projection fields schemaVersion, changeRef, title, revision, state, openItems, flags, decisions, handover, missing and readTelemetry, and the statement that it reads no ledger; add `lint <ref> --open-items` to lint.md's SYNOPSIS and a section naming verdict valid or absent, target open-items, changeRef, file, the two refusals and that it never repairs, leaving the `lint change` text intact."
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-02-S02"
+          action: "Add the `spend change` line to spend.md's SYNOPSIS and keep its envelope text; add one sentence to step.md naming arm step-handover, changeRef, phase, draft, bytes, overBound and nextCommand and that no file is written; add one sentence to state.md naming arm change, verb migrate, mapping, dryRun and the landed report."
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "doc-distribution-guard"}, {cite: "cmd-help-suite"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Extend the help-coverage check and prove a removal fails"
+      goal: "The check declares the six targets on five families, requires each phrase in the rendered family help and the resolved page, keeps every existing check and failure string, and fails by family and phrase when either side loses the phrase."
+      criteria: ["AC-04", "AC-05", "AC-06"]
+      paths:
+        - "scripts/checks/help-guide-coverage.ts"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/checks/help-guide-coverage.test.ts"
+        - "tests/checks/help-guide-coverage-mutants.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Add the additive targets array to the fixture with exactly the six declared rows and extend the check's inventory type; extend runHelpGuideCoverage(root, helpEntries = allHelpEntries()) to require each phrase in the family entry's joined usage, options and examples and in the page pageFor(family) resolves, failing with a failure naming the family and the phrase for an unknown family or either absence, and change no existing check or failure string."
+          verify: [{cite: "cmd-help-suite"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Declare in the delivered-tree suite that the fixture carries the six targets, that each phrase resolves in its family help and page, and that the default run reports no failures."
+          verify: [{cite: "cmd-help-suite"}]
+        - id: "PH-03-S03"
+          action: "Add the two mutations: a supplied entries value with one family's phrase stripped, and a temporary root whose target page lost the phrase, each asserting a failure that names the family and the phrase while the existing cases keep their own names."
+          verify: [{cite: "cmd-help-suite"}]
+      verify: [{cite: "cmd-help-suite"}, {cite: "cmd-help-mutants"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: true
+        nextInputs: ["The six declared target phrases and the family each names"]
+    - id: "PH-04"
+      title: "Reconcile the specification and ship the release changeset"
+      goal: "The specification's check row and CI row name the target inventory and the failing condition with no identity count moved and no other spec page touched, and one minor changeset for @delivery-os/cli states the six discoverable targets in current-state wording."
+      criteria: ["AC-07", "AC-08"]
+      paths:
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - {path: ".changeset/gh-478-hidden-command-targets-help.md", edit: "add"}
+      steps:
+        - id: "PH-04-S01"
+          action: "State the target inventory and its failing condition in the help-guide-coverage check row and the CI row of the specification page, keep the page's distribution marker and every identity count, and touch no other spec page."
+          verify: [{cite: "cmd-doc-conformance"}]
+        - id: "PH-04-S02"
+          action: "Write the release changeset naming @delivery-os/cli at minor with current-state prose that names the six targets and no prior state, and record the fast pre-check's verdict over the branch's changed paths beside the suite's green run."
+          verify: [{cite: "cmd-changeset"}, {cite: "cmd-entry-help"}]
+      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-help-suite", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-help-mutants", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage-mutants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-entry-help", spec: {argv: ["bun", "test", "tests/behaviour/entrypoint-help-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-source-diff", spec: {argv: ["git", "diff", "--name-only", "main-tools...HEAD", "--", "packages/"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "classification-correction", readBy: ["pm", "readiness-reviewer"], text: "The classification proposals are nine and only two are carried. The path source decides them: packages/cli/src/help.ts matches packages/**/src/** and the changeset matches .changeset/**, so thin-coverage and irreversible are active. The remaining rows are history-sourced from GH-486, GH-437 and GH-489, which touched the same help file for their own scopes; this change writes no state store, credential, contract schema, protected definition path or adapter surface. The PM confirms the two carried flags with contract classify and corrects every history row with --remove and a reason, so the classification record and this contract agree."}
+  - {name: "gate-mechanism", readBy: ["coder", "reviewer"], text: "The check takes an optional help-entries value defaulting to allHelpEntries(), joins each family entry's usage, options and examples, and requires each declared phrase there and in the page pageFor(family) resolves. A target names a family and a phrase, so the failure names both; an unknown family, a missing help phrase and a missing page phrase are three failures of the same shape. Existing checks, their failure strings and the page-root resolution are unchanged, and the check reads no runtime, git, network or state."}
+  - {name: "page-and-release-verify", readBy: ["coder", "doc-syncer"], text: "PH-02's mechanical verify is the distribution guard because the M1 pages sit outside its enumeration; the page phrases are proven at PH-03 by the check itself, so the coder runs the help tests there before the pages are declared done. PH-04 carries the changeset with the specification reconciliation because the final phase declares the release obligation, and its verify reads the current-truth suite and the fast pre-check suite, and the coder records the pre-check's own verdict over the branch's changed paths."}
