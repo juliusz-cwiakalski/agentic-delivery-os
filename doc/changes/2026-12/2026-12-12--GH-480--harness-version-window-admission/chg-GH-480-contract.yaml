@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 5
-generatedBy: "contract classify@0.1.0"
+revision: 6
+generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
 changeType: "fix"
@@ -44,7 +44,7 @@ criteria:
   - {id: "AC-03", type: "example", statement: "Given the harness answers opencode 3.0.0, when the window is the shipped default the dispatch refuses harness.version.unsupported, and when any resolved window does not name 3.0, including [\"2.5\", \"2.4\", \"2.3\", \"2.2\"], the dispatch still refuses with the same identity."}
   - {id: "AC-04", type: "example", statement: "Given the harness answers opencode 2.1.7, when the window is the shipped default or any configured window that does not list 2.1, the dispatch refuses harness.version.unsupported and starts no session."}
   - {id: "AC-05", type: "example", statement: "Given an off-grammar, timed-out or rejected probe answer, when the admission evaluates it under the shipped or any configured window, then the verdict stays indeterminate, the refusal stays harness.version.unknown with no fabricated version, and no harness.version.unsupported summary is produced."}
-  - {id: "AC-06", type: "property", statement: "For every outside version, the refusal summary is exactly one line within the declared bound, names the observed version, the effective supported minors, the key harness.versionWindow and an exact edit example, contains no line break or control character, and the error-table row's remediationHint states the admission path."}
+  - {id: "AC-06", type: "property", statement: "For every outside version, the refusal summary is exactly one line of at most 512 characters, names the observed version, the effective supported minors, the key harness.versionWindow and an exact edit example, contains no line break or control character, and the error-table row's remediationHint states the admission path."}
   - id: "AC-07"
     type: "table"
     statement: "Given one configuration input per row, when resolveHarnessSettings reads the harness branch, then the row's declared resolution or refusal holds."
