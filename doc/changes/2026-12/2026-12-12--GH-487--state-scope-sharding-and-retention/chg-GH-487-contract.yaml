@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 7
+revision: 8
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -306,7 +306,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Measure the four acceptance targets and record the numbers"
+      title: "Prove the four acceptance targets and record the numbers"
       goal: "The four measured targets are recorded in the change's measurement note with the numbers that the committed tests print: the two-shard independence under and without the service, the fresh-change latency and append on a 200k-record root against an empty root, the 16,777,216-byte bound with a verified archive, and the split's idempotency and continuity."
       criteria: ["AC-02", "AC-01", "AC-03", "AC-06", "AC-07"]
       paths:
