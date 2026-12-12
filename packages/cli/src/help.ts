@@ -208,7 +208,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--until <iso>", "Provider-window expiry for a park"],
       ["--reason <reason>", "Removal reason: landed | abandoned | superseded | reconciled"],
       ["--ref <ref>", "Reconcile a single entry"],
-      ["--leases", "Reconcile orphan leases: release a no-entry lease that is stale or whose lane is gone"],
+      [
+        "--leases",
+        "Reconcile orphan leases: release a no-entry lease that is stale or whose lane is gone",
+      ],
       ["--project <productKey>", "Scope `queue list` to one configured project group"],
       ["--watch", "Watch the queue (requires the resident daemon)"],
     ],

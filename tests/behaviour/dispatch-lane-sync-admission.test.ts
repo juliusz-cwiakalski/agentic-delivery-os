@@ -44,11 +44,7 @@ const claim = (store: Parameters<typeof claimQueueLease>[0], ref: string, offset
     lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
   });
 
-const release = (
-  store: Parameters<typeof claimQueueLease>[0],
-  ref: string,
-  offsetMs = 0,
-): void => {
+const release = (store: Parameters<typeof claimQueueLease>[0], ref: string, offsetMs = 0): void => {
   const released = releaseQueueLease(store, {
     ref,
     nowIso: new Date(NOW_MS + offsetMs).toISOString(),

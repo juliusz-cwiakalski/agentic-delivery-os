@@ -529,9 +529,7 @@ const reconcileData = (swept: QueueRuntimeReconcile): QueueReconcileData => {
 };
 
 /** The `queue reconcile --leases` payload (GH-472 AC-06): counts and ref sets. */
-const leaseReconcileData = (
-  swept: QueueRuntimeLeaseReconcile,
-): Record<string, unknown> => {
+const leaseReconcileData = (swept: QueueRuntimeLeaseReconcile): Record<string, unknown> => {
   if (!swept.ok) throw new Error("lease reconcile failure is not data");
   return {
     result: swept.result,
@@ -543,7 +541,9 @@ const leaseReconcileData = (
 };
 
 /** The sweep's human summary names every released and retained ref. */
-const isLeaseReconcileData = (data: unknown): data is {
+const isLeaseReconcileData = (
+  data: unknown,
+): data is {
   readonly result: string;
   readonly checked: number;
   readonly released: readonly string[];

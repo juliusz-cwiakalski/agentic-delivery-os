@@ -2164,10 +2164,7 @@ const declaredScopeRefusal = (
     kind: "queue",
     code: "queue.lease-conflict",
     conflict: leaseConflict(first.lease),
-    detail: conflictDetail(
-      first.lease,
-      `; overlap:${refs.join(",")}; shared:${shared.join(",")}`,
-    ),
+    detail: conflictDetail(first.lease, `; overlap:${refs.join(",")}; shared:${shared.join(",")}`),
   };
 };
 
@@ -3163,7 +3160,9 @@ export const reconcileQueueLeases = (
       });
     }
     const liveLaneRefs = new Set(
-      lanesRead.records.filter((record) => LIVE_LANE_STATES.has(record.state)).map((record) => record.ref),
+      lanesRead.records
+        .filter((record) => LIVE_LANE_STATES.has(record.state))
+        .map((record) => record.ref),
     );
     const released: string[] = [];
     const retained: string[] = [];

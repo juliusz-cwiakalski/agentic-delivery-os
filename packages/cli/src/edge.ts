@@ -1122,9 +1122,7 @@ export const readDeclaredScopePaths = (
   if (!options.fs.exists(options.changesDirectory)) return { status: "unreadable" };
   const read = resolvePlanRead(options, changeRef);
   if (!read.ok) {
-    return read.reason === "absent"
-      ? { status: "resolved", scope: {} }
-      : { status: "unreadable" };
+    return read.reason === "absent" ? { status: "resolved", scope: {} } : { status: "unreadable" };
   }
   if (read.artifact.kind !== "yaml") return { status: "unreadable" };
   const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
@@ -8615,9 +8613,10 @@ export type DispatchComposition = {
    * fact says this attempt CREATED the worktree; a reused worktree is never a
    * candidate and a refusal is disclosed, never forced.
    */
-  readonly removeWorktree?: (input: { readonly path: string }) => Promise<
-    | { readonly ok: true }
-    | { readonly ok: false; readonly code: string; readonly detail: string }
+  readonly removeWorktree?: (input: {
+    readonly path: string;
+  }) => Promise<
+    { readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
   readonly phaseLedger: (ref: string) => DispatchPhaseLedger;
   /**

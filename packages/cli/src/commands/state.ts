@@ -434,7 +434,8 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       if (record.action === "recover") {
         return `state fence recover (state arm): cleared the stale fence held by ${String(record.staleToken ?? "")}`;
       }
-      const condition = record.held === true ? (record.stale === true ? "stale" : "live") : "absent";
+      const condition =
+        record.held === true ? (record.stale === true ? "stale" : "live") : "absent";
       return `state fence status (state arm): ${condition}${record.token === undefined ? "" : ` (${String(record.token)})`}`;
     }
     if (typeof data === "object" && data !== null && "commitSha" in data) {
