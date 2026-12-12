@@ -642,3 +642,19 @@ notes:
       code-review/review-iter-2.md.
     type: decision
     date: "2026-12-12"
+  - text: >-
+      Gates state. The first aggregate `pnpm check` (head 27dfc2b8) failed on
+      four genuine assertions, all from two PM-notes content defects: the
+      absolute worktree path at note line 8 tripped the privacy-literal scan
+      (TC-PRIVACY-020, cascading to two TC-WIRE-002 cases) and the missing
+      required `phases` key tripped TC-LINT-007. The PM replaced the absolute
+      path with a relative description and added the eleven canonical phase
+      entries (all null, matching the delivered corpus shape); the fast confirm
+      was 70/0. The full aggregate re-run (head 780c9989) is green: 15485 pass /
+      0 fail / 4 pre-existing skip across 1851 files, battery 1658 s, wall
+      28m30s. Range lint gate on 780c9989: PASS, 108 commits in range, 0
+      offending, mode none, commitlint node_modules/.bin/commitlint
+      (repository-local), merge-base 9b90f3484, head 780c9989. Doc distribution:
+      no drift, 96 in-scope docs. No timeout was reported as a pass.
+    type: info
+    date: "2026-12-12"
