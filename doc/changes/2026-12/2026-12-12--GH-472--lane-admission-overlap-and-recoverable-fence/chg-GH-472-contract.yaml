@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 24
-generatedBy: "contract revise@0.1.0"
+revision: 25
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -450,6 +450,8 @@ work:
     - {name: "spec-truth", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "fence-char", spec: {argv: ["bun", "test", "tests/behaviour/state-fence.test.ts", "tests/behaviour/state-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "queue-page", spec: {argv: ["bun", "test", "tests/checks/queue-reference-page.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "fence-core-all", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-state-fence-recovery.test.ts", "tests/behaviour/coordinator-claim-stale-fence.test.ts", "tests/behaviour/coordinator-escalation-failed.test.ts", "tests/behaviour/state-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["data", "thin-coverage"]
   removed: []
