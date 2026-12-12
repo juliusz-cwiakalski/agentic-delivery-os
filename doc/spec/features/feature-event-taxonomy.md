@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-EVENT-TAXONOMY
 status: Current
 created: 2026-11-12
-last_updated: 2026-12-07
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436"]
-  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487"]
+  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
     - "packages/core/src/contracts/control.ts"
@@ -84,6 +84,12 @@ An **event topic** carries the change envelope and emits only observed durable
 changes. Subscribing to an event topic produces no synthetic baseline; the first
 frame is the next observed change. `since` keeps its snapshot-cursor meaning,
 carries no event-topic semantics, and is accepted.
+
+## State kinds and shard homes
+
+The taxonomy observes durable record kinds, and the state layer places each of the 62 delivered kinds in exactly one shard ([State Layer](feature-state-layer.md)). The kinds this taxonomy projects are group-scoped and live in the repository group store: the six `queue.*` kinds, `daemon.lane`, `dispatch.attempt`, and a lane- or repository-scoped blocker that names no change. `phase.transition` is change-scoped and lives in that change's shard at `<root>/changes/<canonicalRef>/`, and a `blocker.question` or `blocker.answer` that names a change ref lands in that change's shard. The four declared `document` families follow the shard of the records they fold: `phase-state.<REF>.json` is change-scoped; `queue-graph.json`, `provider-parks.json` and `dispatch-authority.json` are group-scoped; any other document name is refused.
+
+Routing is total: 14 kinds by kind to change shards, 46 by kind to the group store, `state.salvage` the one shard-local target, and `document` by family. A publish tick's composed read therefore opens the group store and each change shard at that shard's sequence and names each shard's sequence in the evidence; it never claims one global sequence and never composes a gating verdict across shards.
 
 ## Event envelope
 
@@ -206,7 +212,8 @@ new write path.
 
 ## Emission model
 
-The publish tick takes one `readRecords()` view and folds it once for the
+The publish tick takes one composed `readRecords()` view — the group store and
+every change shard, each read at its own sequence — and folds it once for the
 snapshot projection and once for the event projection. The event projection
 performs no store read of its own. Its source families are `queue.entry`
 (`entry`), `queue.dependency` (`dependency-edge`), `queue.lease` with
@@ -356,6 +363,7 @@ declared (TDR-0029).
   changes a payload schema version, or introduces a migration, backfill, or seed.
 - No new control wire type, frame field outside `data`, codec rule, protocol
   version, subscription-buffer semantics, or at-most-once behaviour is added.
+- The taxonomy observes the state kinds in the shards the state layer places them in; it adds no topic, kind, or payload field for the shard container, and writes nothing.
 - The peak-pause kinds render the scheduling engine's durable `queue.park`
   episode records; a peak park or resume episode adds no new record family and
   the projection writes nothing ([Provider Peak Pausing](feature-peak-pausing.md)).

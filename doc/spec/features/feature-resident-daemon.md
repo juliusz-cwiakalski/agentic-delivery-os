@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-RESIDENT-DAEMON
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v2 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove` and the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees, the supervision-supplied profile-window watch with bounded-grace in-flight peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit, and the daemon-path dispatch attempt record."
 links:
-  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-436", "GH-489"]
-  related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090"]
+  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-436", "GH-487", "GH-489"]
+  related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/daemon.ts"
     - "packages/core/src/contracts/control.ts"
@@ -32,7 +32,7 @@ The resident state service is a distinct resident process of the same binary, no
 
 The process independence is the #417 fix. `KillMode=process` means a unit stop signals only the unit's own main process rather than its whole control group, and the absent `PartOf` means the daemon's stop never propagates to the service; so a daemon stop, a lane stop or a lane kill signals no service process. The converse holds too: a service restart or a service stop interrupts no lane, because a lane's write is retried inside its bounded wait and falls to the offline file path only when the service stays down beyond it. A parked lane holds no service resource, and a restart is a bounded replay of the ledger tail after the last snapshot.
 
-The service and the daemon share durable state, not a lifecycle: the service owns the in-memory shard and the group-committed write over the same per-repository ledger the daemon's records are appended to, while the daemon continues to treat state as the only shared truth and the control socket as an optimization. Neither process reads or writes the other's capsule or lane records on the other's behalf. The state side of the contract is in [State Layer](feature-state-layer.md); the architecture is [TDR-0090](../../decisions/TDR-0090-resident-state-service-architecture.md).
+The service and the daemon share durable state, not a lifecycle: the service owns one in-memory engine per shard of a root — the repository group store and every change shard, each with its own sequence, chain and fence — and group-commits per shard over the same ledger files the daemon's records are appended to, while the daemon continues to treat state as the only shared truth and the control socket as an optimization. The kinds the daemon writes or reads — its instance, heartbeat, lane, reconciliation and preemption records, the queue, lease and park kinds, dispatch and seat-binding records, and the outbox intent and command receipt — are group-scoped and land in the repository group store; a change's own transitions, blockers and telemetry land in that change's shard ([State Layer](feature-state-layer.md)). Neither process reads or writes the other's capsule or lane records on the other's behalf. The state side of the contract is in [State Layer](feature-state-layer.md); the architecture is [TDR-0090](../../decisions/TDR-0090-resident-state-service-architecture.md).
 
 ## Vocabulary and bounds
 
@@ -219,9 +219,10 @@ refusal and it removes a wrong-data path. A broken compiled declaration fails
 closed with `events.taxonomy-unavailable` at exit 2 and renders no page.
 
 One publish tick — one `publishState` invocation — performs exactly one
-whole-store `readRecords()` and folds that single view for the snapshot
-projection and for the event projection; no per-topic and no per-subscriber read
-is issued on the publish path. The heartbeat tick's own reads — its two-ledger
+composed `readRecords()` over the group store and every change shard (one
+verified read per shard, each naming its sequence in the evidence) and folds that
+single composed view for the snapshot projection and for the event projection; no
+per-topic and no per-subscriber read is issued on the publish path. The heartbeat tick's own reads — its two-ledger
 fold and the durable heartbeat append/verify chain — are outside that count and
 unchanged. The per-`(topic, lane, source family)` emission watermark keeps an
 unemitted delta pending rather than dropped, and the per-topic per-tick cap is
