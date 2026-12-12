@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 40
+revision: 41
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -405,20 +405,25 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Prove the four acceptance targets and record the numbers"
-      goal: "The four measured targets are recorded in the change's measurement note with the numbers that the committed tests print: the two-shard independence under and without the service, the fresh-change latency and append on a 200k-record root against an empty root, the 16,777,216-byte bound with a verified archive, and the split's idempotency and continuity."
-      criteria: ["AC-02", "AC-01", "AC-03", "AC-06", "AC-07"]
+      goal: "The four measured targets and the boundary and alias cases are recorded in the change's measurement note with the numbers the committed tests print: the two-shard independence under and without the service, the fresh-change latency and append on a 200k-record root against an empty root, the 16,777,216-byte bound with the exact-bound and over-bound lines and a verified archive, the split's idempotency and continuity, and the canonical-key and document-family cases."
+      criteria: ["AC-02", "AC-01", "AC-03", "AC-06", "AC-07", "AC-19", "AC-20"]
       paths:
         - {path: "tests/fixtures/state/shard-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-history-latency.test.ts", edit: "add"}
         - {path: "doc/changes/2026-12/2026-12-12--GH-487--state-scope-sharding-and-retention/measurements.md", edit: "add"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - {path: "tests/behaviour/state-shard-canonical-key.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-shard-seal-boundary.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Build the 200k-record historical root fixture across change shards and the group store, with the instrumented shard open count, and assert the fresh-ref read and append stay within the declared band"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Run the four target suites against the reference host and record the measured p50 and p99 values, the segment and record counts, the group store's share and the split divergence result in the change's measurement note"
+          action: "Run the four target suites against the reference host and record the measured p50 and p99 values, the segment and record counts, the group store's share and the split divergence result in the change's measurement note, the canonical-key alias result and the seal-boundary cases, the segment and record counts, the group store's share and the split divergence result"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-04-S03"
+          action: "Record the canonical-key alias result and the seal-boundary cases (exact-bound line and over-bound refusal) in the measurement note beside the four measured targets"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-state-contract"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
