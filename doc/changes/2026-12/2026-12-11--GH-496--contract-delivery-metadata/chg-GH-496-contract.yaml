@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
@@ -148,7 +148,6 @@ work:
         - "packages/core/src/contracts/capsule.ts"
         - "packages/core/src/contracts/change.ts"
         - "packages/core/src/contracts/index.ts"
-        - "packages/core/src/index.ts"
         - "packages/core/src/domain/contract-document.ts"
         - "packages/core/src/domain/contract-write.ts"
         - "schemas/contract.schema.json"
