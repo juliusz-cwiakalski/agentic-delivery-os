@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-478"
-revision: 10
-generatedBy: "contract add@0.1.0"
+revision: 11
+generatedBy: "contract revise@0.1.0"
 title: "Hidden command targets appear in the family help and reference pages, and the help-coverage gate fails when one is removed"
 kind: "docs"
 changeType: "docs"
@@ -39,13 +39,13 @@ goal:
 criteria:
   - id: "AC-01"
     type: "table"
-    statement: "Given one target row per family, when that family's exact help entry is read, then the row's target phrase and every flag token the row declares appear in the entry's joined usage, options and examples, and every line the entry already carried is kept."
+    statement: "Given one target row per family, when that family's exact help entry is read, then the row's target phrase appears in the entry's joined usage, options and examples, every flag token in the row's requires list appears as a declared option token in the entry's options list, the phrase appears in the family's reference page, and every line the entry already carried is kept."
     vectors:
-      - {input: "brief", expected: "usage carries `<binary> brief change <ref>` and an example carries `brief change GH-436`; the row declares no required flag token because the ref positional sits in the phrase, while the [brief, change] sub-entry keeps its usage and its two examples"}
-      - {input: "step", expected: "usage carries `<binary> step handover <ref> --phase <PH-nn>`, the row's required tokens `--phase` and `--handover` appear among the options (`--phase <PH-nn>`, `--handover <file>`), and the done and reopen lines and their options stay"}
-      - {input: "lint", expected: "usage carries `<binary> lint change <ref>` and `<binary> lint <ref> --open-items`, the `lint change` row's required tokens `--open-items` and `--pm-notes` appear beside `--registry`, and the `lint --open-items` row declares no further token"}
-      - {input: "spend", expected: "usage carries `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`, the row's required token `--by` appears in that usage line, an example names `spend change`, and the family form with `--breakdown <field>` stays"}
-      - {input: "state", expected: "usage keeps service, repair, migrate, apply and verify with `state migrate <ref> [--dry-run]`, the row's required tokens `--dry-run` and `--from-file` appear as options (`--dry-run`, `--from-file <ops.yaml>`), and no `--backup` option is declared"}
+      - {input: "brief", expected: "usage carries `<binary> brief change <ref>` and an example carries `brief change GH-436`; the row declares no required flag token because the ref positional sits in the phrase, while the [brief, change] sub-entry keeps its usage and its two examples; on base the row is red because the family entry lacks the `brief change` phrase and the [brief, change] sub-entry does not count"}
+      - {input: "step", expected: "usage carries `<binary> step handover <ref> --phase <PH-nn>`, the row's required tokens `--phase` and `--handover` are declared options (`--phase <PH-nn>`, `--handover <file>`), and the done and reopen lines and their options stay; on base the row is red because the `step handover` phrase is absent and neither `--phase` nor `--handover` is declared"}
+      - {input: "lint", expected: "usage carries `<binary> lint change <ref>` and `<binary> lint <ref> --open-items`, the `lint change` row's required tokens `--open-items` and `--pm-notes` are declared options beside `--registry`, and the `lint --open-items` row declares no further token; on base the row is red because the `lint change` and `--open-items` phrases are absent and neither `--open-items` nor `--pm-notes` is declared"}
+      - {input: "spend", expected: "usage carries `<binary> spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]`, the row's required token `--by` is a declared option, an example names `spend change`, and the family form with `--breakdown <field>` stays; on base the row is red because the `spend change` phrase is absent and `--by` is not declared"}
+      - {input: "state", expected: "usage keeps service, repair, migrate, apply and verify with `state migrate <ref> [--dry-run]`, the row's required tokens `--dry-run` and `--from-file` are declared options (`--dry-run`, `--from-file <ops.yaml>`), and no `--backup` option is declared; on base the `state migrate` phrase is already present in usage and page, so the row is red only because neither `--dry-run` nor `--from-file` is declared"}
   - {id: "AC-02", type: "property", statement: "Given the delivered diff, when the changed source files and the existing family help suite are read, then packages/cli/src/help.ts is the only changed source file, no path under packages/cli/src/commands, packages/cli/src/output or packages/core/src changes, and the existing help surface suite passes."}
   - id: "AC-03"
     type: "table"
