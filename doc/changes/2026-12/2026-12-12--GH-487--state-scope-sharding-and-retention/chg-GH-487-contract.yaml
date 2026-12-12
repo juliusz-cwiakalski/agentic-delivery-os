@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 39
+revision: 40
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -360,8 +360,8 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Split the existing ledger once into verified shards, idempotently and resumably"
-      goal: "The split verifies the source once, routes every record by kind, writes each shard create-once and verified, replaces the group ledger atomically, archives the pre-split bytes and writes the delivery.state.split.v1 sidecar last; a re-run reports already-split with zero writes, an interrupted run resumes at shard granularity without duplicating a record, a dual-run comparison gates cutover, and a rollback inside the cutover window restores a verified source without renumbering."
-      criteria: ["AC-06", "AC-07"]
+      goal: "The split verifies the source once, routes every record by kind and every document by family, writes each shard create-once and verified, replaces the group ledger atomically, archives the pre-split bytes and writes the delivery.state.split.v1 sidecar last; a re-run reports already-split with zero writes, an interrupted run resumes at shard granularity without duplicating a record, a dual-run comparison reports every divergence and gates cutover on zero divergence, and a rollback inside the cutover window restores a verified source without renumbering."
+      criteria: ["AC-06", "AC-07", "AC-22"]
       paths:
         - {path: "packages/core/src/state/shard/split.ts", edit: "add"}
         - {path: "packages/core/src/state/shard/index.ts", edit: "add"}
@@ -379,6 +379,9 @@ work:
         - {path: "tests/fixtures/state/split-harness.ts", edit: "add"}
         - {path: "tests/behaviour/state-split-idempotency.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-split-continuity.test.ts", edit: "add"}
+        - {path: "packages/core/src/state/shard/dual-run.ts", edit: "add"}
+        - {path: "tests/behaviour/state-split-document-attribution.test.ts", edit: "add"}
+        - {path: "tests/behaviour/state-split-dual-run.test.ts", edit: "add"}
       steps:
         - id: "PH-03-S01"
           action: "Add the split: single-writer refusal, the one-time source verification, the routing pass, the create-once verified shards, the atomic group-ledger replace, the pre-split archive and the delivery.state.split.v1 sidecar written last"
@@ -387,7 +390,13 @@ work:
           action: "Add the already-split comparison, shard-granular resumption, the dual-run divergence report, the cutover gate and the in-window rollback, and the state split and state restore verbs"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S03"
-          action: "Prove idempotency, resumption, the record multiset, per-shard contiguity, the audit chain, the pre-split digest and rollback in tests/behaviour/state-split-idempotency.test.ts and tests/behaviour/state-split-continuity.test.ts"
+          action: "Prove idempotency, resumption, the record multiset, per-shard contiguity, the audit chain, the pre-split digest and rollback in tests/behaviour/state-split-idempotency.test.ts and tests/behaviour/state-split-continuity.test.ts and tests/behaviour/state-split-document-attribution.test.ts and tests/behaviour/state-split-dual-run.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S04"
+          action: "Attribute every document record by its document family in the split, move each phase-state.<REF> document and its file into that change's shard, and prove that every real document record is attributed and none is left unrouted in tests/behaviour/state-split-document-attribution.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S05"
+          action: "Add the dual-run comparison against the pre-split archive, the divergence report with shard and record identity, and the zero-divergence cutover gate that leaves the marker absent on a nonzero run, and prove it in tests/behaviour/state-split-dual-run.test.ts"
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-state-contract"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01", "PH-02"]
