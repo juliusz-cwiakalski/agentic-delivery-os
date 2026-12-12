@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-482"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "A legacy input is reported only when it is read; presence-only skips are silent"
 kind: "fix"
@@ -39,7 +39,7 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a current-only environment (the current configuration file present and no prior file, and the current host root present and no prior root), when a composed invocation runs in human and --json modes, then it emits zero prior-identity-fallback lines on stderr, stdout is unchanged, and the exit code equals the base run."}
   - {id: "AC-02", type: "example", statement: "Given both artifacts present (the current and prior configuration files, and the current and prior host roots), when a composed invocation runs, then it emits zero prior-identity-fallback lines, the current value and current root win, and the prior file is never opened."}
-  - {id: "AC-03", type: "example", statement: "Given only the prior artifact present, when a composed invocation runs in human and --json modes, then it emits exactly one config-read line and, when the prior host root serves, exactly one state-read line, each a single stderr line terminated by exactly one LF, stdout carries no notice, the machine envelope parses with a data member identical to the current-only arm, and the exit code is unchanged."}
+  - {id: "AC-03", type: "example", statement: "Given only the prior artifact present, when a composed invocation runs in human and --json modes over the same checkout and home whose current artifacts, once added, carry the same effective values, then it emits exactly one config-read line and, when the prior host root serves, exactly one state-read line, each a single stderr line terminated by exactly one LF, stdout carries no notice, the machine envelope parses with a data member identical to that tree's later current-wins arm, and the exit code is unchanged."}
   - {id: "AC-04", type: "example", statement: "Given the delivery-os compatibility alias with a prior artifact present, when it runs, then it emits no prior-identity-fallback line and its stdout, stderr and exit code are otherwise identical to the base."}
   - {id: "AC-05", type: "property", statement: "Given the delivered register, then the prior-identity notice reasons are exactly config-read, state-read and override-read, and no config-skipped or state-skipped literal remains in product code, current-truth pages, guides or golden fixtures, while the conformance checks still assert their absence through derived tokens."}
   - {id: "AC-06", type: "example", statement: "Given the change branch at the quality-gates state, when the full TMPDIR=$PWD/tmp/tmpdir pnpm check battery runs, then it exits 0."}
