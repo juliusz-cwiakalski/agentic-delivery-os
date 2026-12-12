@@ -225,7 +225,7 @@ work:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-source-diff", spec: {argv: ["git", "diff", "--name-only", "main-tools...HEAD", "--", "packages/"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Declaring irreversible opens the owner gate for a release note that changes no behaviour.", mitigation: "DEC-01 records why the path source requires it, the changeset is one additive file, and the PM confirms the flag with classify --confirm irreversible --role owner."}
