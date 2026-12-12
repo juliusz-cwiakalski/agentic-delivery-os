@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-496"
-revision: 10
+revision: 11
 generatedBy: "contract add@0.1.0"
 title: "Contract carries the change type, the delivery-request text and the squash landing message"
 kind: "feature"
@@ -274,8 +274,6 @@ work:
       paths:
         - "packages/cli/src/commands/contract.ts"
         - {path: "tests/behaviour/contract-show-delivery.test.ts", edit: "add"}
-        - "tests/behaviour/contract-show-bounded-render.test.ts"
-        - "tests/behaviour/contract-cli-show.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Carry changeType, deliveryRequest and squash in the full arm and beside the counts in the truncated arm of contract show, so the three values survive the machine bound."
