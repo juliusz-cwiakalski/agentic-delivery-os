@@ -1,0 +1,562 @@
+/**
+ * The service-backed `StateStorePort` (GH-489 API-4; AC-06, AC-12, AC-14).
+ *
+ * Runtime-neutral: the caller injects the synchronous local transport, the store
+ * identity and the client instance identity. The client owns the codec, the
+ * hello negotiation and the per-connection monotone request ids; the adapter
+ * owns the socket. Every declared port method routes to a service action, a
+ * service-owned admin operation, or a declared refusal — it never writes the
+ * ledger or takes the file fence itself. `acquireFence`/`releaseFence` are
+ * serialised by the service, so the client returns a handle and takes no file
+ * fence.
+ *
+ * A lost acknowledgement is retried with the SAME (client instance, request id):
+ * the engine returns the prior sequence and checksum and lands nothing.
+ */
+import {
+  STATE_PROTOCOL_VERSION,
+  type StateAppendOutcome,
+  type StateAppendRequest,
+  type StateDocumentReplaceRequest,
+  type StateDocumentReport,
+  type StateFailure,
+  type StateFailureCode,
+  type StateFenceAcquisition,
+  type StateFenceHandle,
+  type StateFenceRecoveryReport,
+  type StateFenceReleaseReport,
+  type StateFenceStatus,
+  type StateIntegrityOutcome,
+  type StateJsonValue,
+  type StateReadEvidence,
+  type StateReadOutcome,
+  type StateReadRequest,
+  type StateRecord,
+  type StateRepairOutcome,
+  type StateResult,
+  type StateSalvageOutcome,
+  type StateServiceAppendOutcome,
+  type StateServiceClientIdentity,
+  type StateServiceClientTransportPort,
+  type StateServiceFrame,
+  type StateServiceHelloFrame,
+  type StateServiceOperationRequest,
+  type StateServiceReadOutcome,
+  type StateServiceRecordsOutcome,
+  type StateServiceRefusal,
+  type StateServiceRefusalFrame,
+  type StateServiceRequestFrame,
+  type StateServiceResponseFrame,
+  type StateServiceStatusSnapshot,
+  type StateStoreArtifact,
+  type StateStoreArtifactReadRequest,
+  type StateStoreArtifactRequest,
+  type StateStoreIdentity,
+  type StateStorePort,
+} from "#contracts";
+import { decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
+
+/** The classified refusal a live-but-unreachable service returns. */
+export const STATE_SERVICE_UNAVAILABLE_CODE = "state.service.unavailable" as const;
+
+/** The classified refusal a read pinned below the retained base returns. */
+export const STATE_SERVICE_AT_SEQ_CODE = "state.service.at-seq" as const;
+
+const STATE_FAILURE_CODES: ReadonlySet<string> = new Set<StateFailureCode>([
+  "state.store.torn",
+  "state.schema.mismatch",
+  "state.keys.missing",
+  "state.lock.busy",
+  "state.permission.denied",
+  "state.write.failed",
+  "state.level.unsupported",
+  "state.storage.exhausted",
+  "state.store.unknown",
+  STATE_SERVICE_UNAVAILABLE_CODE,
+  STATE_SERVICE_AT_SEQ_CODE,
+]);
+
+const isStateFailureCode = (value: string): value is StateFailureCode =>
+  STATE_FAILURE_CODES.has(value);
+
+const failure = (
+  identity: StateStoreIdentity,
+  code: StateFailureCode,
+  location: { readonly record?: number; readonly missingKeys?: readonly string[] } = {},
+): StateFailure => ({
+  kind: "state",
+  code,
+  consequence: "not_landed",
+  location: {
+    path: identity.stateDirectory,
+    ...(location.record === undefined ? {} : { record: location.record }),
+    ...(location.missingKeys === undefined ? {} : { missingKeys: location.missingKeys }),
+  },
+});
+
+const codeOfRefusal = (refusal: StateServiceRefusal): StateFailureCode => {
+  // The service's admin path carries the underlying classified code in the safe
+  // one-line detail; when it is a declared state identity, keep it verbatim.
+  if (isStateFailureCode(refusal.detail)) return refusal.detail;
+  if (refusal.reason === "service-unavailable") return STATE_SERVICE_UNAVAILABLE_CODE;
+  if (refusal.reason === "at-seq-too-old" || refusal.reason === "at-seq-too-new") {
+    return STATE_SERVICE_AT_SEQ_CODE;
+  }
+  if (refusal.reason === "version-unknown") return "state.schema.mismatch";
+  return "state.store.unknown";
+};
+
+const asFailure = (identity: StateStoreIdentity, refusal: StateServiceRefusal): StateFailure =>
+  failure(identity, codeOfRefusal(refusal));
+
+const evidenceFor = (
+  identity: StateStoreIdentity,
+  recordCount: number,
+): StateReadEvidence => ({
+  storePath: identity.stateDirectory,
+  verification: ["framing", "sequence", "checksum"],
+  verifiedEmpty: recordCount === 0,
+  recordCount,
+});
+
+/** The client surface: the port plus the liveness/status probe. */
+export type StateServiceClient = StateStorePort & {
+  /** One status read; undefined when the service is unreachable. */
+  readonly probe: () => StateServiceStatusSnapshot | undefined;
+};
+
+/** The injected facts the client composes from. */
+export type StateServiceClientOptions = {
+  readonly identity: StateStoreIdentity;
+  readonly transport: StateServiceClientTransportPort;
+  readonly client: StateServiceClientIdentity;
+  /** The status probe timeout is the transport's own; no clock is read here. */
+};
+
+type RequestIds = { readonly helloId: number; readonly requestId: number };
+
+type Reply = StateServiceResponseFrame | StateServiceRefusalFrame;
+
+const encode = (frame: StateServiceFrame): Uint8Array => {
+  const encoded = encodeStateServiceFrame(frame);
+  if (!encoded.ok) throw { code: "state.store.unknown", detail: encoded.error.detail };
+  return encoded.value;
+};
+
+const decode = (bytes: Uint8Array): StateServiceFrame => {
+  const decoded = decodeStateServiceFrame(bytes);
+  if (!decoded.ok) throw { code: "state.store.unknown", detail: decoded.error.detail };
+  return decoded.value;
+};
+
+/**
+ * Build the service-backed port. The exchange is synchronous: one fresh local
+ * connection carries hello plus one request. The ids are monotone per exchange
+ * (hello `n`, request `n + 1`) and the client instance identity is stable, so a
+ * replay of the same append lands nothing.
+ */
+export const createStateServiceClient = (
+  options: StateServiceClientOptions,
+): StateServiceClient => {
+  const { identity, transport, client } = options;
+  let nextId = 1;
+  let pinnedSeq: number | undefined;
+  let recordCount: number | undefined;
+
+  const allocate = (): RequestIds => {
+    const helloId = nextId;
+    const requestId = nextId + 1;
+    nextId += 2;
+    return { helloId, requestId };
+  };
+
+  const exchangeOnce = (
+    request: StateServiceOperationRequest,
+    ids: RequestIds,
+  ): Reply => {
+    const hello: StateServiceHelloFrame = {
+      frame: "hello",
+      requestId: ids.helloId,
+      minVersion: STATE_PROTOCOL_VERSION,
+      maxVersion: STATE_PROTOCOL_VERSION,
+      client,
+    };
+    const requestFrame = {
+      frame: "request",
+      requestId: ids.requestId,
+      ...request,
+    } as StateServiceRequestFrame;
+    const replies = transport.exchange({
+      hello: encode(hello),
+      request: encode(requestFrame),
+    });
+    if (replies.length < 2) throw { code: STATE_SERVICE_UNAVAILABLE_CODE, detail: "no-reply" };
+    const helloReply = decode(replies[0] as Uint8Array);
+    if (helloReply.frame !== "hello-reply" || helloReply.requestId !== ids.helloId) {
+      throw { code: "state.store.unknown", detail: "hello-reply-mismatch" };
+    }
+    if (helloReply.reply.version !== STATE_PROTOCOL_VERSION) {
+      throw { code: "state.schema.mismatch", detail: "version-mismatch" };
+    }
+    const reply = decode(replies[1] as Uint8Array);
+    if (reply.frame !== "response" && reply.frame !== "refusal") {
+      throw { code: "state.store.unknown", detail: "reply-mismatch" };
+    }
+    if (reply.requestId !== ids.requestId) {
+      throw { code: "state.store.unknown", detail: "request-id-mismatch" };
+    }
+    return reply;
+  };
+
+  const call = (
+    request: StateServiceOperationRequest,
+    options: { readonly retry?: boolean } = {},
+  ): Reply => {
+    const ids = allocate();
+    try {
+      return exchangeOnce(request, ids);
+    } catch (error) {
+      // A lost acknowledgement is retried with the SAME ids; the engine's
+      // digest index returns the prior outcome and lands nothing.
+      if (options.retry === true) return exchangeOnce(request, ids);
+      throw error;
+    }
+  };
+
+  const thrown = (error: unknown): StateFailure => {
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof (error as { readonly code?: unknown }).code === "string" &&
+      isStateFailureCode((error as { readonly code: string }).code)
+        ? ((error as { readonly code: StateFailureCode }).code as StateFailureCode)
+        : STATE_SERVICE_UNAVAILABLE_CODE;
+    return failure(identity, code);
+  };
+
+  const query = (
+    request: StateServiceOperationRequest,
+    options: { readonly retry?: boolean } = {},
+  ): StateResult<StateJsonValue> => {
+    try {
+      const reply = call(request, options);
+      if (reply.frame === "refusal") return { ok: false, error: asFailure(identity, reply.refusal) };
+      return { ok: true, value: reply.body };
+    } catch (error) {
+      return { ok: false, error: thrown(error) };
+    }
+  };
+
+  const status = (): StateServiceStatusSnapshot | undefined => {
+    const result = query({ operation: "status" });
+    if (!result.ok) return undefined;
+    const body = result.value as Partial<StateServiceStatusSnapshot>;
+    return {
+      root: String(body.root ?? identity.stateDirectory),
+      seq: Number(body.seq ?? 0),
+      byteOffset: Number(body.byteOffset ?? 0),
+      lastChecksum: String(body.lastChecksum ?? ""),
+      records: Number(body.records ?? 0),
+    };
+  };
+
+  const ensureSeq = (): number => {
+    if (pinnedSeq !== undefined) return pinnedSeq;
+    const snapshot = status();
+    pinnedSeq = snapshot?.seq ?? 0;
+    recordCount = snapshot?.records ?? 0;
+    return pinnedSeq;
+  };
+
+  const evidence = (seq: number): StateReadEvidence =>
+    evidenceFor(identity, recordCount ?? seq);
+
+  const read = (request: StateReadRequest): StateResult<StateReadOutcome> => {
+    const atSeq = ensureSeq();
+    const result = query({ operation: "read", read: { atSeq, keys: request.requiredKeys } });
+    if (!result.ok) return result;
+    const body = result.value as unknown as StateServiceReadOutcome;
+    pinnedSeq = body.seq;
+    if (body.missing.length > 0) {
+      return { ok: false, error: failure(identity, "state.keys.missing", { missingKeys: body.missing }) };
+    }
+    return { ok: true, value: { values: body.values, evidence: evidence(body.seq) } };
+  };
+
+  const readRecords = (
+    prefix?: string,
+  ): StateResult<{ readonly records: readonly StateRecord[]; readonly evidence: StateReadEvidence }> => {
+    const atSeq = ensureSeq();
+    const result = query({
+      operation: "readRecords",
+      readRecords: { atSeq, ...(prefix === undefined ? {} : { keyPrefix: prefix }) },
+    });
+    if (!result.ok) return result;
+    const body = result.value as unknown as StateServiceRecordsOutcome;
+    pinnedSeq = body.seq;
+    recordCount = body.records.length;
+    return { ok: true, value: { records: body.records, evidence: evidence(body.seq) } };
+  };
+
+  const applyOne = (request: StateAppendRequest): StateResult<StateAppendOutcome> => {
+    const result = query({ operation: "append", append: request }, { retry: true });
+    if (!result.ok) return result;
+    const body = result.value as unknown as StateServiceAppendOutcome;
+    pinnedSeq = Math.max(pinnedSeq ?? 0, body.sequence);
+    recordCount = (recordCount ?? 0) + (body.replayed ? 0 : 1);
+    return {
+      ok: true,
+      value: { sequence: body.sequence, checksum: body.checksum, path: identity.stateDirectory },
+    };
+  };
+
+  const append = (_handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome> =>
+    applyOne(request);
+
+  const appendBatch = (
+    _handle: StateFenceHandle,
+    requests: readonly StateAppendRequest[],
+  ): StateResult<readonly StateAppendOutcome[]> => {
+    const result = query({ operation: "appendBatch", appendBatch: { requests } }, { retry: true });
+    if (!result.ok) return result;
+    const body = result.value as unknown as { readonly outcomes: readonly StateServiceAppendOutcome[] };
+    const outcomes = body.outcomes ?? [];
+    const landed: StateAppendOutcome[] = [];
+    for (const outcome of outcomes) {
+      pinnedSeq = Math.max(pinnedSeq ?? 0, outcome.sequence);
+      recordCount = (recordCount ?? 0) + (outcome.replayed ? 0 : 1);
+      landed.push({ sequence: outcome.sequence, checksum: outcome.checksum, path: identity.stateDirectory });
+    }
+    return { ok: true, value: landed };
+  };
+
+  const replaceDocument = (
+    _handle: StateFenceHandle,
+    request: StateDocumentReplaceRequest,
+  ): StateResult<StateDocumentReport> => {
+    const result = query({
+      operation: "replaceDocument",
+      document: { root: identity.stateDirectory, name: request.name, content: request.content },
+    });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateDocumentReport };
+  };
+
+  const acquireFence = (token: string): StateResult<StateFenceAcquisition> => {
+    // The service serialises writes; the client takes no file fence. One fence
+    // status read proves the service is still reachable before a gating write.
+    try {
+      const reply = call({ operation: "fence", fence: { root: identity.stateDirectory } });
+      if (reply.frame === "refusal") {
+        return { ok: false, error: asFailure(identity, reply.refusal) };
+      }
+    } catch (error) {
+      return { ok: false, error: thrown(error) };
+    }
+    const handle = {
+      token,
+      workspaceId: identity.workspaceId,
+      fenceNamespace: identity.fenceNamespace,
+    } as StateFenceHandle;
+    return { ok: true, value: { handle, token } };
+  };
+
+  const releaseFence = (handle: StateFenceHandle): StateResult<StateFenceReleaseReport> => ({
+    ok: true,
+    value: { token: handle.token, released: true },
+  });
+
+  const fenceStatus = (): StateFenceStatus => {
+    const result = query({ operation: "fence", fence: { root: identity.stateDirectory } });
+    if (!result.ok) return { held: true, stale: false };
+    const body = result.value as Partial<StateFenceStatus>;
+    return {
+      held: body.held === true,
+      stale: body.stale === true,
+      ...(body.token === undefined ? {} : { token: body.token }),
+    };
+  };
+
+  const recoverFence = (token: string): StateResult<StateFenceRecoveryReport> => {
+    const result = query({
+      operation: "recoverFence",
+      fence: { root: identity.stateDirectory, token },
+    });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateFenceRecoveryReport };
+  };
+
+  const checkIntegrity = (): StateResult<StateIntegrityOutcome> => {
+    const result = query({ operation: "checkIntegrity", shard: { root: identity.stateDirectory } });
+    if (!result.ok) return result;
+    const body = result.value as unknown as {
+      readonly status?: string;
+      readonly store?: string;
+      readonly records?: number;
+      readonly verifiedEmpty?: boolean;
+      readonly verification?: StateReadEvidence["verification"];
+      readonly code?: string;
+      readonly position?: number | null;
+      readonly path?: string;
+    };
+    if (body.status === "torn") {
+      const code = body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
+      return {
+        ok: false,
+        error: failure(identity, code, {
+          ...(typeof body.position === "number" ? { record: body.position } : {}),
+        }),
+      };
+    }
+    const count = Number(body.records ?? 0);
+    recordCount = count;
+    return {
+      ok: true,
+      value: {
+        evidence: {
+          storePath: body.store ?? identity.stateDirectory,
+          verification: body.verification ?? ["framing", "sequence", "checksum"],
+          verifiedEmpty: body.verifiedEmpty === true,
+          recordCount: count,
+        },
+      },
+    };
+  };
+
+  const repairTornTail = (): StateResult<StateRepairOutcome> => {
+    const result = query({ operation: "repairTornTail", shard: { root: identity.stateDirectory } });
+    if (!result.ok) return result;
+    const body = result.value as unknown as {
+      readonly status?: string;
+      readonly removedBytes?: number;
+      readonly removedRecords?: number;
+      readonly path?: string;
+    };
+    return {
+      ok: true,
+      value: {
+        repaired: body.status === "repaired",
+        report: {
+          removedBytes: Number(body.removedBytes ?? 0),
+          removedRecords: Number(body.removedRecords ?? 0),
+          path: body.path ?? identity.stateDirectory,
+        },
+        evidence: evidence(pinnedSeq ?? 0),
+      },
+    };
+  };
+
+  const salvage = (_handle: StateFenceHandle): StateResult<StateSalvageOutcome> => {
+    const result = query({ operation: "salvage", shard: { root: identity.stateDirectory } });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateSalvageOutcome };
+  };
+
+  const readStoreArtifact = (
+    request: StateStoreArtifactReadRequest,
+  ): StateResult<StateStoreArtifact> => {
+    const result = query({
+      operation: "readStoreArtifact",
+      artifact: { root: identity.stateDirectory, name: request.name },
+    });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateStoreArtifact };
+  };
+
+  const ensureStoreArtifact = (
+    request: StateStoreArtifactRequest,
+  ): StateResult<StateStoreArtifact> => {
+    // The service serves the read form; a first-open create is refused rather
+    // than silently written by the client.
+    const result = query({
+      operation: "ensureStoreArtifact",
+      artifact: { root: identity.stateDirectory, name: request.name },
+    });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateStoreArtifact };
+  };
+
+  return {
+    identity,
+    read,
+    readRecords,
+    append,
+    appendBatch,
+    replaceDocument,
+    acquireFence,
+    releaseFence,
+    fenceStatus,
+    recoverFence,
+    checkIntegrity,
+    repairTornTail,
+    salvage,
+    readStoreArtifact,
+    ensureStoreArtifact,
+    probe: status,
+  };
+};
+
+const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
+  const refuse = (): StateResult<never> => ({
+    ok: false,
+    error: failure(identity, STATE_SERVICE_UNAVAILABLE_CODE),
+  });
+  return {
+    identity,
+    read: refuse,
+    readRecords: refuse,
+    append: refuse,
+    appendBatch: refuse,
+    replaceDocument: refuse,
+    acquireFence: refuse,
+    releaseFence: refuse,
+    fenceStatus: () => ({ held: true, stale: false }),
+    recoverFence: refuse,
+    checkIntegrity: refuse,
+    repairTornTail: refuse,
+    salvage: refuse,
+    readStoreArtifact: refuse,
+    ensureStoreArtifact: refuse,
+  };
+};
+
+/**
+ * The live-but-unreachable store: every gating write and every read is a
+ * declared `state.service.unavailable` refusal. It takes no file fence and
+ * writes nothing, so a live lock is never served by a second writer.
+ */
+export const createUnavailableStateStore = (identity: StateStoreIdentity): StateStorePort =>
+  unavailableStore(identity);
+
+/** The offline-fallback warning line, emitted once per invocation. */
+const STATE_SERVICE_DISABLED_WARNING =
+  "state service disabled (--no-service): using the offline file path";
+const STATE_SERVICE_ABSENT_WARNING =
+  "no resident state service is live: using the offline O(1) file path";
+
+/** The composition's service/fallback decision (API-6, DEC-04). */
+export type StateServiceStoreDecision =
+  | { readonly kind: "service" }
+  | { readonly kind: "file"; readonly warning: string }
+  | { readonly kind: "unavailable"; readonly code: typeof STATE_SERVICE_UNAVAILABLE_CODE };
+
+/**
+ * Decide which store the invoking composition uses.
+ *
+ * - `--no-service` forces the file path with one warning.
+ * - No live lock uses the file path with one warning.
+ * - A live lock with a reachable service uses the service.
+ * - A live lock whose socket is unreachable is a declared refusal; it never
+ *   falls back, because two writers must never exist on one root.
+ */
+export const decideStateServiceComposition = (input: {
+  readonly noService: boolean;
+  readonly lockLive: boolean;
+  readonly reachable: boolean;
+}): StateServiceStoreDecision => {
+  if (input.noService) return { kind: "file", warning: STATE_SERVICE_DISABLED_WARNING };
+  if (!input.lockLive) return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
+  if (input.reachable) return { kind: "service" };
+  return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
+};
