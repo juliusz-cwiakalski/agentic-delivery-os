@@ -247,6 +247,7 @@ import {
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
   maintainHostIndex,
@@ -449,6 +450,7 @@ import {
   type InstallRuntime,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
+  MERGE_CONTRACT_RECORD_MAX_BYTES,
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
@@ -656,6 +658,10 @@ export const MERGE_COMPOSITION_EMITTABLE_CODES = [
   // GH-445 adds the landing-subject refusal: the subject cannot be reduced to a
   // conforming commit header, so nothing lands.
   "merge.landing-subject-unusable",
+  // GH-496 adds the two delivery-metadata refusals: a divergent provider title
+  // and a present-but-unreadable contract record, each refusing before landing.
+  "merge.landing-metadata-divergent",
+  "merge.delivery-metadata-unreadable",
 ] as const;
 
 /**
@@ -4573,6 +4579,36 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
+    const mergeContractAtHead = async (
+      headSha: string,
+      workItemRef: string,
+    ): Promise<MergeContractMetadataRead> => {
+      const read = await mergeGit.readContractRecord({
+        headSha,
+        workItemRef,
+        maxBytes: MERGE_CONTRACT_RECORD_MAX_BYTES,
+      });
+      if (!read.ok) {
+        return read.reason === "record-missing"
+          ? { kind: "absent" }
+          : { kind: "unreadable", reason: read.reason };
+      }
+      const parsed = parseContractDocument(read.text, { parse: contractYamlParse });
+      if (!parsed.ok) return { kind: "unreadable", reason: "unparseable" };
+      return {
+        kind: "declared",
+        contract: {
+          ...(parsed.document.changeType === undefined
+            ? {}
+            : { changeType: parsed.document.changeType }),
+          ...(parsed.document.deliveryRequest === undefined
+            ? {}
+            : { deliveryRequest: parsed.document.deliveryRequest }),
+          ...(parsed.document.squash === undefined ? {} : { squash: parsed.document.squash }),
+        },
+      };
+    };
+
     const mergeRequestDetail = async (
       changeRef: string,
       entityId?: string,
@@ -4733,6 +4769,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readOpenRequests: mergeOpenRequests,
         readMergedRequest: mergeMergedRequest,
         readChangeRecordAtHead: (headSha: string) => mergeRecordAtHead(headSha, changeRef),
+        readContractAtHead: (headSha: string) => mergeContractAtHead(headSha, changeRef),
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
       }),
@@ -9009,7 +9046,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const deliveryMetadataDeclaredOf = (ref: string): boolean => {
       const events = readChangeEvents(ref);
       if (!events.ok) return false;
-      return events.events.some(
+      const capsuleEvents = events.events;
+      return capsuleEvents.some(
         (event) =>
           event.kind === "contract.written" && event.payload.deliveryMetadata === "declared",
       );

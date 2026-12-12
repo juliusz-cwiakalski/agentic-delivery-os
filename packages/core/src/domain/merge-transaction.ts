@@ -21,8 +21,10 @@ import {
   MERGE_BRANCH_CANDIDATE_MAX,
   MERGE_BRANCH_DECLARATION_MAX_CHARS,
   MERGE_BRANCH_REASON_PRECEDENCE,
+  MERGE_DELIVERY_METADATA_UNREADABLE_REASONS,
   MERGE_GATE_FRESHNESS_DEFAULT_SECONDS,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_LANDING_METADATA_DIVERGENT_REASONS,
   MERGE_MAX_CONFLICT_PATHS,
   MERGE_MAX_EVIDENCE_NAME_CHARS,
   MERGE_MAX_EVIDENCE_NAMES,
@@ -34,6 +36,7 @@ import {
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_REFUSAL_OPERATIONS,
   MERGE_TRANSACTION_SCHEMA,
+  type MergeDeliveryMetadataUnreadableReason,
   type MergeDeliveryRequestInput,
   type MergeDryRunAuthorization,
   type MergeDryRunReport,
@@ -41,6 +44,7 @@ import {
   type MergeGateSetIdentity,
   type MergeGateVerdictRecord,
   type MergeGateVerificationRecord,
+  type MergeLandingMetadataDivergentReason,
   type MergeLandingSubjectRefusalReason,
   type MergePostLandingStatus,
   type MergePostLandingStep,
@@ -64,14 +68,14 @@ import {
   type WorkItem,
 } from "#contracts";
 import { branchConvention } from "./closeout.js";
+import {
+  decideLandingMetadata,
+  type MergeContractMetadataRead,
+} from "./merge-contract-metadata.js";
 import { evaluateMergeFreshness } from "./merge-freshness.js";
 import type { MergeEffectiveGateSet } from "./merge-gate-set.js";
 import { resolveMergeGateSet } from "./merge-gate-set.js";
-import {
-  assertLandingSubjectReason,
-  decideLandingSubject,
-  type LandingSubjectDecision,
-} from "./merge-landing-subject.js";
+import { assertLandingSubjectReason } from "./merge-landing-subject.js";
 import {
   classifyTrackerTransition,
   evaluateRequiredJobGate,
@@ -267,6 +271,13 @@ export type MergeTransactionPorts = {
    * byte cap, with the delivered pm-notes parse applied by the composition.
    */
   readonly readChangeRecordAtHead?: (headSha: string) => Promise<MergeRecordAtHeadRead>;
+  /**
+   * The bounded local change-contract read at the request's asserted head
+   * (GH-496, DEC-04): the composition applies the contract parse, so the domain
+   * classifies an absent record (compatibility), a present-but-unreadable one
+   * (the closed refusal), or the three declared header values.
+   */
+  readonly readContractAtHead?: (headSha: string) => Promise<MergeContractMetadataRead>;
   readonly readHead: () => Promise<string | undefined>;
   readonly readBaseContainment: (sha: string) => Promise<boolean | "failed">;
   /**
@@ -385,6 +396,17 @@ export type MergeFailureEvidence = {
    * rendering site. It carries no title byte and no title-derived count.
    */
   readonly landingSubjectReason?: MergeLandingSubjectRefusalReason;
+  /**
+   * The chosen closed reason of a `merge.landing-metadata-divergent` refusal
+   * (GH-496, DEC-04): the sole `title-mismatch` token. It carries no title byte.
+   */
+  readonly landingMetadataReason?: MergeLandingMetadataDivergentReason;
+  /**
+   * The chosen closed reason of a `merge.delivery-metadata-unreadable` refusal
+   * (GH-496, DEC-04): `read-failed`, `unparseable` or `over-cap`. It carries no
+   * record byte.
+   */
+  readonly deliveryMetadataReason?: MergeDeliveryMetadataUnreadableReason;
 };
 
 /** One classified merge failure. */
@@ -1724,55 +1746,95 @@ export const runMergeTransaction = async (input: {
   // verified. The retained refresh capability is not composed here.
   const refresh: MergeRefreshEvidence = { attempts: 0, outcome: "not-attempted" };
 
-  // The landing-subject decision is computed once per invocation, lazily, at
-  // the first landing-decision site, and memoized (GH-445 F-1, DEC-8): it runs
-  // after every delivered pre-landing refusal and before the landing call. A
-  // refused subject starts zero landing calls and appends no transaction record;
-  // on a waived run the declared waiver record already exists by design.
-  let landingSubjectDecision: LandingSubjectDecision | undefined;
-  const landingSubjectOf = (request: DeliveryRequest): LandingSubjectDecision => {
-    if (landingSubjectDecision === undefined) {
-      landingSubjectDecision = decideLandingSubject({
-        changeRef,
-        sourceRef: request.sourceRef,
-        ...(request.title === undefined ? {} : { title: request.title }),
-      });
-    }
-    return landingSubjectDecision;
-  };
-
-  const landingSubjectOrRefusal = (
-    request: DeliveryRequest,
-  ):
-    | { readonly ok: true; readonly subject: string }
-    | { readonly ok: false; readonly outcome: MergeTransactionOutcome } => {
-    const decision = landingSubjectOf(request);
-    if (decision.kind === "refused") {
-      return {
-        ok: false,
-        outcome: refused(changeRef, {
-          code: "merge.landing-subject-unusable",
-          domainKind: "merge",
-          exit: 1,
-          evidence: {
-            landingSubjectReason: decision.reason,
-            operation: "github-merge-delivery-request",
-          },
-        }),
+  // The landing metadata is decided once per invocation, lazily, at the first
+  // landing-decision site (GH-496, DEC-04): the contract is read at the verified
+  // head, the derivation runs, and every refusal happens here — before any
+  // landing call and with no transaction record. A contract with no record keeps
+  // today's provider-asserted subject and fixed message.
+  type LandingPlan =
+    | { readonly ok: true; readonly subject: string; readonly message: string }
+    | {
+        readonly ok: false;
+        readonly outcome: MergeTransactionOutcome;
       };
+  let landingPlan: Promise<LandingPlan> | undefined;
+  const landingPlanOf = (request: DeliveryRequest): Promise<LandingPlan> => {
+    if (landingPlan === undefined) {
+      landingPlan = (async (): Promise<LandingPlan> => {
+        const read = await (ports.readContractAtHead?.(head) ??
+          Promise.resolve<MergeContractMetadataRead>({ kind: "absent" }));
+        const decision = decideLandingMetadata({
+          changeRef,
+          sourceRef: request.sourceRef,
+          ...(request.title === undefined ? {} : { providerTitle: request.title }),
+          read,
+        });
+        switch (decision.kind) {
+          case "compat":
+            return {
+              ok: true,
+              subject: decision.subject,
+              message: MERGE_LANDING_COMMIT_MESSAGE,
+            };
+          case "derived":
+            return { ok: true, subject: decision.subject, message: decision.message };
+          case "refused":
+            if (decision.code === "merge.delivery-metadata-unreadable") {
+              return {
+                ok: false,
+                outcome: refused(changeRef, {
+                  code: decision.code,
+                  domainKind: "merge",
+                  exit: 1,
+                  evidence: {
+                    deliveryMetadataReason: decision.reason,
+                    operation: "local-git-object-read",
+                  },
+                }),
+              };
+            }
+            if (decision.code === "merge.landing-metadata-divergent") {
+              return {
+                ok: false,
+                outcome: refused(changeRef, {
+                  code: decision.code,
+                  domainKind: "merge",
+                  exit: 1,
+                  evidence: {
+                    landingMetadataReason: decision.reason,
+                    operation: "github-delivery-request-detail",
+                  },
+                }),
+              };
+            }
+            return {
+              ok: false,
+              outcome: refused(changeRef, {
+                code: decision.code,
+                domainKind: "merge",
+                exit: 1,
+                evidence: {
+                  landingSubjectReason: decision.reason,
+                  operation: "github-merge-delivery-request",
+                },
+              }),
+            };
+        }
+      })();
     }
-    return { ok: true, subject: decision.subject };
+    return landingPlan;
   };
 
   const landingInputOf = (
     request: DeliveryRequest,
     commitTitle: string,
+    commitMessage: string,
   ): MergeDeliveryRequestInput => ({
     deliveryRequest: request.identity,
     strategy: "squash",
     expectedHeadSha: head,
     commitTitle,
-    commitMessage: MERGE_LANDING_COMMIT_MESSAGE,
+    commitMessage,
   });
 
   const mergedFrom = async (landed: {
@@ -1875,9 +1937,9 @@ export const runMergeTransaction = async (input: {
 
   // One guarded landing at the verified head, then the provider's own truth.
   const landAtVerifiedHead = async (request: DeliveryRequest): Promise<MergeTransactionOutcome> => {
-    const subject = landingSubjectOrRefusal(request);
-    if (!subject.ok) return subject.outcome;
-    const landed = await ports.land(landingInputOf(request, subject.subject));
+    const plan = await landingPlanOf(request);
+    if (!plan.ok) return plan.outcome;
+    const landed = await ports.land(landingInputOf(request, plan.subject, plan.message));
     if (!landed.ok) {
       // A refused landing maps through the closed, total landing-fault mapping:
       // it is never converted into a local commit, a fallback landing, a
@@ -1893,9 +1955,9 @@ export const runMergeTransaction = async (input: {
   const classifyNotMergeable = async (
     request: DeliveryRequest,
   ): Promise<MergeTransactionOutcome> => {
-    const subject = landingSubjectOrRefusal(request);
-    if (!subject.ok) return subject.outcome;
-    const landed = await ports.land(landingInputOf(request, subject.subject));
+    const plan = await landingPlanOf(request);
+    if (!plan.ok) return plan.outcome;
+    const landed = await ports.land(landingInputOf(request, plan.subject, plan.message));
     if (landed.ok) {
       return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
     }
@@ -2089,6 +2151,41 @@ export const assertMergeRefusalOperation = (token: string | undefined): MergeRef
 };
 
 /**
+ * Validate one `landingMetadataReason` token at the rendering site (GH-496,
+ * DEC-04), mirroring `assertLandingSubjectReason`: a declared token is returned,
+ * an out-of-vocabulary token throws a rendering failure, and an absent token
+ * stays absent.
+ */
+export const assertMergeLandingMetadataReason = (
+  declared: MergeLandingMetadataDivergentReason | undefined,
+): MergeLandingMetadataDivergentReason | undefined => {
+  if (declared === undefined) return undefined;
+  const member = MERGE_LANDING_METADATA_DIVERGENT_REASONS.find((candidate) => candidate === declared);
+  if (member !== undefined) return member;
+  throw new Error(
+    `merge refusal rendering: landing-metadata reason "${declared}" is outside the closed vocabulary`,
+  );
+};
+
+/**
+ * Validate one `deliveryMetadataReason` token at the rendering site (GH-496,
+ * DEC-04): a declared token is returned, an out-of-vocabulary token throws, and
+ * an absent token stays absent.
+ */
+export const assertMergeDeliveryMetadataReason = (
+  declared: MergeDeliveryMetadataUnreadableReason | undefined,
+): MergeDeliveryMetadataUnreadableReason | undefined => {
+  if (declared === undefined) return undefined;
+  const member = MERGE_DELIVERY_METADATA_UNREADABLE_REASONS.find(
+    (candidate) => candidate === declared,
+  );
+  if (member !== undefined) return member;
+  throw new Error(
+    `merge refusal rendering: delivery-metadata reason "${declared}" is outside the closed vocabulary`,
+  );
+};
+
+/**
  * Render one refusal deterministically and within the human bounds.
  *
  * The decisive condition and the named failing gate come first; the three
@@ -2103,6 +2200,8 @@ export const renderMergeFailure = (
   const evidence = failure.evidence;
   const operation = assertMergeRefusalOperation(evidence.operation);
   const subjectReason = assertLandingSubjectReason(evidence.landingSubjectReason);
+  const landingMetadataReason = assertMergeLandingMetadataReason(evidence.landingMetadataReason);
+  const deliveryMetadataReason = assertMergeDeliveryMetadataReason(evidence.deliveryMetadataReason);
   const lines: string[] = [];
   if (failure.code === "merge.landing-unverified") {
     lines.push("result=unverified; landing=unverified");
@@ -2113,6 +2212,12 @@ export const renderMergeFailure = (
   lines.push(`ref=${context.ref}`);
   lines.push(`operation=${operation}`);
   if (subjectReason !== undefined) lines.push(`subject-reason=${subjectReason}`);
+  if (landingMetadataReason !== undefined) {
+    lines.push(`metadata-reason=${landingMetadataReason}`);
+  }
+  if (deliveryMetadataReason !== undefined) {
+    lines.push(`contract-reason=${deliveryMetadataReason}`);
+  }
   if (evidence.gateId !== undefined) lines.push(`gate=${evidence.gateId}`);
   if (evidence.stateReason !== undefined) lines.push(`state=${evidence.stateReason}`);
   if (evidence.ageMs !== undefined || evidence.boundMs !== undefined) {

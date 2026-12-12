@@ -530,6 +530,33 @@ export const MERGE_LANDING_SUBJECT_REFUSAL_REASONS = [
 export type MergeLandingSubjectRefusalReason =
   (typeof MERGE_LANDING_SUBJECT_REFUSAL_REASONS)[number];
 
+/**
+ * The one closed reason of the `merge.landing-metadata-divergent` refusal
+ * (GH-496, DEC-04): the provider-asserted request title differs from the
+ * contract's `deliveryRequest.title` after the landing subject's own whitespace
+ * normalization. The request record is never rewritten to repair it.
+ */
+export const MERGE_LANDING_METADATA_DIVERGENT_REASONS = ["title-mismatch"] as const;
+export type MergeLandingMetadataDivergentReason =
+  (typeof MERGE_LANDING_METADATA_DIVERGENT_REASONS)[number];
+
+/**
+ * The three closed reasons of the `merge.delivery-metadata-unreadable` refusal
+ * (GH-496, DEC-04): a present contract record whose bytes could not be read,
+ * could not be parsed as the contract, or exceed the contract's byte cap. An
+ * absent record is the compatibility path, never this refusal.
+ */
+export const MERGE_DELIVERY_METADATA_UNREADABLE_REASONS = [
+  "read-failed",
+  "unparseable",
+  "over-cap",
+] as const;
+export type MergeDeliveryMetadataUnreadableReason =
+  (typeof MERGE_DELIVERY_METADATA_UNREADABLE_REASONS)[number];
+
+/** The contract-record byte cap the merge's bounded read honours (GH-496): 256 KiB. */
+export const MERGE_CONTRACT_RECORD_MAX_BYTES = 262_144 as const;
+
 /** The one declared resolution source (F-1 step 5). */
 export const MERGE_RESOLUTION_SOURCES = ["declared-at-head"] as const;
 export type MergeResolutionSource = (typeof MERGE_RESOLUTION_SOURCES)[number];

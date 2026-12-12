@@ -244,6 +244,7 @@
     "src/domain/merge-freshness.ts",
     "src/domain/merge-gate-set.ts",
     "src/domain/merge-landing-subject.ts",
+    "src/domain/merge-contract-metadata.ts",
     "src/domain/merge-probe.ts",
     "src/domain/merge-transaction.ts",
     "src/domain/merge-waiver.ts",

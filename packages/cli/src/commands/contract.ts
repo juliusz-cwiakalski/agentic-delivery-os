@@ -652,6 +652,20 @@ const classifyHandler = async (
   });
 };
 
+/**
+ * The delivery-facing header the contract read carries whatever the arm
+ * (GH-496 PH-04, AC-03): `changeType`, `deliveryRequest` and `squash` are
+ * absent when the stored contract declares none, never emitted as null, so the
+ * pull-request path has one typed source and a pre-change contract stays valid.
+ */
+const deliveryHeaderOf = (document: ContractDocument): Record<string, unknown> => ({
+  ...(document.changeType === undefined ? {} : { changeType: document.changeType }),
+  ...(document.deliveryRequest === undefined
+    ? {}
+    : { deliveryRequest: document.deliveryRequest }),
+  ...(document.squash === undefined ? {} : { squash: document.squash }),
+});
+
 const showHandler = (
   runtime: ContractCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -695,6 +709,7 @@ const showHandler = (
     revision: read.document.revision,
     title: read.document.title,
     kind: read.document.kind,
+    ...deliveryHeaderOf(read.document),
     ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
     sections,
     ...(read.document.notes === undefined ? {} : { notes: read.document.notes }),
@@ -720,6 +735,7 @@ const showHandler = (
       revision: read.document.revision,
       title: read.document.title,
       kind: read.document.kind,
+      ...deliveryHeaderOf(read.document),
       ...(read.document.milestone === undefined ? {} : { milestone: read.document.milestone }),
       sections: {
         goal: read.document.goal.statement,

@@ -1069,6 +1069,29 @@ export const ERROR_TABLE = [
     summary: "The landing subject cannot be reduced to a conforming commit header.",
   },
   {
+    code: "merge.landing-metadata-divergent",
+    domainKind: "merge",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Correct the request title to the contract's `deliveryRequest.title` after whitespace normalization, or revise the contract, then re-run; nothing landed and no request record was rewritten.",
+    projectionClass: "user-validation",
+    summary:
+      "The provider-asserted request title differs from the contract's delivery request title.",
+  },
+  {
+    code: "merge.delivery-metadata-unreadable",
+    domainKind: "merge",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Repair the change contract at the request head so it is readable, parses as a contract and stays under the 256 KiB cap, then re-run; nothing landed.",
+    projectionClass: "user-validation",
+    summary: "The change contract at the request head could not be read.",
+  },
+  {
     code: "verify.deploy.trace-missing",
     domainKind: "verify",
     category: "user",

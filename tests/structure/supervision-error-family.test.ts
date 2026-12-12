@@ -120,6 +120,13 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
     // the other additive sets so the positional comparison stays against the
     // pre-change capture (review F-2).
     const NEW_GH426_CODES = new Set(["dispatch.resume-not-started"]);
+    // GH-496 adds the two delivery-metadata refusal rows; excluded like the
+    // other additive sets so the positional comparison stays against the
+    // pre-change capture.
+    const NEW_GH496_CODES = new Set([
+      "merge.landing-metadata-divergent",
+      "merge.delivery-metadata-unreadable",
+    ]);
     const baselineCodes = new Set(baseline.rows.map((row) => row[0]));
     const live = entries.filter(
       (entry) =>
@@ -133,7 +140,8 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         !NEW_GH413_CODES.has(entry.code) &&
         !NEW_GH412_CODES.has(entry.code) &&
         !NEW_GH445_CODES.has(entry.code) &&
-        !NEW_GH426_CODES.has(entry.code),
+        !NEW_GH426_CODES.has(entry.code) &&
+        !NEW_GH496_CODES.has(entry.code),
     );
     expect(live).toHaveLength(150);
     expect(live.map(tupleOf)).toEqual(baseline.rows.map((row) => [...row]));

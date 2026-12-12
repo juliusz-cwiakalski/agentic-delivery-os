@@ -1,0 +1,13 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-496"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-04"
+    done:
+      - "PH-04-S01: Carry changeType, deliveryRequest and squash in the full arm and beside the counts in the truncated arm of contract show, so the three values survive the machine bound."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "The two arms of the contract read"
+    evidence: []
