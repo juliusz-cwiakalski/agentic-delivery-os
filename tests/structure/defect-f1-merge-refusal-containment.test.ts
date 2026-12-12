@@ -51,6 +51,7 @@ import {
 
 const ROOT = process.cwd();
 const TRANSACTION = "packages/core/src/domain/merge-transaction.ts";
+const METADATA = "packages/core/src/domain/merge-contract-metadata.ts";
 const PRODUCTION = "packages/cli/src/production.ts";
 
 const GATE_FAMILY_PREFIX = MERGE_GATE_ERROR_PREFIX;
@@ -90,7 +91,11 @@ const effectiveGateIds = (): readonly string[] => {
 
 /** Every code the transaction's refusal branches can emit, derived from its source. */
 const emittedCodes = (): readonly string[] => {
-  const source = readFileSync(join(ROOT, TRANSACTION), "utf8");
+  // GH-496 moves the delivery-metadata refusal decision into the pure module, so
+  // both sources are the emission-site vocabulary the proof reads.
+  const source = [TRANSACTION, METADATA]
+    .map((file) => readFileSync(join(ROOT, file), "utf8"))
+    .join("\n");
   const literals = [...source.matchAll(/"((?:merge|provider|config|state|input)\.[a-z0-9.-]+)"/gu)]
     .map((match) => match[1] as string)
     // The declared prefix is a matcher, not an emitted code.

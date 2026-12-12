@@ -188,6 +188,10 @@ export const RESERVED_TWO_SEGMENT_CODES = new Set([
   // GH-445 adds the landing-subject refusal identity; it is a kind-first
   // two-segment code, so it joins the exact allowlist with no wildcard.
   "merge.landing-subject-unusable",
+  // GH-496 adds the delivery-metadata refusal identities; both are kind-first
+  // two-segment codes, so the exact allowlist grows by two with no wildcard.
+  "merge.landing-metadata-divergent",
+  "merge.delivery-metadata-unreadable",
   // GH-236 pins the spend read-side identity exactly; it is a two-segment code.
   "spend.telemetry-absent",
   // GH-237 pins the four two-segment queue identities exactly.

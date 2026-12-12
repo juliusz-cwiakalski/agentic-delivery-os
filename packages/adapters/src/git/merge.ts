@@ -87,6 +87,21 @@ export type MergeGitRecordRead =
       readonly detail?: string;
     };
 
+/**
+ * One bounded local change-contract read at a head (GH-496, DEC-04): the same
+ * two fixed-argv invocations as the change record, for the
+ * `chg-<ref>-contract.yaml` suffix. An absent record is `record-missing`; the
+ * byte cap refuses with `over-cap` rather than truncating; a failed read or a
+ * head object the checkout does not hold is `read-failed`.
+ */
+export type MergeGitContractRead =
+  | { readonly ok: true; readonly path: string; readonly text: string }
+  | {
+      readonly ok: false;
+      readonly reason: "record-missing" | "read-failed" | "over-cap";
+      readonly detail?: string;
+    };
+
 /** The bounded git merge seam. */
 export type GitMergeSeam = {
   readonly head: () => Promise<string | undefined>;
@@ -108,6 +123,17 @@ export type GitMergeSeam = {
     readonly workItemRef: string;
     readonly maxBytes: number;
   }) => Promise<MergeGitRecordRead>;
+  /**
+   * The bounded change-contract read at a head (GH-496, DEC-04): locates the
+   * `chg-<ref>-contract.yaml` under the change-artifact root at that head, then
+   * reads one bounded blob. At most two fixed-argv invocations, no shell, no
+   * retry and no fetch; the byte cap refuses with `over-cap`, never truncates.
+   */
+  readonly readContractRecord: (input: {
+    readonly headSha: string;
+    readonly workItemRef: string;
+    readonly maxBytes: number;
+  }) => Promise<MergeGitContractRead>;
   readonly refresh: (input: {
     readonly branch: string;
     readonly baseRef: string;
@@ -435,6 +461,36 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
           reason: "record-unreadable",
           detail: "record-exceeds-declared-byte-cap",
         };
+      }
+      return { ok: true, path, text: blob.stdout };
+    },
+    readContractRecord: async (input) => {
+      if (!isSafeSha(input.headSha) || !isSafeRef(input.workItemRef)) {
+        return { ok: false, reason: "read-failed", detail: "unsafe-head-or-ref" };
+      }
+      // Invocation 1 of 2: locate the change contract for the ref at this head.
+      const listing = await git(["ls-tree", "-r", "--name-only", input.headSha, "doc/changes"]);
+      if (listing.status !== 0) {
+        return {
+          ok: false,
+          reason: "read-failed",
+          detail: `ls-tree-exit-${String(listing.status)}`,
+        };
+      }
+      const suffix = `chg-${input.workItemRef}-contract.yaml`;
+      const path = listing.stdout
+        .split("\n")
+        .map((entry) => trim(entry))
+        .find((entry) => entry.endsWith(suffix) && entry.includes(`--${input.workItemRef}--`));
+      if (path === undefined) return { ok: false, reason: "record-missing" };
+      // Invocation 2 of 2: one bounded blob read; the byte cap refuses the
+      // record, never truncating it.
+      const blob = await git(["cat-file", "blob", `${input.headSha}:${path}`]);
+      if (blob.status !== 0) {
+        return { ok: false, reason: "read-failed", detail: `cat-file-exit-${String(blob.status)}` };
+      }
+      if (Buffer.byteLength(blob.stdout, "utf8") > input.maxBytes) {
+        return { ok: false, reason: "over-cap", detail: "contract-exceeds-declared-byte-cap" };
       }
       return { ok: true, path, text: blob.stdout };
     },

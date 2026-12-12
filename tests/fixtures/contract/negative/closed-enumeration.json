@@ -1,5 +1,6 @@
 {
   "expectField": "/kind",
+  "expectKeyword": "enum",
   "document": {
     "schemaVersion": "change.contract.v1",
     "changeRef": "GH-999",

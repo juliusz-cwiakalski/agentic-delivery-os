@@ -112,9 +112,9 @@ export {
   type ChangeBriefOpenItem,
   type ChangeBriefPayload,
   changeBriefNextCommand,
+  changeBriefProjection,
   definitionOfDoneOf,
   isChangeBriefPayload,
-  changeBriefProjection,
   renderChangeBriefHuman,
 } from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
@@ -303,21 +303,6 @@ export {
   classifyCommitSafety,
   findingClasses,
 } from "./commit-safety.js";
-// The stateless flag proposal (GH-437 PH-02; AC-02, AC-15): the surface map,
-// the declared paths and the injected history and coverage facts in, each
-// proposed flag and its source out, and the lcov coverage parser.
-export {
-  type CoverageFileFact,
-  type DeliveredChangeFact,
-  FLAG_PROPOSAL_SOURCES,
-  type FlagProposal,
-  type FlagProposalInput,
-  type FlagProposalOutcome,
-  type FlagProposalSource,
-  matchesSurfacePattern,
-  parseLcovCoverage,
-  proposeFlags,
-} from "./flag-proposal.js";
 export {
   type CommitSkeletonInput,
   commitTypeForPhase,
@@ -603,13 +588,13 @@ export {
   buildRefDeliveringData,
   buildRepositoryDeliveringData,
   buildStatusData,
+  messageIsFinal,
   type OperatorLaneVerdict,
   operatorLaneFactsOf,
   operatorLaneFor,
   operatorLanesInRepository,
   operatorLaneVerdictOf,
   operatorMarkerOf,
-  messageIsFinal,
   sessionActivityOf,
 } from "./dispatch-operator-view.js";
 export {
@@ -642,28 +627,6 @@ export {
   deriveDispatchResult,
 } from "./dispatch-result.js";
 export {
-  atOrAfter,
-  decideLadder,
-  decideRunEnd,
-  decideRunStart,
-  type LadderDecision,
-  type LadderInput,
-  laterThan,
-  type ObservedRunFacts,
-  observeRunStart,
-  RESUME_UNOBSERVABLE_READ,
-  type ResumeStartBudget,
-  resumeStartBudget,
-  type RunEndDecision,
-  type RunObservationRead,
-  type RunStartDecision,
-  type RunStartInput,
-  type RunStartOutcome,
-  instantOf,
-  isRunInFlight,
-  runObservationOf,
-} from "./dispatch-resume-observation.js";
-export {
   admissionRefusalPair,
   admitDispatchRestart,
   type DispatchRestartDecision,
@@ -672,6 +635,28 @@ export {
   evaluateDispatchResumeEconomics,
   planDispatchResume,
 } from "./dispatch-resume.js";
+export {
+  atOrAfter,
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  instantOf,
+  isRunInFlight,
+  type LadderDecision,
+  type LadderInput,
+  laterThan,
+  type ObservedRunFacts,
+  observeRunStart,
+  RESUME_UNOBSERVABLE_READ,
+  type ResumeStartBudget,
+  type RunEndDecision,
+  type RunObservationRead,
+  type RunStartDecision,
+  type RunStartInput,
+  type RunStartOutcome,
+  resumeStartBudget,
+  runObservationOf,
+} from "./dispatch-resume-observation.js";
 export {
   DISPATCH_TRACKER_EXHAUSTED_IDENTITY,
   DISPATCH_TRACKER_LADDER_ATTEMPTS,
@@ -728,6 +713,21 @@ export {
   type TrackerQueryOutcome,
   transitionEffect,
 } from "./effect-protocol.js";
+// The stateless flag proposal (GH-437 PH-02; AC-02, AC-15): the surface map,
+// the declared paths and the injected history and coverage facts in, each
+// proposed flag and its source out, and the lcov coverage parser.
+export {
+  type CoverageFileFact,
+  type DeliveredChangeFact,
+  FLAG_PROPOSAL_SOURCES,
+  type FlagProposal,
+  type FlagProposalInput,
+  type FlagProposalOutcome,
+  type FlagProposalSource,
+  matchesSurfacePattern,
+  parseLcovCoverage,
+  proposeFlags,
+} from "./flag-proposal.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
@@ -839,6 +839,13 @@ export {
 } from "./measurement-row.js";
 export { evaluateMemory } from "./memory-lint.js";
 export {
+  decideLandingMetadata,
+  type MergeContractMetadata,
+  type MergeContractMetadataRead,
+  type MergeLandingMetadataDecision,
+  type MergeLandingMetadataInput,
+} from "./merge-contract-metadata.js";
+export {
   evaluateMergeFreshness,
   isStaleAge,
   type MergeFreshnessEvaluation,
@@ -874,6 +881,8 @@ export {
   recordedFailedJobs,
 } from "./merge-probe.js";
 export {
+  assertMergeDeliveryMetadataReason,
+  assertMergeLandingMetadataReason,
   defaultFreshnessSeconds,
   gateSetFromValues,
   type MergeCheckRunPage,
@@ -1579,6 +1588,48 @@ export {
   type ProjectionWatermarkEntry,
 } from "./event-projection.js";
 export {
+  buildFindingRaise,
+  buildFindingTransition,
+  buildReviewVerdict,
+  buildVerdictClosures,
+  FINDING_OPEN_STATUSES,
+  type FindingRaiseInput,
+  type FindingTransitionInput,
+  type FoldedFinding,
+  findFinding,
+  findingRouteOf,
+  foldFindings,
+  isFindingOpen,
+  isFindingSettled,
+  isMechanicalRaiser,
+  isReviewFindingId,
+  nextFindingId,
+  type ReviewEventBuild,
+  type ReviewEventRequest,
+} from "./finding-lifecycle.js";
+export {
+  draftHandover,
+  emitHandoverDocument,
+  emitHandoverEntry,
+  emptyHandoverDocument,
+  type HandoverDocumentParse,
+  type HandoverEntryParse,
+  type HandoverIssue,
+  handoverDocumentBytes,
+  handoverDocumentOverBound,
+  handoverEntryBytes,
+  handoverEntryOf,
+  handoverEntryOverBound,
+  isHandoverEvidenceKind,
+  isHandoverPhase,
+  isToolEventTime,
+  parseHandoverEntryValue,
+  parseHandoverValue,
+  previousPhaseOf,
+  unrecordedEvidenceRuns,
+  withHandoverEntry,
+} from "./handover-draft.js";
+export {
   detectPriorNamespace,
   MIGRATION_ROOT_CLASSES,
   migrationAdvisory,
@@ -1672,6 +1723,20 @@ export {
   MERGE_TRANSACTION_RECORD_KIND,
   observeProgress,
 } from "./loop-verdict.js";
+// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04).
+export {
+  isMutationFaultSetName,
+  mutationStatusOf,
+  OBLIGATION_FAULT_SET_REFUSAL_CODE,
+  type ObligationMutationInput,
+  type ObligationMutationOutcome,
+  type ObligationMutationRefusal,
+  obligationFaultSetPath,
+  parseMutationFaultSet,
+  type ResolvedMutationObligation,
+  resolveMutationObligation,
+  runObligationMutation,
+} from "./obligation-mutate.js";
 /**
  * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
  * title lint and the subject/body derivation with no model call.
@@ -1694,6 +1759,16 @@ export {
   selectProjectGroups,
   validateProjectGroupsDocument,
 } from "./project-groups.js";
+export {
+  isLargeChange,
+  isReviewReader,
+  REVIEW_READERS,
+  type ReviewReader,
+  type ReviewRoundFinding,
+  type ReviewRoundsAnswer,
+  reviewRoundCeiling,
+  reviewRoundsAllowed,
+} from "./review-rounds.js";
 /**
  * `state apply` — one operations list as one transaction (GH-436 F-7, AC-18):
  * the whole-list validation, the derived commit message and the transaction.
@@ -1752,70 +1827,6 @@ export {
   validateSteerMessage,
   validateSteerSend,
 } from "./steer.js";
-/**
- * The supervision tri-state fold (GH-295 F-2..F-4, DEC-4, DEC-5): pure
- * classification over artifact facts, the report-count derivation, the lane
- * bound, and the evidence byte bound.
- */
-export {
-  boundSupervisionEvidence,
-  boundSupervisionLanes,
-  classifySupervision,
-  type SupervisionClassification,
-  summarizeSupervision,
-} from "./supervise.js";
-export {
-  buildFindingRaise,
-  buildFindingTransition,
-  buildReviewVerdict,
-  buildVerdictClosures,
-  FINDING_OPEN_STATUSES,
-  type FindingRaiseInput,
-  type FindingTransitionInput,
-  type FoldedFinding,
-  findFinding,
-  findingRouteOf,
-  foldFindings,
-  isFindingOpen,
-  isFindingSettled,
-  isMechanicalRaiser,
-  isReviewFindingId,
-  nextFindingId,
-  type ReviewEventBuild,
-  type ReviewEventRequest,
-} from "./finding-lifecycle.js";
-export {
-  draftHandover,
-  emitHandoverDocument,
-  emitHandoverEntry,
-  emptyHandoverDocument,
-  type HandoverDocumentParse,
-  type HandoverEntryParse,
-  type HandoverIssue,
-  handoverDocumentBytes,
-  handoverDocumentOverBound,
-  handoverEntryBytes,
-  handoverEntryOf,
-  handoverEntryOverBound,
-  isHandoverEvidenceKind,
-  isHandoverPhase,
-  isToolEventTime,
-  parseHandoverEntryValue,
-  parseHandoverValue,
-  previousPhaseOf,
-  unrecordedEvidenceRuns,
-  withHandoverEntry,
-} from "./handover-draft.js";
-export {
-  isLargeChange,
-  isReviewReader,
-  REVIEW_READERS,
-  type ReviewReader,
-  type ReviewRoundFinding,
-  type ReviewRoundsAnswer,
-  reviewRoundCeiling,
-  reviewRoundsAllowed,
-} from "./review-rounds.js";
 export {
   buildStepDoneEvent,
   buildStepReopenEvent,
@@ -1830,6 +1841,18 @@ export {
   type StepFold,
   type StepFoldEntry,
 } from "./step-state.js";
+/**
+ * The supervision tri-state fold (GH-295 F-2..F-4, DEC-4, DEC-5): pure
+ * classification over artifact facts, the report-count derivation, the lane
+ * bound, and the evidence byte bound.
+ */
+export {
+  boundSupervisionEvidence,
+  boundSupervisionLanes,
+  classifySupervision,
+  type SupervisionClassification,
+  summarizeSupervision,
+} from "./supervise.js";
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
@@ -1867,17 +1890,3 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
-// The obligation mutation's pure decision (GH-437 F-06; AC-09, DEC-09, OQ-04).
-export {
-  isMutationFaultSetName,
-  mutationStatusOf,
-  OBLIGATION_FAULT_SET_REFUSAL_CODE,
-  type ObligationMutationInput,
-  type ObligationMutationOutcome,
-  type ObligationMutationRefusal,
-  obligationFaultSetPath,
-  parseMutationFaultSet,
-  type ResolvedMutationObligation,
-  resolveMutationObligation,
-  runObligationMutation,
-} from "./obligation-mutate.js";

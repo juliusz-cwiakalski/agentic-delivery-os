@@ -44,12 +44,12 @@ Determine which quality gates command to run:
 
 <behavior>
 - Delegate actual execution to `@runner` (this command uses it as its agent).
-- Ensure logs are saved under `tmp/run-logs-runner/<YYYY-MM-DD>/` and that output includes:
+- Ensure logs are saved under `tmp/run-logs-runner/<YYYY-MM-DD>/` and that output stays within `@runner`'s 1,500-character budget, including:
   - exact command
   - exit code
   - duration
   - log path(s)
-  - top error snippets and tail excerpts
+  - on failure only: first error (with log line number and at most 10 lines of context) and failed gate/test names (at most 15); never a passing test list or a log tail
 - If quality gates fail, prominently surface:
   - which gate(s) failed
   - pointers mentioned by `quality-gates.sh` (e.g., `tmp/playwright-report`, `tmp/playwright-report/ai-failures.jsonl`)

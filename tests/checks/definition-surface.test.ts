@@ -295,3 +295,28 @@ describe("TC-34 every delivery definition names the binary it invokes", () => {
     );
   });
 });
+
+/**
+ * TC-34 (GH-496; AC-03, AC-07) — the pull-request path reads the contract as
+ * its only source of the title and body, and the pre-change instruction to
+ * generate them independently is gone. The pin is on stable phrases, never a
+ * whole sentence, and it does not constrain the declared compatibility path.
+ */
+describe("TC-34 the pull-request definitions read the contract as their only source", () => {
+  test("pr-manager and pm name the contract read and deliveryRequest; the independent-generation instruction is absent", () => {
+    for (const path of [".opencode/agents/pr-manager.md", ".opencode/agents/pm.md"] as const) {
+      const text = read(path);
+      expect(text, path).toContain("jaiship contract show");
+      expect(text, path).toContain("deliveryRequest");
+      expect(text, path).toContain("verbatim");
+    }
+    const prManager = read(".opencode/agents/pr-manager.md");
+    // The stable fragments of the retired instruction: generate the title and
+    // body from the branch diff, and create from that generated pair.
+    expect(prManager).not.toContain(
+      "Generates `tmp/pr/<branchPath>/description.md` from the current branch diff",
+    );
+    expect(prManager).not.toContain("generated title + body");
+    expect(prManager).not.toContain("Review + generate PR/MR title");
+  });
+});

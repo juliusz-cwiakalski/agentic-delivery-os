@@ -28,6 +28,7 @@ import {
   type PipelineRun,
   type WorkItem,
 } from "../../../packages/core/src/contracts/index";
+import type { MergeContractMetadataRead } from "../../../packages/core/src/domain/merge-contract-metadata";
 import type { MergeEffectiveGateSet } from "../../../packages/core/src/domain/merge-gate-set";
 import { resolveMergeGateSet } from "../../../packages/core/src/domain/merge-gate-set";
 import type {
@@ -200,6 +201,13 @@ export type MergeHarnessOptions = {
     string,
     { readonly declaration?: string; readonly path?: string } | { readonly missing: true }
   >;
+  /**
+   * The change-contract read at the verified head (GH-496). Absent is the
+   * compatibility path: no record at the head, today's subject and message.
+   */
+  readonly contractAtHead?:
+    | MergeContractMetadataRead
+    | ((headSha: string) => MergeContractMetadataRead | Promise<MergeContractMetadataRead>);
   readonly git?: MergeGitFacts;
   /** The adapter's declared landing gap (`undefined` = supported). */
   readonly landingGap?: "adapter-not-implemented" | "provider-unsupported" | "plan-restriction";
@@ -566,6 +574,11 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
       return declaration === undefined
         ? { ok: true as const, path }
         : { ok: true as const, path, declaration };
+    },
+    readContractAtHead: async (headSha: string) => {
+      const fact = options.contractAtHead;
+      if (fact === undefined) return { kind: "absent" as const };
+      return typeof fact === "function" ? fact(headSha) : fact;
     },
     readHead: () => recordingGit.head(),
     readBaseContainment: (sha) => recordingGit.isContained(sha, options.baseRef ?? MERGE_BASE),

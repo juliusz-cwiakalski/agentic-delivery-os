@@ -1027,6 +1027,9 @@ const mergeContractValue = (
       };
     }
     const base = current === undefined ? {} : (stored ?? {});
+    // The transaction hands the absent-file base on a first write, so the stored
+    // value is the creation signal (GH-496).
+    const isCreation = stored === undefined;
     value = {
       ...emptyDocumentValue({
         changeRef: request.changeRef,
@@ -1044,8 +1047,34 @@ const mergeContractValue = (
       generatedBy: request.generatedBy,
       ...(line(source.title) === undefined ? {} : { title: source.title }),
       ...(line(source.kind) === undefined ? {} : { kind: source.kind }),
+      ...(source.changeType === undefined ? {} : { changeType: source.changeType }),
+      ...(source.deliveryRequest === undefined
+        ? {}
+        : { deliveryRequest: JSON.parse(JSON.stringify(source.deliveryRequest)) as unknown }),
+      ...(source.squash === undefined
+        ? {}
+        : { squash: JSON.parse(JSON.stringify(source.squash)) as unknown }),
       ...(source.milestone === undefined ? {} : { milestone: source.milestone }),
     };
+    // GH-496: a creation declares the change type and the delivery request; an
+    // earlier contract keeps its stored header untouched by a later set.
+    if (isCreation) {
+      if (value.changeType === undefined) {
+        failures.push(
+          failure("change.schema.invalid", "changeType", "a creation set declares changeType"),
+        );
+      }
+      if (value.deliveryRequest === undefined) {
+        failures.push(
+          failure(
+            "change.schema.invalid",
+            "deliveryRequest",
+            "a creation set declares deliveryRequest",
+          ),
+        );
+      }
+      if (failures.length > 0) return { ok: false, failures };
+    }
     const writtenSections = CONTRACT_AUTHOR_SECTIONS.filter(
       (section) => source[section] !== undefined,
     );
@@ -1091,6 +1120,7 @@ const mergeContractValue = (
           sections: writtenSections,
           reason,
           throughCommand: "set",
+          ...(isCreation ? { deliveryMetadata: "declared" } : {}),
           ...(storedIds.length === 0 ? {} : { storedIds }),
           ...(prepared.mapping.allocations.length === 0
             ? {}

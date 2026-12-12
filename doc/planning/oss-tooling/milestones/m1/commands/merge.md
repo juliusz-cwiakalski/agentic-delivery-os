@@ -6,7 +6,8 @@ report, and the declared emittable failure set are delivered by M2-S16
 and the not-green required-job attribution are delivered by M4-S11 (GH-349);
 the change-branch resolution, the merged-request convergence read, the refusal
 diagnostics contract, and the single-request mergeability source are delivered
-by GH-366; GH-493 delivers the definite-versus-indeterminate landing
+by GH-366; the contract-derived landing title and message and their refusals are
+delivered by GH-496; GH-493 delivers the definite-versus-indeterminate landing
 classification, the `--reland` operation, the transaction `deliveryRequest`
 identity, and the identity-ladder replay with the declared 20-entry fallback.
 Implemented contract; scenarios SC-M1-01..04.
@@ -83,13 +84,27 @@ With fresh evidence the transaction authorizes any declared waiver, applies
 the declared-gate verdicts plus the probe, resolves the request's mergeability
 into one declared outcome, and lands through exactly one guarded call to the
 closed `merge-delivery-request` adapter operation at the head the envelope
-verified. The squash subject is the request's provider-asserted title verbatim,
-or `merge(<ref>): squash <sourceRef>` when the provider asserts none; the
-message is the fixed trailer `Landed by the delivery lifecycle merge primitive.`
-The outcome is recorded with the provider-asserted merge commit as its landing
-identity and the landing attempt's optional additive `deliveryRequest` provider
-entity id, written by every merged, landing-unverified and convergence-replay
-record; a record without it stays valid.
+verified. The landing title and message are derived once per invocation from
+the change contract read at the request's asserted head, before any landing
+call. The order is declared: a declared `squash` pair supplies
+`squash.commitTitle` and `squash.commitMessage`; otherwise a declared
+`deliveryRequest` supplies `deliveryRequest.title` and
+`deliveryRequest.description`; otherwise the compatibility path applies — the
+request's provider-asserted title verbatim (or `merge(<ref>): squash
+<sourceRef>` when the provider asserts none) and the fixed trailer `Landed by
+the delivery lifecycle merge primitive.` An absent contract record is the
+compatibility path. A present record that cannot be read, does not parse, or
+exceeds the 256 KiB cap refuses `merge.delivery-metadata-unreadable` with
+`read-failed`, `unparseable`, or `over-cap`; a provider-asserted title that
+differs from a declared `deliveryRequest.title` after whitespace normalization
+refuses `merge.landing-metadata-divergent` with `title-mismatch`; and a declared
+`squash.commitTitle` that cannot be reduced to a conforming header refuses
+`merge.landing-subject-unusable` with one of its three closed reasons. Each
+refusal precedes the landing call and issues no landing call. The outcome is
+recorded with the provider-asserted merge commit as its landing identity and the
+landing attempt's optional additive `deliveryRequest` provider entity id,
+written by every merged, landing-unverified and convergence-replay record; a
+record without it stays valid.
 
 A recorded `merged` transaction replays `result=merged` at exit 0 with the same
 identity, no landing call, and no duplicate record. A recorded
@@ -318,6 +333,9 @@ carries the resolved row's `code`, `category`, `retryable`, `consequence`, and
 | `merge.branch-unresolved` | user | no | not_landed | user-validation | 1 |
 | `merge.request-unresolved` | user | no | not_landed | user-validation | 1 |
 | `merge.work-item-unresolved` | user | no | not_landed | user-validation | 1 |
+| `merge.landing-subject-unusable` | user | no | not_landed | user-validation | 1 |
+| `merge.landing-metadata-divergent` | user | no | not_landed | user-validation | 1 |
+| `merge.delivery-metadata-unreadable` | user | no | not_landed | user-validation | 1 |
 | `merge.state-unverified` | platform | no | not_landed | platform-provider | 2 |
 | `merge.landing-unverified` | platform | no | unknown | platform-provider | 2 |
 | `merge.mergeability-unknown` | platform | yes | not_landed | platform-provider | 2 |
@@ -345,6 +363,16 @@ resolved and carries one closed reason (`no-open-request`,
 observed open and candidate counts. `merge.work-item-unresolved` reports the
 tracker work item that could not be resolved, naming the work item and the read
 operation that failed. All three refuse at exit 1.
+`merge.landing-subject-unusable` reports a landing subject — a declared
+`squash.commitTitle` or the compatibility path's provider-asserted title — that
+cannot be reduced to a conforming header and carries one closed reason
+(`prefix-over-budget`, `description-unfittable`, `residual-non-conforming`).
+`merge.landing-metadata-divergent` reports a provider-asserted title that
+differs from the contract's declared `deliveryRequest.title` after whitespace
+normalization and carries the closed reason `title-mismatch`.
+`merge.delivery-metadata-unreadable` reports a present contract record that
+cannot be read, does not parse as a contract, or exceeds the cap and carries one
+closed reason (`read-failed`, `unparseable`, `over-cap`).
 `merge.transaction-aborted` is non-retryable and reaches exactly its
 act-requiring causes — a waiver-append failure, a declared landing gap, a
 duplicate matching delivery request (open or merged, named by each duplicate

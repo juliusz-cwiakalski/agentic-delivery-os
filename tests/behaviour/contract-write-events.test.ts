@@ -5,11 +5,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { payloadFieldViolations } from "@delivery-os/core";
 import {
   CONTRACT_V1,
   createHarness,
   type Harness,
   write,
+  yaml,
 } from "../fixtures/contract/write/harness";
 
 let harness: Harness | undefined;
@@ -74,6 +76,24 @@ describe("TC-WRITE-004 a legacy file is refused and a contract write appends one
     expect(healthy.hash(`${healthy.folder}/chg-GH-901-contract.yaml`)).toBe(hashAfter);
     expect(healthy.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
     expect(healthy.commits).toHaveLength(1);
+  });
+});
+
+describe("TC-WRITE-004 a creation write records deliveryMetadata: declared in the closed payload (GH-496)", () => {
+  test("a creation contract.written carries deliveryMetadata: declared", async () => {
+    const target = createHarness();
+    harness = target;
+    const parsed = yaml.parse(CONTRACT_V1);
+    if (!parsed.ok) throw new Error("the fixture does not parse");
+    const created = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-ffffffffffffffffffffffffffffffff",
+      form: { document: parsed.value },
+    });
+    expect(created.ok).toBe(true);
+    const creation = target.events().find((event) => event.kind === "contract.written");
+    expect(creation?.payload.deliveryMetadata).toBe("declared");
+    expect(payloadFieldViolations("contract.written", creation?.payload ?? {})).toEqual([]);
   });
 });
 

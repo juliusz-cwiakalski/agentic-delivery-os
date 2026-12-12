@@ -106,6 +106,11 @@ describe("TC-EVT-001 every contract write appends exactly one contract.written w
     for (const event of events) {
       const keys = Object.keys(event.payload).sort();
       const expected = [...CONTRACT_WRITTEN_PAYLOAD_FIELDS.required];
+      // GH-496: only the creation write records the delivery-metadata marker.
+      if ("deliveryMetadata" in event.payload) {
+        expect(event.payload.deliveryMetadata).toBe("declared");
+        expected.push("deliveryMetadata");
+      }
       if ("allocations" in event.payload) {
         expect(Array.isArray(event.payload.allocations)).toBe(true);
         expected.push("allocations");

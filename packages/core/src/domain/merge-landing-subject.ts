@@ -264,7 +264,8 @@ const assertedViolations = (
 };
 
 /** The whitespace-normalized candidate: edges trimmed, every run one U+0020. */
-const normalizeWhitespace = (value: string): string => value.replace(WHITESPACE_RUN, " ").trim();
+export const normalizeLandingWhitespace = (value: string): string =>
+  value.replace(WHITESPACE_RUN, " ").trim();
 
 /** Lowercase the first code point, locale-independently (`toLowerCase`). */
 const lowerFirst = (value: string): string => {
@@ -332,7 +333,7 @@ export const evaluateLandingSubject = (
   if (assertedTitle === undefined || assertedTitle.trim().length === 0) {
     return { kind: "fallback", violations: [] };
   }
-  const candidate = normalizeWhitespace(assertedTitle);
+  const candidate = normalizeLandingWhitespace(assertedTitle);
   const candidateHeader = parseLandingHeader(candidate);
   if (candidateHeader === undefined) {
     return { kind: "fallback", violations: [] };
