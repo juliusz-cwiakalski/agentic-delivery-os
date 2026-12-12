@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 15
-generatedBy: "contract set@0.1.0"
+revision: 16
+generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -457,10 +457,10 @@ flags:
   active: ["data", "thin-coverage"]
   removed: []
   risks:
-    - {id: "RSK-01", statement: "A live writer that holds the state fence longer than staleFenceMs can be displaced by acquire-time recovery, which is the existing staleness contract rather than a new guarantee.", mitigation: "The append critical section is already O(record) at this base (GH-486), staleFenceMs stays injected, and state fence status/recover surface the observed token so an operator can see the displacement."}
-    - {id: "RSK-02", statement: "Overlap admission fails open when a ref's plan is absent, unreadable or invalid, so an overlapping delivery lane with a broken plan can be admitted on scheduling grounds.", mitigation: "Plan validity stays the preflight and DoR gate; the refusal names the shared paths whenever both scopes are readable, and the absent scope is the documented prep-lane case."}
-    - {id: "RSK-03", statement: "A process killed before the failure-cleanup hook leaves the fresh lane worktree in place, so a later retry can still meet the existing-path refusal.", mitigation: "The cleanup runs on every non-completing return the CLI observes and discloses a removal refusal; a killed process is the residual #495-class case and is recorded rather than silently repaired."}
-    - {id: "RSK-04", statement: "The orphan-lease reconcile would release a lease whose ref entry was removed while its lane is still running.", mitigation: "The sweep releases only a lease whose ref has no queue entry, is bounded and idempotent, and the dead-CLI-no-lane-record case remains #495 scope."}
+    - {id: "RSK-01", statement: "A live writer that holds the state fence longer than staleFenceMs can be displaced by acquire-time recovery, which is the existing staleness contract rather than a new guarantee.", mitigation: "The append critical section is already O(record) at this base (GH-486), staleFenceMs stays injected, and state fence status and recover surface the observed token so an operator can see the displacement."}
+    - {id: "RSK-02", statement: "Declared-scope admission fails closed on a live lane whose contract or plan is unreadable, which can block a delivery claim until that lane is fixed or released.", mitigation: "The fail-closed rule protects the owner's no-double-write requirement; a prep lane with no contract and no plan reads empty and is never blocked, and the refusal names the unreadable live ref so the operator can act."}
+    - {id: "RSK-03", statement: "A process killed before the failure-cleanup hook leaves the fresh lane worktree in place, so a later retry can still meet the existing-path refusal.", mitigation: "The failure result carries the provisioning path and created fact so the composition cleans up on every observed non-completing return and discloses a removal refusal; a killed process is recorded rather than silently repaired."}
+    - {id: "RSK-04", statement: "The orphan-lease sweep can release a lease whose ref has no queue entry while its lane is still running, if the lease has reached its TTL or the lane record is absent.", mitigation: "The sweep releases only a no-entry lease that is stale at or beyond its TTL or has no live lane record; a fresh lease whose entry was removed while its lane runs is retained, and the guard is AC-06, DEC-09 and API-5 rather than the #495 dispatch-lifecycle class."}
 notes:
   - {name: "operator-cleanup", readBy: ["pm", "coder"], text: "The shared host queue is the operational target: entries=39, leases=16, parks=15, daemon-unreachable, and queue plan --next 5 reports next=0. After PH-03 lands, run state fence status (and recover only when stale) and queue reconcile --leases, then record the before/after output as a pm-notes notes entry. Do not hand-edit events."}
   - {name: "capsule-lock-out-of-scope", readBy: ["reviewer", "pm"], text: "The typed change-write path uses the per-change lock and the capsule events.jsonl.lock, not the state fence. GH-472 does not change the capsule lock; OQ-01 records it as a follow-up so a holderless capsule lock is not silently fixed here."}
