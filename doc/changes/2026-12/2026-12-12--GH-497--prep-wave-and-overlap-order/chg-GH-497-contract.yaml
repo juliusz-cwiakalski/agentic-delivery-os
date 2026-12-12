@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
 revision: 3
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
 changeType: "feat"
@@ -272,7 +272,7 @@ work:
     - {name: "dispatch-grammar", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-attempts-ref.test.ts", "tests/behaviour/dispatch-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage", "contract"]
   removed: []
   risks: []
 notes:
