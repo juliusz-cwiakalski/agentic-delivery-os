@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -159,13 +159,14 @@ proofs:
     - {id: "PROOF-06", criterion: "AC-06", establishes: "A lease for a removed ref is released rather than left to block.", observable: "The lease ledger fold and the reconcile report before and after the sweep.", predicate: "The orphan lease is released, a lease whose ref has an entry is retained, a second run is a no-op, and no orphan lease remains.", method: "test", notProven: "A ref whose entry is removed while its lane still runs; that is the #495 class and out of scope.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The current truth states the delivered behavior and withdraws the old claims.", observable: "The state, dispatch, queue and config specification pages and the state and queue command reference pages.", predicate: "Each named page states its delivered behavior, and no page claims the any-live-ref sync refusal or the numeric-cap-only serialization.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/state-fence-acquire-recovery.test.ts", case: "acquireFence recovers exactly one stale fence and never steals a live one"}
+    - {id: "TC-01", path: "tests/behaviour/state-fence-acquire-recovery.test.ts", case: "acquireFence recovers one stale fence at the removal re-check and never steals a live or newly fresh one"}
     - {id: "TC-02", path: "tests/behaviour/state-fence-cli.test.ts", case: "state fence status and recover clear a stale fence and refuse a live one"}
-    - {id: "TC-03", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "disjoint lanes admit, overlapping lanes refuse with shared paths, prep lanes admit, repo-exclusive still serializes"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", case: "a consumed sync on ref A blocks A but not B, and an unreadable family still fails closed"}
-    - {id: "TC-05", path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", case: "a failed post-provision dispatch removes its fresh worktree, keeps a reused or dirty one, and a retry succeeds"}
-    - {id: "TC-06", path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", case: "queue reconcile --leases releases a lease for a ref with no entry, retains a live ref, and is idempotent"}
-    - {id: "TC-07", path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", case: "the state, dispatch, queue and config spec pages and the state and queue pages state the delivered admission and fence behavior"}
+    - {id: "TC-03", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "disjoint lanes admit, overlapping and unreadable live scopes refuse with shared paths, prep lanes admit, repo-exclusive still serializes"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", case: "a consumed sync on ref A blocks A's reachable re-claim but not B, and an unreadable family still fails closed"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", case: "a failed post-provision dispatch removes its fresh worktree from the failure fact, keeps a reused or dirty one, and a retry succeeds"}
+    - {id: "TC-06", path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", case: "queue reconcile --leases releases a stale no-entry lease, retains a fresh live one, refuses the combined form, and is idempotent"}
+    - {id: "TC-07", path: "tests/behaviour/lane-admission-spec-current-truth.test.ts", case: "the four spec pages and the state, queue and dispatch pages state the delivered behavior"}
+    - {id: "TC-08", path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", case: "N concurrent writers land inside the bound with exactly one stale recovery and exactly one refusal after it"}
 work:
   phases:
     - id: "PH-01"
