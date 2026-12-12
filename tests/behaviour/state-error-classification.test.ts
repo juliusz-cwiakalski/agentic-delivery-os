@@ -1,6 +1,6 @@
 /**
  * TC-STATE-018 (trigger half), TC-STATE-020, and TC-GH222-018 (trigger sweep) —
- * all nine state codes are driven through their real triggers, every write-path
+ * all eleven state codes carry the fixed row fields, every write-path
  * failure reports `not_landed`, and error locations never carry payload or
  * checksum content.
  */
@@ -37,6 +37,8 @@ const STATE_CODES = [
   "state.storage.exhausted",
   "state.store.unknown",
   "state.level.unsupported",
+  "state.service.unavailable",
+  "state.service.at-seq",
 ] as const;
 
 const entryFor = (code: string): ErrorTableEntry =>
@@ -66,11 +68,11 @@ const observeFailure = (
   };
 };
 
-describe("TC-STATE-018 nine codes through real triggers", () => {
-  test("the table declares exactly the nine codes with not_landed", () => {
+describe("TC-STATE-018 eleven codes through real triggers", () => {
+  test("the table declares exactly the eleven codes with not_landed", () => {
     expect(
       (ERROR_TABLE as readonly ErrorTableEntry[]).filter((entry) => entry.domainKind === "state"),
-    ).toHaveLength(9);
+    ).toHaveLength(11);
     for (const code of STATE_CODES) {
       const entry = entryFor(code);
       expect(entry.domainKind).toBe("state");

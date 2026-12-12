@@ -27,6 +27,7 @@ const ADAPTER_SUBPATHS = [
   "./git",
   "./inference",
   "./daemon",
+  "./service",
 ];
 
 const EXPECTED: Record<string, Record<string, string>> = {

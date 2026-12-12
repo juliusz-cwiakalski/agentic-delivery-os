@@ -49,6 +49,7 @@
       "./provider-quota",
       "./registry",
       "./repo",
+      "./service",
       "./session",
       "./time-zone"
     ]

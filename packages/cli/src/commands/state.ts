@@ -38,6 +38,11 @@ import type {
 } from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
+import {
+  renderStateServiceHuman,
+  runStateServiceCommand,
+  type StateServiceCommandRuntime,
+} from "./state-service.js";
 
 /** Everything the repair reads or commits; all I/O is injected. */
 export type StateCommandRuntime = {
@@ -83,6 +88,12 @@ export type StateCommandRuntime = {
    * classified invocation.
    */
   readonly store?: StateStorePort;
+  /**
+   * The additive `service` family (GH-489 API-5): the resident state service's
+   * start/stop/status/stats/migrate runtime. Absent refuses the subcommand with
+   * a classified invocation.
+   */
+  readonly service?: StateServiceCommandRuntime;
 };
 
 const invocationFailure = (summary: string) => ({
@@ -322,11 +333,13 @@ const repairHandler = async (
 
 /** Build the `state` command definition over the injected runtime. */
 export const createStateCommandDefinition = (runtime: StateCommandRuntime): CommandDefinition => ({
-  flags: ["--dry-run"],
+  flags: ["--dry-run", "--foreground"],
   requiresValue: ["--file", "--from-file"],
-  positionals: { max: 3 },
+  positionals: { max: 4 },
   humanSuccess: true,
   humanText: (data) => {
+    const serviceText = renderStateServiceHuman(data);
+    if (serviceText !== undefined) return serviceText;
     if (typeof data !== "object" || data === null) return undefined;
     if ("mapping" in data) {
       const record = data as {
@@ -361,10 +374,13 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     return undefined;
   },
   handler: ({ flags, positionals }) => {
+    if (positionals[0] === "service") {
+      return runStateServiceCommand(runtime.service, flags, positionals);
+    }
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
     if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
-    return invocationFailure("state requires: repair, migrate, apply, verify");
+    return invocationFailure("state requires: service, repair, migrate, apply, verify");
   },
 });

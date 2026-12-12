@@ -116,6 +116,12 @@ export type EntrypointInvocationFact = {
    * through this invocation fact; no ambient argv or environment read exists.
    */
   readonly fenceWaitMs?: number;
+  /**
+   * Whether the invocation forces the offline file path (GH-489 API-6):
+   * `--no-service` sets it. It reaches the composition only through this
+   * invocation fact; core reads no argv.
+   */
+  readonly noService?: boolean;
 };
 
 /**
@@ -250,7 +256,11 @@ export const resolveEntrypointBrand = (options: {
 };
 
 const isGlobalFlag = (token: string): boolean =>
-  token === "--json" || token === "--verbose" || token === "--pretty" || token === "--no-wait";
+  token === "--json" ||
+  token === "--verbose" ||
+  token === "--pretty" ||
+  token === "--no-wait" ||
+  token === "--no-service";
 
 const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
   const tokens: string[] = [];
@@ -277,11 +287,20 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
  */
 const extractFenceWait = (
   argv: readonly string[],
-): { readonly argv: readonly string[]; readonly fenceWaitMs?: number } => {
+): {
+  readonly argv: readonly string[];
+  readonly fenceWaitMs?: number;
+  readonly noService: boolean;
+} => {
   const remaining: string[] = [];
   let fenceWaitMs: number | undefined;
+  let noService = false;
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index] as string;
+    if (token === "--no-service") {
+      noService = true;
+      continue;
+    }
     if (token === "--no-wait") {
       fenceWaitMs = 0;
       continue;
@@ -302,7 +321,11 @@ const extractFenceWait = (
     }
     remaining.push(token);
   }
-  return fenceWaitMs === undefined ? { argv: remaining } : { argv: remaining, fenceWaitMs };
+  return {
+    argv: remaining,
+    noService,
+    ...(fenceWaitMs === undefined ? {} : { fenceWaitMs }),
+  };
 };
 
 /**
@@ -577,6 +600,7 @@ export const runEntrypoint = async (
           compositionNotices.push(notice);
         },
         ...(fenceWait.fenceWaitMs === undefined ? {} : { fenceWaitMs: fenceWait.fenceWaitMs }),
+        ...(fenceWait.noService ? { noService: true } : {}),
       });
       return selectPromptRequiredProgram(program);
     } catch {

@@ -343,6 +343,7 @@ describe("TC-DB-002 contract and domain tier discipline", () => {
         "./provider-quota",
         "./registry",
         "./repo",
+        "./service",
         "./session",
         "./time-zone",
       ].sort(),
