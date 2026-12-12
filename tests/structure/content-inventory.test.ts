@@ -3054,6 +3054,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renewDispatchLease",
     "reconcileQueueEntries",
     "recoverQueueParks",
+    "releaseLandedPeakParks",
     "releaseQueueLease",
     "removeQueueDependency",
     "removeQueueEntry",
