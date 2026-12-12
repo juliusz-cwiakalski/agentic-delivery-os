@@ -147,3 +147,26 @@ notes:
       note; PH-02 declares no handover.
     type: info
     date: "2026-12-12"
+  - text: >-
+      PH-03 (delivery): extended the help-coverage check with the six declared
+      targets (2026-12-12). tests/fixtures/help-guide/coverage.json gains an
+      additive `targets` array; scripts/checks/help-guide-coverage.ts takes
+      `(root, helpEntries = allHelpEntries())`, selects the exact one-segment
+      family entry, checks each phrase in that entry's joined usage, options
+      and examples and in the page pageFor resolves, requires each token to be
+      a declared option token (a usage line never satisfies one), and keeps
+      every existing failure id and detail byte-identical. The delivered-tree
+      suite pins the six rows, the spend --by and state --dry-run/--from-file
+      options, and the default green run; the mutants suite adds help-side,
+      --by-removal and page-side cases and copies the M1, M2, M4 and M6 roots.
+      Verified: `pnpm typecheck` exit 0; `bun run
+      scripts/checks/help-guide-coverage.ts` exit 0; `bun test
+      tests/checks/help-guide-coverage.test.ts` 10 pass, 0 fail; `bun test
+      tests/checks/help-guide-coverage-mutants.test.ts` 14 pass, 0 fail. A
+      scratch run over base help.ts and the five base pages is RED with 14
+      target failures against 0 on the delivered pair. Steps PH-03-S01
+      (06ba772aa), PH-03-S02 (d3b4a726d) and PH-03-S03 with handover
+      (f31852cbb) landed. This phase commit lands the note; `--from-phase
+      PH-03` is refused by the recorded commitlint/phase-title defect.
+    type: info
+    date: "2026-12-12"
