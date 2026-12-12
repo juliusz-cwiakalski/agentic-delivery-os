@@ -1,0 +1,112 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-472
+branch: feat/GH-472/lane-admission-overlap-and-recoverable-fence
+base: 8369446ef
+status: FAIL
+summary: >-
+  The delivered change is broad and largely correct: the acquire-time stale-fence
+  recovery with a removal-time re-read and a transient recovery mutex is sound
+  (the concurrent rehearsal, the acquire-recovery unit cases and the reconciled
+  coordinator/state suites pass), the per-ref sync budget, the orphan-lease
+  reconcile guard, the failed-dispatch worktree cleanup and the current-truth docs
+  all match their criteria, and typecheck, boundaries, exports-parity,
+  help-guide-coverage and the branch-range commit gate are green. One material
+  code defect stands in the declared-path admission: the pure engine is fed a
+  synthetic plan in which every declared path is a file descriptor, so a live
+  lane's folder (trailing-slash) or glob path never overlaps a requesting ref's
+  file inside it and an overlapping delivery lane is admitted (reproduced). Two
+  useful design gaps and one useful process (evidence) gap are recorded; none is
+  material on its own.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+publication: null
+findings:
+  - id: F-1
+    finding_ref: RFIND-20
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/queue.ts:2089
+    message: >-
+      Overlap admission flattens every declared path into a file descriptor:
+      readDeclaredScopePaths (packages/cli/src/edge.ts:1095) merges the projected
+      files/packages/folders buckets into one flat list, and scopePlanOf builds
+      the engine input as scope:{files:[...paths]}. computePlanOverlap therefore
+      loses folder and glob semantics, so a live lane declaring a folder never
+      overlaps a requesting ref declaring a file inside it. Reproduced with the
+      audit store — live lane [packages/core] and requesting [packages/core/src/index.ts]
+      are both ADMITTED, while computePlanOverlap over typed scopes returns
+      run-in-sequence for the same pair.
+    suggestion: >-
+      Carry the typed scope through the declared-scope input (files/packages/folders
+      per ref) and build the synthetic PlanDocument with those buckets, or pass the
+      actual projected PlanDocument for each side to computePlanOverlap. Add a
+      folder-vs-contained-file and a glob-vs-file case to TC-03.
+    suppressed: false
+  - id: F-2
+    finding_ref: RFIND-21
+    severity: medium
+    confidence: medium
+    category: design
+    location: packages/core/src/state/index.ts:1457
+    message: >-
+      state fence recover (recoverFence) checks held+stale once and then removes
+      the fence with no recovery mutex and no removal-time re-read. An operator
+      recover racing an acquire-time recovery can unlink the fresh fence a writer
+      just acquired and let a second acquirer in — the interleave the new
+      fence-recovery mutex exists to prevent. The acquire path is guarded; the CLI
+      path is not. Window is microseconds and the verb is manual (useful, not
+      material).
+    suggestion: >-
+      Take the same recovery mutex around the observe/re-read/remove sequence in
+      recoverFence, or re-read lockState immediately before the unlink and remove
+      only when still stale.
+    suppressed: false
+  - id: F-3
+    finding_ref: RFIND-22
+    severity: medium
+    confidence: medium
+    category: design
+    location: packages/cli/src/production.ts:6395
+    message: >-
+      The pre-fence scope reader fails open when a ref's change folder is absent
+      from the source it reads. A live lane holding a lease only through
+      provisioning has no dispatch.lane record yet (written at session
+      acquisition), so worktreeOf is undefined and the lane is read from the
+      invoking checkout; the requesting ref is always read from the invoking
+      checkout. An absent folder resolves to empty (a prep lane) rather than
+      unreadable, so the lane is admitted with no overlap comparison instead of
+      failing closed or falling back to the numeric cap.
+    suggestion: >-
+      Treat an unresolved live worktree, or a lane-family read failure, as
+      unreadable (fail closed), and treat an absent requesting-ref folder at claim
+      time as undefined so the delivered numeric-cap admission applies rather than
+      an empty scope.
+    suppressed: false
+  - id: F-4
+    finding_ref: RFIND-23
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-12--GH-472--lane-admission-overlap-and-recoverable-fence/chg-GH-472-pm-notes.yaml
+    message: >-
+      The pm-notes carry per-phase completion evidence for PH-01, PH-02 and PH-03
+      but no such entry for PH-04 (docs), PH-05 (acceptance) or PH-06 (prove and
+      release), although every step of those phases has a step.done event and
+      delivery is complete — an EVIDENCE_MISSING plan-audit gap for the DoD. The
+      work itself is verifiable: docs updated, the seven red files plus the
+      current-truth test pass, the changeset is present.
+    suggestion: >-
+      Add one pm-notes notes entry per completed plan phase naming the plan phase
+      id, the phase commit and the test result (recorded by the PM).
+    suppressed: false
+reviewed_at: 2026-12-12T14:24:09Z
+next_step: RETURN_TO_DELIVERY

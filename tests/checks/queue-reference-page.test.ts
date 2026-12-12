@@ -88,6 +88,7 @@ describe("TC-QLC-071 the page documents every delivered verb", () => {
       "<binary> queue remove <ref> --reason <landed|abandoned|superseded|reconciled>",
     );
     expectToken(synopsis, "<binary> queue reconcile [--ref <ref>]");
+    expectToken(synopsis, "<binary> queue reconcile --leases");
   });
 
   test("the shipped GH-292 contract names the new verbs and the preserved two-positional add", () => {
@@ -188,6 +189,20 @@ describe("TC-QLC-071 the page documents the reconcile and closeout contracts", (
       "reports the second observation truthfully",
     ]) {
       expectToken(shipped, token);
+    }
+  });
+
+  test("the orphan-lease sweep is documented with its guard and its refusal", () => {
+    const text = page();
+    for (const token of [
+      "queue reconcile --leases",
+      "no queue entry",
+      "TTL",
+      "live `dispatch.lane` record",
+      "zero tracker reads",
+      "input.value.rejected",
+    ]) {
+      expectToken(text, token);
     }
   });
 

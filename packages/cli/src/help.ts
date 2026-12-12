@@ -198,6 +198,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue <list|plan|add|prioritize|dep|claim|release|remove|reconcile> [options]",
       "<binary> queue dep [add|remove] <ref> <on-ref>",
       "<binary> queue list --project <productKey>",
+      "<binary> queue reconcile --leases",
     ],
     [
       ["--next <n>", "Limit the planned next actions"],
@@ -208,6 +209,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--until <iso>", "Provider-window expiry for a park"],
       ["--reason <reason>", "Removal reason: landed | abandoned | superseded | reconciled"],
       ["--ref <ref>", "Reconcile a single entry"],
+      [
+        "--leases",
+        "Reconcile orphan leases: release a no-entry lease that is stale or whose lane is gone",
+      ],
       ["--project <productKey>", "Scope `queue list` to one configured project group"],
       ["--watch", "Watch the queue (requires the resident daemon)"],
     ],
@@ -220,6 +225,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> queue dep remove GH-243 GH-242",
       "<binary> queue reconcile",
       "<binary> queue reconcile --ref GH-242",
+      "<binary> queue reconcile --leases",
     ],
     "queue",
   ),
@@ -1449,6 +1455,8 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> state migrate <ref> [--dry-run]",
       "<binary> state apply <ref> --from-file <ops.yaml>",
       "<binary> state verify",
+      "<binary> state fence status",
+      "<binary> state fence recover",
     ],
     [
       ["--foreground", "Run the resident state service in the invoking process"],
@@ -1464,6 +1472,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> state service stats",
       "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       "<binary> state verify --json",
+      "<binary> state fence recover",
     ],
   ),
   // GH-434: the decisions family documents itself in the M6 root.

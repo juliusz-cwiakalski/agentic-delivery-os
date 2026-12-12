@@ -10,7 +10,11 @@
  * invocation decided "proceed" before the winner's lease existed, and only an
  * in-fence re-decision refuses it afterwards.
  */
-import { appendDispatchLaneSync, claimQueueLease } from "../../../../packages/core/src/app/index";
+import {
+  appendDispatchLaneSync,
+  claimQueueLease,
+  releaseQueueLease,
+} from "../../../../packages/core/src/app/index";
 import { ERROR_TABLE, type DispatchDelay } from "../../../../packages/core/src/contracts/index";
 import {
   createParityHarness,
@@ -233,7 +237,10 @@ export const admissionCapTwoThirdRef = async (): Promise<ParityObservation> => {
   }
 };
 
-/** A live lane whose family records a consumed iteration refuses the next lane. */
+/**
+ * A lane whose own family records a consumed iteration refuses that lane's next
+ * reachable claim, while a different ref is admitted (GH-472 AC-04).
+ */
 export const admissionSyncIterationConsumed = async (): Promise<ParityObservation> => {
   const h = createParityHarness({ label: "admit-sync-spent", extraRefs: ["GH-412"] });
   try {
@@ -254,8 +261,18 @@ export const admissionSyncIterationConsumed = async (): Promise<ParityObservatio
       recordedAt: h.clock.nowIso(),
     });
     if (!appended.ok) throw new Error(`sync seed failed: ${appended.code}`);
-    const refused = laneClaim(h, "GH-412", lane);
-    if (refused.ok) throw new Error("a spent lane admitted a second lane");
+    // GH-472 AC-04: another ref is not charged GH-347's consumed iteration.
+    const other = laneClaim(h, "GH-412", lane);
+    if (!other.ok) throw new Error(`a spent lane serialized a different ref: ${other.code}`);
+    const released = releaseQueueLease(h.store, {
+      ref: "GH-347",
+      nowIso: h.clock.nowIso(),
+      nowMs: h.clock.nowMs(),
+      fenceToken: "release-GH-347",
+    });
+    if (!released.ok) throw new Error(`lane release failed: ${released.code}`);
+    const refused = laneClaim(h, "GH-347", lane);
+    if (refused.ok) throw new Error("the owning ref was admitted with a spent family");
     return admissionObservation(h, refused.code);
   } finally {
     h.dispose();

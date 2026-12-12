@@ -8,6 +8,7 @@
  * single registry.
  */
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { readDaemonLanes } from "../../../packages/core/src/app/daemon";
 import {
   readDispatchAttempts,
@@ -134,12 +135,27 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
     },
     {
       label: "persistent state failure on the claim",
-      // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts);
-      // this case holds the fence for the whole bound before the refusal lands.
+      // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts).
+      // GH-472's acquire-time recovery frees a holderless fence older than
+      // `staleFenceMs` (30 s) inside the claim's own bounded wait, so a merely
+      // held fence stops being a persistent failure after 30 s. The holder is
+      // stamped ahead once (the fence wait blocks synchronously, so no timer can
+      // renew it) so this case still exercises a fence that never frees rather
+      // than one recovery frees — the same reconciliation TC-ADMIT-004 applies.
       timeout: 180_000,
       make: () => {
         const h = createParityHarness({ label: "lane-002-state" });
-        h.holdFence();
+        const held = h.holdFence();
+        const fencePath = `${h.stateDirectory}/fence.${encodeURIComponent(held.workspaceId)}.lock`;
+        writeFileSync(
+          fencePath,
+          `${JSON.stringify({
+            namespace: held.fenceNamespace,
+            token: held.token,
+            acquiredAtMs: Date.now() + 600_000,
+          })}\n`,
+          { mode: 0o600 },
+        );
         return h;
       },
     },
