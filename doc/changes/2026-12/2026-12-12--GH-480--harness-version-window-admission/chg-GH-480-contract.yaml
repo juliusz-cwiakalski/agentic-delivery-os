@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 10
-generatedBy: "contract revise@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
 changeType: "fix"
@@ -19,8 +19,9 @@ goal:
     - "doc/spec/features/feature-config-layer.md"
     - "doc/spec/features/feature-dispatch-engine.md"
     - "doc/guides/local-install.md"
-    - "doc/decisions/TDR-0043-opencode-harness-adapter-contract.md"
     - "doc/decisions/00-index.md"
+    - "doc/decisions/TDR-0091-harness-version-window-operator-admission.md"
+    - "doc/decisions/00-register.md"
   scope:
     in:
       - "An optional typed harness.versionWindow key in the harness configuration branch: absent resolves the shipped window with origin shipped; present replaces it with origin configured, validated non-empty, at most 16 entries, each matching ^[0-9]{1,3}\\.[0-9]{1,3}$, with no duplicates, and an invalid value refuses config.value.invalid naming harness.versionWindow."
@@ -40,11 +41,11 @@ goal:
     - {id: "NG-05", statement: "This change makes no harness-store or telemetry read change, narrows no default window, and runs no live provider or network call in tests."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given the harness answers opencode 2.3.2 and the configuration declares no harness.versionWindow, when a dispatch resolves the harness, then the verdict is inside, the effective minors equal HARNESS_SUPPORTED_VERSION_WINDOW.minors in order (2.3, 2.2), the window origin is shipped, and the admission proceeds with no refusal."}
-  - {id: "AC-02", type: "example", statement: "Given the harness answers opencode 2.4.0, when no key is declared the dispatch refuses harness.version.unsupported before any session, and when the repository-local overlay .jaiship/config.local.yaml declares harness.versionWindow: [\"2.4\", \"2.3\", \"2.2\"] the same dispatch reports inside with origin configured and proceeds."}
+  - {id: "AC-02", type: "example", statement: "Given the harness answers opencode 2.4.0 or the incident line opencode 2.5.1, when no key is declared the dispatch refuses harness.version.unsupported before any session, and when the repository-local overlay .jaiship/config.local.yaml declares harness.versionWindow: [\"2.5\", \"2.4\", \"2.3\", \"2.2\"] both versions report inside with origin configured and the dispatch proceeds."}
   - {id: "AC-03", type: "example", statement: "Given the harness answers opencode 3.0.0, when the window is the shipped default the dispatch refuses harness.version.unsupported, and when any resolved window does not name 3.0, including [\"2.5\", \"2.4\", \"2.3\", \"2.2\"], the dispatch still refuses with the same identity."}
   - {id: "AC-04", type: "example", statement: "Given the harness answers opencode 2.1.7, when the window is the shipped default or any configured window that does not list 2.1, the dispatch refuses harness.version.unsupported and starts no session."}
   - {id: "AC-05", type: "example", statement: "Given an off-grammar, timed-out or rejected probe answer, when the admission evaluates it under the shipped or any configured window, then the verdict stays indeterminate, the refusal stays harness.version.unknown with no fabricated version, and no harness.version.unsupported summary is produced."}
-  - {id: "AC-06", type: "property", statement: "For every outside version, the refusal summary is exactly one line of at most 512 characters, names the observed version, the effective supported minors, the key harness.versionWindow and an exact edit example, contains no line break or control character, and the error-table row's remediationHint states the admission path."}
+  - {id: "AC-06", type: "property", statement: "For every outside version, the refusal summary is exactly one line, each caller-supplied value in it is bounded by the existing PROFILE_SUMMARY_MAX_CHARS = 64 through boundedSummaryValue (control characters collapse to spaces), and it names the observed version, the effective supported minors, the key harness.versionWindow and an exact edit example; the error-table row's remediationHint states the admission path."}
   - id: "AC-07"
     type: "table"
     statement: "Given one configuration input per row, when resolveHarnessSettings reads the harness branch, then the row's declared resolution or refusal holds."
@@ -91,16 +92,14 @@ decisions:
    why: "One closed grammar keeps the comparison total and keeps an accidental empty list from disabling the gate, and the declared cap bounds the summary and the record.", consequences: ["The 16-entry cap and the minor grammar are declared constants in the contracts tier and are cited by AC-07, so no test depends on an undeclared literal.", "The configuration path is named so an operator can correct the overlay without reading source.", "An empty list is a refusal, never an implicit deny-all or accept-all."], status: "accepted"}
   - {id: "DEC-03", question: "Why not derive the window at run time or probe capabilities instead of declaring it?", choice: "Reject both: keep the declared list as the only policy input and the version verdict as the gate.",
    why: "The two-newest admissible set is unknowable offline, refuse-below-only would silently admit an arbitrary future major with a changed CLI, and a real capability probe needs session operations rather than a bounded offline-safe version probe.", consequences: ["No run-time derivation, no unbounded acceptance and no second child process is introduced.", "The probe stays one bounded, shell-free invocation and remains diagnostic evidence beside the declared window.", "The refusal keeps firing for an unlisted version, which is the healthy behaviour the ticket preserves."], status: "accepted"}
-  - {id: "DEC-04", question: "What does the refusal say, and where is the operator told how to admit a version?", choice: "The harness.version.unsupported summary is one bounded line of at most 512 characters naming the observed version, the effective supported minors, harness.versionWindow and an exact edit example; the error-table row's remediationHint states the admission path; indeterminate stays harness.version.unknown and a below-minimum version refuses.",
-   why: "A refusal that names the key and the exact edit is actionable in the incident the ticket reports, while a one-line bounded summary cannot break the envelope or echo unbounded input.", consequences: ["The refusal code, domain kind, exit and detail.harness shape do not change.", "The 512-character bound is a declared constant in the contracts tier and is applied with the existing bounded-value rule, so no control character can open a second line.", "An operator on a genuinely unsupported harness still receives a refusal, now with the admission path."], status: "accepted"}
+  - {id: "DEC-04", question: "What does the refusal say, and where is the operator told how to admit a version?", choice: "The harness.version.unsupported summary is one line; each caller-supplied value is bounded by the existing PROFILE_SUMMARY_MAX_CHARS = 64 via boundedSummaryValue, which collapses control characters and truncates that one value; it names the observed version, the effective supported minors, harness.versionWindow and an exact edit example; the error-table row's remediationHint states the admission path; indeterminate stays harness.version.unknown and a below-minimum version refuses.",
+   why: "A refusal that names the key and the exact edit is actionable in the incident the ticket reports, while a one-line bounded summary cannot break the envelope or echo unbounded input.", consequences: ["The refusal code, domain kind, exit and detail.harness shape do not change.", "The summary applies boundedSummaryValue to the observed version and to the edit example; the effective minors list is already grammar-bounded (at most 16 entries of at most 7 characters), so no new summary constant is declared and the 512-character COMMAND_FAILURE_REPORT_MAX_STRING_CHARS that bounds detail.report is not reused.", "An operator on a genuinely unsupported harness still receives a refusal, now with the admission path."], status: "accepted"}
   - {id: "DEC-05", question: "Where does the effective window and its origin become visible without widening the failure envelope?", choice: "ProductionHarnessFacts carries the effective minors and origin; the dispatch attempt record and the durable lane record carry additive optional versionWindow and versionWindowOrigin members validated when present; dispatch status reports them; detail.harness stays four members.",
    why: "The attempt and lane records are the durable evidence of what a run actually admitted, and the status view is where an operator asks, while TDR-0041's envelope slot stays closed.", consequences: ["A pre-change attempt or lane record remains readable because both members are optional and validated only when present.", "No envelope member, result-contract change or second evidence store is added.", "The status answer and its human line are additive when the fact is present and byte-identical when absent."], status: "accepted"}
   - {id: "DEC-06", question: "Which configuration layer is the documented operator path, and what happens in CI?", choice: "The git-ignored repository-local overlay <repo>/.jaiship/config.local.yaml is the documented path; the key is an ordinary typed key so any layer may declare it; CI=true skips the repository-local layer, so the shipped default applies there unless a read layer declares the key.",
    why: "Layer 5 is the highest ordinary layer and is excluded from version control, which matches a workstation-specific harness update, while keeping the key resolvable from any declared source.", consequences: ["The operator guide names the overlay, the exact key and the exact edit.", "A CI run with only the overlay declaring the key resolves the shipped default, so a local admission never silently changes CI acceptance.", "A repository-committed declaration is still ordinary configuration and is read in CI."], status: "accepted"}
   - {id: "DEC-07", question: "Which decision record carries the policy change, and what exactly does it amend?", choice: "A new TDR-0091 amends TDR-0043 C-1 and its no-configuration-key clause and the C-3 remediation, and states that TDR-0041's detail.harness stays the closed four members.",
    why: "TDR-0043 owns the window policy, so an amendment there is the single correct home; TDR-0041 owns only the envelope evidence and needs no change.", consequences: ["TDR-0091 is written before the code phase and is indexed in doc/decisions/00-index.md.", "TDR-0043 is not rewritten; TDR-0091 states the amendment by reference.", "No result-contract or detail.harness widening is recorded or implemented."], record: "doc/decisions/TDR-0091-harness-version-window-operator-admission.md", status: "accepted"}
-  - {id: "DEC-08", question: "How is the owner-gate changeset surface handled, what is the rollback, and which residual risks are accepted?", choice: "The added changeset under .changeset/** is an owner-gate surface accepted by the owner at the PR review; the rollback is a plain revert of the change commits, and the residual risks are accepted with the mitigations in this decision.",
-   why: "The change alters no security, data or irreversible semantics, and every new contract, record and configuration member is additive and optional, so the rollback needs no state migration and the owner gate is the review itself.", consequences: ["An operator can declare a window that admits a harness whose CLI changed incompatibly, because a version line is not a capability proof; admission is explicit and recorded with origin configured, and the refusal names the exact edit.", "The new catalog key, exported constants and additive record members move the structure and inventory pins; PH-02 declares both inventory files and the structure suite, and its verify names cmd-inventory.", "A CI run skips the repository-local layer, so a workstation admission does not carry into CI; AC-07 and DEC-06 state the shipped default there.", "A new error summary could grow past the envelope or break the single-line rule; AC-06, DEC-04 and PROOF-07 require one line of at most 512 characters built with the delivered bounded-value rule.", "The change touches an owner-gate surface only through the blanket .changeset/** pattern; the PM leaves irreversible unconfirmed and the owner accepts at the PR review."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should the window become per harness kind rather than one delivery-harness key?",
    default: "One key applies to the delivery harness (opencode); claude-code keeps its delivered registration-only behaviour, and a per-kind key needs its own ticket."}
@@ -116,8 +115,9 @@ proofs:
     - {id: "PROOF-04", criterion: "AC-03", establishes: "A far-ahead major refuses under the shipped default and under any window that does not name it.", observable: "The admission over opencode v3.0.0 under the shipped default and under a declared [2.5, 2.4, 2.3, 2.2] window.", predicate: "Both runs refuse harness.version.unsupported with zero sessions started.", method: "test", notProven: "It proves the named far-ahead major, not every possible future major.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-05", criterion: "AC-04", establishes: "A below-minimum version refuses under the shipped default and under a window that does not list its minor.", observable: "The admission over opencode v2.1.7 under the shipped default and under a declared [2.5, 2.4, 2.3, 2.2] window.", predicate: "Both runs refuse harness.version.unsupported and start no session.", method: "test", notProven: "It proves the 2.1 line, not every below-minimum line.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-05", establishes: "An indeterminate probe answer stays harness.version.unknown under the shipped and any configured window with no fabricated version.", observable: "The admission over an off-grammar answer, a timed-out probe and a rejected probe under both window origins.", predicate: "Every run refuses harness.version.unknown with observedVersion null and produces no harness.version.unsupported summary.", method: "test", notProven: "It proves the three indeterminate inputs shown, not every conceivable probe failure.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-07", criterion: "AC-06", establishes: "The outside refusal summary is one line of at most 512 characters naming the observed version, the effective minors, the key and an exact edit, and the row hint states the admission path.", observable: "The harness.version.unsupported refusal envelope and the error-table row for an outside version under each window origin.", predicate: "The summary contains exactly one line of at most 512 characters, names the observed version, every effective minor, harness.versionWindow and a bracketed edit example, and the row remediationHint names the admission path.", method: "test", notProven: "It proves the summary and row text, not how a terminal wraps them.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-06", establishes: "The outside refusal summary is one line whose caller-supplied values are bounded by the existing PROFILE_SUMMARY_MAX_CHARS = 64 through boundedSummaryValue, naming the observed version, the effective minors, the key and an exact edit, and the row hint states the admission path.", observable: "The harness.version.unsupported refusal envelope and the error-table row for an outside version under each window origin.", predicate: "The summary contains exactly one line, each caller-supplied value is at most 64 characters after boundedSummaryValue collapses control characters, it names the observed version, every effective minor, harness.versionWindow and a bracketed edit example, and the row remediationHint names the admission path.", method: "test", notProven: "It proves the summary and row text, not how a terminal wraps them.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-08", criterion: "AC-08", establishes: "The facts, attempt record, lane record and status carry the effective window and origin additively, pre-change records still read, and detail.harness stays four members.", observable: "The facts returned by one admission, the attempt and lane records appended for it, the status data built from a lane record with and without the members, and the closed detail member key set.", predicate: "The facts and both records carry the declared minors and origin; a record without them reads; status reports them when present and omits them when absent; detail.harness has exactly kind, observedVersion, versionVerdict and optional mode.", method: "test", notProven: "It proves the additive carriage and validation, not a live provider run.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-02", establishes: "The incident line opencode 2.5.1 is admitted through the declared window [\"2.5\", \"2.4\", \"2.3\", \"2.2\"] with origin configured.", observable: "The admission over the incident probe answer opencode v2.5.1 under a layer-5 overlay window of [\"2.5\", \"2.4\", \"2.3\", \"2.2\"].", predicate: "The admission returns inside with origin configured, the effective minors include 2.5, and the run proceeds to one session with no refusal.", method: "test", notProven: "It proves the declared window over the incident line, not a live host update.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/harness-version-window.test.ts", case: "the shipped default admits 2.3.2 with origin shipped and the effective minors equal the constant in order"}
     - {id: "TC-02", path: "tests/behaviour/harness-version-window-config.test.ts", case: "every AC-07 row resolves or refuses exactly as declared, including the CI skip and the shipped-origin default"}
@@ -129,6 +129,7 @@ proofs:
     - {id: "TC-08", path: "tests/behaviour/dispatch-harness-window-evidence.test.ts", case: "the facts, attempt record, lane record and status carry the effective window and origin additively and a pre-change record still reads"}
     - {id: "TC-09", path: "tests/structure/dispatch-envelope-detail.test.ts", case: "detail.harness carries exactly the four closed members and refuses a fifth"}
     - {id: "TC-10", path: "tests/structure/harness-version-window-contract.test.ts", case: "the typed harness branch declares harness.versionWindow with the declared grammar and cap, and the shipped default stays [2.3, 2.2]"}
+    - {id: "TC-11", path: "tests/behaviour/harness-version-window-admission.test.ts", case: "the incident line opencode v2.5.1 is admitted through the declared window [\"2.5\", \"2.4\", \"2.3\", \"2.2\"] with origin configured"}
 work:
   phases:
     - id: "PH-01"
@@ -138,12 +139,14 @@ work:
       paths:
         - {path: "doc/decisions/TDR-0091-harness-version-window-operator-admission.md", edit: "add"}
         - "doc/decisions/00-index.md"
+        - "tests/checks/decision-record.test.ts"
+        - "doc/decisions/00-register.md"
       steps:
         - id: "PH-01-S01"
-          action: "Dispatch @decision-advisor to author TDR-0091 with the chosen optional harness.versionWindow mechanism, the rejected run-time derivation and capability probe, the refusal content, the evidence carriage and the explicit amendment of TDR-0043 C-1 and C-3; state that TDR-0041 detail.harness stays the closed four members. Record the owner acceptance at the PR review as the decider line."
+          action: "Dispatch @decision-advisor to author TDR-0091 with the chosen optional harness.versionWindow mechanism, the rejected run-time derivation and capability probe, the refusal content, the evidence carriage and the explicit amendment of TDR-0043 C-1 and C-3; state that TDR-0041 detail.harness stays the closed four members. Record the owner acceptance at the PR review as the decider line. Add a TDR-0091 case to tests/checks/decision-record.test.ts asserting the record's frontmatter (id, decision_type, status Proposed, owner), that it amends TDR-0043 C-1 and its no-configuration-key clause and C-3, that it states TDR-0041 detail.harness stays four members, and that doc/decisions/00-index.md carries its row."
           verify: [{cite: "cmd-decision"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Add the TDR-0091 row to doc/decisions/00-index.md with its identifier, type, status and one-line summary, and keep every existing row unchanged."
+          action: "Add the TDR-0091 row to doc/decisions/00-index.md with its identifier, type, status and one-line summary, update the Harness adapter contract row and the status paragraph in doc/decisions/00-register.md to name TDR-0091 as the record that amends TDR-0043 C-1 and C-3, and keep every other index and register row unchanged."
           verify: [{cite: "cmd-decision"}]
       verify: [{cite: "cmd-decision"}, {gate: "ts-typecheck"}]
       dependsOn: []
@@ -153,7 +156,7 @@ work:
     - id: "PH-02"
       title: "Add the typed harness version window key and its pure evaluation"
       goal: "The harness branch declares the optional harness.versionWindow key with the closed minor grammar, the 16-entry cap and the shipped/configured origin, the resolver validates every row, and the pure evaluation takes the resolved effective window with the registry passing it explicitly."
-      criteria: ["AC-01", "AC-03", "AC-04", "AC-07"]
+      criteria: ["AC-01", "AC-07"]
       paths:
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/harness.ts"
@@ -172,8 +175,15 @@ work:
         - {path: "tests/behaviour/harness-version-window-config.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Add harness.versionWindow to HARNESS_BRANCH as an optional array of strings, declare the minor grammar ^[0-9]{1,3}\\.[0-9]{1,3}$, the 16-entry cap, the shipped/configured origin vocabulary and the window type in the contracts tier, and export them through the contracts index."
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-window"}]
+          action: "Add harness.versionWindow to HARNESS_BRANCH as an optional array of strings, declare the minor grammar ^[0-9]{1,3}\\.[0-9]{1,3}$, the 16-entry cap, the shipped/configured origin vocabulary and the window type in the contracts tier, and export them through the contracts index. The structure pin and both inventory pins move with the key in this step, so the step's verify passes without waiting for S04."
+          paths:
+            - "packages/core/src/config/catalog.ts"
+            - "packages/core/src/contracts/harness.ts"
+            - "packages/core/src/contracts/index.ts"
+            - "tests/structure/harness-version-window-contract.test.ts"
+            - "tests/structure/content-inventory.test.ts"
+            - "tests/fixtures/ports/v1-contract-inventory.json"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-window"}, {cite: "cmd-inventory"}]
         - id: "PH-02-S02"
           action: "Resolve the key in resolveHarnessSettings: absent returns HARNESS_SUPPORTED_VERSION_WINDOW.minors in order with origin shipped; present validates non-empty, the cap, every entry grammar and no duplicates, returns the declared list with origin configured, and refuses config.value.invalid naming harness.versionWindow for any violation."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-config"}]
@@ -181,7 +191,7 @@ work:
           action: "Make the effective window an explicit input to the pure evaluation, pass the resolved window from resolveHarnessInstance, and keep the rule constant and the shipped minors as the authored default with no shipped path reading a literal instead of the resolved window."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-window"}]
         - id: "PH-02-S04"
-          action: "Extend the version fixture and the window/config/structure suites with the shipped-default and configured rows, rewrite the structure assertion that today refuses any window member, and move both inventory pins for the newly exported constants and types."
+          action: "Extend the version fixture and the behaviour/config suites with the shipped-default, configured and incident rows; the structure and inventory pins moved in S01, so this step touches behaviour and config fixtures only."
           verify: [{cite: "cmd-window"}, {cite: "cmd-config"}, {cite: "cmd-inventory"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-window"}, {cite: "cmd-config"}, {cite: "cmd-inventory"}, {gate: "ts-test"}]
       dependsOn: ["PH-01"]
@@ -191,7 +201,7 @@ work:
     - id: "PH-03"
       title: "Wire the effective window through admission, refusal and evidence"
       goal: "The admission passes the resolved window and origin into the verdict and facts, the outside refusal names the observed version, effective minors, key and exact edit in one bounded line, the row hint names the admission path, and the attempt, lane and status evidence carries the window and origin while detail.harness stays four members."
-      criteria: ["AC-02", "AC-05", "AC-06", "AC-08"]
+      criteria: ["AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-08"]
       paths:
         - "packages/cli/src/production.ts"
         - "packages/core/src/contracts/dispatch.ts"
@@ -218,7 +228,7 @@ work:
           action: "Add optional versionWindow and versionWindowOrigin members to DispatchAttemptRecord and DispatchLaneRecord, write them at the attempt and active/terminal lane record sites, validate each when present in dispatch-ledger, carry them onto DispatchStatusData from the lane record, and render one additive human status line when present."
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-typecheck"}]
         - id: "PH-03-S04"
-          action: "Author the admission, refusal-content and evidence suites: the configured overlay admission, the far-ahead and below-minimum refusals, the indeterminate preservation, the single-line bounded summary with the row hint, and the facts/attempt/lane/status carriage with a pre-change record and the four-member detail control."
+          action: "Author the admission, refusal-content and evidence suites: the configured overlay admission, the far-ahead and below-minimum refusals, the indeterminate preservation, the single-line bounded summary with the row hint, and the facts/attempt/lane/status carriage with a pre-change record and the four-member detail control. Include the incident line opencode v2.5.1 admitted through [\"2.5\", \"2.4\", \"2.3\", \"2.2\"] as TC-11."
           verify: [{cite: "cmd-gate"}, {gate: "ts-test"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-gate"}, {gate: "ts-test"}]
       dependsOn: ["PH-02"]
