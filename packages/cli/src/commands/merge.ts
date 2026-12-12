@@ -41,6 +41,13 @@ export type MergeConfigRead =
 export type MergeCommandRuntime = {
   readonly readConfig: (changeRef: string) => MergeConfigRead;
   readonly createPorts: (changeRef: string) => MergeTransactionPorts;
+  /**
+   * GH-495 DEC-06: release the landed ref's standing `peak-window` park, called
+   * only after a `merged` outcome (a fresh landing or a replay). A refusal
+   * writes nothing and never rewrites the landed report; an absent act keeps
+   * the delivered composition.
+   */
+  readonly releasePeakParks?: (changeRef: string) => boolean;
 };
 
 type MergeFailureEnvelope = {
@@ -162,6 +169,11 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
       ports: runtime.createPorts(ref),
     });
     if (outcome.kind === "merged") {
+      // GH-495 DEC-06: landing releases the ref's own peak-window park, so a
+      // later dispatch admission is no longer refused `dispatch.resume-parked`.
+      // The replay-merged path converges here too. A failed release writes
+      // nothing (the park stands) and never rewrites the landed report.
+      runtime.releasePeakParks?.(ref);
       return { ok: true, data: outcome.report } satisfies MergeSuccess;
     }
     if (outcome.kind === "dry-run") {

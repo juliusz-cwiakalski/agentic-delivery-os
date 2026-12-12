@@ -307,6 +307,7 @@ import {
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   renderLogLine,
   renewDispatchLease,
@@ -4769,6 +4770,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
       }),
+      // GH-495 DEC-06: one typed queue act after a `merged` outcome releases the
+      // landed ref's standing `peak-window` park only; an `owner-hold` or
+      // `liveness-stall` park is left byte-unchanged and a refused write lands
+      // nothing, so the report is never rewritten.
+      releasePeakParks: (changeRef: string) =>
+        releaseLandedPeakParks(store, {
+          ref: changeRef,
+          nowIso: nowIso(),
+          fenceToken: newFenceToken(),
+        }).ok,
     };
 
     const closeoutBase = createCloseoutComposition({

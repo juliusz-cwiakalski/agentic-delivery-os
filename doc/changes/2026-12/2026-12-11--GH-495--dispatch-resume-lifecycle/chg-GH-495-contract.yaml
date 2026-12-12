@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-495"
-revision: 34
-generatedBy: "contract set@0.1.0"
+revision: 35
+generatedBy: "contract revise@0.1.0"
 title: "Dispatch/resume lifecycle: a recorded lane worktree survives a dead CLI, the park-edge stop stays inside its lane, a dead-session park is clean, and landing releases the park"
 kind: "fix"
 milestone: "M6: Efficient change delivery"
@@ -239,6 +239,7 @@ work:
         - "packages/cli/src/commands/merge.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/merge-production-composition.test.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add one queue-family act in `packages/core/src/app/queue.ts` that reads the latest parks of a ref, filters to `cause === \"peak-window\"`, and appends the operator release transition for each one still occupying it, under one fence, returning how many it released and appending nothing when none stands; an `owner-hold` or `liveness-stall` park of another ref is left byte-unchanged and is never released here. Export it from `packages/core/src/app/index.ts` and `packages/core/src/index.ts`. Observable: over a real store, one call releases a seeded standing peak-window park, a second call appends nothing, a separate ref carrying a standing owner-hold park is byte-unchanged, and the released record evaluates as no park."
@@ -246,7 +247,10 @@ work:
         - id: "PH-04-S02"
           action: "Give the merge command runtime in `packages/cli/src/commands/merge.ts` one optional release act and call it only after a `merged` outcome, and compose it in the merge runtime builder in `packages/cli/src/production.ts` (the `const merge = { readConfig, createPorts }` object that production hands the edge as `EdgeOptions.merge`) over the store; the edge only passes that runtime to `createMergeCommandDefinition`, so it needs no change. Then extend `tests/behaviour/merge-production-composition.test.ts` covering the released peak-window park, the admitted later resume, a second ref carrying an owner-hold (or liveness-stall) park, left byte-unchanged, and the dry-run, refused and no-park paths writing nothing. Observable: the merged path shows one released peak-window record and a later admission is not `dispatch.resume-parked`; the separate ref's owner-hold park is byte-unchanged; the other three paths show the record set unchanged."
           verify: [{cite: "merge-landing"}]
-      verify: [{cite: "typecheck"}, {cite: "merge-composition"}, {cite: "merge-landing"}]
+        - id: "PH-04-S03"
+          action: "Add the one allowance row `\"releaseLandedPeakParks\"` to the `\"core/src/app/queue.ts\"` list in `tests/structure/content-inventory.test.ts`, before `\"releaseQueueLease\"`, so the census allows the executable export PH-04-S01 adds; no other allowance row and no test logic changes. Observable: the `census` command exits 0 with the new row present and the remaining three census suites unchanged."
+          verify: [{cite: "census"}]
+      verify: [{cite: "typecheck"}, {cite: "merge-composition"}, {cite: "merge-landing"}, {cite: "census"}]
       dependsOn: ["PH-01"]
       handover:
         required: false

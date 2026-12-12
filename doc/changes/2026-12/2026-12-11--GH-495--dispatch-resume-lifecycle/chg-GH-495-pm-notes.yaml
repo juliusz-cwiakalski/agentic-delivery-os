@@ -380,3 +380,20 @@ notes:
       landed in quiet windows (load below 7, free fence pre-checked).
     type: retro
     date: "2026-12-12"
+  - text: >-
+      PH-03 phase commit 405169b2734c02b756b853cc207685d6728002d2, subject
+      `feat(GH-495): update doc/changes/...`, produced by the primitive's
+      template form. `jaiship commit GH-495 --from-phase PH-03` refused
+      `commit.commitlint-failed`: the derived subject `chore(GH-495): Classify a
+      dead-session park as a clean park; AC-05: ...` is sentence-case, which
+      `@commitlint/config-conventional`'s `subject-case` forbids, while the
+      phase-title rule requires a capitalized first word — the same
+      contradiction PH-01, PH-02 and GH-473 recorded. The phase landed through
+      `jaiship commit GH-495 --phase delivery` (messageSource `template`,
+      `atomic: true`, only this pm-notes file staged, the ledger transition
+      `delivery/noOp: true`), after one `commit.atomic-abort` /
+      `state.lock.busy` refusal that rolled back cleanly. This note is left for
+      the next phase commit to carry, as PH-01's and PH-02's follow-up notes
+      were.
+    type: retro
+    date: "2026-12-12"

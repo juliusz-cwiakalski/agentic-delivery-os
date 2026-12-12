@@ -349,6 +349,7 @@ export {
   readRuntimeInstance,
   reconcileQueueEntries,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   removeQueueDependency,
   removeQueueEntry,

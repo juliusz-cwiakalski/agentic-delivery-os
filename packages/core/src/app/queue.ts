@@ -118,6 +118,7 @@ import {
   type QueueLeaseConflict,
 } from "../domain/queue-lease.js";
 import {
+  activeParkRecords,
   clearObservedRecord,
   conditionTypeForCause,
   createParkRecord,
@@ -3025,6 +3026,86 @@ export const recoverQueueParks = (
       ok: true,
       value: { recovered, stuck, evaluations: pass.evaluations, records: pass.records },
     };
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+/** The outcome of the landed-ref park release (GH-495 DEC-06). */
+export type QueueLandedParkRelease =
+  | { readonly ok: true; readonly released: number }
+  | QueueIntentFailure;
+
+/**
+ * Release a landed ref's standing `peak-window` parks (GH-495 DEC-06).
+ *
+ * One typed recorded act at the merge command edge: read the ref's occupying
+ * parks, keep only the `peak-window` cause, and append the operator release
+ * transition for each under one fence, returning how many it released. The
+ * occupancy fold is the delivered one (`activeParkRecords`), so a
+ * `clear-observed` marker still stands and is released with its episode fields
+ * intact. An `owner-hold` or `liveness-stall` park is never released here, a
+ * ref with no standing `peak-window` park appends nothing, and a second call
+ * finds no occupancy and is a no-op. A released record evaluates as no park, so
+ * the delivered dispatch admission no longer refuses `dispatch.resume-parked`.
+ */
+export const releaseLandedPeakParks = (
+  store: StateStorePort,
+  request: { readonly ref: string; readonly nowIso: string; readonly fenceToken: string },
+): QueueLandedParkRelease => {
+  const read = readQueueParks(store);
+  if (!read.ok) {
+    return stateFailureOf({
+      ...read,
+      kind: "state",
+      consequence: "not_landed",
+      location: { path: store.identity.stateDirectory },
+    });
+  }
+  const standing = activeParkRecords(read.records).filter(
+    (park) => park.ref === request.ref && park.cause === "peak-window",
+  );
+  if (standing.length === 0) return { ok: true, released: 0 };
+  const acquired = store.acquireFence(request.fenceToken);
+  if (!acquired.ok) return stateFailureOf(acquired.error);
+  try {
+    // Re-resolve under the fence: a concurrent writer may have released the
+    // park between the pre-check read and the acquisition.
+    const reread = readQueueParks(store);
+    if (!reread.ok) {
+      return stateFailureOf({
+        ...reread,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const occupied = activeParkRecords(reread.records).filter(
+      (park) => park.ref === request.ref && park.cause === "peak-window",
+    );
+    if (occupied.length === 0) return { ok: true, released: 0 };
+    const appended = appendLeaseRecords(
+      store,
+      acquired.value.handle,
+      occupied.map((park) => ({
+        kind: QUEUE_PARK_RECORD_KIND,
+        recordKey: queueParkRecordKey(park.ref),
+        payload: releasedParkRecord(park, { nowIso: request.nowIso }) as unknown as StateJsonValue,
+      })),
+    );
+    if (!appended.ok) {
+      // The append helper reports only state failures here; any other shape is
+      // still a write that did not land.
+      if (appended.kind === "state") return appended;
+      return {
+        ok: false,
+        kind: "state",
+        code: "state.write.failed",
+        location: { path: store.identity.stateDirectory },
+        reason: "unreadable",
+      };
+    }
+    return { ok: true, released: occupied.length };
   } finally {
     store.releaseFence(acquired.value.handle);
   }

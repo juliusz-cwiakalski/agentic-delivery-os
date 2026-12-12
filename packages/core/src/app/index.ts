@@ -389,6 +389,7 @@ export {
   readQueueRemovals,
   reconcileQueueEntries,
   recoverQueueParks,
+  releaseLandedPeakParks,
   releaseQueueLease,
   removeQueueDependency,
   removeQueueEntry,
