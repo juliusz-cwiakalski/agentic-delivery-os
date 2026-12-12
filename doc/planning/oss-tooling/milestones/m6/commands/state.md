@@ -203,7 +203,9 @@ reference.
 A landed repair is success data (the file, the outcome, the preserved-values
 marker and the commit SHA). A migration is success data (the mapping, one commit
 after the backup SHA, the written files and the byte count; `--dry-run` returns
-the mapping with zero bytes). An apply is success data (the operation count, the
+the mapping with zero bytes). The migrate envelope is `arm: "change"`,
+`verb: "migrate"`, `dryRun`, and either the mapping it would write (dry run) or
+the landed report. An apply is success data (the operation count, the
 event count, the commit SHA, the revision and the allocated identifiers). A
 verify is success data (the store path, the record count and the verification
 classes), and a torn ledger is the `state.store.torn` refusal with the record

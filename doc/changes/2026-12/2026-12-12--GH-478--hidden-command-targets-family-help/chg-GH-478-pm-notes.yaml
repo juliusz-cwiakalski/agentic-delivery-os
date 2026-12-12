@@ -114,3 +114,21 @@ notes:
       delivery with a green preflight on the current base.
     type: info
     date: "2026-12-12"
+  - text: >-
+      Fold-defect blocker: the derived phase commit cannot land (2026-12-12).
+      PH-01 executed correctly (only packages/cli/src/help.ts changed, typecheck
+      and the help suite green; steps PH-01-S01/S02 recorded) but `jaiship
+      commit GH-478 --from-phase PH-01` was refused deterministically with
+      `commit.commitlint-failed` (`subject must not be sentence-case`). The lint
+      requires a phase title to start with a capitalised verb, while the phase
+      commit derives the subject as `type(ref): <title>` verbatim, which
+      commitlint rejects; the two rules conflict on every phase of this change.
+      No commitlint weakening, hand-composed message, contract edit or raw git
+      staging was done. The phase work is on the branch inside the two step
+      commits, and the change-folder artifacts (pm-notes and readiness-review)
+      landed through the primitive with `jaiship commit GH-478 --phase
+      delivery` (commit a86855daa, `feat(GH-478): update <change folder>`), the
+      same artifact shape the delivered GH-496 lane used. This is recorded as a
+      tooling defect for a follow-up ticket; it is not absorbed here.
+    type: blocker
+    date: "2026-12-12"

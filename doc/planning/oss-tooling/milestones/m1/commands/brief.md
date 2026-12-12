@@ -10,6 +10,7 @@ Status: M1-S6 shipped (GH-228). Example values are illustrative unless stated.
 
 ```
 <binary> brief [--json]
+<binary> brief change <ref>
 ```
 
 ## DESCRIPTION
@@ -36,6 +37,21 @@ sections plus `typed-questions`, `gate-sla-states`, `lane-queue-engine`), `ancho
 (`ready-to-merge`, `owner-gate-ages`), `placeholders[]` (exactly three
 entries, each naming capability, owning story, and `not-delivered`), and
 `truncation[]` (one marker per omitted surface or anchor group).
+
+## `brief change`
+
+`<binary> brief change <ref>` renders the PM brief for one change as its state
+plus its typed open items. The only positional is the change reference; no flag
+is required beyond the ref, and the global `--json`, `--verbose` and `--pretty`
+flags are accepted. It reads no ledger: it projects the stored contract, the
+typed open-items store, the last confirmed handover and the folded state.
+
+Envelope `data`: `schemaVersion`, `changeRef`, `title`, `revision`, `state`,
+`openItems[]`, `flags[]` (each with its add-ons), `decisions[]`, `handover`
+(`present` with `phase`, `done` and `deviations`, or `absent`), `missing[]`, and
+the optional `readTelemetry`. A missing or unreadable contract or open-items
+store is a classified `change` error; an absent open-items file is a
+verified-empty document.
 
 ## EXIT STATUS
 
