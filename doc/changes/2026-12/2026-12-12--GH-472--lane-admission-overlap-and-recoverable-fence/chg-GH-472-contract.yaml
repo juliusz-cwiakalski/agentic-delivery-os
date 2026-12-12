@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 4
-generatedBy: "contract add@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
 milestone: "M6: Efficient change delivery"
@@ -136,7 +136,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Recover a stale state fence at acquire and through the CLI"
+      title: "Release a stale state fence at acquire and through the CLI"
       goal: "A ledger writer recovers a holderless stale fence inside its bounded acquire, and an operator can read and recover the same fence through the state family, without any path stealing a live fence."
       criteria: ["AC-01", "AC-02"]
       paths:
@@ -176,7 +176,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Admit lanes by declared-path overlap and scope the sync budget per ref"
+      title: "Gate lanes by declared-path overlap and scope the sync budget per ref"
       goal: "The lane claim admits a ref whose declared scope is disjoint from every live lane, refuses an overlapping ref with the shared paths, keeps a live repo-exclusive lease serial, and consults only the requesting ref's sync history."
       criteria: ["AC-03", "AC-04"]
       paths:
@@ -218,7 +218,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Clean a failed dispatch's worktree and reconcile orphan leases"
+      title: "Remediate a failed dispatch's worktree and reconcile orphan leases"
       goal: "A dispatch that fails after provisioning removes the fresh worktree it created and a retry can proceed, and a lease whose ref has no queue entry is released through the queue family."
       criteria: ["AC-05", "AC-06"]
       paths:
