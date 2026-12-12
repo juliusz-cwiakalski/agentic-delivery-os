@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-472"
-revision: 5
+revision: 6
 generatedBy: "contract set@0.1.0"
 title: "Lane admission by declared-path overlap, and a short recoverable state fence"
 kind: "behavior-change"
@@ -50,9 +50,9 @@ criteria:
   - {id: "AC-07", type: "example", statement: "Given the delivered behavior, the current-truth specification pages and the state and queue command reference pages state acquire-time stale recovery plus the fence verbs, declared-path overlap admission with the retained repo-exclusive serialization and the retained cap for a claim with no scope reader, the per-requesting-ref sync budget, the failed-dispatch worktree cleanup and the orphan-lease reconcile. No page states that any live lane's consumed sync refuses another ref, or that the numeric lane cap alone serializes disjoint lanes."}
 facts:
   - {id: "VFACT-01", statement: "acquireFence waits with jitter to a bound and has no stale recovery.",
-     check: {kind: "read", target: "packages/core/src/state/index.ts#acquireFence", observed: "acquireFence (lines 1259-1315) resolves boundMs = options.fenceWaitMs ?? DEFAULT_FENCE_WAIT_MS (1400) and maxAttempts = DEFAULT_FENCE_ATTEMPTS (40) or a bounded override, sleeps FENCE_RETRY_BASE_MS (25 ms) plus fenceJitter (0-10 ms) through edge.sleep, and returns state.lock.busy with attempts and bound after the bound. On a held lock it never examines staleness and never removes the fence."}}
+     check: {kind: "read", target: "packages/core/src/state/index.ts", observed: "acquireFence (lines 1259-1315) resolves boundMs = options.fenceWaitMs ?? DEFAULT_FENCE_WAIT_MS (1400) and maxAttempts = DEFAULT_FENCE_ATTEMPTS (40) or a bounded override, sleeps FENCE_RETRY_BASE_MS (25 ms) plus fenceJitter (0-10 ms) through edge.sleep, and returns state.lock.busy with attempts and bound after the bound. On a held lock it never examines staleness and never removes the fence."}}
   - {id: "VFACT-02", statement: "recoverFence exists but refuses an absent or live fence.",
-     check: {kind: "read", target: "packages/core/src/state/index.ts#recoverFence", observed: "recoverFence (lines 1345-1365) calls lockState() and refuses state.lock.busy when !lock.held || !lock.stale; only a held and stale fence is removed, then activeHandles.clear() runs and the report carries staleToken, recoveredAtMs and path."}}
+     check: {kind: "read", target: "packages/core/src/state/index.ts", observed: "recoverFence (lines 1345-1365) calls lockState() and refuses state.lock.busy when !lock.held || !lock.stale; only a held and stale fence is removed, then activeHandles.clear() runs and the report carries staleToken, recoveredAtMs and path."}}
   - {id: "VFACT-03", statement: "The stale window is 30 seconds and is injected.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#DEFAULT_STALE_FENCE_MS", observed: "DEFAULT_STALE_FENCE_MS = 30_000 at line 301; createStateStore resolves staleFenceMs = options.staleFenceMs ?? DEFAULT_STALE_FENCE_MS at line 577, and lockState marks a fence stale when acquiredAtMs is not finite or edge.now() - acquiredAtMs > staleFenceMs."}}
   - {id: "VFACT-04", statement: "The coordinator already performs one recovery and one retry.",
