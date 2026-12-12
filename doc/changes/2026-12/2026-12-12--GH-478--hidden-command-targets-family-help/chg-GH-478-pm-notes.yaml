@@ -170,3 +170,21 @@ notes:
       PH-03` is refused by the recorded commitlint/phase-title defect.
     type: info
     date: "2026-12-12"
+  - text: >-
+      PH-04 (doc-syncer): reconciled the specification and shipped the release
+      changeset (2026-12-12). doc/spec/features/feature-agents-and-commands.md
+      updates the four help-coverage rows (check, component, fixture, CI) to
+      name the additive `targets` inventory, the declared-option-token rule,
+      the failing condition (unknown family; phrase absent from the exact
+      one-segment family help or the resolved page; a `requires` token that is
+      not a declared option) and the M1/M2/M4/M6 page roots, with no identity
+      count moved. `.changeset/gh-478-hidden-command-targets-help.md` lists the
+      five fixed-group packages at minor with current-state prose. Verified:
+      `bun test tests/checks/doc-conformance.test.ts` 76 pass, 0 fail; `bun
+      test tests/checks/changeset-precheck.test.ts` 13 pass, 0 fail; `bash
+      scripts/.tests/test-doc-distribution.sh` no drift. Steps PH-04-S01
+      (e672f1681) and PH-04-S02 (8e4a76b52) landed; the phase artifact commit
+      is b165ff610. PH-04 declares no handover. This entry closes review
+      finding RFIND-08 (the missing per-phase DoD evidence for PH-04).
+    type: info
+    date: "2026-12-12"
