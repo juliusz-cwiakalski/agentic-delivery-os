@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-493"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "A definite landing refusal stays re-mergeable, an unverified landing re-lands through --reland, and the convergence replay reads by identity"
 kind: "fix"
@@ -13,6 +13,7 @@ goal:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
     - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
+    - "doc/spec/nonfunctional.md"
   scope:
     in:
       - "Parse the gh CLI --include status block on a non-zero child exit so a definite 4xx status and body reach the merge adapter instead of a thrown transport error."
@@ -283,6 +284,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
         - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
         - {path: ".changeset/gh-493-merge-reland-convergence-replay-minor.md", edit: "add"}
+        - "doc/spec/nonfunctional.md"
       steps:
         - id: "PH-05-S01"
           action: "Reconcile the merge page and the merge command reference: the definite-versus-indeterminate landing classification, the --reland operation with its clean abort, the transaction deliveryRequest identity, the replay identity ladder and the declared 20-entry fallback, and the unchanged one-landing-call rule."
@@ -296,6 +298,7 @@ work:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
             - "doc/spec/features/feature-state-layer.md"
+            - "doc/spec/nonfunctional.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-05-S03"
           action: "Add the lockstep minor changeset naming core, adapters and cli at minor."
