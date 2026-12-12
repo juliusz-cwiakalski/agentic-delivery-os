@@ -521,6 +521,10 @@ export type MergeRequestRefusalReason = (typeof MERGE_REQUEST_REFUSAL_REASONS)[n
  * the normalized result still violates a rule the normalization does not repair
  * (a single trailing full stop, an emptied description). No title bytes and no
  * title-derived count ride with it.
+ *
+ * GH-496: a declared `squash.commitTitle` or `deliveryRequest.title` must read
+ * `unchanged` through the landing header evaluator, or the merge refuses this
+ * identity with `residual-non-conforming`; a declared value is never normalized.
  */
 export const MERGE_LANDING_SUBJECT_REFUSAL_REASONS = [
   "prefix-over-budget",

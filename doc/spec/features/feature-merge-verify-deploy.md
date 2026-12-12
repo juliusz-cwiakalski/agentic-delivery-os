@@ -96,15 +96,19 @@ title that differs from a declared `deliveryRequest.title` after the landing
 subject's own whitespace normalization refuses `merge.landing-metadata-divergent`
 with the closed reason `title-mismatch`; the refusal rewrites no request record,
 and the correction is to rewrite the title from the contract or revise the
-contract first. A declared `squash.commitTitle` is validated through the same
-landing header evaluator as any subject; a title that cannot be reduced to a
-conforming header refuses `merge.landing-subject-unusable` with one of its three
-closed reasons (`prefix-over-budget`, `description-unfittable`,
-`residual-non-conforming`). Every one of these refusals precedes the landing
-call, with zero landing calls, no transaction record, and no waiver record
-beyond any waiver the run itself declared; a reason token is validated before it
-is rendered as `contract-reason=` or `metadata-reason=`, so no title byte or
-title-derived count reaches any output.
+contract first. A declared `squash.commitTitle` and a declared
+`deliveryRequest.title` must read `unchanged` through the same landing header
+evaluator as any subject; a value the evaluator would normalize, fall back from,
+or refuse makes the merge refuse `merge.landing-subject-unusable` with
+`residual-non-conforming`, so every declared source lands byte-identically and
+is never rewritten. The evaluator's other two closed reasons
+(`prefix-over-budget`, `description-unfittable`) remain the refusals for a value
+it cannot reduce at all; the compatibility path's provider-asserted subject keeps
+today's normalization and fallback. Every one of these refusals precedes the
+landing call, with zero landing calls, no transaction record, and no waiver
+record beyond any waiver the run itself declared; a reason token is validated
+before it is rendered as `contract-reason=` or `metadata-reason=`, so no title
+byte or title-derived count reaches any output.
 
 On the compatibility path the subject is decided from the delivery request's
 provider-asserted title against the repository's Conventional Commit header
