@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 9
+revision: 10
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -332,6 +332,8 @@ work:
       goal: "The state-layer, resident-daemon, nonfunctional and state-command pages and the register and index state the delivered shard layout, per-shard sequence, chain, fence, snapshot and group commit, the archive seal bound and manifest, the archive-verifying verify, the restore and the split without over-claiming, the scope boundaries are proven untouched, and the release changeset lands."
       criteria: ["AC-08", "AC-15", "AC-16"]
       paths:
+        - {path: "doc/decisions/00-register.md", access: "read"}
+        - {path: "doc/decisions/00-index.md", access: "read"}
         - "doc/spec/features/feature-state-layer.md"
         - "doc/spec/features/feature-resident-daemon.md"
         - "doc/spec/nonfunctional.md"
