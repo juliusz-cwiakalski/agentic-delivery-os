@@ -65,6 +65,7 @@ describe("TC-CARD-001 the light-card rule holds only for a typed block or comple
     expect(CAPSULE_PAYLOAD_FIELDS["contract.written"].optional).toEqual([
       "allocations",
       "aliases",
+      "deliveryMetadata",
       "storedIds",
     ]);
     expect(CAPSULE_PAYLOAD_FIELDS["contract.written"].required).not.toContain("role");

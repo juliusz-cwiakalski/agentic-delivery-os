@@ -142,7 +142,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "contract.written": {
     required: ["revision", "sections", "reason", "throughCommand"],
-    optional: ["allocations", "aliases", "storedIds"],
+    optional: ["allocations", "aliases", "deliveryMetadata", "storedIds"],
   },
   // GH-436 appends the two v3 payload shapes (DEC-12). `step.done` records the
   // step and its phase; the handover reference names the one committed file.
@@ -489,6 +489,12 @@ export type CapsuleContractWrittenPayload = {
   readonly sections: readonly string[];
   readonly reason: string;
   readonly throughCommand: string;
+  /**
+   * Whether the creation write declared the delivery metadata (GH-496): a
+   * contract created after this change records `declared`; an earlier contract
+   * carries no marker and stays valid.
+   */
+  readonly deliveryMetadata?: "declared";
   /**
    * The identifiers this revision adds to the change's history (S-3, NFR-12,
    * RSK-4, T-3): the revision's stored identifiers minus the ones this event's

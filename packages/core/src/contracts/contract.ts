@@ -7,6 +7,7 @@
  * stored form is a declared set of rules the lint composes in a later phase.
  */
 
+import type { CommitType } from "./commit.js";
 import type { ContextBundleRole, ContextBundleSection } from "./context-bundle.js";
 
 /** The contract document schema name: the stable part of its identity (DM-1). */
@@ -46,6 +47,9 @@ export const CONTRACT_HEADER_KEYS = [
   "generatedBy",
   "title",
   "kind",
+  "changeType",
+  "deliveryRequest",
+  "squash",
   "milestone",
 ] as const;
 
@@ -74,6 +78,30 @@ export const CONTRACT_KINDS = [
 
 /** One declared change kind. */
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
+
+/**
+ * The declared delivery change type: the conventional-commit vocabulary
+ * `COMMIT_TYPES` reused once, never a second list (GH-496).
+ */
+export type ContractChangeType = CommitType;
+
+/** The pull-request title and description the contract declares once (GH-496). */
+export type ContractDeliveryRequest = {
+  readonly title: string;
+  readonly description: string;
+};
+
+/** The squash landing title and message the contract declares once (GH-496). */
+export type ContractSquash = {
+  readonly commitTitle: string;
+  readonly commitMessage: string;
+};
+
+/** The delivery-request title bound: 100 UTF-16 code units (GH-496). */
+export const CONTRACT_DELIVERY_TITLE_MAX = 100 as const;
+
+/** The description and squash-message bound: 16 384 UTF-16 code units (GH-496). */
+export const CONTRACT_DELIVERY_TEXT_MAX = 16_384 as const;
 
 /** The eight enumerated flags (DM-2, Appendix B). */
 export const CONTRACT_FLAGS = [
@@ -412,6 +440,9 @@ export type ContractDocument = {
   readonly generatedBy: string;
   readonly title: string;
   readonly kind: ContractKind;
+  readonly changeType?: ContractChangeType;
+  readonly deliveryRequest?: ContractDeliveryRequest;
+  readonly squash?: ContractSquash;
   readonly milestone?: string;
   readonly goal: ContractGoal;
   readonly criteria: readonly ContractCriterion[];

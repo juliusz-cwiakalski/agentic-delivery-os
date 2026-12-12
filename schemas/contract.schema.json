@@ -27,6 +27,9 @@
     "generatedBy": { "$ref": "#/$defs/line" },
     "title": { "$ref": "#/$defs/line" },
     "kind": { "$ref": "#/$defs/kind" },
+    "changeType": { "$ref": "#/$defs/changeType" },
+    "deliveryRequest": { "$ref": "#/$defs/deliveryRequest" },
+    "squash": { "$ref": "#/$defs/squash" },
     "milestone": { "type": "string", "minLength": 1 },
     "goal": { "$ref": "#/$defs/goal" },
     "criteria": {
@@ -48,6 +51,10 @@
       "items": { "$ref": "#/$defs/note" }
     }
   },
+  "dependentRequired": {
+    "deliveryRequest": ["changeType"],
+    "squash": ["deliveryRequest"]
+  },
   "$defs": {
     "line": {
       "type": "string",
@@ -60,6 +67,60 @@
     },
     "kind": {
       "enum": ["fix", "feature", "refactor", "behavior-change", "docs", "infra"]
+    },
+    "changeType": {
+      "description": "The conventional-commit change type, the COMMIT_TYPES vocabulary reused once (GH-496).",
+      "enum": [
+        "feat",
+        "fix",
+        "docs",
+        "chore",
+        "test",
+        "refactor",
+        "perf",
+        "build",
+        "ci",
+        "style",
+        "revert"
+      ]
+    },
+    "deliveryRequest": {
+      "description": "The exact pull-request title and description, bounded and non-empty (GH-496).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "description"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[^\\n]*$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      }
+    },
+    "squash": {
+      "description": "The squash landing title and message, bounded and non-empty (GH-496).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commitTitle", "commitMessage"],
+      "properties": {
+        "commitTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[^\\n]*$"
+        },
+        "commitMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      }
     },
     "flag": {
       "enum": [

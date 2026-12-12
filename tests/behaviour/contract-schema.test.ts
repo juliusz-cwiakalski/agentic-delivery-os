@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { parseDocument, stringify } from "yaml";
 import {
   CONTRACT_DEFAULT_EXECUTOR,
+  CONTRACT_DELIVERY_TEXT_MAX,
+  CONTRACT_DELIVERY_TITLE_MAX,
   CONTRACT_MAX_BYTES,
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
   type ContractYamlPort,
@@ -117,6 +119,115 @@ describe("TC-CONTRACT-001 one header and exactly seven typed sections", () => {
     if (!reparsed.ok) return;
     expect(emitContractDocument(reparsed.document)).toBe(emitted);
     expect(reparsed.document).toEqual(document);
+  });
+});
+
+describe("TC-CONTRACT-001 the optional delivery header keys", () => {
+  const withMetadata = (): string =>
+    withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = {
+        title: "feat(GH-999): the fixture change",
+        description: "The fixture declares its delivery request once.",
+      };
+      value.squash = {
+        commitTitle: "feat(GH-999): the fixture change",
+        commitMessage: "The fixture lands with its declared squash message.",
+      };
+    });
+
+  test("the declared bounds are 100 and 16 384 UTF-16 code units", () => {
+    expect(CONTRACT_DELIVERY_TITLE_MAX).toBe(100);
+    expect(CONTRACT_DELIVERY_TEXT_MAX).toBe(16_384);
+  });
+
+  test("the three keys parse in their declared position and re-emit byte-identically", () => {
+    const result = parseContractDocument(withMetadata(), port, { milestone: { required: false } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.changeType).toBe("feat");
+    expect(result.document.deliveryRequest).toEqual({
+      title: "feat(GH-999): the fixture change",
+      description: "The fixture declares its delivery request once.",
+    });
+    expect(result.document.squash).toEqual({
+      commitTitle: "feat(GH-999): the fixture change",
+      commitMessage: "The fixture lands with its declared squash message.",
+    });
+    const emitted = emitContractDocument(result.document);
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+    const positions = ["kind:", "changeType:", "deliveryRequest:", "squash:", "milestone:"].map(
+      (token) => emitted.indexOf(`\n${token}`),
+    );
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    expect(positions.every((position) => position > 0)).toBe(true);
+  });
+
+  test("the nested objects stay closed and name the undeclared field", () => {
+    const delivery = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = {
+        title: "feat(GH-999): closed",
+        description: "The nested object is closed.",
+        extra: "undeclared",
+      };
+    });
+    expect(failuresOf(delivery)).toContain("deliveryRequest.extra");
+    const squash = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = { title: "feat(GH-999): closed", description: "closed" };
+      value.squash = { commitTitle: "feat(GH-999): closed", commitMessage: "closed", extra: "x" };
+    });
+    expect(failuresOf(squash)).toContain("squash.extra");
+  });
+
+  test("the dependency pair holds at read: squash requires deliveryRequest, deliveryRequest requires changeType", () => {
+    const squashOnly = withEdit((value) => {
+      value.squash = { commitTitle: "feat(GH-999): squash", commitMessage: "landed" };
+    });
+    expect(failuresOf(squashOnly)).toContain("squash");
+    const requestOnly = withEdit((value) => {
+      value.deliveryRequest = { title: "feat(GH-999): request", description: "request" };
+    });
+    expect(failuresOf(requestOnly)).toContain("changeType");
+  });
+
+  test("the bounds and the non-empty rule are enforced by field", () => {
+    const longTitle = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = { title: "x".repeat(101), description: "description" };
+    });
+    expect(failuresOf(longTitle)).toContain("deliveryRequest.title");
+    const longDescription = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = { title: "feat(GH-999): long", description: "x".repeat(16_385) };
+    });
+    expect(failuresOf(longDescription)).toContain("deliveryRequest.description");
+    const emptyDescription = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = { title: "feat(GH-999): empty", description: "" };
+    });
+    expect(failuresOf(emptyDescription)).toContain("deliveryRequest.description");
+    const emptyMessage = withEdit((value) => {
+      value.changeType = "feat";
+      value.deliveryRequest = { title: "feat(GH-999): empty", description: "description" };
+      value.squash = { commitTitle: "feat(GH-999): empty", commitMessage: "" };
+    });
+    expect(failuresOf(emptyMessage)).toContain("squash.commitMessage");
+  });
+
+  test("an unknown change type is refused with change.schema.invalid naming the field", () => {
+    const unknown = withEdit((value) => {
+      value.changeType = "ship-it";
+      value.deliveryRequest = { title: "feat(GH-999): unknown", description: "description" };
+    });
+    const result = parseContractDocument(unknown, port, { milestone: { required: false } });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.some((failure) => failure.field === "changeType")).toBe(true);
   });
 });
 

@@ -7,15 +7,17 @@
  * value is validated once at the edge and passed inward typed.
  */
 import {
+  COMMIT_TYPES,
   CONTEXT_BUNDLE_CONTEXT_FOR_KEYS,
   CONTEXT_BUNDLE_ROLES,
   CONTEXT_BUNDLE_SECTION_ORDER,
-  type ContextBundleSection,
   CONTRACT_ACCESS_VALUES,
   CONTRACT_COMMAND_ORIGINS,
   CONTRACT_DEFAULT_ACCESS,
   CONTRACT_DEFAULT_EDIT,
   CONTRACT_DEFAULT_EXECUTOR,
+  CONTRACT_DELIVERY_TEXT_MAX,
+  CONTRACT_DELIVERY_TITLE_MAX,
   CONTRACT_EDIT_VALUES,
   CONTRACT_EXECUTORS,
   CONTRACT_FACT_CHECK_KINDS,
@@ -27,7 +29,9 @@ import {
   CONTRACT_REQUIRED_HEADER_KEYS,
   CONTRACT_SCHEMA_ID,
   CONTRACT_SECTIONS,
+  type ContextBundleSection,
   type ContractAccess,
+  type ContractChangeType,
   type ContractCommandDefinition,
   type ContractCommandOrigin,
   type ContractCommandSlot,
@@ -36,6 +40,7 @@ import {
   type ContractContextForRole,
   type ContractCriterion,
   type ContractCriterionVector,
+  type ContractDeliveryRequest,
   type ContractDocument,
   type ContractEdit,
   type ContractExecutor,
@@ -55,6 +60,7 @@ import {
   type ContractProofTest,
   type ContractRemovedFlag,
   type ContractRisk,
+  type ContractSquash,
   type ContractWorkPhase,
   type ContractWorkStep,
 } from "#contracts";
@@ -390,30 +396,111 @@ const validateMilestone = (
   return value;
 };
 
-/** Reject a resolved document whose command citations do not bind (compact rule 3). */
-const validateCommandBindings = (
-  definitions: readonly ContractCommandDefinition[],
-  slots: readonly ContractCommandSlot[],
-  validator: ContractValidator,
+/** A one-line header value bounded in UTF-16 code units (GH-496). */
+const boundedLine = (
+  value: unknown,
   field: string,
-): void => {
-  const defined = new Set<string>();
-  for (const [index, definition] of definitions.entries()) {
-    if (defined.has(definition.name)) {
-      validator.failures.push(
-        invalid(`work.commands[${String(index)}].name`, "a command is defined twice"),
-      );
-    }
-    defined.add(definition.name);
+  max: number,
+  validator: ContractValidator,
+): string | undefined => {
+  const text = validator.line(value, field);
+  if (text === undefined) return undefined;
+  if (text.length > max) {
+    return validator.fail(field, `at most ${String(max)} UTF-16 code units`);
   }
-  for (const [index, slot] of slots.entries()) {
-    if (slot.kind === "cite" && !defined.has(slot.name)) {
-      validator.failures.push(
-        refUnresolved(`${field}[${String(index)}].cite`, "the citation resolves to nothing"),
-      );
-    }
-  }
+  return text;
 };
+
+/** A non-empty text header value bounded in UTF-16 code units (GH-496). */
+const boundedText = (
+  value: unknown,
+  field: string,
+  max: number,
+  validator: ContractValidator,
+): string | undefined => {
+  const text = validator.text(value, field);
+  if (text === undefined) return undefined;
+  if (text.length > max) {
+    return validator.fail(field, `at most ${String(max)} UTF-16 code units`);
+  }
+  return text;
+};
+
+/** Parse the optional `deliveryRequest` header pair (GH-496). */
+const parseDeliveryRequest = (
+  record: Record<string, unknown>,
+  validator: ContractValidator,
+): ContractDeliveryRequest | undefined => {
+  if (!("deliveryRequest" in record)) return undefined;
+  const deliveryRequest = validator.object(record.deliveryRequest, "deliveryRequest", [
+    "title",
+    "description",
+  ]);
+  if (deliveryRequest === undefined) return undefined;
+  const title = boundedLine(
+    deliveryRequest.title,
+    "deliveryRequest.title",
+    CONTRACT_DELIVERY_TITLE_MAX,
+    validator,
+  );
+  const description = boundedText(
+    deliveryRequest.description,
+    "deliveryRequest.description",
+    CONTRACT_DELIVERY_TEXT_MAX,
+    validator,
+  );
+  if (title === undefined || description === undefined) return undefined;
+  return { title, description };
+};
+
+/** Parse the optional `squash` landing pair (GH-496). */
+const parseSquash = (
+  record: Record<string, unknown>,
+  validator: ContractValidator,
+): ContractSquash | undefined => {
+  if (!("squash" in record)) return undefined;
+  const squash = validator.object(record.squash, "squash", ["commitTitle", "commitMessage"]);
+  if (squash === undefined) return undefined;
+  const commitTitle = boundedLine(
+    squash.commitTitle,
+    "squash.commitTitle",
+    CONTRACT_DELIVERY_TITLE_MAX,
+    validator,
+  );
+  const commitMessage = boundedText(
+    squash.commitMessage,
+    "squash.commitMessage",
+    CONTRACT_DELIVERY_TEXT_MAX,
+    validator,
+  );
+  if (commitTitle === undefined || commitMessage === undefined) return undefined;
+  return { commitTitle, commitMessage };
+};
+
+/** Reject a resolved document whose command citations do not bind (compact rule 3). */ const validateCommandBindings =
+  (
+    definitions: readonly ContractCommandDefinition[],
+    slots: readonly ContractCommandSlot[],
+    validator: ContractValidator,
+    field: string,
+  ): void => {
+    const defined = new Set<string>();
+    for (const [index, definition] of definitions.entries()) {
+      if (defined.has(definition.name)) {
+        validator.failures.push(
+          invalid(`work.commands[${String(index)}].name`, "a command is defined twice"),
+        );
+      }
+      defined.add(definition.name);
+    }
+    for (const [index, slot] of slots.entries()) {
+      if (slot.kind === "cite" && !defined.has(slot.name)) {
+        validator.failures.push(
+          refUnresolved(`${field}[${String(index)}].cite`, "the citation resolves to nothing"),
+        );
+      }
+    }
+  };
 
 /**
  * Parse and validate one stored contract. Returns the typed document or the
@@ -463,7 +550,7 @@ export const parseContractValue = (
     parsed.value,
     "<document>",
     [...CONTRACT_REQUIRED_HEADER_KEYS, ...CONTRACT_SECTIONS],
-    ["milestone", "notes"],
+    ["changeType", "deliveryRequest", "squash", "milestone", "notes"],
   );
   if (root === undefined) return { ok: false, failures: validator.failures };
 
@@ -476,6 +563,20 @@ export const parseContractValue = (
   const generatedBy = validator.line(root.generatedBy, "generatedBy");
   const title = validator.line(root.title, "title");
   const kind = validator.oneOf<ContractKind>(root.kind, "kind", CONTRACT_KINDS);
+  const changeType =
+    "changeType" in root
+      ? validator.oneOf<ContractChangeType>(root.changeType, "changeType", COMMIT_TYPES)
+      : undefined;
+  const deliveryRequest = parseDeliveryRequest(root, validator);
+  const squash = parseSquash(root, validator);
+  // The dependency pair the schema declares: deliveryRequest requires
+  // changeType, squash requires deliveryRequest (GH-496).
+  if (deliveryRequest !== undefined && changeType === undefined) {
+    validator.failures.push(invalid("changeType", "deliveryRequest requires changeType"));
+  }
+  if (squash !== undefined && deliveryRequest === undefined) {
+    validator.failures.push(invalid("squash", "squash requires deliveryRequest"));
+  }
   const milestone = validateMilestone(root, options.milestone, validator);
 
   const goal = parseGoal(root.goal, validator);
@@ -539,6 +640,9 @@ export const parseContractValue = (
       generatedBy,
       title,
       kind,
+      ...(changeType === undefined ? {} : { changeType }),
+      ...(deliveryRequest === undefined ? {} : { deliveryRequest }),
+      ...(squash === undefined ? {} : { squash }),
       ...(milestone === undefined ? {} : { milestone }),
       goal,
       criteria,
@@ -1203,6 +1307,19 @@ export const emitContractDocument = (document: ContractDocument): string => {
   out.push(`generatedBy: ${quote(document.generatedBy)}`);
   out.push(`title: ${quote(document.title)}`);
   out.push(`kind: ${quote(document.kind)}`);
+  if (document.changeType !== undefined) {
+    out.push(`changeType: ${quote(document.changeType)}`);
+  }
+  if (document.deliveryRequest !== undefined) {
+    out.push("deliveryRequest:");
+    out.push(`  title: ${quote(document.deliveryRequest.title)}`);
+    out.push(`  description: ${quote(document.deliveryRequest.description)}`);
+  }
+  if (document.squash !== undefined) {
+    out.push("squash:");
+    out.push(`  commitTitle: ${quote(document.squash.commitTitle)}`);
+    out.push(`  commitMessage: ${quote(document.squash.commitMessage)}`);
+  }
   if (document.milestone !== undefined) {
     out.push(
       document.milestone === CONTRACT_MILESTONE_NONE

@@ -8,6 +8,11 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import {
+  COMMIT_TYPES,
+  CONTRACT_DELIVERY_TEXT_MAX,
+  CONTRACT_DELIVERY_TITLE_MAX,
+} from "@delivery-os/core/contracts";
 import { parse as parseYaml } from "yaml";
 
 const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
@@ -31,7 +36,11 @@ const CHECK = "bun run scripts/checks/contract-schema-examples.ts";
 
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
-type SchemaError = { readonly instancePath?: string };
+type SchemaError = {
+  readonly instancePath?: string;
+  readonly keyword?: string;
+  readonly params?: Readonly<Record<string, unknown>>;
+};
 
 const schema = (): Record<string, unknown> =>
   JSON.parse(read(SCHEMA_PATH)) as Record<string, unknown>;
@@ -85,17 +94,46 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
     for (const file of files) {
       const fixture = JSON.parse(read(`${NEGATIVE_DIR}/${file}`)) as {
         readonly expectField: string;
+        readonly expectProperty?: string;
         readonly document: unknown;
       };
       expect(validate(fixture.document), file).toBe(false);
-      const paths = (validate.errors ?? []).map((error: SchemaError) => error.instancePath ?? "");
-      expect(
-        paths.some(
-          (path) => path === fixture.expectField || path.startsWith(`${fixture.expectField}/`),
-        ),
-        file,
-      ).toBe(true);
+      const errors = validate.errors ?? [];
+      const paths = errors.map((error: SchemaError) => error.instancePath ?? "");
+      const fieldMatch = paths.some(
+        (path) => path === fixture.expectField || path.startsWith(`${fixture.expectField}/`),
+      );
+      // The dependency pair is a `dependentRequired` keyword, whose error names
+      // the present property in `params` rather than in its instance path.
+      const propertyMatch =
+        fixture.expectProperty === undefined ||
+        errors.some(
+          (error: SchemaError) =>
+            error.keyword === "dependentRequired" &&
+            error.params?.property === fixture.expectProperty,
+        );
+      expect(fieldMatch || propertyMatch, file).toBe(true);
+      if (fixture.expectProperty !== undefined) expect(propertyMatch, file).toBe(true);
     }
+  });
+
+  test("the delivery metadata schema reuses COMMIT_TYPES and the declared bounds", () => {
+    const document = schema() as {
+      readonly properties: Record<string, { readonly $ref?: string }>;
+      readonly $defs: Record<string, Record<string, unknown>>;
+    };
+    const changeType = document.$defs.changeType as { readonly enum: readonly string[] };
+    expect(changeType.enum).toEqual([...COMMIT_TYPES]);
+    const deliveryRequest = document.$defs.deliveryRequest as {
+      readonly properties: Record<string, { readonly maxLength?: number }>;
+    };
+    expect(deliveryRequest.properties.title?.maxLength).toBe(CONTRACT_DELIVERY_TITLE_MAX);
+    expect(deliveryRequest.properties.description?.maxLength).toBe(CONTRACT_DELIVERY_TEXT_MAX);
+    const squash = document.$defs.squash as {
+      readonly properties: Record<string, { readonly maxLength?: number }>;
+    };
+    expect(squash.properties.commitTitle?.maxLength).toBe(CONTRACT_DELIVERY_TITLE_MAX);
+    expect(squash.properties.commitMessage?.maxLength).toBe(CONTRACT_DELIVERY_TEXT_MAX);
   });
 
   test("the check is named once in package.json check and once in the ts-invariants job", () => {
