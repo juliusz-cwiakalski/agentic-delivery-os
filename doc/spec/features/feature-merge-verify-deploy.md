@@ -136,7 +136,7 @@ left byte-unchanged — so the merge adds no second writer and changes no merge
 authority or policy. A released record evaluates as no park, so a later
 `dispatch resume <ref>` is not refused `dispatch.resume-parked`, and the
 projection emits the `park-edge` only, never a fabricated `resumed`
-([Provider Peak Pausing](feature-peak-pausing.md), [Scheduling Engine](feature-scheduling-engine.md)). The merge transaction's own ports and first-failure gate read are unchanged; the release is one optional act the command performs at its edge.
+([Provider Peak Pausing](feature-peak-pausing.md), [Scheduling Engine](feature-scheduling-engine.md)). The merge transaction's own ports and first-failure gate read are unchanged; the release is one optional act the command performs at its edge. A release that fails to land does not fail the merge: it is disclosed as the bounded warning `merge.park-release-failed: …` on the delivered warning channel, the merge still reports `merged`, the park stands, and the landed report is never rewritten.
 
 The local squash landing and the local rebase-refresh remain declared,
 seam-level-tested git capabilities with no composed caller: nothing in the

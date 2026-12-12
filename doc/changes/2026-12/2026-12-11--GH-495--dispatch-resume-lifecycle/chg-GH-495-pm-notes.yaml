@@ -597,3 +597,19 @@ notes:
       next review round's verdict).
     type: info
     date: "2026-12-12"
+  - text: >-
+      Review remediation docs reconciled (narrow doc-syncer pass). The six pages
+      state the two new disclosures and the corrected semantics:
+      `feature-dispatch-engine.md` names `lane-worktree:append-failed` in the
+      reserved evidence block and corrects the count to six disclosures / ten of
+      sixteen; `feature-merge-verify-deploy.md` states the bounded
+      `merge.park-release-failed: ...` warning with the merge still `merged` and
+      the park standing; `feature-peak-pausing.md` and
+      `feature-harness-adapters.md` state the server-only exact-identity match
+      reports `reaped: true` with no signal and is the unconfirmed stop, not an
+      absent session; the two quality test-specs gain TC-PEAK-022c, the worktree
+      append-refusal disclosure and the landed-ref release-failure row.
+      `doc-conformance` 76/0; `test-doc-distribution.sh` no drift, 96 in-scope
+      docs.
+    type: info
+    date: "2026-12-12"

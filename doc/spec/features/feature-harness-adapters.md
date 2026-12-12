@@ -232,9 +232,11 @@ The operation ends one session, and it is bounded and exact:
   `session-state-not-preserved`), an absent session (nothing matched and nothing
   reaped — the session already ended), and an unconfirmed stop (a target set that
   existed but accepted no signal, a failed listing, or a harness without the
-  capability). An absent session is never collapsed into an unconfirmed stop: the
-  park seam parks it as `session-state-not-preserved`, while an unconfirmed stop
-  parks nothing.
+  capability). An exact-identity match that is itself server-shaped reports
+  `reaped: true` with no signal — it is evidence the session is gone, not an
+  absent-session answer — so it is an unconfirmed stop. An absent session is never
+  collapsed into an unconfirmed stop: the park seam parks it as
+  `session-state-not-preserved`, while an unconfirmed stop parks nothing.
 - **Idempotent.** Terminating an unknown session is success with
   `terminated: true` and no signal, and a repeated terminate appends no signal and
   replays the facts the first call observed. A terminate result adds no error
