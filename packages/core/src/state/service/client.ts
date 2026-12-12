@@ -38,6 +38,8 @@ import {
   type StateServiceAppendOutcome,
   type StateServiceClientIdentity,
   type StateServiceClientTransportPort,
+  type StateServiceFoldKind,
+  type StateServiceFoldOutcome,
   type StateServiceFrame,
   type StateServiceHelloFrame,
   type StateServiceOperationRequest,
@@ -119,10 +121,19 @@ const evidenceFor = (
   recordCount,
 });
 
-/** The client surface: the port plus the liveness/status probe. */
+/** The client surface: the port plus the liveness/status probe and the folds. */
 export type StateServiceClient = StateStorePort & {
   /** One status read; undefined when the service is unreachable. */
   readonly probe: () => StateServiceStatusSnapshot | undefined;
+  /**
+   * Ask the service for one named fold at a pinned sequence (API-7, AC-15). The
+   * client performs no fold itself: the service computes it and this forwards
+   * the result. `atSeq` defaults to the pinned read sequence.
+   */
+  readonly foldAt: (
+    fold: StateServiceFoldKind,
+    atSeq?: number,
+  ) => StateResult<StateServiceFoldOutcome>;
 };
 
 /** The injected facts the client composes from. */
@@ -271,6 +282,16 @@ export const createStateServiceClient = (
 
   const evidence = (seq: number): StateReadEvidence =>
     evidenceFor(identity, recordCount ?? seq);
+
+  const foldAt = (
+    fold: StateServiceFoldKind,
+    atSeq?: number,
+  ): StateResult<StateServiceFoldOutcome> => {
+    const pinned = atSeq ?? ensureSeq();
+    const result = query({ operation: "fold", fold: { atSeq: pinned, fold } });
+    if (!result.ok) return result;
+    return { ok: true, value: result.value as unknown as StateServiceFoldOutcome };
+  };
 
   const read = (request: StateReadRequest): StateResult<StateReadOutcome> => {
     const atSeq = ensureSeq();
@@ -494,6 +515,7 @@ export const createStateServiceClient = (
     readStoreArtifact,
     ensureStoreArtifact,
     probe: status,
+    foldAt,
   };
 };
 

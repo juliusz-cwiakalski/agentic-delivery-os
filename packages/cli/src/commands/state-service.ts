@@ -52,6 +52,7 @@ export type StateServiceMigrateData = {
   readonly records: number;
   readonly snapshotsWritten: number;
   readonly alreadyFresh: boolean;
+  readonly result: "migrated" | "already-current" | "dry-run";
 };
 
 type Failure = {
@@ -167,7 +168,7 @@ export const renderStateServiceHuman = (data: unknown): string | undefined => {
     case "service-migrate": {
       const migrate = data as StateServiceMigrateData;
       return [
-        `result=migrated`,
+        `result=${migrate.result}`,
         `seq=${migrate.seq}`,
         `byte_offset=${migrate.byteOffset}`,
         `records=${migrate.records}`,

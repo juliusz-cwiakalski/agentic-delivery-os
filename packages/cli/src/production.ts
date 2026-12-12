@@ -42,6 +42,7 @@ import { createNodeServiceEdge, createNodeServiceClientTransport, createNodeServ
 import {
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_MIGRATION_PREFIX,
   STATE_SERVICE_SNAPSHOT_PREFIX,
   STATE_SERVICE_SOCKET_NAME,
   STATE_SERVICE_TELEMETRY_PREFIX,
@@ -10648,6 +10649,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
           snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
           ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+          migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
           telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
           auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
           edge: createNodeServiceEdge(),

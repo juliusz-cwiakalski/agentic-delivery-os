@@ -18,6 +18,7 @@ import {
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
   loadStateServiceShard,
+  loadVerifiedStateServiceEngine,
   parseStateServiceSnapshot,
   releaseStateServiceLock,
   stateServiceAvailability,
@@ -25,11 +26,13 @@ import {
 } from "@delivery-os/core";
 import {
   STATE_SCHEMA_VERSION,
+  STATE_SERVICE_MIGRATION_SCHEMA,
   type StateAppendRequest,
   type StateJsonValue,
   type StateServiceEdgePort,
   type StateServiceFrame,
   type StateServiceLockRecord,
+  type StateServiceMigrationMarker,
   type StateServiceOperationRequest,
   type StateServiceRequestFrame,
   type StateServiceResult,
@@ -55,6 +58,7 @@ export type StateServiceComposition = {
   readonly lockPath: string;
   readonly snapshotPath: string;
   readonly ledgerPath: string;
+  readonly migrationPath: string;
   readonly telemetryPath: string;
   readonly auditPath: string;
   readonly edge: StateServiceEdgePort;
@@ -243,6 +247,82 @@ const queryService = async (
   });
 };
 
+/** One verify-once migration outcome over the composition's ledger (DEC-07). */
+type MigrationOutcome =
+  | { readonly ok: true; readonly data: StateServiceMigrateData }
+  | { readonly ok: false; readonly code: string; readonly summary: string };
+
+/**
+ * Verify the existing ledger once, build the in-memory shard, and write a fresh
+ * snapshot plus a sidecar migration marker when the snapshot is stale (DEC-07,
+ * DEC-09). The ledger is never truncated or rewritten, so an interrupted run
+ * resumes on the next call; a snapshot whose (seq, byteOffset, lastChecksum)
+ * already matches the ledger writes nothing and reports `already-current`.
+ */
+const migrateShard = (
+  composition: StateServiceComposition,
+  dryRun: boolean,
+): MigrationOutcome => {
+  const edge = composition.edge;
+  const ledgerText = edge.exists(composition.ledgerPath)
+    ? (edge.readText(composition.ledgerPath) ?? "")
+    : "";
+  const verified = loadVerifiedStateServiceEngine({
+    text: ledgerText,
+    schemaVersion: STATE_SCHEMA_VERSION,
+  });
+  if (!verified.ok) {
+    return {
+      ok: false,
+      code: verified.code,
+      summary:
+        verified.position === undefined
+          ? verified.detail
+          : `${verified.detail} at record ${verified.position}`,
+    };
+  }
+  const engine = verified.engine;
+  const snapshotText = edge.exists(composition.snapshotPath)
+    ? edge.readText(composition.snapshotPath)
+    : undefined;
+  const existing = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
+  const alreadyFresh =
+    existing !== undefined &&
+    existing.seq === engine.currentSeq() &&
+    existing.byteOffset === engine.currentByteOffset() &&
+    existing.lastChecksum === engine.currentChecksum();
+  let snapshotsWritten = 0;
+  if (!alreadyFresh && !dryRun) {
+    edge.writeSnapshotAtomically(
+      composition.snapshotPath,
+      encodeStateServiceSnapshot(engine.snapshot()),
+    );
+    const marker: StateServiceMigrationMarker = {
+      schema: STATE_SERVICE_MIGRATION_SCHEMA,
+      sourceDigest: verified.sourceDigest,
+      byteCount: verified.byteCount,
+      recordCount: verified.recordCount,
+      perRootCounts: { [composition.primaryRoot]: verified.recordCount },
+      completedAt: new Date(edge.now()).toISOString(),
+    };
+    edge.writeSnapshotAtomically(composition.migrationPath, `${JSON.stringify(marker)}\n`);
+    snapshotsWritten = 1;
+  }
+  return {
+    ok: true,
+    data: {
+      root: composition.primaryRoot,
+      snapshot: composition.snapshotPath,
+      seq: engine.currentSeq(),
+      byteOffset: engine.currentByteOffset(),
+      records: verified.recordCount,
+      snapshotsWritten,
+      alreadyFresh,
+      result: dryRun ? "dry-run" : alreadyFresh ? "already-current" : "migrated",
+    },
+  };
+};
+
 /** Run the resident service until stop; returns the served shard sequences. */
 const runForeground = async (
   composition: StateServiceComposition,
@@ -267,6 +347,15 @@ const runForeground = async (
       code: "state.lock.busy",
       summary: `another state service holds the lock (pid ${acquired.holder.pid})`,
     };
+  }
+
+  // The first-start load path runs the verify-once migration: a stale or absent
+  // snapshot is rebuilt from the whole ledger and replaced atomically before the
+  // shard is loaded, so restart stays bounded by the snapshot cadence (DEC-03).
+  const migrated = migrateShard(composition, false);
+  if (!migrated.ok) {
+    releaseStateServiceLock(edge, composition.lockPath, record.token);
+    return { ok: false, code: migrated.code, summary: migrated.summary };
   }
 
   const loaded = loadStateServiceShard({
@@ -475,43 +564,8 @@ export const createStateServiceRuntime = (
     },
 
     migrate: async ({ dryRun }): Promise<{ data: StateServiceMigrateData } | Failure> => {
-      const loaded = loadStateServiceShard({
-        port: composition.edge,
-        snapshotPath: composition.snapshotPath,
-        ledgerPath: composition.ledgerPath,
-        schemaVersion: STATE_SCHEMA_VERSION,
-        createEngine: (options) => createStateServiceEngine(options),
-      });
-      if (!loaded.ok) return failure(loaded.code, loaded.detail);
-      const engine = loaded.value.engine;
-      const snapshotText = composition.edge.exists(composition.snapshotPath)
-        ? composition.edge.readText(composition.snapshotPath)
-        : undefined;
-      const existing = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
-      const alreadyFresh =
-        existing !== undefined &&
-        existing.seq === engine.currentSeq() &&
-        existing.byteOffset === engine.currentByteOffset() &&
-        existing.lastChecksum === engine.currentChecksum();
-      let snapshotsWritten = 0;
-      if (!alreadyFresh && !dryRun) {
-        composition.edge.writeSnapshotAtomically(
-          composition.snapshotPath,
-          encodeStateServiceSnapshot(engine.snapshot()),
-        );
-        snapshotsWritten = 1;
-      }
-      return {
-        data: {
-          root: composition.primaryRoot,
-          snapshot: composition.snapshotPath,
-          seq: engine.currentSeq(),
-          byteOffset: engine.currentByteOffset(),
-          records: engine.recordCount(),
-          snapshotsWritten,
-          alreadyFresh,
-        },
-      };
+      const migrated = migrateShard(composition, dryRun);
+      return migrated.ok ? { data: migrated.data } : failure(migrated.code, migrated.summary);
     },
   };
 };

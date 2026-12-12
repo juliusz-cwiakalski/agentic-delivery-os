@@ -276,6 +276,16 @@ export const createStateServiceServer = (
             ? { frame: "response", requestId, operation: "readRecords", body: asBody(read.value) }
             : refusalFrame(requestId, read.error);
         }
+        case "fold": {
+          const engine = ensureEngine(handlers.primaryRoot);
+          if (engine === undefined) {
+            return refusalFrame(requestId, refusalReason("service-unavailable", "the shard is unavailable"));
+          }
+          const folded = engine.foldAt(frame.fold.atSeq, frame.fold.fold);
+          return folded.ok
+            ? { frame: "response", requestId, operation: "fold", body: asBody(folded.value) }
+            : refusalFrame(requestId, folded.error);
+        }
         case "append":
           return commitRequests(requestId, "append", [frame.append]);
         case "appendBatch":

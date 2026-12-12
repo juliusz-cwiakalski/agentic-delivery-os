@@ -9,18 +9,40 @@
  * socket live at the edges; this module never touches them.
  */
 import {
+  PHASE_TRANSITION_KIND,
+  QUEUE_ENTRY_RECORD_KIND,
+  QUEUE_LEASE_RECORD_KIND,
+  QUEUE_PARK_RECORD_KIND,
+  QUEUE_REMOVAL_RECORD_KIND,
   STATE_SCHEMA_VERSION,
+  type PhaseStateProjection,
+  type PhaseTransitionRecord,
+  type QueueLeaseRecord,
+  type QueueParkRecord,
   type StateAppendRequest,
   type StateJsonValue,
   type StateRecord,
   type StateServiceAppendOutcome,
+  type StateServiceFoldKind,
+  type StateServiceFoldOutcome,
+  type StateServiceLeaseFold,
+  type StateServiceParkFold,
+  type StateServiceQueueFold,
   type StateServiceReadOutcome,
   type StateServiceRecordsOutcome,
   type StateServiceRefusal,
   type StateServiceResult,
   type StateServiceSnapshot,
+  type StateServiceWorkflowFold,
 } from "#contracts";
-import { buildRecord, checksumOfPayload, serializeRecord } from "../ledger.js";
+import {
+  buildRecord,
+  checksumOfPayload,
+  serializeRecord,
+  verifiedPrefixLength,
+  verifyLedger,
+} from "../ledger.js";
+import { foldPhaseState } from "../registry.js";
 
 /** The separators that end a key family (prefix index granularity). */
 const KEY_FAMILY_SEPARATORS = [".", ":"] as const;
@@ -43,6 +65,84 @@ const utf8Length = (text: string): number => new TextEncoder().encode(text).leng
 
 const digestKey = (kind: string, key: string, checksum: string): string =>
   `${kind}\u0000${key}\u0000${checksum}`;
+
+const FNV_OFFSET_BASIS = 14695981039346656037n;
+const FNV_PRIME = 1099511628211n;
+const MASK_64 = 0xffffffffffffffffn;
+
+/** The FNV-1a 64-bit digest of the verified ledger bytes (migration evidence). */
+const ledgerTextDigest = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let hash = FNV_OFFSET_BASIS;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * FNV_PRIME) & MASK_64;
+  }
+  return hash.toString(16).padStart(16, "0");
+};
+
+/** The verify-once migration load outcome (AC-07, DEC-07). */
+export type StateServiceVerifiedLoad =
+  | {
+      readonly ok: true;
+      readonly engine: StateServiceEngine;
+      readonly recordCount: number;
+      readonly byteCount: number;
+      readonly sourceDigest: string;
+    }
+  | {
+      readonly ok: false;
+      readonly code: "state.store.torn" | "state.schema.mismatch";
+      readonly detail: string;
+      readonly position?: number;
+    };
+
+/**
+ * Verify the whole existing ledger once and build the in-memory shard from it
+ * (DEC-07). `byteOffset` is the verified prefix length in bytes and
+ * `lastChecksum` is the last verified record's checksum. A torn or
+ * schema-mismatched ledger is refused with its position and never truncated or
+ * rewritten, so a crash before the snapshot rename leaves the ledger untouched.
+ */
+export const loadVerifiedStateServiceEngine = (input: {
+  readonly text: string;
+  readonly schemaVersion?: string;
+}): StateServiceVerifiedLoad => {
+  const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
+  const verification = verifyLedger(input.text, schemaVersion);
+  if (verification.status === "torn") {
+    return {
+      ok: false,
+      code: "state.store.torn",
+      detail: `the ledger is torn (${verification.variant})`,
+      position: verification.position,
+    };
+  }
+  if (verification.status === "schema") {
+    return {
+      ok: false,
+      code: "state.schema.mismatch",
+      detail: `the ledger schema ${verification.version} is not ${schemaVersion}`,
+      position: verification.position,
+    };
+  }
+  const records = verification.status === "verified" ? verification.records : [];
+  const byteCount = utf8Length(input.text.slice(0, verifiedPrefixLength(input.text)));
+  const last = records[records.length - 1];
+  const engine = createStateServiceEngine({
+    records,
+    byteOffset: byteCount,
+    lastChecksum: last?.checksum ?? "",
+    schemaVersion,
+  });
+  return {
+    ok: true,
+    engine,
+    recordCount: records.length,
+    byteCount,
+    sourceDigest: ledgerTextDigest(input.text),
+  };
+};
 
 type ValueEntry = {
   readonly sequence: number;
@@ -89,6 +189,11 @@ export type StateServiceEngine = {
   applyBatch(requests: readonly StateAppendRequest[]): readonly StateServiceAppendOutcome[];
   foldValues(): Readonly<Record<string, StateJsonValue>>;
   indexByPrefix(prefix: string): readonly string[];
+  /** Compute one named fold over the records at or before `atSeq` (API-7). */
+  foldAt(
+    atSeq: number,
+    fold: StateServiceFoldKind,
+  ): StateServiceResult<StateServiceFoldOutcome>;
   snapshot(): StateServiceSnapshot;
 };
 
@@ -132,6 +237,113 @@ const lowerBound = (keys: readonly string[], prefix: string): number => {
     else high = middle;
   }
   return low;
+};
+
+/** The records at or before a pinned sequence (records are ascending). */
+const recordsUpTo = (records: readonly StateRecord[], atSeq: number): readonly StateRecord[] => {
+  const matched: StateRecord[] = [];
+  for (const record of records) {
+    if (record.sequence > atSeq) break;
+    matched.push(record);
+  }
+  return matched;
+};
+
+const payloadObject = (
+  payload: StateJsonValue,
+): Readonly<Record<string, StateJsonValue>> | undefined =>
+  typeof payload === "object" && payload !== null && !Array.isArray(payload)
+    ? (payload as Readonly<Record<string, StateJsonValue>>)
+    : undefined;
+
+/** The workflow-state fold: `phase.transition` → per-change phase projection. */
+const foldWorkflowRecords = (
+  records: readonly StateRecord[],
+  atSeq: number,
+): StateServiceWorkflowFold => {
+  const latest = new Map<string, Readonly<Record<string, StateJsonValue>>>();
+  for (const record of recordsUpTo(records, atSeq)) {
+    if (record.kind !== PHASE_TRANSITION_KIND) continue;
+    const payload = payloadObject(record.payload);
+    if (payload === undefined) continue;
+    const changeRef = payload.changeRef;
+    if (typeof changeRef !== "string") continue;
+    latest.set(changeRef, payload);
+  }
+  const changes: PhaseStateProjection[] = [];
+  for (const [changeRef, payload] of latest) {
+    const transitions = Array.isArray(payload.transitions)
+      ? (payload.transitions as unknown as readonly PhaseTransitionRecord[])
+      : [];
+    changes.push(foldPhaseState(changeRef, transitions));
+  }
+  return { changes };
+};
+
+/** The queue ready set: entry refs still present after their removals. */
+const foldQueueRecords = (
+  records: readonly StateRecord[],
+  atSeq: number,
+): StateServiceQueueFold => {
+  const entryAt = new Map<string, number>();
+  const removalAt = new Map<string, number>();
+  for (const record of recordsUpTo(records, atSeq)) {
+    const ref = payloadObject(record.payload)?.ref;
+    if (typeof ref !== "string") continue;
+    if (record.kind === QUEUE_ENTRY_RECORD_KIND) entryAt.set(ref, record.sequence);
+    else if (record.kind === QUEUE_REMOVAL_RECORD_KIND) removalAt.set(ref, record.sequence);
+  }
+  const refs = [...entryAt.entries()]
+    .filter(([ref, sequence]) => (removalAt.get(ref) ?? -1) < sequence)
+    .map(([ref]) => ref)
+    .sort();
+  return { refs };
+};
+
+/** The lease fold: the latest non-released `queue.lease` per repository/ref. */
+const foldLeaseRecords = (
+  records: readonly StateRecord[],
+  atSeq: number,
+): StateServiceLeaseFold => {
+  const latest = new Map<string, QueueLeaseRecord>();
+  for (const record of recordsUpTo(records, atSeq)) {
+    if (record.kind !== QUEUE_LEASE_RECORD_KIND) continue;
+    const lease = record.payload as unknown as QueueLeaseRecord;
+    if (typeof lease?.repository !== "string" || typeof lease?.ref !== "string") continue;
+    latest.set(`${lease.repository}\u0000${lease.ref}`, lease);
+  }
+  const leases = [...latest.values()]
+    .filter((lease) => lease.operation !== "released")
+    .sort((left, right) =>
+      left.repository === right.repository
+        ? left.ref < right.ref
+          ? -1
+          : left.ref > right.ref
+            ? 1
+            : 0
+        : left.repository < right.repository
+          ? -1
+          : 1,
+    );
+  return { leases };
+};
+
+/** The park fold: the latest non-withdrawn `queue.park` per ref. */
+const foldParkRecords = (
+  records: readonly StateRecord[],
+  atSeq: number,
+): StateServiceParkFold => {
+  const latest = new Map<string, QueueParkRecord>();
+  for (const record of recordsUpTo(records, atSeq)) {
+    if (record.kind !== QUEUE_PARK_RECORD_KIND) continue;
+    const park = record.payload as unknown as QueueParkRecord;
+    if (typeof park?.ref !== "string") continue;
+    latest.set(park.ref, park);
+  }
+  const parks = [...latest.values()]
+    .filter((park) => park.recoveryState !== "released")
+    .sort((left, right) => (left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0));
+  return { parks };
 };
 
 /**
@@ -282,6 +494,27 @@ export const createStateServiceEngine = (
     return matched;
   };
 
+  const foldAt = (
+    atSeq: number,
+    fold: StateServiceFoldKind,
+  ): StateServiceResult<StateServiceFoldOutcome> => {
+    const denied = checkPinnedSeq(atSeq);
+    if (denied !== undefined) return { ok: false, error: denied };
+    switch (fold) {
+      case "workflow":
+        return {
+          ok: true,
+          value: { seq: atSeq, fold, value: foldWorkflowRecords(records, atSeq) },
+        };
+      case "queue":
+        return { ok: true, value: { seq: atSeq, fold, value: foldQueueRecords(records, atSeq) } };
+      case "leases":
+        return { ok: true, value: { seq: atSeq, fold, value: foldLeaseRecords(records, atSeq) } };
+      case "parks":
+        return { ok: true, value: { seq: atSeq, fold, value: foldParkRecords(records, atSeq) } };
+    }
+  };
+
   const snapshot = (): StateServiceSnapshot => {
     const indexByPrefixProjection: Record<string, string[]> = {};
     for (const key of sortedKeys()) {
@@ -313,6 +546,7 @@ export const createStateServiceEngine = (
     applyBatch,
     foldValues,
     indexByPrefix,
+    foldAt,
     snapshot,
   };
 };

@@ -7,6 +7,8 @@
  * transport and the client live at the adapters and CLI edges. No clock,
  * randomness, environment, filesystem or network call exists in this module.
  */
+import type { QueueLeaseRecord, QueueParkRecord } from "./queue.js";
+import type { PhaseStateProjection } from "./registry.js";
 import type { StateAppendRequest, StateJsonValue, StateRecord } from "./state.js";
 
 /* ------------------------------- version --------------------------------- */
@@ -60,6 +62,7 @@ export const STATE_SERVICE_OPERATIONS = [
   "status",
   "stats",
   "verify",
+  "fold",
 ] as const;
 
 export type StateServiceOperation = (typeof STATE_SERVICE_OPERATIONS)[number];
@@ -197,6 +200,56 @@ export type StateServiceAppendBatch = {
   readonly requests: readonly StateServiceAppend[];
 };
 
+/* -------------------------------- folds ---------------------------------- */
+
+/**
+ * The named folds the service computes over the shard records at a pinned
+ * sequence (API-7, AC-15). The client asks for a fold and never folds it.
+ *
+ * - `workflow` — the per-change phase-state projection (`phase.transition` fold).
+ * - `queue`    — the queue ready set: entry refs still present after removals.
+ * - `leases`   — the latest `queue.lease` record per repository/ref, released
+ *                operations dropped, ordered deterministically.
+ * - `parks`    — the latest `queue.park` record per ref, the withdrawn
+ *                (`released`) marker dropped, ordered by ref.
+ */
+export const STATE_SERVICE_FOLD_KINDS = ["workflow", "queue", "leases", "parks"] as const;
+
+export type StateServiceFoldKind = (typeof STATE_SERVICE_FOLD_KINDS)[number];
+
+/** One fold request pinned to a shard sequence. */
+export type StateServiceFoldRequest = {
+  readonly atSeq: number;
+  readonly fold: StateServiceFoldKind;
+};
+
+/** The workflow-state fold: one phase-state projection per change. */
+export type StateServiceWorkflowFold = {
+  readonly changes: readonly PhaseStateProjection[];
+};
+
+/** The queue ready set: the entry refs present after their removals. */
+export type StateServiceQueueFold = {
+  readonly refs: readonly string[];
+};
+
+/** The lease fold: the latest non-released lease record per repository/ref. */
+export type StateServiceLeaseFold = {
+  readonly leases: readonly QueueLeaseRecord[];
+};
+
+/** The park fold: the latest non-withdrawn park record per ref. */
+export type StateServiceParkFold = {
+  readonly parks: readonly QueueParkRecord[];
+};
+
+/** The pinned fold result, discriminated by fold kind. */
+export type StateServiceFoldOutcome =
+  | { readonly seq: number; readonly fold: "workflow"; readonly value: StateServiceWorkflowFold }
+  | { readonly seq: number; readonly fold: "queue"; readonly value: StateServiceQueueFold }
+  | { readonly seq: number; readonly fold: "leases"; readonly value: StateServiceLeaseFold }
+  | { readonly seq: number; readonly fold: "parks"; readonly value: StateServiceParkFold };
+
 /* ------------------------------ admin shapes ----------------------------- */
 
 /** One shard target for an admin operation. */
@@ -246,7 +299,8 @@ export type StateServiceOperationRequest =
   | { readonly operation: "recoverFence"; readonly fence: StateServiceFenceRequest }
   | { readonly operation: "status" }
   | { readonly operation: "stats" }
-  | { readonly operation: "verify"; readonly shard: StateServiceShardTarget };
+  | { readonly operation: "verify"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "fold"; readonly fold: StateServiceFoldRequest };
 
 /**
  * A request frame. `requestId` is the per-connection monotone id; the client
@@ -320,6 +374,27 @@ export type StateServiceStatusSnapshot = {
 
 /** The self-describing snapshot document schema identifier (DEC-03). */
 export const STATE_SERVICE_SNAPSHOT_SCHEMA_VERSION = "delivery.state.snapshot.v1" as const;
+
+/** The migration marker document schema identifier (DEC-07, DEC-09). */
+export const STATE_SERVICE_MIGRATION_SCHEMA = "delivery.state.migration.v1" as const;
+
+/** The migration marker file name prefix (`migration.<workspace>.json`, DEC-07). */
+export const STATE_SERVICE_MIGRATION_PREFIX = "migration." as const;
+
+/**
+ * The sidecar migration marker (DEC-07, DEC-09): migration evidence without a
+ * new ledger record kind. `sourceDigest` is the FNV-1a 64-bit digest of the
+ * verified ledger bytes; `byteCount` and `recordCount` are the verified extent;
+ * `perRootCounts` names the one served root's record count.
+ */
+export type StateServiceMigrationMarker = {
+  readonly schema: typeof STATE_SERVICE_MIGRATION_SCHEMA;
+  readonly sourceDigest: string;
+  readonly byteCount: number;
+  readonly recordCount: number;
+  readonly perRootCounts: Readonly<Record<string, number>>;
+  readonly completedAt: string;
+};
 
 /* --------------------------- composition names --------------------------- */
 

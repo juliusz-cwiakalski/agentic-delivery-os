@@ -6,8 +6,10 @@
  */
 export {
   createStateServiceEngine,
+  loadVerifiedStateServiceEngine,
   type StateServiceEngine,
   type StateServiceEngineOptions,
+  type StateServiceVerifiedLoad,
   stateServiceKeyFamily,
 } from "./engine.js";
 export {

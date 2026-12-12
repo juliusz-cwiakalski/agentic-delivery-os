@@ -10,6 +10,7 @@
 import {
   STATE_PROTOCOL_OFFERED_VERSIONS,
   STATE_PROTOCOL_VERSION_RANKS,
+  STATE_SERVICE_FOLD_KINDS,
   STATE_SERVICE_LENGTH_PREFIX_BYTES,
   STATE_SERVICE_MAX_FRAME_BYTES,
   STATE_SERVICE_OPERATIONS,
@@ -22,6 +23,8 @@ import {
   type StateServiceClientIdentity,
   type StateServiceDocumentRequest,
   type StateServiceFenceRequest,
+  type StateServiceFoldKind,
+  type StateServiceFoldRequest,
   type StateServiceFrame,
   type StateServiceHelloFrame,
   type StateServiceHelloNegotiation,
@@ -244,6 +247,9 @@ const isRequestId = (value: unknown): value is number =>
 const isOperation = (value: unknown): value is StateServiceOperation =>
   STATE_SERVICE_OPERATIONS.some((operation) => operation === value);
 
+const isFoldKind = (value: unknown): value is StateServiceFoldKind =>
+  STATE_SERVICE_FOLD_KINDS.some((fold) => fold === value);
+
 const isRefusalReason = (value: unknown): value is StateServiceRefusalReason =>
   STATE_SERVICE_REFUSAL_REASONS.some((reason) => reason === value);
 
@@ -377,6 +383,14 @@ const parseDocumentRequest = (value: unknown): StateServiceDocumentRequest | und
   return { root, name, content };
 };
 
+const parseFoldRequest = (value: unknown): StateServiceFoldRequest | undefined => {
+  if (!isRecord(value)) return undefined;
+  const { atSeq, fold } = value;
+  if (!isNonNegativeInteger(atSeq)) return undefined;
+  if (!isFoldKind(fold)) return undefined;
+  return { atSeq, fold };
+};
+
 const parseHelloFrame = (value: Record<string, unknown>): StateServiceHelloFrame | undefined => {
   const { requestId, minVersion, maxVersion, client } = value;
   if (!isRequestId(requestId)) return undefined;
@@ -460,6 +474,10 @@ const parseRequestFrame = (
     case "status":
     case "stats":
       return { frame: "request", requestId, operation };
+    case "fold": {
+      const fold = parseFoldRequest(value.fold);
+      return fold === undefined ? undefined : { frame: "request", requestId, operation, fold };
+    }
     default:
       return undefined;
   }
