@@ -1,0 +1,47 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-486
+branch: feat/GH-486/state-store-o1-hot-path
+status: PASS
+summary: >-
+  Targeted re-review of the remediation delta (0151f4c12..93ceaf1e) passes.
+  All five round-1 code/coverage findings (RFIND-09, -10, -11, -12, -14) are
+  genuinely settled on the tree, verified by the cited suites and by
+  independent probes rather than prose: the bounded tail reader frames a
+  healthy ledger whose last frame exceeds the window and still refuses a huge
+  truncated tail with its position; prefix reads are a key-range query over a
+  new records_key index that stays correct at the empty, whole-key, surrogate-
+  adjacent and max-code-point boundaries; the pre-fence predicted queue-graph
+  document is byte-identical to the post-append fold including a presence
+  removal and an update; the read-latency proof drives the real workflow status
+  and brief change handlers; and the --wait-ms CLI envelope now carries the
+  store's attempts as well as the bound. RFIND-13 remains accepted. The two
+  reconciled spec sentences describe the delivered behaviour. No new finding.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+verification:
+  delta: 0151f4c12..93ceaf1e
+  suites_passing:
+    - tests/behaviour/state-append-tail.test.ts (6 pass; RFIND-09 huge-record + huge-torn cases)
+    - tests/behaviour/state-index.test.ts (14 pass; RFIND-10 USING INDEX records_key, no SCAN, 10k/50k/200k)
+    - tests/behaviour/state-batch-fence.test.ts (3 pass; RFIND-11 three payloads, one acquisition, concurrent ref)
+    - tests/behaviour/state-read-latency.test.ts (1 pass; RFIND-12 real workflow status + brief change handlers)
+    - tests/behaviour/state-fence-wait.test.ts (3 pass; RFIND-14 --wait-ms attempts>0, --no-wait attempts=1, default store facts)
+    - regression: state-torn, state-index-post-salvage, state-ledger, state-verify, state-spec-current-truth, state-open-verify, state-append-latency, state-concurrency (50 pass)
+    - regression: queue-graph, retro-collect, retro-output, ceremony-nonregression, action-mutants (65 pass)
+  probes:
+    - readVerifiableTail on 20k history + a 300 KiB final frame: append ok at sequence N+2; max tail read 516096 B (2x the 252 KiB window) vs a 3.13 MB ledger, i.e. bounded by the tail frame, not history.
+    - huge truncated tail after 5k frames: state.store.torn at record 5001, ledger unchanged.
+    - prefixUpperBound/indexReadPrefix vs a startsWith oracle at empty, exact-key, surrogate-adjacent (U+D7FF->U+E000), U+10FFFF single/double and above-max prefixes: exact match for every case.
+    - predicted queue-graph document vs readQueueFold post-append across declare/prioritize/remove/redeclare (including a presence removal dropping GH-300): byte-identical at every step.
+  typecheck: pnpm -r typecheck green (core, adapters, cli, mcp, opencode, testkit)
+reviewed_at: 2026-12-11T16:11:24Z
+next_step: PROCEED

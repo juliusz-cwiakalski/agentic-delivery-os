@@ -29,7 +29,7 @@ describe("TC-SEATB-ADMIT-003 the vocabulary is unchanged", () => {
   test("the provider.profile.invalid row is verbatim and the table has its delivered size", () => {
     const row = ERROR_TABLE.find((entry) => entry.code === "provider.profile.invalid");
     expect(row).toEqual(DELIVERED_ROW);
-    expect(ERROR_TABLE).toHaveLength(204);
+    expect(ERROR_TABLE).toHaveLength(206);
   });
 
   test("the closed harness code set keeps its length and gains no row", () => {

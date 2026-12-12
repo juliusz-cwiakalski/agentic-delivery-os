@@ -114,6 +114,7 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
   const seeders: readonly {
     readonly label: string;
     readonly make: () => ReturnType<typeof createParityHarness>;
+    readonly timeout?: number;
   }[] = [
     {
       label: "same-ref live lease",
@@ -133,6 +134,9 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
     },
     {
       label: "persistent state failure on the claim",
+      // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts);
+      // this case holds the fence for the whole bound before the refusal lands.
+      timeout: 180_000,
       make: () => {
         const h = createParityHarness({ label: "lane-002-state" });
         h.holdFence();
@@ -141,7 +145,8 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
     },
   ];
   for (const seeder of seeders) {
-    test(`${seeder.label}: zero lanes and zero attempts`, () => {
+    const options = seeder.timeout === undefined ? {} : { timeout: seeder.timeout };
+    test(`${seeder.label}: zero lanes and zero attempts`, options, () => {
       const h = seeder.make();
       return h
         .run()

@@ -83,6 +83,13 @@ export {
   type SupervisorResult,
   uninstallSupervisor,
 } from "./daemon-supervisor.js";
+// GH-489: the pure state-service supervisor unit renderer (KillMode=process, no
+// PartOf). It imports no state module.
+export {
+  renderStateServiceUnit,
+  type StateServiceUnitInput,
+  stateServiceUnitName,
+} from "./state-service-supervisor.js";
 export {
   boundLastMessage,
   type DispatchAdmission,

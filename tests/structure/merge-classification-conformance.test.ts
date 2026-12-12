@@ -89,7 +89,7 @@ describe("TC-ENGINE-054 the emittable declaration is total and non-vacuous", () 
       counts.set(row.domainKind, (counts.get(row.domainKind) ?? 0) + 1);
     }
     expect(counts.get("config")).toBe(10);
-    expect(counts.get("state")).toBe(9);
+    expect(counts.get("state")).toBe(11);
     expect(counts.get("provider")).toBe(16);
     expect(counts.get("merge")).toBe(13);
     expect([...DOMAIN_KINDS]).toContain("config");

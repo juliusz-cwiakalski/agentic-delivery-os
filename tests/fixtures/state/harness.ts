@@ -72,6 +72,9 @@ export const createTestEdge = (
     now: () => (options.clock === undefined ? base.now() : options.clock.value),
     randomHex: (bytes) =>
       options.randomHex === undefined ? base.randomHex(bytes) : options.randomHex(bytes),
+    // Tests control every millisecond: the default test edge never blocks. The
+    // fence-wait suite injects a recorder to observe the jittered delays.
+    sleep: () => undefined,
     raiseFault: (point) => {
       raised.push(point);
       if (exhaustion.has(point)) throw storageExhaustionFailure("ENOSPC");

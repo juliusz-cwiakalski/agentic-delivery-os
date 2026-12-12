@@ -53,7 +53,7 @@ The command handler owns no stream writes and chooses no exit code. It collects 
 
 ### The change brief
 
-`brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether the fold has reached each one, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads no ledger and writes nothing.
+`brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether the fold has reached each one, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads the change's folded state from the capsule events and the delivery registry through the size-fresh indexed state read, and it writes nothing.
 
 The handover is `present` with its phase, `done` and `deviations`, or `absent`. The missing list names `open-items` when the typed store is absent and `handover` when no entry is committed. The brief adds no timestamp, duration, token count or retrospective note: the payload type declares none, by construction.
 

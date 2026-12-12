@@ -38,7 +38,8 @@
       "./registry",
       "./repo",
       "./session",
-      "./time-zone"
+      "./time-zone",
+      "./service"
     ]
   },
   "scripts": {

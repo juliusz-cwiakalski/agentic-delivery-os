@@ -108,7 +108,7 @@ export const createArtifactBoundary = (
     declaration,
 
     read(): StateResult<StateArtifactRead> {
-      const verified = store.readRecords();
+      const verified = store.readRecords(declaration.recordKeyPrefix);
       if (!verified.ok) return verified;
       const artifacts: StateArtifactRecord[] = [];
       for (const record of verified.value.records) {

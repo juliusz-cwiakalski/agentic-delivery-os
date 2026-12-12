@@ -11,12 +11,21 @@ and it restores the canonical emission without changing a parsed value.
 specification, test plan, plan and ledger to one contract, in one commit after
 a backup commit, and refuses to drop content. `state apply <ref> --from-file
 <ops.yaml>` applies an ordered operations list as one transaction, one commit
-and one event per operation.
+and one event per operation. `state verify [--json]` performs the explicit
+whole-ledger verification of the invoking composition's store and refuses a
+torn ledger with the record position, mutating nothing.
+
+`state service` is the resident service arm. `state service start
+--foreground` runs one resident service for the invoking host state root,
+`stop` releases it cleanly, `status` reports liveness and the served shard
+sequences, `stats` reports the named telemetry, and `migrate` loads and
+snapshots the existing ledger idempotently.
 
 ## Help and version
 
 ```text
 jaiship state --help
+jaiship state service --help
 jaiship --version
 ```
 
@@ -26,13 +35,24 @@ jaiship --version
 jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
 jaiship state apply <ref> --from-file <ops.yaml>
+jaiship state verify [--json]
+jaiship state service start --foreground
+jaiship state service stop
+jaiship state service status
+jaiship state service stats
+jaiship state service migrate [--dry-run]
 ```
 
-One work-item reference per verb. `repair` takes one `--file` value, `migrate`
-the additive boolean `--dry-run`, and `apply` one `--from-file` value and no
-other flag. A missing or malformed reference, a missing required flag, or an
-undeclared flag is the delivered `fallback.invocation` refusal. The global
-`--json`, `--verbose` and `--pretty` flags are accepted.
+One work-item reference per write verb. `repair` takes one `--file` value,
+`migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
+and no other flag. `verify` takes no reference: it verifies the store the
+invoking composition resolves for the working directory. A missing or malformed
+reference, a missing required flag, an undeclared flag, or a reference supplied
+to `verify` is the delivered `fallback.invocation` refusal. The `state service`
+verbs take no reference; `start` requires `--foreground`, and `service migrate`
+accepts the additive `--dry-run`. The global `--json`, `--verbose`, `--pretty`,
+`--wait-ms <n>`, `--no-wait` and `--no-service` flags are accepted; the two
+fence-wait overrides and `--no-service` apply to the invoking store.
 
 ## Inputs
 
@@ -40,10 +60,30 @@ undeclared flag is the delivered `fallback.invocation` refusal. The global
   or the earlier-shape artifacts.
 - `--file <path>` — the open-items file the `lint --open-items` target rejects
   (`repair` only).
-- `--dry-run` — print the mapping and write nothing (`migrate` only).
+- `--dry-run` — print the mapping and write nothing (`migrate` only), or report
+  the migration verdict without writing a snapshot or marker (`state service
+  migrate` only).
 - `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
+- `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
+  invoking store only; the default is the delivered bound).
+- `--no-wait` — make one fence attempt instead of waiting (the invoking store
+  only).
+- `--no-service` — force the offline file path instead of the resident state
+  service (the invoking store only).
+- `--foreground` — run the resident service in the invoking process (`state
+  service start` only).
 
 ## Behaviour
+
+Every `state` verb opens the invoking store with the delivered default bounded
+fence wait: about 40 attempts at a 25 ms retry base plus 0-10 ms jitter, roughly
+1.0-1.4 s, so transient contention inside the bound is absorbed and no writer
+sees `state.lock.busy` for it. The global `--wait-ms <n>` bounds the wait and
+`--no-wait` makes one attempt; a busy refusal comes only after the bound and
+carries `attempts` and `bound` in its location. A writing command leaves one
+host-local append-only telemetry entry beside the ledger — the fence wait, fence
+hold and append durations — written best-effort, and the entry never changes the
+command's exit code or payload.
 
 `state repair` reads the working file and its committed blob, parses both, and
 decides one of four outcomes:
@@ -90,6 +130,66 @@ decides one of four outcomes:
 - Finding identifiers are allocated from the next free `RFIND-<nn>` in operation order. The contract operation then runs through the delivered write transaction, every event is appended, and one commit lands with the derived subject `docs(<ref>): apply <n> operations`.
 - A failure after a write restores the capsule and the contract bytes, so ten findings never land as six. The report carries the operation count, the appended event count, the commit SHA, the contract revision and the allocated identifiers.
 
+`state verify` reads the invoking composition's store and performs the explicit
+whole-ledger verification:
+
+- Every frame is checked for framing, terminal completeness, contiguous
+  sequence and checksum. A torn or schema-mismatched ledger refuses with
+  `state.store.torn` or `state.schema.mismatch` and, for a torn ledger, names
+  the record position; nothing is written or repaired.
+- A healthy ledger (including a pre-change ledger opened with no migration)
+  reports its record count and the verification classes it applied.
+- This is the only read path that verifies the whole ledger besides an index
+  rebuild; an append reads only a bounded tail and a size-fresh indexed read
+  serves without a whole-ledger verification (GH-486).
+
+### The resident state service
+
+`state service` owns the resident service, one per host state root. `start
+--foreground` acquires the liveness-first `state-service.lock` in the verified
+0700 host root, runs the verify-once migration when the snapshot is absent or
+stale, loads the repository shard from the snapshot plus the ledger tail, binds
+the `0600` local-only `state-service.sock` and serves until a stop signal, then
+writes a final snapshot and releases the lock. A second `start` while the
+recorded holder is alive is refused `state.lock.busy` with the holder's pid; a
+record whose process is gone is stale and is replaced. The verb is always
+foreground; the unit runs it, with `ExecStart=<binary> state service start
+--foreground`, `KillMode=process` and no `PartOf`.
+
+`stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
+with its pid; an absent or dead lock and the service's own process report
+`result=noop`. `status` reports `running`, the root, the socket, the holder's
+pid and the served shard sequences, and never starts a service. `stats` reports
+`source=live` and the five telemetry facts (queue depth, fsync latency, append
+rate, client wait, snapshot cadence) from the running service, the last recorded
+sample with `source=artifact` when no service is live, and zeroes with
+`source=unavailable` when neither exists. `migrate` verifies the whole ledger
+once and reports `result=migrated` with one snapshot written,
+`result=already-current` when the snapshot already matches the ledger's sequence,
+byte offset and checksum, or `result=dry-run` without writing. The migration's
+identity is the sidecar `migration.<workspace>.json` marker (source digest, byte
+count, record count, per-root count, completion instant); no ledger record kind
+is added, and an interrupted run leaves the ledger untouched for the next run.
+
+### Service or file path: the fallback and refusal policy
+
+The invoking composition decides once per invocation, and every `state` verb
+follows the decision:
+
+- **No live service** — no lock, or a lock whose holder is dead — uses the O(1)
+  file path and a write prints one warning line naming the fallback.
+- **`--no-service`** forces the file path and prints its own one warning line.
+- **A live lock with a reachable socket** routes the read and the write through
+  the service; no live-service composition writes a ledger file or takes the
+  file fence.
+- **A live lock with an unreachable socket** refuses a gating write and an
+  unreadable read with `state.service.unavailable` and never falls back,
+  because two writers must never exist on one root.
+
+A read pinned below the retained sequence base is refused
+`state.service.at-seq`. CI and single-shot invocations therefore never require
+the service, and a missing service degrades latency and fold freshness only.
+
 ## Supersession
 
 `doc/planning/oss-tooling/milestones/m1/commands/state.md` states "the `state`
@@ -104,10 +204,22 @@ A landed repair is success data (the file, the outcome, the preserved-values
 marker and the commit SHA). A migration is success data (the mapping, one commit
 after the backup SHA, the written files and the byte count; `--dry-run` returns
 the mapping with zero bytes). An apply is success data (the operation count, the
-event count, the commit SHA, the revision and the allocated identifiers). The
-`change.*` refusals project as the delivered user-validation class at exit 1.
+event count, the commit SHA, the revision and the allocated identifiers). A
+verify is success data (the store path, the record count and the verification
+classes), and a torn ledger is the `state.store.torn` refusal with the record
+position. A `state service` verb is success data — the start or stop verdict with
+the pid, the status with its shard sequences, the five stats facts with their
+source, or the migration verdict with its sequence, record count and snapshot
+count — and a second start is the `state.lock.busy` refusal naming the holder.
+`state.service.unavailable` (a live lock whose socket is unreachable) and
+`state.service.at-seq` (a read pinned below the retained base) are `state.*`
+refusals. The `change.*` refusals project as the delivered user-validation class
+at exit 1; the `state.*` refusals project as the platform-provider class at
+exit 2.
 
 ## Related
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
+- [State Layer](../../../../../spec/features/feature-state-layer.md#the-resident-state-service)
+- [TDR-0090 resident state service architecture](../../../../../decisions/TDR-0090-resident-state-service-architecture.md)
 - [Blockers](../../m1/commands/blockers.md), [`decisions`](decisions.md)

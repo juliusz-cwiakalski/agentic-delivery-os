@@ -43,10 +43,17 @@ export type RetroCommandRuntimeWithActions = RetroCommandRuntime & {
 };
 
 type RetroHandlerError = RetroFailure & { readonly partial?: string };
+/** A safe location the CLI may inspect; carries the additive busy-envelope facts. */
+type ActionHandlerLocation = {
+  readonly path?: string;
+  readonly attempts?: number;
+  readonly bound?: number;
+};
 type ActionHandlerError = {
   readonly kind: "retro" | "input" | "state";
   readonly code: string;
   readonly consequence: "not_landed";
+  readonly location?: ActionHandlerLocation;
   readonly summary?: string;
   readonly partial?: string;
 };
@@ -89,11 +96,18 @@ const actionOutcomeToHandler = (
 ): { readonly data: unknown } | { readonly error: ActionHandlerError } => {
   if (outcome.ok) return { data: outcome.data };
   const summary = "summary" in outcome.error ? outcome.error.summary : undefined;
+  // Keep the store's safe location (including the additive busy-envelope
+  // attempts and bound, GH-486 AC-06) so the delivery envelope can report it.
+  const location =
+    "location" in outcome.error
+      ? (outcome.error.location as ActionHandlerLocation | undefined)
+      : undefined;
   return {
     error: {
       kind: outcome.error.kind,
       code: outcome.error.code,
       consequence: "not_landed",
+      ...(location === undefined ? {} : { location }),
       ...(summary === undefined ? {} : { summary }),
       ...(outcome.partial === undefined ? {} : { partial: outcome.partial }),
     },

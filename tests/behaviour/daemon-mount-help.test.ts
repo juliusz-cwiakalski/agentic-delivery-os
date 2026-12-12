@@ -124,6 +124,7 @@ describe("TC-DAEMON-012 every subcommand answers --help at exit 0", () => {
         "--json",
         "--verbose",
         "--pretty",
+        "--no-service",
       ]).toContain(flag);
     }
     const status = helpEntryFor(["daemon", "status"]);

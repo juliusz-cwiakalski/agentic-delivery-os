@@ -184,6 +184,7 @@
     "spend.ts:SPEND_CHANGE_SCHEMA_ID": "delivery.spend.change.v1",
     "spend.ts:SPEND_DATA_SCHEMA_ID": "delivery.spend.v1",
     "spend.ts:SPEND_JOIN_SCHEMA_ID": "delivery.spend.join.v1",
+    "state-service.ts:STATE_SERVICE_MIGRATION_SCHEMA": "delivery.state.migration.v1",
     "state.ts:STATE_SALVAGE_PAYLOAD_SCHEMA": "delivery.state.salvage.v1",
     "state.ts:STATE_SALVAGE_RECORD_KIND": "state.salvage",
     "state.ts:STATE_SCHEMA_VERSION": "delivery.state.v1",

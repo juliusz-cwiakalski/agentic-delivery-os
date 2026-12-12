@@ -24,6 +24,7 @@ const ADAPTER_SUBPATHS = [
   "./time-zone",
   "./git",
   "./daemon",
+  "./service",
 ];
 
 export const EXPECTED_ENTRYPOINTS: Record<string, Record<string, string[]>> = {

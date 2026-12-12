@@ -40,6 +40,8 @@ import {
   type BlockerQuestionRecord,
   type BrandIdentity,
   type ChangeOpenItemsDocument,
+  COMMIT_MAX_BODY_CHARS,
+  DOMAIN_KINDS,
   FALLBACK_INVOCATION_CODE,
   type StateResult,
 } from "@delivery-os/core/contracts";
@@ -359,9 +361,130 @@ const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
 const isChangeRef = (value: string | undefined): value is string =>
   value !== undefined && CHANGE_REF.test(value);
 
+/**
+ * The declared kind of one change-arm refusal code (API-02).
+ *
+ * The code's first segment names the family when it is a member of
+ * `DOMAIN_KINDS`; every other code keeps the change arm's own kind, so a code
+ * with no declared row stays contained by the delivered classifier.
+ */
+const declaredKindOf = (code: string): string => {
+  const [prefix = ""] = code.split(".");
+  return (DOMAIN_KINDS as readonly string[]).includes(prefix) ? prefix : "change";
+};
+
 const changeFailure = (code: string, summary: string): BlockerFailure => ({
-  error: { kind: "change", code, summary },
+  error: { kind: declaredKindOf(code), code, summary },
 });
+
+/** The body width the repository's commitlint configuration enforces (VFACT-05). */
+const ANSWER_LINE_LIMIT = 100;
+
+/** The prefix the body's first answer line carries. */
+const ANSWER_PREFIX = "Answer: ";
+
+/** The declared truncation marker line (API-01). */
+const ANSWER_TRUNCATION_MARKER = "[answer truncated at the 1200-character body cap]";
+
+/** The owner's signature when an answer carries no text. */
+const OWNER_SIGNATURE = "signed by the owner";
+
+/** Collapse every whitespace run so no blank line and no double space survives. */
+const normalizeAnswer = (answer: string): string => answer.replace(/\s+/gu, " ").trim();
+
+/**
+ * Wrap one normalized answer at the repository's body width.
+ *
+ * The first line starts after `Answer: `, so it has less room; a word longer
+ * than the room left on the current line is split at that bound rather than
+ * left to overrun it.
+ */
+const wrapAnswer = (answer: string, firstWidth: number, width: number): readonly string[] => {
+  const lines: string[] = [];
+  let line = "";
+  let capacity = firstWidth;
+  const flush = (): void => {
+    lines.push(line);
+    line = "";
+    capacity = width;
+  };
+  const place = (word: string): void => {
+    if (line.length > 0) {
+      if (line.length + 1 + word.length <= capacity) {
+        line = `${line} ${word}`;
+        return;
+      }
+      flush();
+    }
+    // A fresh line: split the word at the room this line has, then continue.
+    if (word.length <= capacity) {
+      line = word;
+      return;
+    }
+    line = word.slice(0, capacity);
+    const rest = word.slice(capacity);
+    flush();
+    place(rest);
+  };
+  for (const word of answer.split(" ")) place(word);
+  if (line.length > 0 || lines.length === 0) lines.push(line);
+  return lines;
+};
+
+/**
+ * The longest prefix whose rendered body leaves room for the marker.
+ *
+ * The cut is measured on the rendered body, never on the source length: a hard
+ * split adds a newline the answer's own characters never account for, so only a
+ * rendered measurement keeps the bound deterministic for every input.
+ */
+const largestFittingPrefix = (
+  render: (text: string) => string,
+  answer: string,
+  budget: number,
+): number => {
+  let low = 0;
+  let high = answer.length - 1;
+  // A bounded scan: each pass halves the live range, so `ceil(log2(n + 1))`
+  // passes cover a range of `n` prefixes for any answer length. The bound is
+  // computed once from the input, so the scan is deterministic and cannot
+  // outrun it.
+  const passes = Math.ceil(Math.log2(answer.length + 1));
+  for (let pass = 0; pass < passes && low < high; pass += 1) {
+    const mid = Math.ceil((low + high) / 2);
+    if (render(answer.slice(0, mid)).length <= budget) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+};
+
+/**
+ * The answer commit body (API-01).
+ *
+ * `Question: <item-ref>` then `Answer: ` and the answer, wrapped at 100
+ * columns, hard-split at that bound for a longer word, and bounded by the
+ * commit primitive's body cap with the declared marker line when the cap cuts
+ * the answer. The cut is the largest prefix whose rendered body plus the marker
+ * line fits the cap, trimmed to a word boundary when it does not consume the
+ * whole answer. The rendering is a pure function of the item ref and the
+ * answer, so the same input is byte-identical across runs.
+ */
+const answerCommitBody = (itemRef: number, answer: string): string => {
+  const frame = `Question: ${String(itemRef)}\nAnswer: `;
+  const firstWidth = ANSWER_LINE_LIMIT - ANSWER_PREFIX.length;
+  const render = (text: string): string =>
+    `${frame}${wrapAnswer(text, firstWidth, ANSWER_LINE_LIMIT).join("\n")}`;
+  const normalized = normalizeAnswer(answer);
+  const body = render(normalized);
+  if (body.length <= COMMIT_MAX_BODY_CHARS) return body;
+  const suffix = `\n${ANSWER_TRUNCATION_MARKER}`;
+  const budget = COMMIT_MAX_BODY_CHARS - suffix.length;
+  const fitted = largestFittingPrefix(render, normalized, budget);
+  const boundary = normalized.lastIndexOf(" ", fitted);
+  const cut = boundary > 0 ? boundary : fitted;
+  const prefix = normalized.slice(0, cut).replace(/\s+$/u, "");
+  return `${render(prefix)}${suffix}`;
+};
 
 const changeRead = (
   runtime: BlockersCommandRuntime,
@@ -395,6 +518,7 @@ const changeMutation = async (
     readonly expectedRevision?: number;
     readonly stateEvent?: ChangeArmWrite["stateEvent"];
     readonly keyParts: readonly (string | number)[];
+    readonly body?: string;
   },
 ): Promise<BlockerSuccess | BlockerFailure> => {
   const arm = runtime.change;
@@ -415,7 +539,10 @@ const changeMutation = async (
         },
       };
     },
-    message: { subject: `feat(${ref}): blockers ${verb}` },
+    message: {
+      subject: `feat(${ref}): blockers ${verb}`,
+      ...(extras.body === undefined ? {} : { body: extras.body }),
+    },
     ...(extras.stateEvent === undefined ? {} : { stateEvent: extras.stateEvent }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
@@ -582,6 +709,7 @@ const changeAnswerHandler = async (
     {
       role: "owner",
       keyParts: [itemRef, answer ?? "signature"],
+      body: answerCommitBody(itemRef, answer ?? OWNER_SIGNATURE),
       ...(flag === undefined
         ? {}
         : {
@@ -590,7 +718,7 @@ const changeAnswerHandler = async (
               eventKey: `change.classified:${ref}:${flag}`,
               payload: {
                 flag,
-                reason: answer ?? "signed by the owner",
+                reason: answer ?? OWNER_SIGNATURE,
                 changeRef: ref,
               },
             },
