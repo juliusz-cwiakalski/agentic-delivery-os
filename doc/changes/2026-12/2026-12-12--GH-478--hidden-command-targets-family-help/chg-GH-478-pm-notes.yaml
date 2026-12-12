@@ -215,3 +215,21 @@ notes:
       advanced to gates.
     type: info
     date: "2026-12-12"
+  - text: >-
+      Quality gates green (2026-12-12). The first aggregate run failed one
+      deterministic test: chg-GH-478-pm-notes.yaml lacked the required
+      top-level `phases` key (`lint.keys.missing`), which broke the pm-notes
+      corpus acceptance. The key was added with the eleven canonical phases and
+      the pm-notes lint now reads `variant: full`, `class: conforms`; committed
+      as 5c0307bd4. The final battery: `pnpm check` exit 0 over all 22 chained
+      steps (15 668 pass, 4 skip, 0 fail, 1 887 files); the range gate
+      `./scripts/lint-commit-range.sh --base main-tools` PASS, 74 commits, 0
+      offending, mode none, commitlint `node_modules/.bin/commitlint`
+      origin=repository-local, merge-base 5ef1c1c66. Four changeset fixture
+      tests flaked once on the host's 5 s per-test timeout because the global
+      `commit.gpgsign=true` makes each fixture commit shell out to gpg; the
+      suite passed 29/0 on an immediate low-load rerun and inside the full
+      aggregate (0 fail), so this is recorded as environment flakiness, not a
+      regression.
+    type: info
+    date: "2026-12-12"
