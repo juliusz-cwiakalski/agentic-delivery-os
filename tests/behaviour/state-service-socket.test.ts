@@ -96,13 +96,17 @@ describe("TC-13 local-only socket", () => {
       const isSocket = (statSync(socketPath) as unknown as { isSocket?: () => boolean }).isSocket;
       if (typeof isSocket === "function") expect(isSocket.call(statSync(socketPath))).toBe(true);
 
-      // An identified gating write leaves one identity record.
+      // An identified gating write leaves one identity record; every
+      // durable-mutating admin operation leaves one too (RFIND-30).
       const identified = socketClient(await transport.connect());
       identified.hello(1);
       identified.request(2, {
         operation: "append",
         append: { kind: "socket", recordKey: "socket:1", payload: { ordinal: 1 } },
       });
+      identified.request(3, { operation: "repairTornTail", shard: { root } });
+      identified.request(4, { operation: "salvage", shard: { root } });
+      identified.request(5, { operation: "ensureStoreArtifact", artifact: { root, name: "queue.json" } });
       await wait(50);
       const response = identified.frames.find(
         (frame) => "requestId" in frame && frame.requestId === 2,
@@ -112,7 +116,12 @@ describe("TC-13 local-only socket", () => {
 
       const auditText = edge.readText(backend.auditPath) ?? "";
       const auditLines = auditText.split("\n").filter((line) => line.length > 0);
-      expect(auditLines).toHaveLength(1);
+      expect(auditLines.map((line) => (JSON.parse(line) as { operation?: string }).operation)).toEqual([
+        "append",
+        "repairTornTail",
+        "salvage",
+        "ensureStoreArtifact",
+      ]);
       const audit = JSON.parse(auditLines[0] ?? "{}") as {
         operation?: string;
         client?: { pid?: number };

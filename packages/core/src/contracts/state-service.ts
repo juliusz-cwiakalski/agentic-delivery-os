@@ -342,14 +342,21 @@ export type StateServiceFrame =
 
 /**
  * A rebuildable snapshot (DEC-03): the shard's last sequence, its ledger byte
- * offset and last checksum, the folded latest value per key, and the key-family
- * index. Replay resumes from `byteOffset`; the ledger stays sole truth.
+ * length and last checksum, the full record projection, the folded latest value
+ * per key and the key-family index. The record projection keeps `readRecords`
+ * and the workflow/queue/lease/park folds correct across a restart; the byte
+ * length and last checksum are the cheap freshness anchor. Replay resumes from
+ * `byteLength`; the ledger stays sole truth, and the projection is always
+ * rebuildable from it.
  */
 export type StateServiceSnapshot = {
   readonly schemaVersion: string;
   readonly seq: number;
-  readonly byteOffset: number;
+  /** The ledger byte length the snapshot covers (the freshness anchor). */
+  readonly byteLength: number;
   readonly lastChecksum: string;
+  /** Every record the shard indexed, in ascending sequence order. */
+  readonly records: readonly StateRecord[];
   readonly values: Readonly<Record<string, StateJsonValue>>;
   readonly indexByPrefix: Readonly<Record<string, readonly string[]>>;
 };

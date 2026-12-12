@@ -526,8 +526,9 @@ export const createStateServiceEngine = (
     return {
       schemaVersion,
       seq: sequence,
-      byteOffset,
+      byteLength: byteOffset,
       lastChecksum,
+      records: [...records],
       values: foldValues(),
       indexByPrefix: indexByPrefixProjection,
     };

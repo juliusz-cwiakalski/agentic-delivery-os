@@ -98,6 +98,20 @@ const refusalReason = (reason: StateServiceRefusal["reason"], detail: string): S
 
 const asBody = (value: unknown): StateJsonValue => value as StateJsonValue;
 
+/**
+ * Every admin operation that can mutate durable state (or get-or-create it)
+ * leaves one identity audit record (AC-13, RFIND-30). The read-only admin
+ * operations (`fence`, `recoverFence`, `readStoreArtifact`, `checkIntegrity`,
+ * `verify`) do not.
+ */
+const auditedAdminOperation = (
+  operation: StateServiceOperationRequest["operation"],
+): boolean =>
+  operation === "replaceDocument" ||
+  operation === "repairTornTail" ||
+  operation === "salvage" ||
+  operation === "ensureStoreArtifact";
+
 const encodeOrEmpty = (frame: StateServiceFrame): Uint8Array => {
   const encoded = encodeStateServiceFrame(frame);
   return encoded.ok ? encoded.value : new Uint8Array(0);
@@ -317,7 +331,9 @@ export const createStateServiceServer = (
                 : frame.operation === "replaceDocument"
                   ? frame.document.root
                   : frame.shard.root;
-          if (frame.operation === "replaceDocument") auditWrite(frame.operation, root, requestId);
+          if (auditedAdminOperation(frame.operation)) {
+            auditWrite(frame.operation, root, requestId);
+          }
           const result = handlers.admin(root, frame);
           return result.ok
             ? { frame: "response", requestId, operation: frame.operation, body: result.value }

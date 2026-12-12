@@ -27,6 +27,8 @@ import {
   checksumOfPayload,
   parseRecordLine,
   serializeRecord,
+  verifiedPrefixLength,
+  verifyLedger,
 } from "../ledger.js";
 import type { StateServiceEngine } from "./engine.js";
 
@@ -44,6 +46,7 @@ export type StateServiceWriteTarget = {
 /** The internal write-path failure class (never a wire refusal reason). */
 export type StateServiceWriteFailureCode =
   | "state.store.torn"
+  | "state.schema.mismatch"
   | "state.write.failed"
   | "state.permission.denied";
 
@@ -226,10 +229,40 @@ const parseIndexByPrefix = (value: unknown): Record<string, string[]> | undefine
   return parsed;
 };
 
+const parseSnapshotRecords = (
+  value: unknown,
+  schemaVersion: string,
+): StateRecord[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const records: StateRecord[] = [];
+  for (const [index, entry] of value.entries()) {
+    if (!isRecord(entry)) return undefined;
+    const { schemaVersion: entrySchema, kind, key, sequence, checksum, payload } = entry;
+    if (
+      typeof entrySchema !== "string" ||
+      entrySchema !== schemaVersion ||
+      typeof kind !== "string" ||
+      kind.length === 0 ||
+      typeof key !== "string" ||
+      typeof sequence !== "number" ||
+      !Number.isInteger(sequence) ||
+      sequence !== index + 1 ||
+      typeof checksum !== "string" ||
+      !isJsonValue(payload)
+    ) {
+      return undefined;
+    }
+    records.push({ schemaVersion: entrySchema, kind, key, sequence, checksum, payload });
+  }
+  return records;
+};
+
 /**
  * Parse and validate one snapshot document. An unparseable or malformed
  * snapshot returns `undefined`, so the loader rebuilds from the whole ledger
- * (DEC-03: the snapshot is never a second truth).
+ * (DEC-03: the snapshot is never a second truth). The record projection must be
+ * contiguous from sequence one through `seq`, so a partial projection is
+ * rejected rather than loaded as a shorter history.
  */
 export const parseStateServiceSnapshot = (text: string): StateServiceSnapshot | undefined => {
   let parsed: unknown;
@@ -239,34 +272,75 @@ export const parseStateServiceSnapshot = (text: string): StateServiceSnapshot | 
     return undefined;
   }
   if (!isRecord(parsed)) return undefined;
-  const { schemaVersion, seq, byteOffset, lastChecksum, values, indexByPrefix } = parsed;
+  const { schemaVersion, seq, byteLength, lastChecksum, records, values, indexByPrefix } = parsed;
   if (
     typeof schemaVersion !== "string" ||
     typeof seq !== "number" ||
     !Number.isInteger(seq) ||
     seq < 0 ||
-    typeof byteOffset !== "number" ||
-    !Number.isInteger(byteOffset) ||
-    byteOffset < 0 ||
+    typeof byteLength !== "number" ||
+    !Number.isInteger(byteLength) ||
+    byteLength < 0 ||
     typeof lastChecksum !== "string"
   ) {
     return undefined;
   }
+  const projected = parseSnapshotRecords(records, schemaVersion);
+  if (projected === undefined || projected.length !== seq) return undefined;
   if (!isRecord(values) || !Object.values(values).every(isJsonValue)) return undefined;
   const index = parseIndexByPrefix(indexByPrefix);
   if (index === undefined) return undefined;
   return {
     schemaVersion,
     seq,
-    byteOffset,
+    byteLength,
     lastChecksum,
+    records: projected,
     values: values as Record<string, StateJsonValue>,
     indexByPrefix: index,
   };
 };
 
-/** The synthetic kind the snapshot seed records carry; it never lands. */
-const SNAPSHOT_SEED_KIND = "__snapshot";
+/**
+ * The bounded tail window the freshness check reads. A frame larger than this
+ * window cannot be validated cheaply; the loader then falls back to one full
+ * verified load rather than reading the whole ledger optimistically.
+ */
+const SNAPSHOT_FRESHNESS_WINDOW_BYTES = 64 * 1024;
+
+/**
+ * Whether the snapshot's recorded prefix is still the ledger's prefix (DEC-03).
+ * Reads the ledger's byte size and a bounded window ending at the snapshot's
+ * byte length, then checks the frame that ends there against the recorded
+ * sequence and checksum. It never reads or verifies the whole ledger.
+ */
+const snapshotPrefixIsFresh = (
+  port: StateServiceEdgePort,
+  ledgerPath: string,
+  snapshot: StateServiceSnapshot,
+  ledgerSize: number,
+): boolean => {
+  const boundary = snapshot.byteLength;
+  if (boundary > ledgerSize) return false;
+  if (boundary === 0) {
+    return ledgerSize === 0 && snapshot.seq === 0 && snapshot.lastChecksum === "";
+  }
+  const from = Math.max(0, boundary - SNAPSHOT_FRESHNESS_WINDOW_BYTES);
+  const span = boundary - from;
+  const windowBytes = port.readFrom(ledgerPath, from);
+  if (windowBytes.length < span) return false;
+  const text = textDecoder.decode(windowBytes.subarray(0, span));
+  if (!text.endsWith("\n")) return false;
+  const previousNewline = text.lastIndexOf("\n", text.length - 2);
+  if (previousNewline < 0 && from > 0) return false;
+  const frame = parseRecordLine(text.slice(previousNewline + 1, -1));
+  if (frame === undefined) return false;
+  return (
+    frame.schemaVersion === snapshot.schemaVersion &&
+    frame.sequence === snapshot.seq &&
+    frame.checksum === snapshot.lastChecksum
+  );
+};
 
 /** The result of a bounded restart load (AC-04). */
 export type StateServiceLoadOutcome = {
@@ -296,39 +370,91 @@ export type StateServiceLoadInput = {
 };
 
 /**
+ * One full verified load of the ledger, plus the atomic snapshot rewrite that
+ * turns it into the next fresh base (DEC-03, DEC-07). Used only when the
+ * snapshot is absent, stale or unreadable; it never runs on a fresh start.
+ */
+const fullVerifiedLoad = (
+  input: StateServiceLoadInput,
+  schemaVersion: string,
+): StateServiceWriteResult<StateServiceEngine> => {
+  const text = input.port.readText(input.ledgerPath) ?? "";
+  const verification = verifyLedger(text, schemaVersion);
+  if (verification.status === "torn") {
+    return failure(
+      "state.store.torn",
+      `the ledger is torn (${verification.variant})`,
+      verification.position,
+    );
+  }
+  if (verification.status === "schema") {
+    return failure(
+      "state.schema.mismatch",
+      `the ledger schema ${verification.version} is not ${schemaVersion}`,
+      verification.position,
+    );
+  }
+  const records = verification.status === "verified" ? verification.records : [];
+  const byteOffset = utf8Length(text.slice(0, verifiedPrefixLength(text)));
+  const last = records[records.length - 1];
+  const engine = input.createEngine({
+    records,
+    byteOffset,
+    lastChecksum: last?.checksum ?? "",
+    retainedFromSeq: 1,
+    ...(input.schemaVersion === undefined ? {} : { schemaVersion: input.schemaVersion }),
+  });
+  input.port.writeSnapshotAtomically(
+    input.snapshotPath,
+    encodeStateServiceSnapshot(engine.snapshot()),
+  );
+  return { ok: true, value: engine };
+};
+
+/**
  * Load a shard from its snapshot then only the ledger suffix after the recorded
- * byte offset (DEC-03). A malformed snapshot rebuilds from the whole ledger; a
- * mid-record tear in the suffix refuses `state.store.torn`, while a terminal
- * partial frame beyond the last complete record is ignored (it was never acked).
+ * byte length (DEC-03). A fresh snapshot (its recorded length and last-frame
+ * checksum still anchor the ledger) loads the full record projection and reads
+ * only the suffix; an absent, stale or unreadable snapshot does one full
+ * verified load and atomically rewrites the snapshot. A mid-record tear in the
+ * suffix refuses `state.store.torn`, while a terminal partial frame beyond the
+ * last complete record is ignored (it was never acked).
  */
 export const loadStateServiceShard = (
   input: StateServiceLoadInput,
 ): StateServiceWriteResult<StateServiceLoadOutcome> => {
   const started = input.port.now();
-  let baseSeq = 0;
-  let baseOffset = 0;
-  let baseChecksum = "";
-  let seedRecords: StateRecord[] = [];
-  let usedSnapshot = false;
+  const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
+  const size = input.port.byteSize(input.ledgerPath);
 
   const snapshotText = input.port.exists(input.snapshotPath)
     ? input.port.readText(input.snapshotPath)
     : undefined;
-  if (snapshotText !== undefined) {
-    const snapshot = parseStateServiceSnapshot(snapshotText);
-    if (snapshot !== undefined) {
-      usedSnapshot = true;
-      baseSeq = snapshot.seq;
-      baseOffset = snapshot.byteOffset;
-      baseChecksum = snapshot.lastChecksum;
-      const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
-      seedRecords = Object.entries(snapshot.values).map(([key, payload]) =>
-        buildRecord(SNAPSHOT_SEED_KIND, key, snapshot.seq, payload, schemaVersion),
-      );
-    }
+  const snapshot = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
+  const fresh =
+    snapshot !== undefined &&
+    snapshot.schemaVersion === schemaVersion &&
+    snapshotPrefixIsFresh(input.port, input.ledgerPath, snapshot, size);
+
+  if (!fresh || snapshot === undefined) {
+    const loaded = fullVerifiedLoad(input, schemaVersion);
+    if (!loaded.ok) return loaded;
+    const replayMs = Math.max(0, input.port.now() - started);
+    return {
+      ok: true,
+      value: {
+        engine: loaded.value,
+        replayedRecords: loaded.value.recordCount(),
+        usedSnapshot: false,
+        replayMs,
+      },
+    };
   }
 
-  const size = input.port.byteSize(input.ledgerPath);
+  const baseSeq = snapshot.seq;
+  const baseOffset = snapshot.byteLength;
+  const baseChecksum = snapshot.lastChecksum;
+
   const from = Math.min(baseOffset, size);
   const suffixBytes = input.port.readFrom(input.ledgerPath, from);
   let validSuffixText = textDecoder.decode(suffixBytes);
@@ -348,7 +474,6 @@ export const loadStateServiceShard = (
     }
     validSuffixText = validSuffixText.slice(0, cut);
   }
-  const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
   const suffixLines =
     validSuffixText.length === 0 ? [] : validSuffixText.slice(0, -1).split("\n");
   const suffixRecords: StateRecord[] = [];
@@ -373,7 +498,7 @@ export const loadStateServiceShard = (
   const lastChecksum = lastSuffix?.checksum ?? baseChecksum;
   const retainedFromSeq = baseSeq >= 1 ? baseSeq : 1;
   const engine = input.createEngine({
-    records: [...seedRecords, ...suffixRecords],
+    records: [...snapshot.records, ...suffixRecords],
     byteOffset: from + utf8Length(validSuffixText),
     lastChecksum,
     retainedFromSeq,
@@ -382,6 +507,6 @@ export const loadStateServiceShard = (
   const replayMs = Math.max(0, input.port.now() - started);
   return {
     ok: true,
-    value: { engine, replayedRecords: suffixRecords.length, usedSnapshot, replayMs },
+    value: { engine, replayedRecords: suffixRecords.length, usedSnapshot: true, replayMs },
   };
 };

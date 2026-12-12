@@ -256,7 +256,7 @@ type MigrationOutcome =
  * Verify the existing ledger once, build the in-memory shard, and write a fresh
  * snapshot plus a sidecar migration marker when the snapshot is stale (DEC-07,
  * DEC-09). The ledger is never truncated or rewritten, so an interrupted run
- * resumes on the next call; a snapshot whose (seq, byteOffset, lastChecksum)
+ * resumes on the next call; a snapshot whose (seq, byteLength, lastChecksum)
  * already matches the ledger writes nothing and reports `already-current`.
  */
 const migrateShard = (
@@ -289,7 +289,7 @@ const migrateShard = (
   const alreadyFresh =
     existing !== undefined &&
     existing.seq === engine.currentSeq() &&
-    existing.byteOffset === engine.currentByteOffset() &&
+    existing.byteLength === engine.currentByteOffset() &&
     existing.lastChecksum === engine.currentChecksum();
   let snapshotsWritten = 0;
   if (!alreadyFresh && !dryRun) {
@@ -349,15 +349,11 @@ const runForeground = async (
     };
   }
 
-  // The first-start load path runs the verify-once migration: a stale or absent
-  // snapshot is rebuilt from the whole ledger and replaced atomically before the
-  // shard is loaded, so restart stays bounded by the snapshot cadence (DEC-03).
-  const migrated = migrateShard(composition, false);
-  if (!migrated.ok) {
-    releaseStateServiceLock(edge, composition.lockPath, record.token);
-    return { ok: false, code: migrated.code, summary: migrated.summary };
-  }
-
+  // Start loads the fresh snapshot plus only the ledger suffix; an absent or
+  // stale snapshot does one full verified load and rewrites the snapshot, so a
+  // restart stays bounded by the snapshot cadence and never re-verifies the
+  // whole ledger on a fresh start (DEC-03). `state service migrate` remains the
+  // explicit operator path that also writes the sidecar migration marker.
   const loaded = loadStateServiceShard({
     port: edge,
     snapshotPath: composition.snapshotPath,

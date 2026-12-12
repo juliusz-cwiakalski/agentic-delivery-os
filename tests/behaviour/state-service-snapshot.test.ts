@@ -91,8 +91,9 @@ describe("TC-10 pinned reads", () => {
     expect(snapshot.seq).toBe(12);
     expect(snapshot.lastChecksum).toBe(checksumOfPayload(shardPayload(12)));
     expect(snapshot.lastChecksum).toBe(engine.currentChecksum());
-    expect(snapshot.byteOffset).toBeGreaterThan(0);
-    expect(snapshot.byteOffset).toBe(engine.currentByteOffset());
+    expect(snapshot.byteLength).toBeGreaterThan(0);
+    expect(snapshot.byteLength).toBe(engine.currentByteOffset());
+    expect(snapshot.records).toEqual(records);
     expect(snapshot.values).toEqual(engine.foldValues());
     expect(snapshot.values["shard:12"]).toEqual(shardPayload(12));
     expect(snapshot.indexByPrefix["shard:"]).toEqual(records.map((record) => record.key).sort());
