@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 34
-generatedBy: "contract set@0.1.0"
+revision: 35
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -180,13 +180,15 @@ work:
         - "tests/structure/config-contract.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
+        - "tests/structure/port-contract-inventory.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-01-S01"
           action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed"
           verify: [{cite: "cmd-capsule"}]
         - id: "PH-01-S02"
-          action: "Declare the tier vocabulary, the two gate set identities, the closed step table with each step's input paths and the tier membership as data-only contracts, and register their exports"
-          verify: [{cite: "cmd-capsule"}, {gate: "ts-typecheck"}]
+          action: "Declare the tier vocabulary, the two gate set identities, the closed step table with each step's input paths and the tier membership as data-only contracts, register their exports and update the contract-export inventory fixture with every new module and export"
+          verify: [{cite: "cmd-capsule"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S03"
           action: "Add the pure projection of a declared tier into its ordered plan with the subset and refinement rules, the closed evidence-path grammar and the exclusion rule the step input paths serve"
           verify: [{cite: "cmd-inventory"}]
@@ -233,7 +235,7 @@ work:
           action: "Prove every AC-06 vector, the contract-in-identity rule and the determinism of the digest"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S05"
-          action: "Add the port to the port inventory and its fixture, add the new files to the file census and keep the exports parity green"
+          action: "Record the product-tree port module and its exports in the contract-export inventory fixture for the port this phase adds, add the new files to the file census and keep the exports parity green"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
@@ -267,6 +269,8 @@ work:
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
+        - "tests/structure/port-contract-inventory.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-03-S01"
           action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty tree, a fast-tier outcome for a full-tier question and a same-head duplicate"
