@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 13
-generatedBy: "contract revise@0.1.0"
+revision: 14
+generatedBy: "contract set@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -349,6 +349,6 @@ flags:
   removed: []
   risks: []
 notes:
-  - {name: "bounds-and-identity", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The declared numbers are the 300 s per fast-tier step and the nine-step fast tier, which is a subset of the unchanged twenty-one-step aggregate chain. The identity covers the committed tree only: mode, type, blob sha and path per entry, with doc/changes/ and .changeset/ excluded and no other prefix unless verify.evidence-paths declares it. A reuse needs a clean working tree and three equal identities, and the three hashes plus reusedFromSha are the only provenance written."}
+  - {name: "bounds-and-identity", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The declared numbers are a whole fast tier below 300 s and a 120 s per-step ceiling on the reference host, over ten ordered steps that include one structure and unit-contract invocation of the delivered runner and are a subset or declared refinement of the unchanged twenty-one-step chain. The full tier records under delivery.merge.gates.v1 and the fast tier under delivery.gate.fast.v1, so the merge guard is tier-blind by construction and needs no change. The identity covers the committed tree only: mode, type, blob sha and path per entry, excluding .changeset/ and the change's evidence artifacts under doc/changes/ while keeping its contract. A prefix may be excluded only when no declared fast- or full-tier step reads a file under it in a way that can change its verdict, and the gate-wiring test maps every step's declared inputs against every exclusion. A reuse needs an empty git status --porcelain and three equal identities, the event key is the gate set, the head and the three hashes, a same-head base move records a fresh outcome, and the three hashes plus reusedFromSha are the only provenance written. The declared residual risk is that an older binary refuses the extended payload; the writer and reader ship in one release, so the capsule is not read by a binary that cannot parse it."}
   - {name: "test-extension-rule", readBy: ["coder", "reviewer"], text: "Every proof test path exists on the base and this change adds its cases to that file. A new suite file is not used, because a cited command must execute the exact path and pass before delivery, and a path that does not exist makes the citation a filter rather than a proof."}
-  - {name: "out-of-scope-neighbours", readBy: ["readiness-reviewer", "reviewer"], text: "#517, #518 and #519 are not absorbed. No authority, permission, merge-policy or decision-policy changes; no capsule event kind, record kind or schema bump; no trigger narrowing and no required check removed. .jaiship/config.yaml is read from the merge base for the surface map and the command allowlist, so this change does not widen its own classification or allowlist."}
+  - {name: "out-of-scope-neighbours", readBy: ["readiness-reviewer", "reviewer"], text: "#517, #518 and #519 are not absorbed. No authority, permission, merge-policy or decision-policy changes; no capsule event kind, record kind or schema bump; no trigger narrowing and no required check removed. .jaiship/config.yaml is read from the merge base for the surface map and the command allowlist, so this change does not widen its own classification or allowlist. The authenticity of a recorded outcome by its own producer is NG-08 and needs its own ticket."}
