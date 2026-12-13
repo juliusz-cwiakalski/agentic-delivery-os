@@ -599,11 +599,16 @@ export {
 } from "./dispatch-operator-view.js";
 export {
   buildLifecyclePrompt,
+  buildPrepWavePrompt,
   DISPATCH_LIFECYCLE_SECTION_TITLES,
   DISPATCH_LIFECYCLE_SECTIONS,
+  DISPATCH_PREP_SECTION_TITLES,
+  DISPATCH_PREP_SECTIONS,
   type DispatchLifecyclePromptInput,
   type DispatchLifecycleSection,
+  type DispatchPrepSection,
   lifecyclePromptSectionsPresent,
+  prepPromptSectionsPresent,
 } from "./dispatch-prompt.js";
 export {
   classifyDispatchFailure,
@@ -955,7 +960,16 @@ export {
   parseMemberRef,
   parsePlanMembers,
 } from "./plan-members.js";
-export { computePlanOverlap, type PlanOverlapInput } from "./plan-overlap.js";
+export {
+  computeDeliveryOrder,
+  computePlanOverlap,
+  contractConflictFlagsOf,
+  type DeliveryOrderEntryInput,
+  type DeliveryOrderInput,
+  type DeliveryOrderPatterns,
+  declaredPathsOfScope,
+  type PlanOverlapInput,
+} from "./plan-overlap.js";
 export {
   globToRegExp,
   normalizeRepoPath,
@@ -1100,6 +1114,7 @@ export {
   type QueueSchedule,
   type QueueScheduleOptions,
   renderQueueHuman,
+  renderQueueOverlapHuman,
 } from "./queue-precedence.js";
 export {
   isCloseRank,

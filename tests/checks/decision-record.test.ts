@@ -240,3 +240,43 @@ describe("TC-ODR-001 the GH-408 record ships with its rows and the earlier recor
     }
   });
 });
+
+const TDR_0091 = "doc/decisions/TDR-0091-harness-version-window-operator-admission.md";
+
+describe("TC-GH480-001 TDR-0091 records the operator-admitted harness window", () => {
+  test("the record exists as a tracked Proposed TDR with the plural owners key", () => {
+    expect(existsSync(join(ROOT, TDR_0091)), `${TDR_0091} must exist`).toBe(true);
+    const body = read(TDR_0091);
+    expect(body).toContain("id: TDR-0091");
+    expect(body).toContain("decision_type: tdr");
+    expect(body).toContain("status: Proposed");
+    expect(body).toContain("decision_date: null");
+    expect(body).toMatch(/^owners: \["Juliusz Ćwiąkalski"\]$/m);
+  });
+
+  test("it amends TDR-0043 C-1 and its no-configuration-key clause and C-3, without editing the record", () => {
+    const body = read(TDR_0091);
+    expect(body).toContain("amends TDR-0043 C-1");
+    expect(body).toContain("No configuration key widens or narrows it");
+    expect(body).toContain("TDR-0043 C-3");
+    expect(body).toContain("TDR-0043 is not edited");
+  });
+
+  test("it states that TDR-0041 stays unchanged and detail.harness stays exactly four members", () => {
+    const body = read(TDR_0091);
+    expect(body).toContain("TDR-0041");
+    expect(body).toContain("stays exactly four members");
+    for (const member of ["kind", "observedVersion", "versionVerdict", "mode"]) {
+      expect(body, member).toContain(member);
+    }
+  });
+
+  test("the decision index carries the record row with its Proposed status", () => {
+    const index = read(INDEX);
+    const file = TDR_0091.slice("doc/decisions/".length);
+    const row = index.split("\n").find((line) => line.includes(`](${file})`));
+    expect(row, `${file} needs an index row`).toBeDefined();
+    expect(row ?? "").toContain("TDR-0091");
+    expect(row ?? "").toContain("Proposed");
+  });
+});

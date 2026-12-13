@@ -3,12 +3,13 @@
  * (GH-335 F-1; DEC-1, DEC-11; AC-F1-1, AC-F1-4, AC-F1-5).
  *
  * Pure over injected probe output: no process, no store, no clock, no
- * environment. The window is pinned data with no configuration key that widens
- * or narrows it. The grammar has one home (the contract constant); an
- * off-grammar, empty, multi-line, partial, or extended answer is
- * `indeterminate` — never a substring match, never a partial version, never a
- * permissive pass. A near-miss that merely contains a supported prefix parses
- * and is out of window.
+ * environment. The window defaults to the shipped pinned data; the composition
+ * passes the resolved effective window (`shipped` or a declared `configured`
+ * list) as an explicit input (GH-480; TDR-0091). The grammar has one home (the
+ * contract constant); an off-grammar, empty, multi-line, partial, or extended
+ * answer is `indeterminate` — never a substring match, never a partial version,
+ * never a permissive pass. A near-miss that merely contains a supported prefix
+ * parses and is out of window.
  */
 import {
   HARNESS_SUPPORTED_VERSION_WINDOW,
@@ -53,10 +54,11 @@ export const normalizeHarnessVersion = (raw: string): string | undefined => {
 /**
  * Whether a normalized version's minor line is inside the window.
  *
- * `window` exists so the non-vacuity fixtures can widen or unbounded the data
- * and prove the comparison reads the window rather than a literal (TC-005,
- * V-18/V-19). Production never passes it: the pinned constant is the only value
- * a shipped path evaluates, and no configuration key reaches it.
+ * The window defaults to the shipped minors; the composition passes the
+ * resolved effective window explicitly, so a configured list is honoured. The
+ * parameter also lets the non-vacuity fixtures widen or unbounded the data and
+ * prove the comparison reads the window rather than a literal (TC-005,
+ * V-18/V-19).
  */
 export const harnessVersionInWindow = (
   version: string,
@@ -76,7 +78,12 @@ export const indeterminateHarnessVersion = (): HarnessVersionEvaluation => ({
   requirement: "refuse-unknown",
 });
 
-/** Evaluate one probe answer against the window (pinned unless a fixture widens it). */
+/**
+ * Evaluate one probe answer against the effective window.
+ *
+ * The default is the shipped minors for fixtures and pre-change callers; every
+ * shipped path passes the resolved effective window explicitly (TDR-0091).
+ */
 export const evaluateHarnessVersion = (
   raw: string,
   window: readonly string[] = HARNESS_SUPPORTED_VERSION_WINDOW.minors,

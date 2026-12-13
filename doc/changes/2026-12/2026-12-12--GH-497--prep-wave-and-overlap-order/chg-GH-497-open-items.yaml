@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-497"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-8e337c5ffd70e6ed6fa4024ca249d2f9"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "The change touches .changeset/gh-497-delivery-order-minor.md, which the surface map maps to irreversible through .changeset/**; the delivered surface-map check therefore requires the irreversible flag active, and only the owner's answer can confirm it: run jaiship blockers answer GH-497 <item-ref> --flag irreversible, or contract classify GH-497 --confirm irreversible --role owner. Until that signature exists the surface-map check (bun run scripts/checks/surface-map.ts) stays red by design, and no PM write may publish that signature."
+    owner: "owner"
+    askedAt: "2026-12-13T00:31:44.893Z"
+decisions: []

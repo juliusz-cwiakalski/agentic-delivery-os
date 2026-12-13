@@ -1262,7 +1262,7 @@ export const ERROR_TABLE = [
     retryable: false,
     consequence: "not_landed",
     remediationHint:
-      "Install or select a harness line inside the declared supported window, then retry the dispatch.",
+      "Declare harness.versionWindow in the repository-local configuration overlay, or install a harness line inside the effective window, then retry the dispatch.",
     projectionClass: "user-validation",
     summary: "The installed harness version is outside the supported window.",
   },

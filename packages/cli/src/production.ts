@@ -177,6 +177,7 @@ import {
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
@@ -188,7 +189,9 @@ import {
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  computeDeliveryOrder,
   computeSpendReport,
+  contractConflictFlagsOf,
   corroborateDelivery,
   createDispatchLogSink,
   createStateServiceClient,
@@ -210,6 +213,7 @@ import {
   decideCommandPolicy,
   decideStateServiceComposition,
   declaredBindingEntries,
+  declaredPathsOfScope,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   deriveWorkflowShape,
@@ -437,6 +441,7 @@ import {
   ECONOMICS_RESTART_SCHEMA_ID,
   type ExternalSystemInstance,
   HARNESS_KINDS,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -455,6 +460,7 @@ import {
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
+  type HarnessVersionWindowOrigin,
   HOST_INDEX_INITIAL_REVISION,
   type HostIndexEntry,
   IMPLEMENTED_TRACKER_KINDS,
@@ -1992,7 +1998,7 @@ export type ProductionHarnessRefusal = {
   readonly harness?: CommandFailureHarnessDetail;
 };
 
-/** The resolved harness facts one admission discloses (TDR-0041). */
+/** The resolved harness facts one admission discloses (TDR-0041, TDR-0091). */
 export type ProductionHarnessFacts = {
   readonly kind: HarnessKind;
   readonly observedVersion: string | null;
@@ -2000,17 +2006,31 @@ export type ProductionHarnessFacts = {
   readonly mode: HarnessMode;
   /** The mode origin: the delivered default or a declared value (DM-3). */
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
+
+/** The exact operator edit the outside refusal names (GH-480; TDR-0091). */
+const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE = 'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
 
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
 export const harnessFactsRefusal = (
   facts: ProductionHarnessFacts,
 ): ProductionHarnessRefusal | undefined => {
   if (facts.versionVerdict === "outside") {
+    // One line, each caller-supplied value bounded by the delivered rule; the
+    // effective minors are already grammar-bounded by the configuration
+    // resolver (at most 16 entries of at most 7 characters).
+    const minors = (facts.versionWindow ?? HARNESS_SUPPORTED_VERSION_WINDOW.minors).join(", ");
     return {
       kind: "harness",
       code: "harness.version.unsupported",
-      summary: `observed harness version ${facts.observedVersion ?? "unknown"} is outside the supported window`,
+      summary: `observed harness version ${boundedSummaryValue(
+        facts.observedVersion ?? "unknown",
+      )} is outside harness.versionWindow [${minors}]; declare harness.versionWindow in the repository-local configuration overlay, e.g. ${boundedSummaryValue(
+        HARNESS_VERSION_WINDOW_EDIT_EXAMPLE,
+      )}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
@@ -2055,6 +2075,9 @@ export const createHarnessAdmission = (input: {
   readonly kind: HarnessKind;
   readonly mode: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The resolved effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
   readonly registrations: readonly HarnessAdapterRegistration[];
   readonly versionProbe: HarnessVersionProbe;
   readonly now: () => number;
@@ -2069,6 +2092,7 @@ export const createHarnessAdmission = (input: {
       versionProbe: input.versionProbe,
       now: input.now,
       mode: input.mode,
+      versionWindow: input.versionWindow,
       ...(input.modeOrigin === undefined ? {} : { modeOrigin: input.modeOrigin }),
     });
     if (!instance.ok) {
@@ -2090,6 +2114,8 @@ export const createHarnessAdmission = (input: {
       ...(instance.value.modeOrigin === undefined && input.modeOrigin === undefined
         ? {}
         : { modeOrigin: instance.value.modeOrigin ?? input.modeOrigin }),
+      versionWindow: input.versionWindow,
+      versionWindowOrigin: input.versionWindowOrigin,
     };
     const refusal = harnessFactsRefusal(facts);
     return refusal === undefined ? { ok: true, facts } : { ok: false, error: refusal };
@@ -4512,6 +4538,55 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readyRuntime: createStatusCommandRuntime(statusComposition(), noChain),
         readOwnerHold,
         readPlanMembers,
+        // GH-497: the declared-path overlap read behind `queue plan --overlap`.
+        // Each ref's declared scope comes from the delivered contract-projection
+        // reader (the one GH-472 admission uses) and the pure order runs over
+        // it; the conflict-prone classes come from the committed surface map and
+        // the contract's own active flags. The lane cap is the resolved
+        // `lane.max-concurrent-lanes`, so the plan and the admission agree.
+        readOverlap: async (refs: readonly string[]) => {
+          const resolved = resolveProductionHarnessSettings();
+          if (!resolved.ok) {
+            return { ok: false as const, kind: "config" as const, code: resolved.code };
+          }
+          const mergeBase = await mergeBaseOf();
+          const revision =
+            mergeBase === undefined ? undefined : await readSurfaceMapRevision(mergeBase);
+          const map =
+            revision !== undefined && revision.status === "read"
+              ? revision.revision.map
+              : undefined;
+          const patterns = {
+            ...(map === undefined ? {} : { protected: [...map.protected] }),
+            ...(map === undefined ? {} : { contract: [...(map.flags.contract ?? [])] }),
+          };
+          const entries = refs.map((ref) => {
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref);
+            const stored = contractRead(ref);
+            const contractFlags = contractConflictFlagsOf(
+              stored.ok ? stored.document.flags.active : [],
+            );
+            if (read.status === "unreadable") {
+              return { ref, declaration: "unreadable" as const, scope: {}, contractFlags };
+            }
+            const paths = declaredPathsOfScope(read.scope);
+            return {
+              ref,
+              declaration: paths.length === 0 ? ("missing" as const) : ("declared" as const),
+              scope: read.scope,
+              contractFlags,
+            };
+          });
+          return {
+            ok: true as const,
+            data: computeDeliveryOrder({
+              entries,
+              laneCap: resolved.lane.maxConcurrentLanes,
+              patterns,
+              surfaceMap: map === undefined ? "unreadable" : "read",
+            }),
+          };
+        },
         readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
         // GH-292 F-5: the per-item tracker delivery-state read for `queue
         // reconcile`, riding the same verified GitHub client the closeout
@@ -6336,6 +6411,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         kind: settings.kind,
         mode: settings.mode,
         modeOrigin: settings.modeOrigin,
+        versionWindow: settings.versionWindow.minors,
+        versionWindowOrigin: settings.versionWindow.origin,
         registrations: productionHarnessRegistrations,
         versionProbe: probe,
         now: nowMs,
@@ -6956,6 +7033,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-347 F-7, DEC-8: the fresh prompt is the delivery-lifecycle prompt
       // parameterized by the ref and the RESOLVED base branch.
       prompt: (ref) => buildLifecyclePrompt({ ref, baseBranch: dispatchBaseBranch }),
+      prepPrompt: (ref) => buildPrepWavePrompt({ ref, baseBranch: dispatchBaseBranch }),
       // GH-472 AC-05: the git adapter's own dirty-refusing seam is the cleanup
       // path for a fresh worktree this attempt created and then failed.
       removeWorktree: (input) => gitBranches.removeWorktree({ path: input.path }),
@@ -7356,6 +7434,46 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // composes both delivered session ports over the host runner, and declares the
     // production evidence class. The evidence-gate surfaces need no harness
     // settings, so they are composed once over the same store and resolver.
+    const runLane = async (input: {
+      readonly ref: string;
+      readonly harness?: string;
+      readonly resumePrompt?: string;
+      readonly mode?: "prep";
+    }): Promise<Awaited<ReturnType<DispatchCommandRuntime["run"]["run"]>>> => {
+      const resolution = resolveProductionHarnessSettings();
+      if (!resolution.ok) {
+        return {
+          ok: false,
+          error: {
+            kind: "input",
+            code: resolution.code,
+            summary: `harness configuration rejected (${resolution.code})`,
+          },
+        };
+      }
+      const repository = resolveProductionRepository(schedulerKeyForRef(input.ref), {
+        persist: true,
+      });
+      if (repository === undefined) {
+        return {
+          ok: false,
+          error: {
+            kind: "input",
+            code: "input.value.rejected",
+            summary: "repository identity is unresolvable",
+          },
+        };
+      }
+      return createDispatchCommandRuntime(
+        dispatchComposition(
+          resolution.settings,
+          resolution.lane,
+          repository,
+          resolution.killGraceMs,
+          resolution.leaseTtlMs,
+        ),
+      ).run.run(input);
+    };
     const dispatch: DispatchCommandRuntime = {
       ...createDispatchGateRuntime({
         store,
@@ -7380,42 +7498,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           contextPath: pmContextPath,
         },
       }),
-      run: {
-        run: async (input) => {
+      run: { run: runLane },
+      // GH-497: the contract-only prep wave. The command owns the cap split and
+      // the concurrency; this composition supplies the resolved lane cap and the
+      // same run path with the prep prompt selected.
+      wave: {
+        cap: () => {
           const resolution = resolveProductionHarnessSettings();
-          if (!resolution.ok) {
-            return {
-              ok: false,
-              error: {
-                kind: "input",
-                code: resolution.code,
-                summary: `harness configuration rejected (${resolution.code})`,
-              },
-            };
-          }
-          const repository = resolveProductionRepository(schedulerKeyForRef(input.ref), {
-            persist: true,
-          });
-          if (repository === undefined) {
-            return {
-              ok: false,
-              error: {
-                kind: "input",
-                code: "input.value.rejected",
-                summary: "repository identity is unresolvable",
-              },
-            };
-          }
-          return createDispatchCommandRuntime(
-            dispatchComposition(
-              resolution.settings,
-              resolution.lane,
-              repository,
-              resolution.killGraceMs,
-              resolution.leaseTtlMs,
-            ),
-          ).run.run(input);
+          return resolution.ok ? resolution.lane.maxConcurrentLanes : 1;
         },
+        runPrep: (ref) => runLane({ ref, mode: "prep" }),
       },
       // GH-475 AC-07: the operator stop resolves the harness settings per
       // invocation and answers the stop's own explicitly declared refusal,

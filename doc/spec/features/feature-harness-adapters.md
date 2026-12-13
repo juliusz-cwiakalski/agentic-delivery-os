@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-495"]
-  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495"]
+  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
     - "packages/core/src/contracts/economics.ts"
@@ -337,7 +337,9 @@ row without them falls back to the delivered select, so an older store answers
 `run: null` rather than failing the read. A store written by the `2.2.x` line
 publishes the same three columns; that the same edition wrote them is inferred
 from the shared column lineage rather than proven, and the inference is a declared
-residual. The supported window stays `2.3.x` plus `2.2.x`. The consuming query and its
+residual. The `2.2.x` lineage sits inside the effective supported window, which is
+the shipped `2.3.x` plus `2.2.x` unless a declared `harness.versionWindow`
+replaces it. The consuming query and its
 closed absence ladder are specified in [Dispatch Engine](feature-dispatch-engine.md);
 the design is recorded in [TDR-0058](../../decisions/TDR-0058-dispatch-session-output-artifacts-and-transcript-read-seam.md).
 
@@ -493,17 +495,39 @@ defaults.
 
 ### Version window, integration mode, and seat propagation
 
-The supported harness window is pinned data, not a configuration key: the rule is
-the current minor line at delivery time plus one previous minor, currently
-`2.3.x` plus `2.2.x` (derived from the installed `opencode v2.3.2`), which leaves
-`2.1.x` outside the window. The accepted probe output is a product token, an
-optional `v`, and a three-part semantic version, newline-terminated, normalized
-to the bare semantic version; empty, non-zero, timed-out, multi-line, or
-off-grammar output is an indeterminate version. An observed version outside the
-window refuses `harness.version.unsupported` and an indeterminable version refuses
-`harness.version.unknown`, both before a lease is claimed and before any
-session-bearing process starts, with exactly one bounded probe invocation per
-dispatch through the single production construction site in the composition.
+The supported harness window is policy data with one authored default and one
+optional operator declaration. The shipped default is the constant
+`HARNESS_SUPPORTED_VERSION_WINDOW`: its rule is the current minor line at
+delivery time plus one previous minor, and its value at delivery is `2.3.x` plus
+`2.2.x` (derived from the installed `opencode v2.3.2`), which leaves `2.1.x`
+outside the window. The optional typed `harness.versionWindow` key declares an
+explicit list of minor lines: absent, the effective window is the shipped minors
+in order with origin `shipped`; present, the declared list replaces the window
+with origin `configured`. A declared list is validated non-empty, at most 16
+entries, each matching `^[0-9]{1,3}\.[0-9]{1,3}$`, with no duplicates, and any
+violation refuses `config.value.invalid` naming `harness.versionWindow`. The key
+is an ordinary typed key, so any layer may declare it; its declared layers and
+the repository-local overlay are stated in
+[Configuration Layer](feature-config-layer.md).
+
+The effective window and its origin are admission evidence rather than a local
+decision: the admission facts carry the effective minors and the origin, and the
+dispatch attempt record, the durable lane record, and `dispatch status` carry
+them additively ([Dispatch Engine](feature-dispatch-engine.md)).
+
+The probe is one bounded, shell-free `--version` invocation per dispatch through
+the single production construction site in the composition, with one declared
+5,000 ms deadline, no retry, and no second child process. The accepted probe
+output is a product token, an optional `v`, and a three-part semantic version,
+newline-terminated, normalized to the bare semantic version; empty, non-zero,
+timed-out, multi-line, or off-grammar output is an indeterminate version. Two
+refusals, in this order, cover the failure: an observed version the
+effective window does not name — including every version below its minimum —
+refuses `harness.version.unsupported` with one bounded single-line summary naming
+the observed version, the effective supported minors, the key
+`harness.versionWindow` and an exact edit example, and an indeterminable version
+refuses `harness.version.unknown` with no fabricated version. Both refuse before
+a lease is claimed and before any session-bearing process starts.
 
 The integration mode is a declared value on the `harness.mode` key: omitted
 resolves the delivered default (`per-invocation-private-server`, the observed
