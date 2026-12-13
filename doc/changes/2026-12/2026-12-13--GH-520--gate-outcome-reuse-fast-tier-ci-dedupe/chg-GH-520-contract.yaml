@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 37
+revision: 38
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -226,7 +226,7 @@ work:
           action: "Declare the identity shape, the evidence exclusions, the exclusion rule and the digest width as data-only contracts"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S02"
-          action: "Implement the pure identity over the entry list keeping the change's contract, the merge-base identity and the toolchain identity, with a deterministic order and no clock"
+          action: "Implement the pure identity over the entry list keeping the change's contract, the merge-base identity and the toolchain identity, with a deterministic order and no clock, expressing the digest and its algorithm as closed literals with no delivery.* schema id and no PRODUCT_TREE_IDENTITY_SCHEMA export"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S03"
           action: "Add the tree read port and its confined git ls-tree -r adapter with one bounded read and no network"
@@ -235,7 +235,7 @@ work:
           action: "Prove every AC-06 vector, the contract-in-identity rule and the determinism of the digest"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S05"
-          action: "Record the product-tree port module and its exports in the contract-export inventory fixture for the port this phase adds, add the new files to the file census and keep the exports parity green"
+          action: "Remove the dropped schema name from the contract-export inventory fixture and the pinned content inventory, record the product-tree port module and its exports in the fixture for the port this phase adds, add the new files to the file census and keep the exports parity green, leaving the state-additivity baseline byte-unchanged"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
@@ -271,6 +271,8 @@ work:
         - "tests/structure/inventory.json"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - {path: "tests/fixtures/ports/v1-contract-inventory.json", access: "read"}
+        - "tests/structure/verify-gates-suite-map-contract.test.ts"
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty tree, a fast-tier outcome for a full-tier question and a same-head duplicate"
@@ -285,8 +287,14 @@ work:
           action: "Add check:fast over the same projection and prove the ten-step fast plan, including the structure step, is a subset or declared refinement of the unchanged twenty-one-step aggregate chain"
           verify: [{cite: "cmd-gate-wiring"}]
         - id: "PH-03-S05"
-          action: "Add the new files to the file census, record the whole-tier and per-step reference-host durations in measurements.md with the command that produced them, and re-decide OQ-01 on a miss"
+          action: "Add the new files to the file census; re-run the reference-host measurement only after the pinned baselines are green and record the whole-tier and per-step durations in measurements.md with the command that produced them, because the 300 s total is not yet established: the measurement stopped at test-structure with six failing baselines, and a miss re-decides OQ-01"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-test"}]
+        - id: "PH-03-S06"
+          action: "Update the two config-pinning suites to accept the declared verify.tiers and verify.evidence-paths keys while keeping their suite-map and provider-policy assertions, so the full battery is green"
+          paths:
+            - "tests/structure/verify-gates-suite-map-contract.test.ts"
+            - "tests/structure/provider-policy-adoption-reference.test.ts"
+          verify: [{gate: "ts-test"}]
       verify: [{cite: "cmd-surface"}, {cite: "cmd-gate-wiring"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
