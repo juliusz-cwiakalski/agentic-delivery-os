@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 14
-generatedBy: "contract set@0.1.0"
+revision: 15
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -95,7 +95,7 @@ facts:
   - {id: "VFACT-10", statement: "The aggregate check chain has twenty-one steps and its order is pinned.",
      check: {kind: "read", target: ["package.json#check", "tests/gate/gate-wiring-invariants.test.ts#PRECHECK_STEP"], observed: "package.json check chains lint, format:check, typecheck, the changeset pre-check, test, check:boundaries and the fifteen invariant steps, and the invariants suite asserts steps.length is 21 with the pre-check before pnpm test."}}
   - {id: "VFACT-11", statement: "The selective test runner is the one declared data-driven selector under pnpm test, and a structure-only invocation reuses the same runner.",
-     check: {kind: "read", target: ["scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", "package.json#test:affected:run"], observed: "battery-durations run is what pnpm test invokes, its run-affected arm is test:affected:run, and it declares the five fail-open conditions, so a fast structure step reuses this runner rather than inventing a second selector."}}
+     check: {kind: "read", target: ["scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", "scripts/gate/battery-durations.ts#runAffected"], observed: "battery-durations run is what pnpm test invokes, its run-affected arm is test:affected:run, and it declares the five fail-open conditions, so a fast structure step reuses this runner rather than inventing a second selector."}}
   - {id: "VFACT-12", statement: "A new package.json script may not be an alternate aggregate, and check:fast is not one.",
      check: {kind: "read", target: "scripts/checks/script-surface.ts#ALTERNATE_AGGREGATES", observed: "ALTERNATE_AGGREGATES is verify, ci, all, validate and precommit, so check:fast is permitted while the aggregate check keeps its ordered named chain and its no-bypass rule."}}
 decisions:
