@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -300,10 +300,10 @@ work:
         - "tests/behaviour/state-service-process.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Add pending, oldest age, applied and dead-lettered to the stats snapshot, the state service stats verdict and the telemetry artifact"
+          action: "Add per-shard pending, oldest age, applied, dead-lettered and dropped to the stats snapshot, the state service stats verdict (with the optional shard selector) and the telemetry artifact, naming an unloaded shard unknown"
           verify: [{cite: "cmd-telemetry"}]
         - id: "PH-04-S02"
-          action: "Add the state outbox status, list, show and replay verbs with the read-only and operator-write split"
+          action: "Add the state outbox status, list, show and replay verbs with the read-only and operator-write split, the five-state fold and the replay epoch"
           verify: [{cite: "cmd-process"}]
         - id: "PH-04-S03"
           action: "Mount the family, register its help and update the state command reference"
