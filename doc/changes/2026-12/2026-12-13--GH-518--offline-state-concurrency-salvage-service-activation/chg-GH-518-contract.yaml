@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 26
-generatedBy: "contract revise@0.1.0"
+revision: 27
+generatedBy: "contract set@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -18,8 +18,8 @@ goal:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-resident-daemon.md"
     - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-    - "doc/decisions/TDR-0090-resident-state-service-architecture.md: read-only reference, never amended"
-    - "doc/decisions/TDR-0092-state-sharding-and-retention.md: read-only reference, never amended"
+    - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
+    - "doc/decisions/TDR-0092-state-sharding-and-retention.md"
   scope:
     in:
       - "Offline verify and append/commit composition reads take one bounded stable observation of the sealed segment list and the active ledger, so a read racing an append or a seal never reports a false state.store.torn, and a genuine tear is still reported"
