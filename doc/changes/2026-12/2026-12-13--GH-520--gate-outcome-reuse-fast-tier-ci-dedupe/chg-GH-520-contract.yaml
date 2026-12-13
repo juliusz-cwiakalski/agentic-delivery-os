@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -76,10 +76,10 @@ facts:
      check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_PAYLOAD_FIELDS", observed: "CAPSULE_PAYLOAD_FIELDS declares gate.outcome required gateSet, headSha and gates with optional: [], and CapsuleGatePayload carries exactly those three fields."}}
   - {id: "VFACT-02", statement: "An undeclared payload key is refused, so optional keys are a declared contract change.",
      check: {kind: "read", target: "packages/core/src/domain/capsule.ts#payloadFieldViolations", observed: "payloadFieldViolations builds the allowed set from required plus optional and reports undeclared payload key for every other key, so a new key without a declaration is a refusal."}}
-  - {id: "VFACT-03", statement: "The gate event key is the gate set identity plus the head SHA, not a tree identity.",
-     check: {kind: "read", target: "packages/core/src/domain/capsule.ts#capsuleGateEventKey", observed: "capsuleGateEventKey derives the key from [gateSet, headSha], so a second head with the same tree needs its own event key."}}
-  - {id: "VFACT-04", statement: "The gates guard fact reads the latest delivery.merge.gates.v1 outcome and ignores lint and preflight gate sets.",
-     check: {kind: "read", target: "packages/cli/src/production.ts#gatesGreen", observed: "gatesGreen is a gateVerdict over gateSet.startsWith(delivery.merge.gates.v1), while lintPasses and preflightPassed read change.lint.v1 and change.preflight.v1 separately."}}
+  - {id: "VFACT-03", statement: "The delivered gate event key is the gate set identity plus the head SHA, so a fresh outcome at one head under a moved base or toolchain collides with the reused one.",
+     check: {kind: "read", target: ["packages/core/src/domain/capsule.ts#capsuleGateEventKey", "packages/adapters/src/file/capsule.ts#createCapsuleFileRuntime"], observed: "capsuleGateEventKey derives the key from [gateSet, headSha]; a duplicate key is a parse refusal (capsule.duplicate-key) and the file runtime answers appended false with reason duplicate, so a second outcome at the same head cannot be recorded."}}
+  - {id: "VFACT-04", statement: "gatesGreen reads the latest delivery.merge.gates.v1 outcome only and reads no tier and no identity.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#gatesGreen", observed: "gatesGreen is a gateVerdict over gateSet.startsWith(delivery.merge.gates.v1), gateVerdict reads only the latest matching entry's gate verdicts, and lintPasses and preflightPassed read change.lint.v1 and change.preflight.v1 separately."}}
   - {id: "VFACT-05", statement: "verify gates reads CI check-run evidence and appends a verification record; it runs no local battery.",
      check: {kind: "read", target: ["packages/cli/src/commands/verify-gates.ts#appendGateCapsule", "packages/core/src/domain/verify-gates.ts#evaluateHeadCi"], observed: "evaluateHeadCi evaluates check-run facts and appendGateCapsule appends one gate.outcome; the 35 to 115 minute cost the ticket measures is the local aggregate chain the runner executes."}}
   - {id: "VFACT-06", statement: "verify.suite-map is the one delivered verify key and the branch is typed.",
@@ -88,12 +88,12 @@ facts:
      check: {kind: "read", target: ["scripts/checks/ci-topology.ts#BASH_JOBS", "scripts/checks/ci-topology.ts#removedLineViolations"], observed: "BASH_JOBS and TS_JOBS pin the job ids, validate pins pull_request to main-tools and a delivery-branch push, and removedLineViolations refuses every removed ci.yml line outside the bash-tests run block."}}
   - {id: "VFACT-08", statement: "No ts- gate job may carry a bypass construct.",
      check: {kind: "read", target: "scripts/checks/ci-bindingness.ts#FORBIDDEN", observed: "FORBIDDEN refuses continue-on-error, || true, set +e, if: always() and exit 0 in every job whose id starts with ts-."}}
-  - {id: "VFACT-09", statement: "The workflow declares no concurrency group today.",
-     check: {kind: "read", target: ".github/workflows/ci.yml#on", observed: "ci.yml triggers on push to main, main-tools, feat/** and fix/** and on pull_request to main and main-tools, and declares no concurrency key."}}
+  - {id: "VFACT-09", statement: "The workflow declares no concurrency group today and every job runs on both triggers.",
+     check: {kind: "read", target: [".github/workflows/ci.yml#on", ".github/workflows/ci.yml#jobs"], observed: "ci.yml triggers on push to main, main-tools, feat/** and fix/** and on pull_request to main and main-tools, declares no concurrency key, and declares no job-level event condition, so every job runs on both triggers."}}
   - {id: "VFACT-10", statement: "The aggregate check chain has twenty-one steps and its order is pinned.",
      check: {kind: "read", target: ["package.json#check", "tests/gate/gate-wiring-invariants.test.ts#PRECHECK_STEP"], observed: "package.json check chains lint, format:check, typecheck, the changeset pre-check, test, check:boundaries and the fifteen invariant steps, and the invariants suite asserts steps.length is 21 with the pre-check before pnpm test."}}
-  - {id: "VFACT-11", statement: "The selective test runner is the one declared data-driven selector under pnpm test.",
-     check: {kind: "read", target: "scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", observed: "battery-durations run is what pnpm test invokes and it declares the five fail-open conditions, so a new tier must reuse it rather than invent a second selector."}}
+  - {id: "VFACT-11", statement: "The selective test runner is the one declared data-driven selector under pnpm test, and a structure-only invocation reuses the same runner.",
+     check: {kind: "read", target: ["scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", "package.json#test:affected:run"], observed: "battery-durations run is what pnpm test invokes, its run-affected arm is test:affected:run, and it declares the five fail-open conditions, so a fast structure step reuses this runner rather than inventing a second selector."}}
   - {id: "VFACT-12", statement: "A new package.json script may not be an alternate aggregate, and check:fast is not one.",
      check: {kind: "read", target: "scripts/checks/script-surface.ts#ALTERNATE_AGGREGATES", observed: "ALTERNATE_AGGREGATES is verify, ci, all, validate and precommit, so check:fast is permitted while the aggregate check keeps its ordered named chain and its no-bypass rule."}}
 decisions:
