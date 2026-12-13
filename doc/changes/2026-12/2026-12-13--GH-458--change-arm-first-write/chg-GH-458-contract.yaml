@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-458"
 revision: 6
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
 kind: "fix"
 changeType: "fix"
@@ -159,6 +159,6 @@ work:
         required: false
         nextInputs: []
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
