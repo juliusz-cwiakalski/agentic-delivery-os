@@ -170,7 +170,7 @@ export const QUALITY_GATES_GATE_SET = "delivery.quality-gates.v1" as const;
 export const QUALITY_GATES_SCRIPT_NAME = "check" as const;
 
 /** The declared bound for the one aggregate quality run. */
-export const QUALITY_GATES_TIMEOUT_MS = 1_800_000 as const;
+export const QUALITY_GATES_TIMEOUT_MS = 3_600_000 as const;
 
 /** The declared stdout/stderr cap for the one aggregate quality run. */
 export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;

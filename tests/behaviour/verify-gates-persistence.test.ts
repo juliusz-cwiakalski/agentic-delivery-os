@@ -488,6 +488,16 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
   const qualityRuntime = (
     capsule: CapsuleProducerPort,
     reads: { lifecycle: number; provider: number; verification: number },
+    overrides: {
+      readonly runAggregate?: () => Promise<{
+        readonly stdout: string;
+        readonly stderr: string;
+        readonly status: number;
+        readonly timedOut: boolean;
+      }>;
+      readonly readLocalSuites?: () => readonly string[];
+      readonly readHeadSha?: () => Promise<string | undefined>;
+    } = {},
   ) =>
     ({
       gates: {
@@ -532,9 +542,11 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
             args: ["run", "check"],
             cwd: ".",
           }),
-          runAggregate: async () => ({ stdout: "", stderr: "", status: 0, timedOut: false }),
-          readLocalSuites: () => ["tests", "lint"],
-          readHeadSha: async () => "0".repeat(40),
+          runAggregate:
+            overrides.runAggregate ??
+            (async () => ({ stdout: "", stderr: "", status: 0, timedOut: false })),
+          readLocalSuites: overrides.readLocalSuites ?? (() => ["tests", "lint"]),
+          readHeadSha: overrides.readHeadSha ?? (async () => "0".repeat(40)),
           capsule,
         },
       },
@@ -589,5 +601,67 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       "input.value.rejected",
     );
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
+  });
+
+  test("a timed-out aggregate yields verify.gates.failed with the timed-out reason", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads, {
+        runAggregate: async () => ({ stdout: "", stderr: "", status: 1, timedOut: true }),
+      }),
+    );
+    expect(outcome.exitCode).toBe(1);
+    const error = outcome.envelope?.error as { readonly code?: string; readonly summary?: string };
+    expect(error.code).toBe("verify.gates.failed");
+    expect(String(error.summary)).toContain("timed out");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.payload).toMatchObject({
+      gates: [
+        { gateId: "tests", verdict: "fail", reason: "aggregate-check-timed-out" },
+        { gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" },
+      ],
+    });
+  });
+
+  test("a throwing head read yields verify.gates.unavailable, never fallback.internal", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads, {
+        readHeadSha: async () => {
+          throw new Error("the head is unreadable");
+        },
+      }),
+    );
+    expect(outcome.exitCode).toBe(2);
+    const error = outcome.envelope?.error as { readonly code?: string; readonly summary?: string };
+    expect(error.code).toBe("verify.gates.unavailable");
+    expect(error.code).not.toBe("fallback.internal");
+    expect(String(error.summary)).toContain("head read failed");
+    expect(requests).toHaveLength(0);
+  });
+
+  test("a throwing capsule is a disclosure and the gate verdict is unchanged", async () => {
+    const throwingCapsule: CapsuleProducerPort = {
+      append: () => {
+        throw new Error("the capsule is offline");
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(throwingCapsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    const data = outcome.envelope?.data as {
+      readonly gates?: readonly { readonly verdict?: string }[];
+      readonly capsule?: { readonly appended?: boolean; readonly code?: string };
+    };
+    expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
+    expect(data.capsule?.appended).toBe(false);
+    expect(data.capsule?.code).toBe("capsule.append-failed");
   });
 });

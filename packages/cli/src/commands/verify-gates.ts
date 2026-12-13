@@ -688,23 +688,50 @@ export const createVerifyGatesQualityHandler = (
     if (quality === undefined) {
       return failure("input", "input.value.rejected", GRAMMAR_SUMMARY);
     }
-    const command = quality.readAggregateCommand();
+    const boundedError = (error: unknown): string => {
+      const text = error instanceof Error ? error.message : "a non-error value was thrown";
+      return text.length > 200 ? `${text.slice(0, 197)}...` : text;
+    };
+    const unavailable = (stage: string, error: unknown): VerifyGatesFailure =>
+      failure(
+        "verify",
+        "verify.gates.unavailable",
+        `the aggregate quality-gates ${stage} failed: ${boundedError(error)}`,
+      );
+    let command: VerifyGatesAggregateCommand;
+    try {
+      command = quality.readAggregateCommand();
+    } catch (error) {
+      return failure("config", "config.value.invalid", undefined, {
+        detail: { cause: boundedError(error) },
+      });
+    }
     if (!command.ok) {
       return failure("config", command.code, undefined, {
         ...(command.detail === undefined ? {} : { detail: { cause: command.detail } }),
       });
     }
-    const suites = [...quality.readLocalSuites()];
+    let suites: readonly string[];
+    try {
+      suites = [...quality.readLocalSuites()];
+    } catch (error) {
+      return unavailable("local suite read", error);
+    }
     if (suites.length === 0) {
       return failure("config", "config.value.invalid", undefined, {
         detail: { cause: "the declared local suite set is empty, so no gate can be recorded" },
       });
     }
-    const run = await quality.runAggregate({
-      file: command.file,
-      args: command.args,
-      cwd: command.cwd,
-    });
+    let run: VerifyGatesAggregateRun;
+    try {
+      run = await quality.runAggregate({
+        file: command.file,
+        args: command.args,
+        cwd: command.cwd,
+      });
+    } catch (error) {
+      return unavailable("run", error);
+    }
     const verdict = run.status === 0 && !run.timedOut ? "pass" : "fail";
     const reason =
       verdict === "pass"
@@ -714,16 +741,32 @@ export const createVerifyGatesQualityHandler = (
           : "aggregate-check-failed";
     const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
     const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
-    const headSha = (await quality.readHeadSha()) ?? "";
-    const capsule =
-      quality.capsule === undefined
-        ? undefined
-        : appendGateCapsule(quality.capsule, {
-            changeRef: ref,
-            gateSet,
-            headSha,
-            gates,
-          });
+    let headSha: string;
+    try {
+      headSha = (await quality.readHeadSha()) ?? "";
+    } catch (error) {
+      return unavailable("head read", error);
+    }
+    let capsule: CapsuleDisclosure | undefined;
+    try {
+      capsule =
+        quality.capsule === undefined
+          ? undefined
+          : appendGateCapsule(quality.capsule, {
+              changeRef: ref,
+              gateSet,
+              headSha,
+              gates,
+            });
+    } catch (error) {
+      // The capsule is non-gating: a throwing append is one bounded disclosure.
+      capsule = {
+        appended: false,
+        eventKey: "",
+        code: "capsule.append-failed",
+        detail: boundedError(error),
+      };
+    }
     const data: Record<string, unknown> = {
       schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
       changeRef: ref,
