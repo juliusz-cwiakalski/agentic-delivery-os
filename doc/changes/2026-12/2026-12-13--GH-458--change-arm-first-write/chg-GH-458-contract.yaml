@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-458"
-revision: 3
+revision: 4
 generatedBy: "contract set@0.1.0"
 title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
 kind: "fix"
@@ -133,6 +133,14 @@ work:
             - "tests/behaviour/commit-from-phase.test.ts"
             - "tests/behaviour/commit-subject-derived.test.ts"
           verify: [{gate: "ts-test"}]
+        - id: "PH-01-S06"
+          action: "Reconcile the four declared current-truth pages with the delivered change through @doc-syncer: the open-items store and the blocker channel state the change arm's repository-relative commit scope, the clean-worktree first-write guarantee and the commit-code classification; the commit-primitive page states the lowercased derived subject; the lifecycle guide's open-items bullet states both guarantees. Then record this step with --role doc-syncer."
+          paths:
+            - "doc/spec/features/feature-open-items-store.md"
+            - "doc/spec/features/feature-blockers.md"
+            - "doc/spec/features/feature-commit-primitive.md"
+            - "doc/guides/change-lifecycle.md"
+          verify: [{gate: "doc-distribution-guard"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
       dependsOn: []
       handover:
