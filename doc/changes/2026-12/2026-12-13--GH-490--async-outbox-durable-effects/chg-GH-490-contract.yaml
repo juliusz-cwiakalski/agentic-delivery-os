@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 4
+revision: 5
 generatedBy: "contract set@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -13,9 +13,10 @@ squash:
   commitMessage: "A command's sync state record and its non-gating effect intent land in one shard batch and one fsync. The resident service drains intents at least once through idempotent consumers, with bounded concurrency, declared backoff, a dead-letter bound and lag metrics. The ticket's non-gating effects become async while every gating kind stays sync, and spend change names a pending or dead-lettered effect instead of reporting a zero."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "A command's sync state record and the intent for every non-gating effect it produces become durable in one shard batch and one fsync, the resident service drains each intent at least once through idempotent consumers and dead-letters it after a declared attempt bound, the command's result names what is committed and what is queued, a bounded outbox never blocks the sync path and its lag is visible in state service stats and the telemetry artifact, and the #378 join names a pending, dead-lettered or dropped effect instead of rendering a zero."
+  statement: "With a live service, a command's sync state record and the intent for every non-gating effect it produces become durable in one shard batch and one fsync, so both or neither; with no live service the async pair is not written and one durable dropped record names each omitted effect, so a half pair is never possible. The resident service drains each intent at least once through idempotent consumers and dead-letters it after a durable attempt bound, the command's result names what is committed and what is queued or dropped, a bounded outbox never blocks the sync path and its lag is visible per shard in state service stats and the telemetry artifact, and the #378 join names a pending, dead-lettered or dropped effect instead of rendering a zero."
   docs:
     - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-resident-daemon.md"
     - "doc/spec/features/feature-cost-join.md"
     - "doc/spec/features/feature-event-taxonomy.md"
     - "doc/spec/features/feature-result-contract.md"
@@ -26,11 +27,12 @@ goal:
     - "doc/decisions/00-register.md"
   scope:
     in:
-      - "A durable async intent written in the same shard batch and the same group-commit flush as the state record it follows, with a deterministic idempotency key per effect class"
-      - "A drainer in the resident service with bounded concurrency, declared retry and backoff, a declared dead-letter bound, restart re-drive, and apply through idempotent consumer ports"
+      - "With a live service, a durable async intent written in the same shard batch and the same group-commit flush as the producer record it follows, with a deterministic idempotency key per effect class"
+      - "A declared offline degradation: with no live service the async pair is not written at all and one durable dropped record per batch names each omitted effect identity, so a half pair and a silent loss are both impossible"
+      - "A drainer in the resident service, one loop per served shard started by the startup shard sweep with a lazy engine load, bounded concurrency, declared retry and backoff, a durable attempt bound, restart re-drive, and apply through idempotent consumer ports"
       - "The #488 classification applied to the ticket's async list, with every gating record kind left sync"
-      - "A command result that names the committed record ids and the queued (and any dropped) effect ids, and a backpressure policy that never blocks the sync path"
-      - "Outbox lag (pending, oldest age, applied and dead-lettered) in state service stats and the service telemetry artifact, and a state outbox family that inspects and replays a dead-lettered effect"
+      - "A command result that names the committed record ids and the queued or dropped effect ids, and a backpressure policy that never blocks the sync path"
+      - "Per-shard outbox lag (pending, oldest age, applied, dead-lettered and dropped) in state service stats and the service telemetry artifact, an unloaded shard named unknown and never zero, and a state outbox family that inspects and replays a dead-lettered effect"
       - "The #378 join naming a pending, dead-lettered or dropped effect as a precise gap instead of a zero"
     interfaces:
       - {id: "API-1", surface: "delivery.outbox.effect.async.v1 async intent", impact: "added", contract: "one data-only payload under the delivered outbox.effect record kind and the outbox.async:<REF>:<effectId> key: the five async classes (telemetry, spend-row, read-telemetry, doc-evidence, notification), the closed state set queued/in-flight/applied/dead-lettered, the attempt count, the class-specific idempotency key, the target and the bounded failure evidence"}
