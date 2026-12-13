@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -293,6 +293,7 @@ work:
         - "tests/conformance/dispatch/dispatch-parity-admission.test.ts"
         - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
         - {path: "scripts/checks/privacy-literals.registry.json", access: "read"}
+        - {path: "tests/fixtures/privacy-literals/registry.ts", access: "read"}
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
         - {path: "doc/decisions/TDR-0092-state-sharding-and-retention.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/", access: "read"}
@@ -310,7 +311,7 @@ work:
           action: "Add the minor release changeset and link it to the change in its description, declaring the changeset path as an added write path in the revise that lands it"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-05-S05"
-          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path; reconcile the per-file allowance in tests/structure/content-inventory.test.ts for the executable exports the salvage-preview work added, a file declared read in PH-02 and PH-05 because it is unchanged until the fix, with the revise that lands the edit flipping that access to write; leave tests/structure/inventory.json untouched because the file set did not change; add one narrow reason-bearing allowlist entry to scripts/checks/privacy-literals.registry.json carrying the rule private.absolute-user-path only and naming the change's events.jsonl, whose append-only review-finding record quotes the invoking TMPDIR absolute host path so the capsule can never be rewritten, and treat that registry edit as disclosed scope drift declared under access read because the file is unchanged until the fix lands; and reconcile the drift the delivered work left in the dispatch fixtures and the port inventory: pin a short injected fence bound through the harness option in the admission, lane-resume and interleave interleaving cases, because the 8,000 ms default (clamped to 30,000 ms) makes a durable-holder case outlive its 90-second claim budget and its test timeout, and name the added state port members and the StateSalvagePlan export in the ledger, scope and port-inventory fixtures, so the aggregate gate is green"
+          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path; reconcile the per-file allowance in tests/structure/content-inventory.test.ts for the executable exports the salvage-preview work added, a file declared read in PH-02 and PH-05 because it is unchanged until the fix, with the revise that lands the edit flipping that access to write; leave tests/structure/inventory.json untouched because the file set did not change; add one narrow reason-bearing allowlist entry to scripts/checks/privacy-literals.registry.json carrying the rule private.absolute-user-path only and naming the change's events.jsonl, whose append-only review-finding record quotes the invoking TMPDIR absolute host path so the capsule can never be rewritten, and treat that registry edit as disclosed scope drift declared under access read because the file is unchanged until the fix lands, declaring the matching entry in the expected-set fixture in that same commit by adding it to EXPECTED_ALLOWLIST in tests/fixtures/privacy-literals/registry.ts, whose own comment requires every new entry in the same commit as the entry, a second file declared read in PH-05 because it is unchanged until the fix lands, so the exact-set assertion of tests/checks/privacy-registry.test.ts TC-PRIVACY-010..013 stays green; and reconcile the drift the delivered work left in the dispatch fixtures and the port inventory: pin a short injected fence bound through the harness option in the admission, lane-resume and interleave interleaving cases, because the 8,000 ms default (clamped to 30,000 ms) makes a durable-holder case outlive its 90-second claim budget and its test timeout, and name the added state port members and the StateSalvagePlan export in the ledger, scope and port-inventory fixtures, so the aggregate gate is green"
           verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
