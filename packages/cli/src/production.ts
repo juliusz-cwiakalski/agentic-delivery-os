@@ -39,21 +39,6 @@ import {
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
 import {
-  createNodeServiceEdge,
-  createNodeServiceClientTransport,
-  createNodeServiceTransport,
-} from "@delivery-os/adapters/service";
-import {
-  STATE_SERVICE_AUDIT_PREFIX,
-  STATE_SERVICE_LOCK_NAME,
-  STATE_SERVICE_MIGRATION_PREFIX,
-  STATE_SERVICE_SNAPSHOT_PREFIX,
-  STATE_SERVICE_SOCKET_NAME,
-  STATE_SERVICE_TELEMETRY_PREFIX,
-} from "@delivery-os/core/contracts";
-import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
-import { createStateServiceRuntime } from "./service-main.js";
-import {
   acquireFileConfig,
   changeLockFilePath,
   createChangeLockPort,
@@ -162,6 +147,11 @@ import {
   readRepositoryFacts,
   resolveCheckoutGitDirectories,
 } from "@delivery-os/adapters/repo";
+import {
+  createNodeServiceClientTransport,
+  createNodeServiceEdge,
+  createNodeServiceTransport,
+} from "@delivery-os/adapters/service";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
 import type {
   DispatchTranscriptRead,
@@ -195,8 +185,6 @@ import {
   type CoverageFileFact,
   claimDispatchLease,
   classifyHarnessEvidence,
-  isLeaseStale,
-  readActiveLeases,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
@@ -207,7 +195,6 @@ import {
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
-  decideStateServiceComposition,
   type DaemonComposition,
   type DeliveredChangeFact,
   type DispatchArtifactFacts,
@@ -221,6 +208,7 @@ import {
   type DispatchTrackerFacts,
   type DispatchTruthReads,
   decideCommandPolicy,
+  decideStateServiceComposition,
   declaredBindingEntries,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
@@ -247,6 +235,7 @@ import {
   handoverEntryOf,
   harnessAgentIdentityViolation,
   isLargeChange,
+  isLeaseStale,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -318,6 +307,7 @@ import {
   proposeFlags,
   queueParkRecordKey,
   rankBlockerQuestions,
+  readActiveLeases,
   readDaemonHeartbeat,
   readDaemonInstance,
   readDaemonLanes,
@@ -481,9 +471,9 @@ import {
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
-  mergeLandingStatusClass,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
+  mergeLandingStatusClass,
   type OwnerHoldFact,
   type PipelineRun,
   type PlanMemberDeclaration,
@@ -517,6 +507,12 @@ import {
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
   type SeatBindingSet,
+  STATE_SERVICE_AUDIT_PREFIX,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_MIGRATION_PREFIX,
+  STATE_SERVICE_SNAPSHOT_PREFIX,
+  STATE_SERVICE_SOCKET_NAME,
+  STATE_SERVICE_TELEMETRY_PREFIX,
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
@@ -566,6 +562,7 @@ import {
   type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
+import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -621,6 +618,7 @@ import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
+import { createStateServiceRuntime } from "./service-main.js";
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -6829,9 +6827,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return identity;
       }
       const entries = readQueueEntries(store);
-      return entries.ok && entries.latest.some((entry) => entry.ref === ref)
-        ? identity
-        : undefined;
+      return entries.ok && entries.latest.some((entry) => entry.ref === ref) ? identity : undefined;
     };
 
     /**

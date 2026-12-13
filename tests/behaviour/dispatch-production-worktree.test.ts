@@ -91,17 +91,24 @@ import {
   readDispatchLanes,
   readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
-import { claimQueueLease } from "../../packages/core/src/app/queue";
+import {
+  claimQueueLease,
+  queueParkRecordKey,
+  readQueueParks,
+} from "../../packages/core/src/app/queue";
 import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { DISPATCH_LANE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/dispatch";
-import type {
-  BrandIdentity,
-  CloseoutData,
-  CredentialPort,
-  DispatchLaneRecord,
-  HarnessSpawnRunner,
-  StateStorePort,
+import {
+  type BrandIdentity,
+  type CloseoutData,
+  type CredentialPort,
+  type DispatchLaneRecord,
+  type HarnessSpawnRunner,
+  QUEUE_PARK_RECORD_KIND,
+  type QueueParkRecord,
+  type StateJsonValue,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { renderCloseoutHuman } from "../../packages/core/src/domain/closeout";
 import { LANE_LOG_SWEEP_BYTE_CAP } from "../../packages/core/src/domain/lane-worktree-plan";
@@ -1723,6 +1730,372 @@ describe("F-48 shape flips — refused safely, naming the entry and the next act
       }
     } finally {
       fixture.dispose();
+    }
+  });
+});
+
+/**
+ * GH-475 TC-01/TC-04/TC-05/TC-08/TC-09 — the mounted operator stop through the
+ * production composition.
+ *
+ * One composed program per world over a temporary git repository: the
+ * composition clock is pinned (`2026-12-13T03:00:00Z`) so the declared
+ * `2026-12-13T04:00:00Z` until stays in the future, and the injected
+ * `harnessTerminateTree` reports the lane's session pid and records its signal
+ * calls. The resolution rule is the checkout identity only when the ref carries
+ * a lane record under it or a queued entry (DEC-01).
+ */
+const STOP_CLOCK = "2026-12-13T03:00:00.000Z";
+const STOP_UNTIL = "2026-12-13T04:00:00Z";
+const STOP_UNTIL_MS = "2026-12-13T04:00:00.000Z";
+const STOP_REPOSITORY = "github.com/owner/repo";
+const STOP_SESSION = "ses-gh475-live";
+const STOP_SESSION_PID = 4242;
+
+type StopWorld = {
+  readonly repo: string;
+  readonly store: StateStorePort;
+  readonly signals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[];
+  readonly run: (argv: readonly string[]) => Promise<{
+    readonly exitCode: number;
+    readonly envelope: Record<string, unknown> | undefined;
+  }>;
+  readonly seedLane: (ref: string) => void;
+  readonly seedOperatorPark: (ref: string) => void;
+  readonly corruptConfig: () => void;
+  readonly parks: () => readonly QueueParkRecord[];
+  readonly laneCount: () => number;
+  readonly dispose: () => void;
+};
+
+const makeStopWorld = (label: string): StopWorld => {
+  const root = mkdtempSync(join(tmpdir(), `gh475-stop-${label}-`));
+  const repo = join(root, "repo");
+  mkdirSync(repo, { recursive: true });
+  const git = (args: readonly string[]): string =>
+    execFileSync("git", [...args], { cwd: repo, encoding: "utf8" }).trim();
+  git(["init", "-q", "-b", "main-tools"]);
+  git(["config", "user.email", "gh475@example.invalid"]);
+  git(["config", "user.name", "GH-475 Production Fixture"]);
+  git(["config", "commit.gpgsign", "false"]);
+  writeFileSync(join(repo, "README.md"), "fixture\n");
+  writeFileSync(join(repo, ".gitignore"), ".delivery-os/\n");
+  git(["add", "README.md", ".gitignore"]);
+  git(["commit", "-q", "-m", "base"]);
+  git(["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+  mkdirSync(join(repo, BRAND.configDirectoryName), { recursive: true });
+  writeFileSync(
+    join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+    DEFAULT_MODE_CONFIG,
+  );
+
+  const home = mkdtempSync(join(tmpdir(), `gh475-stop-home-${label}-`));
+  const hostRoot = join(home, BRAND.stateDirectoryName);
+  const stateDirectory = cloneScopeFor({
+    cwd: repo,
+    hostRoot,
+    home,
+    brand: BRAND,
+  }).scope.stateLocation;
+
+  // The API-04 injection seam: the tree lists the lane's session pid and stops
+  // listing it once signalled, so the composed stop confirms without escalating.
+  const signals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[] = [];
+  let sessionLive = true;
+  const terminateTree = {
+    list: () =>
+      sessionLive
+        ? [{ pid: STOP_SESSION_PID, argv: ["opencode", "run", "--session", STOP_SESSION] }]
+        : [],
+    signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
+      signals.push({ pid, signal });
+      if (pid === STOP_SESSION_PID) sessionLive = false;
+      return true;
+    },
+  };
+  const spawnRunner: HarnessSpawnRunner = async () => ({
+    stdout: JSON.stringify({
+      session: { id: STOP_SESSION },
+      result: { completion: "complete" },
+    }),
+    stderr: "",
+    status: 0,
+    timedOut: false,
+  });
+  const credentials: CredentialPort = {
+    resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
+  };
+  const program = createProductionComposer({
+    clock: { nowMs: () => Date.parse(STOP_CLOCK), nowIso: () => STOP_CLOCK },
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    harnessSpawnRunner: spawnRunner,
+    harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+    harnessTerminateTree: terminateTree,
+    dispatchDelay: async () => {},
+    environment: {
+      HOME: home,
+      PATH: process.env.PATH ?? "",
+      HARNESS_MODEL: "synthetic/model-large",
+      HARNESS_SMALL_MODEL: "synthetic/model-small",
+    },
+    cwd: repo,
+    homeDirectory: home,
+    workingName: WORKING_NAME,
+    processId: process.pid,
+    repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
+    credentials,
+    githubTransport: {
+      send: async (request: { readonly url: string }) => {
+        if (request.url.includes("/issues?")) return { status: 200, body: [] };
+        if (request.url.includes("/issues/")) {
+          const number = Number(request.url.match(/issues\/(\d+)/u)?.[1] ?? 0);
+          return { status: 200, body: { number, title: "fixture", state: "open", labels: [] } };
+        }
+        if (request.url.includes("/pulls?")) return { status: 200, body: [] };
+        return { status: 200, body: {} };
+      },
+    },
+  })(BRAND);
+  const store: StateStorePort = createStateStore(
+    {
+      level: "local",
+      workspaceId: "default",
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    },
+    { driver: "jsonl", edge: createNodeStateEdge() },
+  );
+  let ordinal = 0;
+  const run = async (argv: readonly string[]) => {
+    const out: string[] = [];
+    const streams: CliStreams = {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: () => undefined },
+    };
+    ordinal += 1;
+    const previous = process.cwd();
+    process.chdir(repo);
+    try {
+      const exitCode = await runCli(argv, streams, {
+        brand: BRAND,
+        clock: { now: () => Date.parse(STOP_CLOCK) },
+        newRunId: () => `run-gh475-${String(ordinal)}`,
+        secrets: [],
+        program,
+      });
+      const stdout = out.join("").trim();
+      const envelope =
+        stdout.startsWith("{") && stdout.endsWith("}")
+          ? (JSON.parse(stdout) as Record<string, unknown>)
+          : undefined;
+      return { exitCode, envelope };
+    } finally {
+      process.chdir(previous);
+    }
+  };
+  const seedLane = (ref: string): void => {
+    const appended = appendDispatchLane(store, "seed-lane", {
+      schema: "delivery.dispatch.lane.v1",
+      ref,
+      repository: STOP_REPOSITORY,
+      attemptId: `attempt-${ref}-1`,
+      sessionId: STOP_SESSION,
+      harnessKind: "opencode",
+      owner: { processId: process.pid, startedAt: STOP_CLOCK },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      providerProfile: "delivery",
+      recordedAt: STOP_CLOCK,
+    });
+    expect(appended.ok).toBe(true);
+  };
+  const seedOperatorPark = (ref: string): void => {
+    const record: QueueParkRecord = {
+      schema: "delivery.queue.park.v1",
+      ref,
+      repository: STOP_REPOSITORY,
+      cause: "peak-window",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: STOP_UNTIL_MS },
+      recheckMs: 60_000,
+      evaluatedAt: STOP_CLOCK,
+      recoveryState: "parked",
+      providerProfile: "delivery",
+      until: STOP_UNTIL_MS,
+      graceDeadline: "2026-12-13T03:00:20.000Z",
+      windowEnd: STOP_UNTIL_MS,
+      stoppedAt: STOP_CLOCK,
+      preservation: "preserved",
+      episodeId: "episode-operator",
+      recordedAt: STOP_CLOCK,
+    };
+    const acquired = store.acquireFence("seed-park");
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok) return;
+    try {
+      const appended = store.append(acquired.value.handle, {
+        kind: QUEUE_PARK_RECORD_KIND,
+        recordKey: queueParkRecordKey(ref),
+        payload: record as StateJsonValue,
+      });
+      expect(appended.ok).toBe(true);
+    } finally {
+      store.releaseFence(acquired.value.handle);
+    }
+  };
+  const parks = (): readonly QueueParkRecord[] => {
+    const read = readQueueParks(store);
+    return read.ok ? read.records : [];
+  };
+  const laneCount = (): number => {
+    const read = readDispatchLanes(store);
+    return read.ok ? read.records.length : 0;
+  };
+  return {
+    repo,
+    store,
+    signals,
+    run,
+    seedLane,
+    seedOperatorPark,
+    corruptConfig: () => {
+      writeFileSync(join(repo, BRAND.configDirectoryName, "config.yaml"), "harness: [\n");
+    },
+    parks,
+    laneCount,
+    dispose: () => {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+};
+
+const stopArgs = (ref: string, until: string): readonly string[] => [
+  "dispatch",
+  "stop",
+  ref,
+  "--cause",
+  "peak-window",
+  "--until",
+  until,
+  "--json",
+];
+
+describe("GH-475 the mounted operator stop through the production composition", () => {
+  test("TC-01 a live lane with no queue entry parks once and signals its session pid", async () => {
+    const world = makeStopWorld("live");
+    try {
+      world.seedLane("GH-427");
+      const status = await world.run(["dispatch", "status", "GH-427", "--json"]);
+      const statusData = status.envelope?.data as Record<string, unknown> | undefined;
+      expect(status.exitCode).toBe(0);
+      expect(statusData?.repository).toBe(STOP_REPOSITORY);
+
+      const stopped = await world.run(stopArgs("GH-427", STOP_UNTIL));
+      expect(stopped.exitCode).toBe(0);
+      expect(stopped.envelope?.error).toBeUndefined();
+      const data = stopped.envelope?.data as Record<string, unknown> | undefined;
+      expect(data?.query).toBe("stop");
+      const parks = world.parks();
+      expect(parks).toHaveLength(1);
+      expect(parks[0]?.cause).toBe("peak-window");
+      expect(parks[0]?.repository).toBe(statusData?.repository);
+      expect(parks[0]?.until).toBe(STOP_UNTIL_MS);
+      expect(world.signals).toEqual([{ pid: STOP_SESSION_PID, signal: "SIGTERM" }]);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  test("TC-04 both canonical until forms are accepted under the pinned clock", async () => {
+    for (const [label, until] of [
+      ["seconds", STOP_UNTIL],
+      ["millis", STOP_UNTIL_MS],
+    ] as const) {
+      const world = makeStopWorld(`until-${label}`);
+      try {
+        world.seedLane("GH-427");
+        const stopped = await world.run(stopArgs("GH-427", until));
+        expect(stopped.exitCode, label).toBe(0);
+        expect(stopped.envelope?.error, label).toBeUndefined();
+        const parks = world.parks();
+        expect(parks, label).toHaveLength(1);
+        expect(parks[0]?.until, label).toBe(STOP_UNTIL_MS);
+      } finally {
+        world.dispose();
+      }
+    }
+  });
+
+  test("TC-05 the canonical bogus ref keeps the named identity refusal", async () => {
+    const world = makeStopWorld("bogus");
+    try {
+      const stopped = await world.run(stopArgs("GH-999", STOP_UNTIL));
+      expect(stopped.exitCode).not.toBe(0);
+      const error = stopped.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("input.value.rejected");
+      expect(error?.summary).toBe("the repository identity is unresolvable");
+      expect(world.parks()).toHaveLength(0);
+      expect(world.signals).toHaveLength(0);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  test("TC-08 a queued ref with no lane answers the delivered absent-lane refusal", async () => {
+    const world = makeStopWorld("queued");
+    try {
+      const added = await world.run(["queue", "add", "GH-600", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const stopped = await world.run(stopArgs("GH-600", STOP_UNTIL));
+      expect(stopped.exitCode).not.toBe(0);
+      const error = stopped.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("queue.precondition.unmet");
+      expect(String(error?.summary)).toContain("state=absent");
+      expect(world.parks()).toHaveLength(0);
+      expect(world.signals).toHaveLength(0);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  test("TC-09 a rejected harness settings resolution answers the stop's own declared refusal", async () => {
+    const world = makeStopWorld("rejected-settings");
+    try {
+      world.seedLane("GH-427");
+      const lanesBefore = world.laneCount();
+      world.corruptConfig();
+      const stopped = await world.run(stopArgs("GH-427", STOP_UNTIL));
+      expect(stopped.exitCode).not.toBe(0);
+      const error = stopped.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("input.value.rejected");
+      expect(String(error?.summary).startsWith("harness configuration rejected (")).toBe(true);
+      expect(world.parks()).toHaveLength(0);
+      expect(world.signals).toHaveLength(0);
+      expect(world.laneCount()).toBe(lanesBefore);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  test("a standing operator park is consumed with no second park and no terminate", async () => {
+    const world = makeStopWorld("standing-park");
+    try {
+      world.seedLane("GH-427");
+      world.seedOperatorPark("GH-427");
+      const stopped = await world.run(stopArgs("GH-427", STOP_UNTIL));
+      expect(stopped.exitCode).not.toBe(0);
+      const error = stopped.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("queue.precondition.unmet");
+      expect(String(error?.summary)).toContain("state=already-parked");
+      const parks = world.parks();
+      expect(parks).toHaveLength(1);
+      expect(parks[0]?.episodeId).toBe("episode-operator");
+      expect(world.signals).toHaveLength(0);
+    } finally {
+      world.dispose();
     }
   });
 });

@@ -5,6 +5,7 @@
  * (GH-413 F-9, AC-F9-4, DM-8, DM-9, DEC-15).
  */
 import { describe, expect, test } from "bun:test";
+import { observeDispatchPeak } from "../../packages/core/src/app/dispatch-peak-pause";
 import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import { createPeakScenario } from "../fixtures/dispatch/golden/harness";
 import { atUtcHour, RULES_BY_PROFILE } from "../fixtures/provider/profile/gh413-rules";
@@ -52,6 +53,10 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
       expect(run.envelope?.data?.lastMessage).toContain("paused until");
       expect(run.envelope?.data?.lastMessage).toContain("resumed at");
       expect(peak.resumed()).toBe(1);
+      // GH-475 AC-04: the operator's park is the only standing park, and the
+      // owning invocation sends no second stop.
+      expect(peak.parks.filter((park) => park.recoveryState === "parked")).toHaveLength(1);
+      expect(peak.stopCalls).toHaveLength(0);
       const recovered = peak.parks.find((park) => park.recoveryState === "recovered");
       expect(recovered?.episodeId).toBe("episode-operator");
     } finally {
@@ -70,10 +75,30 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
     });
     peak.parks.push(operatorPark(atUtcHour(6, 30)));
     try {
+      // The seeded operator park is what the watch reports: its own observation
+      // answers already-parked, so no second stop is decided.
+      const observed = await observeDispatchPeak({
+        ref: "GH-413",
+        sessionId: "ses-1",
+        providerProfile: "delivery",
+        rulesFor: () => RULES_BY_PROFILE.delivery,
+        nowMs: atUtcHour(6, 30) + 1_000,
+        nowIso: () => new Date(atUtcHour(6, 30) + 1_000).toISOString(),
+        killGraceMs: 20_000,
+        parks: () => peak.parks,
+        newEpisodeId: () => "episode-watch",
+        stop: async () => "preserved",
+        appendPark: () => false,
+      });
+      expect(observed).toEqual({ outcome: "already-parked" });
       const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
       expect(run.exit).toBe(0);
       expect(run.envelope?.data?.episode?.episodeId).toBe("episode-operator");
       expect(peak.resumed()).toBe(1);
+      // GH-475 AC-04: the operator's park stayed the only standing park and the
+      // owning invocation sent no second stop.
+      expect(peak.parks.filter((park) => park.recoveryState === "parked")).toHaveLength(1);
+      expect(peak.stopCalls).toHaveLength(0);
     } finally {
       scenario.dispose();
     }
