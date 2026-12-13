@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 26
+revision: 27
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -151,7 +151,7 @@ proofs:
     - {id: "TC-02", path: "tests/behaviour/state-service-restart.test.ts", case: "a restart's startup shard sweep re-drives every non-terminal intent in the group store and a change shard, the epoch survives, and a second drain applies nothing"}
     - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "the enqueue bounds the live latency, the bound yields one named drop, and the offline path pays one dropped-record flush"}
     - {id: "TC-04", path: "tests/behaviour/state-service-concurrency.test.ts", case: "bounded concurrency, declared backoff, a durable attempt epoch across a restart and one dead-letter after the bound"}
-    - {id: "TC-05", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats and the artifact report pending, oldest age, applied and dead-lettered beside the five facts"}
+    - {id: "TC-05", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats and the artifact report the five counts per served shard and name an unloaded shard unknown"}
     - {id: "TC-06", path: "tests/behaviour/state-service-process.test.ts", case: "state outbox inspects and replays a dead-lettered effect and refuses an unknown id"}
     - {id: "TC-07", path: "tests/structure/state-shard-scope-boundaries.test.ts", case: "the ticket's async and sync classification is the delivered table"}
     - {id: "TC-08", path: "tests/structure/state-shard-routing.test.ts", case: "an async intent follows its ref to one change shard and the routed kind count stays 62"}
