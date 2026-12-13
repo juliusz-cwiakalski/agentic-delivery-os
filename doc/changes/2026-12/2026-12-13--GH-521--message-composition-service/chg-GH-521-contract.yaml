@@ -616,7 +616,7 @@ work:
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-golden", spec: {argv: ["bun", "test", "tests/golden/commit-envelope.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible", "protected-path"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A repository override diverges from the defaults and breaks release tooling.", mitigation: "The override is versioned, message lint validates it, the golden tests compare the rendered examples, and the header grammar is validated before every landing."}
