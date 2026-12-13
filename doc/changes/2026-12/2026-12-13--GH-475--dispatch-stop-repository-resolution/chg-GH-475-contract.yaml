@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 7
-generatedBy: "contract set@0.1.0"
+revision: 8
+generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
 changeType: "fix"
@@ -149,7 +149,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile the dispatch engine pages and ship the changeset"
-      goal: "The dispatch engine page states that the composed surface supplies `dispatch stop` and that the request resolves the repository from the ref's own durable fact through the identity status reports; the test-spec suite list names the new production suite; the reconciliation check pins both sentences; and the lockstep changeset names the five fixed-group packages at minor."
+      goal: "The dispatch engine page states that the composed surface supplies `dispatch stop` and that the request resolves the repository from the ref's own durable fact through the identity status reports; the test-spec suite list names the production-composition stop coverage in `dispatch-production-worktree.test.ts`; the reconciliation check pins both sentences; and the lockstep changeset names the five fixed-group packages at minor."
       criteria: ["AC-05", "AC-06"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
