@@ -26,7 +26,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -44,6 +44,17 @@ const CONFIG = [
   "commandPolicy:",
   "  allow:",
   "    - [git, diff]",
+  "verify:",
+  "  suite-map:",
+  '    schemaVersion: "delivery.verify.suite-map.v1"',
+  "    jobs:",
+  '      - job: "bun check"',
+  "        suites:",
+  "          - tests",
+  "          - lint",
+  "    local:",
+  "      - tests",
+  "      - lint",
   "provider:",
   "  profiles:",
   "    profiles:",
@@ -64,7 +75,7 @@ const CI = [
   "",
 ].join("\n");
 
-const CONTRACT = (ref: string): string =>
+const CONTRACT = (ref: string, activeFlags: readonly string[] = []): string =>
   [
     'schemaVersion: "change.contract.v1"',
     `changeRef: "${ref}"`,
@@ -104,7 +115,7 @@ const CONTRACT = (ref: string): string =>
     '      verify: [{gate: "pnpm check"}]',
     "      dependsOn: []",
     "      handover: {required: true, nextInputs: []}",
-    "flags: {active: [], removed: [], risks: []}",
+    `flags: {active: [${activeFlags.map((flag) => `"${flag}"`).join(", ")}], removed: [], risks: []}`,
     "",
   ].join("\n");
 
@@ -173,6 +184,22 @@ const mergeGate = (ref: string, sequence: number): string =>
     gates: [{ gateId: "check", verdict: "pass", reason: "clean" }],
   });
 
+const preflightGate = (ref: string, sequence: number): string =>
+  seedLine(ref, sequence, "gate.outcome", "verify", {
+    gateSet: "change.preflight.v1",
+    headSha: "0".repeat(40),
+    gates: [{ gateId: "citations", verdict: "pass", reason: "clean" }],
+  });
+
+const flagConfirmed = (ref: string, sequence: number, revision: number | undefined): string =>
+  seedLine(ref, sequence, "change.classified", "contract", {
+    flag: "contract",
+    flags: ["contract"],
+    ...(revision === undefined ? {} : { revision }),
+    reason: "confirmed contract",
+    changeRef: ref,
+  });
+
 const stepDone = (ref: string, sequence: number, step: string): string =>
   seedLine(ref, sequence, "step.done", "step", {
     step,
@@ -203,6 +230,26 @@ const passingEvents = (ref: string): string =>
     reviewVerdict(ref, 9),
   ].join("");
 
+/**
+ * The GH-517 seed: every state before gates is complete, both steps landed, the
+ * review passed, and no delivery gate outcome is recorded yet.
+ */
+const gatesReadyEvents = (ref: string): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "preflight"),
+    complete(ref, 4, "contract"),
+    complete(ref, 5, "delivery"),
+    complete(ref, 6, "review"),
+    stepDone(ref, 7, "PH-01-S01"),
+    stepDone(ref, 8, "PH-01-S02"),
+    reviewVerdict(ref, 9),
+  ].join("");
+
 /** A minimal seed whose current state is `contract` and no other progress. */
 const contractOnlyEvents = (ref: string, lint: "pass" | "fail" | "absent"): string => {
   const lines = [
@@ -219,6 +266,7 @@ const contractOnlyEvents = (ref: string, lint: "pass" | "fail" | "absent"): stri
 type Probe = {
   readonly root: string;
   readonly program: CommandProgram;
+  readonly verifyProgram: CommandProgram;
   readonly brand: BrandIdentity;
 };
 
@@ -248,11 +296,17 @@ const seedChange = (
   repo: string,
   ref: string,
   events: string,
-  options: { readonly lint: "pass" | "fail" | "absent" } = { lint: "pass" },
+  options: { readonly lint: "pass" | "fail" | "absent"; readonly flags?: readonly string[] } = {
+    lint: "pass",
+  },
 ): void => {
   const folder = folderOf(ref);
   mkdirSync(join(repo, folder), { recursive: true });
-  writeFileSync(join(repo, folder, `chg-${ref}-contract.yaml`), CONTRACT(ref), "utf8");
+  writeFileSync(
+    join(repo, folder, `chg-${ref}-contract.yaml`),
+    CONTRACT(ref, options.flags ?? []),
+    "utf8",
+  );
   writeFileSync(join(repo, folder, `chg-${ref}-pm-notes.yaml`), PM_NOTES(ref), "utf8");
   writeFileSync(join(repo, folder, `chg-${ref}-handovers.yaml`), HANDOVERS(ref), "utf8");
   writeFileSync(join(repo, folder, "events.jsonl"), events, "utf8");
@@ -275,6 +329,17 @@ const buildProbe = async (
   git(repo, ["branch", "-m", "main-tools"]);
   mkdirSync(join(repo, ".jaiship"), { recursive: true });
   writeFileSync(join(repo, ".jaiship/config.yaml"), CONFIG, "utf8");
+  mkdirSync(join(repo, SYNTHETIC_BRAND.configDirectoryName), { recursive: true });
+  writeFileSync(
+    join(repo, SYNTHETIC_BRAND.configDirectoryName, "config.yaml"),
+    CONFIG,
+    "utf8",
+  );
+  writeFileSync(
+    join(repo, "package.json"),
+    JSON.stringify({ name: "gh517-fixture", private: true, scripts: { check: "bun --version" } }),
+    "utf8",
+  );
   mkdirSync(join(repo, ".github/workflows"), { recursive: true });
   writeFileSync(join(repo, ".github/workflows/ci.yml"), CI, "utf8");
   mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
@@ -289,11 +354,11 @@ const buildProbe = async (
   const home = join(base, "home");
   mkdirSync(home, { recursive: true });
   const brand = SYNTHETIC_BRAND;
-  const program = await createProductionComposer({
+  const composer = createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     environment: {
       HOME: home,
-      PATH: "/usr/bin:/bin",
+      PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_SYSTEM: "/dev/null",
     },
@@ -302,14 +367,25 @@ const buildProbe = async (
     workingName: brand.binaryName,
     processId: 4242,
     signalHost: { once: () => undefined, removeListener: () => undefined },
-  })(brand, { command: "workflow", groupScoped: false });
+  });
+  const program = await composer(brand, { command: "workflow", groupScoped: false });
+  const verifyProgram = await composer(brand, { command: "verify", groupScoped: false });
   root = repo;
-  return { root: repo, program: program as CommandProgram, brand };
+  return {
+    root: repo,
+    program: program as CommandProgram,
+    verifyProgram: verifyProgram as CommandProgram,
+    brand,
+  };
 };
 
 type Run = { readonly exitCode: number; readonly envelope?: Record<string, unknown> };
 
-const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
+const runWith = async (
+  program: CommandProgram,
+  probe: Probe,
+  argv: readonly string[],
+): Promise<Run> => {
   const stdout = bufferSink();
   const stderr = bufferSink();
   const exitCode = await runCli(
@@ -320,7 +396,7 @@ const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
       clock: { now: () => 1 },
       newRunId: () => "run-guard-completion",
       secrets: [],
-      program: probe.program,
+      program,
     },
   );
   const text = stdout.value.trim();
@@ -329,6 +405,9 @@ const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
     ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
   };
 };
+
+const run = (probe: Probe, argv: readonly string[]): Promise<Run> =>
+  runWith(probe.program, probe, argv);
 
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
@@ -427,6 +506,67 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     expect(again.exitCode).toBe(0);
     expect(dataOf(again).completed).toBeUndefined();
     expect(eventsOf(probe.root, ref).length).toBe(settled);
+  });
+
+  test("the lifecycle quality-gates outcome advances gates, dod and pr", async () => {
+    const ref = "GH-904";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, gatesReadyEvents(ref));
+    });
+    const before = eventsOf(probe.root, ref).length;
+
+    // At gates with no accepted outcome the projection appends nothing and
+    // names the lifecycle recorder (GH-517 API-1).
+    const pending = await run(probe, ["workflow", "next", ref]);
+    expect(pending.exitCode).toBe(0);
+    expect(dataOf(pending).state).toBe("gates");
+    expect(dataOf(pending).completed).toBeUndefined();
+    expect(dataOf(pending).bundle).toBe(`example-product verify gates ${ref} --quality-gates`);
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+
+    // The two identities stay distinct: the recorder writes the lifecycle
+    // identity and never the merge battery (GH-517 API-7).
+    const recorded = await runWith(probe.verifyProgram, probe, [
+      "verify",
+      "gates",
+      ref,
+      "--quality-gates",
+    ]);
+    expect(recorded.exitCode).toBe(0);
+    const data = dataOf(recorded);
+    expect(data.mode).toBe("quality-gates");
+    expect(data.gateSet).toBe("delivery.quality-gates.v1:tests,lint");
+    expect(data.gates).toEqual([
+      { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+      { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+    ]);
+    expect(data.capsule).toMatchObject({ appended: true });
+
+    const events = eventsOf(probe.root, ref);
+    expect(events.length).toBe(before + 1);
+    const appended = events[events.length - 1];
+    expect(appended?.kind).toBe("gate.outcome");
+    expect(appended?.writer).toBe("verify");
+    expect(appended?.payload).toEqual({
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      headSha: expect.any(String),
+      gates: [
+        { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+
+    // The real fold completes gates over the recorded outcome, then dod and pr
+    // over the same durable events.
+    for (const next of ["dod", "pr", "pr"]) {
+      const advanced = await run(probe, ["workflow", "next", ref]);
+      expect(advanced.exitCode).toBe(0);
+      expect(dataOf(advanced).state).toBe(next);
+    }
+    const completions = completionsOf(eventsOf(probe.root, ref));
+    for (const state of ["gates", "dod", "pr"]) {
+      expect(completions.get(state)).toBe(1);
+    }
   });
 
   test("a red or unknown guard, and a state already complete, append nothing", async () => {
@@ -784,6 +924,98 @@ describe("TC-43b the tool records every completion from intake to pr on facts al
     expect(dataOf(again).completed).toBeUndefined();
     expect(eventsOf(probe.root, E2E_REF).length).toBe(settled);
   }, 180_000);
+});
+
+describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", () => {
+  const preflightReady = (ref: string): string =>
+    [
+      seedLine(ref, 1, "capsule.opened", "contract", {
+        contractVersion: "delivery.capsule.v1",
+        workItemRef: ref,
+      }),
+      complete(ref, 2, "intake"),
+      complete(ref, 3, "contract"),
+      preflightGate(ref, 4),
+    ].join("");
+
+  test("an unconfirmed flag records no preflight completion and names the confirmation command", async () => {
+    const ref = "GH-905";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, preflightReady(ref), { lint: "pass", flags: ["contract"] });
+    });
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    expect(dataOf(outcome).state).toBe("preflight");
+    expect(dataOf(outcome).completed).toBeUndefined();
+    expect(dataOf(outcome).bundle).toBe(`example-product contract classify ${ref} --confirm`);
+    expect(eventsOf(probe.root, ref).length).toBe(before);
+  });
+
+  test("a confirmation after a completed preflight reopens it once with the commit-body reason", async () => {
+    const ref = "GH-906";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${preflightReady(ref)}${flagConfirmed(ref, 5, 1)}`, {
+        lint: "pass",
+        flags: ["contract"],
+      });
+    });
+    const completed = await run(probe, ["workflow", "next", ref]);
+    expect(completed.exitCode).toBe(0);
+    expect(dataOf(completed).completed).toMatchObject({ state: "preflight" });
+    expect(dataOf(completed).state).toBe("pre_code_read");
+
+    // The late confirmation lands after the recorded preflight completion.
+    const folder = join(probe.root, folderOf(ref));
+    writeFileSync(
+      join(folder, "events.jsonl"),
+      `${readFileSync(join(folder, "events.jsonl"), "utf8")}${flagConfirmed(ref, 7, 2)}`,
+      "utf8",
+    );
+
+    const reopened = await run(probe, ["workflow", "next", ref]);
+    expect(reopened.exitCode).toBe(0);
+    expect(dataOf(reopened).state).toBe("preflight");
+    expect(dataOf(reopened).reopened).toMatchObject({
+      state: "preflight",
+      operation: "reopen",
+      ordinal: 0,
+    });
+    const events = eventsOf(probe.root, ref);
+    const reopenEvents = events.filter((event) => {
+      const payload = event.payload as Record<string, unknown>;
+      return (
+        event.kind === "phase.transition" &&
+        payload.phaseId === "preflight" &&
+        payload.operation === "reopen"
+      );
+    });
+    expect(reopenEvents).toHaveLength(1);
+    expect(reopenEvents[0]?.payload).toEqual({
+      phaseId: "preflight",
+      operation: "reopen",
+      outcome: "landed",
+    });
+    expect(git(probe.root, ["log", "-1", "--format=%B"])).toContain(
+      "reason flag-confirmed:seed-7",
+    );
+
+    // A replay appends nothing: the next run completes the reopened preflight
+    // over the recorded outcome and confirmation, and no second reopen lands.
+    const replayed = await run(probe, ["workflow", "next", ref]);
+    expect(replayed.exitCode).toBe(0);
+    expect(dataOf(replayed).completed).toMatchObject({ state: "preflight" });
+    expect(
+      eventsOf(probe.root, ref).filter((event) => {
+        const payload = event.payload as Record<string, unknown>;
+        return (
+          event.kind === "phase.transition" &&
+          payload.phaseId === "preflight" &&
+          payload.operation === "reopen"
+        );
+      }),
+    ).toHaveLength(1);
+  });
 });
 
 // ---------------------------------------------------------------------------

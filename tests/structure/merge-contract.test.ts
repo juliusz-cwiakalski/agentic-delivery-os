@@ -22,6 +22,7 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSIONS,
   MERGE_GATE_SURFACES,
   MERGE_GIT_OPERATIONS,
+  QUALITY_GATES_GATE_SET,
   type MergeGateEntry,
 } from "../../packages/core/src/contracts/index";
 
@@ -158,6 +159,13 @@ const dataOnlyViolations = (text: string, label = CONTRACT): string[] => {
 };
 
 describe("TC-MERGE-001 gate registry contract data", () => {
+  test("GH-517 the lifecycle quality identity is never the merge identity", () => {
+    expect(QUALITY_GATES_GATE_SET).toBe("delivery.quality-gates.v1");
+    expect(MERGE_GATE_SET_SCHEMA_VERSIONS).toEqual(["delivery.merge.gates.v1"]);
+    expect(MERGE_GATE_SET_SCHEMA_VERSIONS).not.toContain(QUALITY_GATES_GATE_SET);
+    expect(MERGE_DEFAULT_GATE_SET.schemaVersion).toBe(MERGE_GATE_SET_SCHEMA_VERSION);
+    expect(MERGE_DEFAULT_GATE_SET.schemaVersion).not.toBe(QUALITY_GATES_GATE_SET);
+  });
   test("the shipped registry, default set, bound, and comparator are pinned", () => {
     expect(compare(snapshot())).toEqual([]);
     expect(MERGE_DEFAULT_GATE_SET.schemaVersion).toBe("delivery.merge.gates.v1");

@@ -13,7 +13,14 @@ SC-M1-13.
 <binary> blockers list [--open]
 <binary> blockers answer <id> [--choice <n>] [--text <text>]
 <binary> blockers publish <type> --lane <id> "<question>" [--options a,b]
+<binary> blockers sync <ref>
 ```
+
+The change arm materializes each applicable unmet owner-signable add-on as one
+typed owner gate: `blockers sync <ref>` writes one gate per missing add-on with
+deterministic text and key and writes no duplicate on a re-run, and
+`blockers answer <ref> <item-ref> --flag <flag>` records the owner signature that
+makes the add-on met.
 
 ## DESCRIPTION
 

@@ -12,6 +12,7 @@ import {
   projectBrief,
   changeBriefProjection,
   renderBriefHuman,
+  type OwnerAddOnReport,
 } from "@delivery-os/core";
 import {
   type BrandIdentity,
@@ -56,6 +57,10 @@ export type ChangeBriefRuntime = {
   readonly state: (changeRef: string) => WorkflowState;
   /** The host-local read measures (DEC-17, AC-32); absent adds no line. */
   readonly readTelemetry?: (changeRef: string) => BundleReadReport | undefined;
+  /** The one pure owner add-on rule (GH-517 API-4); absent keeps position-met. */
+  readonly ownerAddOns?: (
+    changeRef: string,
+  ) => Promise<OwnerAddOnReport | undefined> | OwnerAddOnReport | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -72,10 +77,10 @@ const changeFailure = (code: string, summary: string) => ({
 });
 
 /** The additive `change` verb: the PM brief as state plus typed open items (DEC-07). */
-const changeHandler = (
+const changeHandler = async (
   runtime: ChangeBriefRuntime,
   positionals: readonly string[],
-): Record<string, unknown> => {
+): Promise<Record<string, unknown>> => {
   const ref = positionals[1];
   if (!isChangeRef(ref)) {
     return invocationFailure("brief change requires: change <ref>");
@@ -86,6 +91,7 @@ const changeHandler = (
   if (!openItems.ok) return changeFailure(openItems.code, openItems.detail);
   const handover = runtime.handover(ref);
   const readTelemetry = runtime.readTelemetry?.(ref);
+  const ownerAddOns = await runtime.ownerAddOns?.(ref);
   return {
     data: changeBriefProjection({
       document: read.document,
@@ -93,6 +99,7 @@ const changeHandler = (
       ...(openItems.document === undefined ? {} : { openItems: openItems.document }),
       ...(handover === undefined ? {} : { handover }),
       ...(readTelemetry === undefined ? {} : { readTelemetry }),
+      ...(ownerAddOns === undefined ? {} : { ownerAddOns }),
     }),
   };
 };
@@ -114,7 +121,7 @@ export const createBriefCommandDefinition = (
       if (change === undefined) {
         return invocationFailure("the brief change runtime is not configured");
       }
-      return changeHandler(change, positionals);
+      return await changeHandler(change, positionals);
     }
     if (positionals.length > 0) {
       return invocationFailure("brief requires no positional, or: brief change <ref>");

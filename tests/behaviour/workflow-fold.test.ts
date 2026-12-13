@@ -166,6 +166,29 @@ describe("TC-09 the state equals the fold over the events alone", () => {
     expect(next.bundle).toBe("jaiship context bundle --for coder --phase PH-01");
   });
 
+  test("GH-517 a completed state is invalidated only by an explicit reopen", () => {
+    const later = [
+      ...EVENTS,
+      event("gate.outcome", { gateSet: "delivery.quality-gates.v1:tests", gates: [] }, 6),
+    ];
+    const durable = foldWorkflowState("phased", workflowTransitionsOf(later));
+    expect(durable.completed).toContain("preflight");
+    expect(durable.state).toBe("delivery");
+    const reopened = foldWorkflowState(
+      "phased",
+      workflowTransitionsOf([
+        ...later,
+        event(
+          "phase.transition",
+          { phaseId: "preflight", operation: "reopen", outcome: "landed" },
+          7,
+        ),
+      ]),
+    );
+    expect(reopened.completed).not.toContain("preflight");
+    expect(reopened.state).toBe("preflight");
+  });
+
   test("removing a step.done event changes the step", async () => {
     const withStep = (await run(EVENTS, "next")).data as Record<string, unknown>;
     const withoutStep = (await run(EVENTS.slice(0, 4), "next")).data as Record<string, unknown>;

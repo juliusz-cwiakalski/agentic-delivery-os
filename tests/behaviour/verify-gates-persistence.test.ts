@@ -17,6 +17,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
+import type { CommandProgram } from "../../packages/cli/src/index";
+import { runCli } from "../../packages/cli/src/index";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
   type CapsuleProducerPort,
@@ -54,6 +57,7 @@ import {
   invalidRead,
   narrowedJob01Map,
 } from "../fixtures/verify-gates/suite-map/cases";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { guardStore, type VerifyCallRecorder } from "./verify-support";
 
 const ROOT = process.cwd();
@@ -437,5 +441,151 @@ describe("TC-08 the shipped composition persists the request asserted source hea
       harness.dispose();
       guard.restore();
     }
+  });
+});
+
+describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
+  const run = async (
+    argv: readonly string[],
+    runtime: Parameters<typeof createVerifyCommandDefinition>[0],
+  ): Promise<{
+    readonly exitCode: number;
+    readonly envelope?: Record<string, unknown>;
+  }> => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const definition = createVerifyCommandDefinition(runtime);
+    const program: CommandProgram = { commands: { verify: definition } };
+    const exitCode = await runCli(
+      ["--json", ...argv],
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-quality-gates",
+        secrets: [],
+        program,
+      },
+    );
+    const text = stdout.value.trim();
+    return {
+      exitCode,
+      ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+    };
+  };
+
+  const recorder = () => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return { ok: true, appended: true, sequence: requests.length, eventKey: request.eventKey };
+      },
+    };
+    return { capsule, requests };
+  };
+
+  const qualityRuntime = (
+    capsule: CapsuleProducerPort,
+    reads: { lifecycle: number; provider: number; verification: number },
+  ) =>
+    ({
+      gates: {
+        readLifecycle: () => {
+          reads.lifecycle += 1;
+          throw new Error("the lifecycle ledger must not be read");
+        },
+        readRepository: () => {
+          throw new Error("no repository read is needed");
+        },
+        readWorkflow: () => {
+          throw new Error("no workflow read is needed");
+        },
+        readOpenPullRequests: async () => {
+          reads.provider += 1;
+          throw new Error("no pull request may be read");
+        },
+        readDeliveryRequestDetail: async () => {
+          reads.provider += 1;
+          throw new Error("no pull request may be read");
+        },
+        readCheckRuns: async () => {
+          reads.provider += 1;
+          throw new Error("no CI may be read");
+        },
+        readWorkItem: async () => {
+          reads.provider += 1;
+          throw new Error("no tracker may be read");
+        },
+        readGateSet: () => {
+          throw new Error("no merge gate set is read");
+        },
+        appendVerification: () => {
+          reads.verification += 1;
+          throw new Error("no merge record may be written");
+        },
+        nowMs: () => 1,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+          }),
+          runAggregate: async () => ({ stdout: "", stderr: "", status: 0, timedOut: false }),
+          readLocalSuites: () => ["tests", "lint"],
+          readHeadSha: async () => "0".repeat(40),
+          capsule,
+        },
+      },
+    }) satisfies Parameters<typeof createVerifyCommandDefinition>[0];
+
+  test("the declared boolean flag records one lifecycle outcome and no merge record", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.envelope?.data).toMatchObject({
+      target: "gates",
+      mode: "quality-gates",
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.kind).toBe("gate.outcome");
+    expect(requests[0]?.payload).toMatchObject({
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { gateId: "tests", verdict: "pass" },
+        { gateId: "lint", verdict: "pass" },
+      ],
+    });
+    expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
+  });
+
+  test("an undeclared flag is refused before the handler and the flag is scoped to gates", async () => {
+    const { capsule } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const unknown = await run(
+      ["verify", "gates", "GH-517", "--quality-gates", "--not-a-flag"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(unknown.exitCode).toBe(1);
+    expect((unknown.envelope?.error as Record<string, unknown>).code).toBe("fallback.invocation");
+    const wrongTarget = await run(
+      ["verify", "change", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(wrongTarget.exitCode).toBe(1);
+    expect((wrongTarget.envelope?.error as Record<string, unknown>).code).toBe(
+      "input.value.rejected",
+    );
+    expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
   });
 });

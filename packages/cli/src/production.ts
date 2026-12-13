@@ -281,7 +281,9 @@ import {
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
   orderProjectEntries,
+  ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
+  protectedTouches,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
@@ -396,6 +398,7 @@ import type {
   WorkflowGuardFactSource,
   WorkflowShape,
 } from "@delivery-os/core/contracts";
+import type { OwnerAddOnReport } from "@delivery-os/core";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
@@ -406,6 +409,10 @@ import {
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
+  MERGE_GATE_SET_SCHEMA_VERSION,
+  QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_SCRIPT_NAME,
+  QUALITY_GATES_TIMEOUT_MS,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -4714,6 +4721,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           fenceToken: newFenceToken(),
         });
         return result.ok ? { ok: true } : { ok: false, code: result.error.code };
+      },
+      // GH-517 API-2, DEC-09: the lifecycle recorder resolves the repository's
+      // declared `scripts.check`, runs it once through the delivered bounded
+      // spawn, and records the declared local suite set. It reads no contract
+      // allowlist, no pm-notes ledger and no CI.
+      qualityGates: {
+        readAggregateCommand: () => {
+          let manifest: unknown;
+          try {
+            manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+          } catch {
+            return {
+              ok: false as const,
+              code: "config.value.invalid",
+              detail: "package.json is absent or unreadable",
+            };
+          }
+          const scripts =
+            typeof manifest === "object" && manifest !== null
+              ? (manifest as Record<string, unknown>).scripts
+              : undefined;
+          const command =
+            typeof scripts === "object" && scripts !== null
+              ? (scripts as Record<string, unknown>)[QUALITY_GATES_SCRIPT_NAME]
+              : undefined;
+          if (typeof command !== "string" || command.length === 0) {
+            return {
+              ok: false as const,
+              code: "config.value.invalid",
+              detail: `package.json scripts.${QUALITY_GATES_SCRIPT_NAME} is absent`,
+            };
+          }
+          return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
+        },
+        runAggregate: async (command) => {
+          const environment: Record<string, string> = {};
+          for (const [key, value] of Object.entries(facts.environment)) {
+            if (typeof value === "string") environment[key] = value;
+          }
+          return harnessSpawnRunner(command.file, [...command.args], {
+            cwd: command.cwd,
+            env: environment,
+            timeout: QUALITY_GATES_TIMEOUT_MS,
+          });
+        },
+        readLocalSuites: () => {
+          const map = readSuiteMap();
+          return map.ok && map.declared ? map.value.local : [];
+        },
+        readHeadSha: async () => readRepositoryFacts({ cwd, io: nodeRepositoryIo() }).head.sha,
+        // The lifecycle recorder's one non-gating `gate.outcome` append goes
+        // through the same change capsule the other verify writers use.
+        capsule: { append: (request) => changeCapsule.append(request) },
       },
     });
 
@@ -9395,6 +9455,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
+      readOwnerAddOns: (ref) => ownerAddOnReportOf(ref),
       read: (ref: string) => {
         const located = changeStore.resolve(ref);
         if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
@@ -10008,6 +10069,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const merged = mergeWorkflowTransitions(fromRegistry, fromEvents);
       return foldWorkflowState(deriveWorkflowShape(read.document), merged.transitions).state;
     };
+    /**
+     * The one owner add-on rule over the contract's active flags, the folded
+     * state, the recorded revision-less signatures and the merge-base map touch
+     * (GH-517 API-4, API-6, DEC-04). An unreadable base, diff or map is absent,
+     * never a fabricated clear.
+     */
+    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+      const read = contractRead(ref);
+      if (!read.ok) return undefined;
+      const base = await mergeBaseOf();
+      if (base === undefined) return undefined;
+      const changed = await gitBranches.changedPathsSince({ ref: base });
+      if (changed === undefined) return undefined;
+      const revision = await readSurfaceMapRevision(base);
+      if (revision.status !== "read") return undefined;
+      const touchesMap =
+        revision.revision.map === undefined
+          ? false
+          : protectedTouches(revision.revision.map, changed).length > 0;
+      return ownerAddOnsOf({
+        activeFlags: read.document.flags.active,
+        state: foldedStateOf(ref),
+        signedFlags: signedFlagsOf(ref),
+        touchesMap,
+      });
+    };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
       read: (ref) => {
         const read = contractRead(ref);
@@ -10056,6 +10143,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
       state: (ref) => foldedStateOf(ref),
+      ownerAddOns: (ref) => ownerAddOnReportOf(ref),
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -10569,7 +10657,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : undefined;
       const lintPasses = gateVerdict((gateSet) => gateSet === LINT_CHANGE_GATE_SET);
       const preflightPassed = gateVerdict((gateSet) => gateSet === PREFLIGHT_GATE_SET);
-      const gatesGreen = gateVerdict((gateSet) => gateSet.startsWith("delivery.merge.gates.v1"));
+      const gatesGreen = gateVerdict(
+        (gateSet) =>
+          gateSet === MERGE_GATE_SET_SCHEMA_VERSION ||
+          gateSet.startsWith(`${MERGE_GATE_SET_SCHEMA_VERSION}:`) ||
+          gateSet === QUALITY_GATES_GATE_SET ||
+          gateSet.startsWith(`${QUALITY_GATES_GATE_SET}:`),
+      );
       const unprovedCriteria = document.criteria.filter(
         (criterion) =>
           !document.proofs.obligations.some((obligation) => obligation.criterion === criterion.id),
@@ -10628,6 +10722,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       put("lintPasses", lintPasses, "events", gateReason(lintPasses, "lint change"));
       put("preflightPassed", preflightPassed, "events", gateReason(preflightPassed, "preflight"));
       put(
+        "flagsConfirmed",
+        document.flags.active.length === 0 ? true : unconfirmedFlags.length === 0,
+        "events",
+        document.flags.active.length === 0
+          ? "the contract declares no active flag"
+          : unconfirmedFlags.length === 0
+            ? `every active flag (${document.flags.active.length}) is confirmed`
+            : `active flag(s) without a change.classified event: ${listOf(unconfirmedFlags)}`,
+      );
+      put(
         "noMaterialFinding",
         noMaterialFinding,
         "events",
@@ -10666,6 +10770,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         openFindings.length === 0
           ? "no finding is open"
           : `open finding(s): ${listOf(openFindings.map((finding) => finding.id))}`,
+      );
+      const ownerAddOns = await ownerAddOnReportOf(changeRef);
+      put(
+        "ownerGatesCleared",
+        ownerAddOns?.ownerGatesCleared,
+        "events",
+        ownerAddOns === undefined
+          ? "the owner add-on rule could not read the signatures or the map touch"
+          : ownerAddOns.ownerGatesCleared
+            ? "every applicable owner add-on is met by a recorded signature"
+            : `owner add-on gate(s) unmet: ${listOf(ownerAddOns.missing.map((addOn) => addOn.key))}`,
       );
       put(
         "definitionOfDoneMet",

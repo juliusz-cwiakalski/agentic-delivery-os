@@ -115,6 +115,9 @@ export {
   changeBriefProjection,
   definitionOfDoneOf,
   isChangeBriefPayload,
+  type OwnerAddOnEntry,
+  type OwnerAddOnReport,
+  ownerAddOnsOf,
   renderChangeBriefHuman,
 } from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
@@ -1871,6 +1874,7 @@ export {
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
+  buildWorkflowReopenEvent,
   buildWorkflowStatus,
   completionCountOf,
   deriveWorkflowShape,
@@ -1879,6 +1883,7 @@ export {
   isWorkflowReopenReason,
   mergeWorkflowTransitions,
   nextWorkflowStep,
+  planLateFlagConfirmationReopen,
   planWorkflowCompletion,
   WORKFLOW_GUARD_FACTS,
   WORKFLOW_LIFECYCLE_PHASE_STATES,
@@ -1894,6 +1899,7 @@ export {
   type WorkflowGuardFacts,
   type WorkflowGuardVerdict,
   type WorkflowInput,
+  type LateFlagConfirmationReopen,
   type WorkflowJudgment,
   type WorkflowStepPosition,
   type WorkflowTransition,
@@ -1905,3 +1911,4 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
+export { protectedTouches } from "./surface-map.js";

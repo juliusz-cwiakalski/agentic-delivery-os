@@ -419,7 +419,7 @@ Delivered by GH-434, GH-435 and GH-436: the contract, decisions, state `repair`/
 | `workflow` | `status <ref>`, `next`, `reopen <ref> <state> --reason <ref>` (a `RFIND-` or a `VFACT-` reference) | delivered by GH-436; supersedes the `phase` family under ODR-0008 |
 | `step` | `done`, `reopen`, `handover <ref> --phase <PH->` | delivered by GH-436 |
 | `brief` | gains `change <ref>` | delivered by GH-436 |
-| `blockers` | gains `add`, `clear` | planned |
+| `blockers` | gains `add`, `clear`, `sync <ref>` | `add`/`clear` planned; `sync` delivered by GH-517 |
 | `decisions` | `add`, `close` | delivered by GH-434 |
 | `review` | `finding add`, `finding resolve`, `finding accept`, `finding withdraw`, `finding list`, `rounds allowed`, `verdict` | delivered by GH-436 |
 | `obligation` | `run <ref>`, `mutate` | `mutate` delivered by GH-437; `run` planned |
