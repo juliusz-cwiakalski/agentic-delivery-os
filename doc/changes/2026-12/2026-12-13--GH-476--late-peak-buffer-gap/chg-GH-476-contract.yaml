@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
 changeType: "fix"
@@ -48,7 +48,7 @@ facts:
   - {id: "VFACT-04", statement: "A parsed profile's rules validate graceSeconds against the derived maximum, which is the smallest declared window buffer.",
      check: {kind: "read", target: "packages/core/src/provider/peak-rules.ts#parseProfilePeakWindows", observed: "parseProfilePeakWindows derives graceSecondsMax from the windows and refuses a graceSecondsDefault above it; with buffers 1800, 300, 7200 and 600 the derived maximum is 300, so graceSeconds 300 validates."}}
   - {id: "VFACT-05", statement: "The operator overlay is git-ignored and absent in this worktree, so the committed policy is the only policy every lane reads.",
-     check: {kind: "read", target: [".gitignore", ".jaiship/config.local.yaml"], observed: ".gitignore line 23 ignores .*/config.local.yaml, and .jaiship/config.local.yaml does not exist in this worktree."}}
+     check: {kind: "read", target: ".gitignore", observed: ".gitignore line 23 ignores ./*/config.local.yaml; no .jaiship/config.local.yaml file is present in this worktree, so the committed .jaiship/config.yaml is the policy in effect."}}
   - {id: "VFACT-06", statement: "The adopted-policy section of the guide currently states only the entry-level admission pause and does not state the lane-watch late-window margin or the weekday gap.",
      check: {kind: "read", target: "doc/guides/provider-conditions-and-parks.md", observed: "The 'Admission pause' bullet states that the subscription's 7200-second buffer opens its admission pause at 04:00 on a weekday; no bullet states a profile lane-watch buffer, a 300-second stop margin or the 04:05-05:55Z gap."}}
   - {id: "VFACT-07", statement: "The provider entry peak buffers are a different layer and stay unchanged: the subscription entry declares 7200 seconds and the paid entry 0.",
