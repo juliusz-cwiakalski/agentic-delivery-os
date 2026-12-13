@@ -30,6 +30,7 @@
     "src/app/loop-session.ts",
     "src/app/loop-supervisor.ts",
     "src/app/outbox.ts",
+    "src/app/outbox-drainer.ts",
     "src/app/polling.ts",
     "src/app/projects.ts",
     "src/app/queue.ts",

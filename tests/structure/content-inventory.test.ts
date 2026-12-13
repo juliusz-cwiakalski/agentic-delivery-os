@@ -64,6 +64,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "outboxAsyncIdempotencyKey",
     "outboxAsyncRecordKey",
   ],
+  "core/src/app/outbox-drainer.ts": [
+    "OUTBOX_DECLARED_ATTEMPT_BOUND",
+    "drainOutboxOnce",
+    "intentsOfShard",
+    "type OutboxConsumerOutcome",
+    "type OutboxConsumerPort",
+    "type OutboxDrainInput",
+    "type OutboxDrainResult",
+    "outboxLagOfShard",
+  ],
   "core/src/app/outbox.ts": [
     "appendCloseoutWithEffects",
     "appendEffectsOnly",
