@@ -336,7 +336,7 @@ work:
     - {name: "cmd-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["data", "irreversible", "protected-path", "security"]
+  active: ["data", "irreversible", "protected-path", "security", "contract", "thin-coverage", "environment-bound", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
