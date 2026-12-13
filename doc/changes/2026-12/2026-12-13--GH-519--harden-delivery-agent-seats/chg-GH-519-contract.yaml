@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -150,7 +150,6 @@ work:
         - "tests/checks/pm-seat-permissions.test.ts"
         - "tests/checks/harness-lane-containment.test.ts"
         - "tests/checks/agent-role-conformance.test.ts"
-        - "tests/checks/agent-declaration-surface.test.ts"
         - "tests/checks/contract-plugin-current.test.ts"
         - ".ados-claude/agents/pm.md"
         - ".ados-claude/agents/runner.md"
