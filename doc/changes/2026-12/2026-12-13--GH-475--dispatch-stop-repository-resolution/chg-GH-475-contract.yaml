@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -61,7 +61,7 @@ facts:
   - {id: "VFACT-09", statement: "The stop grammar admits only `--cause` and `--until`, and an undeclared flag is the invocation fallback before the runtime.",
      check: {kind: "read", target: "packages/cli/src/commands/dispatch.ts#createDispatchCommandDefinition", observed: "STOP_VALUE_FLAGS is [--cause, --until]; the handler's undeclared-token scan returns fallbackInvocation(`unknown flag \"<token>\"`) before the stop arm."}}
   - {id: "VFACT-10", statement: "Every existing stop suite injects a fixed resolveRepository, so none exercises the production composition.",
-     check: {kind: "read", target: "tests/behaviour/dispatch-stop-refusal.test.ts#runStop", observed: "The fixture composes resolveRepository: () => REPOSITORY; dispatch-stop.test.ts, dispatch-stop-safety.test.ts and dispatch-stop-race.test.ts use the same fixed resolver."}}
+     check: {kind: "read", target: "tests/behaviour/dispatch-stop-refusal.test.ts", observed: "The fixture composes resolveRepository: () => REPOSITORY; dispatch-stop.test.ts, dispatch-stop-safety.test.ts and dispatch-stop-race.test.ts use the same fixed resolver."}}
   - {id: "VFACT-11", statement: "The production-composition test pattern composes createProductionComposer over a temporary git repository and state root and drives runCli with an injected harness child runner.",
      check: {kind: "read", target: "tests/behaviour/dispatch-production-worktree.test.ts#createProductionComposer", observed: "The suite builds createProductionComposer({ cwd, homeDirectory, repositoryFacts, harnessSpawnRunner, harnessSpawnStarter, ... }) over temp directories and invokes the real program through runCli."}}
   - {id: "VFACT-12", statement: "The in-lane watch treats a standing peak-window park as occupancy and appends no second park.",
